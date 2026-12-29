@@ -225,6 +225,11 @@ pub enum InstallRecipe {
         /// The phone opens it there (a program: its installer comes up and asks its person). Not in a folder a person
         /// chose.
         open: bool,
+        /// An opened file stays: the phone doesn't delete it once it is installed. While its installer has the file it
+        /// refuses to have it deleted, so the PC deletes it as soon as it may, and knows no more than that the installer
+        /// is done with it, its person's No included.
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "core::ops::Not::not"))]
+        stays: bool,
     },
     /// A phonebook entry written over FBUS (resource `0x03`): a vCard's name and telephone numbers only.
     PhonebookWrite,
@@ -234,9 +239,10 @@ impl FactValue for InstallRecipe {}
 
 impl InstallRecipe {
     /// Whether it writes onto the drives of a phone that shows them to a computer: folders are made and deleted there over
-    /// the same link, on the phone's own drive and on its memory card.
+    /// the same link, on the phone's own drive and on its memory card. A route that knows no place on the card is none:
+    /// it fills one folder of the phone's own.
     pub const fn onto_drives(self) -> bool {
-        matches!(self, InstallRecipe::PcSuiteFile { .. })
+        matches!(self, InstallRecipe::PcSuiteFile { card: Some(_), .. })
     }
 
     /// Whether it writes into the folders of a phone's Gallery, whose phone gives its personal data over the same link
@@ -361,12 +367,17 @@ pub struct Route {
 
 impl Route {
     /// Whether the phone is given a program that its person then installs there: the PC sees it taken, and only the
-    /// phone's own list tells that it was installed.
+    /// phone's own list tells that it was installed. Not one whose opened file stays: that ends once it is deleted.
     #[must_use]
     pub const fn listed(&self) -> bool {
         let given = matches!(
             self.recipe,
-            InstallRecipe::ObexInbox { .. } | InstallRecipe::PcSuiteFile { open: true, .. }
+            InstallRecipe::ObexInbox { .. }
+                | InstallRecipe::PcSuiteFile {
+                    open: true,
+                    stays: false,
+                    ..
+                }
         );
         self.kind.is_app() && given
     }
@@ -638,11 +649,19 @@ mod tests {
         assert!(!InstallRecipe::ObexInbox { mime: "image/jpeg" }.into_folders());
         assert!(!InstallRecipe::PhonebookWrite.into_folders());
         let suite = InstallRecipe::PcSuiteFile {
+            card: Some(""),
+            phone: "Nokia",
+            open: false,
+            stays: false,
+        };
+        assert!(suite.onto_drives() && !suite.into_folders());
+        let own = InstallRecipe::PcSuiteFile {
             card: None,
             phone: "Nokia",
             open: false,
+            stays: false,
         };
-        assert!(suite.onto_drives() && !suite.into_folders());
+        assert!(!own.onto_drives() && !own.into_folders());
         assert!(!InstallRecipe::FsPathInto.onto_drives());
         assert!(InstallRecipe::FsPathInto.into_folders());
         let folder = FsFolder::Photos;

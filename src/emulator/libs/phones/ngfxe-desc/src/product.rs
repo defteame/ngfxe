@@ -782,8 +782,8 @@ impl Product {
             .any(|c| c.routes.iter().any(|r| r.recipe.into_folders()))
     }
 
-    /// Whether a computer reaches its drives while it runs, its own and its memory card's: a route of a build of its writes
-    /// onto them ([`InstallRecipe::onto_drives`](crate::content::InstallRecipe::onto_drives)).
+    /// Whether a computer makes and deletes folders on its drives while it runs, its own and its memory card's: a route of
+    /// a build of its writes onto both ([`InstallRecipe::onto_drives`](crate::content::InstallRecipe::onto_drives)).
     pub fn opens_drives(&self) -> bool {
         self.shared_builds()
             .filter_map(|b| b.content)

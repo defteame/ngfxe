@@ -122,8 +122,23 @@ describe("a program sent to the phone", () => {
     expect(p.tell).toHaveBeenLastCalledWith(1, true);
   });
 
+  it("isn't late on a phone whose list can't be read", () => {
+    const p = phone();
+    p.queue(item({ stage: "checked" }));
+    p.queue(item(SENT));
+    vi.advanceTimersByTime(3 * LATE_MS);
+    expect(p.tell).not.toHaveBeenCalled();
+    // it can now: the minute begins
+    p.lists("Chess");
+    vi.advanceTimersByTime(LATE_MS - 5_000);
+    expect(p.tell).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5_000);
+    expect(p.tell.mock.calls).toEqual([[1, false]]);
+  });
+
   it("isn't late while the phone is paused", () => {
     const p = phone();
+    p.lists("Chess");
     p.queue(item(SENT));
     p.paused();
     vi.advanceTimersByTime(3 * LATE_MS);

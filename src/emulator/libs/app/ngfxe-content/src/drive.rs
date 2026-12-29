@@ -16,6 +16,10 @@
 //!    second program came at once), so the file is opened again a few times before that is an answer (`Then::Later`).
 //! 5. The folder's entries now and then (`Then::Person`): the phone deletes the file by itself once it is installed
 //!    (\[C:run\] on the 7610, `.jar` and `.sis`). While its person answers, and after a No, the file is there.
+//!    A phone that leaves the file there is asked to delete it instead, and refuses while its installer has it
+//!    (\[C:run\] on the 9500 and the 7710): once it is gone the installer is done with it, whatever its person said.
+//!    It deletes the file for the asking too where its installer is only starting, which then finds none. So the first
+//!    look waits until the installer has it for sure (`DrivePut::starts`).
 //!
 //! Until the entries were read nothing is known to be the install's own, so nothing is deleted before that.
 
@@ -101,6 +105,10 @@ pub(crate) struct DrivePut {
     name: String,
     size: u64,
     open: bool,
+    /// The phone leaves it there once it is opened: its delete says when the installer is done.
+    stays: bool,
+    /// It was looked at since it was opened.
+    looked: bool,
     at: At,
     /// How often it was opened for nobody.
     opened: u8,
@@ -150,6 +158,8 @@ impl DrivePut {
             name: name.to_owned(),
             size,
             open,
+            stays: false,
+            looked: false,
             at,
             opened: 0,
             folder,
@@ -164,6 +174,17 @@ impl DrivePut {
     pub(crate) fn dated(mut self, modified: Option<When>) -> DrivePut {
         self.modified = modified;
         self
+    }
+
+    /// The same, left there by the phone once it is opened (`stays`).
+    pub(crate) fn staying(mut self, stays: bool) -> DrivePut {
+        self.stays = stays;
+        self
+    }
+
+    /// Whether the phone was only just told to open it, and may still delete it before its installer has it.
+    pub(crate) fn starts(&self) -> bool {
+        self.stays && self.at == At::Look && !self.looked
     }
 
     /// Where the file is, or goes.
@@ -201,6 +222,7 @@ impl DrivePut {
     pub(crate) fn doing(&self) -> String {
         match self.at {
             At::Drives => String::from("looking for the phone's drives"),
+            At::Look if self.stays => format!("deleting {}", self.name),
             At::Entries | At::Look => format!("looking into the folder of {}", self.name),
             At::Write => format!("writing {}", self.name),
             At::Open => format!("opening {}", self.name),
@@ -210,8 +232,10 @@ impl DrivePut {
     /// The next job's steps; `bytes` are the file's.
     pub(crate) fn steps(&mut self, bytes: &[u8]) -> Vec<FileStep> {
         let path = self.path();
+        self.looked = self.at == At::Look;
         alloc::vec![match self.at {
             At::Drives => FileStep::Drives,
+            At::Look if self.stays => FileStep::Delete { path },
             At::Entries | At::Look => FileStep::List {
                 path: self.folder.clone(),
             },
@@ -284,6 +308,9 @@ impl DrivePut {
                 self.at = At::Look;
                 Ok(Then::Person)
             }
+            (At::Look, FileAnswer::Done) => Ok(Then::Done),
+            // its person deleted it there (OBEX's Not Found)
+            (At::Look, FileAnswer::Refused { code, .. }) if self.stays && code & 0x7F == 0x44 => Ok(Then::Done),
             (At::Look, FileAnswer::Entries(all)) if !all.iter().any(|e| same(&e.name, &self.name)) => Ok(Then::Done),
             (At::Look, _) => Ok(Then::Person),
             // the phone starts an installer that runs already for nobody (OBEX's Conflict)
@@ -530,6 +557,35 @@ mod tests {
             assert_eq!(p.take(&still), Ok(Then::Person));
         }
         assert_eq!(p.take(&entries(&["Lake.jpg"])), Ok(Then::Done));
+    }
+
+    /// A phone that leaves the file refuses its delete while the installer has it.
+    #[test]
+    fn a_file_that_stays_is_deleted_once_the_installer_is_done() {
+        let refused = |code| {
+            [FileAnswer::Refused {
+                what: String::new(),
+                code,
+            }]
+        };
+        for end in [[FileAnswer::Done], [NOT_THERE]] {
+            let mut p = put(true).staying(true);
+            p.take(&drives(&[("C:", None)])).expect("the drives");
+            assert_eq!(p.take(&entries(&[])), Ok(Then::Job));
+            let _ = p.steps(b"bytes");
+            assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Job));
+            let path = String::from("C:\\Nokia\\Images\\Lake.jpg");
+            assert_eq!(p.steps(b""), [FileStep::Open { path: path.clone() }]);
+            assert!(!p.starts());
+            assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Person));
+            assert!(p.starts(), "the installer may not have it yet");
+            for _ in 0..3 {
+                assert_eq!(p.steps(b""), [FileStep::Delete { path: path.clone() }]);
+                assert!(!p.starts());
+                assert_eq!(p.take(&refused(0xC8)), Ok(Then::Person), "the installer has it");
+            }
+            assert_eq!(p.take(&end), Ok(Then::Done));
+        }
     }
 
     #[test]

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the phone's own list of programs says of a program the install queue sent: the PC can't see the phone's questions, so
 // the queue learns here that a program was installed, or that nobody has pressed a key for a minute and it still isn't in
-// the list. The phone's files are open meanwhile, as *Phone content* has them, and closed once nothing is waited for.
+// the list. The phone's files are open meanwhile, as *Phone content* has them, and closed once nothing is waited for. Of a
+// phone whose list can't be read nothing is said.
 
 import type { StoreApi } from "zustand/vanilla";
 
@@ -84,7 +85,8 @@ export function watchListed(
   };
   const tick = () => {
     const { content, phone } = store.getState();
-    if (phone?.state !== "running") return;
+    // a list nobody has read misses nothing
+    if (phone?.state !== "running" || before === null) return;
     quiet += LOOK_MS;
     if (quiet < LATE_MS) return;
     for (const i of content.view?.items ?? [])

@@ -190,6 +190,8 @@ export function says(i: ItemView): Says {
         };
       }
       if (s.ask && !s.late) return { ...askSays(i, s.ask), line: SENT_NOW };
+      // the phone's installer is done with it, and what its person answered isn't known
+      if (!s.late) return { tone: "good", line: "Sent", note: "If you agreed to it on the phone, it is installed." };
       return {
         tone: "warn",
         line: `Sent, but the phone doesn't list ${i.title} yet`,
@@ -217,6 +219,12 @@ export function says(i: ItemView): Says {
 export const waitsForPerson = ({ stage: s }: ItemView) =>
   s.stage === "unnoticed" || (s.stage === "waiting_link" && s.step);
 
+/** A program the phone's installer had is on the phone only if its person agreed to it. */
+const endWords = (i: ItemView) =>
+  i.stage.stage === "sent" && i.stage.ask === null && isApp(i)
+    ? `${i.title} was sent to the phone`
+    : `${i.title} is on the phone`;
+
 /** How an item ended, for a notice while the queue is closed: on the phone (`good`), or why not. Null while it is on its
  *  way, and for one its person cancelled. */
 export function endSays(i: ItemView): { good: boolean; line: string; more: string | undefined } | null {
@@ -226,7 +234,7 @@ export function endSays(i: ItemView): { good: boolean; line: string; more: strin
     case "sent":
       return tone === "warn"
         ? { good: false, line, more: note }
-        : { good: true, line: `${i.title} is on the phone`, more: rest ?? note };
+        : { good: true, line: endWords(i), more: rest ?? note };
     case "refused":
       return {
         good: false,

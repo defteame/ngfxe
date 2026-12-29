@@ -161,6 +161,14 @@ describe("a file on its way to the phone", () => {
     );
   });
 
+  it("doesn't say that a program is installed whose installer only let go of it", () => {
+    expect(at({ stage: "sent", ask: null, late: false })).toEqual({
+      tone: "good",
+      line: "Sent",
+      note: "If you agreed to it on the phone, it is installed.",
+    });
+  });
+
   it("doesn't speak of installing what is no program", () => {
     const sent: Stage = { stage: "sent", ask: null, late: false };
     expect(at(sent, PICTURE)).toEqual({ tone: "good", line: "Sent" });
@@ -275,6 +283,12 @@ describe("a file on its way to the phone", () => {
       line: "Harbour.jpg is on the phone",
       more: undefined,
     });
+    expect(end({ stage: "sent", ask: null, late: false })).toEqual({
+      good: true,
+      line: "Bomber 2 was sent to the phone",
+      more: "If you agreed to it on the phone, it is installed.",
+    });
+    expect(end({ stage: "sent", ask: null, late: false }, PICTURE)?.line).toBe("Harbour.jpg is on the phone");
     expect(end({ stage: "sent", ask: { what: "install" }, late: false })).toEqual({
       good: true,
       line: "Bomber 2 is on the phone",

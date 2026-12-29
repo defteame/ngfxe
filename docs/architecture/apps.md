@@ -694,6 +694,12 @@ installer then asks the person, and the PC looks every two seconds whether the f
 once the program is installed. If the page says that the phone was left alone with it (`listed`, not there), the link goes
 to the next item, and the file is deleted once the item is sent again or cleared.
 
+Not every phone deletes what it installed: a 9500 and a 7710 leave the file where the PC put it (`stays`). There the PC
+asks the phone to delete it every two seconds, for the first time 30 seconds after the phone opened it. The phone refuses
+as long as its installer has the file open, and once it does delete it the installer is through, with the program or
+without it. An installer that is only starting does not have it yet: a file deleted then is lost, and the phone says that
+it can't find it. Neither phone tells a PC which programs it has, so such an item ends as `sent`.
+
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,
 the browser in the `ngfxe-web-pc` module, the command line with `ngfxe run --install`. What the page

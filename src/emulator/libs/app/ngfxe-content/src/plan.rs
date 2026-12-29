@@ -458,6 +458,8 @@ pub enum PcOp {
         file: usize,
         /// The phone opens it there.
         open: bool,
+        /// Opened, it stays there until the PC deletes it.
+        stays: bool,
     },
     /// OBEX PUT of one of the plan's files: its name, its Length, its bytes; a Type header when `mime` is given.
     ObexPut {
@@ -1043,7 +1045,12 @@ fn file_ops(
             ops.push(PcOp::ObexPut { file: 0, mime: None });
             ops.push(PcOp::ObexDisconnect);
         }
-        InstallRecipe::PcSuiteFile { card, phone, open } => ops.push(PcOp::PcSuiteFile {
+        InstallRecipe::PcSuiteFile {
+            card,
+            phone,
+            open,
+            stays,
+        } => ops.push(PcOp::PcSuiteFile {
             to: match into {
                 Some(i) => DriveTo::folder(i.card, &i.path),
                 None => DriveTo::Kind {
@@ -1053,6 +1060,7 @@ fn file_ops(
             },
             file: 0,
             open: open && into.is_none(),
+            stays,
         }),
         InstallRecipe::ObexInbox { mime } => {
             ops.push(PcOp::ObexConnect {

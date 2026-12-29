@@ -965,6 +965,8 @@ struct Drives {
     asks: Option<String>,
     /// How often it still refuses to open a file after a program was installed: its installer closes.
     closing: u8,
+    /// Its installer keeps the file it has: a delete is refused meanwhile.
+    holds: bool,
     /// The step in the middle of which its cable comes out.
     leaves: Option<Step>,
 }
@@ -1013,6 +1015,7 @@ impl Drives {
                 self.asks = Some(path.clone());
                 FileAnswer::Done
             }
+            FileStep::Delete { path } if self.holds && self.asks.as_ref() == Some(path) => refused(0xC8),
             FileStep::Delete { path } => match self.files.remove(path) {
                 Some(_) => FileAnswer::Done,
                 None => refused(0xC4),
@@ -1056,7 +1059,17 @@ impl Drives {
 
 /// A phone whose PC Suite service shows its drives, over the USB cable.
 fn with_drives() -> &'static ContentCaps {
-    const fn route(kind: ContentKind, card: Option<&'static str>, phone: &'static str, lands: &'static str) -> Route {
+    drives_of(false)
+}
+
+/// The same; `stays`: it leaves an opened file where it is.
+fn drives_of(stays: bool) -> &'static ContentCaps {
+    const fn route(
+        kind: ContentKind,
+        (card, phone): (Option<&'static str>, &'static str),
+        lands: &'static str,
+        stays: bool,
+    ) -> Route {
         const ASKS: &[UserStep] = &[UserStep {
             text: "Answer its questions",
             ev: Ev::d("made for this test"),
@@ -1065,16 +1078,29 @@ fn with_drives() -> &'static ContentCaps {
         Route {
             kind,
             transport: Link::Usb,
-            recipe: InstallRecipe::PcSuiteFile { card, phone, open },
+            recipe: InstallRecipe::PcSuiteFile {
+                card,
+                phone,
+                open,
+                stays: open && stays,
+            },
             lands,
             after: if open { ASKS } else { &[] },
             ev: Ev::d("made for this test"),
         }
     }
-    static ROUTES: [Route; 2] = [
-        route(ContentKind::MidletSuite, None, "Nokia", "Menu"),
-        route(ContentKind::Gif, Some("Images"), "Nokia\\Images", "Gallery › Images"),
-    ];
+    const fn routes(stays: bool) -> [Route; 2] {
+        [
+            route(ContentKind::MidletSuite, (None, "Nokia"), "Menu", stays),
+            route(
+                ContentKind::Gif,
+                (Some("Images"), "Nokia\\Images"),
+                "Gallery › Images",
+                stays,
+            ),
+        ]
+    }
+    static ROUTES: [[Route; 2]; 2] = [routes(false), routes(true)];
     static CABLE: [TransportCaps; 1] = [TransportCaps {
         transport: Link::Usb,
         before: &[],
@@ -1082,7 +1108,7 @@ fn with_drives() -> &'static ContentCaps {
     }];
     Box::leak(Box::new(ContentCaps {
         transports: &CABLE,
-        routes: &ROUTES,
+        routes: &ROUTES[usize::from(stays)],
         ..*caps::by_id("rh20-0408").unwrap()
     }))
 }
@@ -1214,6 +1240,37 @@ fn a_program_is_given_to_the_phone_s_installer() {
     pass(&mut flow, &mut port, &mut drives, at(14));
     assert_eq!(stage(&flow, 1), installed("Two"));
     assert!(drives.files.is_empty() && !flow.busy());
+}
+
+/// A phone that leaves an opened file there refuses its delete while its installer has it, but not while the installer only
+/// starts: it is left alone for half a minute. Once the file is gone the program was sent, installed or not: no list is waited
+/// for, and the next one goes.
+#[test]
+fn a_program_whose_file_stays_is_sent_once_the_installer_lets_go() {
+    let mut flow = over_usb(drives_of(true));
+    let app = |n: &str| file(&format!("{n}.jar"), synth::jar(n, 0x00FF00, ""));
+    flow.add(vec![app("One"), app("Two")]);
+    assert!(flow.view().items.iter().all(|i| !i.routes[0].listed));
+    let mut port = Port::default();
+    let mut drives = Drives::default();
+    let at = Duration::from_secs;
+    let stage = |flow: &Flow, k: usize| flow.view().items[k].stage.clone();
+    let asks = Stage::WaitingPhone {
+        words: String::from("its installer asks"),
+        ask: Some(PhoneAsk::Install),
+    };
+    for s in [1, 4, 7, 30, 32, 35, 38] {
+        drives.holds = s > 7;
+        pass(&mut flow, &mut port, &mut drives, at(s));
+        assert_eq!((stage(&flow, 0), stage(&flow, 1)), (asks.clone(), Stage::Checked));
+        assert_eq!(drives.files.len(), 1, "the installer has it, or is only starting");
+    }
+    // its person answered, Yes or No
+    drives.asks = None;
+    pass(&mut flow, &mut port, &mut drives, at(41));
+    let sent = Stage::Sent { ask: None, late: false };
+    assert_eq!((stage(&flow, 0), stage(&flow, 1)), (sent, asks));
+    assert_eq!(drives.files.keys().collect::<Vec<_>>(), ["C:\\Nokia\\Two.jar"]);
 }
 
 /// A program put into a folder its person chose is a file there: the phone is asked to open nothing, its list isn't waited

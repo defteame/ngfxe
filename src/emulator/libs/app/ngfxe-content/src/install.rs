@@ -16,7 +16,7 @@
 //! | [`PcOp::FsPathWriteFile`] (by path) | a script: the file made, `0x72` (its handle kept); then a script: writes `0x58` of the plan's chunk, the close `0x74`, and the file's entry `0x68`, its size the file's — its progress, the file's bytes |
 //! | a write the phone refuses, or keeps otherwise than it was sent | [`Job::FsDelete`]: what the install made so far, the last first, each only while it is still what it made: its name, its folder, its type and the bytes the phone said it holds; then the refusal |
 //! | [`PcOp::PhonebookWrite`] | [`Job::ReadPhonebook`], ten locations at a time, to the first empty one; [`Job::WritePhonebook`] there |
-//! | [`PcOp::PcSuiteFile`] | [`Job::Files`] with PC Suite's service, one step in each ([`crate::drive`]): the drives, the folder's entries, the file, its opening, the entries again |
+//! | [`PcOp::PcSuiteFile`] | [`Job::Files`] with PC Suite's service, one step in each ([`crate::drive`]): the drives, the folder's entries, the file, its opening, then the entries again or the file's delete |
 //! | [`PcOp::ObexConnect`] (the inbox), [`PcOp::ObexPut`], [`PcOp::ObexDisconnect`] | [`Job::ObexPush`]: the name, the MIME type, the bytes |
 //! | [`PcOp::ObexConnect`] (folder browsing), [`PcOp::ObexSetPath`]…, [`PcOp::ObexPut`]…, [`PcOp::ObexDisconnect`] | [`Job::FolderPut`] ([`FolderPut`]): down the aliases, the folder made, each file put |
 //!
@@ -325,11 +325,35 @@ impl Install {
         }
     }
 
+    /// Whether the phone's installer may not have the file yet that the phone was told to open: a look ([`Install::look`])
+    /// would take it away. A phone that deletes the file by itself is looked at at any time.
+    #[must_use]
+    pub fn starts(&self) -> bool {
+        self.drive.as_ref().is_some_and(DrivePut::starts)
+    }
+
     /// The job that deletes the file its installer was given and did not install; `None` where nothing is known to be left.
     #[must_use]
     pub fn leftover(&self) -> Option<Job> {
         let d = self.drive.as_ref().filter(|d| d.given())?;
         Some(self.files(d.undo()?))
+    }
+
+    /// Whether all that is known at its end is that the phone was given it: what goes into an Inbox, and a program whose
+    /// opened file stays, which its installer is done with then.
+    #[must_use]
+    pub fn hands_over(&self) -> bool {
+        let stays = |o: &PcOp| {
+            matches!(
+                o,
+                PcOp::PcSuiteFile {
+                    open: true,
+                    stays: true,
+                    ..
+                }
+            )
+        };
+        matches!(self.plan.recipe, InstallRecipe::ObexInbox { .. }) || self.plan.ops.iter().any(stays)
     }
 
     /// Whether a progress to `whole` bytes in all is of the plan's bytes; the PC tells that of a list it fetches too.
@@ -653,9 +677,10 @@ impl Install {
     /// Where the content is, and the person's steps; what the phone's installer asked them is answered by now.
     fn done(&self) -> String {
         let p = &self.plan;
-        let mut s = match p.recipe {
-            InstallRecipe::ObexInbox { .. } => format!("{}: sent to the phone", p.title),
-            _ => format!("{}: in {}", p.title, p.lands),
+        let mut s = if self.hands_over() {
+            format!("{}: sent to the phone", p.title)
+        } else {
+            format!("{}: in {}", p.title, p.lands)
         };
         let asked = matches!(p.recipe, InstallRecipe::PcSuiteFile { open: true, .. });
         if !asked && !p.after.is_empty() {
@@ -828,10 +853,10 @@ impl Install {
                     }
                 }
             },
-            PcOp::PcSuiteFile { to, file, open } => {
+            PcOp::PcSuiteFile { to, file, open, stays } => {
                 let f = self.plan_file(file)?;
                 let put = DrivePut::new(to, (&f.name, f.bytes.len() as u64), open);
-                self.drive = Some(put.dated(self.opts.modified));
+                self.drive = Some(put.dated(self.opts.modified).staying(stays));
                 self.drive_job()
             }
             PcOp::ObexConnect { target } => self.obex(target)?,

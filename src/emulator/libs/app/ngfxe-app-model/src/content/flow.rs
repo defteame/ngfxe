@@ -22,7 +22,8 @@
 //! [`FlowOptions::boot`] \[S\], with the cable let go between, so a PC tool can have it.
 //!
 //! What goes into a phone's Inbox is sent, not installed ([`Stage::Sent`]): the phone's person does the rest. A program is
-//! installed once the phone's own list has it, which whoever reads the list says ([`QueueCmd::Listed`]).
+//! installed once the phone's own list has it, which whoever reads the list says ([`QueueCmd::Listed`]); where nobody can
+//! read that list it stays sent.
 //!
 //! A build with USB or Bluetooth and no FBUS cable takes its links in the order of its routes
 //! ([`ContentCaps::in_order`]), and an item's view has the one it goes by. Of those that a person switches on in the
@@ -39,7 +40,8 @@
 //! A program put on a drive and opened there by the phone keeps its link until its person is done with the phone's installer
 //! ([`PhoneAsk::Install`]): the phone runs one at a time. That it is installed is seen on the drive, as the phone then
 //! deletes the file. One the phone was left alone with ([`QueueCmd::Listed`], not there) leaves the link to the next item;
-//! its file is deleted when the item is sent again or cleared.
+//! its file is deleted when the item is sent again or cleared. A phone that leaves the file there has it deleted once its
+//! installer lets go of it: the program was sent then, and whether its person installed it is not known.
 
 use std::time::Duration;
 
@@ -273,6 +275,12 @@ const ASK: Next = Next::Run(Job::Identify {
 /// How long after one look at a phone whose person installs a program comes the next, and after a step it did not take yet
 /// the same step again.
 const LOOK: Duration = Duration::from_secs(2);
+
+/// How long after a program was opened comes the first look at a phone that leaves its file there: a look asks for the file's
+/// delete, and the phone's installer must have the file by then. \[C:run: the 9500's did not after 4.1 s, and did in four
+/// openings after 5.7 to 10.8 s; the 7710's did not after 0.5 s, and did after 2.9 s and 3.4 s\]; the rest is room for a busy
+/// phone.
+const STARTS: Duration = Duration::from_secs(30);
 
 /// How much longer than one job's time a phone that takes no notice of the USB cable is looked for, of its own time: its
 /// person may have to answer its first start's questions \[S\].
@@ -1203,7 +1211,7 @@ impl Flow {
                 return;
             }
             Next::Person => {
-                cur.again = Some(self.now + LOOK);
+                cur.again = Some(self.now + if cur.install.starts() { STARTS } else { LOOK });
                 let stage = Stage::WaitingPhone {
                     words: String::from("its installer asks"),
                     ask: Some(PhoneAsk::Install),
@@ -1220,14 +1228,16 @@ impl Flow {
                 ));
                 return;
             }
-            Next::Done(words) => match cur.install.plan() {
-                // into the Inbox: the phone's person does the rest, and installs a program from there
-                p if matches!(p.recipe, InstallRecipe::ObexInbox { .. }) => Stage::Sent {
-                    ask: p.kind.is_app().then_some(PhoneAsk::Inbox),
+            Next::Done(_) if cur.install.hands_over() => {
+                let p = cur.install.plan();
+                // from the Inbox the phone's person installs a program; an installer that had it is done
+                let inbox = matches!(p.recipe, InstallRecipe::ObexInbox { .. });
+                Stage::Sent {
+                    ask: (inbox && p.kind.is_app()).then_some(PhoneAsk::Inbox),
                     late: false,
-                },
-                _ => Stage::Installed { words },
-            },
+                }
+            }
+            Next::Done(words) => Stage::Installed { words },
             Next::Stopped(words) if cur.cancelled => Stage::Cancelled { words },
             Next::Stopped(words) => {
                 let why = match why_of(cur.why.unwrap_or(cur.install.why())) {
