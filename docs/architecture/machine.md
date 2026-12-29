@@ -123,7 +123,7 @@ checks the order item by item.
 A board of several nodes runs as a joined machine (`Machine::joined`, `src/joined.rs`). Node 0 carries the step clock
 and runs the step above. Every other node runs beside it (`NodeRun`), its own loop to a time the machine gives. The
 links (`Links`, built by `ngfxe-links`) carry what crosses: a UART's characters and flow-control lines, a net's level,
-a PCM link's words. Each link declares its latency, at least 2 master ticks.
+a PCM link's words, and which sound stands on an analogue line. Each link declares its latency, at least 2 master ticks.
 
 - A node's earliest send is its time while an agent runs; with every agent gated, its next due time or the next item
   due to it; and never later than another node's earliest send plus that link's latency, as a send can wake it.
@@ -386,10 +386,13 @@ subscriber's services (`net.services`), of the position requests beside them (`n
 (`net.broadcast`), of the mail service (`net.mail`) and of the Sync service (`net.sync`): the network then keeps them as
 a new one does, nothing diverted or barred, the mailbox empty and nothing kept for the phone's next synchronisation.
 And so may those of an OMAP1 node's Bluetooth chip, its infrared, its USB controller and its two voice ports (`mcsi`): a
-snapshot from before a part had a model loads with it at its reset. The 9500's software sets its USB controller up only
-while the phone starts. The voice bus to the modem (`link.xabus`) is then empty; the `machine` section counts the
-board's links without one whose section may be missing. The modem's port on that bus (`lead3.pcm`) was three latches of
-its page before, and goes on from them, for the modem's software sets it up only once.
+snapshot from before a part had a model loads with it at its reset. So may that of the amplifier behind the engine's
+codec (`lm4855`), which then has the word its serial port sent last, for the port still holds it, and that of the
+codec's line inputs (`line-in`), which are silent until the other node tells them. The 9500's software sets its USB
+controller up only while the phone starts. The voice bus to the modem (`link.xabus`) and the analogue lines
+(`link.line-1`, `link.line-2`) are then empty; the `machine` section counts the board's links without one whose section
+may be missing. The modem's port on that bus (`lead3.pcm`) was three latches of its page before, and goes on from them,
+for the modem's software sets it up only once.
 
 A landmark (the address of a routine the emulator watches, found by the software's
 [signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0

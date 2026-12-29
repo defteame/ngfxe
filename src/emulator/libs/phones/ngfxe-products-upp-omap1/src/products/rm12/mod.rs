@@ -5,7 +5,7 @@
 //! The modem ([`CMT`]) is a UPP8M v3.5 with its UEMK_EDGE, its NOR, its RF die, a current gauge and the FM radio's
 //! tuner. The application engine ([`APE`]) is an OMAP1510 with SDRAM, a DiskOnChip and a card. The two are joined as on
 //! the 9500: XBUS (a UART), its two wake lines, XABUS (PCM), the modem's PURX about 130 ms late, and the modem's sleep
-//! clock.
+//! clock; and by the radio's left and right, from the tuner to the engine's codec.
 //!
 //! What a person faces is all the application engine's: one display of 640 × 320 on the LCD controller, whose commands
 //! go over the uWire's chip select 3, a touch film over it with its controller on chip select 0, and thirteen keys on
@@ -535,7 +535,7 @@ const LINKS: &str = folder!(
 );
 
 /// The board links between the two nodes, in the order a machine builds them.
-static BOARD_LINKS: [Link; 7] = [
+static BOARD_LINKS: [Link; 9] = [
     // XBUS: the CMT's LPRF UART to the APE's UART2
     Link {
         kind: LinkKind::Xbus {
@@ -574,7 +574,23 @@ static BOARD_LINKS: [Link; 7] = [
         b: Endpoint::Node(&APE, "PURX"),
         ev: Ev::c(LINKS),
     },
+    // the radio's left and right, from the tuner N6100 to the codec N4100
+    radio("VAFL", "LLINEIN"),
+    radio("VAFR", "RLINEIN"),
 ];
+
+/// One of the tuner's outputs at the codec's line input it plays into.
+const fn radio(output: &'static str, input: &'static str) -> Link {
+    Link {
+        kind: LinkKind::Net(NetRole::Signal),
+        a: Endpoint::Node(&CMT, output),
+        b: Endpoint::Node(&APE, input),
+        ev: Ev::c(folder!(
+            "parts.audio: 'N4100 analogue inputs: ... LLINEIN/RLINEIN <- FM radio VAFL/VAFR' (doc:rm12/Schematics_4.0 \
+             p. 8, 9)"
+        )),
+    }
+}
 
 /// The CMT's 26 MHz VCTCXO, G7200 (4510417): the reference, one period one public step.
 static VCTCXO: Clock = Clock {

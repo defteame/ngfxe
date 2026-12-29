@@ -125,10 +125,9 @@ impl Omap1Builder {
             .camera
             .zip(knobs.camera.clone())
             .map(|(f, scene)| Box::new(CameraPins::new(scene, f)));
-        devs.links = facts
-            .links
-            .filter(|_| !knobs.alone)
-            .map(|pins| Box::new(Links::new(pins)));
+        let links = facts.links.filter(|_| !knobs.alone);
+        devs.line = links.filter(|l| l.line).map(|_| Box::default());
+        devs.links = links.map(|pins| Box::new(Links::new(pins)));
         let boot = match &knobs.start {
             Some(s) if s.at_reset => Boot::Known(s.clone()),
             Some(_) => Boot::Unknown,

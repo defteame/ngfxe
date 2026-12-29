@@ -6,7 +6,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use ngfxe_desc::soc::omap1::Omap1Point;
-use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, Part, PartRef, ResolvedNode};
+use ngfxe_desc::{Attach, Endpoint, Fact, LinkKind, NetRole, Part, PartRef, ResolvedNode};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_ip_omap::omap1::latches::gpio_pull;
 use ngfxe_part_audio::{aic23b, lm4855};
@@ -17,6 +17,7 @@ use ngfxe_part_mem::docg3::MODEL_KEY;
 use ngfxe_part_wireless::{bc213143a, bluecore2, tnetw};
 
 use crate::keys::RESET_PIN;
+use crate::links::LINE_INPUTS;
 use crate::screens::ScreenFacts;
 
 /// One floor of a DiskOnChip, data bytes.
@@ -74,6 +75,8 @@ pub struct LinkPins {
     pub purx: bool,
     /// The voice bus is on MCSI2.
     pub voice: bool,
+    /// An output of the far end's is on one of the codec's line inputs.
+    pub line: bool,
 }
 
 /// The controller of a board's keyboard.
@@ -326,6 +329,12 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
             "an SDRAM of {sdram_bytes} bytes, which the chip does not decode"
         )));
     }
+    let links = link_pins(n)?;
+    if links.is_some_and(|l| l.line) && codec.is_none() {
+        return Err(err(
+            "the other node is wired to the line inputs of a codec the board does not have",
+        ));
+    }
     Ok(BoardFacts {
         board_id: n.board.id,
         sdram_bytes,
@@ -344,7 +353,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         infrared,
         usb_supply,
         wlan,
-        links: link_pins(n)?,
+        links,
     })
 }
 
@@ -358,7 +367,7 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
     const VOICE: &str = "MCSI_2";
     let ours = |e: &Endpoint| matches!(e, Endpoint::Node(x, _) if x.id == n.node.id);
     let (mut uart, mut rts, mut cts, mut wake_out, mut wake_in, mut purx) = (None, None, None, None, None, None);
-    let mut voice = None;
+    let (mut voice, mut left, mut right) = (None, None, None);
     for l in n.board.links {
         let out = ours(&l.a);
         if !out && !ours(&l.b) {
@@ -372,6 +381,12 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
             (LinkKind::Wake, false) => (&mut wake_in, "the wake line in"),
             (LinkKind::NetDelay { .. }, false) => (&mut purx, "the chip's reset"),
             (LinkKind::Xabus, _) => (&mut voice, "the voice bus"),
+            (LinkKind::Net(NetRole::Signal), false) if l.b.pin() == LINE_INPUTS[0] => {
+                (&mut left, "the codec's left line input")
+            }
+            (LinkKind::Net(NetRole::Signal), false) if l.b.pin() == LINE_INPUTS[1] => {
+                (&mut right, "the codec's right line input")
+            }
             _ => continue,
         };
         let pin = if out { l.a.pin() } else { l.b.pin() };
@@ -415,6 +430,7 @@ fn link_pins(n: &ResolvedNode) -> Result<Option<LinkPins>, NodeRefusal> {
         wake_in: line(wake_in, "MPUIO", "the wake line in")?,
         purx: purx.is_some(),
         voice: voice.is_some(),
+        line: left.is_some() || right.is_some(),
     }))
 }
 

@@ -38,7 +38,7 @@ second-core = []
 #
 # Boards of several nodes: the joined machine, the place of a node declared absent, the links. The step node is a UPP
 # one.
-joined = ["node-upp", "dep:ngfxe-links"]
+joined = ["node-upp", "dep:ngfxe-links", "ngfxe-node-upp?/line-out"]
 #
 # The OMAP1 node crate, which builds an application engine beside a UPP step node.
 node-omap1 = ["joined", "dep:ngfxe-node-omap1"]

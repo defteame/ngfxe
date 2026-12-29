@@ -42,6 +42,7 @@ pub mod fabric;
 pub mod headset;
 #[doc(hidden)]
 pub mod inspect;
+pub mod line;
 pub mod lle;
 mod mcu_lead;
 mod mcu_wait;

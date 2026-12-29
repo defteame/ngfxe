@@ -190,6 +190,12 @@ mod links {
         ("wake-beside", "the wake line to the node beside the step node"),
     ];
 
+    /// The analogue lines' ids and names, in the board's order.
+    const LINES: [(&str, &str); 2] = [
+        ("line-1", "the first analogue line"),
+        ("line-2", "the second analogue line"),
+    ];
+
     /// Where a link ends on the machine: its node's index and line.
     fn at(runs: &[Option<&'static Node>], e: &Endpoint) -> Option<(NodeId, &'static Node)> {
         let Endpoint::Node(n, _) = e else { return None };
@@ -199,10 +205,11 @@ mod links {
 
     /// The port at the end of `l` that drives it (`out`) or that it drives.
     fn end(runs: &[Option<&'static Node>], l: &Link, out: bool) -> Option<End> {
-        let (id, n) = at(runs, if out { &l.a } else { &l.b })?;
+        let e = if out { &l.a } else { &l.b };
+        let (id, n) = at(runs, e)?;
         Some(End {
             node: id,
-            port: port_of(n.silicon.soc, l.kind, out)?,
+            port: port_of(n.silicon.soc, l.kind, out, e.pin())?,
         })
     }
 
@@ -277,6 +284,20 @@ mod links {
                     b: to,
                     latency: latency("a character of the UART [S]")?,
                 }),
+                // one receiver a pin, so a board has as many as it wires
+                LinkKind::Net(_) => {
+                    let (id, name) = LINES
+                        .get(specs.iter().filter(|s| matches!(s, LinkSpec::Line { .. })).count())
+                        .copied()
+                        .ok_or_else(|| String::from("it wires more analogue lines than this build joins"))?;
+                    specs.push(LinkSpec::Line {
+                        id,
+                        name,
+                        from,
+                        to,
+                        latency: latency("a character of the UART [S]")?,
+                    });
+                }
                 // the UART's own, above
                 _ => {}
             }

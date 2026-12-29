@@ -9,7 +9,7 @@
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::{
     Attach, Board, CameraModulePart, ClockGraph, Endpoint, Ev, Fact, Fitment, HallSwitchPart, Key, KeyWire, Keypad,
-    LcdView, Link, LinkKind, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
+    LcdView, Link, LinkKind, NetRole, Node, PanelPart, Part, PartRef, ResistorPart, ResolvedNode, TouchFilm,
 };
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{Node as _, Time};
@@ -518,6 +518,26 @@ fn joined_board_of(ape: &'static Node, purx: bool) -> &'static Board {
         links: Box::leak(links.into_boxed_slice()),
         ..BOARD
     }))
+}
+
+/// The node of [`amplified_node_of`] on a board of two, the other node's two outputs on the codec's line inputs; without
+/// the codec where `codec` says so.
+pub(crate) fn lined_node_of(start: Start, codec: bool) -> Result<Omap1Node, NodeRefusal> {
+    let ape = if codec { &APE_AMPLIFIED } else { &APE };
+    let board = joined_board_of(ape, false);
+    let line = |out, into| Link {
+        kind: LinkKind::Net(NetRole::Signal),
+        a: Endpoint::Node(board.nodes[0], out),
+        b: Endpoint::Node(ape, into),
+        ev: Ev::s("a test's link"),
+    };
+    let mut links = board.links.to_vec();
+    links.extend([line("LEFT", "LLINEIN"), line("RIGHT", "RLINEIN")]);
+    let board = Box::leak(Box::new(Board {
+        links: Box::leak(links.into_boxed_slice()),
+        ..*board
+    }));
+    built(board, start, LaidMedia::default())
 }
 
 fn built(board: &'static Board, start: impl Into<Option<Start>>, media: LaidMedia) -> Result<Omap1Node, NodeRefusal> {

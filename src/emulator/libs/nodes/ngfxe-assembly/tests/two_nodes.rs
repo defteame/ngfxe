@@ -24,6 +24,8 @@ use ngfxe_node_upp::inspect::Insides as _;
 
 /// The board.
 const BOARD: &str = "ra2-r1";
+/// The 7710's, whose modem has a radio.
+const RADIO_BOARD: &str = "rm12-r1";
 /// Machine steps a millisecond.
 const MS: u64 = 26_000;
 /// Where the application engine's program lies and starts.
@@ -44,8 +46,8 @@ const LRBCSR: u32 = 0x8A;
 /// The rings carry the port.
 const LRB_ON: u16 = 0x0006;
 
-fn board() -> Resolved {
-    CATALOGUE.resolve_board(BOARD).unwrap_or_else(|r| panic!("{}", r.why))
+fn board(id: &str) -> Resolved {
+    CATALOGUE.resolve_board(id).unwrap_or_else(|r| panic!("{}", r.why))
 }
 
 /// The application engine's program: UART2 at 1 Mbit/s from the 48 MHz clock, its request to send driven low, the voice
@@ -121,7 +123,17 @@ fn machine(beside: Vec<BesideNode>, absent: &[&str]) -> Result<Assembled, Assemb
 
 /// ... the modem built with `modem`.
 fn machine_with(modem: UppOptions, beside: Vec<BesideNode>, absent: &[&str]) -> Result<Assembled, AssemblyError> {
-    let r = board();
+    machine_on(BOARD, modem, beside, absent)
+}
+
+/// ... of the board `id`.
+fn machine_on(
+    id: &str,
+    modem: UppOptions,
+    beside: Vec<BesideNode>,
+    absent: &[&str],
+) -> Result<Assembled, AssemblyError> {
+    let r = board(id);
     let facts = ngfxe_node_upp::board::board_facts(r.board, r.node, r.silicon, r.companion).expect("the board's facts");
     let mut die = vec![0xFFu8; facts.flash_bytes as usize];
     let at = (facts.entry_branch_at - facts.flash_base) as usize;
@@ -299,6 +311,60 @@ fn the_voice_bus_carries_a_word_each_way() {
     cmt(&mut m, &mut |f| {
         assert_eq!(f.io_read(PORT[0], Origin::default()).expect("the port"), 0xFEDC);
     });
+}
+
+/// The radio on the modem's board plays into the codec on the application engine's: a station the modem tunes to stands
+/// at the codec's line inputs, left at the left one, and so it does in a machine loaded from the first. The 9500's
+/// modem has no radio, and nothing is joined there.
+#[test]
+fn the_modem_s_radio_reaches_the_codec_s_line_inputs() {
+    /// The modem's GenIO lines 0 to 15: set, and cleared 2 on.
+    const SET: u32 = 0x0601_0202;
+    /// The tuner's lines: its write enable, clock and data.
+    const WR: u8 = 8;
+    const CLK: u8 = 11;
+    const DATA: u8 = 12;
+    /// The first station's channels at the outputs (`ngfxe-part-wireless`'s `outputs`).
+    const TUNED: [u16; 2] = [0x0101, 0x0201];
+
+    let made = || {
+        let made = machine_on(RADIO_BOARD, UppOptions::default(), vec![ape()], &[]);
+        made.unwrap_or_else(|e| panic!("{e}")).machine
+    };
+    let at = |m: &Machine<AnyNode>| {
+        let AnyNode::Omap1(n) = &m.nodes()[1] else {
+            panic!("the application engine")
+        };
+        n.fab().d.line.as_deref().map(ngfxe_node_omap1::line::LineIn::words)
+    };
+    let mut m = made();
+    run(&mut m, 131, MS);
+    assert_eq!(at(&m), Some([0; 2]));
+
+    let mut pin = |line: u8, level: bool| {
+        let n = m.nodes_mut()[0].upp_mut().expect("the modem");
+        let reg = if level { SET } else { SET + 2 };
+        n.fab_mut().write(By::Cpu(0x0100_0100), 2, reg, 1 << line);
+    };
+    pin(WR, true);
+    // 87.5 MHz as the phone's software has it, but in stereo
+    for byte in [0x29u8, 0xD4, 0x31, 0x90, 0] {
+        for k in (0..8).rev() {
+            pin(DATA, byte >> k & 1 != 0);
+            pin(CLK, true);
+            pin(CLK, false);
+        }
+    }
+    pin(WR, false);
+    run(&mut m, 132, MS);
+    assert_eq!(at(&m), Some(TUNED));
+
+    let mut twin = made();
+    twin.load(&m.save().expect("a snapshot")).expect("it loads");
+    assert_eq!(at(&twin), Some(TUNED));
+    run(&mut twin, 133, MS);
+    assert_eq!(at(&twin), Some(TUNED));
+    assert_eq!(at(&built().machine), None);
 }
 
 /// The switch for a DSP that leaves an instruction out is the application engine's alone: the modem's DSP ends the run

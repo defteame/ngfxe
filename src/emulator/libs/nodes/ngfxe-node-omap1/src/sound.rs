@@ -8,6 +8,9 @@
 //! two channels, as on TIKU's node: the mean's mixer and the half difference's ([`ngfxe_part_audio::render_pairs`]),
 //! [`BEHIND`] samples behind the codec.
 //!
+//! On a board that wires a receiver to the codec's line inputs, what the bypass lets through of it is laid over the
+//! mixers' sound ([`crate::line`]).
+//!
 //! The mixers count the 12 MHz reference, whose products with their rate fit 64 bits for three years of the phone's
 //! time.
 
@@ -17,9 +20,11 @@ use core::fmt;
 
 use ngfxe_emu_core::{ClockDomain, Leaf, Time, leaf};
 use ngfxe_part_audio::resample::{self, Resampler};
-use ngfxe_part_audio::{AUDIO_RATE, Aic23b, Audio, Lm4855, SourceId, render_pairs};
+use ngfxe_part_audio::{AUDIO_BLOCK, AUDIO_RATE, Aic23b, Audio, Lm4855, SourceId, render_pairs};
 
 use ngfxe_ip_omap::omap1::mcbsp::{Far, Mcbsp};
+
+use crate::line::LineIn;
 
 /// The section of the difference's mixer.
 pub const SIDE_SECTION: Leaf = leaf!("audio", "side", ngfxe_part_audio::mixer::STATE_VERSION);
@@ -143,11 +148,31 @@ impl Sound {
         }
     }
 
-    /// What the host hears to `now`, left and right in turn.
-    pub(crate) fn render(&mut self, now: Time, sink: impl FnMut(&[i16])) {
+    /// What the host hears to `now`, left and right in turn, with the sound at the codec's line inputs `line`.
+    pub(crate) fn render(&mut self, now: Time, line: Option<&mut LineIn>, mut sink: impl FnMut(&[i16])) {
         // the last frames of a sound that has ended are in the filter still
         self.bring(|frames, mut out| frames.until(now, &mut out));
-        render_pairs(&mut self.mean, &mut self.side, now.0 / crate::REFERENCE_TICKS, sink);
+        let mut pos = self.mean.pos();
+        let mut line = line.filter(|l| l.sounds());
+        render_pairs(
+            &mut self.mean,
+            &mut self.side,
+            now.0 / crate::REFERENCE_TICKS,
+            |pairs| {
+                let Some(line) = &mut line else { return sink(pairs) };
+                let mut both = [0; 2 * AUDIO_BLOCK];
+                let both = &mut both[..pairs.len()];
+                both.copy_from_slice(pairs);
+                line.over(pos, both);
+                pos += (pairs.len() / 2) as u64;
+                sink(both);
+            },
+        );
+    }
+
+    /// The host's sample at which it hears what the codec's outputs have at `now`.
+    pub(crate) fn sample_of(&self, now: Time) -> u64 {
+        self.mean.sample_of(now.0 / crate::REFERENCE_TICKS) + BEHIND
     }
 
     /// The report's lines.

@@ -7,6 +7,7 @@
 
 mod support;
 
+use ngfxe_desc::{LinkKind, NetRole};
 use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{AgentId, LinkItem, Node, PortId, StepNode as _};
 use ngfxe_ip_upp::accif::wired::LRB_ON;
@@ -17,7 +18,11 @@ use ngfxe_node_upp::board::{BoardFacts, XbusPins};
 use ngfxe_node_upp::config::UppOptions;
 use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
+use ngfxe_node_upp::line;
 use ngfxe_node_upp::xbus::port;
+use ngfxe_part_wireless::air;
+use ngfxe_part_wireless::outputs::{Channel, Output, SILENT};
+use support::radio::{MONO, STEREO, tune_to};
 use support::{carry, facts, lay, node, node_from, ram, reset_cpu, sections_of, tone, words};
 
 const BOARD: &str = "rh20-0901";
@@ -105,7 +110,9 @@ fn the_links_hear_each_change_once() {
             level(port::RTS, true),
             level(port::WAKE_OUT, true),
             time(0),
-            level(port::PURX, true)
+            level(port::PURX, true),
+            (line::LEFT, LinkItem::Word(0)),
+            (line::RIGHT, LinkItem::Word(0)),
         ]
     );
     assert_eq!(sends(&mut n), []);
@@ -134,6 +141,53 @@ fn the_links_hear_each_change_once() {
     assert_eq!(sends(&mut n), [level(port::WAKE_OUT, true)]);
     wr(&mut n, 2, uif::BASE + uif::P1DR, 0x0000);
     assert_eq!(sends(&mut n), [level(port::WAKE_OUT, false)]);
+}
+
+/// What the FM receiver's two outputs carry is told at each change of its registers: a station's two channels, both the
+/// same where the phone or the station gives mono, nothing while it is muted, between stations or without its supply. A
+/// loaded node tells it again.
+#[test]
+fn the_receiver_s_outputs_are_told_at_each_change() {
+    let told = |n: &mut UppNode| -> Vec<u16> {
+        let words = sends(n).into_iter().filter_map(|(p, i)| match i {
+            LinkItem::Word(w) if p == line::LEFT || p == line::RIGHT => Some(w as u16),
+            _ => None,
+        });
+        words.collect()
+    };
+    let of = |station, channel| Output { station, channel }.word();
+    let mut n = node_from(&wired(), &UppOptions::default(), ENTRY);
+    assert_eq!(told(&mut n), [SILENT; 2]);
+    tune_to(&mut n, 87_500, 0, STEREO);
+    assert_eq!(told(&mut n), [of(0, Channel::Left), of(0, Channel::Right)]);
+    assert!(told(&mut n).is_empty(), "it told all of it");
+
+    let mut twin = node_from(&wired(), &UppOptions::default(), ENTRY);
+    assert_eq!(told(&mut twin), [SILENT; 2]);
+    for load in ["another state", "the same state again"] {
+        carry(&mut n, &mut twin);
+        assert_eq!(told(&mut twin), [of(0, Channel::Left), of(0, Channel::Right)], "{load}");
+    }
+
+    for (khz, first, third, want) in [
+        (87_500, 0, MONO, [of(0, Channel::Mono); 2]),
+        (91_500, 0, STEREO, [of(1, Channel::Mono); 2]),
+        (90_000, 0, STEREO, [SILENT; 2]),
+        (100_100, 0, STEREO, [of(3, Channel::Left), of(3, Channel::Right)]),
+        (100_100, air::MUTE, STEREO, [SILENT; 2]),
+        (100_100, 0, MONO, [of(3, Channel::Mono); 2]),
+    ] {
+        tune_to(&mut n, khz, first, third);
+        assert_eq!(told(&mut n), want, "{khz} kHz, {first:02X}, {third:02X}");
+    }
+    for (off, want) in [(true, SILENT), (false, of(3, Channel::Mono))] {
+        n.fab_mut().devs_mut().uem_mut().purx_asserted = off;
+        assert_eq!(told(&mut n), [want; 2], "its supply off: {off}");
+    }
+    assert_eq!(
+        ["VAFL", "VAFR", "VAFM"].map(|pin| line::port_of(LinkKind::Net(NetRole::Signal), true, pin)),
+        [Some(line::LEFT), Some(line::RIGHT), None]
+    );
 }
 
 /// The bytes among `s`, each with its time on the line.

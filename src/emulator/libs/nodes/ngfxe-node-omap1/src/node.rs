@@ -27,7 +27,7 @@ use ngfxe_emu_core::build::{NodeRefusal, Spawner};
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, HostPort, Input, MediaView, Panel, PhoneIo, PortKind, ReportAsk, ReportSection,
-    SoundStream, Switch,
+    SoundContent, SoundStream, Switch,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
@@ -55,6 +55,7 @@ use crate::fabric::Fab;
 use crate::infrared::{self, Infrared};
 use crate::keys::{self, KeyLine};
 use crate::levers;
+use crate::line;
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
 use crate::screens::Port;
@@ -145,6 +146,8 @@ enum Sec {
     Wlan,
     /// The links to the board's other node, where it has one.
     Links,
+    /// What comes from it at the codec's line inputs, where the board wires them to it.
+    LineIn,
     Sdram,
     Cpu,
     Dsp,
@@ -152,7 +155,7 @@ enum Sec {
 
 /// The sections of the parts that came after the first snapshots: one without them loads with each part at its reset, as
 /// a phone has it that never used it, and the amplifier as its serial port last told it.
-const LATER: [Sec; 9] = [
+const LATER: [Sec; 10] = [
     Sec::Sir,
     Sec::Infrared,
     Sec::Bluetooth,
@@ -162,6 +165,7 @@ const LATER: [Sec; 9] = [
     Sec::Mcsi(0),
     Sec::Mcsi(1),
     Sec::Amplifier,
+    Sec::LineIn,
 ];
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
@@ -322,6 +326,11 @@ impl Omap1Node {
                     }
                 }
             }
+            Sec::LineIn => {
+                if let Some(l) = d.line.as_deref_mut() {
+                    l.renew();
+                }
+            }
             _ => {}
         }
     }
@@ -424,6 +433,14 @@ impl Omap1Node {
             }
             (port::VOICE, LinkItem::Word(word)) if !l.held() => {
                 l.voice_frame(&mut d.mcsis[links::VOICE], word, now, fx);
+            }
+            (port::LINE_LEFT | port::LINE_RIGHT, LinkItem::Word(word)) => {
+                // a sound at the codec, which the chip does not hear
+                if let Some(line) = d.line.as_deref_mut() {
+                    line.told(usize::from(at == port::LINE_RIGHT), word as u16);
+                    d.line_way(now);
+                }
+                return;
             }
             _ => return,
         }
@@ -646,6 +663,9 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     if d.links.is_some() {
         t.add_at(Sec::Links, Place::ONLY, &links::SECTION);
     }
+    if d.line.is_some() {
+        t.add_at(Sec::LineIn, Place::ONLY, &line::SECTION);
+    }
     t.add_at(Sec::Sdram, Place::ONLY, &crate::sdram::SECTION);
     t.add_at(Sec::Cpu, Place::core(crate::AGENTS[0]), &ngfxe_cpu_arm::arch::SECTION);
     t.add_at(Sec::Side, Place::ONLY, &dsp::SECTION);
@@ -851,6 +871,11 @@ impl Node for Omap1Node {
                     l.visit(v);
                 }
             }
+            Sec::LineIn => {
+                if let Some(l) = d.line.as_deref_mut() {
+                    l.visit(v);
+                }
+            }
             Sec::Sdram => f.rows.visit(v),
             Sec::Cpu => Processor::visit(&mut *self.cpu, v),
             Sec::Side => d.side.s.read(v),
@@ -874,7 +899,12 @@ impl Node for Omap1Node {
         for (s, _) in LATER.into_iter().zip(came).filter(|(_, came)| !came) {
             self.renew(s);
         }
-        let d = &self.fab.d;
+        let now = self.fab.now();
+        let d = &mut *self.fab.d;
+        if let Some(l) = d.line.as_deref_mut() {
+            l.loaded();
+        }
+        d.line_way(now);
         self.cpu.set_rate(d.tree().mpu);
         // a wait that begins after the node's time, by the core's own rate, has not stopped the clock yet
         let waits = d.clkm.timers_idle() && self.cpu.waiting() && self.fab.lines() == IrqInputs(0);
@@ -1067,8 +1097,9 @@ impl PhoneIo for Omap1Node {
     /// Renders the mixers up to the node's time.
     fn render_sound(&mut self, stream: usize, sink: &mut dyn FnMut(&[i16])) {
         let now = self.fab.now();
-        if let (0, Some(sound)) = (stream, self.fab.d.sound.as_deref_mut()) {
-            sound.render(now, sink);
+        let d = &mut *self.fab.d;
+        if let (0, Some(sound)) = (stream, d.sound.as_deref_mut()) {
+            sound.render(now, d.line.as_deref_mut(), sink);
         }
     }
 
@@ -1077,6 +1108,25 @@ impl PhoneIo for Omap1Node {
             (0, Some(sound)) => sound.mean.pos(),
             _ => 0,
         }
+    }
+
+    fn sound_wants(&mut self, out: &mut Vec<[u8; 32]>) {
+        if let Some(l) = self.fab.d.line.as_deref_mut() {
+            l.wants(out);
+        }
+    }
+
+    fn sounds_waiting(&mut self, out: &mut Vec<[u8; 32]>) {
+        let now = self.fab.now();
+        let d = &mut *self.fab.d;
+        if let (Some(l), Some(sound)) = (d.line.as_deref_mut(), &d.sound) {
+            l.waiting(sound.sample_of(now), out);
+        }
+    }
+
+    fn sound_supply(&mut self, sha256: [u8; 32], content: &SoundContent) -> bool {
+        let line = self.fab.d.line.as_deref_mut();
+        line.is_some_and(|l| l.given(sha256, content))
     }
 
     fn media(&self) -> usize {

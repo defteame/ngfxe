@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The links between the nodes of a machine, by mechanism: a UART's characters and flow-control lines, a net's levels,
-//! a PCM link's words (`docs/architecture/machine.md#nodes-agents-and-links`). A link's kind is its mechanism, and the
-//! board's name for it (Nokia's `XBUS`, `XABUS`) a field.
+//! a PCM link's words, what an analogue line carries (`docs/architecture/machine.md#nodes-agents-and-links`). A link's
+//! kind is its mechanism, and the board's name for it (Nokia's `XBUS`, `XABUS`) a field.
 //!
 //! [`BoardLinks`] is a board's set, the machine's [`Links`]. Each port it joins feeds one wire (one direction of one
 //! link); an item sent at time `t` is due at the far end at `t` plus its latency, and arrives when the receiver's time
@@ -13,6 +13,7 @@
 //! | [`LinkSpec::Uart`] | the characters both ways; each end's RTS to the other's CTS, where wired | a character: its own line time, start bit to stop bits; a level: the flow lines' latency | the least character time it is declared for |
 //! | [`LinkSpec::Net`] | its driver to its receiver | the net's latency | the same |
 //! | [`LinkSpec::Pcm`] | the words both ways | the words' latency | the same |
+//! | [`LinkSpec::Line`] | the words of its driver to its receiver | the words' latency | the same |
 //!
 //! **Declared latencies.** Every latency is a declared value with its basis, at least [`MIN_LATENCY`] ticks: the least
 //! latency from one node to another is how far the machine lets the other run ahead of it, so a zero or a one-tick
@@ -119,6 +120,20 @@ pub enum LinkSpec {
         /// The words' latency.
         latency: Latency,
     },
+    /// An analogue line: what its driver puts on it, as a word at each change. The two nodes agree on the words; no
+    /// sample crosses.
+    Line {
+        /// Its id.
+        id: &'static str,
+        /// The board's name for it.
+        name: &'static str,
+        /// The driver's end.
+        from: End,
+        /// The receiver's end.
+        to: End,
+        /// The words' latency.
+        latency: Latency,
+    },
 }
 
 impl LinkSpec {
@@ -126,7 +141,10 @@ impl LinkSpec {
     #[must_use]
     pub const fn id(&self) -> &'static str {
         match *self {
-            LinkSpec::Uart { id, .. } | LinkSpec::Net { id, .. } | LinkSpec::Pcm { id, .. } => id,
+            LinkSpec::Uart { id, .. }
+            | LinkSpec::Net { id, .. }
+            | LinkSpec::Pcm { id, .. }
+            | LinkSpec::Line { id, .. } => id,
         }
     }
 
@@ -134,7 +152,10 @@ impl LinkSpec {
     #[must_use]
     pub const fn name(&self) -> &'static str {
         match *self {
-            LinkSpec::Uart { name, .. } | LinkSpec::Net { name, .. } | LinkSpec::Pcm { name, .. } => name,
+            LinkSpec::Uart { name, .. }
+            | LinkSpec::Net { name, .. }
+            | LinkSpec::Pcm { name, .. }
+            | LinkSpec::Line { name, .. } => name,
         }
     }
 
@@ -145,6 +166,7 @@ impl LinkSpec {
             LinkSpec::Uart { .. } => "UART",
             LinkSpec::Net { .. } => "net",
             LinkSpec::Pcm { .. } => "PCM",
+            LinkSpec::Line { .. } => "line",
         }
     }
 
@@ -169,6 +191,7 @@ impl LinkSpec {
                 l
             }
             LinkSpec::Net { from, to, latency, .. } => alloc::vec![wire(from, to, Takes::Levels, latency)],
+            LinkSpec::Line { from, to, latency, .. } => alloc::vec![wire(from, to, Takes::Words, latency)],
             LinkSpec::Pcm { a, b, latency, .. } => {
                 alloc::vec![wire(a, b, Takes::Words, latency), wire(b, a, Takes::Words, latency),]
             }
@@ -338,8 +361,8 @@ impl BoardLinks {
                 name,
                 version: LINK_SECTION_VERSION,
                 reads_from: LINK_SECTION_VERSION,
-                // a snapshot from before a board's voice bus was joined: nothing is on its way
-                optional: matches!(s, LinkSpec::Pcm { .. }),
+                // a snapshot from before a board's voice bus or analogue lines were joined: nothing is on its way
+                optional: matches!(s, LinkSpec::Pcm { .. } | LinkSpec::Line { .. }),
                 owner: module_path!(),
                 parts: Parts {
                     agent: "",

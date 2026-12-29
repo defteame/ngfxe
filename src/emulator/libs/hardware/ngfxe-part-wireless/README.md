@@ -10,6 +10,8 @@ their boards give it.
   registers), its enable on a separate pin or held on. Sections `tea5767` and the decoder's `three_wire`.
 - `air`: the stations every tuner hears: five, each playing built-in sounds (`ngfxe-sounds`) as a function of guest
   time, and the chip's search. No state.
+- `outputs`: what a receiver's left and right outputs carry, as words on an analogue line to another node, and the sound
+  a word stands for. No state.
 - `cim50m5a`: the TIKU boards' IrDA transceiver, powered by its shutdown line; the loopback echo is the infrared
   controller's.
 - `bluecore2`: CSR's BlueCore2 at its UART and its lines, the 7610's (ST's TJA4) and the 6230's: the link's handshake,

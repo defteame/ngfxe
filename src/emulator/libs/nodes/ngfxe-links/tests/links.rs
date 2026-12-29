@@ -120,6 +120,32 @@ fn levels_and_words_take_their_declared_latency() {
     assert_eq!(due(&mut l, APE, 2_000_000), [(PortId(3), LinkItem::Level(true))]);
 }
 
+/// An analogue line carries words one way, each its latency later; a level on it, or a word back, is nobody's.
+#[test]
+fn an_analogue_line_carries_words_one_way() {
+    let line = |id, port| LinkSpec::Line {
+        id,
+        name: "a receiver's output",
+        from: at(CMT, port),
+        to: at(APE, port),
+        latency: Latency {
+            ticks: 100,
+            basis: "the test's",
+        },
+    };
+    let mut l = BoardLinks::new(2, &[line("line-1", 7), line("line-2", 8)]).expect("the links");
+    assert_eq!((l.lookahead(CMT, APE), l.lookahead(APE, CMT)), (Time(100), Time::NEVER));
+    assert_eq!(l.rows()[0].kind, "line");
+    assert!(l.sections().iter().all(|s| s.optional), "an older snapshot has none");
+    l.send(CMT, PortId(7), Time(5), LinkItem::Word(0x101)).expect("a word");
+    l.send(CMT, PortId(8), Time(6), LinkItem::Word(0x201)).expect("a word");
+    l.send(APE, PortId(7), Time(6), LinkItem::Word(1)).expect("nobody's");
+    assert!(l.send(CMT, PortId(7), Time(7), LinkItem::Level(true)).is_err());
+    assert!(due(&mut l, CMT, 1_000).is_empty());
+    assert_eq!(due(&mut l, APE, 105), [(PortId(7), LinkItem::Word(0x101))]);
+    assert_eq!(due(&mut l, APE, 106), [(PortId(8), LinkItem::Word(0x201))]);
+}
+
 /// Items due at one time arrive by the time they were sent, then in the board's order of the links; on one wire, in
 /// the order they were sent.
 #[test]

@@ -25,6 +25,9 @@ xlat-wasm = ["dsp-lle", "dep:ngfxe-xlat-wasm"]
 # The MCU's translator in the browser executor, on by default (the page's `?mcuxlat=off` turns it off). The web core's
 # LLE module and the bench's wasm module turn it on.
 mcu-xlat-wasm = ["xlat-wasm", "dep:ngfxe-xlat-arm"]
+# What the FM receiver's outputs carry goes to the board's other node (`src/line.rs`), through the assembly's `joined`: a
+# board of one node has none, and its build stays without it.
+line-out = []
 
 [dependencies]
 ngfxe-emu-core = { workspace = true }
@@ -104,8 +107,8 @@ ngfxe-catalogue = { workspace = true, features = ["upp"] }
 ngfxe-isa-c55x = { workspace = true }
 # the core's bare harness, for the RHEA test
 ngfxe-cpu-c55x = { workspace = true, features = ["harness"] }
-# `dsp-lle` for this crate's tests
-ngfxe-node-upp = { workspace = true, features = ["dsp-lle"] }
+# `dsp-lle` and `line-out` for this crate's tests
+ngfxe-node-upp = { workspace = true, features = ["dsp-lle", "line-out"] }
 # the synthesiser's song made in code, played by tests/midi_stop.rs
 ngfxe-dsp-hle-mdi = { workspace = true, features = ["fixture"] }
 # the device tests' bench and fabrics (the scratch blocks' census, the SIM UART, the ports)

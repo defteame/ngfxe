@@ -179,8 +179,8 @@ mod tests {
             .collect()
     }
 
-    /// Two nodes, four agents; XBUS, XABUS and the delayed PURX between them, on the same pins of both boards; two media
-    /// from two images and a card.
+    /// Two nodes, four agents; XBUS, XABUS and the delayed PURX between them, on the same pins of both boards, and the
+    /// 7710's radio at its codec; two media from two images and a card.
     #[test]
     fn each_board_joins_two_nodes() {
         for (b, cmt, ape, media) in [
@@ -205,8 +205,17 @@ mod tests {
                     _ => "other",
                 })
                 .collect();
-            assert_eq!(kinds, ["xbus", "rts", "rts", "wake", "wake", "xabus", "delay"]);
-            assert_eq!(pins(b), pins(&ra2::RA2_R1));
+            assert_eq!(kinds[..7], ["xbus", "rts", "rts", "wake", "wake", "xabus", "delay"]);
+            assert_eq!(pins(b)[..7], pins(&ra2::RA2_R1));
+            let radio: &[[(&str, &str); 2]] = if core::ptr::eq(b, &rm12::RM12_R1) {
+                &[
+                    [("cmt", "VAFL"), ("ape", "LLINEIN")],
+                    [("cmt", "VAFR"), ("ape", "RLINEIN")],
+                ]
+            } else {
+                &[]
+            };
+            assert_eq!(pins(b)[7..], *radio);
             assert_eq!(
                 slots(media),
                 [

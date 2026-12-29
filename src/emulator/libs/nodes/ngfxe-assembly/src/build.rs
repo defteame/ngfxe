@@ -496,11 +496,18 @@ pub(crate) fn beside_node(
 /// The port a node of line `soc` has at a board link of `kind`, the one it drives (`out`) or the one the far end does.
 /// `None`: its node crate joins no such link, as its model has no such block yet.
 #[cfg(feature = "joined")]
-pub(crate) const fn port_of(soc: SocKind, kind: ngfxe_desc::LinkKind, out: bool) -> Option<ngfxe_emu_core::PortId> {
+pub(crate) fn port_of(
+    soc: SocKind,
+    kind: ngfxe_desc::LinkKind,
+    out: bool,
+    pin: &str,
+) -> Option<ngfxe_emu_core::PortId> {
     match soc {
-        SocKind::Upp => ngfxe_node_upp::xbus::port_of(kind, out),
+        SocKind::Upp => {
+            ngfxe_node_upp::xbus::port_of(kind, out).or_else(|| ngfxe_node_upp::line::port_of(kind, out, pin))
+        }
         #[cfg(feature = "node-omap1")]
-        SocKind::Omap1 => ngfxe_node_omap1::links::port_of(kind, out),
+        SocKind::Omap1 => ngfxe_node_omap1::links::port_of(kind, out, pin),
         _ => None,
     }
 }

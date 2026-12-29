@@ -42,6 +42,7 @@ use crate::clocks::Tree;
 use crate::dsp::Side;
 use crate::infrared::Infrared;
 use crate::keys::Matrix;
+use crate::line::LineIn;
 use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
 use crate::screens::Screens;
@@ -202,6 +203,8 @@ pub struct Devs {
     pub sound: Option<Box<Sound>>,
     /// The amplifier behind the codec, and the serial port that sets it.
     pub amplifier: Option<(u8, Lm4855)>,
+    /// What the board's other node sends to the codec's line inputs, where the board wires them to it.
+    pub line: Option<Box<LineIn>>,
     /// What the clocks it gives McBSP1 were last worked out from.
     clocked: Option<Clocked>,
     /// The board's keys on the keyboard's matrix, where it has any.
@@ -361,6 +364,7 @@ impl Devs {
             codec: None,
             sound: None,
             amplifier: None,
+            line: None,
             clocked: None,
             matrix: None,
             keyboard: None,
@@ -526,6 +530,14 @@ impl Devs {
             return None;
         }
         Some(sound::clocks(codec, &self.mcbsps[2]))
+    }
+
+    /// The way from the codec's line inputs to a person, as it stands from `now` on.
+    pub(crate) fn line_way(&mut self, now: Time) {
+        if let (Some(line), Some(codec), Some(sound)) = (&mut self.line, &self.codec, &self.sound) {
+            let amp = self.amplifier.as_ref().map(|(_, chip)| chip);
+            line.look(sound.sample_of(now), codec, amp);
+        }
     }
 
     /// The chip out of its reset at the context's time: every block but the real-time clock, which its own supply

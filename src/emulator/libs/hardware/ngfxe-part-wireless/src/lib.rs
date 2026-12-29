@@ -5,7 +5,7 @@
 //!
 //! The parts of the `wireless` kind (`docs/architecture/repo-layout.md#kinds-the-prefix-its-group-and-its-layer`), one
 //! module per chip, each answering its software through the buses and pins its board wires it to. The FM tuners
-//! ([`tea5757`] and [`tea5767`]) use the same stations in [`air`].
+//! ([`tea5757`] and [`tea5767`]) use the same stations in [`air`]; [`outputs`] is what a tuner's audio outputs carry.
 //!
 //! `no_std`; no floating point, no host access. [`tnetw`] alone allocates: its memories are on the heap.
 
@@ -19,6 +19,7 @@ pub mod bluecore2;
 pub mod cim50m5a;
 pub mod controller;
 pub mod lrb5;
+pub mod outputs;
 pub mod tea5757;
 pub mod tea5767;
 pub mod tnetw;

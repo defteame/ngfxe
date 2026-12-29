@@ -15,6 +15,7 @@ use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _};
 use ngfxe_emu_machine::{Machine, RunStop, SectionOwner};
 use ngfxe_emu_state::d4sn;
 use ngfxe_emu_testkit::synthetic::synthetic_image;
+use ngfxe_node_upp::line;
 use ngfxe_node_upp::xbus::port;
 
 /// The board the synthetic trial runs on.
@@ -204,18 +205,27 @@ fn a_link_to_an_absent_node_carries_nothing() {
 }
 
 /// The assembled node is the machine's way to its link ports: what the node sends comes out, first its lines' idle
-/// levels and the time a character must take, and what is delivered goes in.
+/// levels, the time a character must take and what its FM receiver's two outputs carry, and what is delivered goes in.
 #[test]
 fn the_step_node_s_link_ports_answer_through_the_assembled_node() {
     let mut a = built(two(xbus("ape")), &["ape"]);
     let mut sent = Vec::new();
     a.machine.node_mut(0).take_sends(&mut sent);
     let ports: Vec<_> = sent.iter().map(|(p, _)| *p).collect();
-    assert_eq!(ports, [port::RTS, port::WAKE_OUT, port::DATA], "{sent:?}");
+    assert_eq!(
+        ports,
+        [port::RTS, port::WAKE_OUT, port::DATA, line::LEFT, line::RIGHT],
+        "{sent:?}"
+    );
     assert_eq!(
         (sent[0].1, sent[1].1),
         (LinkItem::Level(true), LinkItem::Level(true)),
         "idle, the wake line by its pull-up"
+    );
+    assert_eq!(
+        (sent[3].1, sent[4].1),
+        (LinkItem::Word(0), LinkItem::Word(0)),
+        "a receiver that is off is silent"
     );
     let before = sections(&mut a.machine);
     a.machine.node_mut(0).deliver(port::CTS, LinkItem::Level(false));

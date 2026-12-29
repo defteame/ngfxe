@@ -744,6 +744,7 @@ impl Fab {
                 }
             }
         }
+        self.d.line_way(now);
         moved
     }
 

@@ -10,13 +10,15 @@ mod support;
 
 use ngfxe_cpu_arm::ArmBus as _;
 use ngfxe_emu_core::pins::i2c::I2cTarget as _;
-use ngfxe_emu_core::surface::PhoneIo as _;
-use ngfxe_emu_core::{Effects, FaultPolicy, Node as _, NodeRun, Origin, RunExit, Time};
+use ngfxe_emu_core::surface::{PhoneIo as _, SoundContent};
+use ngfxe_emu_core::{Effects, FaultPolicy, LinkItem, Node as _, NodeRun, Origin, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::{clocks, latches, mcbsp};
 use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::links::port;
 use ngfxe_node_omap1::{Omap1Node, REFERENCE_TICKS, SDRAM_BASE};
 use ngfxe_part_audio::aic23b::{self, reg};
+use ngfxe_part_wireless::outputs::{self, Channel, Output};
 use support::{bytes, later_parts, load_from_before};
 
 const CODE: u32 = SDRAM_BASE + 0x8000;
@@ -43,6 +45,8 @@ fn run(n: &mut Omap1Node, h: u64) {
             "{exit:?}: {:?}",
             n.take_halt()
         );
+        // on a board of two nodes it goes on once the links have what it sent
+        n.take_sends(&mut Vec::new());
     }
 }
 
@@ -213,6 +217,141 @@ fn a_snapshot_from_before_the_amplifier_has_it_as_its_port_last_told_it() {
             assert!((at - want).abs() <= 40, "{word:?}: {left} and {right}");
         }
     }
+}
+
+/// The first station's two channels, as the other node names them, and their decoding: 8,480 on the left, -4,240 on
+/// the right.
+fn station() -> ([Output; 2], [u8; 32], SoundContent) {
+    let of = |channel| Output { station: 0, channel };
+    let form = outputs::stretch(of(Channel::Left), 0).unwrap().form;
+    let pcm: Vec<i16> = [8_480, -4_240].into_iter().cycle().take(2 * 32_000).collect();
+    (
+        [of(Channel::Left), of(Channel::Right)],
+        form.sha256,
+        SoundContent::Pcm(pcm.into()),
+    )
+}
+
+/// A node whose codec has its line inputs on its outputs as the phones set it for a radio, at 0 dB, its converters off.
+fn radio() -> Omap1Node {
+    let mut n = support::lined_node_of(still(), true).unwrap();
+    n.deliver(port::PURX, LinkItem::Level(true));
+    for (number, bits) in [
+        (reg::PHONE_LEFT, 0x130),
+        (reg::LINE_LEFT, 0x117),
+        (reg::ANALOG, 0x10A),
+        (reg::POWER_DOWN, 0x06E),
+    ] {
+        tell(&mut n, number, bits);
+    }
+    amplifier(&mut n, 4, 23);
+    let next = n.now().0 + FRAME;
+    run(&mut n, next);
+    n
+}
+
+/// The other node says what its outputs carry.
+fn say(n: &mut Omap1Node, words: [u16; 2]) {
+    for (port, word) in [port::LINE_LEFT, port::LINE_RIGHT].into_iter().zip(words) {
+        n.deliver(port, LinkItem::Word(word.into()));
+    }
+}
+
+/// What the host hears of the next `frames` frames, past what it hears late.
+fn next(n: &mut Omap1Node, frames: u64) -> Vec<[i16; 2]> {
+    let from = n.now().0;
+    run(n, from + 88 * FRAME);
+    let _ = heard(n);
+    run(n, from + (88 + frames) * FRAME);
+    heard(n)
+}
+
+/// The sound at the codec's line inputs is heard through its bypass, left and right apart, once the host has given it:
+/// at the inputs' volume and the amplifier's, on the headset's pair, and on the loudspeaker by the left headphone
+/// output. The converters, whose port stands still, have no part in it.
+#[test]
+fn the_line_inputs_are_heard_through_the_bypass() {
+    let ([left, right], sha256, content) = station();
+    let mut n = radio();
+    assert!(next(&mut n, 80).iter().all(|p| *p == [0, 0]), "nothing at the inputs");
+    say(&mut n, [left.word(), right.word()]);
+    assert!(next(&mut n, 80).iter().all(|p| *p == [0, 0]), "not given yet");
+    let mut wants = Vec::new();
+    n.sound_wants(&mut wants);
+    assert_eq!(wants, [sha256]);
+    assert!(n.sound_supply(sha256, &content) && !n.sound_supply(sha256, &content));
+
+    let hears = |n: &mut Omap1Node, want: [i16; 2], what: &str| {
+        let got = next(n, 80);
+        assert_eq!(got.len(), 160);
+        assert!(got.iter().all(|p| *p == want), "{what}: {:?}", got[0]);
+    };
+    hears(&mut n, [2_500, -1_250], "0 dB");
+    // a word from the other node has the node look at the codec's settings, as the software's own word does
+    let set = |n: &mut Omap1Node, number, bits| {
+        tell(n, number, bits);
+        say(n, [left.word(), right.word()]);
+    };
+    set(&mut n, reg::LINE_LEFT, 0x110);
+    hears(&mut n, [746, -373], "10.5 dB down");
+    set(&mut n, reg::LINE_LEFT, 0x197);
+    hears(&mut n, [0, 0], "muted");
+    set(&mut n, reg::LINE_LEFT, 0x117);
+    amplifier(&mut n, 5, 23);
+    set(&mut n, reg::PHONE_LEFT, 0x079);
+    hears(&mut n, [2_500, 2_500], "the loudspeaker");
+    set(&mut n, reg::ANALOG, 0x012);
+    hears(&mut n, [0, 0], "the bypass off");
+    set(&mut n, reg::ANALOG, 0x01A);
+    hears(&mut n, [2_500, 2_500], "beside the converter");
+    say(&mut n, [outputs::SILENT; 2]);
+    hears(&mut n, [0, 0], "the other node says nothing plays");
+
+    let why = support::lined_node_of(still(), false).err().unwrap().to_string();
+    assert!(why.contains("line inputs of a codec"), "{why}");
+}
+
+/// A node saved while the line inputs play goes on as the one it was saved from, once the host has given the sound
+/// again. A snapshot from before the board had the amplifier or its lines joined loads with both lines silent, and the
+/// other node's next words bring them: the amplifier stands as it was told.
+#[test]
+fn a_saved_node_goes_on_with_its_line_inputs() {
+    let ([left, right], sha256, content) = station();
+    let mut a = radio();
+    say(&mut a, [left.word(), right.word()]);
+    let _ = next(&mut a, 80);
+    assert!(a.sound_supply(sha256, &content));
+    let _ = next(&mut a, 80);
+    let mut b = support::lined_node_of(still(), true).unwrap();
+    for (i, s) in saved(&mut a).iter().enumerate() {
+        let mut r = Loader::new("a node's section", s);
+        b.visit_section(i, &mut r);
+        assert_eq!((r.remaining(), r.into_error()), (0, None));
+    }
+    b.loaded();
+    let mut waiting = Vec::new();
+    b.sounds_waiting(&mut waiting);
+    assert_eq!(waiting, [sha256]);
+    assert!(b.sound_supply(sha256, &content));
+    let goes_on = [&mut a, &mut b].map(|n| next(n, 160));
+    assert!(goes_on[0].iter().all(|p| *p == [2_500, -1_250]));
+    assert_eq!(goes_on[0], goes_on[1]);
+
+    let mut old = radio();
+    say(&mut old, [left.word(), right.word()]);
+    let names: Vec<String> = later_parts(&mut old).into_iter().map(|(name, _)| name).collect();
+    assert!(
+        ["lm4855", "line-in"]
+            .iter()
+            .all(|l| names.iter().any(|n| n.contains(l))),
+        "{names:?}"
+    );
+    load_from_before(&mut old, &mut a);
+    assert!(next(&mut old, 80).iter().all(|p| *p == [0, 0]));
+    say(&mut old, [left.word(), right.word()]);
+    let _ = next(&mut old, 80);
+    assert!(old.sound_supply(sha256, &content));
+    assert!(next(&mut old, 80).iter().all(|p| *p == [2_500, -1_250]));
 }
 
 /// Without a clock on the DSP's peripherals nothing moves; it does as soon as there is one.

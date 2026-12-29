@@ -19,8 +19,8 @@
 //! since, and a 0.4.5 snapshot restores under the one from before by the same second try. The delay line's section is
 //! optional (`ngfxe-node-upp`), so a snapshot without it restores with the line empty.
 //!
-//! The 9500's board gains facts while its phones are kept already: each digest a phone of it may carry has a line, and
-//! what it gains loads in such a phone as after a reset.
+//! The 9500's board and the 7710's gain facts while their phones are kept already: each digest a phone of theirs may
+//! carry has a line, and what the board gains loads in such a phone as after a reset.
 //!
 //! A board's hash may move more than once, and its phones may have been kept before each move: [`digests_before`] gives
 //! every digest the tables have of it. Nothing here enters a descriptor, a digest or a key.
@@ -160,14 +160,21 @@ pub fn rx_delay_before(board_id: &str) -> Option<&'static DigestBefore> {
 
 /// Each digest a board was used with before it gained facts, the oldest first. The 9500's: before its modem's boot ROM
 /// had a time of its own after a reset, and before its board had its Bluetooth chip, its infrared transceiver and its
-/// USB connector.
-pub const KEPT: [DigestBefore; 1] = [DigestBefore {
-    board: "ra2-r1",
-    digest_before: 0x405b_62e6_3760_20c6,
-}];
+/// USB connector. The 7710's: before its radio was wired to its codec.
+pub const KEPT: &[DigestBefore] = &[
+    DigestBefore {
+        board: "ra2-r1",
+        digest_before: 0x405b_62e6_3760_20c6,
+    },
+    #[cfg(feature = "upp-omap1")]
+    DigestBefore {
+        board: "rm12-r1",
+        digest_before: 0x1685_796d_1ea8_f7fc,
+    },
+];
 
 /// The tables of the corrections above that keep the die as it is.
-const DIGESTS: [&[DigestBefore]; 3] = [&VIEWS, &RX_DELAYS, &KEPT];
+const DIGESTS: [&[DigestBefore]; 3] = [&VIEWS, &RX_DELAYS, KEPT];
 
 /// The digests `board_id` had before, one for each time such a correction moved its configuration hash: its view
 /// ([`VIEWS`]), its RF part's receive delay ([`RX_DELAYS`]) or the facts it gained ([`KEPT`]). None for a board whose

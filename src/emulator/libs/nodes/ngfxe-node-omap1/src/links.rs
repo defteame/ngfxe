@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What joins the chip to the board's other node, as the machine's link ports ([`port`]): the inter-processor UART
-//! (Nokia's XBUS), its flow lines, the two wake lines, the chip's reset and the voice bus (Nokia's XABUS).
+//! (Nokia's XBUS), its flow lines, the two wake lines, the chip's reset, the voice bus (Nokia's XABUS) and the codec's
+//! line inputs ([`crate::line`]).
 //!
 //! The lines, as the 9500's application software uses them \[C:fw: `XbusDma.pdd` of the kernel image, 05.22\]:
 //!
@@ -28,7 +29,7 @@
 
 use alloc::vec::Vec;
 
-use ngfxe_desc::LinkKind;
+use ngfxe_desc::{LinkKind, NetRole};
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::{Effects, LinkItem, PortId, Time};
 use ngfxe_ip_omap::omap1::mcsi::{CHANNELS, Mcsi};
@@ -65,12 +66,19 @@ pub mod port {
     pub const PURX: PortId = PortId(5);
     /// The voice bus, a word a frame each way.
     pub const VOICE: PortId = PortId(6);
+    /// What the far end's output at the codec's left line input carries.
+    pub const LINE_LEFT: PortId = PortId(7);
+    /// The same at its right one.
+    pub const LINE_RIGHT: PortId = PortId(8);
 }
 
-/// The node's port at a board link of `kind`: the one it drives (`out`) or the one the far end drives. `None`: the
-/// node joins no such link.
+/// The codec's line inputs, by the names of its pins, left and right.
+pub(crate) const LINE_INPUTS: [&str; 2] = ["LLINEIN", "RLINEIN"];
+
+/// The node's port at the end `pin` of a board link of `kind`: the one it drives (`out`) or the one the far end drives.
+/// `None`: the node joins no such link.
 #[must_use]
-pub const fn port_of(kind: LinkKind, out: bool) -> Option<PortId> {
+pub fn port_of(kind: LinkKind, out: bool, pin: &str) -> Option<PortId> {
     match (kind, out) {
         (LinkKind::Xbus { .. }, _) => Some(port::DATA),
         (LinkKind::Rts, true) => Some(port::RTS),
@@ -79,6 +87,8 @@ pub const fn port_of(kind: LinkKind, out: bool) -> Option<PortId> {
         (LinkKind::Wake, false) => Some(port::WAKE_IN),
         (LinkKind::NetDelay { .. }, false) => Some(port::PURX),
         (LinkKind::Xabus, _) => Some(port::VOICE),
+        (LinkKind::Net(NetRole::Signal), false) if pin == LINE_INPUTS[0] => Some(port::LINE_LEFT),
+        (LinkKind::Net(NetRole::Signal), false) if pin == LINE_INPUTS[1] => Some(port::LINE_RIGHT),
         _ => None,
     }
 }
@@ -271,6 +281,7 @@ mod tests {
             wake_in: 3,
             purx: true,
             voice: false,
+            line: false,
         });
         assert!(l.held());
         assert_eq!((l.purx(false), l.held()), (Purx::Same, true));

@@ -9,14 +9,13 @@ mod support;
 
 use ngfxe_emu_core::Node as _;
 use ngfxe_emu_core::surface::{PhoneIo, SoundContent};
-use ngfxe_ip_upp::pup;
 use ngfxe_node_upp::UppNode;
 use ngfxe_node_upp::accline::AccessoryFit;
 use ngfxe_node_upp::config::UppOptions;
-use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
 use ngfxe_part_wireless::air;
 use ngfxe_pmic_uem::{level, mode, reg, uemek};
+use support::radio::{MONO, STEREO, pin, tune_to};
 use support::{carry, facts, load_section, node_from, sections_of, tone};
 
 const PC: u32 = 0x0100_0100;
@@ -33,33 +32,10 @@ const ONE: u16 = 0xE8E7;
 const BOTH: u16 = 0xF8E7;
 /// The LM4855's step at which a station plays as its file: eight above the one the radio starts with.
 const AS_THE_FILE: u8 = 20;
-/// The tuner's third byte: high-side injection and a search up, in stereo or with mono forced.
-const STEREO: u8 = 0xB0;
-const MONO: u8 = 0xB8;
-
-/// Moves GenIO `pin` to `level` by its bank's set or clear register.
-fn pin(n: &mut UppNode, pin: u8, level: bool) {
-    let off = match (pin < 16, level) {
-        (true, true) => pup::PSR1,
-        (true, false) => pup::PCR1,
-        (false, true) => pup::PSR2,
-        (false, false) => pup::PCR2,
-    };
-    n.fab_mut().write(By::Cpu(PC), 2, pup::BASE + off, 1 << (pin % 16));
-}
 
 /// Tunes the TEA5767 to the first station, 87.5 MHz, with the third byte `third`.
 fn tune(n: &mut UppNode, third: u8) {
-    let word = air::pll_for(&[0, 0, third, 0x10, 0], 87_500_000).to_be_bytes();
-    pin(n, 8, true);
-    for byte in [word[0], word[1], third, 0x10, 0] {
-        for k in (0..8).rev() {
-            pin(n, 12, byte >> k & 1 != 0);
-            pin(n, 11, true);
-            pin(n, 11, false);
-        }
-    }
-    pin(n, 8, false);
+    tune_to(n, 87_500, 0, third);
 }
 
 /// Sends the LM4855 `word`, the least significant bit first.

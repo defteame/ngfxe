@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-links"
-description = "The links between the nodes of a machine, by mechanism: a UART's characters and flow-control lines, a net's levels, a PCM link's words"
+description = "The links between the nodes of a machine, by mechanism: a UART's characters and flow-control lines, a net's levels, a PCM link's words, what an analogue line carries"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

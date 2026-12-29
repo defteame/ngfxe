@@ -41,6 +41,7 @@ use ngfxe_emu_core::{LinkItem, PortId};
 
 use crate::board::XbusPins;
 use crate::devs::Devs;
+use crate::line::LineOut;
 use crate::lle::LleDevs;
 use crate::lle::crates::megacell::pcm::PcmPort;
 use crate::node::{TPS, UppNode};
@@ -148,6 +149,9 @@ pub(crate) struct Xbus {
     /// A load visited the serial port's section ([`Xbus::loaded`]).
     #[skip(transient)]
     port_loaded: bool,
+    /// What the FM receiver's outputs were last told to carry.
+    #[skip(transient)]
+    line: LineOut,
 }
 
 impl Xbus {
@@ -168,6 +172,7 @@ impl Xbus {
                 says: false,
             },
             port_loaded: false,
+            line: LineOut::new(),
         }
     }
 
@@ -186,8 +191,9 @@ impl Xbus {
     }
 
     /// A load begins (`visited` false), or it visited the serial port's section.
-    pub(crate) const fn loading(&mut self, visited: bool) {
+    pub(crate) fn loading(&mut self, visited: bool) {
         self.port_loaded = visited;
+        self.line = LineOut::new();
     }
 
     /// A load ended at `now`. One without the serial port's section is from before the voice bus, and its port goes on
@@ -229,7 +235,8 @@ pub(crate) fn pending(d: &Devs) -> bool {
         x.told
             && (x.voice.says
                 || d.accif.wired.as_deref().is_some_and(|p| p.out.waits())
-                || levels(d, &x.pins) != (x.rts, x.wake, x.char_time, x.purx))
+                || levels(d, &x.pins) != (x.rts, x.wake, x.char_time, x.purx)
+                || x.line.waits(d))
     })
 }
 
@@ -258,6 +265,13 @@ pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
         let ticks = master(d.accif.l_byte_ticks());
         out.push((port::DATA, LinkItem::char(u16::from(b), ticks)));
         x.telephone.sent(b);
+    }
+    let Some(mut line) = d.xbus.as_deref_mut().map(|x| core::mem::take(&mut x.line)) else {
+        return;
+    };
+    line.sends(d, out);
+    if let Some(x) = d.xbus.as_deref_mut() {
+        x.line = line;
     }
 }
 

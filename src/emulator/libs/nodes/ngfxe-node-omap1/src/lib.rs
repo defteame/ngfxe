@@ -64,6 +64,7 @@ pub mod infrared;
 pub mod keys;
 mod late_words;
 pub mod levers;
+pub mod line;
 pub mod links;
 pub mod map;
 #[cfg(mpu_xlat)]
