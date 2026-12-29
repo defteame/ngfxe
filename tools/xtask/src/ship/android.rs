@@ -23,7 +23,7 @@ use std::path::Path;
 use anyhow::{Result, bail};
 
 const USAGE: &str = "usage: cargo xtask android setup [--accept LICENCE] | build [--no-web] [--debug] [--version V] \
-                     [--build N] [--id ID] | check FILE [--debug | --signed] | test";
+                     [--build N] [--id ID] [--profile FILE] | check FILE [--debug | --signed] | test";
 
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     match rest.split_first() {

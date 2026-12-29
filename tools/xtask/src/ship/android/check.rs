@@ -19,11 +19,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use ngfxe_bytes::endian::le_u16;
 
-use super::build::{LIBRARY, PAGE, stored};
+use super::build::{ID, LIBRARY, PAGE, stored};
 use super::{elf, manifest, signed};
 use crate::checks::host_paths::Words;
 use crate::ship::notices;
-use crate::ship::release::{android_code, plain};
+use crate::ship::release::{ANDROID_RELEASE, android_code, plain};
 use crate::util::report::{Print as _, Report};
 
 /// The manifest as the app's file must hold it, [`manifest::text`]'s way: `{id}`, `{code}` and `{version}` stand for
@@ -76,10 +76,39 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         return Ok(good);
     }
     let mut r = Report::new("android check --signed");
-    for f in signed::findings(root, &read(&apk)?)? {
+    let bytes = read(&apk)?;
+    for f in signed::findings(root, &bytes)?.into_iter().chain(released(&bytes)?) {
         r.fail(f);
     }
     Ok(r.print() && good)
+}
+
+/// What of `apk` is not a release's: another app's id, or the number of an early build.
+fn released(apk: &[u8]) -> Result<Vec<String>> {
+    let zip = ngfxe_zip::Zip::read(apk, &crate::util::tools::ZIP).context("the app's file")?;
+    let e = zip
+        .entries()
+        .iter()
+        .find(|e| e.name == "AndroidManifest.xml")
+        .context("the app's file has no manifest")?;
+    let text = manifest::text(&zip.read_entry(e)?)?;
+    let (id, code) = (said(&text, "package"), said(&text, "versionCode"));
+    let mut out = Vec::new();
+    if id != ID {
+        out.push(format!("the app is {id}, not {ID}"));
+    }
+    if code.parse::<u32>().ok().map(|c| c % 100) != Some(ANDROID_RELEASE) {
+        out.push(format!("the version code {code} is an early build's"));
+    }
+    Ok(out)
+}
+
+/// What a manifest says of the app itself under `name`.
+fn said<'a>(text: &'a str, name: &str) -> &'a str {
+    text.lines()
+        .take_while(|l| !l.starts_with("  "))
+        .find_map(|l| l.strip_prefix(' ')?.strip_prefix(name)?.strip_prefix('='))
+        .unwrap_or_default()
 }
 
 /// Whether `apk` holds what it may; what it does not is printed.
@@ -247,12 +276,7 @@ fn library(so: &[u8]) -> Vec<String> {
 
 /// What is wrong with the manifest `got`: each line that differs from the `expected` one's.
 fn settings(got: &str, expected: &str, debug: bool) -> Vec<String> {
-    let of = |name: &str| {
-        got.lines()
-            .take_while(|l| !l.starts_with("  "))
-            .find_map(|l| l.strip_prefix(&format!(" {name}=")))
-            .unwrap_or_default()
-    };
+    let of = |name: &str| said(got, name);
     let (id, code, version) = (of("package"), of("versionCode"), of("versionName"));
     let mut out = Vec::new();
     let follows = code
@@ -478,6 +502,18 @@ mod tests {
             assert_eq!(found.len(), 1, "{words}: {found:?}");
             assert!(found[0].contains(words), "{words}: {found:?}");
         }
+        // a release's file is the app's own, with a release's number
+        let of = |id: &str, code: &str| {
+            let head = [("versionCode", code), ("versionName", "0.4.7"), ("package", id)];
+            let files = vec![(m.to_owned(), manifest::made(&[(0, "manifest", &head)]))];
+            released(&zipped(&files, false)).unwrap()
+        };
+        assert_eq!(of(ID, "400790"), Vec::<String>::new());
+        assert_eq!(
+            of("com.ngfxe.dev", "400790"),
+            ["the app is com.ngfxe.dev, not com.ngfxe.app"]
+        );
+        assert_eq!(of(ID, "400701"), ["the version code 400701 is an early build's"]);
         // the library at another place than a page's start
         let found = findings(&zipped(&good(), false), &want()).unwrap();
         assert!(

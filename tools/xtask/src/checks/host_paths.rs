@@ -86,7 +86,7 @@ pub(crate) fn remap(cmd: &mut Command, root: &Path, wasm: bool) {
 
 /// [`remap`] for the Android app's library, its tools in `tools`; `cflags`: the variable its C code takes its flags
 /// from.
-pub(crate) fn remap_android(cmd: &mut Command, root: &Path, tools: &Path, cflags: &str) {
+pub(crate) fn remap_android(cmd: &mut Command, root: &Path, tools: &Path, cflags: &str, more: Vec<String>) {
     let mut m = mappings(root);
     // before the repository, whose target directory may hold them
     let at = m.iter().position(|(_, to)| *to == "/ngfxe").unwrap_or(m.len());
@@ -97,7 +97,7 @@ pub(crate) fn remap_android(cmd: &mut Command, root: &Path, tools: &Path, cflags
             .collect()
     };
     cmd.env(cflags, of("-ffile-prefix-map").join(" "));
-    remap_with(cmd, of("--remap-path-prefix"));
+    remap_with(cmd, [of("--remap-path-prefix"), more].concat());
 }
 
 fn remap_with(cmd: &mut Command, more: Vec<String>) {
@@ -708,7 +708,7 @@ mod tests {
     fn the_android_build_remaps_its_tools_as_well() {
         let root = crate::util::tree::repo_root();
         let mut c = crate::util::process::cargo();
-        remap_android(&mut c, &root, Path::new("/some/tools"), "CFLAGS_x");
+        remap_android(&mut c, &root, Path::new("/some/tools"), "CFLAGS_x", Vec::new());
         let var = |k: &str| {
             c.get_envs()
                 .find(|(n, _)| *n == k)

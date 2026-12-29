@@ -18,7 +18,7 @@
 //! `--debug` makes `ngfxe-android-debug.apk` instead, which a computer may look into over the cable, signed with a key
 //! made here for this purpose alone (`<target>/xtask-tools/android-debug.jks`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,8 +33,10 @@ use crate::util::process::{clean, merged};
 pub(crate) const MIN: u32 = 29;
 /// The Android it is made for.
 pub(crate) const FOR: u32 = 37;
-/// The app's id while it has no name of its own yet.
-const ID: &str = "com.ngfxe.dev";
+/// The app's id: Android knows the app and its phones by it, so it never changes.
+pub(super) const ID: &str = "com.ngfxe.app";
+/// A debug build's, which stands beside the app on a device and never in its place.
+const DEBUG_ID: &str = "com.ngfxe.dev";
 /// The app's folder.
 pub(super) const APP: &str = "src/emulator/apps/ngfxe-android";
 /// The library in the app's file.
@@ -52,12 +54,14 @@ struct Ask {
     build: u32,
     web: bool,
     debug: bool,
+    /// The counts of a trial run (`llvm-profdata`'s file) the library is laid out by.
+    profile: Option<PathBuf>,
 }
 
 impl Ask {
     fn read(root: &Path, rest: &[String]) -> Result<Ask> {
-        let (mut version, mut build, mut id) = (None, 1, String::from(ID));
-        let (mut web, mut debug) = (true, false);
+        let (mut version, mut build, mut id) = (None, 1, None);
+        let (mut web, mut debug, mut profile) = (true, false, None);
         let mut words = rest.iter();
         while let Some(w) = words.next() {
             let mut value = || {
@@ -70,7 +74,8 @@ impl Ask {
                 "--debug" => debug = true,
                 "--version" => version = Some(value()?.clone()),
                 "--build" => build = value()?.parse().context("android build: --build N, a number")?,
-                "--id" => id.clone_from(value()?),
+                "--id" => id = Some(value()?.clone()),
+                "--profile" => profile = Some(PathBuf::from(value()?)),
                 other => bail!("android build: unknown option `{other}`"),
             }
         }
@@ -79,12 +84,13 @@ impl Ask {
             None => crate::ship::desktop::workspace_version(root)?,
         };
         Ok(Ask {
-            id,
+            id: id.unwrap_or_else(|| String::from(if debug { DEBUG_ID } else { ID })),
             version: plain(&version)
                 .with_context(|| format!("android build: --version {version:?}: a SemVer version"))?,
             build,
             web,
             debug,
+            profile,
         })
     }
 
@@ -172,7 +178,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         );
     }
     let target = crate::util::workspace::target_dir(root)?;
-    let library = library(root, &tools, &target)?;
+    let library = library(root, &tools, &target, ask.profile.as_deref())?;
     let out = target.join(PACKAGES);
     let work = out.join("work");
     if out.exists() {
@@ -269,20 +275,34 @@ pub(super) fn shell(root: &Path, work: &Path) -> Result<Vec<String>> {
 
 /// The library, built for others: its path, its symbols still in it. It is made as the app's library and nothing else:
 /// as the package has it, for the tests a Rust library as well, Cargo leaves the link-time optimisation out.
-fn library(root: &Path, tools: &Tools, target: &Path) -> Result<PathBuf> {
+fn library(root: &Path, tools: &Tools, target: &Path, profile: Option<&Path>) -> Result<PathBuf> {
     let mut c = cargo_for_android(tools);
     c.current_dir(root)
         .args(["rustc", "--locked", "-p", "ngfxe-android"])
         .args(["--lib", "--crate-type", "cdylib"])
         .args(["--profile", "android", "--target", TARGET]);
     let home = super::setup::home(root)?;
-    crate::checks::host_paths::remap_android(&mut c, root, &home, "CFLAGS_aarch64_linux_android");
+    let (mut more, mut counts) = (Vec::new(), None);
+    if let Some(p) = profile {
+        let p = p
+            .canonicalize()
+            .with_context(|| format!("cannot read {}", p.display()))?;
+        let bytes = read(&p)?;
+        println!("android build: laid out by {}", ngfxe_digest::sha256_hex(&bytes));
+        more.push(format!("-Cprofile-use={}", p.display()));
+        counts = Some(bytes);
+    }
+    crate::checks::host_paths::remap_android(&mut c, root, &home, "CFLAGS_aarch64_linux_android", more);
     let st = c.status().context("cannot run cargo")?;
     if !st.success() {
         bail!("android build: the library did not build");
     }
     let made = target.join(TARGET).join("android").join("libngfxe_android.so");
-    let apart = apart(&read(&made)?);
+    let so = read(&made)?;
+    if let Some(why) = counts.and_then(|c| of_another(&c, &so)) {
+        bail!("android build: {why}. The compiler passes over such counts without a word: make the profile again");
+    }
+    let apart = apart(&so);
     if let Some(one) = apart.first() {
         bail!(
             "android build: the library is not optimised as a whole: {} crates lie in it apart, {one} for one",
@@ -290,6 +310,54 @@ fn library(root: &Path, tools: &Tools, target: &Path) -> Result<PathBuf> {
         );
     }
     Ok(made)
+}
+
+/// Why the counts of a trial run (`profile`) are not this library's (its symbols still in it), or none. They are kept
+/// under the functions' names, and a name carries its crate's number, which changes with what the crate is built from:
+/// each of our crates must have in the library a number that it has in the profile.
+fn of_another(profile: &[u8], so: &[u8]) -> Option<String> {
+    let (counted, here) = (crate_numbers(profile), crate_numbers(so));
+    let both: Vec<_> = counted
+        .iter()
+        .filter_map(|(krate, numbers)| Some((krate, numbers.is_disjoint(here.get(krate)?))))
+        .collect();
+    let other: Vec<_> = both
+        .iter()
+        .filter(|(_, other)| *other)
+        .map(|(krate, _)| krate)
+        .collect();
+    match (both.len(), other.first()) {
+        (0, _) => Some("the profile counts nothing that lies in this library".to_owned()),
+        (of, Some(one)) => Some(format!(
+            "the profile was made of another build: {} of the {of} crates it counts have another number in this \
+             library, {one} for one",
+            other.len()
+        )),
+        (_, None) => None,
+    }
+}
+
+/// Our crates, each with the numbers that the functions' names among `bytes` give it. The compiler writes a crate into
+/// a name as `Cs`, its number in letters and digits, `_`, its own name's length and that name.
+fn crate_numbers(bytes: &[u8]) -> BTreeMap<&str, BTreeSet<&[u8]>> {
+    let mut all = BTreeMap::<_, BTreeSet<_>>::new();
+    for (at, _) in bytes.windows(2).enumerate().filter(|(_, w)| *w == b"Cs") {
+        let rest = &bytes[at + 2..];
+        // a number of 64 bits has eleven letters at the most
+        let end = rest.iter().take(12).take_while(|b| b.is_ascii_alphanumeric()).count();
+        let (number, rest) = rest.split_at(end);
+        let Some(rest) = rest.strip_prefix(b"_") else { continue };
+        let digits = rest.iter().take(3).take_while(|b| b.is_ascii_digit()).count();
+        let name = std::str::from_utf8(&rest[..digits])
+            .ok()
+            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(|n| rest.get(digits..digits + n))
+            .and_then(|n| std::str::from_utf8(n).ok());
+        if let Some(name) = name.filter(|n| n.starts_with("ngfxe_")) {
+            all.entry(name).or_default().insert(number);
+        }
+    }
+    all
 }
 
 /// Our crates that lie in a library (its symbols still in it) as pieces of their own. Link-time optimisation makes one
@@ -511,6 +579,26 @@ mod tests {
         ] {
             assert_eq!(for_newer(Path::new(name)), newer, "{name}");
         }
+    }
+
+    /// The compiler takes a profile of another build and passes over what it doesn't know, so the build looks itself.
+    #[test]
+    fn a_profile_of_another_build_is_told_from_this_ones() {
+        let so = b"\0_RNvCs1aB_9ngfxe_mcu4step\0_RINvNtCskZ9_9ngfxe_dsp3xlat3runNtCs1aB_9ngfxe_mcu3ArmE\0Cs_4\0";
+        assert_eq!(
+            crate_numbers(so),
+            BTreeMap::from([
+                ("ngfxe_dsp", BTreeSet::from([b"kZ9".as_slice()])),
+                ("ngfxe_mcu", BTreeSet::from([b"1aB".as_slice()])),
+            ])
+        );
+        // a crate that only the counting program has is no matter
+        let same = b"\x81_RNvCs1aB_9ngfxe_mcu4step\x07_RNvCsq_9ngfxe_cli4main";
+        assert_eq!(of_another(same, so), None);
+        let other = b"\x81_RNvCs1aB_9ngfxe_mcu4step\x07_RNvCskZ8_9ngfxe_dsp3run";
+        let why = of_another(other, so).unwrap_or_default();
+        assert!(why.contains("1 of the 2 crates") && why.contains("ngfxe_dsp"), "{why}");
+        assert!(of_another(b"_RNvCs1aB_4core3run", so).is_some());
     }
 
     #[test]
