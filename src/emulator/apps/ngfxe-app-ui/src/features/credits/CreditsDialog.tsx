@@ -13,8 +13,8 @@
 //   `SkinPackage.pictures`, in Start new's order), those under a licence with it, the press pictures under their terms,
 //   each terms said once (`./pictures.ts`); the wordmark's letters and the theme's text fonts (`./lettering.ts`);
 // - the software: the source and its licence, and the notices the build writes beside the page
-//   (`THIRD-PARTY-NOTICES.txt`, `NOTICE.txt`, `LICENSE.txt`; in the desktop app beside the program, *Show the files*
-//   opening its folder);
+//   (`THIRD-PARTY-NOTICES.txt`, `NOTICE.txt`, `LICENSE.txt`, `./NoticeLinks.tsx`; in the desktop app beside the
+//   program, *Show the files* opening its folder);
 // - that ngfxe is not affiliated with Nokia. Reached from the top bars' Credits, the Help menu and the palette, and
 //   wherever a piece of music is named (`./CreditsLink.tsx`). A chunk of its own (`App.tsx` loads it on first open), so
 //   the credits are no part of the first download.
@@ -31,12 +31,13 @@ import { TextLink } from "@ngfxe/ui-kit/components/text-link";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { CONTRIBUTORS, creditPieces, REPOSITORY } from "@ngfxe/brand/project";
 import type { SkinPackage } from "@ngfxe/core";
-import { inDesktop } from "../../core/env";
+import { host, inDesktop } from "../../core/env";
 import { THANKS } from "../../model/credits/thanks";
 import { CREDITS_TITLE } from "../../model/credits/words";
 import { creditText, OTHER_SOUNDS, SOUND_PIECES } from "../../model/sounds/credits";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { letteringWords } from "./lettering";
+import { NoticeLinks } from "./NoticeLinks";
 import { type CreditedPackage, DOT, type PictureLine, pictureGroups } from "./pictures";
 
 /** A part of the page under its head, its own actions there. */
@@ -396,11 +397,7 @@ export function CreditsDialog() {
               wholeWords("LICENSE.txt, NOTICE.txt and THIRD-PARTY-NOTICES.txt, beside the program.")
             ) : (
               <>
-                <Out href="THIRD-PARTY-NOTICES.txt">the third-party notices</Out>
-                {DOT}
-                <Out href="NOTICE.txt">ngfxe&apos;s notice</Out>
-                {DOT}
-                <Out href="LICENSE.txt">its licence</Out>.
+                <NoticeLinks here={host() === "android"} />.
               </>
             )}
           </p>

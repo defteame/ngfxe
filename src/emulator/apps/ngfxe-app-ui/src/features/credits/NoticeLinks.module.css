@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* A piece of a long notice: laid out as it comes near the view, so a text of a megabyte opens at once. */
+.piece {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3000px;
+}

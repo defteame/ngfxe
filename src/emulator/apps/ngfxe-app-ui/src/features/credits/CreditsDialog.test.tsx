@@ -8,6 +8,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { REPOSITORY } from "@ngfxe/brand/project";
+import { ANDROID_SHELL } from "@ngfxe/host-web/transport";
 import userEvent from "@testing-library/user-event";
 
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
@@ -117,6 +118,39 @@ describe("Credits and notices", () => {
     // no part for the registry's flash images
     expect(screen.queryByRole("region", { name: "Flash images" })).toBeNull();
     expect(screen.getByText(/Not affiliated with Nokia/)).toBeInTheDocument();
+  });
+
+  it("shows a notice over the credits in the Android app, whose page has no tab for it", async () => {
+    const words = Array.from({ length: 450 }, (_, i) => `line ${String(i + 1)}`).join("\n");
+    const asked: string[] = [];
+    vi.stubGlobal(ANDROID_SHELL, {});
+    vi.stubGlobal("fetch", (file: string) => {
+      asked.push(file);
+      return Promise.resolve(
+        new Response(file === "NOTICE.txt" ? null : words, { status: file === "NOTICE.txt" ? 404 : 200 }),
+      );
+    });
+    try {
+      const h = await started();
+      renderIn(h, <CreditsDialog />);
+      act(() => {
+        h.store.getState().openDialog("credits");
+      });
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("link", { name: "the third-party notices" }));
+      const dialog = await screen.findByRole("dialog", { name: "Third-party notices" });
+      await waitFor(() => {
+        expect(dialog.querySelectorAll("pre")).toHaveLength(3);
+      });
+      expect([...dialog.querySelectorAll("pre")].map((p) => p.textContent).join("\n")).toBe(words);
+      // closed, the credits are there as before; a file that is not there is said
+      await user.keyboard("{Escape}");
+      await user.click(await screen.findByRole("link", { name: "ngfxe's notice" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("NOTICE.txt is not here (404).");
+      expect(asked).toEqual(["THIRD-PARTY-NOTICES.txt", "NOTICE.txt"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("puts the press pictures under their terms, each terms once, the packages in Start new's order, unknown terms said so", async () => {
