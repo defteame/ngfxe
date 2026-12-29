@@ -296,8 +296,8 @@ export async function layOut(root: HTMLElement): Promise<void> {
 }
 
 /** Marks `root` (`data-vibra`) while the motor runs and the look is wanted, its boxes present (`data-vibra-shown`) only
- *  while the motor or its fade runs, laid out as shown (`layOut`); `mounted`: the root is laid out (the mark is set
- *  again then, from the motor's state at that moment). */
+ *  while the motor or its fade runs, laid out as shown (`layOut`); `mounted`: the root is laid out and has its anchor, a
+ *  picture's with its picture (the mark is set again then, from the motor's state at that moment). */
 export function useVibraLook(root: RefObject<HTMLElement | null>, mounted: boolean): void {
   const motor = useApp((s) => s.vibra);
   const wanted = useApp((s) => s.vibraLook);

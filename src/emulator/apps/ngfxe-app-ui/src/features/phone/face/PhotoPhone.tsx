@@ -486,8 +486,9 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   // each cap key's part, kept while the view and the picture's size are (keys render only when they go down or up)
   const across = laying ? Math.round(((laying.src[2] - laying.src[0]) / Math.max(laying.photoW / dpr, 1)) * 100) : 100;
   const parts = useMemo(() => capParts(view, across / 100), [view, across]);
-  // the vibra look while its motor runs, where the person wants it (`./useVibraLook.ts`)
-  useVibraLook(stageBox, item !== undefined && view !== undefined && laying !== null);
+  // the vibra look while its motor runs, where the person wants it (`./useVibraLook.ts`): once the picture is there, for
+  // it is laid along its edges, and laid once (a motor that runs before the picture has come would leave none)
+  useVibraLook(stageBox, item !== undefined && view !== undefined && laying !== null && shown !== null);
   if (!item || !view || !rest || !laying) return null;
   const [x0, y0, x1, y1] = laying.src;
   const w = laying.photoW / dpr;

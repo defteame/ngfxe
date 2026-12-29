@@ -446,6 +446,38 @@ describe("the drawn phone", () => {
     });
   });
 
+  it("lays a photo's vibra look once the picture has come, where the motor ran before it", async () => {
+    const came: (() => void)[] = [];
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, "decode")
+      .mockImplementation(() => new Promise((done) => came.push(done)));
+    onTestFinished(() => {
+      decode.mockRestore();
+    });
+    const h = await phone("dies/cd34-0200/r1/final.nor");
+    await waitFor(() => {
+      expect(came).not.toHaveLength(0);
+    });
+    act(() => {
+      h.store.getState().phoneCommand({ cmd: "call", from: "+15551234" });
+    });
+    await waitFor(() => {
+      expect(h.store.getState().vibra.on).toBe(true);
+    });
+    // no picture, so no edges to lay the look along
+    const stage = () => document.querySelector(".photoStage");
+    expect(stage()).not.toBeNull();
+    expect(stage()?.querySelector("[data-vibra-look]")).toBeNull();
+    expect(stage()).not.toHaveAttribute("data-vibra-shown");
+    act(() => {
+      for (const done of came) done();
+    });
+    await waitFor(() => {
+      expect(stage()).toHaveAttribute("data-vibra-shown");
+    });
+    expect(stage()?.querySelector("[data-vibra-look]")).not.toBeNull();
+  });
+
   it("plugs the charger in with a click", async () => {
     await phone();
     const charger = screen.getByRole("button", { name: /^Charger ?, Unplugged$/ });
