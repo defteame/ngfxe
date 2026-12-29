@@ -71,7 +71,7 @@ fn the_7710_s_modem_image_reaches_its_board() {
     assert_eq!(c.panels, ["lcd-4850371"]);
     let face = board_face(&WITH_UPP_OMAP1, &rm12::RM12_R1).expect("a face");
     assert_eq!((face.product, face.lcd), ("RM-12", [640, 320]));
-    assert_eq!(face.keys.len(), 18);
+    assert_eq!(face.keys.len(), 19);
     let [front] = &*face.poses else { panic!("one position") };
     assert_eq!((front.id, front.hold, front.sensed), ("front", Hold::Right, false));
     assert_eq!(

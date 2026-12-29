@@ -150,6 +150,12 @@ pub(super) static KEYPAD: Keypad = Keypad {
         key!("send", 0, 2),
         key!("end", 3, 0),
         key!("voice", 2, 1),
+        Key {
+            name: "usb",
+            functions: &[KeyFunction::UsbCable],
+            wires: &[("ape", KeyWire::UsbCable)],
+            ev: Ev::c(super::USB),
+        },
     ],
     titles: &[
         KeyTitle {
@@ -188,7 +194,8 @@ mod tests {
 
     use super::*;
 
-    /// Thirteen keys on the matrix, none in its fourth row, and five inputs of the modem's; no name and no wire twice.
+    /// Thirteen keys on the matrix, none in its fourth row, five inputs of the modem's and the USB cable; no name and no
+    /// wire twice.
     #[test]
     fn every_key_has_a_name_and_a_wire_of_its_own() {
         let names: BTreeSet<&str> = KEYPAD.keys.iter().map(|k| k.name).collect();
@@ -203,10 +210,10 @@ mod tests {
                         k.name
                     );
                 }
-                [("cmt", KeyWire::Pmic(_))] => {}
+                [("cmt", KeyWire::Pmic(_)) | ("ape", KeyWire::UsbCable)] => {}
                 _ => panic!("{}: {:?}", k.name, k.wires),
             }
         }
-        assert_eq!((matrix.len(), KEYPAD.keys.len()), (13, 13 + 5));
+        assert_eq!((matrix.len(), KEYPAD.keys.len()), (13, 13 + 5 + 1));
     }
 }

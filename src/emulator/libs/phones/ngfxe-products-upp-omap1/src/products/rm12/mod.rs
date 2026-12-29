@@ -23,7 +23,7 @@
 //!
 //! **Not written**:
 //! - Its boards with the later chips.
-//! - The amplifier, an LM4855 on the engine's McBSP2, and the USB supply, both on the application engine.
+//! - The amplifier, an LM4855 on the engine's McBSP2.
 //! - The Bluetooth chip's voice link (the engine's MCSI1) and the switch of its 12 MHz, GPIO 0.
 //! - The engine's 12 MHz crystal, read but with no role to write it in (a node's own reference is none of `ClockRole`'s).
 //! - Who listens to the engine's GPIO 4, which the loader drives high once the display has started: no sheet names it,
@@ -44,7 +44,7 @@ use ngfxe_desc::{
     Node, Part, PartRef, PointAt, Pose, PoseLight, Product, RadioSystem, TouchFilm,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_LF;
-use ngfxe_parts::{audio, camera, fm, nor, omap1, power, rf, uem, wireless};
+use ngfxe_parts::{audio, camera, fm, nor, omap1, power, rf, uem, usb, wireless};
 
 /// A citation of this product's catalog folder at the cell `$cell`.
 macro_rules! folder {
@@ -365,6 +365,25 @@ static N5200: Part = Part {
     )),
 };
 
+/// Where the Pop-Port's USB lines go.
+const USB: &str = "doc:rm12/Schematics_4.0 pp. 3, 7 (the Pop-Port X2021's pin 5, VBUS, to the input of N2001; its pins 6 \
+                   and 7, D+ and D-, through R2003 to the OMAP's USB.DP and USB.DM); doc:rm12/Iss1/07-rm-12-sysmod \
+                   p. 18 (full speed)";
+
+/// N2001, the supply of the OMAP's USB pins, 3.3 V out of a cable's voltage: its enable input on ball P18, GPIO3.
+static N2001: Part = Part {
+    refdes: Fact::c("N2001", parts_list!("21")),
+    fit: Fitment::One(PartRef::UsbSupply(&usb::LP2985A_4340663)),
+    attach: &[Attach::Omap1(Omap1Point::UsbSupply {
+        gpio: Fact::c(
+            3,
+            "doc:rm12/Schematics_4.0 pp. 3, 7 (ball P18, with R2004, 100 kOhm, to ground); run: 4.10.0's start raises \
+             GPIO 3 and leaves it so",
+        ),
+    })],
+    ev: Ev::c(USB),
+};
+
 /// N4423, the switch at the battery door, whose output is high while the door's magnet is at it: how the engine learns
 /// that the card may go. The card itself has no detect line.
 ///
@@ -452,7 +471,7 @@ pub static APE: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[
-        &D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA, &N6030,
+        &D5000, &D5080, &LCD, &N4400, &N4100, &N5200, &N4423, &R4448, &CAMERA, &N6030, &N2001,
     ],
     links: &[],
     lights: &[],
@@ -622,6 +641,16 @@ const fn uem_line(line: &'static str, pin: UemPin, ev: Ev) -> ConnectorPoint {
     }
 }
 
+/// A line to the application engine's own USB pins.
+const fn usb_line(line: &'static str) -> ConnectorPoint {
+    ConnectorPoint {
+        line,
+        node: "ape",
+        at: PointAt::Usb,
+        ev: Ev::c(USB),
+    }
+}
+
 /// A charger: the voltage on the UEM's VCHARIN.
 static CHARGER: Accessory = Accessory {
     id: "charger",
@@ -641,6 +670,15 @@ static HEADSET: Accessory = Accessory {
         "parts.connector: 'HEADINT and HOOKINT to the UEM = CMT' (doc:rm12/Schematics_4.0 p. 3); survey:boards (an \
          accessory that does not identify itself pulls the line to about 0 V)"
     )),
+};
+
+/// A USB cable to a PC: its voltage feeds the supply of the application engine's USB pins, its two data lines end in them.
+static USB_CABLE: Accessory = Accessory {
+    id: "usb-cable",
+    title: "USB cable",
+    kind: AccessoryKind::Pin(KeyFunction::UsbCable),
+    drawn_lights: &[],
+    ev: Ev::c(USB),
 };
 
 /// The SIM card in its holder: the `simout` key released.
@@ -664,8 +702,8 @@ const SIM: &str = folder!(
      07-rm-12-sysmod p. 18; doc:rm12/Schematics_4.0 p. 4)"
 );
 
-/// The connectors on the modem, in a frontend's order. The Pop-Port's USB lines are not written: they end in the
-/// application engine, as its stereo audio does.
+/// The connectors, in a frontend's order: on the modem but for the Pop-Port's USB lines, which end in the application
+/// engine. Its stereo audio does too, and is not written.
 static CONNECTORS: [Connector; 3] = [
     Connector {
         id: "charger-jack",
@@ -687,8 +725,11 @@ static CONNECTORS: [Connector; 3] = [
                     "parts.connector: 'HEADINT and HOOKINT to the UEM = CMT' (doc:rm12/Schematics_4.0 p. 3)"
                 )),
             ),
+            usb_line("VBUS"),
+            usb_line("D+"),
+            usb_line("D-"),
         ],
-        options: &[&HEADSET],
+        options: &[&HEADSET, &USB_CABLE],
         default: None,
         ev: Ev::c(folder!(
             "parts.connector: 'Pop-Port system connector X2021 (14 pole)' (doc:rm12/Schematics_4.0 p. 3)"
