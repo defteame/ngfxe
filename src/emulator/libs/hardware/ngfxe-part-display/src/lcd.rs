@@ -359,6 +359,19 @@ impl Lcd {
         }
     }
 
+    /// COLMOD: how the pixels written from now on come. What the RAM shows stays as it is: the chip's cells have 16 bits
+    /// at any format, and here, where they hold the format's own, they go over to it.
+    fn set_colmod(&mut self, v: u8) {
+        let was = self.wide();
+        self.colmod = v;
+        if self.wide() != was && self.page_ram().is_none() {
+            let over = if was { rgb444_of_565 } else { rgb565_of_444 };
+            for px in self.ram.iter_mut() {
+                *px = over(*px);
+            }
+        }
+    }
+
     /// Whether the cells hold RGB565: at 16 bpp, and at 8 bpp, whose pixels are widened as they are stored.
     const fn wide(&self) -> bool {
         matches!(self.colmod, COLMOD_16BPP | COLMOD_8BPP)
@@ -436,7 +449,7 @@ impl Lcd {
         self.ramwr_rewind();
         self.rq_clear();
         // COLMOD at power-on [S]: every driver sets it explicitly.
-        self.colmod = COLMOD_12BPP;
+        self.set_colmod(COLMOD_12BPP);
         self.madctl = 0;
         self.contrast = 0;
         self.gamma = 0;
@@ -744,6 +757,17 @@ const fn rgb565_of_332(b: u8) -> u16 {
     ((r * 9 / 2) << 11) | ((g * 9) << 5) | (bl * 21 / 2)
 }
 
+/// An RGB444 pixel as RGB565, each colour's high bits again below it, so black and white stay what they are.
+const fn rgb565_of_444(px: u16) -> u16 {
+    let (r, g, b) = (px >> 8 & 0xF, px >> 4 & 0xF, px & 0xF);
+    (r << 1 | r >> 3) << 11 | (g << 2 | g >> 2) << 5 | (b << 1 | b >> 3)
+}
+
+/// An RGB565 pixel as RGB444, the high bits of each colour.
+const fn rgb444_of_565(px: u16) -> u16 {
+    (px >> 12) << 8 | (px >> 7 & 0xF) << 4 | (px >> 1 & 0xF)
+}
+
 // --- the command handlers: they take only the panel ------------------------------------------------------------------
 
 pub(crate) fn h_swreset(s: &mut Lcd) {
@@ -872,7 +896,7 @@ pub(crate) fn h_teon_mode(s: &mut Lcd, ix: u16, v: u8) {
 }
 pub(crate) fn h_colmod(s: &mut Lcd, ix: u16, v: u8) {
     if ix == 0 {
-        s.colmod = v;
+        s.set_colmod(v);
     }
 }
 

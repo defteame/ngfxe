@@ -1002,6 +1002,47 @@ fn a_software_reset_keeps_the_picture() {
     assert_eq!((g.lcd.n_unknown_cmds, g.lcd.n_param_overrun), (0, 0));
 }
 
+/// The chip's cells have 16 bits at any COLMOD, so a picture stays what it is where the format of the next one changes,
+/// and where a software reset takes the format back: the 9500's cover goes from 12 to 16 bits with a picture on it.
+#[test]
+fn a_picture_stays_as_it_is_where_the_pixel_format_changes() {
+    let mut g = Rig::new("amazon");
+    for op in [op::BSTRON, op::SLPOUT, op::NORON, op::DISPON] {
+        g.cmd(op);
+    }
+    let format = |g: &mut Rig, v: u8| {
+        g.cmd(op::COLMOD);
+        g.dat(v);
+    };
+    let shown = |g: &Rig| {
+        let mut rgb = vec![0u8; usize::from(GLASS_W) * usize::from(GLASS_H) * 3];
+        g.lcd.render_rgb888(&mut rgb).unwrap();
+        rgb
+    };
+    // one of each: white, the three colours, a grey and two mixed ones
+    format(&mut g, COLMOD_12BPP);
+    g.fw_set_area(2, 2, 2, 9);
+    for (a, b) in [(0xFFF, 0xF00), (0x0F0, 0x00F), (0x888, 0x3A7), (0xC41, 0x000)] {
+        g.send_pair(a, b);
+    }
+    let before = shown(&g);
+    format(&mut g, COLMOD_16BPP);
+    assert_eq!(g.lcd.ram_cell(2, 2), 0xFFFF);
+    assert_eq!(g.lcd.ram_cell(2, 3), 0xF800);
+    let near = |a: &[u8], b: &[u8]| a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= 4);
+    assert!(near(&before, &shown(&g)), "the picture changed with the format");
+    // back, and nothing is lost
+    format(&mut g, COLMOD_12BPP);
+    assert_eq!(shown(&g), before);
+    format(&mut g, COLMOD_16BPP);
+    g.cmd(op::SWRESET);
+    for op in [op::BSTRON, op::SLPOUT, op::NORON, op::DISPON] {
+        g.cmd(op);
+    }
+    assert_eq!(g.lcd.colmod, COLMOD_12BPP);
+    assert_eq!(shown(&g), before);
+}
+
 /// The 98 × 70 module of the 96 × 68 phones: its ids, the start-up's 8-bit clearing of every cell and the 16-bit frame
 /// over all of them, as RH-64's 07.02 sends them.
 #[test]
