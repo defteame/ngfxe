@@ -147,7 +147,15 @@ impl Drop for Pending {
 pub(crate) struct Work {
     /// The directory.
     pub(crate) dir: PathBuf,
-    _lock: File,
+    lock: File,
+}
+
+impl Drop for Work {
+    /// The lock let go by its own call: closing the file keeps it while a program this process is starting has the
+    /// handle too, as every one has until it runs.
+    fn drop(&mut self) {
+        let _ = self.lock.unlock();
+    }
 }
 
 /// What an eviction did.
@@ -346,7 +354,7 @@ impl Cache {
         match f.try_lock() {
             Ok(()) => Ok(Some(Work {
                 dir: self.work_dir(),
-                _lock: f,
+                lock: f,
             })),
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(e)) => Err(e).with_context(|| format!("cannot lock {}", p.display())),
@@ -760,6 +768,8 @@ mod tests {
         let w = c.work().unwrap().expect("free");
         assert_eq!(w.dir, root.join("work"));
         assert!(c.work().unwrap().is_none(), "held");
+        // a second handle of the lock's file, as a program being started has one
+        let _second = w.lock.try_clone().unwrap();
         drop(w);
         assert!(c.work().unwrap().is_some(), "free again");
     }
