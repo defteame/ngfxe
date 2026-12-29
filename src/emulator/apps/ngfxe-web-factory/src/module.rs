@@ -101,16 +101,16 @@ impl Host for MemCache<'_> {
 
     fn progress(&self, reached: ngfxe_emu_factory::Progress) {
         // a build told by the phone's steps has its parts told in place of the stage counts
-        #[cfg(feature = "tiku")]
+        #[cfg(feature = "watch")]
         if ngfxe_emu_factory::watch::watching() {
             return;
         }
         (self.progress)(reached.words(), reached.done(), STAGES);
     }
 
-    /// In the browser, the module's own progress callback (`crate::web`), so a TIKU first boot is told by the phone's
-    /// steps (`ngfxe_emu_factory::watch`); the worker ends a build it cancels, so the build never stops itself.
-    #[cfg(all(feature = "tiku", target_arch = "wasm32"))]
+    /// In the browser, the module's own progress callback (`crate::web`), so a first boot is told by the phone's steps
+    /// (`ngfxe_emu_factory::watch`); the worker ends a build it cancels, so the build never stops itself.
+    #[cfg(all(feature = "watch", target_arch = "wasm32"))]
     fn teller(&self) -> Option<ngfxe_emu_factory::watch::Teller> {
         Some(Box::new(|words: &str, done, of| {
             crate::web::tell(words, done, of);

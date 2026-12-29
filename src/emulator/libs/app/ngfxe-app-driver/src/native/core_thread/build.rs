@@ -110,7 +110,7 @@ impl Host for CacheHost {
 
     fn progress(&self, reached: Progress) {
         // a build told by the phone's steps has its parts told in place of the stage counts
-        #[cfg(feature = "tiku")]
+        #[cfg(feature = "watch")]
         if ngfxe_emu_factory::watch::watching() {
             return;
         }
@@ -128,9 +128,9 @@ impl Host for CacheHost {
         self.cancel.load(Ordering::Relaxed) || self.not_kept().is_some()
     }
 
-    /// A TIKU first boot told by the phone's steps (`ngfxe_emu_factory::watch`), as `build` events; a cancel stops the
+    /// A first boot told by the phone's steps (`ngfxe_emu_factory::watch`), as `build` events; a cancel stops the
     /// stage under way.
-    #[cfg(feature = "tiku")]
+    #[cfg(feature = "watch")]
     fn teller(&self) -> Option<ngfxe_emu_factory::watch::Teller> {
         let (me, build, cancel) = (self.me.clone(), self.build.clone(), Arc::clone(&self.cancel));
         Some(Box::new(move |words: &str, done, of| {

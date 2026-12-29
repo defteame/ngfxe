@@ -1203,17 +1203,12 @@ allow = [
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/little_endian.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 31, until = "the tiku and upp-omap1 families join the bundles" },
-  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 10, until = "the tiku and upp-omap1 families join the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 8, until = "the tiku and upp-omap1 families join the bundles" },
   # the tiku family's die of two media (its NAND returned by the factory module, kept with the image and beside each
-  # phone's die, forgotten with it at Reset) and its first boot told by the phone's steps (the factory's watch, its
-  # hosts), behind the feature
-  { path = "src/emulator/apps/ngfxe-web-factory/src/module.rs", hits = 14, until = "the tiku family joins the bundles" },
+  # phone's die, forgotten with it at Reset), behind the feature
+  { path = "src/emulator/apps/ngfxe-web-factory/src/module.rs", hits = 12, until = "the tiku family joins the bundles" },
   { path = "src/emulator/apps/ngfxe-web-factory/src/web.rs", hits = 6, until = "the tiku family joins the bundles" },
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/kept.rs", hits = 1, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/host.rs", hits = 1, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/lib.rs", hits = 1, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/stages.rs", hits = 1, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/personal/host.rs", hits = 2, until = "the tiku family joins the bundles" },
   # the families whose web modules a page loads only for them (`@ngfxe/core`): the TIKU and WD2 families' generated
   # tables, their machine and factory modules' workers, each naming its module's file
   { path = "src/emulator/libs/app/ngfxe-core/src/families.ts", hits = 30, until = "the web modules named by data, not by family" },

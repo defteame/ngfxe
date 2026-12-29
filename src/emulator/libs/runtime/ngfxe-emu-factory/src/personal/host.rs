@@ -156,7 +156,7 @@ impl Host for PersonalHost<'_> {
         self.cache.cancelled()
     }
 
-    #[cfg(feature = "tiku")]
+    #[cfg(feature = "watch")]
     fn teller(&self) -> Option<crate::watch::Teller> {
         self.cache.teller()
     }
@@ -179,9 +179,9 @@ mod tests {
         }
     }
 
-    /// A person's build is told by its host's teller, through the host over their files (the `tiku` family's first
-    /// boot, `crate::watch`).
-    #[cfg(feature = "tiku")]
+    /// A person's build is told by its host's teller, through the host over their files (the first boot of
+    /// the `tiku` and the `upp-omap1` families, `crate::watch`).
+    #[cfg(feature = "watch")]
     #[test]
     fn the_host_s_teller_reaches_the_build() {
         struct Telling;

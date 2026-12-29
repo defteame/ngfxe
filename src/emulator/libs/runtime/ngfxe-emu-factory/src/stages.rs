@@ -89,7 +89,7 @@ impl Collected {
             }
         }
         // a watched build's progress by the phone's steps, and its stop (`crate::watch`)
-        #[cfg(feature = "tiku")]
+        #[cfg(feature = "watch")]
         crate::watch::slice(s);
     }
 }

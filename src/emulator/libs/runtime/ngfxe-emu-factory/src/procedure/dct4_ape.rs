@@ -207,9 +207,13 @@ fn lay_engine(r: &BuildRecipe, host: &dyn Host, e: &Engine) -> Result<LaidChip, 
         area: e.area,
         files: &files,
     };
-    let chip = lay_chip(r.board, &what, &mut |_, _| !host.cancelled())
-        .map_err(|why| FactoryError::failed(Stage::Lay, why))?
-        .ok_or_else(|| FactoryError::failed(Stage::Lay, make::CANCELLED))?;
+    // the bytes of the files gone, which a person's build is told by
+    let chip = lay_chip(r.board, &what, &mut |n, gone| {
+        let before: usize = files.iter().take(n).map(|f| f.len()).sum();
+        crate::watch::reached((before + gone) as u64) && !host.cancelled()
+    })
+    .map_err(|why| FactoryError::failed(Stage::Lay, why))?
+    .ok_or_else(|| FactoryError::failed(Stage::Lay, make::CANCELLED))?;
     if chip.unmodelled != 0 {
         return Err(FactoryError::failed(
             Stage::Lay,
@@ -403,6 +407,7 @@ fn started(
         "first start: the start-up assistant answered to the desk, {} presses, then the phone left to come to rest",
         r.first_start.len()
     ));
+    crate::watch::parts(&[told::first_start(r.first_start)]);
     Ok(match run_first_start(r, host, opts, &die, &chip)? {
         Ok((record, die, file)) => {
             say.line(format!(
@@ -472,6 +477,8 @@ pub(crate) fn build(
     let t0 = host.now_ms();
     let b = r.build.as_str();
     let mut say = Say::new(host, b);
+    // a person's build told by what the loader has written and by the phone's steps while it lasts (`crate::watch`)
+    let _watched = crate::watch::watch(host, told::LOADING);
     make::check_cancel(host, Stage::Inputs)?;
     let nor = make::nor(r)?;
     say.line(format!("inputs: {} (no product file)", r.installers_text()));
@@ -497,6 +504,7 @@ pub(crate) fn build(
             .collect::<Vec<_>>()
             .join(", "),
     ));
+    crate::watch::parts(&[told::writing(engine.files.iter().map(|(_, f)| f.len()).sum())]);
     let chip = lay_engine(r, host, &engine)?;
     say.line(format!(
         "lay: {}: {} (SHA-256), {} pages programmed and {} blocks erased in {} ms of the phone's",
@@ -546,6 +554,53 @@ pub(crate) fn build(
     stamp.die.media = make::media_stamps(&others);
     stamp.first_start = start;
     make::finish(host, b, &say, &die, &others, None, stamp)
+}
+
+/// The build's parts as a person is told them (`crate::watch`): its words for each, and its share of the build by the
+/// time it takes. In a browser the package is read in one to four seconds, the DiskOnChip is written in 36 to 45, and the
+/// first start runs for some 240 to 275 \[C:run: both phones' builds in Chrome\].
+mod told {
+    use ngfxe_desc::FirstKey;
+
+    use super::AT_REST;
+    use crate::stages;
+    use crate::watch::{MILLE, Part};
+
+    /// The thousandths reading takes.
+    const LOADED: u32 = 10;
+    /// The thousandths done when the DiskOnChip is written.
+    const WRITTEN: u32 = 140;
+
+    /// The package read, the modem's image deciphered.
+    pub(super) const LOADING: Part = Part {
+        words: "loading your package",
+        from: 0,
+        to: LOADED,
+        start: 0,
+        end: 0,
+    };
+
+    /// The engine's files, `bytes` in all, written on its DiskOnChip.
+    pub(super) const fn writing(bytes: usize) -> Part {
+        Part {
+            words: "writing the phone's memory",
+            from: LOADED,
+            to: WRITTEN,
+            start: 0,
+            end: bytes as u64,
+        }
+    }
+
+    /// The phone's first start: `keys` pressed, then the phone left until it is at rest.
+    pub(super) fn first_start(keys: &[FirstKey]) -> Part {
+        Part {
+            words: "first start",
+            from: WRITTEN,
+            to: MILLE,
+            start: 0,
+            end: stages::steps_of(keys).last().copied().unwrap_or_default() + AT_REST,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -672,6 +727,26 @@ mod tests {
                 assert!(known, "{}: {:?}", b.id, k.press);
             }
         }
+    }
+
+    /// A person's build is told its parts in order, each beginning where the last ends, from its package read to the
+    /// phone at rest, short of the build's end; the first start, the longest, climbs with the phone's steps.
+    #[test]
+    fn a_build_s_parts_climb_to_the_phone_at_rest() {
+        let (loading, writing, start) = (told::LOADING, told::writing(1_000), told::first_start(&KEYS));
+        assert_eq!(
+            [loading, writing, start].map(|p| p.words),
+            ["loading your package", "writing the phone's memory", "first start"]
+        );
+        assert_eq!((loading.from, loading.to, writing.to), (0, writing.from, start.from));
+        assert_eq!((start.to, start.end), (crate::watch::MILLE, 2_990_000_000 + AT_REST));
+        assert!(
+            start.to - start.from > 5 * (writing.to - writing.from),
+            "{writing:?} {start:?}"
+        );
+        let told = [0, start.end / 2, start.end, u64::MAX].map(|s| start.at(s));
+        assert!(told.is_sorted() && told[1] > told[0] && told[2] > told[1], "{told:?}");
+        assert!(told[3] < crate::watch::MILLE, "the build's end is the host's to tell");
     }
 
     /// A key is answered by another picture before the next one, the last by one before the end; the phone is at rest

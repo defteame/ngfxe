@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! How far a build has gone inside its long stages, told while they run: the `tiku` family's first boot runs minutes of
-//! a live phone, so a person's build is told by the phone's own steps, not only at its stages' ends ([`Progress`]).
-//! The procedure names the parts of the stage about to run, each with its words and its span of the build in
-//! thousandths ([`Part`], `parts`); the stage runner tells the steps after each slice (`crate::stages`, [`slice`]);
+//! How far a build has gone inside its long stages, told while they run: the first boot of the `tiku` and the
+//! `upp-omap1` families runs minutes of a live phone, so a person's build is told by the phone's own steps, not only at
+//! its stages' ends ([`Progress`]). The procedure names the parts of the stage about to run, each with its words and its
+//! span of the build in thousandths ([`Part`], `parts`); the stage runner tells the steps after each slice
+//! (`crate::stages`, `slice`), and a stage that is no phone's run counts what it does itself (`reached`);
 //! the host's teller ([`crate::Host::teller`]) hears the part's words and the build's thousandths each time they move,
 //! and may ask the build to stop (a person's *Cancel*): the stage's run is then paused, it ends short, and the build
 //! fails at its checks. A host without a teller watches nothing. A build runs on one thread, its stages in process, so
@@ -116,10 +117,15 @@ pub(crate) fn parts(parts: &[Part]) {
 /// After a slice of a stage's run (`crate::stages`): the part at `s`'s steps, told where it moved; a build its host
 /// asked to stop has its run paused, so the stage ends short.
 pub(crate) fn slice(s: &mut Session) {
-    let go_on = with(|w| w.as_mut().is_none_or(|w| w.tell_at(s.steps())));
-    if !go_on {
+    if !reached(s.steps()) {
         s.command(Command::Pause);
     }
+}
+
+/// The stage under way has come to `steps` of its own count (a phone's steps, or the bytes a chip was written with):
+/// its part is told where it moved. Whether the build goes on.
+pub(crate) fn reached(steps: u64) -> bool {
+    with(|w| w.as_mut().is_none_or(|w| w.tell_at(steps)))
 }
 
 /// Whether this thread's build is watched: its host then tells the parts' words and thousandths in place of the stage

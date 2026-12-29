@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A running build on its card (`../../features/new-phone/Build.tsx`): the stage the factory names, how far the build
-// is, and how long it has run. A long build (the 6230's, made by its package's own first boot: minutes in the browser)
-// is told by the phone's own steps, in thousandths, so its bar moves all the way; another by its stages. Once enough
+// is, and how long it has run. A long build (one made by the phone's own first boot: minutes in the browser) is told
+// by the phone's own steps, in thousandths, so its bar moves all the way; another by its stages. Once enough
 // has run to say, what is left too, from how fast it has gone so far.
 
 /** A running build in words. */

@@ -22,7 +22,7 @@ pub mod stamp;
 pub mod support;
 pub mod unlisted;
 pub mod variant;
-#[cfg(feature = "tiku")]
+#[cfg(feature = "watch")]
 pub mod watch;
 
 pub use error::{FactoryError, Stage};

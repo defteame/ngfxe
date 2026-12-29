@@ -30,7 +30,7 @@ dsp-lle = ["ngfxe-emu-session/dsp-lle"]
 # the phone. `cargo xtask web` builds the
 # TIKU factory module (`ngfxe_web_factory_tiku`) with it and `dsp-lle`; the factory's worker loads that one for a TIKU
 # build alone.
-tiku = ["ngfxe-emu-session/tiku", "ngfxe-emu-factory/tiku"]
+tiku = ["ngfxe-emu-session/tiku", "ngfxe-emu-factory/tiku", "watch"]
 # The `wd2` family, in bring-up, in no default bundle: its products in the catalogue, so a WD2 package is identified and
 # its bring-up die made, the phone booted on the DSP's own code (so with `dsp-lle` alone). No web module is built with
 # it yet.
@@ -38,7 +38,10 @@ wd2 = ["ngfxe-emu-session/wd2", "ngfxe-emu-factory/wd2"]
 # The `upp-omap1` family, in bring-up, in no default bundle: its products in the catalogue, so its packages are
 # identified and its die laid, the modem's image and the application engine's disk (returned beside the image). `cargo
 # xtask web` builds the UPP-OMAP1 factory module (`ngfxe_web_factory_upp_omap1`) with it and `dsp-lle`.
-upp-omap1 = ["ngfxe-emu-session/upp-omap1", "ngfxe-emu-factory/upp-omap1"]
+upp-omap1 = ["ngfxe-emu-session/upp-omap1", "ngfxe-emu-factory/upp-omap1", "watch"]
+# A build told by the phone's own steps (`ngfxe-emu-factory`'s `watch`): a family whose phones run for minutes in the
+# making turns it on.
+watch = ["ngfxe-emu-factory/watch"]
 
 # The factory and the session its stages run; no GUI crate, no PC; LLE mode only with `dsp-lle` (`cargo xtask web`
 # checks both modules' graphs).
