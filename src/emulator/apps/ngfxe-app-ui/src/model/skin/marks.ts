@@ -45,6 +45,9 @@ const LEAST = 11;
 /** The lines' weight, in the box's units. */
 export const MARK_WEIGHT = 1.7;
 
+/** A sign's lines alone, in the box of 24 units they are drawn in. */
+export const markLines = (mark: LineMark): string => LINES[mark].d;
+
 /** A sign's lines, and where they go for a key whose middle is `(cx, cy)` on a drawn phone of unit `u`: an SVG
  *  transform of its box. */
 export function markPlace(mark: LineMark, cx: number, cy: number, u: number): { d: string; transform: string } {

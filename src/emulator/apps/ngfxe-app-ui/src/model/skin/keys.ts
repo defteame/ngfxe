@@ -149,8 +149,9 @@ export const KEYS: readonly KeyInfo[] = [
   // beside a wide display, and on the edge over it: their phone gives their places
   key("home", "Home key", undefined, "", { mark: "home", line: "Home" }),
   key("back", "Back key", undefined, "", { mark: "back", line: "Back" }),
-  key("app1", "Application key A", undefined, "A"),
-  key("app2", "Application key B", undefined, "B"),
+  // what they do on the phone that has them, by its user guide
+  key("app1", "Zoom key", undefined, "A", { line: "Zoom" }),
+  key("app2", "Switch view key", undefined, "B", { line: "Switch view" }),
   key("voice", "Voice key", undefined, "Voice", { line: "Voice" }),
   key("0", "Key 0", pad(4, 1), "0"),
   key("1", "Key 1", pad(1, 0), "1"),
