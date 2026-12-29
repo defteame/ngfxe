@@ -62,6 +62,7 @@ macro_rules! parts_list {
 
 mod build;
 mod keypad;
+mod profile;
 
 pub use build::{EURO_1, V2_300};
 

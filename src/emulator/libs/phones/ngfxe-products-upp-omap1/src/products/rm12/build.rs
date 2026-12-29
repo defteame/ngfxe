@@ -9,10 +9,12 @@
 
 use ngfxe_desc::{
     Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId, Digest, DspPlace, DspProgram, Ev, Fact,
-    FilePin, ImageRole, ImageVersion, LoaderPin, MailboxLayout, PackageForm, PackageRule, ProcedureId, SlotPath,
-    SwVersion, Variant, VariantBy,
+    FilePin, ImageRole, ImageVersion, LoaderPin, MadeRecord, MailboxLayout, PackageForm, PackageRule, ProcedureId,
+    SlotPath, SwVersion, Variant, VariantBy,
 };
 use ngfxe_parts::rx_tuning;
+
+use super::profile;
 
 /// What the 5.1 EMEA package says.
 const PACKAGE_READ: &str = "ngfxe:ngfxe-fw extract of RM-12_DP_EMEA_v5.1.exe (its InstallShield set): RM_12.ini \
@@ -57,11 +59,23 @@ const LOADER: Fact<LoaderPin> = Fact::c(
      chip [C:fw]; the chip it writes is the one the engine starts from [C:run]",
 );
 
+/// The records the factory makes for the modem's permanent memory: the three bands' receive tuning its DSP needs, PM
+/// record 1's subs 0, 4 and 8, made from the emulated board ([`rx_tuning`]), and record 4, the product profile
+/// ([`profile`]).
+static MADE: [MadeRecord; 6] = [
+    rx_tuning::RX_TUNING[0],
+    rx_tuning::RX_TUNING[1],
+    rx_tuning::RX_TUNING[2],
+    profile::PROFILE[0],
+    profile::PROFILE[1],
+    profile::PROFILE[2],
+];
+
 /// How a 7710's package is read: a Data Package whose product folder names three files per product code. The die is
 /// laid by `dct4-ape`: the modem's image on its NOR, the engine's two files on its DiskOnChip, by the chip's own
 /// loader.
-/// The modem's permanent memory is given the records its DSP needs and the phone does not write itself: the three
-/// bands' receive tuning, PM record 1's subs 0, 4 and 8, made from the emulated board ([`rx_tuning`]).
+///
+/// The modem's permanent memory is given the records a phone gets at its making and does not write itself ([`MADE`]).
 pub(super) static PACKAGE: PackageRule = PackageRule {
     form: PackageForm::DataPackage,
     variant: VariantBy::ProductFile,
@@ -71,10 +85,13 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          would take one's records is not tried",
     ),
     made: Fact::d(
-        &rx_tuning::RX_TUNING,
+        &MADE,
         "ngfxe:the modem's 2.300 on an empty permanent memory [C:run]: it starts and searches every band, but its \
-         receiver reads none of the cell's blocks. The records are RH-20's, for the same RF die, made from the \
-         emulated board's model (rx_tuning), no phone's own [D]",
+         receiver reads none of the cell's blocks; with the receive tuning's three records it reads 643 of 643, and \
+         the phone is registered, calls and takes texts. They are RH-20's, for the same RF die, made from the \
+         emulated board's model (rx_tuning), no phone's own [D]. Record 4, the product profile: \
+         the items of rm12pr410002.300_default.pp, read item by item [C:fw]; the package names no profile for \
+         product code 0630809, the file is the default by its name (profile) [D]",
     ),
     settings: None,
     first_start: None,
