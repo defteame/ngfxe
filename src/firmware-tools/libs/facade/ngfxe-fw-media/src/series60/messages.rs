@@ -26,7 +26,8 @@ const FOLDER: u32 = 0x1000_0F69;
 const MESSAGE: u32 = 0x1000_0F6A;
 const ATTACHED: u32 = 0x1000_0F6B;
 /// What a message is: a text, or a setting, a card or a tone that came as one. One that the phone sends is a text here
-/// whatever it holds, and its file says how its words were written \[C:run: a card and a picture, by both phones\].
+/// whatever it holds, as an operator's settings are on the 7710, and its file says how its words were written \[C:run: a card
+/// and a picture, by the 6600 and the 7610; settings, by the 7710\].
 const TEXT: u32 = 0x1000_102C;
 const DATA: u32 = 0x1000_1262;
 /// The folders by their numbers, the same on every phone.
@@ -138,7 +139,7 @@ fn coding(p: &mut Values<'_>) -> Option<u8> {
 }
 
 /// A message without its words, from what the network said with it or is to be told: whom it is from or to and which of the
-/// two, the centre's time of one that came, and whether one that goes is data.
+/// two, the centre's time of one that came, and whether it is data.
 fn header(p: &mut Values<'_>) -> Option<Said> {
     p.u8().filter(|n| *n == 1)?;
     p.take(1)?;
@@ -175,10 +176,12 @@ fn header(p: &mut Values<'_>) -> Option<Said> {
             p.take(1)?;
             let from = p.text()?;
             // what it is for, and how its words were written
-            p.take(2)?;
+            p.take(1)?;
+            let data = is_data(p.u8()?);
             let time = i64::try_from(p.u64()?).ok().filter(|t| *t != 0);
             Some(Said {
                 centre: time.and_then(|t| Clock::AS_KEPT.when(t)),
+                data,
                 ..said(MessageKind::Received, [from].into())
             })
         }

@@ -494,6 +494,26 @@ fn a_card_and_a_picture_the_phone_sends_are_no_texts() {
     }
 }
 
+/// An operator's settings stand among the texts of the index, and only their file says that they are none.
+#[test]
+fn settings_that_came_among_the_texts_are_data() {
+    let settings = Mail {
+        with: With::SettingsFrom("1515"),
+        ..mail(series60::INBOX, "", "\u{1}\u{6}\u{3}\u{E9}", 1)
+    };
+    let hello = mail(series60::INBOX, "5550123", "Hello", 2);
+    for form in [1, 2] {
+        let kept = messages(&series60::mail(&[settings, hello], form)).unwrap();
+        assert_eq!(kept.lost, 0);
+        let said: Vec<_> = kept
+            .records
+            .iter()
+            .map(|m| (m.number.as_str(), m.data, m.text.as_str()))
+            .collect();
+        assert_eq!(said, [("5550123", false, "Hello"), ("1515", true, "")]);
+    }
+}
+
 /// A picture message has its words and its picture, whether it came or went. What is not whole, or has anything else in it,
 /// stays data.
 #[test]
