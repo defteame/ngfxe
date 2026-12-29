@@ -311,11 +311,11 @@ describe("the page's keys", () => {
       const action = () => c.store.getState().keyLog.at(-1)?.action;
       for (const [alt, does, pressed] of [
         ["AltRight", "phone", ["kb-func", "kb-lshift", "kb-p"]],
-        ["AltLeft", "-", []],
+        ["AltLeft", "phone", []],
       ] as const) {
         key(document.body, alt, true);
         key(document.body, "ShiftLeft", true);
-        key(document.body, "KeyP", true);
+        expect(key(document.body, "KeyP", true).defaultPrevented).toBe(true);
         expect([action(), downs()?.sort()], alt).toEqual([does, pressed]);
         for (const code of ["KeyP", "ShiftLeft", alt]) key(document.body, code, false);
       }

@@ -265,9 +265,16 @@ function typedBy(
   return { sign, presses: aim !== null, instead: aim?.instead, command };
 }
 
-/** The keys that do nothing while the phone has the keyboard and are kept from the browser, held with nothing: its reload
- *  and its caret browsing (`tap::IDLE`). */
-const IDLE: ReadonlySet<string> = new Set(["F5", "F7"]);
+/** Whether a key held with `mods` does nothing while the phone has the keyboard and is kept from the browser all the same
+ *  (`tap::idle`): its reload and its caret browsing, and, where a person reaches a keyboard with `letters`, Alt and the
+ *  letters and figures held with it, which open a menu, go to the address or to another tab. */
+function idle(code: string, mods: number, letters: boolean): boolean {
+  const withAlt = letters && (mods & ~MODS.shift) === MODS.alt;
+  return (
+    (mods === 0 && (code === "F5" || code === "F7")) ||
+    (withAlt && (LETTER_OR_FIGURE.test(code) || modifierOf(code) === MODS.alt))
+  );
+}
 
 const NOTHING: KeyVerdict = { prevent: false, shortcut: null, send: [] };
 
@@ -334,8 +341,8 @@ export function verdict(
     send.push({ cmd: "focus_lost" });
   }
   // a character is never the browser's, though the phone lacks it: it would search the page
-  const idle = mods === 0 && IDLE.has(code);
-  const bound = !textFocus && (types !== null || targetOf(b, code, mods, phone) !== null || idle);
+  const bound =
+    !textFocus && (types !== null || targetOf(b, code, mods, phone) !== null || idle(code, mods, keyboard !== null));
   // such a key-down while the phone has the keyboard is kept from the browser and remembered; a key-up only when its
   // press was (`Held.keep`): Space's key-up activates a focused button
   let prevent = bound;

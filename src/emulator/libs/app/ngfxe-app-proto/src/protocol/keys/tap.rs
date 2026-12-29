@@ -219,7 +219,7 @@ pub(crate) fn verdict_on(
     let action = ngfxe_app_model::tap::tap_key_in(keys, held, c, down, repeat, phone.is_some(), text_focus);
     let typed = on_phone.as_ref().map(|t| t.sign);
     // a character is never the browser's, though the phone lacks it: it would search the page
-    let idle = mods.is_empty() && ngfxe_app_model::tap::IDLE.contains(&c);
+    let idle = ngfxe_app_model::tap::idle(c, mods, keyboard.is_some());
     let bound = phone.is_some() && !text_focus && (on_phone.is_some() || presses(code, mods) || idle);
     let instead = on_phone.as_ref().and_then(|t| t.instead).filter(|_| !repeat);
     let lacks = on_phone

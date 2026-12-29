@@ -527,7 +527,9 @@ line presses the phone's key of its own name, so the map has no line for a figur
   pressed and let go at once, since its key-up never reaches a page. Lines with `Command+` or `Option+` are read on a Mac
   alone.
 - While the phone has the keyboard, the browser gets no key that types a character, and neither F5 nor F7, which do
-  nothing: a miss beside the phone's keys neither searches the page nor loads it again.
+  nothing: a miss beside the phone's keys neither searches the page nor loads it again. Nor does it get Alt, let go
+  alone, or a letter or figure with it, while the phone's keyboard is open: they would open its menus or go to its
+  address.
 - The keyboard's Shift, Ctrl and Chr go down on the phone with the key they are held for. The phone would keep a Shift
   that was tapped for the next letter.
 - The window's shortcuts come first, but for a key held with the phone's own Ctrl or Chr, where the phone has the key:

@@ -1055,6 +1055,37 @@ fn by_character_on_a_keyboard() -> Vec<Characters> {
             ],
         ),
         (
+            "Alt let go alone, and a letter or a figure without a line held with it, do nothing and are not the \
+             browser's; the system's keys with Alt are left alone",
+            false,
+            false,
+            vec![
+                ("AltLeft", true, None),
+                ("AltLeft", false, None),
+                ("AltLeft", true, None),
+                ("KeyF", true, None),
+                ("KeyF", false, None),
+                ("Digit9", true, None),
+                ("Digit9", false, None),
+                ("Tab", true, None),
+                ("Tab", false, None),
+                ("F4", true, None),
+                ("F4", false, None),
+                ("AltLeft", false, None),
+            ],
+        ),
+        (
+            "a control has the keyboard: Alt and a letter with it are the browser's",
+            false,
+            true,
+            vec![
+                ("AltLeft", true, None),
+                ("KeyF", true, None),
+                ("KeyF", false, None),
+                ("AltLeft", false, None),
+            ],
+        ),
+        (
             "with the left Alt a key counts by its place, whatever it types",
             false,
             false,
@@ -1196,7 +1227,8 @@ fn by_character() -> Vec<Characters> {
             ],
         ),
         (
-            "with Ctrl a figure is not the phone's; with Alt a letter presses a key that some phones have",
+            "with Ctrl a figure is not the phone's; with Alt a letter presses a key that some phones have, or is the \
+             browser's",
             false,
             false,
             vec![
@@ -1207,6 +1239,8 @@ fn by_character() -> Vec<Characters> {
                 ("AltLeft", true, None),
                 ("KeyM", true, None),
                 ("KeyM", false, None),
+                ("KeyF", true, None),
+                ("KeyF", false, None),
                 ("AltLeft", false, None),
             ],
         ),

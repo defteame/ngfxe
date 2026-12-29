@@ -128,9 +128,19 @@ impl Held {
     }
 }
 
-/// The keys that do nothing while the phone has the keyboard and that a page keeps from the browser, held with nothing:
-/// its reload and its caret browsing, which lie beside the phone's F4 and the page's own F6 and F8.
-pub const IDLE: [Code; 2] = [Code::F5, Code::F7];
+/// The browser's reload and its caret browsing, which lie beside the phone's F4 and the page's own F6 and F8.
+const RELOAD_AND_CARET: [Code; 2] = [Code::F5, Code::F7];
+
+/// Whether a key held with `mods` does nothing while the phone has the keyboard and is kept from the browser all the
+/// same: a slip beside a key of the phone's would take the person out of it. F5 and F7 are such keys, and, where a
+/// person reaches a keyboard with letters (`letters`), Alt, which opens a browser's menus as it is let go, and the
+/// letters and figures held with it, which open one menu each, go to the address or to another tab.
+#[must_use]
+pub fn idle(code: Code, mods: Mods, letters: bool) -> bool {
+    let with_alt = letters && mods.without(Mods::SHIFT) == Mods::ALT;
+    (mods.is_empty() && RELOAD_AND_CARET.contains(&code))
+        || (with_alt && (letter_or_figure(code) || modifier_of(code) == Some(Mods::ALT)))
+}
 
 /// The keys a tap is judged by.
 #[derive(Clone, Copy)]

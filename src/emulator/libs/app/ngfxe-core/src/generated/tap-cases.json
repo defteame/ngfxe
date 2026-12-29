@@ -3472,7 +3472,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -3529,7 +3529,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -3925,7 +3925,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -3944,7 +3944,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -3963,7 +3963,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -3982,7 +3982,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4096,7 +4096,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4134,7 +4134,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4153,7 +4153,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4191,7 +4191,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4218,7 +4218,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4256,7 +4256,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4275,7 +4275,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4294,7 +4294,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4313,7 +4313,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4332,7 +4332,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4351,7 +4351,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4389,7 +4389,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4427,7 +4427,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4446,7 +4446,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4465,7 +4465,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4484,7 +4484,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4503,7 +4503,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4522,7 +4522,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4541,7 +4541,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4598,7 +4598,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4636,7 +4636,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4693,7 +4693,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4720,7 +4720,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -4853,7 +4853,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -5054,7 +5054,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -5118,7 +5118,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -7050,6 +7050,310 @@
       ]
     },
     {
+      "name": "Alt let go alone, and a letter or a figure without a line held with it, do nothing and are not the browser's; the system's keys with Alt are left alone",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyF",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyF",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyF",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyF",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit9",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit9",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Digit9",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Digit9",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Tab",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Tab",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Tab",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Tab",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "F4",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "F4",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "F4",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "F4",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a control has the keyboard: Alt and a letter with it are the browser's",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": true,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": []
+          }
+        },
+        {
+          "code": "KeyF",
+          "down": true,
+          "repeat": false,
+          "text_focus": true,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": []
+          }
+        },
+        {
+          "code": "KeyF",
+          "down": false,
+          "repeat": false,
+          "text_focus": true,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyF",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": true,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "with the left Alt a key counts by its place, whatever it types",
       "macos": false,
       "phone": true,
@@ -7061,7 +7365,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -7119,7 +7423,7 @@
           "repeat": false,
           "text_focus": false,
           "expect": {
-            "prevent": false,
+            "prevent": true,
             "shortcut": null,
             "send": [
               {
@@ -8561,7 +8865,7 @@
       ]
     },
     {
-      "name": "with Ctrl a figure is not the phone's; with Alt a letter presses a key that some phones have",
+      "name": "with Ctrl a figure is not the phone's; with Alt a letter presses a key that some phones have, or is the browser's",
       "macos": false,
       "phone": true,
       "keyboard": false,
@@ -8696,6 +9000,44 @@
               {
                 "cmd": "key",
                 "code": "KeyM",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyF",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyF",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyF",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyF",
                 "mods": 4,
                 "down": false,
                 "repeat": false
