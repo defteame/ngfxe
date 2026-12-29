@@ -95,6 +95,9 @@ const SETTLE: u64 = 4096;
 /// The domains' register values a side keeps a TLB for: more than the software comes back to.
 const CONTEXTS: usize = 16;
 
+/// The pages it remembers the core's TLB to hold ([`Held`]).
+const HELD: usize = 128;
+
 /// The reasons a run is not tried, in [`XStats::no`]'s order.
 const NO: [&str; 5] = [
     "an interrupt to take",
@@ -134,6 +137,8 @@ struct XStats {
     /// TLB fills; of them those a run took up at once (the core's TLB held the page already).
     fills: u64,
     retried: u64,
+    /// Entries made with a context, of the pages known to be held ([`Held`]).
+    brought: u64,
     /// Fills refused: a device, a hole, a page the core's TLB does not hold.
     unmapped: u64,
     /// Writes that met a block's code.
@@ -188,6 +193,14 @@ struct Stamp {
     dropped: u64,
     view: u64,
     look: u64,
+}
+
+/// The pages runs asked entries of since the core's TLB last lost one, whichever side and context asked: it holds them
+/// all, so a context that empties has their entries at once and not each after a run that left for it.
+#[derive(Default)]
+struct Held {
+    stamp: Stamp,
+    pages: Vec<u32>,
 }
 
 /// A page a context's TLB makes no entry of: a device's, a hole's, or one the regime does not let be read; with the
@@ -268,6 +281,7 @@ pub(crate) struct MpuXlat {
     unready: bool,
     /// The words a side's run changed, for the other side's frame.
     moved: Vec<u16>,
+    held: Held,
     /// The page of the last device's register a run reached.
     reachable: port::Reachable,
     /// Blocks came from another machine or a store: each may lie in pages no look has found yet.
@@ -329,8 +343,8 @@ impl Side {
         }
     }
 
-    /// Takes up the context of `dacr` as `stamp` says it must stand.
-    fn take_up(&mut self, dacr: u32, stamp: Stamp, check: bool, st: &mut XStats) {
+    /// Takes up the context of `dacr` as `stamp` says it must stand. Whether it is empty now.
+    fn take_up(&mut self, dacr: u32, stamp: Stamp, check: bool, st: &mut XStats) -> bool {
         if self.contexts.get(self.at).is_none_or(|c| c.dacr != dacr) {
             st.switches += 1;
             let i = match self.contexts.iter().position(|c| c.dacr == dacr) {
@@ -350,7 +364,7 @@ impl Side {
                         clear_tlb(&mut self.dispatcher.regs, check);
                         self.contexts.push(Context { stamp, ..c });
                         self.at = 0;
-                        return;
+                        return true;
                     }
                     if self.contexts.len() < CONTEXTS {
                         self.contexts.push(c);
@@ -370,7 +384,8 @@ impl Side {
             self.at = i;
         }
         let c = &mut self.contexts[self.at];
-        if c.stamp != stamp {
+        let empties = c.stamp != stamp;
+        if empties {
             c.stamp = stamp;
             c.clears = c.clears.wrapping_add(1);
             st.emptied += 1;
@@ -383,6 +398,7 @@ impl Side {
                 }
             }
         }
+        empties
     }
 
     /// Forgets every context; the dispatcher keeps its register file.
@@ -446,6 +462,7 @@ impl MpuXlat {
             passed: Default::default(),
             unready: true,
             moved: Vec::new(),
+            held: Held::default(),
             reachable: port::Reachable::NONE,
             brought: false,
             stats: XStats::default(),
@@ -508,8 +525,8 @@ impl MpuXlat {
         }
         out.push_str(&format!(
             "mpuxlat   {} cold, {} at a refused instruction, {} outside the code's pages, {} left at a run's first \
-             instruction, {} run(s) on the last checks' word; TLB {} fill(s) ({} taken up at once), {} refused; {} \
-             context(s) taken up, {} emptied; {} wait(s) asked for, {} table word(s) not known; {} code write(s), {} \
+             instruction, {} run(s) on the last checks' word; TLB {} fill(s) ({} taken up at once), {} refused, {} \
+             entry(s) brought with a context; {} context(s) taken up, {} emptied; {} wait(s) asked for, {} table word(s) not known; {} code write(s), {} \
              table write(s), {} remap(s), {} look(s) ({} page(s) of domains {:#06x}, those open {:#06x}), {} page(s) \
              of code gone, {} code epoch(s); {} page(s) code by the core's runs, {} worn; {} register(s) of devices \
              reached, {} refused, {} place(s) that ask for them, {} given up\nmpuxlat   not tried:",
@@ -521,6 +538,7 @@ impl MpuXlat {
             x.fills,
             x.retried,
             x.unmapped,
+            x.brought,
             x.switches,
             x.emptied,
             x.waits,

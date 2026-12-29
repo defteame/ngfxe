@@ -216,7 +216,10 @@ impl Omap1Node {
             view: f.view.generation(),
             look: x.look,
         };
-        x.sides[i].take_up(mmu.dacr(), stamp, x.mode == MpuXlatMode::Check, &mut x.stats);
+        let check = x.mode == MpuXlatMode::Check;
+        if x.sides[i].take_up(mmu.dacr(), stamp, check, &mut x.stats) && !check {
+            self.xlat_bring(x, i, stamp);
+        }
         let now = self.xlat_standing();
         let others = if passed.0 == now { passed.1 } else { 0 };
         x.passed = (now, others | 1 << i);
@@ -454,6 +457,29 @@ impl Omap1Node {
         }
     }
 
+    /// Side `i`'s context is empty as of `stamp`: the entries of the pages the core's TLB is known to hold ([`Held`]), as
+    /// [`Omap1Node::xlat_fill`] makes them.
+    fn xlat_bring(&self, x: &mut MpuXlat, i: usize, stamp: Stamp) {
+        if x.held.stamp != stamp {
+            x.held.stamp = stamp;
+            x.held.pages.clear();
+            return;
+        }
+        let side = &mut x.sides[i];
+        let Some(c) = side.contexts.get_mut(side.at) else {
+            return;
+        };
+        for &va in &x.held.pages {
+            let held = self.cpu.mmu().held_page(va, i == 1);
+            if let Some(e) = held.and_then(|h| entry(&self.fab, va, h)) {
+                let k = tlb_index(va);
+                side.dispatcher.regs.tlb[k] = e;
+                c.filled.push(k as u16);
+                x.stats.brought += 1;
+            }
+        }
+    }
+
     /// The TLB's entry for the access at `va` a run left at, from what the core's TLB holds. A page found to have none (a
     /// device's) is kept as such while the context stands.
     fn xlat_fill(&mut self, x: &mut MpuXlat, va: u32) -> Fill {
@@ -488,6 +514,9 @@ impl Omap1Node {
         *was = e;
         c.filled.push(k as u16);
         x.stats.fills += 1;
+        if x.held.pages.len() < HELD && !x.held.pages.contains(&page) {
+            x.held.pages.push(page);
+        }
         Fill::Made
     }
 }

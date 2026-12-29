@@ -986,6 +986,14 @@ fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
     }
     let (rounds, irqs) = (word(&plain, RESULT + 8), word(&plain, RESULT));
     assert!(rounds > 32 && irqs > 32, "{rounds} rounds, {irqs} interrupts");
+    // each emptying of the TLB empties both values' of the domains' register: the second has what the first asked for
+    let report = others[0].1.mpu_xlat_report().unwrap();
+    let brought = report
+        .split(" entry(s) brought")
+        .next()
+        .and_then(|s| s.rsplit(' ').next());
+    let brought: u64 = brought.unwrap().parse().unwrap();
+    assert!(brought > 4, "{report}");
     let report = others[1].1.mpu_xlat_report().unwrap();
     let (ran, differ) = others[1].1.mpu_xlat_checks().unwrap();
     assert!(ran > 500 && differ == 0, "{ran} runs, {differ} differ\n{report}");
