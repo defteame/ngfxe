@@ -1541,6 +1541,60 @@ describe("a failure", () => {
     expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
   });
 
+  it("says why a start was refused, in the core's line, and goes back to all phones", async () => {
+    const h = await started({ tickMs: 20 });
+    renderIn(h, <App />);
+    // a setting that the phone can't honour, as the machine's session refuses it
+    const why = "ngfxe: board demo has no camera for --camera";
+    const open = vi.spyOn(h.core, "open").mockRejectedValueOnce(new Error(why));
+    await act(async () => {
+      await h.store.getState().startPhone("phone:everyday");
+    });
+    expect(open).toHaveBeenCalledOnce();
+    const dialog = await screen.findByRole("dialog", { name: "The phone did not start" });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(why);
+    // no phone runs there: nothing to start again from, no camera to change
+    expect(within(dialog).queryByRole("button", { name: "Start again" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Start with the test card" })).toBeNull();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Back to all phones" }));
+    expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
+    expect(h.store.getState().phone).toBeNull();
+  });
+
+  it("says a start refused for its camera in the page's words, and starts with the test card", async () => {
+    const h = await started({ tickMs: 20, fail: "camera" });
+    renderIn(h, <App />);
+    const key = "phone:everyday";
+    const kept = () => h.store.getState().library?.options.find(([k]) => k === key)?.[1];
+    const own = kept();
+    if (own === undefined) throw new Error("no options");
+    act(() => {
+      h.store.getState().saveConfig(key, { ...own, camera: "file", camera_file: "media/card.png" }, "hle");
+    });
+    const open = vi.spyOn(h.core, "open");
+    await act(async () => {
+      await h.store.getState().startPhone(key);
+    });
+    const dialog = await screen.findByRole("dialog", { name: "The phone did not start" });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "This phone can't start with the chosen camera. Set the camera to the test card and start it again.",
+    );
+    expect(within(dialog).getByRole("alert")).not.toHaveTextContent("--camera");
+    // the core's line is in the log
+    expect(within(dialog).getByRole("region", { name: "Log" })).toHaveTextContent("--camera");
+    expect(within(dialog).queryByRole("button", { name: "Start again" })).toBeNull();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Start with the test card" }));
+    await waitFor(() => {
+      expect(h.store.getState().phone).toMatchObject({ key, state: "running" });
+    });
+    expect(open.mock.calls.map(([k, o]) => [k, o.camera])).toEqual([
+      [key, "file"],
+      [key, "pattern"],
+    ]);
+    // the rest of its configuration as it was
+    expect(kept()).toEqual({ ...own, camera: "pattern", camera_file: "media/card.png" });
+  });
+
   it("offers a new phone from an older version's snapshot, by its one button", async () => {
     const h = await started({ tickMs: 20, fail: "older" });
     renderIn(h, <App />);

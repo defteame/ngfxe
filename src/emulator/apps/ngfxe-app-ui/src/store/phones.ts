@@ -1013,6 +1013,15 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       }
     },
 
+    async startWithTestCard() {
+      const p = get().phone;
+      const card = cardOf(get(), p?.key ?? null);
+      if (p === null || card === undefined || typeof p.state !== "object" || !("camera_refused" in p.state)) return;
+      get().stop(true);
+      get().saveConfig(p.key, { ...phoneOptions(get(), p.key), camera: "pattern" }, card.lle ? "lle" : "hle");
+      await get().startPhone(p.key);
+    },
+
     async deletePhone(key) {
       set({ ask: null, sheet: null });
       const name = cardOf(get(), key)?.name ?? key;

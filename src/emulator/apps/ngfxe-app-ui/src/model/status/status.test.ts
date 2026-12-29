@@ -11,6 +11,7 @@ import {
   failed,
   failureText,
   keyDown,
+  notStarted,
   plugState,
   stateName,
   statusRows,
@@ -220,6 +221,14 @@ describe("a failed session", () => {
   it("has a title and its words", () => {
     expect(failureText("running")).toBeUndefined();
     expect(failureText({ refused: ["a", "b"] })).toEqual({ title: "The phone did not start", why: "a\nb" });
+    // the camera's picture refused: by its kind, whatever its line; another reason with the same line keeps it
+    const line = "ngfxe: board demo has no camera for --camera";
+    expect(failureText({ camera_refused: [line] })).toEqual({
+      title: "The phone did not start",
+      why: "This phone can't start with the chosen camera. Set the camera to the test card and start it again.",
+    });
+    expect(failureText({ refused: [line] })?.why).toBe(line);
+    expect([notStarted({ camera_refused: [line] }), notStarted({ refused: [line] })]).toEqual([true, true]);
     const old = {
       key: "phone:a",
       file: "a.snap",

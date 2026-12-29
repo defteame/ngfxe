@@ -115,7 +115,7 @@ use ngfxe_app_proto::status::{CallView, InternetView, PhoneStatus};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{DisplayId, PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
-use ngfxe_emu_proto::payload::Mailbox;
+use ngfxe_emu_proto::payload::{Mailbox, OpenStage};
 use ngfxe_emu_proto::position::Notice as PositionNotice;
 use ngfxe_emu_session::surface::{BuzzerTone, PositionRequest};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs, TakenBy, snapshot};
@@ -445,6 +445,7 @@ fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Se
         lines.extend(e.lines.iter().map(|l| format!("ngfxe: {l}")));
         NotOpened {
             lines,
+            camera: e.stage == OpenStage::Camera,
             taken_by: e.taken_by,
             ..NotOpened::default()
         }
@@ -469,6 +470,8 @@ fn as_left(s: &mut Session, plugs: Vec<(PlugAt, PlugAction)>, sensors: Vec<(u16,
 pub struct NotOpened {
     /// The lines the session printed, then its refusal's.
     pub lines: Vec<String>,
+    /// It is the camera's picture that was refused.
+    pub camera: bool,
     /// The snapshot it was to go on from is another version of ngfxe's or the other DSP's, and that is why: which.
     pub taken_by: Option<TakenBy>,
     /// The snapshot was to load into the running phone, and by its identities it isn't of this run of it: whose, or what
@@ -1475,6 +1478,7 @@ impl<E: Opens> Phone<E> {
         } else {
             refused = Some(NotOpened {
                 lines: why,
+                camera: false,
                 taken_by: self.s.load_taken_by(),
                 apart: self.s.load_apart(),
                 head,

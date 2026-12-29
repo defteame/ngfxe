@@ -283,6 +283,7 @@ const FAILS = [
   "clear",
   "start",
   "phone",
+  "camera",
 ] as const;
 type Fail = (typeof FAILS)[number];
 
@@ -320,7 +321,7 @@ export interface MockOptions {
    *  `remove`, a flash image not removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a
    *  phone open in another tab), each said as the core says it; `start`, the core does not start, in the words of a browser lacking
    *  what the core needs; `phone`, the phone itself a moment after it runs, which goes on, a capture from before it
-   *  kept. */
+   *  kept; `camera`, a phone not started with a picture file or this computer's camera. */
   fail?: Fail;
   /** The core's start held, never answered (`start=held`: the starting page of a slow start). */
   start?: "held";
@@ -2948,6 +2949,11 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         return Promise.reject(refuse(`This flash image cannot run: ${row.panel.why ?? "?"}.`));
       if (options.sim === "pin" && !/^[0-9]{4,8}$/.test(options.pin))
         return Promise.reject(refuse("The SIM PIN is 4 to 8 digits."));
+      if (opts.fail === "camera" && (options.camera === "file" || options.camera === "live")) {
+        const words = "ngfxe: board demo has no camera for --camera";
+        ev.emit("state", { camera_refused: [words] });
+        return Promise.reject(new Error(words));
+      }
       if (opts.fail === "older" && made && typeof from === "object") {
         const words = "The snapshot is of another machine behaviour";
         ev.emit("state", {

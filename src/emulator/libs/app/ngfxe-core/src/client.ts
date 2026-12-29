@@ -505,7 +505,8 @@ export class Client implements NgfxeCore {
         this.state = e.state;
         if (
           e.state === "closed" ||
-          (typeof e.state === "object" && ("refused" in e.state || "old_snapshot" in e.state))
+          (typeof e.state === "object" &&
+            ("refused" in e.state || "camera_refused" in e.state || "old_snapshot" in e.state))
         ) {
           this.face = null;
           this.status = null;

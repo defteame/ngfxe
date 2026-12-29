@@ -377,15 +377,21 @@ function beside(withoutCard: boolean, withSim: boolean): string[] {
   ];
 }
 
+/** A start refused for the camera's picture, by the test card's name in Configuration (`CAMERA_CHOICES`). */
+const CAMERA_REFUSED =
+  "This phone can't start with the chosen camera. Set the camera to the test card and start it again.";
+
 /** A start the core refused: no phone runs there. */
 export function notStarted(state: PhoneState): boolean {
-  return typeof state === "object" && ("refused" in state || "old_snapshot" in state);
+  return typeof state === "object" && ("refused" in state || "camera_refused" in state || "old_snapshot" in state);
 }
 
 /** A failure's title and words (the phone window's failure view); `back` as in `oldSnapshotWords`. */
 export function failureText(state: PhoneState, back = false): { title: string; why: string } | undefined {
   if (typeof state !== "object" || "reset" in state) return undefined;
   if ("refused" in state) return { title: "The phone did not start", why: state.refused.join("\n") };
+  // its line, with the command line's option, is in the failure view's log
+  if ("camera_refused" in state) return { title: "The phone did not start", why: CAMERA_REFUSED };
   if ("old_snapshot" in state)
     return { title: "This snapshot can't be continued", why: oldSnapshotWords(state.old_snapshot, back) };
   if ("ended" in state) return { title: "Run ended", why: state.ended };

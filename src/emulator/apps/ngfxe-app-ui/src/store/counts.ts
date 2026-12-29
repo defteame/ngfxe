@@ -36,7 +36,7 @@ export interface CountsDeps {
 function failureOf(state: PhoneState): FailureKind | null {
   if (typeof state !== "object") return null;
   if ("panicked" in state) return "panic";
-  if ("refused" in state || "broken" in state) return "phone_failed";
+  if ("refused" in state || "camera_refused" in state || "broken" in state) return "phone_failed";
   return null;
 }
 

@@ -2,9 +2,10 @@
 // A failed session: what happened and the recovery on offer: start again from the kept state (the primary action), or
 // from the last snapshot or the capture from before the failure (a row each, right under what happened, so a short
 // window shows them with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop
-// stops a failed phone. A refused start (the options, an image that cannot run) says why the same way; one from another
-// version's snapshot, or from one of the phone's other DSP, offers a new phone made from the memory in it. On a phone's
-// window the log is a few lines tall and the body scrolls.
+// stops a failed phone. A refused start (the options, an image that cannot run) says why the same way; one refused for
+// the camera's picture has the core's line in its log and offers a start with the test card; one from another version's
+// snapshot, or from one of the phone's other DSP, offers a new phone made from the memory in it. On a phone's window the
+// log is a few lines tall and the body scrolls.
 
 import { HistoryIcon, RewindIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -18,7 +19,7 @@ import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
-import { dspBack } from "../../../store/phones";
+import { cardOf, dspBack } from "../../../store/phones";
 import { TO_ALL_PHONES } from "../../../model/home/words";
 import { failureText, notStarted, oldSnapshot } from "../../../model/status/status";
 import { snapshotName } from "../../../model/library/words";
@@ -43,12 +44,17 @@ export function Failure() {
   // a phone being made from the snapshot
   const [making, setMaking] = useState(false);
   const back = useApp((s) => s.phone !== null && dspBack(s, oldSnapshot(s.phone.state)));
+  // an image run as it is has no configuration to set
+  const configured = useApp((s) => cardOf(s, s.phone?.key ?? null) !== undefined);
   const f = phone ? failureText(phone.state, back) : undefined;
   if (!phone || !f) return null;
   const act = store.getState;
   const refused = notStarted(phone.state);
   const old = oldSnapshot(phone.state);
-  const tail = phone.log.slice(-30).join("\n");
+  // a start refused for the camera's picture: the core's lines, which the log shows under the page's own words
+  const camera =
+    typeof phone.state === "object" && "camera_refused" in phone.state ? phone.state.camera_refused : undefined;
+  const tail = (camera ?? phone.log.slice(-30)).join("\n");
   return (
     <Dialog
       open
@@ -86,6 +92,16 @@ export function Failure() {
               Make a phone from it
             </Button>
           )}
+          {camera === undefined || !configured ? null : (
+            <Button
+              ref={again}
+              onClick={() => {
+                void act().startWithTestCard();
+              }}
+            >
+              Start with the test card
+            </Button>
+          )}
           {refused ? null : (
             <Button
               ref={again}
@@ -112,33 +128,33 @@ export function Failure() {
           <span className="whitespace-pre-line">{f.why}</span>
         </Callout>
         {refused ? null : (
-          <>
-            <div className="flex flex-col gap-2">
-              <p className="text-body text-muted-foreground">Its memory and snapshots are kept.</p>
+          <div className="flex flex-col gap-2">
+            <p className="text-body text-muted-foreground">Its memory and snapshots are kept.</p>
+            <ChoiceRow
+              icon={<HistoryIcon />}
+              title="Start from the last snapshot"
+              {...(newest === undefined ? {} : { description: snapshotName(newest) })}
+              onClick={() => {
+                void act().restart("newest_snapshot");
+              }}
+            />
+            {phone.rewind ? (
               <ChoiceRow
-                icon={<HistoryIcon />}
-                title="Start from the last snapshot"
-                {...(newest === undefined ? {} : { description: snapshotName(newest) })}
+                icon={<RewindIcon />}
+                title="Start from before the failure"
+                description={`From ${beforeWords(phone.rewind.before_ms)} it`}
                 onClick={() => {
-                  void act().restart("newest_snapshot");
+                  if (phone.rewind) void act().restart({ snapshot: phone.rewind.path });
                 }}
               />
-              {phone.rewind ? (
-                <ChoiceRow
-                  icon={<RewindIcon />}
-                  title="Start from before the failure"
-                  description={`From ${beforeWords(phone.rewind.before_ms)} it`}
-                  onClick={() => {
-                    if (phone.rewind) void act().restart({ snapshot: phone.rewind.path });
-                  }}
-                />
-              ) : null}
-            </div>
-            <section className="flex flex-col gap-1" aria-label="Log">
-              <SectionLabel>Log</SectionLabel>
-              <CodeBlock height={short ? "short" : "tall"}>{tail === "" ? "(nothing)" : tail}</CodeBlock>
-            </section>
-          </>
+            ) : null}
+          </div>
+        )}
+        {refused && camera === undefined ? null : (
+          <section className="flex flex-col gap-1" aria-label="Log">
+            <SectionLabel>Log</SectionLabel>
+            <CodeBlock height={short ? "short" : "tall"}>{tail === "" ? "(nothing)" : tail}</CodeBlock>
+          </section>
         )}
       </div>
     </Dialog>

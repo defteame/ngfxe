@@ -14,6 +14,9 @@ export function failure(s: PhoneState): string | null {
   if ("refused" in s) {
     return s.refused.join("\n");
   }
+  if ("camera_refused" in s) {
+    return s.camera_refused.join("\n");
+  }
   if ("old_snapshot" in s) {
     return s.old_snapshot.lines.join("\n");
   }

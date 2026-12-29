@@ -500,6 +500,9 @@ export interface PhonesSlice {
    *  and started; what went wrong said, the failure view as it was. One that did not load into the running phone
    *  (`oldSnapshot`): the new phone is made, and the running one runs on. */
   phoneFromSnapshot(): Promise<void>;
+  /** The phone did not start with the camera it is set to (`camera_refused`): its camera set to the test card, and
+   *  started again. */
+  startWithTestCard(): Promise<void>;
   /** Deletes a phone instance; said once the core answers (deleted, or why not). */
   deletePhone(key: string): Promise<void>;
   /** A stopped phone's configuration kept (its options, its DSP). */

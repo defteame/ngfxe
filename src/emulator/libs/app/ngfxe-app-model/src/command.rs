@@ -234,6 +234,9 @@ pub enum PhoneState {
     Running,
     /// The session refused to open: the lines it printed, then its refusal.
     Refused(Vec<String>),
+    /// The same, for the picture the phone's camera was to see: with another one it opens. A page says it in its own
+    /// words.
+    CameraRefused(Vec<String>),
     /// The snapshot the phone was to go on from is another version of ngfxe's or the phone's other DSP's: the phone did
     /// not start and is as it was, and a phone of its own can be made from the memory in the snapshot (`copy_phone` with
     /// it).
@@ -263,6 +266,7 @@ impl PhoneState {
         matches!(
             self,
             PhoneState::Refused(_)
+                | PhoneState::CameraRefused(_)
                 | PhoneState::OldSnapshot(_)
                 | PhoneState::Ended(_)
                 | PhoneState::SoundStopped(_)

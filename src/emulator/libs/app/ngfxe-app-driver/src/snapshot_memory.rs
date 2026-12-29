@@ -61,10 +61,11 @@ pub(crate) fn memory(
 
 /// The state of a phone that did not open: from the snapshot `file` of the phone `key`, where another version of ngfxe
 /// took it, or the phone with its other DSP or other settings, and its memory can be read (`memory`), else refused in the
-/// session's words.
+/// session's words, its camera's picture apart from the other reasons.
 pub(crate) fn refused(e: NotOpened, key: &str, file: &str, memory: Option<Memory>) -> PhoneState {
     match (e.taken_by, memory) {
         (Some(by), Some(m)) => PhoneState::OldSnapshot(old(by, e.lines, key, file, &m)),
+        _ if e.camera => PhoneState::CameraRefused(e.lines),
         _ => PhoneState::Refused(e.lines),
     }
 }
@@ -213,6 +214,13 @@ mod tests {
         let refusal = PhoneState::Refused(vec!["why".to_owned()]);
         assert_eq!(refused(e(None), "phone:a", "a.snap", memory(false)), refusal);
         assert_eq!(refused(e(Some(TakenBy::Earlier)), "phone:a", "a.snap", None), refusal);
+        // the camera's picture refused is told apart from the other reasons
+        let camera = NotOpened {
+            camera: true,
+            ..e(None)
+        };
+        let of_camera = PhoneState::CameraRefused(vec!["why".to_owned()]);
+        assert_eq!(refused(camera, "phone:a", "a.snap", memory(false)), of_camera);
         for (by, later, lle, without_card) in [
             (TakenBy::Earlier, false, None, true),
             (TakenBy::Later, true, None, false),

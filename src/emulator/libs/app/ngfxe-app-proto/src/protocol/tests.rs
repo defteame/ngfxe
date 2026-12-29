@@ -1904,6 +1904,13 @@ fn events_write_the_json_a_page_reads() {
     };
     assert_eq!(e.to_json().unwrap(), r#"{"type":"state","state":{"refused":["why"]}}"#);
     let e = Event::State {
+        state: PhoneState::CameraRefused(vec!["why".into()]),
+    };
+    assert_eq!(
+        e.to_json().unwrap(),
+        r#"{"type":"state","state":{"camera_refused":["why"]}}"#
+    );
+    let e = Event::State {
         state: PhoneState::Running,
     };
     assert_eq!(e.to_json().unwrap(), r#"{"type":"state","state":"running"}"#);
