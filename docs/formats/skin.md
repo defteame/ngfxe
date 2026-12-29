@@ -136,7 +136,7 @@ A view is one picture of one side of the phone, in the poses it names, and what 
 
 | Field | Rule |
 |---|---|
-| `side` | `front`, `back`, `left`, `right`, `top`, `bottom`, `angle` (an oblique picture, with no screen) or `keyboard` (the [keyboard](#a-keyboard-by-itself) alone, with no screen); with `pose`, it names the view |
+| `side` | `front`, `back`, `left`, `right`, `top`, `bottom`, `angle` (an oblique picture, with no screen); with `pose`, it names the view |
 | `pose` | the pose it shows the phone in, by the face's pose name, or a list of them (a back that looks the same open and closed); on a phone of several poses every view gives it, on a phone of one none does; optional |
 | `picture` | the [picture](#pictures) it draws: its pixels are the view's coordinates |
 | `frame` | the part of the picture a window shows, `[x, y, width, height]` in whole pixels |
@@ -146,13 +146,6 @@ A view is one picture of one side of the phone, in the poses it names, and what 
 | `caps` | the [caps](#caps) that carry two or more keys; optional |
 | `lights` | where it shows the face's [lights](#lights); optional |
 | `moves` | the places that, grabbed, change the phone's [pose](#poses-and-moves); optional |
-
-### A keyboard by itself
-
-A `keyboard` view is the phone's keyboard alone, laid flat, with a place for each of its keys. It is no part of the
-whole phone: the stage never shows it beside the other views, and a key placed on it alone still counts as one the look
-has no place for. An app that shows a wide phone's display close up lays it under the display. A photo of a phone seen
-from the front shows the keyboard at an angle, so its picture is usually straightened; its `credit` says so.
 
 ### Pictures
 
@@ -597,7 +590,7 @@ holds what.
 4. A file is listed once. An original not in the package gives its `sha256` and `size`. A raster picture is at most
    16,384 px a side. An SVG picture passes [the profile](#svg-pictures) and has no `original` or `cutout`.
 5. Each display is placed at most once per view, in its proportions within 2 % (turned by `rotate`), never on an
-   `angle` or a `keyboard` view.
+   `angle` view.
 6. Keys, caps and moves lie inside the frame, and keys and moves off the screens. Lights and cutout holes lie inside
    the picture. This is measured on each drawn outline's whole-pixel bounds. A light's `lit` picture has the size of
    the view's picture.

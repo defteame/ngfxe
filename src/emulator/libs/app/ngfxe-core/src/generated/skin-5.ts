@@ -346,7 +346,7 @@ export interface Skin5View {
   /** Where it draws the face's displays. */
   screens?: Skin5Screen[];
   /** The side it shows; with `pose`, it names the view. */
-  side: "front" | "back" | "left" | "right" | "top" | "bottom" | "angle" | "keyboard";
+  side: "front" | "back" | "left" | "right" | "top" | "bottom" | "angle";
 }
 
 /** A position or a handle, `[x, y]`, in pixels. */
@@ -369,7 +369,7 @@ export const SKIN5 = {
   minPoints: 3,
   maxPoints: 256,
   maxSidePixels: 16384,
-  sides: ["front", "back", "left", "right", "top", "bottom", "angle", "keyboard"],
+  sides: ["front", "back", "left", "right", "top", "bottom", "angle"],
   colours: ["body_top", "body_edge", "bezel", "key", "key_down", "key_edge", "label", "label_lit", "sub", "send", "send_down", "end", "end_down"],
   shipLicences: ["CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "CC-BY-3.0", "CC-BY-SA-3.0"],
   licencePages: { "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/", "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/", "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/", "CC-BY-SA-3.0": "https://creativecommons.org/licenses/by-sa/3.0/" },

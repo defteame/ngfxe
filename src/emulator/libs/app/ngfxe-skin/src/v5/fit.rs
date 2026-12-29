@@ -262,10 +262,7 @@ fn fit_picture(r: &mut Report, li: usize, l: &Look, views: &[View], d: &Device) 
                     format!("{at}`{}` is a switch: a view names a pose, not a switch", k.key),
                 ),
                 Some(x) => {
-                    // a keyboard by itself is no part of the whole phone
-                    if v.side != Side::Keyboard {
-                        placed_keys.push(&x.name);
-                    }
+                    placed_keys.push(&x.name);
                     for p in &poses {
                         if !p.keys.contains(&x.name) {
                             r.error_at(

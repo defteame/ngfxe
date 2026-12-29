@@ -33,7 +33,6 @@ const SIDE_TITLES: Record<Skin5View["side"], string> = {
   top: "Top",
   bottom: "Bottom",
   angle: "Angle",
-  keyboard: "Keyboard",
 };
 
 /** A view's button word, as the shell gives it: its side's, with its poses where it names any (`Front, open`). */

@@ -160,14 +160,11 @@ pub enum Side {
     Bottom,
     /// Any oblique picture: its keys and lights, no screen.
     Angle,
-    /// Its keyboard by itself, laid flat: its keys, no screen. No part of the whole phone, so the stage leaves it out; a
-    /// window that shows the phone's display close up lays it under that.
-    Keyboard,
 }
 
 impl Side {
     /// Every side, in the order a scene lays views out.
-    pub const ALL: [Side; 8] = [
+    pub const ALL: [Side; 7] = [
         Side::Front,
         Side::Back,
         Side::Left,
@@ -175,7 +172,6 @@ impl Side {
         Side::Top,
         Side::Bottom,
         Side::Angle,
-        Side::Keyboard,
     ];
 
     /// Its name in a manifest.
@@ -189,7 +185,6 @@ impl Side {
             Side::Top => "top",
             Side::Bottom => "bottom",
             Side::Angle => "angle",
-            Side::Keyboard => "keyboard",
         }
     }
 
@@ -210,7 +205,6 @@ impl Side {
             Side::Top => "Top",
             Side::Bottom => "Bottom",
             Side::Angle => "Angle",
-            Side::Keyboard => "Keyboard",
         }
     }
 }

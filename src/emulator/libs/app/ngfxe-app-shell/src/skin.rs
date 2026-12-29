@@ -385,7 +385,6 @@ fn side(s: Side) -> SkinSide {
         Side::Top => SkinSide::Top,
         Side::Bottom => SkinSide::Bottom,
         Side::Angle => SkinSide::Angle,
-        Side::Keyboard => SkinSide::Keyboard,
     }
 }
 

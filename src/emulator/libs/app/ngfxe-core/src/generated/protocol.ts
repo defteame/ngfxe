@@ -7144,7 +7144,7 @@ export type SkinShapeKind = "key" | "cap" | "light" | "move" | "screen" | "hole"
 /**
  * Which side of the phone a view shows (`ngfxe_skin::v5::Side`, as data).
  */
-export type SkinSide = "front" | "back" | "left" | "right" | "top" | "bottom" | "angle" | "keyboard";
+export type SkinSide = "front" | "back" | "left" | "right" | "top" | "bottom" | "angle";
 
 /**
  * A view's outlines exported as an SVG drawing ([`super::Command::SkinExportSvg`]).

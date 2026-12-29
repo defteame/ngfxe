@@ -860,11 +860,6 @@ fn the_check_says_what_is_wrong_where_it_is() {
         "\"side\": \"angle\"",
         "a view of side `angle` shows no screen",
     );
-    c(
-        "\"side\": \"front\"",
-        "\"side\": \"keyboard\"",
-        "a view of side `keyboard` shows no screen",
-    );
     c("\"key\": \"2\"", "\"key\": \"1\"", "the key `1` is placed twice");
     c(
         "[170, 420],\n                [230, 420]",
@@ -1060,28 +1055,6 @@ fn the_fit_says_what_the_face_lacks() {
     let mut d = ab12();
     d.lights.retain(|l| l.id != "keypad");
     assert!(words(&d).contains("has no light `keypad`"), "{}", words(&d));
-}
-
-/// A key that only the keyboard by itself shows is on no picture of the whole phone.
-#[test]
-fn a_key_on_the_keyboard_view_alone_has_no_place_on_the_phone() {
-    let mut p = Package::parse(EVERY_FIELD).unwrap();
-    let views = p.looks[0].views_mut().unwrap();
-    let mut keyboard = views[0].clone();
-    keyboard.side = Side::Keyboard;
-    keyboard.screens.clear();
-    keyboard.caps.clear();
-    keyboard.keys.retain(|k| k.key == "2");
-    views[0].keys.retain(|k| k.key != "2");
-    views.push(keyboard);
-    let fit = &p.fit(&ab12())[0].report;
-    assert_eq!(errors(fit), "");
-    assert!(
-        fit.notes
-            .contains(&"Photo has no place for the keys 2 and power. The phone's menu still offers them.".to_owned()),
-        "{:?}",
-        fit.notes
-    );
 }
 
 /// A monochrome display's cells are taller than wide: its box is held to the area they fill, upright or on its side.

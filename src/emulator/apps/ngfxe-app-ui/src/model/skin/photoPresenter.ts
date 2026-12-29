@@ -110,8 +110,7 @@ function presented(v: SkinView): PresentedView {
 /** The photo presenter of `skin` on `face`, or null where it cannot show the phone as it stands: no
  *  front in the first pose, or no view that places a display its scale is of (`scaleDisplay`). */
 export function photoPresenter(face: Face, skin: Skin): Presenter | null {
-  // the keyboard by itself is no part of the phone
-  const ordered = bySide(skin.views).filter((v) => v.side !== "keyboard");
+  const ordered = bySide(skin.views);
   // each pose's display and the skin's first view that places it
   const poses = Array.from({ length: Math.max(1, face.poses.length) }, (_, pose) => {
     const display = scaleDisplay(face, pose);

@@ -780,14 +780,13 @@ fn check_original(
     }
 }
 
-/// A view's screens: none on an angle or a keyboard view; each display once, its box not empty and inside the frame.
-/// Their boxes.
+/// A view's screens: none on an angle view; each display once, its box not empty and inside the frame. Their boxes.
 fn check_screens(r: &mut Report, at: &str, p: Place, v: &View) -> Vec<Box4> {
     list_ok(r, at, p.field("screens"), "screens", v.screens.len());
-    if matches!(v.side, Side::Angle | Side::Keyboard) && !v.screens.is_empty() {
+    if v.side == Side::Angle && !v.screens.is_empty() {
         r.error_at(
             p.field("screens"),
-            format!("{at}a view of side `{}` shows no screen", v.side.name()),
+            format!("{at}a view of side `angle` shows no screen"),
         );
     }
     let mut displays: Vec<&str> = Vec::new();
