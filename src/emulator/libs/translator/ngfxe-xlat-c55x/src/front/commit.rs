@@ -515,7 +515,8 @@ pub(super) fn row_checked<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<()> {
 /// so only those over a field it wrote are made.
 fn steady_entry(t: &mut Tx) -> Val {
     let wrote = |t: &Tx, fs: &[Field]| fs.iter().any(|f| t.b.is_dirty(*f));
-    let st_of = |m: Mode| match status::place(StatusLayout::Lead3, m) {
+    let layout = t.opts.model.status();
+    let st_of = |m: Mode| match status::place(layout, m) {
         Place::At { reg, bit } => Some((Field::ST[usize::from(reg)], bit)),
         Place::Fixed(_) => None,
     };
@@ -526,6 +527,15 @@ fn steady_entry(t: &mut Tx) -> Val {
         t.b.and(v, Val::C(1))
     };
     let mut ok = Val::C(1);
+    // revision 2's C54x-compatible mode off
+    if t.rev2() {
+        let c54 = st_of(Mode::C54cm);
+        if c54.is_some_and(|(f, _)| wrote(t, &[f])) {
+            let v = field_bit(t, c54);
+            let z = t.b.eqz(v);
+            ok = t.b.and(ok, z);
+        }
+    }
     // no conditional single repeat running, no repeat set up, not idle, no NMI waiting
     if wrote(t, &[Field::LOOP_CTX]) {
         let lc = t.rd(Field::LOOP_CTX);

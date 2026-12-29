@@ -22,11 +22,8 @@ const PAST_PAGE_0: u16 = (WORDS - 0x1_0000) as u16;
 /// Moves a case's data past page 0: its data pages 1 unless `page0`; the pointers' and the direct base's offsets
 /// inside the RAM three times in four, else left where they fell (words past the RAM). A masked offset may land below
 /// the end of the MMRs, which are on every page. A pointer's low bits stay, so a circular one stays inside its buffer.
-pub(super) fn data_there(rng: &mut Rng, st: &mut MachineState, page0: bool) {
-    let page = u8::from(!page0);
-    st.mdp05 = page;
-    st.mdp67 = page;
-    st.dph = page;
+pub(super) fn data_there(rng: &mut Rng, model: RefModel, st: &mut MachineState, page0: bool) {
+    case::data_pages(model, st, u8::from(!page0));
     let (ar, cdp, dp) = (&mut st.ar, &mut st.cdp, &mut st.dp);
     for p in ar.iter_mut().chain([cdp, dp]) {
         if !rng.chance(1, 4) {
@@ -58,7 +55,7 @@ const FRAME_64K: Wide = Wide {
 };
 
 /// `run` with the cases on this thread over an 80 K-word RAM, lent as `whole` says.
-fn over_the_ram(whole: bool, run: impl FnOnce() -> Tally) -> Tally {
+pub(super) fn over_the_ram(whole: bool, run: impl FnOnce() -> Tally) -> Tally {
     WIDE.set(Some(Wide {
         words: WORDS,
         lent: RAM_BYTES,
@@ -328,7 +325,7 @@ fn the_mmrs_of_page_1_stay_registers() {
 }
 
 /// `cases` of [`a_ram_past_page_0_translates_exactly`]'s programs over the 80 K preset, on `exec`.
-fn over_the_preset<E: Executor<C55x<Ram80K>>>(
+pub(super) fn over_the_preset<E: Executor<C55x<Ram80K>>>(
     seed: u64,
     cases: u32,
     io: Extra,

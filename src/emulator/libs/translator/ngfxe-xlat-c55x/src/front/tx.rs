@@ -144,6 +144,8 @@ pub(super) struct BundleState {
     pub(super) bent: bool,
     /// The bundle loaded BRC0, BRC1.
     pub(super) brc_set: [bool; 2],
+    /// Whether that load happens, where a condition decides it (0/1).
+    pub(super) brc_when: Option<Val>,
     /// The bundle set up a repeat (`Exec::set_up_repeat`: a flow effect, one a packet).
     pub(super) repeat_set: bool,
     /// The bundle ends this level's block-repeat loop; and level 0's too ([`Tx::pre_extra`]).
@@ -383,9 +385,19 @@ impl Tx {
 
     // ---- modes and flags -----------------------------------------------------------------------------------------
 
+    /// Whether the core is revision 2's ([`CoreModel`]).
+    pub(super) const fn rev2(&self) -> bool {
+        self.opts.model.is_rev2()
+    }
+
+    /// Where the core's status layout places mode `m`.
+    pub(super) const fn place(&self, m: Mode) -> Place {
+        status::place(self.opts.model.status(), m)
+    }
+
     /// A mode the block is specialised under: known at translation time (its status register is in the key).
     pub(super) fn mode(&mut self, m: Mode) -> Translated<bool> {
-        match status::place(StatusLayout::Lead3, m) {
+        match self.place(m) {
             Place::Fixed(v) => Ok(v),
             Place::At { reg, bit } => {
                 if reg == 0 {
@@ -401,7 +413,7 @@ impl Tx {
 
     /// A flag (`ST0_55`'s TCx, CARRY, ACOVx; or any mode) as a 0/1 value.
     pub(super) fn flag(&mut self, m: Mode) -> Val {
-        match status::place(StatusLayout::Lead3, m) {
+        match self.place(m) {
             Place::Fixed(v) => Val::C(i64::from(v)),
             Place::At { reg, bit } => {
                 let s = self.rd_bits(Field::ST[usize::from(reg & 3)], 1 << bit);
@@ -413,7 +425,7 @@ impl Tx {
 
     /// Sets or clears flag `m` (a 0/1 value) in the running member's `ST0_55` (only its flags are written here).
     pub(super) fn set_flag(&mut self, m: Mode, v: Val) -> Translated<()> {
-        let Place::At { reg, bit } = status::place(StatusLayout::Lead3, m) else {
+        let Place::At { reg, bit } = self.place(m) else {
             return Ok(());
         };
         if reg != 0 {
@@ -433,7 +445,7 @@ impl Tx {
         if c == Val::C(0) {
             return Ok(());
         }
-        let Place::At { reg, bit } = status::place(StatusLayout::Lead3, m) else {
+        let Place::At { reg, bit } = self.place(m) else {
             return Ok(());
         };
         if reg != 0 {
@@ -531,6 +543,16 @@ impl Tx {
         self.m
             .get(self.cur)
             .is_some_and(|m| m.writes.iter().any(|w| matches!(w, Wr::Reg(g, _) if *g == f)))
+    }
+
+    /// Whether the running member wrote `f` in this bundle, or reads the value another one gave it.
+    pub(super) fn bundle_wrote(&self, f: Field) -> bool {
+        self.member_wrote(f)
+            || self.pre_view.iter().any(|(g, _)| *g == f)
+            || self
+                .m
+                .get(self.cur)
+                .is_some_and(|m| m.view.iter().any(|(g, _)| *g == f))
     }
 
     /// Makes the running member's writes since `mark` conditional on `c` (0/1): a conditional call's or return's

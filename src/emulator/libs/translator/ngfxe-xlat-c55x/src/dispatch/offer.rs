@@ -28,7 +28,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             return Offer::Dispatcher;
         }
         // the core not enterable: the dispatcher's own look (`first` refuses it with its reason after its syncs)
-        if !core.block_ready() || entry_state(regs, core.boundary_lines(bus)).is_err() {
+        if !core.block_ready() || entry_state(self.opts.front.model, regs, core.boundary_lines(bus)).is_err() {
             return Offer::Dispatcher;
         }
         let key = Key::of(regs);

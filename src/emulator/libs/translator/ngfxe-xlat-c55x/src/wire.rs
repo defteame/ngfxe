@@ -27,7 +27,7 @@ use alloc::vec::Vec;
 use ngfxe_cpu_c55x::cost::CostModel;
 use ngfxe_cpu_c55x::regs::{FlowState, Regs, StackMode};
 use ngfxe_cpu_c55x::xlat::{Bundle, FETCH};
-use ngfxe_cpu_c55x::{BusFault, C55xBus, Config, Lead3, PageModel};
+use ngfxe_cpu_c55x::{BusFault, C55xBus, Lead3, PageModel};
 use ngfxe_emu_core::Origin;
 
 use crate::field::COUNT;
@@ -153,10 +153,7 @@ impl<B: C55xBus> Maker<B> {
         let i = match self.cores.iter().position(|(p, _)| *p == c.page) {
             Some(i) => i,
             None => {
-                let cfg = Config {
-                    page: c.page,
-                    ..Config::lead3()
-                };
+                let cfg = front::CoreModel::of_page(c.page).config();
                 self.cores.push((c.page, Box::new(Lead3::new(cfg))));
                 self.cores.len() - 1
             }
@@ -447,6 +444,7 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
             p => Some(u16::try_from(p).map_err(|_| BAD)?),
         },
         pages,
+        model: front::CoreModel::LEAD3,
         link_rechecks,
         #[cfg(feature = "copr")]
         copr,
@@ -487,7 +485,11 @@ impl Copied {
             1 => PageModel::Lead3Mdp,
             _ => return Err(BAD),
         };
-        let opts = get_opts(i)?;
+        // the options' model is the page's: the message holds it once
+        let opts = front::FrontOptions {
+            model: front::CoreModel::of_page(page),
+            ..get_opts(i)?
+        };
         let snap = get_regs(i)?;
         let bundles = i.list(|i| {
             let pc = i.u32()?;
@@ -780,6 +782,20 @@ mod tests {
         assert_eq!(back, c);
         assert!(back.opts.bus.has(front::BusRules::PRIVATE_RUNS), "runs apart read back");
         assert_eq!(rest, &[0xAB]);
+        // the page model's byte carries the core's model
+        let rev2 = Copied {
+            page: PageModel::Rev2,
+            opts: front::FrontOptions {
+                model: front::CoreModel::REV2,
+                ..c.opts
+            },
+            ..c
+        };
+        let mut other = Vec::new();
+        rev2.put::<crate::frame::Ram64K>(&mut other);
+        let (back, _) = Copied::get::<crate::frame::Ram64K>(&other).expect("the copies read back");
+        assert_eq!(back, rev2);
+        assert_eq!(other.len() + 1, out.len());
         // every truncation is refused, never misread
         for n in 0..out.len() - 1 {
             assert!(

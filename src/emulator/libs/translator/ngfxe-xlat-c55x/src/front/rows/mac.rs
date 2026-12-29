@@ -79,6 +79,21 @@ fn t3<B: C55xBus>(t: &mut Tx, o: &Op<B>, v: Val) {
     }
 }
 
+/// `mac::smem_cmem`: `ACx = ACx ∘ Smem × Cmem`, T3 loaded with `U`; returns `Smem`'s address and its word (the delay
+/// form's to copy).
+fn smem_cmem<B: C55xBus>(t: &mut Tx, o: &Op<B>, how: Acc) -> Translated<(Val, Val)> {
+    let d = o.f(b'd') as u8;
+    let (se, ce) = ea::smem_cmem(t, o)?;
+    let (sv, cv) = (t.read(se), t.read(ce));
+    let m = dm_of(t)?;
+    let acc = ac(t, d);
+    let (i1, i2) = (t.b.sext(sv, 16), t.b.sext(cv, 16));
+    let p = dp::mpy(t, i1, i2, m);
+    out(t, d, how, acc, p, m, o.f(b'r') == 1)?;
+    t3(t, o, sv);
+    Ok((se, sv))
+}
+
 /// `mac::xy_hi`: `ACn = (Xmem << #16) ± (Ymem << #16)`, the first through the signed shifter (its overflow detected
 /// unless C54CM = 1), the second added or subtracted by [`shift_add`], CARRY by M40.
 fn xy_hi(t: &mut Tx, n: u8, xv: Val, yv: Val, sub: bool, m: Dm) -> Translated<()> {
@@ -305,20 +320,17 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
         }
         // MPYM, MACM, MASM[R] [T3 = ]Smem, Cmem, ACx (`mac::smem_cmem`, not the delay form)
         "11010001 MMMMMMMM Urdd00cc" | "11010001 MMMMMMMM Urdd01cc" | "11010001 MMMMMMMM Urdd10cc" => {
-            let (se, ce) = ea::smem_cmem(t, o)?;
-            let (sv, cv) = (t.read(se), t.read(ce));
-            let m = dm_of(t)?;
-            let acc = ac(t, acd);
-            let (i1, i2) = (t.b.sext(sv, 16), t.b.sext(cv, 16));
-            let p = dp::mpy(t, i1, i2, m);
             let how = match &bits[22..24] {
                 "00" => Acc::None,
                 "01" => Acc::Add,
                 _ => Acc::Sub,
             };
-            out(t, acd, how, acc, p, m, o.f(b'r') == 1)?;
-            t3(t, o, sv);
-            Ok(())
+            smem_cmem(t, o, how).map(|_| ())
+        }
+        // MACM[R]Z [T3 = ]Smem, Cmem, ACx (`mac::smem_cmem`'s delay form): the word copied to the next in its page too
+        "11010000 MMMMMMMM Urddxxcc" if t.rev2() => {
+            let (at, v) = smem_cmem(t, o, Acc::Add)?;
+            a::delay(t, at, v)
         }
         // MPYM/MACM/MASM[R] [T3 = ]Xmem, Tx, ACy :: MOV HI(ACx << T2), Ymem (`mac::mac_store`)
         "10000111 mmmmmmnn nnnnssdd 000xttUr"

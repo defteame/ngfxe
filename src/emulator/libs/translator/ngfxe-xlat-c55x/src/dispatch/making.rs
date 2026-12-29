@@ -30,6 +30,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.warm_pcs(r);
             return Ok(r);
         }
+        // a warm start's making may be the first look at the core: the block is made by its model
+        self.models(core);
         // a bundle whose bytes a fetch would leave a trace for (a busy die, a bank the MCU holds) is not decoded ahead:
         // the interpreter fetches it when it runs it
         let res = front::translate(self.opts.front, snap, |at| {
@@ -179,6 +181,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.put_back(&m.held);
             return self.make(core, bus, &m.snap);
         }
+        // a warm start's making may be the first look at the core: the block is made by its model
+        self.models(core);
         let mut bundles: Vec<(u32, Bundle<B>)> = Vec::with_capacity(RUN as usize);
         let mut copies: Vec<(u32, Vec<u8>)> = Vec::with_capacity(m.starts.len());
         for &start in &m.starts {

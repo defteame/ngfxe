@@ -139,7 +139,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             }
         }
         debug_assert!(
-            !linked || entry_state(core.regs(), core.boundary_lines(bus)).is_ok(),
+            !linked || entry_state(self.opts.front.model, core.regs(), core.boundary_lines(bus)).is_ok(),
             "a linked entry outside the steady state"
         );
         // the hot path: one look at the variant -- its code run, its exit's kind and link, its counts

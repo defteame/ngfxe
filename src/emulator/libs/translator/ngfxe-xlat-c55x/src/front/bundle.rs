@@ -221,10 +221,7 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         // the gate's writes (a loop's decision) are not the controlled instruction's: never conditional
         let before = t.m.first().map_or(0, |m| m.writes.len());
         row_checked(t, &bd.a)?;
-        if t.bundle.brc_set.iter().any(|&b| b) {
-            // the tripwires' memory sees a load only when it happens
-            return Err(no("XCC on a BRC load"));
-        }
+        brc_load_under(t, c, part)?;
         let ad_only = core_x::address_phase_only(&bd.a);
         conditional(t, 0, c, part, ad_only, before);
         if t.m[0].jump.is_some() {
@@ -309,9 +306,7 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         if t.bundle.flush && c != Val::C(1) {
             return Err(no("XCC on a pipeline flush"));
         }
-        if t.bundle.brc_set.iter().any(|&b| b) {
-            return Err(no("XCC on a BRC load"));
-        }
+        brc_load_under(t, c, part)?;
         t.cur = 0;
         t.wr(Field::XCC, Val::C(0));
     }
@@ -459,6 +454,22 @@ fn conditional(t: &mut Tx, k: usize, c: Val, part: bool, ad_only: bool, from: us
     }
 }
 
+/// A BRC load in a bundle under the condition `c` (0/1) of an `XCC`: the tripwires' memory sees it only where it
+/// happens, so its age restarts there alone ([`loops::remember`]). Revision 2's; under `XCCPART` (`part`) and on the
+/// Lead3 such a bundle is the interpreter's.
+fn brc_load_under(t: &mut Tx, c: Val, part: bool) -> Translated<()> {
+    if t.bundle.brc_set == [false; 2] {
+        return Ok(());
+    }
+    if part || !t.rev2() {
+        return Err(no("XCC on a BRC load"));
+    }
+    if c != Val::C(1) {
+        t.bundle.brc_when = Some(t.b.copy(c));
+    }
+    Ok(())
+}
+
 /// A lone `XCC`/`XCCPART` (`xcc::row`): a standalone `0x96` notes its verdict for the next bundle (`FlowState::xcc`:
 /// 1 runs, 2 skipped, 3 its address phase only), which is translated under it; a lone `0x9E` evaluates its condition
 /// for its side effect (an overflow test clears ACOVx). A `0x9E` or `0x9F` alone is a branch into its pair, a bundle
@@ -492,8 +503,8 @@ fn xcc_alone<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next
 /// A soft-dual packet (`cpu::run_pair`'s soft path, the delta register's `L3-SD-FAMILY`): both members are memory
 /// operations whose addresses are formed from the registers before the packet; the first's execute phase reads the
 /// second's address-phase pointer updates, and the second's reads the first's. One dual operand's AR updated by both
-/// to one value is one write (`L3-DUAL-ONE-MOD`, guarded); any other register both write, in one phase or across the
-/// two, is the interpreter's (a stop or a tripwire there).
+/// to one value is one write (`L3-DUAL-ONE-MOD`, `R2-DUAL-ONE-MOD`, guarded); any other register both write, in one
+/// phase or across the two, is the interpreter's (a stop or a tripwire there).
 ///
 /// An address-phase first (`AMAR`) forms its update from the registers before the packet, as its address (`run_pair`'s
 /// address-phase first), and the second's execute phase reads what it left. Its reads are all the address phase's

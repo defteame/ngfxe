@@ -17,7 +17,7 @@
 mod away;
 
 use case::{check, one_case, one_case_over, run, run_away, run_away_wire, run_cache, run_io, run_with};
-use programs::{call_main, flag_main, loop_main, page_main, port_main};
+use programs::{call_main, filter_main, flag_main, loop_main, page_main, port_main, rings, xreg_main};
 #[path = "xlat_synth/bus.rs"]
 mod bus;
 #[path = "xlat_synth/cache.rs"]
@@ -42,6 +42,8 @@ mod mmr;
 mod offers;
 #[path = "xlat_synth/programs.rs"]
 mod programs;
+#[path = "xlat_synth/rev2.rs"]
+mod rev2;
 #[path = "xlat_synth/rptcc.rs"]
 mod rptcc;
 #[path = "xlat_synth/softad.rs"]
@@ -212,6 +214,13 @@ enum Extra {
     Flags,
     /// A loop calling the subroutine from several sites, starting at a return site ([`call_main`]).
     Calls,
+    /// Filters: repeated multiplications among loads and stores ([`filter_main`]).
+    Filters,
+    /// The filters over circular buffers of any size, the pointers anywhere, with the pointers' own moves
+    /// ([`programs::rings`]).
+    Rings,
+    /// Revision 2's extended registers, moved, loaded and stored ([`xreg_main`]).
+    Extended,
 }
 
 /// An internal RAM past page 0 ([`WIDE`]): its data words, and the bytes of it lent to a block.
@@ -232,6 +241,21 @@ thread_local! {
 thread_local! {
     /// When set, every case links blocks, with links in the blocks' code (`case::chain_opts`).
     static CHAINS: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+thread_local! {
+    /// The core model of the cases on this thread (`rev2`); the Lead3's unless a test says otherwise.
+    static MODEL: core::cell::Cell<RefModel> = const { core::cell::Cell::new(RefModel::Lead3Mdp) };
+}
+
+/// The configuration of [`MODEL`]'s cores: the reference's for the Lead3; for revision 2 without the pre-2.2 INTM window,
+/// which the reference has by default under both.
+fn model_config() -> RefConfig {
+    let mut cfg = RefConfig::new(MODEL.get());
+    if cfg.model == RefModel::Rev2 {
+        cfg.knobs.intm_window = 0;
+    }
+    cfg
 }
 
 /// Runs `steps` bundles on both cores, `b` through the translator, comparing them after every block and step; returns
@@ -274,14 +298,14 @@ fn lockstep<R: Geometry, E: Executor<C55x<R>>>(
 
 /// A loop at `synth::CODE` (`ADD #k, AC0` twice, then a branch back) on a tamed random state: both cores and buses.
 fn loop_case(k: u8) -> (Box<Lead3<SynthBus>>, Box<Lead3<SynthBus>>, SynthBus, SynthBus) {
-    let cfg = RefConfig::new(RefModel::Lead3Mdp);
+    let cfg = model_config();
     let mut rng = Rng::new(0x7810_C0DE);
     let mut st = synth::state(&mut rng, cfg.model, synth::CODE);
     synth::tame(&mut rng, cfg.model, &mut st, true);
     ngfxe_c55x_ref::model::status::set_flag(cfg.model, &mut st, Flag::C54cm, false);
     let mem = synth::memory(&mut rng, cfg.model, &st);
     let ccfg = ngfxe_c55x_kit::core_config(&cfg);
-    let regs = ngfxe_c55x_kit::regs_of(&st, RefModel::Lead3Mdp);
+    let regs = ngfxe_c55x_kit::regs_of(&st, cfg.model);
     let mut a: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     let mut b: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     for c in [&mut a, &mut b] {

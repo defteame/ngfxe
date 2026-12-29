@@ -2,8 +2,9 @@
 
 //! The address engine, translated (`ngfxe-cpu-c55x::unit::ea`, line for line): `Smem`/`Lmem`, `Xmem`/`Ymem` and
 //! `Cmem` to fast-path data addresses, their pointer modifications as address-phase writes. The circular rules
-//! SPRU371F §6.11.2 leaves undefined when broken are guards (the interpreter stops there). The Lead3's page model only:
-//! a pointer's page is MDP05/MDP67 (ARn) or MDP (CDP), known at translation. The decode tables are
+//! SPRU371F §6.11.2 leaves undefined when broken are guards (the interpreter stops there). A pointer's page is, under
+//! the Lead3's page model, MDP05/MDP67 (ARn) or MDP (CDP), known at translation; under revision 2's its own high part
+//! (ARnH, CDPH), taken at its entry value and checked at the block's entry ([`high_part`]). The decode tables are
 //! `ngfxe_cpu_c55x::xlat`'s.
 
 use ngfxe_cpu_c55x::status::Mode;
@@ -73,28 +74,39 @@ fn rev_move(t: &mut Tx, v: Val, t0: Val, sub: bool) -> Val {
     t.b.un(Un::Rev16, s)
 }
 
-/// Circular buffer `k`'s size (known, guarded at the entry; refused when 0), its index mask, and pointer `v`'s index,
-/// guarded inside it: an index outside, and a buffer of no words, are the interpreter's (`L3-CIRC-INDEX`).
-fn circ_buffer(t: &mut Tx, k: usize, v: Val) -> Translated<(i64, i64, Val)> {
+/// Circular buffer `k`'s size (known, guarded at the entry), 0 on the Lead3 refused (`circ_check`'s stop).
+fn circ_size(t: &mut Tx, k: usize) -> Translated<i64> {
     let bk = known(t, Field::BK[k], i64::from(t.snap.bk[k]))?;
-    if bk == 0 {
+    if bk == 0 && !t.rev2() {
         return Err(no("circular addressing with a zero buffer size"));
     }
+    Ok(bk)
+}
+
+/// Pointer `v`'s index in a buffer of `bk` words, not 0, and the mask that takes it. On the Lead3 guarded inside the
+/// buffer: an index outside is the interpreter's (`L3-CIRC-INDEX`). Revision 2's is taken from wherever it is
+/// (`R2-CIRC-INDEX`).
+fn circ_index(t: &mut Tx, bk: i64, v: Val) -> Translated<(i64, Val)> {
     let nbits = 16 - (bk as u16).leading_zeros();
     let mask: i64 = if nbits >= 16 { 0xFFFF } else { (1 << nbits) - 1 };
     let index = t.b.and(v, Val::C(mask));
-    let ok = t.b.ltu(index, Val::C(bk));
-    t.guard(ok)?;
-    Ok((bk, mask, index))
+    if !t.rev2() {
+        let ok = t.b.ltu(index, Val::C(bk));
+        t.guard(ok)?;
+    }
+    Ok((mask, index))
 }
 
-/// Pointer `v` of a circular buffer of `bk` words moved by `d` (`ea::circ_step`), the step guarded by the Lead3's rule
-/// of `ea::circ_check`: `|d|` at most `bk`, whoever gives it (`L3-CIRC-STEP`).
+/// Pointer `v` of a circular buffer of `bk` words, not 0, moved by `d` (`ea::circ_step`), the step guarded by
+/// `ea::circ_check`'s rule: `|d|` at most `bk` on the Lead3 (`L3-CIRC-STEP`); on revision 2 any step whose one
+/// correction leaves an index the mask holds (`R2-CIRC-STEP`), as every step of at most `bk` does from any index.
 fn circ_step(t: &mut Tx, v: Val, index: Val, mask: i64, bk: i64, d: Val) -> Translated<Val> {
-    let lo_ok = t.b.ge_s(d, Val::C(-bk));
-    let hi_ok = t.b.les(d, Val::C(bk));
-    let ok = t.b.and(lo_ok, hi_ok);
-    t.guard(ok)?;
+    if !t.rev2() {
+        let lo_ok = t.b.ge_s(d, Val::C(-bk));
+        let hi_ok = t.b.les(d, Val::C(bk));
+        let ok = t.b.and(lo_ok, hi_ok);
+        t.guard(ok)?;
+    }
     // the index the buffer's guard took (not formed again)
     let s = t.b.add(index, d);
     // d >= 0: s >= bk ? s - bk : s; d < 0: s < 0 ? s + bk : s
@@ -106,15 +118,24 @@ fn circ_step(t: &mut Tx, v: Val, index: Val, mask: i64, bk: i64, d: Val) -> Tran
     let neg = t.b.select(lt, up, s);
     let dneg = t.b.lts(d, Val::C(0));
     let moved = t.b.select(dneg, neg, pos);
-    // under the guards (the index in the buffer, the step within it) the move lies in [0, BK), inside the mask, so no
-    // mask is applied (a value under a failing guard is never written)
+    if t.rev2() && !matches!(d, Val::C(k) if k.abs() <= bk) {
+        let ok = t.b.ltu(moved, Val::C(mask + 1));
+        t.guard(ok)?;
+    }
+    // under the guards the move lies inside the mask, so no mask is applied (a value under a failing guard is never
+    // written)
     let hi = t.b.and(v, Val::C(!mask & 0xFFFF));
     Ok(t.b.or(hi, moved))
 }
 
 /// The page a pointer addresses in: MDP05 for AR0–AR5, MDP67 for AR6–AR7, MDP for CDP (untranslatable where MDP and
 /// MDP05 differ: the CDP-page tripwire counts).
+///
+/// Under revision 2's page model its own high part ([`high_part`]).
 fn page(t: &mut Tx, p: Ptr) -> Translated<Val> {
+    if t.rev2() {
+        return Ok(high_part(t, p));
+    }
     Ok(match p {
         Ptr::Ar(n) if n & 7 <= 5 => t.rd_ad(Field::MDP05),
         Ptr::Ar(_) => t.rd_ad(Field::MDP67),
@@ -128,6 +149,22 @@ fn page(t: &mut Tx, p: Ptr) -> Translated<Val> {
             }
         }
     })
+}
+
+/// Pointer `p`'s high part, its page under revision 2's page model (`ea::ar_page`, `ea::cdp_page`): a constant where the
+/// block knows it or finds it as at its entry (then checked there, once, as [`known`]'s), else the value the block, or
+/// the member that ran before in its pair, wrote.
+pub(super) fn high_part(t: &mut Tx, p: Ptr) -> Val {
+    let (f, snap) = match p {
+        Ptr::Ar(n) => (Field::ARH[usize::from(n & 7)], t.snap.arh[usize::from(n & 7)]),
+        Ptr::Cdp => (Field::CDPH, t.snap.cdph),
+    };
+    let v = t.rd_ad(f);
+    let snap = i64::from(snap);
+    if matches!(v, Val::V(_)) && !t.b.is_dirty(f) && !t.bundle_wrote(f) && t.b.check_at_entry(f, snap) {
+        return Val::C(snap);
+    }
+    v
 }
 
 /// A register's value as a constant: known at translation, or checked at entry against `snap` (a field the block has
@@ -165,7 +202,18 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
     let t1 = t.rd_ad(Field::T[1]);
     let w16 = |t: &mut Tx, x: Val| t.b.zext(x, 16);
     t.bundle.bent |= circ || matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B);
-    if !circ {
+    // a circular pointer's buffer: which size register's, its start
+    let buffer = circ.then(|| match p {
+        Ptr::Ar(n) => (bk_index(n, c54cm), Field::BSA[usize::from((n & 7) / 2)]),
+        Ptr::Cdp => (2, Field::BSA[4]),
+    });
+    // on revision 2 a buffer of no words moves its pointer as a linear one (`R2-CIRC-ZERO`), its start added
+    let moves = !matches!(m, Modifier::None | Modifier::PostAddT0B | Modifier::PostSubT0B);
+    let start = match buffer {
+        Some((k, bsa)) if moves && t.rev2() && circ_size(t, k)? == 0 => Some(bsa),
+        _ => None,
+    };
+    if !circ || start.is_some() {
         let add = |t: &mut Tx, a: Val, b: Val| {
             let s = t.b.add(a, b);
             w16(t, s)
@@ -199,34 +247,37 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
                 (n, Some(n))
             }
         };
-        return Ok(Stage {
-            ptr: p,
-            offset: index,
-            update: new,
-        });
+        return match start {
+            Some(bsa) => based(t, p, bsa, index, new),
+            None => Ok(Stage {
+                ptr: p,
+                offset: index,
+                update: new,
+            }),
+        };
     }
     // circular (`circular_stage`): the buffer's size known (guarded), its rules guarded
-    let (k, bsa_f) = match p {
-        Ptr::Ar(n) => (bk_index(n, c54cm), Field::BSA[usize::from((n & 7) / 2)]),
-        Ptr::Cdp => (2, Field::BSA[4]),
-    };
+    let (k, bsa_f) = buffer.ok_or(no("a circular pointer without its buffer"))?;
     if matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B) {
-        // the Lead3's bit-reversed pointer configured circular (`L3-REV-CIRC`): held to no buffer (BK not read, no
+        // a bit-reversed pointer configured circular (`L3-REV-CIRC`, `R2-REV-CIRC`): held to no buffer (BK not read, no
         // buffer rule), moved with reverse carry as a linear one is, its BSAxx added to the address
         let update = Some(rev_move(t, v, t0, m == Modifier::PostSubT0B));
         return based(t, p, bsa_f, v, update);
     }
-    // On the Lead3 only a move uses BK (L3-CIRC-INDEX). A plain read or write still adds BSAxx and checks the sum.
+    // Only a move uses BK (L3-CIRC-INDEX, R2-CIRC-INDEX). A plain read or write still adds BSAxx and checks the sum.
     if matches!(m, Modifier::None) {
         return based(t, p, bsa_f, v, None);
     }
-    let (bk, mask, index) = circ_buffer(t, k, v)?;
+    let bk = circ_size(t, k)?;
+    let (mask, index) = circ_index(t, bk, v)?;
     let signed = |t: &mut Tx, x: Val| t.b.sext(x, 16);
+    // a move by a value the program gives, and by the operand's size
     let step = |t: &mut Tx, d: Val| circ_step(t, v, index, mask, bk, d);
+    let fixed = |t: &mut Tx, d: i64| circ_step(t, v, index, mask, bk, Val::C(d));
     let (idx_v, update) = match m {
         Modifier::None => unreachable!(),
-        Modifier::PostInc => (v, Some(step(t, Val::C(unit))?)),
-        Modifier::PostDec => (v, Some(step(t, Val::C(-unit))?)),
+        Modifier::PostInc => (v, Some(fixed(t, unit)?)),
+        Modifier::PostDec => (v, Some(fixed(t, -unit)?)),
         Modifier::PostAddT0 => {
             let d = signed(t, t0);
             (v, Some(step(t, d)?))
@@ -255,11 +306,11 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
         }
         Modifier::Index(k) => (step(t, Val::C(i64::from(k as i16)))?, None),
         Modifier::PreInc => {
-            let n = step(t, Val::C(unit))?;
+            let n = fixed(t, unit)?;
             (n, Some(n))
         }
         Modifier::PreDec => {
-            let n = step(t, Val::C(-unit))?;
+            let n = fixed(t, -unit)?;
             (n, Some(n))
         }
         Modifier::PreAdd(k) => {
@@ -280,14 +331,19 @@ fn based(t: &mut Tx, ptr: Ptr, bsa: Field, v: Val, update: Option<Val>) -> Trans
     Ok(Stage { ptr, offset, update })
 }
 
-/// `a::move_ta`'s move of a circular ARn (ARnLC set) by the signed value `d`, a step of at most its buffer
-/// ([`circ_step`]).
+/// `a::move_ta`'s move of a circular ARn (ARnLC set) by the signed value `d` ([`circ_step`]).
 ///
 /// # Errors
-/// A buffer size written in the block or zero.
+/// A buffer size written in the block, or zero on the Lead3.
 pub(super) fn circ_move(t: &mut Tx, n: u8, v: Val, d: Val) -> Translated<Val> {
     let c54cm = t.mode(Mode::C54cm)?;
-    let (bk, mask, index) = circ_buffer(t, bk_index(n, c54cm), v)?;
+    let bk = circ_size(t, bk_index(n, c54cm))?;
+    if bk == 0 {
+        // revision 2's alone: as a linear pointer (`R2-CIRC-ZERO`)
+        let moved = t.b.add(v, d);
+        return Ok(t.b.zext(moved, 16));
+    }
+    let (mask, index) = circ_index(t, bk, v)?;
     circ_step(t, v, index, mask, bk, d)
 }
 
@@ -412,7 +468,8 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
         }
         MemMode::Direct(d) => {
             // `ea::direct`: DP (or SP under CPL) plus the offset, in DPH's (SPH's) page; an MMR when below 60h, in any
-            // page (`Ea::data_in`), taken as one when the base is known or at its entry value (checked there)
+            // page the core has them in (`Ea::data_in`), taken as one when the base is known or at its entry value
+            // (checked there)
             let cpl = t.mode(Mode::Cpl)?;
             let (page_f, base_f) = if cpl {
                 (Field::SPH, Field::SP)
@@ -426,12 +483,13 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
             let off = t.b.zext(off, 16);
             if let Val::C(o) = off
                 && o < i64::from(MMR_END)
+                && mmrs_at(t, page)?
             {
                 return Ok((None, Val::C(super::rows::MMR_TAG | o)));
             }
             if matches!(off, Val::V(_)) && !t.member_wrote(base_f) {
                 let snap = i64::from(if cpl { t.snap.sp } else { t.snap.dp });
-                if (snap + i64::from(d)) & 0xFFFF < i64::from(MMR_END) {
+                if (snap + i64::from(d)) & 0xFFFF < i64::from(MMR_END) && mmrs_at(t, page)? {
                     t.b.rollback(&cp);
                     t.bundle.pending.truncate(pend);
                     if t.b.check_at_entry(base_f, snap) {
@@ -447,15 +505,17 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
             }
             Ok((None, data_sized(t, page, off, size)?))
         }
-        MemMode::Abs16 if i64::from(k16) < i64::from(MMR_END) => {
-            // an MMR in DPH's page (any page's, `Ea::data_in`)
+        MemMode::Abs16 if i64::from(k16) < i64::from(MMR_END) && mmrs_in(t, Field::DPH)? => {
+            // an MMR in DPH's page (`Ea::data_in`)
             Ok((None, Val::C(super::rows::MMR_TAG | i64::from(k16))))
         }
         MemMode::Abs16 => {
             let page = t.rd_ad(Field::DPH);
             Ok((None, data_sized(t, page, Val::C(i64::from(k16)), size)?))
         }
-        MemMode::Abs23 if i64::from(ext & 0xFFFF) < i64::from(MMR_END) => {
+        MemMode::Abs23
+            if i64::from(ext & 0xFFFF) < i64::from(MMR_END) && mmrs_at(t, Val::C(i64::from(ext >> 16 & 0x7F)))? =>
+        {
             Ok((None, Val::C(super::rows::MMR_TAG | i64::from(ext & 0xFFFF))))
         }
         MemMode::Abs23 => {
@@ -472,13 +532,39 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
     }
 }
 
+/// Whether a direct or an absolute operand's word below 60h of page `page` is an MMR (`Ea::data_in`): in every page
+/// under the Lead3's page model, in page 0 alone under revision 2's.
+///
+/// # Errors
+/// A page not known at translation, under revision 2's.
+fn mmrs_at(t: &Tx, page: Val) -> Translated<bool> {
+    if t.rev2() { mmr_in(t, page) } else { Ok(true) }
+}
+
+/// [`mmrs_at`] in the page the register `f` holds, read only where it decides.
+///
+/// # Errors
+/// As [`mmrs_at`].
+fn mmrs_in(t: &mut Tx, f: Field) -> Translated<bool> {
+    if !t.rev2() {
+        return Ok(true);
+    }
+    let page = t.rd_ad(f);
+    mmr_in(t, page)
+}
+
 /// Whether a pointer's word below 60h of page `page` is an MMR, as the core's MMR pages have it
-/// ([`MmrPages`], `ngfxe_cpu_c55x::exec::Ea::data_on`). A direct or an absolute operand there is one on every core.
+/// ([`MmrPages`], `ngfxe_cpu_c55x::exec::Ea::data_on`); page 0's alone under revision 2's page model.
 ///
 /// # Errors
 /// A page not known at translation on a core some of whose pages hold memory there.
 fn mmr_in(t: &Tx, page: Val) -> Translated<bool> {
-    match (t.facts.mmr_pages, page) {
+    let pages = if t.rev2() {
+        MmrPages::Below(1)
+    } else {
+        t.facts.mmr_pages
+    };
+    match (pages, page) {
         (MmrPages::Every, _) => Ok(true),
         (MmrPages::Below(p), Val::C(c)) => Ok(c < i64::from(p)),
         (MmrPages::Below(_), Val::V(_)) => Err(no("an MMR or memory, by a page not known")),
@@ -609,6 +695,52 @@ pub(super) fn baddr<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated
     Ok(g.offset)
 }
 
+/// The 23-bit data address of the single operand, nothing accessed (`ea::address`: revision 2's `AMAR Smem, XAdst` and
+/// `AMOV k23, XAdst`): (its page, its offset).
+///
+/// # Errors
+/// A qualifier that moves the operand elsewhere, or a mode that modifies the pointer (the interpreter stops).
+pub(super) fn address<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<(Val, Val)> {
+    use ngfxe_isa_c55x::table::Qual;
+    let q = o.insn.quals();
+    if q.has(Qual::Mmap) || q.has(Qual::PortRead) || q.has(Qual::PortWrite) || o.dual_code().is_some() {
+        return Err(no(
+            "an address taken of an operand under a qualifier or in a soft-dual packet",
+        ));
+    }
+    let (Some(form), Some((_, ext))) = (o.mem_form(), o.mem()) else {
+        return Err(no("no memory operand"));
+    };
+    match form {
+        MemMode::Direct(d) => {
+            let (page, base) = if t.mode(Mode::Cpl)? {
+                (Field::SPH, Field::SP)
+            } else {
+                (Field::DPH, Field::DP)
+            };
+            let (page, base) = (t.rd_ad(page), t.rd_ad(base));
+            let off = t.b.add(base, Val::C(i64::from(d)));
+            Ok((page, t.b.zext(off, 16)))
+        }
+        MemMode::Abs16 => Ok((t.rd_ad(Field::DPH), Val::C(i64::from(ext as u16)))),
+        MemMode::Abs23 => Ok((Val::C(i64::from(ext >> 16 & 0x7F)), Val::C(i64::from(ext & 0xFFFF)))),
+        MemMode::Port16 => Err(no(
+            "an I/O operand where the row takes a data address (the interpreter stops)",
+        )),
+        MemMode::Cdp(_) | MemMode::Ar { .. } => {
+            let (p, m) = form_ptr(t, form, ext as u16)?.ok_or(no("an indirect operand without its pointer"))?;
+            let circ = circular(t, qcirc(o)?, p)?;
+            let g = stage(t, p, m, Size::Word, circ)?;
+            if g.update.is_some() {
+                return Err(no(
+                    "a pointer modification where the row takes an address only (the interpreter stops)",
+                ));
+            }
+            Ok((page(t, p)?, g.offset))
+        }
+    }
+}
+
 /// `AMAR Smem`: the pointer modification alone (no access, no fast-path check).
 pub(super) fn modify<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<()> {
     {
@@ -643,8 +775,34 @@ pub(super) fn modify<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<()> {
     Ok(())
 }
 
-/// Makes two stages' updates (`commit_lanes`/`commit_two`): one pointer updated twice stops unless, under the Lead3,
-/// it is an AR updated to one value (`L3-DUAL-ONE-MOD`), guarded when the values are not known.
+/// `AMAR Xmem, Ymem, Cmem`: the three pointers' modifications alone, each formed before any moves (`ea::modify3`).
+///
+/// # Errors
+/// A qualifier but `.CR` and `.LR`.
+pub(super) fn modify3<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<()> {
+    use ngfxe_isa_c55x::table::Qual;
+    let q = o.insn.quals();
+    if q.has(Qual::Mmap) || q.has(Qual::PortRead) || q.has(Qual::PortWrite) {
+        return Err(no("three pointers moved under a qualifier"));
+    }
+    let qc = qcirc(o)?;
+    let dual = |t: &mut Tx, code: u32| {
+        let p = Ptr::Ar(((code >> 3) & 7) as u8);
+        let circ = circular(t, qc, p)?;
+        stage(t, p, dual_modifier(code), Size::Word, circ)
+    };
+    let (gx, gy) = (dual(t, o.f(b'm'))?, dual(t, o.f(b'n'))?);
+    let cc = circular(t, qc, Ptr::Cdp)?;
+    let gc = stage(t, Ptr::Cdp, cmem_modifier(o.f(b'c')), Size::Word, cc)?;
+    commit2(t, gx, gy)?;
+    if let Some(u) = gc.update {
+        t.wr_ad(Field::CDP, u);
+    }
+    Ok(())
+}
+
+/// Makes two stages' updates (`commit_lanes`/`commit_two`): one pointer updated twice stops unless it is an AR updated
+/// to one value (`L3-DUAL-ONE-MOD`, `R2-DUAL-ONE-MOD`), guarded when the values are not known.
 fn commit2(t: &mut Tx, a: Stage, b: Stage) -> Translated<()> {
     if let (Some(u), Some(v)) = (a.update, b.update)
         && a.ptr == b.ptr

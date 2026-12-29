@@ -13,7 +13,7 @@ use ngfxe_isa_c55x::encode::row_of;
 use ngfxe_isa_c55x::table::{ROWS, Role};
 
 /// The row units' sources: a file, the unit of the core that registers its rows ([`Table::owner`]), its text.
-const UNITS: [(&str, &str, &str); 8] = [
+const UNITS: [(&str, &str, &str); 9] = [
     ("a.rs", "A unit", include_str!("a.rs")),
     ("p.rs", "P unit", include_str!("p.rs")),
     ("acc.rs", "D unit", include_str!("acc.rs")),
@@ -22,6 +22,7 @@ const UNITS: [(&str, &str, &str); 8] = [
     ("mem.rs", "D unit", include_str!("mem.rs")),
     ("shift.rs", "D unit", include_str!("shift.rs")),
     ("special.rs", "D unit", include_str!("special.rs")),
+    ("xregs.rs", "A unit", include_str!("xregs.rs")),
 ];
 
 /// The string literals on a line of code, its comment aside.

@@ -392,7 +392,7 @@ pub fn state_of(pc: u32, key: Key, checks: &[(Field, i64)], hints: &[(Field, i64
     r.bsa = [MMR_END as u16; 5];
     // the hints first, then the entry checks over them
     for &(f, v) in hints {
-        if HINT_FIELDS.contains(&f) {
+        if HINT_FIELDS.contains(&f) || PAGE_HINTS.contains(&f) {
             crate::field::set(&mut r, &mut fr, f, v);
         }
     }
@@ -448,6 +448,20 @@ pub const HINT_FIELDS: [Field; 20] = [
     Field::BSA[4],
 ];
 
+/// The registers translation consults beyond [`HINT_FIELDS`] for a core of revision 2's page model: each pointer's high
+/// part, its page. All 0 under the Lead3's, whose entries keep none of them.
+pub const PAGE_HINTS: [Field; 9] = [
+    Field::ARH[0],
+    Field::ARH[1],
+    Field::ARH[2],
+    Field::ARH[3],
+    Field::ARH[4],
+    Field::ARH[5],
+    Field::ARH[6],
+    Field::ARH[7],
+    Field::CDPH,
+];
+
 /// [`HINT_FIELDS`] with plain values, for a profile that says nothing of the session it is from: no repeat, no circular
 /// buffer, its starts and every pointer clear of the memory-mapped registers. A block made from them is the one made
 /// from the session's own: a value that decides something of it is among its checks, which stand above these.
@@ -461,11 +475,16 @@ pub fn plain_hints() -> Vec<(Field, i64)> {
     HINT_FIELDS.iter().map(|&f| (f, plain(f))).collect()
 }
 
-/// The values of [`HINT_FIELDS`] in `r`.
+/// The values of [`HINT_FIELDS`] in `r`, for revision 2's `model` with [`PAGE_HINTS`]' that are not 0.
 #[must_use]
-pub fn hints_of(r: &Regs) -> Vec<(Field, i64)> {
+pub fn hints_of(model: CoreModel, r: &Regs) -> Vec<(Field, i64)> {
     let fr = crate::frame::Frame::<crate::frame::Ram64K>::new();
-    HINT_FIELDS.iter().map(|&f| (f, crate::field::get(r, &fr, f))).collect()
+    let of = |&f: &Field| (f, crate::field::get(r, &fr, f));
+    let mut out: Vec<(Field, i64)> = HINT_FIELDS.iter().map(of).collect();
+    if model.is_rev2() {
+        out.extend(PAGE_HINTS.iter().map(of).filter(|&(_, v)| v != 0));
+    }
+    out
 }
 
 /// A key's fields.
@@ -487,14 +506,32 @@ pub(super) struct Unpacked {
     pub(super) mpnmc: bool,
 }
 
+/// Why revision 2's C54x-compatible mode runs no block.
+pub(super) const C54X: &str = "not enterable: the C54x-compatible mode (C54CM) of revision 2, the interpreter's";
+
 /// The steady state a block may be entered in: no repeat being set up, no conditional single repeat running, not
 /// idle, no NMI waiting, the tripwires' memory of BRC0, BRC1 and MPNMC up to date, both stack pointers written, and the
-/// boundary quiet at `lines` (`ngfxe_cpu_c55x::xlat::boundary_quiet`).
+/// boundary quiet at `lines` (`ngfxe_cpu_c55x::xlat::boundary_quiet`); the core's `model` places the status bits. On
+/// revision 2 the C54x-compatible mode off too: its loops are BRAF's and ASM follows T2 (SPRU371F §2.10.2), which no
+/// test holds the translation to.
 ///
 /// # Errors
 /// Why the state is not steady.
-pub fn entry_state(r: &Regs, lines: u64) -> Result<(), &'static str> {
-    let lay = StatusLayout::Lead3;
+pub fn entry_state(model: CoreModel, r: &Regs, lines: u64) -> Result<(), &'static str> {
+    // each layout's bits known in its own copy
+    if model.is_rev2() {
+        if status::get(StatusLayout::Rev2, r, Mode::C54cm) {
+            return Err(C54X);
+        }
+        steady(StatusLayout::Rev2, r, lines)
+    } else {
+        steady(StatusLayout::Lead3, r, lines)
+    }
+}
+
+/// [`entry_state`] under status layout `lay`.
+#[inline(always)]
+fn steady(lay: StatusLayout, r: &Regs, lines: u64) -> Result<(), &'static str> {
     if r.loop_ctx & (SINGLE | COND) == SINGLE | COND {
         Err("not enterable: a conditional single repeat running")
     } else if r.flow.rpt_new {

@@ -15,6 +15,8 @@
 //! | 6, 7 | AR0–AR3, AR4–AR7 |
 //! | 8 | BK03, BK47, BKC, SP |
 //! | 9–12 | AC0–AC3, one each |
+//! | 13 | AR0H–AR7H (revision 2's pages of the pointers) |
+//! | 14 | CDPH |
 //!
 //! A head compares its words in this order, the pc first: a link to another place fails there.
 
@@ -36,11 +38,14 @@ const AC: [Field; 4] = [Field::AC0, Field::AC1, Field::AC2, Field::AC3];
 /// AC0's word.
 const ACS: u8 = 9;
 
+/// The auxiliary registers' high parts' word.
+const ARHS: u8 = 13;
+
 /// The ages' lowest bit in word 0.
 const AGES: u32 = 32;
 
 /// Each register's word and lowest bit.
-const PLACES: [(Field, u8, u32); 32] = [
+const PLACES: [(Field, u8, u32); 41] = [
     (Field::PC, 0, 0),
     (Field::MPNMC_SEEN, 0, AGES + 3),
     (Field::ST0, 1, 0),
@@ -73,6 +78,15 @@ const PLACES: [(Field, u8, u32); 32] = [
     (Field::BK1, 8, 16),
     (Field::BK2, 8, 32),
     (Field::SP, 8, 48),
+    (Field::ARH0, ARHS, 0),
+    (Field::ARH1, ARHS, 8),
+    (Field::ARH2, ARHS, 16),
+    (Field::ARH3, ARHS, 24),
+    (Field::ARH4, ARHS, 32),
+    (Field::ARH5, ARHS, 40),
+    (Field::ARH6, ARHS, 48),
+    (Field::ARH7, ARHS, 56),
+    (Field::CDPH, 14, 0),
 ];
 
 /// Check `c` as a comparison of its register's word; `None` for a register in none, or a check no comparison under a
@@ -132,6 +146,8 @@ pub(crate) fn word(r: &Regs, head: &Head, k: u8, mask: u64, instr: &u64) -> u64 
         6 => four(r.ar[0], r.ar[1], r.ar[2], r.ar[3]),
         7 => four(r.ar[4], r.ar[5], r.ar[6], r.ar[7]),
         8 => four(r.bk[0], r.bk[1], r.bk[2], r.sp),
+        ARHS => u64::from_le_bytes(r.arh),
+        14 => u64::from(r.cdph),
         _ => r.ac[usize::from(k - ACS) & 3],
     };
     w & mask

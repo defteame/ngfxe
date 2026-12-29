@@ -41,6 +41,17 @@ pub trait C55xFields: Sized {
         Self::AR6,
         Self::AR7,
     ];
+    /// The auxiliary registers' high parts, their pages under revision 2's page model.
+    const ARH: [Field; 8] = [
+        Self::ARH0,
+        Self::ARH1,
+        Self::ARH2,
+        Self::ARH3,
+        Self::ARH4,
+        Self::ARH5,
+        Self::ARH6,
+        Self::ARH7,
+    ];
     /// The circular buffers' sizes (BK03, BK47, BKC).
     const BK: [Field; 3] = [Self::BK0, Self::BK1, Self::BK2];
     /// The circular buffers' starts (BSA01, BSA23, BSA45, BSA67, BSAC).
@@ -279,6 +290,22 @@ pub trait C55xFields: Sized {
     const WEXTRA: Field = Field::new(90);
     /// Frame slot: the cycles an uncached fetch of one to four words waits ([`crate::frame::Part::fetch_cycles`]).
     const FETCH_CYCLES: Field = Field::new(91);
+    /// AR0H, the high part of XAR0 (revision 2).
+    const ARH0: Field = Field::new(92);
+    /// AR1H, the high part of XAR1 (revision 2).
+    const ARH1: Field = Field::new(93);
+    /// AR2H, the high part of XAR2 (revision 2).
+    const ARH2: Field = Field::new(94);
+    /// AR3H, the high part of XAR3 (revision 2).
+    const ARH3: Field = Field::new(95);
+    /// AR4H, the high part of XAR4 (revision 2).
+    const ARH4: Field = Field::new(96);
+    /// AR5H, the high part of XAR5 (revision 2).
+    const ARH5: Field = Field::new(97);
+    /// AR6H, the high part of XAR6 (revision 2).
+    const ARH6: Field = Field::new(98);
+    /// AR7H, the high part of XAR7 (revision 2).
+    const ARH7: Field = Field::new(99);
 }
 
 impl C55xFields for Field {
@@ -313,7 +340,7 @@ const fn stack_mode(v: i64) -> StackMode {
 }
 
 /// How many fields.
-pub const COUNT: usize = 92;
+pub const COUNT: usize = 100;
 
 /// The P unit's hidden state in the register file.
 const FLOW: usize = offset_of!(Regs, flow);
@@ -414,6 +441,14 @@ pub const FIELDS: [FieldInfo; COUNT] = [
     FieldInfo::reg("CFCT", offset_of!(Regs, cfct), W::B8),
     FieldInfo::slot("frame write extra", offset_of!(Frame, guest.wextra)).read_only(),
     FieldInfo::slot("frame fetch cycles", offset_of!(Frame, guest.fetch_cycles)).read_only(),
+    FieldInfo::reg("AR0H", offset_of!(Regs, arh), W::B8),
+    FieldInfo::reg("AR1H", offset_of!(Regs, arh) + 1, W::B8),
+    FieldInfo::reg("AR2H", offset_of!(Regs, arh) + 2, W::B8),
+    FieldInfo::reg("AR3H", offset_of!(Regs, arh) + 3, W::B8),
+    FieldInfo::reg("AR4H", offset_of!(Regs, arh) + 4, W::B8),
+    FieldInfo::reg("AR5H", offset_of!(Regs, arh) + 5, W::B8),
+    FieldInfo::reg("AR6H", offset_of!(Regs, arh) + 6, W::B8),
+    FieldInfo::reg("AR7H", offset_of!(Regs, arh) + 7, W::B8),
 ];
 
 /// [`FIELDS`] for a frame whose write extra ([`C55xFields::WEXTRA`], [`crate::frame::Part::wextra`]) lies at `wextra`:
@@ -519,6 +554,7 @@ pub fn get<X>(r: &Regs, fr: &ngfxe_xlat::frame::Frame<X>, f: Field) -> i64 {
         87 => i64::from(r.dbstat),
         88 => i64::from(r.reta),
         89 => i64::from(r.cfct),
+        i @ 92..=99 => i64::from(r.arh[i - 92]),
         _ => 0,
     }
 }
@@ -611,6 +647,7 @@ pub fn set<X>(r: &mut Regs, fr: &mut ngfxe_xlat::frame::Frame<X>, f: Field, v: i
         87 => r.dbstat = v as u16,
         88 => r.reta = v as u32,
         89 => r.cfct = v as u8,
+        i @ 92..=99 => r.arh[i - 92] = v as u8,
         _ => {}
     }
 }

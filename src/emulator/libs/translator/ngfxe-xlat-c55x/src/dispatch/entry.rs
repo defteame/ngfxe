@@ -200,6 +200,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.filter.poll -= 1;
             if self.filter.poll == 0 {
                 self.filter.poll = POLL;
+                // the core's model before any block is made for it or taken from a store
+                self.models(core);
                 self.receive(core, bus);
                 self.warm_ahead(core, bus);
                 if !self.pending.is_empty() {
@@ -235,20 +237,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         if let Some(p) = pre {
             return self.first_found(core, bus, p.key, fresh);
         }
-        let cfg_ok = match self.cfg_ok {
-            Some(ok) => ok,
-            None => {
-                let cfg = core.config();
-                let ok = cfg.page == ngfxe_cpu_c55x::PageModel::Lead3Mdp
-                    && cfg.status == ngfxe_cpu_c55x::StatusLayout::Lead3
-                    && cfg.intm == ngfxe_cpu_c55x::IntmWindow::Pre22
-                    && cfg.cost == self.opts.front.cost
-                    && (!self.opts.front.icache || cfg.icache == ngfxe_cpu_c55x::ICacheModel::Lead3);
-                self.cfg_ok = Some(ok);
-                ok
-            }
-        };
-        if !cfg_ok {
+        if !self.models(core) {
             return Err(
                 "not enterable: a core the translator does not model (page model, status layout, INTM window, costs, \
                  cache)",
@@ -258,9 +247,37 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             return Err(NOT_READY);
         }
         let lines = core.boundary_lines(bus);
-        entry_state(core.regs(), lines)?;
+        entry_state(self.opts.front.model, core.regs(), lines)?;
         let key = Key::of(core.regs());
         self.first_found(core, bus, key, fresh)
+    }
+
+    /// **Whether the translator models the core** (its page model, status layout and interrupt window one set of
+    /// [`front::CoreModel`]'s, the costs and the cache the options'), decided once a core: its model is then the one
+    /// blocks are made and entered by ([`front::FrontOptions::model`]). A core of another model than the blocks made
+    /// here already is not.
+    #[inline]
+    pub(super) fn models<B: C55xBus>(&mut self, core: &Lead3<B>) -> bool {
+        match self.cfg_ok {
+            Some(ok) => ok,
+            None => self.take_model(core.config()),
+        }
+    }
+
+    /// [`Dispatcher::models`] at a core's first look.
+    #[cold]
+    fn take_model(&mut self, cfg: &ngfxe_cpu_c55x::Config) -> bool {
+        let front = &mut self.opts.front;
+        let none_made = self.cache.made == 0 && self.jobs.is_empty();
+        let ok = match front::CoreModel::of(cfg) {
+            Some(m) if m == front.model || none_made => {
+                front.model = m;
+                cfg.cost == front.cost && (!front.icache || cfg.icache == ngfxe_cpu_c55x::ICacheModel::Lead3)
+            }
+            _ => false,
+        };
+        self.cfg_ok = Some(ok);
+        ok
     }
 
     /// Whether the variant `r` at entry `e` (its start or a resume point), named by the entry record for `key`, runs

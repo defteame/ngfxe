@@ -115,6 +115,11 @@ desktop and in the browser. Each DSP normally starts a block on the 128th visit.
 interrupt enables or clears INTM, the block can check the new state before linking to another block
 (`FrontOptions::link_rechecks`, off on UPP).
 
+The DSP's front end knows both models of the core, the Lead3 (`Config::lead3()`) and TI's revision 2
+(`Config::rev2()`), and takes the one its core has. On revision 2 each pointer has a page of its own. A block takes
+the pages of the pointers it uses as it found them, and checks them at its entry. A pointer loaded in the block is
+checked where it is used. The C54x-compatible mode (C54CM set) stays the interpreter's there.
+
 `ngfxe-node-wd2` binds the MCU's translator (`src/mcu_xlat.rs`), which runs inside the stretches of the MCU's quiet
 steps. Its blocks hold code of the flash, and of the RAM's pages that User may read and not write, as a loaded program
 is mapped. They go by virtual address, together with the page tables' words that map the code. After a write to one of

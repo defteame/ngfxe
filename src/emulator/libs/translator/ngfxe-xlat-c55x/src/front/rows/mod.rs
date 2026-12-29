@@ -23,6 +23,7 @@ mod shift;
 mod special;
 #[cfg(test)]
 mod tests;
+mod xregs;
 
 use ngfxe_cpu_c55x::facts::ST2_HIGH;
 use ngfxe_cpu_c55x::regs::Reg;
@@ -36,7 +37,7 @@ use alloc::vec::Vec;
 
 use super::dp::{self, Carry, Dm, dm_of};
 use super::ea;
-use super::{Translated, Tx, no};
+use super::{C54X, Translated, Tx, no};
 use crate::field::{C55xFields, Field};
 use ngfxe_xlat::build::Untranslatable;
 use ngfxe_xlat::ir::Val;
@@ -54,11 +55,23 @@ pub(super) const MMR_TAG: i64 = 1 << 40;
 /// MMR `a` read (`Core::mmr_of`) through the member's view: any register the field table holds.
 pub(super) fn mmr_read(t: &mut Tx, a: u8) -> Translated<Val> {
     use core_x::MmrReg as M;
-    let r = core_x::mmr_decode(ngfxe_cpu_c55x::PageModel::Lead3Mdp, a).ok_or(no("an MMR the map lacks"))?;
+    let r = core_x::mmr_decode(t.opts.model.page(), a).ok_or(no("an MMR the map lacks"))?;
     let w = |t: &mut Tx, v: Val, sh: i64, bits: u8| {
         let s = t.b.shru(v, sh);
         t.b.zext(s, bits)
     };
+    // a C54x alias shows 0 for the bits its layout protects (`status::protected`): revision 2's, none on the Lead3
+    if let M::StAlias(i) = r
+        && t.rev2()
+    {
+        let v = if i == 0 {
+            st0_view(t)
+        } else {
+            t.rd(Field::ST[usize::from(i & 3)])
+        };
+        let shown = !ngfxe_cpu_c55x::status::protected(t.opts.model.status(), i);
+        return Ok(t.b.and(v, Val::C(i64::from(shown))));
+    }
     Ok(match r {
         M::Ier0 => t.rd(Field::IER0),
         M::Ier1 => t.rd(Field::IER1),
@@ -128,6 +141,7 @@ pub(super) fn mmr_read(t: &mut Tx, a: u8) -> Translated<Val> {
         M::Xpc => t.rd(Field::XPC),
         M::Mmr5c => t.rd(Field::MMR5C),
         // the Lead3's acknowledgement: ST3_55's idle requests and cache clear, at once (`L3-MMR-37`, `L3-CACLR-ACK`)
+        M::Mmr37 if t.rev2() => return Err(no("revision 2's MMR 37h, a register the block does not hold")),
         M::Mmr37 => {
             let s = t.rd(Field::ST3);
             t.b.and(s, Val::C(i64::from(ngfxe_cpu_c55x::status::IDLE_REQUESTS | (1 << 13))))
@@ -151,8 +165,7 @@ fn st0_view(t: &mut Tx) -> Val {
 /// ending the block (the next boundary the dispatcher's to judge), an interrupt flag cleared by a 1.
 pub(super) fn mmr_write(t: &mut Tx, a: u8, v: Val) -> Translated<()> {
     use core_x::MmrReg as M;
-    let r =
-        core_x::mmr_decode_write(ngfxe_cpu_c55x::PageModel::Lead3Mdp, a).ok_or(no("an MMR write the map refuses"))?;
+    let r = core_x::mmr_decode_write(t.opts.model.page(), a).ok_or(no("an MMR write the map refuses"))?;
     let v = t.b.zext(v, 16);
     match r {
         M::Ier0 | M::Ier1 => {
@@ -177,7 +190,8 @@ pub(super) fn mmr_write(t: &mut Tx, a: u8, v: Val) -> Translated<()> {
             let n = t.b.and(old, keep);
             t.wr(f, n);
         }
-        M::St(i) | M::StAlias(i) => write_status(t, i, v)?,
+        M::St(i) => write_status(t, i, v, false)?,
+        M::StAlias(i) => write_status(t, i, v, true)?,
         M::AcL(n) => acc_merge(t, n, v, 0xFFFF),
         M::AcH(n) => {
             let s = t.b.shl(v, 16);
@@ -278,7 +292,7 @@ pub(super) fn mmr_write(t: &mut Tx, a: u8, v: Val) -> Translated<()> {
         }
         M::Mmr5c => t.wr(Field::MMR5C, v),
         // the Lead3's acknowledgement word: the handlers' restores write it, and nothing changes
-        M::Mmr37 => {}
+        M::Mmr37 if !t.rev2() => {}
         _ => return Err(no("an MMR write the translator does not map")),
     }
     Ok(())
@@ -286,18 +300,20 @@ pub(super) fn mmr_write(t: &mut Tx, a: u8, v: Val) -> Translated<()> {
 
 /// `Exec::write_status` by MMR: status register `i` takes `v` but INTM, DBGM and its read-only bits (`ST0_55`'s DP
 /// field writing DP); a BRAF change (its tripwire) is guarded off; `ST3_55` — the cache's bits, MPNMC, the idle
-/// handshake — is the interpreter's.
-fn write_status(t: &mut Tx, i: u8, v: Val) -> Translated<()> {
-    use ngfxe_cpu_c55x::config::StatusLayout;
+/// handshake — is the interpreter's. Through its C54x alias the layout's protected bits are kept too. On revision 2 a
+/// C54CM change is guarded off with BRAF's: its blocks run with the mode off (`key::entry_state`).
+fn write_status(t: &mut Tx, i: u8, v: Val, alias: bool) -> Translated<()> {
     use ngfxe_cpu_c55x::status::{self, Place};
     if i >= 3 {
         return Err(no("an MMR write of ST3_55 (the cache, MPNMC, the idle handshake)"));
     }
-    let bit_of = |m: Mode| match status::place(StatusLayout::Lead3, m) {
+    let layout = t.opts.model.status();
+    let bit_of = |m: Mode| match status::place(layout, m) {
         Place::At { reg, bit } if reg == i => 1i64 << bit,
         _ => 0,
     };
-    let keep = i64::from(status::read_only(i)) | bit_of(Mode::Intm) | bit_of(Mode::Dbgm);
+    let shut = if alias { status::protected(layout, i) } else { 0 };
+    let keep = i64::from(status::read_only(i) | shut) | bit_of(Mode::Intm) | bit_of(Mode::Dbgm);
     if bit_of(Mode::Caclr) | bit_of(Mode::Cberr) != 0 {
         return Err(no("an MMR write of a status register with CACLR or CBERR"));
     }
@@ -309,11 +325,14 @@ fn write_status(t: &mut Tx, i: u8, v: Val) -> Translated<()> {
     let kept = t.b.and(old, Val::C(keep));
     let taken = t.b.and(v, Val::C(!keep & 0xFFFF));
     let new = t.b.or(kept, taken);
-    let braf = bit_of(Mode::Braf);
-    if braf != 0 {
+    let mut still = bit_of(Mode::Braf);
+    if t.rev2() {
+        still |= bit_of(Mode::C54cm);
+    }
+    if still != 0 {
         // a BRAF change trips (`store_status`): the interpreter's
         let x = t.b.xor(old, new);
-        let c = t.b.and(x, Val::C(braf));
+        let c = t.b.and(x, Val::C(still));
         let ok = t.b.eqz(c);
         t.guard(ok)?;
     }
@@ -481,7 +500,8 @@ pub(super) fn cond(t: &mut Tx, code: u32) -> Translated<Val> {
                 TcOp::Xor => t.b.xor(a, b),
             }
         }
-        // a reserved code is true under the Lead3's page model, the only one the translator runs under
+        // a reserved code is true under the Lead3's page model; under revision 2's the interpreter stops
+        Cond::Reserved if t.rev2() => return Err(no("a reserved condition code (the interpreter stops)")),
         Cond::Reserved => Val::C(1),
     })
 }
@@ -672,7 +692,7 @@ pub(super) fn semantics<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<()> {
         src: Reg::of(o.f(b'S')),
         dst: Reg::of(o.f(b'D')),
     };
-    let units: [Arms<B>; 10] = [
+    let units: [Arms<B>; 11] = [
         p::rows,
         a::registers,
         a::moves,
@@ -683,6 +703,7 @@ pub(super) fn semantics<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<()> {
         mem::rows,
         mac::rows,
         special::rows,
+        xregs::rows,
     ];
     for unit in units {
         match unit(t, o, d) {

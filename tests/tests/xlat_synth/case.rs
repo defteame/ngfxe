@@ -101,11 +101,12 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     exec: E,
     t: &mut Tally,
 ) {
-    let cfg = RefConfig::new(RefModel::Lead3Mdp);
+    let cfg = model_config();
     let dec = Decoder::with_knobs(cfg.model, cfg.decode);
     let cs = case_seed(seed, &[0x71A7, u64::from(k)]);
     let mut rng = Rng::new(cs);
-    let c54 = rng.chance(1, 4);
+    // the filters' cases with C54CM off alone: revision 2's blocks run under no other
+    let c54 = rng.chance(1, 4) && !matches!(io, Extra::Filters | Extra::Rings);
     let prog = synth::program_shaped(&mut rng, &dec, cfg.model, 6, !c54, shape);
     // where the program starts when not at its first byte ([`call_main`]'s return site)
     let mut start = None;
@@ -131,6 +132,14 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
             start = Some(at);
             synth::Program { main, sub, ..prog }
         }
+        Extra::Filters | Extra::Rings => synth::Program {
+            main: filter_main(&mut rng, &dec, cfg.model, io == Extra::Rings),
+            ..prog
+        },
+        Extra::Extended => synth::Program {
+            main: xreg_main(&mut rng, &dec, cfg.model),
+            ..prog
+        },
         Extra::None => prog,
     };
     let mut st = synth::state(&mut rng, cfg.model, synth::CODE);
@@ -143,16 +152,12 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     }
     if page0 {
         // the translator's fast path is the internal RAM's page 0
-        st.mdp05 = 0;
-        st.mdp67 = 0;
-        st.dph = 0;
+        data_pages(cfg.model, &mut st, 0);
     }
     if io == Extra::Loops {
         // the fast path's page; pointers near the MMRs' end, a buffer's start low (the check before a loop meets the
         // MMRs, a slow range, the program's code)
-        st.mdp05 = 0;
-        st.mdp67 = 0;
-        st.dph = 0;
+        data_pages(cfg.model, &mut st, 0);
         for n in 0..8 {
             if rng.chance(1, 2) {
                 st.ar[n] = 0x40 + rng.below(0x60) as u16;
@@ -164,7 +169,10 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
             }
         }
     }
-    if io == Extra::Flags {
+    if io == Extra::Rings {
+        rings(&mut rng, cfg.model, &mut st);
+    }
+    if matches!(io, Extra::Flags | Extra::Filters | Extra::Rings) {
         // every D-unit mode either way (blocks specialised to the modes they meet)
         for f in [
             Flag::Satd,
@@ -185,7 +193,7 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     }
     let wide = WIDE.get();
     if wide.is_some() {
-        wide::data_there(&mut rng, &mut st, page0);
+        wide::data_there(&mut rng, cfg.model, &mut st, page0);
     }
     let mut mem = synth::memory(&mut rng, cfg.model, &st);
     synth::place(&mut mem, &prog);
@@ -243,7 +251,7 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
         }
     }
     let ccfg = ngfxe_c55x_kit::core_config(&cfg);
-    let regs = ngfxe_c55x_kit::regs_of(&st, RefModel::Lead3Mdp);
+    let regs = ngfxe_c55x_kit::regs_of(&st, cfg.model);
     let mut a: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     let mut b: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     for c in [&mut a, &mut b] {
@@ -251,12 +259,7 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
         *c.regs_mut() = regs;
         if cache {
             // CAEN: the code through the instruction cache
-            ngfxe_cpu_c55x::status::set(
-                ngfxe_cpu_c55x::StatusLayout::Lead3,
-                c.regs_mut(),
-                ngfxe_cpu_c55x::Mode::Caen,
-                true,
-            );
+            ngfxe_cpu_c55x::status::set(ccfg.status, c.regs_mut(), ngfxe_cpu_c55x::Mode::Caen, true);
         }
     }
     let mut ba = wide.map_or_else(|| SynthBus::new(&mem), |w| SynthBus::sized(&mem, w));
@@ -467,6 +470,26 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     t.rows.extend(xl.cache.variants().flat_map(|v| v.rows.iter().copied()));
 }
 
+/// Puts every data page of `st` at `page`: the page registers of its model.
+pub(super) fn data_pages(model: RefModel, st: &mut ngfxe_c55x_ref::shared::MachineState, page: u8) {
+    match model {
+        RefModel::Rev2 => {
+            st.arh = [page; 8];
+            st.cdph = page;
+        }
+        RefModel::Lead3Mdp => {
+            st.mdp05 = page;
+            st.mdp67 = page;
+        }
+    }
+    st.dph = page;
+}
+
+/// The case `NGFXE_XLAT_SYNTH_CASE` names, to run alone.
+pub(super) fn only_case() -> Option<u32> {
+    std::env::var("NGFXE_XLAT_SYNTH_CASE").ok().and_then(|v| v.parse().ok())
+}
+
 /// Whether `NGFXE_XLAT_SYNTH_CASE` is set: the case's blocks and steps are printed.
 fn verbose() -> bool {
     std::env::var_os("NGFXE_XLAT_SYNTH_CASE").is_some()
@@ -534,7 +557,7 @@ pub(super) fn run_away_wire(
             .and_then(|v| v.parse().ok())
             .unwrap_or(1u32);
     let mut t = Tally::default();
-    let only: Option<u32> = std::env::var("NGFXE_XLAT_SYNTH_CASE").ok().and_then(|v| v.parse().ok());
+    let only = only_case();
     for k in 0..cases {
         if only.is_some_and(|o| o != k) {
             continue;

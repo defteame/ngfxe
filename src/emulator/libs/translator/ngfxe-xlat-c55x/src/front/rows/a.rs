@@ -73,8 +73,23 @@ const PAGE_BITS: i64 = ngfxe_cpu_c55x::regs::PAGE_MASK as i64;
 /// PDP's bits (`Exec::set_page`).
 const PDP_BITS: i64 = ngfxe_cpu_c55x::regs::PDP_MASK as i64;
 
+/// The word `v` of the operand at `a` copied to the next one in its page (`DELAY`'s, `MACMZ`'s).
+///
+/// # Errors
+/// An MMR or a port.
+pub(super) fn delay(t: &mut Tx, a: Val, v: Val) -> Translated<()> {
+    if is_special(t, a) {
+        return Err(no("DELAY of an MMR or in I/O space"));
+    }
+    let n = t.b.add(a, Val::C(1));
+    let n = t.b.zext(n, 16);
+    let page = t.page_of(a);
+    let next = t.data(page, n)?;
+    t.write(next, v)
+}
+
 /// The 32-bit stack is the interpreter's.
-fn no_single32(t: &Tx) -> Translated<()> {
+pub(super) fn no_single32(t: &Tx) -> Translated<()> {
     if t.key.stack == ngfxe_cpu_c55x::StackMode::Single32 {
         return Err(no("the 32-bit stack"));
     }
@@ -215,8 +230,11 @@ pub(super) fn registers<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Ar
             t.wr(Field::CDP, v);
             Ok(())
         }
-        // AADD K8, SP: the Lead3's moves SP alone (an address-phase row)
+        // AADD K8, SP: the Lead3's moves SP alone (an address-phase row), revision 2's SSP too with the 32-bit stack
         "0100111E KKKKKKKK" => {
+            if t.rev2() {
+                no_single32(t)?;
+            }
             let k = i64::from(o.fs(b'K') as i16);
             let sp = t.rd(Field::SP);
             let v = t.b.add(sp, Val::C(k));
@@ -484,7 +502,18 @@ pub(super) fn registers<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Ar
             };
             let w = word(t, o)?;
             let v = t.b.and(w, Val::C(mask));
-            t.wr(f, v);
+            // on revision 2 the page part of each of the pointers (`a::smem_to_page`, `R2-MDP-LOAD`)
+            let pointers = match f {
+                Field::MDP05 if t.rev2() => 0..6,
+                Field::MDP67 if t.rev2() => 6..8,
+                _ => {
+                    t.wr(f, v);
+                    return Ok(());
+                }
+            };
+            for n in pointers {
+                t.wr(Field::ARH[n], v);
+            }
             Ok(())
         }
         // MOV DPH/MDP05/MDP67/PDP, Smem (`a::to_smem`: the register read after the operand's address is formed)
@@ -814,6 +843,8 @@ pub(super) fn moves<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
                 t.write(a1, l)
             }
         }
+        // AMAR Xmem, Ymem, Cmem (`alu::amar3`)
+        "10000101 mmmmmmnn nnnn10cc xxxxxxxx" if t.rev2() => ea::modify3(t, o),
         // DELAY Smem (`a::delay`): the word copied to the next in its page
         "10110110 MMMMMMMM" => {
             let a = ea::smem(t, o, Size::Word)?;
@@ -821,11 +852,7 @@ pub(super) fn moves<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
                 return Err(no("DELAY of an MMR or in I/O space").into());
             }
             let v = t.read(a);
-            let n = t.b.add(a, Val::C(1));
-            let n = t.b.zext(n, 16);
-            let page = t.page_of(a);
-            let next = t.data(page, n)?;
-            t.write(next, v)
+            delay(t, a, v)
         }
         // SWAP, SWAPP, SWAP4 (`a::swap`): exchanges on a dedicated datapath, no flag; a reserved code stops
         "0101111E 00zzzzzz" => {

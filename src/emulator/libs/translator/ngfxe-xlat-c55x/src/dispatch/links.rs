@@ -226,7 +226,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         match ex.kind {
             ExitKind::End => {}
             ExitKind::Recheck if self.opts.dynamic_links => {
-                entry_state(core.regs(), core.boundary_lines(bus)).ok()?;
+                entry_state(self.opts.front.model, core.regs(), core.boundary_lines(bus)).ok()?;
             }
             // a side exit at a known pc: to the entry record's variant for the state there, held to the budget as a
             // link is

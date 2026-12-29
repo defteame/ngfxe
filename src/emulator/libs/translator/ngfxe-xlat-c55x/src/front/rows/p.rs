@@ -26,10 +26,10 @@ fn target<B: C55xBus>(t: &Tx, o: &Op<B>) -> i64 {
 /// judge. `ST3_55` (the cache's bits, MPNMC, the idle handshake) and the bits whose writes have side effects (CACLR,
 /// CBERR, BRAF) are the interpreter's.
 fn status_bit(t: &mut Tx, reg: u8, bit: u8, set: bool) -> Translated<()> {
-    use ngfxe_cpu_c55x::config::StatusLayout;
     use ngfxe_cpu_c55x::status::{self, Place};
+    let layout = t.opts.model.status();
     let here = Place::At { reg, bit };
-    let at = |m: Mode| status::place(StatusLayout::Lead3, m) == here;
+    let at = |m: Mode| status::place(layout, m) == here;
     // ST3_55's bits too (`bit_st`'s `st3_bit` matters only to MPNMC's tripwire memory, and MPNMC is refused below):
     // the cache's bits and MPNMC have side effects
     if [
@@ -44,6 +44,9 @@ fn status_bit(t: &mut Tx, reg: u8, bit: u8, set: bool) -> Translated<()> {
     .any(at)
     {
         return Err(no("a status bit whose write has side effects"));
+    }
+    if t.rev2() && set && at(Mode::C54cm) {
+        return Err(no(C54X));
     }
     let m = 1i64 << bit;
     if status::read_only(reg) & (1 << bit) != 0 {
@@ -242,9 +245,9 @@ fn ret_effects(t: &mut Tx, follow: bool, taken: Option<Val>) -> Translated<Val> 
     Ok(reta)
 }
 
-/// `Exec::pop_both` (a return's restore, `RETI`'s): the words at the system and the data stacks' tops (SPH:SSP, then
+/// `Exec::pop_both` (a return's restore, `RETI`'s, `POPBOTH`): the words at the system and the data stacks' tops (SPH:SSP, then
 /// SPH:SP), then SP and SSP up by one; returns (the data stack's, the system stack's).
-fn pop_both(t: &mut Tx) -> Translated<(Val, Val)> {
+pub(super) fn pop_both(t: &mut Tx) -> Translated<(Val, Val)> {
     let sph = t.rd(Field::SPH);
     let (sp, ssp) = (t.rd(Field::SP), t.rd(Field::SSP));
     let (as_, ad) = (t.data(sph, ssp)?, t.data(sph, sp)?);

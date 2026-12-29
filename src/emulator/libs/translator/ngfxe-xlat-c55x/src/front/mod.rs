@@ -42,15 +42,17 @@ mod tx;
 mod tx_mem;
 
 pub use block::{Block, ResumeSite};
-pub use key::{HINT_FIELDS, KEY_FIELDS, Key, entry_state, hints_of, key_checks, plain_hints, state_of, value_checks};
-pub use options::{BusRules, FrontOptions, IoMode, Unit};
+pub use key::{
+    HINT_FIELDS, KEY_FIELDS, Key, PAGE_HINTS, entry_state, hints_of, key_checks, plain_hints, state_of, value_checks,
+};
+pub use options::{BusRules, CoreModel, FrontOptions, IoMode, Unit};
 pub(crate) use tx::Tx;
 
 use block::{assume_key, budget_marks, budget_ok, resume_site, segment_need};
 use bundle::bundle;
 use commit::{commit, row_checked};
 use fetch::{fill_here, local_fits, setup_fetches};
-use key::Unpacked;
+use key::{C54X, Unpacked};
 use loops::{age_now, block_loop, ends_at_last, innermost, leave_levels, loop_end, remember, repeat};
 use tx::{BundleState, FetchState, Jump, Member, Wr};
 
@@ -152,6 +154,9 @@ pub fn translate<B: C55xBus>(
     t.b.clean = opts.clean;
     t.b.widths = opts.widths;
     assume_key(&mut t);
+    if opts.model.is_rev2() && t.mode(Mode::C54cm)? {
+        return Err(no(C54X));
+    }
     // the instruction cache serves fetches from memory that waits while CAEN is set (the key's ST3_55)
     t.cache_on = opts.icache && t.mode(Mode::Caen).unwrap_or(false);
     let lo = pc;
@@ -428,7 +433,7 @@ fn seal(mut t: Box<Tx>, snap: &Regs, lo: u32, ranges: Vec<(u32, u32)>, end: &'st
         exits,
         checks,
         resumes,
-        hints: hints_of(snap),
+        hints: hints_of(t.opts.model, snap),
         mask,
         exit_keys,
         need,

@@ -719,13 +719,17 @@ fn brc_pre(t: &mut Tx, l: usize) -> (Field, Val, Val) {
 
 /// `unit::p::remember` in the translator's terms: an age is its base in the frame plus the instructions run, capped
 /// ([`ngfxe_xlat::frame::Head::ages`]), so a bundle adds nothing to it. BRCx loaded in the bundle restarts its age
-/// (age 0 after the bundle); no translated row changes MPNMC.
+/// (age 0 after the bundle), under a condition only where the load happens; no translated row changes MPNMC.
 pub(super) fn remember(t: &mut Tx, n: i64) {
     for l in 0..2 {
         if t.bundle.brc_set[l] {
             let i = t.b.instr_now();
             let i = t.b.add(i, Val::C(n));
-            let base = t.b.sub(Val::C(0), i);
+            let mut base = t.b.sub(Val::C(0), i);
+            if let Some(c) = t.bundle.brc_when {
+                let old = t.b.ld(Field::AGE_BASE[l]);
+                base = t.b.select(c, base, old);
+            }
             t.b.st(Field::AGE_BASE[l], base);
             t.bundle.last_written.push(Field::AGE_BASE[l]);
             t.age_reset[l] = true;

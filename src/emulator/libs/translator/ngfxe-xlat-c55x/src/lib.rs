@@ -33,6 +33,9 @@
 //! interpreter's handler; the lockstep test (`ngfxe-tests`' `xlat_lockstep`, over `ngfxe-xlat-testkit`'s recorded
 //! worlds) holds it all to the interpreter.
 //!
+//! **Two core models**: the Lead3 and TI's revision 2 ([`front::CoreModel`]). The dispatcher takes the model from its
+//! core's configuration and leaves any other configuration to the interpreter.
+//!
 //! `no_std` + `alloc`; no host access, no global state, no floating point, no `unsafe`.
 
 #![no_std]

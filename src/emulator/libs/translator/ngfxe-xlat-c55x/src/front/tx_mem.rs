@@ -78,8 +78,8 @@ impl Tx {
     /// A data word address that may lie outside the internal RAM: a constant page other than 0 (external memory, a
     /// shared store) is read through the ports (`Ports::data_read`, the bus's read; a long word's both words with
     /// `Ports::data_read2`, [`Tx::read_long`]), its offset guarded past the MMRs (words 00h–5Fh of every page, so a
-    /// long word's second word, at the offset with bit 0 flipped, is past them too); page 0 takes the fast path
-    /// ([`Tx::data`]).
+    /// long word's second word, at the offset with bit 0 flipped, is past them too; none there on a core of revision
+    /// 2's page model); page 0 takes the fast path ([`Tx::data`]).
     pub(super) fn data_far(&mut self, page: Val, off: Val) -> Translated<Val> {
         let Val::C(p) = page else {
             return self.data(page, off);
@@ -88,8 +88,11 @@ impl Tx {
             return self.data(page, off);
         }
         self.far_allowed()?;
-        let ok = self.b.geu(off, Val::C(i64::from(MMR_END)));
-        self.guard(ok)?;
+        // revision 2's MMRs lie in page 0 alone (SPRU371F §3.1)
+        if !self.rev2() {
+            let ok = self.b.geu(off, Val::C(i64::from(MMR_END)));
+            self.guard(ok)?;
+        }
         let a = self.b.or(off, Val::C((p & 0x7F) << 16));
         let a = self.b.copy(a);
         self.bundle.io.far_addrs.push(a);

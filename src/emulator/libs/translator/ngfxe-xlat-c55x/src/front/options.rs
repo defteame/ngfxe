@@ -5,6 +5,7 @@
 //! and the clean-up.
 
 use super::*;
+use ngfxe_cpu_c55x::{Config, IntmWindow, PageModel};
 
 /// How blocks are made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +49,10 @@ pub struct FrontOptions {
     /// words past its RAM and MMRs in each page. A plain byte on purpose: with no niche it lies in the struct's
     /// padding and moves none of the fields the run path reads.
     pub pages: u8,
+    /// **The core's model** ([`CoreModel`]): the pages, the status bits and the registers' map a block's instructions
+    /// go by. The dispatcher sets it from the core's own configuration before any translation. A plain byte as
+    /// [`FrontOptions::pages`], the padding's last: with the feature `copr` the struct is one word longer.
+    pub model: CoreModel,
     /// **A recheck end checked in the block**: after a bundle that changes what an entry is checked by (the interrupt
     /// enables written, INTM cleared), the block makes the entry's checks itself (`key::entry_state`, the boundary's
     /// lines as the chain found them: inside a chain they move only by an event, which ends it first) and ends as any
@@ -64,6 +69,76 @@ pub struct FrontOptions {
     /// and as long words; a waited end taken in the block; another page's words written; blocks for runs apart). None
     /// by default.
     pub bus: BusRules,
+}
+
+/// **The core's model a block is made for**: the page model, the status register layout and the interrupt mask's window
+/// of [`Config`], of which the translator knows two sets. The core's configuration decides which ([`CoreModel::of`]);
+/// a core of any other set is the interpreter's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoreModel(u8);
+
+impl CoreModel {
+    /// [`Config::lead3`]'s: the three main data page pointers, the MMRs in the pages the bus says
+    /// ([`CoreFacts::mmr_pages`]).
+    pub const LEAD3: CoreModel = CoreModel(0);
+    /// [`Config::rev2`]'s: each pointer with its own high part, the MMRs in page 0 alone (SPRU371F §2.6, §6.4).
+    pub const REV2: CoreModel = CoreModel(1);
+
+    /// The model of a core configured as `cfg`; `None` for a set the translator does not know.
+    #[must_use]
+    pub const fn of(cfg: &Config) -> Option<CoreModel> {
+        match (cfg.page, cfg.status, cfg.intm) {
+            (PageModel::Lead3Mdp, StatusLayout::Lead3, IntmWindow::Pre22) => Some(CoreModel::LEAD3),
+            (PageModel::Rev2, StatusLayout::Rev2, IntmWindow::Rev22) => Some(CoreModel::REV2),
+            _ => None,
+        }
+    }
+
+    /// The model whose page model is `page`.
+    #[must_use]
+    pub const fn of_page(page: PageModel) -> CoreModel {
+        match page {
+            PageModel::Lead3Mdp => CoreModel::LEAD3,
+            PageModel::Rev2 => CoreModel::REV2,
+        }
+    }
+
+    /// Whether it is revision 2's.
+    #[inline(always)]
+    #[must_use]
+    pub const fn is_rev2(self) -> bool {
+        self.0 == CoreModel::REV2.0
+    }
+
+    /// Its page model.
+    #[must_use]
+    pub const fn page(self) -> PageModel {
+        if self.is_rev2() {
+            PageModel::Rev2
+        } else {
+            PageModel::Lead3Mdp
+        }
+    }
+
+    /// Its status register layout.
+    #[must_use]
+    pub const fn status(self) -> StatusLayout {
+        if self.is_rev2() {
+            StatusLayout::Rev2
+        } else {
+            StatusLayout::Lead3
+        }
+    }
+
+    /// The preset a core of this model is configured as, but for its costs and its cache.
+    #[must_use]
+    pub const fn config(self) -> Config {
+        if self.is_rev2() {
+            Config::rev2()
+        } else {
+            Config::lead3()
+        }
+    }
 }
 
 /// **The rules a block meets a bus like TIKU's by** (with [`IoMode::FirstBundle`]), each a bit of one byte so
@@ -186,6 +261,7 @@ impl Default for FrontOptions {
             widths: true,
             poll_port: None,
             pages: 1,
+            model: CoreModel::LEAD3,
             link_rechecks: false,
             #[cfg(feature = "copr")]
             copr: false,
@@ -198,14 +274,43 @@ impl Default for FrontOptions {
 mod tests {
     use core::mem::offset_of;
 
-    use super::{BusRules, FrontOptions};
+    use super::{BusRules, CoreModel, FrontOptions};
 
-    /// **The fast path's pages move nothing**: they lie in the struct's padding, past every field with a niche, so the
-    /// fields the run path reads stay in place and the dispatcher's struct keeps its size.
+    /// **The fast path's pages and the core's model move nothing**: they lie past every field with a niche, so the
+    /// fields the run path reads stay in place. Both fit the struct's padding; with the feature `copr` its own byte
+    /// is one more than the padding holds, and the struct is one word longer.
     #[test]
     fn the_pages_lie_in_the_padding() {
-        assert_eq!(size_of::<FrontOptions>(), 40);
+        assert_eq!(size_of::<FrontOptions>(), if cfg!(feature = "copr") { 44 } else { 40 });
         assert!(offset_of!(FrontOptions, pages) > offset_of!(FrontOptions, io));
+        assert!(offset_of!(FrontOptions, model) > offset_of!(FrontOptions, io));
+    }
+
+    /// **The two presets' models, and no other set's**: a core whose page model, status layout and interrupt window
+    /// are not one preset's three is none the translator knows.
+    #[test]
+    fn a_model_is_a_presets_three_knobs() {
+        use ngfxe_cpu_c55x::{Config, IntmWindow, PageModel, StatusLayout};
+        for m in [CoreModel::LEAD3, CoreModel::REV2] {
+            assert_eq!(CoreModel::of(&m.config()), Some(m));
+            assert_eq!(CoreModel::of_page(m.page()), m);
+            assert_eq!(m.config().status, m.status());
+        }
+        let mut known = 0;
+        for page in [PageModel::Lead3Mdp, PageModel::Rev2] {
+            for status in [StatusLayout::Lead3, StatusLayout::Rev2] {
+                for intm in [IntmWindow::Pre22, IntmWindow::Rev22] {
+                    let cfg = Config {
+                        page,
+                        status,
+                        intm,
+                        ..Config::lead3()
+                    };
+                    known += u32::from(CoreModel::of(&cfg).is_some());
+                }
+            }
+        }
+        assert_eq!(known, 2);
     }
 
     /// **Every combination of the rules read back from its bits**; a bit past them names none.

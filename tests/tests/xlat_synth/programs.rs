@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The program generators: ports, pages, loops, flags, calls, and their random operand bytes.
+//! The program generators: ports, pages, loops, flags, calls, filters, extended registers, and their random operand bytes.
 
 use super::*;
 
@@ -271,6 +271,252 @@ pub(super) fn call_main(rng: &mut Rng, dec: &Decoder, model: RefModel) -> (Vec<u
     }
     sub.extend(enc(94, &[0]));
     (main, returns[first], sub)
+}
+
+/// A main program of filters: a multiplication or two (the dual and the single multiply-accumulates, the squares, FIRS,
+/// LMS and the squared distance), alone or with a move beside it or in a soft-dual packet, in single repeats and local
+/// block repeats of up to 63 passes, whose counter a condition may load anew, among loads into the accumulators and
+/// stores from them, and with `rings` the pointers' own moves (`AADD`, `ASUB`, `AMAR`), beside another instruction or
+/// not; then back to its start, so a case goes on for its whole length.
+pub(super) fn filter_main(rng: &mut Rng, dec: &Decoder, model: RefModel, rings: bool) -> Vec<u8> {
+    let enc = |r: u16, v: &[u32]| ngfxe_c55x_ref::encode::encode(dec, r, v).unwrap();
+    let syn = |r: u16| ngfxe_c55x_ref::table::row(r).map_or("", |x| x.syn);
+    let plain = synth::plain_rows(model);
+    let of = |f: &dyn Fn(&str) -> bool| -> Vec<u16> {
+        plain
+            .iter()
+            .copied()
+            .filter(|&r| {
+                let s = syn(r);
+                f(s) && !ngfxe_c55x_ref::model::machine::not_repeatable(r)
+                    && !ngfxe_c55x_ref::model::machine::uses_stack(r)
+                    && !["byte", "port"].iter().any(|w| s.contains(w))
+            })
+            .collect()
+    };
+    let macs = of(&|s| {
+        (s.contains(" * ") && s.contains("mem")) || ["firs", "lms(", "sqdst", "abdst"].iter().any(|w| s.starts_with(w))
+    });
+    let loads = of(&|s| (s.starts_with("AC") || s.starts_with("dst =")) && s.contains("mem") && !s.contains(" * "));
+    let stores = of(&|s| s.starts_with("Smem =") || s.starts_with("dbl(Lmem) =") || s.starts_with("HI("));
+    let moves = of(&|s| s.starts_with("mar(TA") || s == "mar(Smem)");
+    let one = |rng: &mut Rng, rows: &[u16]| {
+        let r = rng.pick(rows);
+        synth::insn_sane(rng, dec, r, 0, indirect_byte)
+    };
+    // a filter's bundle: a multiplication, sometimes with a store or a load beside it (its enable bit set)
+    let pass = |rng: &mut Rng| -> Vec<u8> {
+        let mut x = one(rng, &macs);
+        if rng.chance(1, 3) {
+            let beside = if rng.chance(1, 2) { &stores } else { &loads };
+            let r = rng.pick(beside);
+            let y = synth::insn_sane(rng, dec, r, 1, indirect_byte);
+            if dec.layout(r).has_e() && x.len() + y.len() <= 6 {
+                x.extend(y);
+            }
+        }
+        x
+    };
+    let mut main = Vec::new();
+    for _ in 0..4 {
+        for _ in 0..rng.below(3) {
+            main.extend(one(rng, &loads));
+        }
+        for _ in 0..if rings { rng.below(3) } else { 0 } {
+            let mut x = one(rng, &moves);
+            if rng.chance(1, 2) {
+                let beside = if rng.chance(1, 2) { &stores } else { &loads };
+                let r = rng.pick(beside);
+                let y = synth::insn_sane(rng, dec, r, 1, indirect_byte);
+                if dec.layout(r).has_e() && x.len() + y.len() <= 6 {
+                    x.extend(y);
+                }
+            }
+            main.extend(x);
+        }
+        if rng.chance(1, 2) {
+            // a single repeat of one bundle: repeat(#k), or repeat(CSR) by a word of the memory's low five bits
+            // (MOV *ARn+, T2; AND #1Fh, T2; MOV T2, CSR; RPT CSR), a count no translation knows; or the count before
+            // it with the next one loaded beside the repeat (MOV T2, *ARm; MOV *ARm, CSR || RPT CSR)
+            if rng.chance(1, 2) {
+                main.extend(enc(98, &[0, rng.below(64) as u32]));
+            } else {
+                let word = (rng.below(8) as u8) << 5 | 3;
+                main.extend([0xA6, word, 0x18, 0x1F, 0x66, 0x52, 0x6C]);
+                if rng.chance(1, 2) {
+                    main.extend([0x48, 0x00]);
+                } else {
+                    let there = (rng.below(8) as u8) << 5 | 1;
+                    main.extend([0xC6, there, 0xDC, there, 0x03, 0x49, 0x00]);
+                }
+            }
+            main.extend(pass(rng));
+        } else {
+            // BRC0 = #k, localrepeat { one to four bundles }
+            main.extend(enc(48, &[0, rng.below(32) as u32]));
+            if rng.chance(1, 3) {
+                let k = rng.below(32) as u8;
+                main.extend(counted_if(rng, k));
+            }
+            let mut b = Vec::new();
+            for _ in 0..rng.below(4) {
+                let x = match rng.below(8) {
+                    0 => counted_if(rng, 0),
+                    1 => one(rng, &loads),
+                    _ => pass(rng),
+                };
+                b.extend(x);
+            }
+            main.extend(enc(97, &[0, b.len() as u32]));
+            b.extend(pass(rng));
+            main.extend(b);
+        }
+        for _ in 0..1 + rng.below(2) {
+            main.extend(one(rng, &stores));
+        }
+    }
+    back_to_the_top(&enc, main)
+}
+
+/// Every pointer circular three times in four, in a buffer of any size (no words, a few, many), its index anywhere the
+/// size's bits reach; the steps T0 and T1 small, or about a buffer's size, and now and then past it.
+pub(super) fn rings(rng: &mut Rng, model: RefModel, st: &mut ngfxe_c55x_ref::shared::MachineState) {
+    for bk in &mut st.bk {
+        *bk = match rng.below(8) {
+            0 => 0,
+            1 => 1 + rng.below(3) as u16,
+            2 => 0x0FFF,
+            _ => 4 + rng.below(28) as u16,
+        };
+    }
+    for p in st.ar.iter_mut().chain(core::iter::once(&mut st.cdp)) {
+        *p = *p & !0x3F | rng.bits(6) as u16;
+    }
+    let sizes = st.bk;
+    for t in &mut st.t[0..2] {
+        let size = rng.pick(&sizes[..2]);
+        let step = match rng.below(6) {
+            0..=2 => *t,
+            3 => size,
+            4 => size.wrapping_add(rng.below(4) as u16),
+            _ => rng.below(u64::from(size) + 3) as u16,
+        };
+        *t = if rng.chance(1, 2) { step } else { step.wrapping_neg() };
+    }
+    for n in 0..8 {
+        ngfxe_c55x_ref::model::status::set_flag(model, st, Flag::Arlc(n), rng.chance(3, 4));
+    }
+    ngfxe_c55x_ref::model::status::set_flag(model, st, Flag::Cdplc, rng.chance(3, 4));
+}
+
+/// `MOV #k, BRC0 || XCC cond`: the loop's counter loaded where a register's comparison with 0 holds.
+fn counted_if(rng: &mut Rng, k: u8) -> Vec<u8> {
+    let cond = (rng.below(6) as u8) << 4 | rng.below(16) as u8;
+    vec![0x16, k >> 4, k << 4 | 9, 0x9E, cond]
+}
+
+/// `main`, then `goto L16` back to its first byte.
+fn back_to_the_top(enc: &dyn Fn(u16, &[u32]) -> Vec<u8>, mut main: Vec<u8>) -> Vec<u8> {
+    let at = synth::CODE + main.len() as u32;
+    let back = enc(4, &[0, synth::CODE.wrapping_sub(at + 3) & 0xFFFF]);
+    assert_eq!(back.len(), 3, "goto L16's length");
+    main.extend(back);
+    main
+}
+
+/// A main program of revision 2's extended registers: a pointer given an address (`XAdst = #k23`, a page the pointers
+/// mostly keep to now and then another), an operand's address, a pair of words of the memory or another register's, and
+/// stored, pushed or popped; the page registers loaded; among memory operands through every pointer, alone and in local
+/// block repeats; then back to its start.
+pub(super) fn xreg_main(rng: &mut Rng, dec: &Decoder, model: RefModel) -> Vec<u8> {
+    let enc = |r: u16, v: &[u32]| ngfxe_c55x_ref::encode::encode(dec, r, v).unwrap();
+    let syn = |r: u16| ngfxe_c55x_ref::table::row(r).map_or("", |x| x.syn);
+    let mem: Vec<u16> = synth::plain_rows(model)
+        .into_iter()
+        .filter(|&r| {
+            syn(r).contains("mem")
+                && !ngfxe_c55x_ref::model::machine::uses_stack(r)
+                && !["port", "delay"].iter().any(|w| syn(r).contains(w))
+        })
+        .collect();
+    // a pointer's code (XCDP, XAR0-XAR7) mostly, any 23-bit register's now and then, an accumulator's where one may be
+    let xreg = |rng: &mut Rng, acc: bool| match rng.below(12) {
+        0 => 4 + rng.below(3) as u8,
+        1 | 2 if acc => rng.below(4) as u8,
+        _ => 7 + rng.below(9) as u8,
+    };
+    let page = |rng: &mut Rng| match rng.below(8) {
+        0 => 1,
+        1 => rng.bits(7) as u8,
+        _ => 0,
+    };
+    // an operand that moves no pointer: *ARn, or direct
+    let still = |rng: &mut Rng| {
+        if rng.chance(2, 3) {
+            (rng.below(8) as u8) << 5 | 1
+        } else {
+            (rng.bits(7) as u8) << 1
+        }
+    };
+    let mut main = Vec::new();
+    for _ in 0..10 {
+        let bytes = match rng.below(12) {
+            // AMOV #k23, XAdst: 11101100 00110001 YYYY1110, then the address
+            0 | 1 => {
+                let low = rng.u16_edge();
+                vec![
+                    0xEC,
+                    0x31,
+                    xreg(rng, false) << 4 | 0xE,
+                    page(rng),
+                    (low >> 8) as u8,
+                    low as u8,
+                ]
+            }
+            // AMAR Smem, XAdst: 11101100 MMMMMMMM YYYY1110
+            2 => vec![0xEC, still(rng), xreg(rng, false) << 4 | 0xE],
+            // MOV dbl(Lmem), XAdst: 11101101 MMMMMMMM YYYY1111
+            3 => vec![0xED, indirect_byte(rng) as u8, xreg(rng, false) << 4 | 0xF],
+            // MOV XAsrc, dbl(Lmem): 11101101 or, the tools' form, 11101011 MMMMMMMM XXXX0101
+            4 | 5 => {
+                let head = if rng.chance(1, 2) { 0xED } else { 0xEB };
+                vec![head, indirect_byte(rng) as u8, xreg(rng, false) << 4 | 5]
+            }
+            // MOV xsrc, xdst: 10010000 XXXXYYYY
+            6 => vec![0x90, xreg(rng, true) << 4 | xreg(rng, true)],
+            // PSHBOTH xsrc, POPBOTH xdst: 0101000E XXXX0101, YYYY0100
+            7 => vec![0x50, xreg(rng, true) << 4 | 5, 0x50, xreg(rng, true) << 4 | 4],
+            // MOV #k, *ARn; MOV *ARn, MDP05 or MDP67: the pages of AR0-AR5, or of AR6 and AR7
+            8 if rng.chance(1, 2) => {
+                let there = (rng.below(8) as u8) << 5 | 1;
+                let which = if rng.chance(1, 2) { 0xD2 } else { 0xE2 };
+                vec![0xE6, there, page(rng), 0xDC, there, which]
+            }
+            // MOV k7, DPH: 0001011E xxxxxkkk kkkk0000
+            8 => {
+                let k = page(rng);
+                vec![0x16, k >> 4, (k & 15) << 4]
+            }
+            // BRC0 = #k, localrepeat { one or two operands }
+            9 | 10 => {
+                let mut b = Vec::new();
+                if rng.chance(1, 2) {
+                    let r = rng.pick(&mem);
+                    b.extend(synth::insn_sane(rng, dec, r, 0, indirect_byte));
+                }
+                let head = [enc(48, &[0, rng.below(24) as u32]), enc(97, &[0, b.len() as u32])].concat();
+                let r = rng.pick(&mem);
+                b.extend(synth::insn_sane(rng, dec, r, 0, indirect_byte));
+                [head, b].concat()
+            }
+            _ => {
+                let r = rng.pick(&mem);
+                synth::insn_sane(rng, dec, r, 0, indirect_byte)
+            }
+        };
+        main.extend(bytes);
+    }
+    back_to_the_top(&enc, main)
 }
 
 /// An AR-indirect addressing byte with no extension.
