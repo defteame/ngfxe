@@ -107,6 +107,8 @@ impl Host for PersonalHost<'_> {
             Some(&self.packages.package)
         } else if self.recipe.variant_installer.as_deref() == Some(rel) {
             self.packages.variant.as_ref()
+        } else if self.recipe.loader.as_ref().is_some_and(|l| l.installer == rel) {
+            self.packages.loader.as_ref()
         } else {
             None
         };

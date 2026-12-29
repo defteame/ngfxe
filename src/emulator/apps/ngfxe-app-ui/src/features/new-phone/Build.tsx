@@ -62,7 +62,9 @@ import {
   ACCEPT,
   BESIDE,
   isInstaller,
+  isPackage,
   leftOut,
+  makesCard,
   neededFiles,
   nextStep,
   offeredFor,
@@ -111,7 +113,7 @@ function usePickFiles(): (role?: FileRole) => void {
     }
     const input = document.getElementById(PICKER);
     if (!(input instanceof HTMLInputElement)) return;
-    input.accept = role === undefined ? acceptAny(forms) : isInstaller(role) ? takenEndings(forms) : ACCEPT[role];
+    input.accept = role === undefined ? acceptAny(forms) : isPackage(role) ? takenEndings(forms) : ACCEPT[role];
     input.click();
   };
 }
@@ -237,7 +239,7 @@ function BuildCard({
   const chosen = listed && !listed.loading ? chosenEntry(listed.entries, slug) : undefined;
   const own = buildMark(b.trial);
   // the variant list is asked for once the card has its files
-  const ready = offered.some((f) => f.builds.includes(b.build) && f.role !== "product_file" && f.role != null);
+  const ready = offered.some((f) => f.builds.includes(b.build) && f.role != null && makesCard(f.role));
   const files = neededFiles(b, offered, chosen);
   const unused = leftOut(b, offered);
   const next = nextStep(files);
@@ -452,11 +454,13 @@ function Offered() {
                 <Badge variant="outline" size="note">
                   {isInstaller(f.role)
                     ? "installer"
-                    : f.role === "product_file"
-                      ? "product file"
-                      : (f.members?.length ?? 0) > 1
-                        ? "package's files"
-                        : "flash file"}
+                    : f.role === "loader_package"
+                      ? "flash loader"
+                      : f.role === "product_file"
+                        ? "product file"
+                        : (f.members?.length ?? 0) > 1
+                          ? "package's files"
+                          : "flash file"}
                 </Badge>
               ) : form !== null ? (
                 <Badge variant="warning" size="note">
@@ -716,7 +720,7 @@ function Supported({ builds, product }: { builds: readonly BuildSupport[]; produ
     <ul className="flex flex-col gap-1 text-body" aria-label="Firmware ngfxe builds">
       {builds.map((b) => {
         const revisions = revisionsText(support, product, b);
-        const packs = b.files.filter((f) => isInstaller(f.role));
+        const packs = b.files.filter((f) => isPackage(f.role));
         return (
           <li key={b.build} aria-label={b.firmware} data-supported={b.build} className="text-muted-foreground">
             <span className="text-foreground tabular-nums">{b.firmware}</span>
@@ -748,9 +752,10 @@ export function Build({ product, model }: { product: string; model: string }) {
   // the versions no build registers among the given files, a card each
   const unlisted = useMemo(() => unlistedOf(offered, product), [offered, product]);
   // the versions the given package files build, a card each while they are held (an installer names its version, a
-  // second one too, a loose file the version it is of; a product file alone makes none: it waits for its installer)
+  // second one too, a loose file the version it is of; a product file or another phone's package alone makes none: it
+  // waits for its installer)
   const building = useMemo(() => {
-    const packages = offered.filter((o) => o.role != null && o.role !== "product_file");
+    const packages = offered.filter((o) => o.role != null && makesCard(o.role));
     return [...builds, ...unlisted].filter((b) => packages.some((o) => o.builds.includes(b.build)));
   }, [builds, unlisted, offered]);
   if (!known) return <p className="text-body text-muted-foreground">Loading…</p>;

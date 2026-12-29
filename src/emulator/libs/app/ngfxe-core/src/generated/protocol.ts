@@ -2977,7 +2977,7 @@ export type FileMark = "prebuilt" | "forward-locked" | "being-written" | "cut-sh
 /**
  * A file of a firmware package a build needs.
  */
-export type FileRole = "installer" | "variant_installer" | "product_file" | "flash_file";
+export type FileRole = "installer" | "variant_installer" | "loader_package" | "product_file" | "flash_file";
 
 /**
  * A file as a preview takes it, in the apps and the firmware studio alike.
@@ -3233,6 +3233,12 @@ members?: Array<FlashMember>,
  * installer holds that ([`FileRole::VariantInstaller`]; omitted when empty).
  */
 without_variant?: Array<string>,
+/**
+ * The builds whose flash loader it holds, where their own package holds none: every build of another phone's
+ * package ([`FileRole::LoaderPackage`]), and those of an archive that holds the phone's package and that one
+ * (omitted when empty).
+ */
+loader_of?: Array<string>,
 /**
  * What it is, by its content: beside its role, what a file of a form not taken is.
  */

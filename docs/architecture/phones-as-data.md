@@ -255,7 +255,9 @@ unpacks the package through the firmware tools' facade `ngfxe-fw-facade` (the in
 version's package with the main image lacks a variant, the build's pins name a second one for it
 (`BuildPins::variant_package`); the recipe then takes each file from whichever package holds it. A lay that writes a
 medium with the maker's own flash loader takes that one file, by its digest, from another type's package where the
-type's own hold none (`PackageRule::loader`). The factory runs
+type's own hold none (`PackageRule::loader`). A person's files are told apart by what they hold: that other package is
+known by the loader in it (`FileRole::LoaderPackage`), and a build without it says whose package is wanted, for what and
+its name (`ngfxe_emu_factory::personal`), in the same words in both apps and on the command line. The factory runs
 the lay procedure the product's package rule names (`PackageRule::procedure`): where in the flash each image goes, and
 which boots and factory commands the phone is run through, each stage an emulator session.
 

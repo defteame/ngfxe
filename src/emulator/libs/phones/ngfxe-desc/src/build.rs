@@ -562,8 +562,9 @@ impl MadeRecord {
     }
 }
 
-/// A program a lay needs and the type's own packages lack: the maker's flash loader of a medium, which another type's
-/// packages ship ([`PackageRule::loader`]). This one file is taken from there, by its digest, and nothing else.
+/// A program a lay needs beside the phone's own files: the maker's flash loader of a medium, from the phone's own
+/// package or from another type's ([`PackageRule::loader`]). This one file is taken from there, by its digest, and
+/// nothing else.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct LoaderPin {
     /// The packages known to hold it, any of which serves, the one a person is asked for first.
@@ -615,8 +616,8 @@ pub struct PackageRule {
     /// on an S60 phone, the network's time switched on in its own menu, on which it restarts itself. `None` where a new
     /// phone asks nothing at its first start, or takes the setting as a record ([`PackageRule::settings`]).
     pub first_start: Option<Fact<FirstStartRule>>,
-    /// The flash loader the lay writes a medium with, where the type's own packages hold none: another type's do.
-    /// `None` where the lay needs none.
+    /// The flash loader the lay writes a medium with, from the type's own package or, where that holds none, another
+    /// type's ([`PackageRule::loader_apart`]). `None` where the lay needs none.
     pub loader: Option<Fact<LoaderPin>>,
     /// The lay procedure.
     pub procedure: ProcedureId,
@@ -628,6 +629,15 @@ pub struct PackageRule {
 }
 
 impl PackageRule {
+    /// The flash loader a person gives another type's package for, beside the package of `pins`; `None` where the lay
+    /// needs none, or the build's own package holds it.
+    #[must_use]
+    pub fn loader_apart(&self, pins: &BuildPins) -> Option<LoaderPin> {
+        let pin = self.loader.as_ref().and_then(Fact::value)?;
+        let own = pin.packages.iter().any(|p| p.digest == pins.package.digest);
+        (!own).then_some(pin)
+    }
+
     /// The letters of the language pack the retail content pack of id `id` goes with ([`PackageRule::content_id`]):
     /// `None` for an id of another shape, an operator's content, which only a product code's file pairs with a pack.
     #[must_use]

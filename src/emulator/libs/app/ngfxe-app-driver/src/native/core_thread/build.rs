@@ -208,6 +208,7 @@ fn identify(p: &Path) -> FirmwareFile {
                 what: format!("does not read: {e}"),
                 members: Vec::new(),
                 without_variant: Vec::new(),
+                loader_of: Vec::new(),
                 kind: personal::FileKind::Unknown,
             },
         ),
@@ -258,8 +259,9 @@ pub(super) fn table() -> ngfxe_emu_factory::support::Support {
 }
 
 /// The files of `build`'s row in the factory's table that a build waits for (those not marked optional) and was not
-/// given, by name, a second installer left to the build itself; a version no build registers by its own row (the
-/// product file optional where its product is built without one); `None` for a build that is neither.
+/// given, by name, a second installer and another phone's package left to the build itself; a version no build
+/// registers by its own row (the product file optional where its product is built without one); `None` for a build that
+/// is neither.
 fn missing_files(build: &str, installer: bool, pm: bool) -> Option<Vec<String>> {
     use ngfxe_emu_factory::support::FileRole;
     let t = table();
@@ -278,8 +280,9 @@ fn missing_files(build: &str, installer: bool, pm: bool) -> Option<Vec<String>> 
             .filter(|f| match f.role {
                 FileRole::Installer => !installer,
                 FileRole::ProductFile => !pm,
-                // the build says which of the two is not among the files, where the variant wanted needs it
-                FileRole::VariantInstaller => false,
+                // the build says which package is not among the files: a second installer where the variant wanted
+                // needs it, another phone's for its flash loader
+                FileRole::VariantInstaller | FileRole::LoaderPackage => false,
                 // a person's file, never a row's
                 FileRole::FlashFile => false,
             })

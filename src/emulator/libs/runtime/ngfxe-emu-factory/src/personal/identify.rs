@@ -4,7 +4,7 @@
 //! them), each matched to the builds it serves. A form the factory does not take is named for what it is.
 
 use ngfxe_catalogue::{CATALOGUE, support};
-use ngfxe_desc::{BuildPins, FilePin, ImageRole};
+use ngfxe_desc::{BuildPins, FilePin, ImageRole, LoaderPin};
 use ngfxe_fw_core::ctx::DefaultCtx;
 
 use super::installers::{Holds, installer_holds};
@@ -28,6 +28,10 @@ pub struct Identified {
     /// The builds among [`Identified::builds`] whose main image it holds without the reference variant: a second
     /// installer holds that (role [`FileRole::VariantInstaller`]). Empty for every other file.
     pub without_variant: Vec<String>,
+    /// The builds whose flash loader it holds, where their own package holds none: [`Identified::builds`] of another
+    /// phone's package (role [`FileRole::LoaderPackage`]), and beside them those of an archive of the phone's package
+    /// and that one. Empty for every other file.
+    pub loader_of: Vec<String>,
     /// What it is by its content ([`FileKind`]).
     pub kind: FileKind,
 }
@@ -100,8 +104,8 @@ pub(super) fn base(path: &str) -> &str {
 }
 
 /// What the package `bytes` holds of versions no build registers ([`crate::unlisted::read_installer`]): its builds by
-/// their ids for the product's reference variant, described; or no build and no role, a version known not to start here
-/// named with the words a person reads in place of its build.
+/// their ids for the product's reference variant, described; or no build and no role, a version not built here named
+/// with the words a person reads in place of its build.
 fn unregistered(name: &str, bytes: &[u8]) -> Option<Identified> {
     let (builds, stopped) = crate::unlisted::read_installer(name, bytes);
     let words: Vec<String> = builds
@@ -130,6 +134,7 @@ fn unregistered(name: &str, bytes: &[u8]) -> Option<Identified> {
         builds: builds.iter().map(Unlisted::id).collect(),
         members: Vec::new(),
         without_variant: Vec::new(),
+        loader_of: Vec::new(),
         kind: FileKind::Unknown,
     })
 }
@@ -145,13 +150,12 @@ fn firmware_words(builds: &[String]) -> String {
 }
 
 /// What the file `name` with `bytes` is, and its kind ([`FileKind`]). A data package installer is opened (never
-/// executed) and holds a recipe's three flash files by name, through its `.dpc` where the recipe has one (or, of a build
-/// of two installers, one's part of them), or is a package of a modelled product that no registered build is
-/// ([`crate::unlisted`]). A Phoenix product file that parses
-/// well formed serves the builds whose recipes name it; one named otherwise serves every build, and the build checks
-/// it. A package's file given loose (a main image's flash file, a language pack, a content package or image, a
-/// manifest, or an archive of them) is a flash file, each member matched to the builds it serves ([`SetMember`],
-/// [`crate::set`]).
+/// executed) and holds a recipe's three flash files by name, through its `.dpc` where the recipe has one (or, of a
+/// build of two installers, one's part of them; or, another phone's package, a build's flash loader), or is a package
+/// of a modelled product that no registered build is ([`crate::unlisted`]). A Phoenix product file that parses well
+/// formed serves the builds whose recipes name it; one named otherwise serves every build, and the build checks it. A
+/// package's file given loose (a main image's flash file, a language pack, a content package or image, a manifest, or
+/// an archive of them) is a flash file, each member matched to the builds it serves ([`SetMember`], [`crate::set`]).
 #[must_use]
 pub fn identify(name: &str, bytes: &[u8]) -> Identified {
     let mut i = identify_as(name, bytes);
@@ -175,8 +179,10 @@ fn file_kind(name: &str, bytes: Option<&[u8]>, i: &Identified) -> FileKind {
     let archive = bytes.is_some_and(is_archive);
     match i.role {
         Some(FileRole::ProductFile) => FileKind::ProductFile,
-        Some(FileRole::Installer | FileRole::VariantInstaller) if archive => FileKind::Archive,
-        Some(FileRole::Installer | FileRole::VariantInstaller) => FileKind::Installer,
+        Some(FileRole::Installer | FileRole::VariantInstaller | FileRole::LoaderPackage) if archive => {
+            FileKind::Archive
+        }
+        Some(FileRole::Installer | FileRole::VariantInstaller | FileRole::LoaderPackage) => FileKind::Installer,
         Some(FileRole::FlashFile) => {
             let alone = matches!(i.members.as_slice(), [m] if base(&m.name) == name);
             let main = i.members.iter().any(|m| m.kind == MemberKind::MainImage);
@@ -237,6 +243,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 ),
                 members: Vec::new(),
                 without_variant: Vec::new(),
+                loader_of: Vec::new(),
                 kind: FileKind::Unknown,
             };
         }
@@ -254,6 +261,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 what: "a Phoenix product file under another name (the build checks it)".to_owned(),
                 members: Vec::new(),
                 without_variant: Vec::new(),
+                loader_of: Vec::new(),
                 kind: FileKind::Unknown,
             }
         } else {
@@ -268,6 +276,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 builds: named,
                 members: Vec::new(),
                 without_variant: Vec::new(),
+                loader_of: Vec::new(),
                 kind: FileKind::Unknown,
             }
         };
@@ -302,35 +311,64 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
             },
             members: Vec::new(),
             without_variant: Vec::new(),
+            loader_of: Vec::new(),
             kind: FileKind::Unknown,
         };
     }
     installer_of(&held)
 }
 
-/// An installer that holds what `held` says of each build: the package with their main image, or one of a build's two
-/// that holds its reference variant alone.
+/// An installer that holds what `held` says of each build: the package with their main image, one of a build's two that
+/// holds its reference variant alone, or another phone's package with a build's flash loader alone. One with other
+/// variants' files alone, of a build laid in its reference variant only, serves no build and says what to use.
 fn installer_of(held: &[(String, Holds)]) -> Identified {
     let of = |hit: &dyn Fn(Holds) -> bool| -> Vec<String> {
         held.iter().filter(|(_, h)| hit(*h)).map(|(b, _)| b.clone()).collect()
     };
-    let main = of(&|h| h != Holds::Variant);
-    let (role, builds) = if main.is_empty() {
-        (FileRole::VariantInstaller, of(&|_| true))
-    } else {
+    let others = of(&|h| h == Holds::OtherVariants);
+    if others.len() == held.len() {
+        return Identified {
+            role: None,
+            what: format!(
+                "a data package installer ({}). The languages in it aren't built in ngfxe yet. Use {}.",
+                firmware_words(&others),
+                other(&others, |p| Some(p.package))
+            ),
+            builds: Vec::new(),
+            members: Vec::new(),
+            without_variant: Vec::new(),
+            loader_of: Vec::new(),
+            kind: FileKind::Unknown,
+        };
+    }
+    let main = of(&|h| matches!(h, Holds::Whole | Holds::MainImage));
+    let variant = of(&|h| h == Holds::Variant);
+    let loader_of = of(&|h| h == Holds::Loader);
+    let (role, builds) = if !main.is_empty() {
         (FileRole::Installer, main)
+    } else if !variant.is_empty() {
+        (FileRole::VariantInstaller, variant)
+    } else {
+        (FileRole::LoaderPackage, loader_of.clone())
     };
     let without_variant = of(&|h| h == Holds::MainImage);
     let words = firmware_words(&builds);
     // the other installer, by its package's usual name
-    let what = if role == FileRole::VariantInstaller {
-        let first = other(&builds, |p| Some(p.package));
-        format!("a second installer ({words}): languages without the phone's software, which is in {first}")
-    } else if without_variant.is_empty() {
-        format!("a data package installer ({words})")
-    } else {
-        let second = other(&without_variant, |p| p.variant_package);
-        format!("a data package installer ({words}); the languages of the tested variant are in {second}")
+    let what = match role {
+        FileRole::LoaderPackage => loader_words(&builds),
+        FileRole::VariantInstaller => {
+            let first = other(&builds, |p| Some(p.package));
+            format!("a second installer ({words}): languages without the phone's software, which is in {first}")
+        }
+        _ if without_variant.is_empty() => {
+            let apart = builds.iter().filter(|b| !loader_of.contains(b)).find_map(|b| apart(b));
+            let apart = apart.map(|(_, l)| format!("; its flash loader is in a package of the {}", l.of));
+            format!("a data package installer ({words}){}", apart.unwrap_or_default())
+        }
+        _ => {
+            let second = other(&without_variant, |p| p.variant_package);
+            format!("a data package installer ({words}); the languages of the tested variant are in {second}")
+        }
     };
     Identified {
         role: Some(role),
@@ -338,8 +376,30 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
         builds,
         members: Vec::new(),
         without_variant,
+        loader_of,
         kind: FileKind::Unknown,
     }
+}
+
+/// The phone of the registered build `build` and the flash loader it takes from another phone's package, where it does
+/// (`PackageRule::loader_apart`).
+fn apart(build: &str) -> Option<(&'static str, LoaderPin)> {
+    let (p, b) = CATALOGUE.build(build)?;
+    let (_, rule) = p.package_of(b)?;
+    Some((p.model_name(), rule.loader_apart(b.pins?)?))
+}
+
+/// What another phone's package is that holds the flash loader of `builds`: whose it is, and beside which phones'
+/// installers it goes.
+fn loader_words(builds: &[String]) -> String {
+    let of: Vec<_> = builds.iter().filter_map(|b| apart(b)).collect();
+    let mut phones: Vec<&str> = of.iter().map(|(phone, _)| *phone).collect();
+    phones.dedup();
+    let whose = of.first().map_or("another phone", |(_, l)| l.of);
+    format!(
+        "a package of the {whose}: the flash loader in it is needed beside the installer of the {}",
+        phones.join(" and the ")
+    )
 }
 
 /// The package `pick` takes of the pins of the first of `builds`, by its usual name.
@@ -378,6 +438,7 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         what: format!("{}: a folder with no firmware files", base(name)),
         members: Vec::new(),
         without_variant: Vec::new(),
+        loader_of: Vec::new(),
         kind: FileKind::Unknown,
     })
 }
@@ -432,6 +493,7 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
                 .to_owned(),
             members: Vec::new(),
             without_variant: Vec::new(),
+            loader_of: Vec::new(),
             kind: FileKind::Unknown,
         });
     }
@@ -441,10 +503,10 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
             builds.push(b.clone());
         }
     }
-    // a main image of a version known not to start here: what a person reads in place of its build
+    // a main image of a version not built here: what a person reads in place of its build
     let what = loose_words(&set, &members);
     let stopped = set.members.iter().find_map(|m| match &m.what {
-        ngfxe_fw_facade::set::What::MainImage(i) => not_starting(i),
+        ngfxe_fw_facade::set::What::MainImage(i) => not_built(i),
         _ => None,
     });
     Some(Identified {
@@ -456,14 +518,15 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
         builds,
         members,
         without_variant: Vec::new(),
+        loader_of: Vec::new(),
         kind: FileKind::Unknown,
     })
 }
 
-/// The phone and version of the main image `i` with what a person reads of them, where they are known not to start here
-/// ([`crate::unlisted::known_not_to_start`]).
-fn not_starting(i: &ngfxe_fw_facade::set::MainImage) -> Option<(String, &'static str)> {
-    crate::unlisted::known_not_to_start(i.product.as_deref()?, i.version.as_deref()?)
+/// The phone and version of the main image `i` with what a person reads of them, where that version is not built here
+/// ([`crate::unlisted::not_built`]).
+fn not_built(i: &ngfxe_fw_facade::set::MainImage) -> Option<(String, String)> {
+    crate::unlisted::not_built(i.product.as_deref()?, i.version.as_deref()?)
 }
 
 /// The reference variant's pack id of the build `build` for a member of `kind`: its language pack's letter, its
@@ -621,8 +684,8 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                         What::MainImage(i) if x.name == m.name => Some(i),
                         _ => None,
                     });
-                    // one known not to start here: named, its words after the whole description
-                    if let Some((phone, _)) = img.and_then(not_starting) {
+                    // one not built here: named, its words after the whole description
+                    if let Some((phone, _)) = img.and_then(not_built) {
                         return format!("the phone's software of the {phone} (its main image, a flash file)");
                     }
                     // why a main image does not decrypt; or for one that does, the phone it states and why no firmware
@@ -763,6 +826,24 @@ mod tests {
         let y = identify("C:\\Downloads\\setup.exe", b"MZ not an installer");
         assert_eq!(y.role, None);
         assert_eq!(y.what, "not a data package installer of a firmware this ngfxe builds");
+    }
+
+    /// A package that holds other variants' files alone serves no build: what it is, and the package to use.
+    #[test]
+    fn a_package_without_the_variant_that_is_built_serves_no_build() {
+        let r = recipes(&NoLibrary).into_iter().next().expect("a registered build");
+        let x = installer_of(&[(r.build.clone(), Holds::OtherVariants)]);
+        assert_eq!((x.role, x.builds.len()), (None, 0));
+        assert_eq!(
+            x.what,
+            format!(
+                "a data package installer ({} MCU {}). The languages in it aren't built in ngfxe yet. Use {}.",
+                r.product, r.firmware, r.installer
+            )
+        );
+        // beside a flash loader it is that loader's package
+        let both = [(r.build.clone(), Holds::OtherVariants), (r.build, Holds::Loader)];
+        assert_eq!(installer_of(&both).role, Some(FileRole::LoaderPackage));
     }
 
     #[test]

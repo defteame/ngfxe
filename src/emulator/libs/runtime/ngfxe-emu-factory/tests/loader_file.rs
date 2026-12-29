@@ -161,9 +161,15 @@ fn the_key_holds_the_loader_and_its_files_and_a_missing_package_is_named() {
     let Err(FactoryError::Absent(why)) = Files::read(&r, &WithoutIt) else {
         panic!("a missing package is a skip");
     };
+    let phone = ngfxe_catalogue::CATALOGUE
+        .products()
+        .find(|p| p.designator == r.product);
     assert_eq!(
         why,
-        "a package of the Other Phone is needed beside the phone's own, for its flash loader alone (other_phone.exe): \
-         other_phone.exe: not there"
+        format!(
+            "The {} also needs the package of the Other Phone for its flash loader: add other_phone.exe: \
+             other_phone.exe: not there",
+            phone.expect("its phone").model_name()
+        )
     );
 }

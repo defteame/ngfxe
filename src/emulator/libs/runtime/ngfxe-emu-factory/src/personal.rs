@@ -7,9 +7,11 @@
 //! - [`identify()`], [`identify_files`]: what a file or folder is (an installer, a product file, a package's files given
 //!   loose), matched to the builds it serves.
 //! - [`installers_of`]: a build's installers among the files given. A version whose reference variant lies in a package
-//!   of its own (Nokia's later packages of a version hold variants alone) is built from two: one alone is named for what
-//!   it is, and the refusal names the other. The variants the package with the main image holds itself are built from
-//!   that one.
+//!   of its own (Nokia's later packages of a version hold variants alone) is built from two: one alone is named for
+//!   what it is, and the refusal names the other. The variants the package with the main image holds itself are built
+//!   from that one. A version whose own package lacks the flash loader its lay writes a medium with is built with
+//!   another phone's package beside it, of which that one file is taken; without it the refusal names that phone and
+//!   the package.
 //! - A version no build registers ([`crate::unlisted`]) is identified and built as a registered build is; its die is
 //!   `Unverified` and marked *not tested*.
 //! - [`PersonalHost`]: the factory's [`Host`](crate::Host) over the files given and the host's die cache. The MCU image

@@ -46,6 +46,7 @@ pub const fn role(r: table::FileRole) -> FileRole {
     match r {
         table::FileRole::Installer => FileRole::Installer,
         table::FileRole::VariantInstaller => FileRole::VariantInstaller,
+        table::FileRole::LoaderPackage => FileRole::LoaderPackage,
         table::FileRole::ProductFile => FileRole::ProductFile,
         table::FileRole::FlashFile => FileRole::FlashFile,
     }

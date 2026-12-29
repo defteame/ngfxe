@@ -20,6 +20,8 @@ pub enum FileRole {
     /// A second data package installer, with a version's variants alone: the first holds its firmware without the
     /// reference variant.
     VariantInstaller,
+    /// Another phone's data package, for the flash loader in it alone: the version's own package holds none.
+    LoaderPackage,
     /// The Phoenix product file (`.pm`): the product's permanent memory the factory writes.
     ProductFile,
     /// One of a package's files given loose (a main image's flash file, a language pack, a content package or image,
@@ -280,6 +282,12 @@ pub struct FirmwareFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
     pub without_variant: Vec<String>,
+    /// The builds whose flash loader it holds, where their own package holds none: every build of another phone's
+    /// package ([`FileRole::LoaderPackage`]), and those of an archive that holds the phone's package and that one
+    /// (omitted when empty).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub loader_of: Vec<String>,
     /// What it is, by its content: beside its role, what a file of a form not taken is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]

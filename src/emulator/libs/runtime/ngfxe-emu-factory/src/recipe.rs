@@ -65,7 +65,8 @@ pub enum Trust {
     Unverified,
 }
 
-/// The flash loader a lay writes a medium with, which another type's package holds ([`PackageRule::loader`]).
+/// The flash loader a lay writes a medium with, which the phone's own package or another type's holds
+/// ([`PackageRule::loader`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loader {
     /// The package it is taken from: the first of its pin's the host's library keeps, by its path under the firmwares
@@ -95,7 +96,8 @@ pub struct BuildRecipe {
     /// without the variant ([`BuildPins::variant_package`](ngfxe_desc::BuildPins::variant_package)); `None` where one
     /// installer holds every member, and for a set of files.
     pub variant_installer: Option<String>,
-    /// The flash loader from another type's package, where the package rule names one; `None` for every other lay.
+    /// The flash loader, from the phone's own package or another type's, where the package rule names one; `None` for
+    /// every other lay.
     pub loader: Option<Box<Loader>>,
     /// A solid archive inside the installer that holds the payload (the EMEA/APAC 9.x packages).
     pub dpc: Option<String>,
@@ -257,6 +259,13 @@ impl BuildRecipe {
             variant_installer: None,
             ..self
         }
+    }
+
+    /// The flash loader another phone's package is given for; `None` where the lay needs none, or this one's own
+    /// package holds it.
+    #[must_use]
+    pub fn loader_apart(&self) -> Option<&Loader> {
+        self.loader.as_deref().filter(|l| l.installer != self.installer)
     }
 
     /// The die-deciding fields.

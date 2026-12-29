@@ -10,8 +10,9 @@
 //!
 //! **The package's files**: the data package installer (an InstallShield set in its PE overlay; in the EMEA/APAC 9.x
 //! packages a solid `.dpc` inside it), from which the MCU image is decrypted; for a version whose package with the main
-//! image lacks the variant, a second installer that holds it; and the Phoenix product file (`.pm`) the permanent memory
-//! is written from. The product file is optional where the package rule lists `PmSource::Bare`
+//! image lacks the variant, a second installer that holds it; for one whose own package lacks the flash loader its
+//! memory is written with, another phone's package that holds it; and the Phoenix product file (`.pm`) the permanent
+//! memory is written from. The product file is optional where the package rule lists `PmSource::Bare`
 //! (set by the factory's tests).
 
 use alloc::borrow::ToOwned;
@@ -21,8 +22,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, BuildStatus, DspImpl, FamilyStatus, FirmwarePairing, ImageRole, PackageRule, PmSource,
-    Product, SwVersion,
+    Board, Build, BuildPins, BuildStatus, DspImpl, FamilyStatus, FirmwarePairing, ImageRole, LoaderPin, PackageRule,
+    PmSource, Product, SwVersion,
 };
 use serde::Serialize;
 
@@ -36,6 +37,8 @@ pub enum FileRole {
     Installer,
     /// A second data package installer, with the variant: a version's whose package with the main image lacks it.
     VariantInstaller,
+    /// Another phone's data package, for the flash loader in it alone: a version's whose own package holds none.
+    LoaderPackage,
     /// The Phoenix product file (`.pm`).
     ProductFile,
     /// One of a package's files given loose (a main image's flash file, a pack, a manifest, or a folder or archive of
@@ -378,6 +381,15 @@ fn variant_installer_file(name: &str) -> PackageFile {
     }
 }
 
+/// The package another phone's flash loader is taken from, as a row names it: the first of those known to hold it.
+fn loader_file(pin: LoaderPin) -> Option<PackageFile> {
+    pin.packages.first().map(|p| PackageFile {
+        role: FileRole::LoaderPackage,
+        what: format!("package of the {}", pin.of),
+        ..installer_file(p.name, false)
+    })
+}
+
 /// The product file `name` as a row names it, `optional` where a die is laid without one too.
 fn product_file(name: &str, optional: bool) -> PackageFile {
     PackageFile {
@@ -390,14 +402,20 @@ fn product_file(name: &str, optional: bool) -> PackageFile {
 }
 
 /// The files of a build's package: the installer, the variant's own installer where its pins name one
-/// (`BuildPins::variant_package`), and the product file they name, if any (`BuildPins::product_file`), optional where
-/// `rule` lays a die without one.
+/// (`BuildPins::variant_package`), another phone's package where `rule` takes its flash loader from one
+/// (`PackageRule::loader_apart`), and the product file the pins name, if any (`BuildPins::product_file`), optional
+/// where `rule` lays a die without one.
 fn files(pins: &BuildPins, rule: Option<&PackageRule>) -> Vec<PackageFile> {
     let no_product_file = rule.is_some_and(|r| r.lays_from(PmSource::Bare));
     let installer = installer_file(pins.package.name, pins.container.is_some());
     let product_file = pins.product_file.map(|f| product_file(f.name, no_product_file));
     let variant = pins.variant_package.map(|p| variant_installer_file(p.name));
-    core::iter::once(installer).chain(variant).chain(product_file).collect()
+    let loader = rule.and_then(|r| r.loader_apart(pins)).and_then(loader_file);
+    core::iter::once(installer)
+        .chain(variant)
+        .chain(loader)
+        .chain(product_file)
+        .collect()
 }
 
 /// Whether a package read by `pins` has a content member: a content pack, or a content image.
@@ -599,9 +617,10 @@ fn runs_on(p: &Product, revisions: &[RevisionSupport]) -> Vec<String> {
 
 /// The package rule by which `product`'s version `version`, which **no build registers**, is read through `pairing`:
 /// where no build `product` shares ([`Product::shared_builds`]) has that version, the pairing reads a package and
-/// accepts an MCU image, `catalogue` models a board of `product`, and the version is not known not to start here
-/// (`crate::held::NOT_STARTING`). The factory builds such a package by this rule
-/// (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
+/// accepts an MCU image, `catalogue` models a board of `product`, the version is not known not to start here
+/// (`crate::held::NOT_STARTING`), and no flash loader writes the phone's memory (`PackageRule::loader`: its pin says
+/// how the chip is divided for the registered builds' images, which another version's need not be). The factory builds
+/// such a package by this rule (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
 #[must_use]
 pub fn unlisted_rule(
     catalogue: &Catalogue,
@@ -609,7 +628,7 @@ pub fn unlisted_rule(
     pairing: &FirmwarePairing,
     version: SwVersion,
 ) -> Option<&'static PackageRule> {
-    let rule = pairing.package?;
+    let rule = pairing.package.filter(|r| r.loader.is_none())?;
     pairing.designator(ImageRole::Mcu)?;
     if product.shared_builds().any(|b| b.mcu_version() == Some(version))
         || crate::held::not_starting(&crate::ids::build_id(product.designator, version)).is_some()
@@ -790,8 +809,9 @@ mod tests {
             assert_eq!(Some(s.die.as_str()), b.reference_die());
             assert_eq!(s.firmware, format!("V {firmware}"));
             let rule = p.package_of(b).map(|(_, rule)| rule);
-            // pins with no product file: the installer alone (a version's two, where the variant is in a second one),
-            // and one image laid without it, with what the rule states of that source
+            // pins with no product file: the installer alone (a version's two, where the variant is in a second one,
+            // and another phone's package where the flash loader is in that), and one image laid without it, with what
+            // the rule states of that source
             let Some(product_file) = pins.product_file else {
                 assert_eq!(
                     s.files
@@ -803,6 +823,11 @@ mod tests {
                             pins.variant_package
                                 .map(|f| (FileRole::VariantInstaller, f.name, false))
                         )
+                        .chain(rule.and_then(|r| r.loader_apart(pins)).map(|l| (
+                            FileRole::LoaderPackage,
+                            l.packages[0].name,
+                            false
+                        )))
                         .collect::<Vec<_>>(),
                     "{}",
                     b.id

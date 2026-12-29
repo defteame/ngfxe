@@ -11,7 +11,9 @@ import {
   BESIDE,
   FIRST_WORDS,
   isInstaller,
+  isPackage,
   isSeparate,
+  makesCard,
   leftOut,
   looseComplete,
   looseSetOf,
@@ -153,6 +155,7 @@ describe("a build's files", () => {
     for (const words of [
       FIRST_WORDS.needed ?? "",
       ROW_WORDS.variant_installer.needed ?? "",
+      ROW_WORDS.loader_package.needed ?? "",
       ROW_WORDS.product_file.needed ?? "",
       BESIDE.product_file?.needed ?? "",
     ]) {
@@ -164,13 +167,18 @@ describe("a build's files", () => {
     expect(isSeparate("installer")).toBe(false);
     expect(isSeparate("product_file")).toBe(true);
     expect(isSeparate("variant_installer")).toBe(true);
-    expect((["installer", "variant_installer", "product_file", "flash_file"] as const).map(isInstaller)).toEqual([
-      true,
-      true,
-      false,
-      false,
-    ]);
-    expect(ACCEPT).toEqual({ installer: ".exe", variant_installer: ".exe", product_file: ".pm", flash_file: "" });
+    expect(isSeparate("loader_package")).toBe(true);
+    const kinds = ["installer", "variant_installer", "loader_package", "product_file", "flash_file"] as const;
+    expect(kinds.filter(isInstaller)).toEqual(["installer", "variant_installer"]);
+    expect(kinds.filter(isPackage)).toEqual(["installer", "variant_installer", "loader_package"]);
+    expect(kinds.filter(makesCard)).toEqual(["installer", "variant_installer", "flash_file"]);
+    expect(ACCEPT).toEqual({
+      installer: ".exe",
+      variant_installer: ".exe",
+      loader_package: ".exe",
+      product_file: ".pm",
+      flash_file: "",
+    });
     expect(BESIDE.product_file?.needed).toBe("Your product file (.pm), beside it.");
     expect(BESIDE.product_file?.optional).toBe("If you have one, your own product file (.pm), beside it.");
   });
@@ -529,6 +537,46 @@ describe("a version whose tested variant is in a second installer", () => {
     expect(BESIDE.variant_installer?.needed).toBe(
       "Its second installer, beside it: the tested variant is in that one.",
     );
+  });
+});
+
+describe("a version whose flash loader is in another phone's package", () => {
+  const B: BuildSupport = {
+    ...BUILD,
+    files: [
+      { role: "installer", name: "ab12_1.exe", what: "installer", format: "an installer" },
+      { role: "loader_package", name: "cd34_1.exe", what: "package of the Nokia 3400", format: "an installer" },
+    ],
+  };
+  const OWN: FirmwareFile = { ...INSTALLER, name: "own.exe", path: "own.exe" };
+  const OTHER: FirmwareFile = {
+    ...INSTALLER,
+    name: "other.exe",
+    path: "other.exe",
+    role: "loader_package",
+    loader_of: [B.build],
+  };
+  const rows = (given: readonly FirmwareFile[]) => neededFiles(B, given);
+
+  it("waits for that package too, asked for by its usual name", () => {
+    expect(rows([OWN]).map((r) => [r.state, r.words, r.add])).toEqual([
+      ["added", null, null],
+      ["needed", "Needed to build: the phone's memory is written with the flash loader in it.", "Add this package…"],
+    ]);
+    expect(nextStep(rows([OWN]))).toBe("Add cd34_1.exe to build");
+    expect(rows([OTHER, OWN]).map((r) => [r.state, r.given?.name, r.words])).toEqual([
+      ["added", "own.exe", null],
+      ["added", "other.exe", "Only its flash loader is used."],
+    ]);
+    expect(nextStep(rows([OTHER, OWN]))).toBeNull();
+  });
+
+  it("takes an archive of both for both rows", () => {
+    const both: FirmwareFile = { ...OWN, name: "both.zip", path: "both.zip", loader_of: [B.build] };
+    expect(rows([both]).map((r) => [r.state, r.given?.name])).toEqual([
+      ["added", "both.zip"],
+      ["added", "both.zip"],
+    ]);
   });
 });
 

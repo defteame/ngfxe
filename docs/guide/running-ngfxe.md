@@ -66,7 +66,10 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
   (`.ucp_ora_pl`), which doesn't say its language pack, so its variant isn't built from loose files.
 - An installer is opened, never run.
 - For a known build the installer is enough: the phone sets itself up at its first start, as a new one does. The 6230,
-  the 6600 and the 7610 make this first start while their flash image is built, so building one takes a few minutes.
+  the 6600, the 7610, the 7710 and the 9500 make this first start while their flash image is built, so building one
+  takes a few minutes.
+- The 9500 also needs the installer of a Nokia 9300. The 9500's memory is written with a flash loader that its own
+  package lacks, and ngfxe takes only that file from the 9300's. The version's card names the installer.
 - With your product file, a 6220, a 6610i, a 7250i or a 3100 with 06.31 starts with that phone's settings. The others
   are built from the installer alone.
 - The installer of a version ngfxe does not know is taken for the 6220, the 5140 and the 8310, but not the 8310's
@@ -77,8 +80,8 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 <a id="building-a-phone-image-in-the-apps"></a>To build a flash image and start a phone from it:
 
 1. In *All phones*, under *Start new*, open the phone's card and choose *New from firmware files*.
-2. Drop or choose your files: the installer, and your product file if you have one. *What files can I use?* lists
-   what is taken.
+2. Drop or choose your files: the installer, and your product file if you have one. You can add several at once. *What
+   files can I use?* lists what is taken.
 3. The installer's version gets a card with its files and the variant. Choose its *Build* button, which names the
    version. It makes the flash image on this computer, and says whether it is identical to the tested image.
 4. Choose *Start*. It first opens *New phone instance*: give the phone a name, change its configuration if you wish,
@@ -109,6 +112,8 @@ ngfxe factory build --installer RH-20_DP_ver_14_0_mcusw_06_34.exe              #
 ngfxe factory build --installer RH-20_DP_ver_14_0_mcusw_06_34.exe --pm 6220.pm # with your product file
 ngfxe factory variants --installer RH-20_DP_ver_14_0_mcusw_06_34.exe           # its language variants
 ```
+
+For the 9500, name both installers, each after an `--installer` of its own.
 
 The flash image goes into the cache. The build says where, and whether it is the tested image. `--variant` or
 `--language` builds another variant.

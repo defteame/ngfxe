@@ -311,6 +311,72 @@ describe("New from firmware files: what it takes, and a build's files in their s
     expect(within(card).queryByRole("button", { name: /^(Build|Rebuild)/ })).toBeNull();
   });
 
+  it("a version whose flash loader is in another phone's package: asked for by name, no card from that one alone", async () => {
+    const core = createMockCore({ tickMs: 20 });
+    const firmware = core.firmware.bind(core);
+    core.firmware = async () => {
+      const table = await firmware();
+      const other = {
+        role: "loader_package",
+        name: "cd34_1.exe",
+        what: "package of the Nokia 3400",
+        format: "",
+      } as const;
+      return {
+        forms: table.forms,
+        models: table.models.map((m) => ({
+          ...m,
+          builds: m.builds.map((b) => ({ ...b, files: [...b.files.filter((f) => f.role === "installer"), other] })),
+        })),
+      };
+    };
+    const builds = ["ab12-0100"];
+    core.firmwareFiles = (files) =>
+      Promise.resolve(
+        [...files].map((f) => {
+          const name = (f as File).name;
+          const one = { path: name, name, size: 1, builds };
+          return name === "own.exe"
+            ? { ...one, what: "a data package installer", role: "installer" as const }
+            : { ...one, what: "a package of the Nokia 3400", role: "loader_package" as const, loader_of: builds };
+        }),
+      );
+    core.firmwareVariants = (build) => Promise.resolve({ type: "firmware_variants", build, entries: [] });
+    const { user } = await modelPage(undefined, core);
+    const part = await view(user, PACKAGE);
+    expect(within(part).getByRole("list", { name: "Accepted files" })).toHaveTextContent(
+      "Another phone's package, beside it, for the flash loader in it. Its name is under Versions.",
+    );
+    expect(part.querySelector('[data-supported="ab12-0100"]')).toHaveTextContent(
+      "V 01.00 — for example ab12_100.exe and cd34_1.exe",
+    );
+    const input = document.getElementById("ngfxe_firmware") as HTMLInputElement;
+    const give = (name: string) => userEvent.setup({ applyAccept: false }).upload(input, [new File(["x"], name)]);
+    // that package alone: said for what it is, no version's card
+    await give("other.exe");
+    const yours = await screen.findByRole("list", { name: "Your files" });
+    expect(yours.querySelector('[data-offered="other.exe"]')).toHaveTextContent("a package of the Nokia 3400");
+    expect(within(part).queryByRole("list", { name: "What your files build" })).toBeNull();
+    expect(within(part).queryByRole("note")).toBeNull();
+    // with the phone's own: the card, with both
+    await give("own.exe");
+    const card = await within(part).findByRole("listitem", { name: "V 01.00 from your files" });
+    const states = () =>
+      [...card.querySelectorAll<HTMLElement>("li[data-file]")].map((x) => [x.dataset.file, x.dataset.fileState]);
+    expect(states()).toEqual([
+      ["installer", "added"],
+      ["loader_package", "added"],
+    ]);
+    expect(within(card).getByRole("button", { name: /^Rebuild/ })).toBeEnabled();
+    // let go: asked for by its name, and no Build until it is there
+    await user.click(within(part).getByRole("button", { name: "Remove other.exe" }));
+    expect(within(card).getByRole("listitem", { name: "cd34_1.exe" })).toHaveTextContent(
+      "Needed to build: the phone's memory is written with the flash loader in it.",
+    );
+    expect(within(card).getByRole("button", { name: "Add this package: cd34_1.exe" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: /^(Build|Rebuild)/ })).toBeNull();
+  });
+
   it("with the product file alone: no card, as a version's card comes with its installer", async () => {
     const { user } = await modelPage();
     const part = await view(user, PACKAGE);

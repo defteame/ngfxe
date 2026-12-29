@@ -88,7 +88,8 @@ pub(crate) enum Cmd {
         #[arg(long, conflicts_with = "pm")]
         no_product_file: bool,
         /// Your own data package installer to build from (identified by its bytes, never run); without --pm, no
-        /// product file is used. Given twice for a version whose languages are in a second installer
+        /// product file is used. Given twice for a version whose languages are in a second installer, or whose flash
+        /// loader is in another phone's package
         #[arg(long, value_name = "FILE", conflicts_with_all = ["builds", "rebuild", "jobs"])]
         installer: Vec<PathBuf>,
         /// Your own product file (.pm), the permanent memory's starting content; needs --installer
@@ -786,12 +787,18 @@ fn build_from_files(
     for (path, (name, bytes)) in installers.iter().zip(&given.installers) {
         use ngfxe_emu_factory::support::FileRole;
         let what = personal::identify(name, bytes);
-        if !matches!(what.role, Some(FileRole::Installer | FileRole::VariantInstaller)) {
-            return fail(con, &format!("{}: {}", path.display(), what.what), exit::USAGE);
-        }
         lines.push(format!("installer {} -- {}", path.display(), what.what));
+        match what.role {
+            Some(FileRole::Installer | FileRole::VariantInstaller) => {}
+            // another phone's package goes beside the phone's own, which names the build
+            Some(FileRole::LoaderPackage) => continue,
+            _ => return fail(con, &format!("{}: {}", path.display(), what.what), exit::USAGE),
+        }
         let new: Vec<String> = what.builds.into_iter().filter(|b| !builds.contains(b)).collect();
         builds.extend(new);
+    }
+    if builds.is_empty() {
+        return fail(con, &lines.join("; "), exit::USAGE);
     }
     if !roots.json {
         for l in &lines {

@@ -24,6 +24,10 @@
 // added by a file that holds that variant, needed beside the first installer, and optional where the variant chosen is one
 // the first holds itself. Either installer alone makes the card, and the other's row asks for it by name.
 //
+// A version whose own package lacks the flash loader the phone's memory is written with takes it from another phone's
+// package (`loader_package`): its row asks for that one by name, and a file that holds the loader adds it
+// (`FirmwareFile.loader_of`). That package alone makes no card: it is not the phone's.
+//
 // A version no build registers has no table row: its row comes with the file that names it (`FirmwareFile.unlisted`,
 // gathered by `unlistedOf`), and a product file of its model serves it too (`offeredFor`).
 
@@ -68,6 +72,18 @@ export function isInstaller(role: FileRole): boolean {
   return role === "installer" || role === "variant_installer";
 }
 
+/** Whether a file of this kind is a data package, which goes by an installer's names and forms: a version's own, its
+ *  second one, or another phone's. */
+export function isPackage(role: FileRole): boolean {
+  return isInstaller(role) || role === "loader_package";
+}
+
+/** Whether a file of this kind makes the cards of its builds: a product file and another phone's package wait for the
+ *  phone's own. */
+export function makesCard(role: FileRole): boolean {
+  return role !== "product_file" && role !== "loader_package";
+}
+
 /** What a file's row says in each state, by kind (the factory's words, as the command line has them), and its button
  *  (null: none). */
 export const ROW_WORDS: Record<FileRole, Record<FileState, string | null> & { add: Record<FileNeed, string | null> }> =
@@ -84,6 +100,12 @@ export const ROW_WORDS: Record<FileRole, Record<FileState, string | null> & { ad
       optional: "The tested variant is in this second installer; the variant below needs only the first.",
       added: null,
       add: { needed: "Add the second installer…", optional: "Add the second installer…" },
+    },
+    loader_package: {
+      needed: "Needed to build: the phone's memory is written with the flash loader in it.",
+      optional: null,
+      added: "Only its flash loader is used.",
+      add: { needed: "Add this package…", optional: null },
     },
     product_file: {
       needed: "Needed to build: saved from a phone by service software.",
@@ -250,6 +272,7 @@ export function looseWords(s: LooseSet): { words: string; next: string | null } 
 export const ACCEPT: Record<FileRole, string> = {
   installer: ".exe",
   variant_installer: ".exe",
+  loader_package: ".exe",
   product_file: ".pm",
   flash_file: "",
 };
@@ -260,6 +283,10 @@ export const BESIDE: Partial<Record<FileRole, Record<FileNeed, string>>> = {
     needed: "Its second installer, beside it: the tested variant is in that one.",
     optional: "Its second installer, beside it: the tested variant is in that one.",
   },
+  loader_package: {
+    needed: "Another phone's package, beside it, for the flash loader in it. Its name is under Versions.",
+    optional: "Another phone's package, beside it, for the flash loader in it. Its name is under Versions.",
+  },
   product_file: {
     needed: "Your product file (.pm), beside it.",
     optional: "If you have one, your own product file (.pm), beside it.",
@@ -267,6 +294,7 @@ export const BESIDE: Partial<Record<FileRole, Record<FileNeed, string>>> = {
 };
 
 function givenFor(b: BuildSupport, role: FileRole, offered: readonly FirmwareFile[]): FirmwareFile | null {
+  if (role === "loader_package") return offered.find((o) => (o.loader_of ?? []).includes(b.build)) ?? null;
   const of = offered.filter((o) => o.builds.includes(b.build));
   // an archive of both installers, or a package that holds the tested variant too, is its second one as well
   const both = (o: FirmwareFile) => o.role === "installer" && !(o.without_variant ?? []).includes(b.build);

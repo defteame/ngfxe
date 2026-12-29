@@ -3,9 +3,10 @@
 # ngfxe-web-factory
 
 The browser's firmware image builds: a person's firmware files (the data package installer and, where the model needs
-it, the Phoenix product file) identified and built into a flash image in the browser, as a WebAssembly module of its own
-(`ngfxe_web_factory_bg.wasm`) beside the web core's. Layer `apps`. It runs the same factory as the desktop and
-`ngfxe factory` (`ngfxe_emu_factory::personal`, through `ngfxe-app-factory`); an installer is read, never run.
+one, another phone's package or the Phoenix product file) identified and built into a flash image in the browser, as a
+WebAssembly module of its own (`ngfxe_web_factory_bg.wasm`) beside the web core's. Layer `apps`. It runs the same
+factory as the desktop and `ngfxe factory` (`ngfxe_emu_factory::personal`, through `ngfxe-app-factory`); an installer is
+read, never run.
 
 - `module` (portable, tested natively): `identify`, `identify_files`, `refusal`, `variants` and `build`, over a die
   cache in memory.

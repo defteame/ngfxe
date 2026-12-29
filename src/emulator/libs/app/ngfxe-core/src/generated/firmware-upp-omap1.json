@@ -71,6 +71,12 @@
               "name": "RA-2_v_44.0_CCS_emea.exe",
               "what": "installer",
               "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
+            },
+            {
+              "role": "loader_package",
+              "name": "RAE-6_ccs_apac_dp_v_1_0_MCUSW4_53.exe",
+              "what": "package of the Nokia 9300",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
             }
           ],
           "no_content": true,

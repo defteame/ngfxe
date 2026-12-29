@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A build's installers among a person's files: the one with its main image and, for a version whose reference variant
-//! lies in a package of its own (`BuildPins::variant_package`), the second one that holds it. Which file is which is
-//! read from what each holds, never from its name; a refusal names the one still to give by its package's usual name.
+//! A build's installers among a person's files: the one with its main image; for a version whose reference variant lies
+//! in a package of its own (`BuildPins::variant_package`), the second one that holds it; and for one whose own package
+//! lacks the flash loader its lay writes a medium with (`PackageRule::loader_apart`), another phone's package that
+//! holds it. Which file is which is read from what each holds, never from its name; a refusal names the one still to
+//! give by its package's usual name.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::{Build, ImageRole, Product};
@@ -13,7 +15,7 @@ use ngfxe_fw_facade::package::PackageVariant;
 
 use super::identify::{base, firmware_of};
 use super::offers::Offered;
-use crate::inputs::{Package, open_beside, open_package};
+use crate::inputs::{Package, loader_in, loader_wanted, open_beside, open_package};
 use crate::recipe::{BuildRecipe, NoLibrary, of_or_by_name};
 
 /// What of a registered build's package an installer holds.
@@ -25,6 +27,11 @@ pub(super) enum Holds {
     MainImage,
     /// The reference variant without the main image.
     Variant,
+    /// The main image with the files a flash loader writes (`Loader::files`) of other variants than the reference one
+    /// alone: nothing is built from it.
+    OtherVariants,
+    /// The flash loader the build takes from another phone's package.
+    Loader,
 }
 
 /// The registered builds whose flash files the package `bytes` holds by their names, and what of each ([`Holds`]): the
@@ -34,7 +41,8 @@ pub(super) enum Holds {
 /// recipe is its reference recipe, or the one its procedure makes by name only ([`of_or_by_name`]: the catalogue's
 /// builds and their procedures say which), so a person's own package of a build in bring-up is identified and built as
 /// any other's. An archive holding a build's main image without its reference packs is a set of files
-/// (`identify_loose`).
+/// (`identify_loose`). The flash loader a build takes from another phone's package is looked for too, and is a line of
+/// its own: one archive may hold it beside the build's own package.
 pub(super) fn installer_holds(name: &str, bytes: &[u8]) -> Vec<(String, Holds)> {
     let Ok((s, root)) = open_package(name, bytes) else {
         return Vec::new();
@@ -44,8 +52,12 @@ pub(super) fn installer_holds(name: &str, bytes: &[u8]) -> Vec<(String, Holds)> 
     CATALOGUE
         .builds()
         .filter_map(|(p, b)| of_or_by_name(p, b, &NoLibrary))
-        .filter_map(|r| Some((holds(&s, root, &r, &ctx)?, r.build)))
-        .map(|(h, build)| (build, h))
+        .flat_map(|r| {
+            let apart = r.loader_apart().and_then(|l| loader_in(&s, root, &l.pin, &ctx));
+            let held = holds(&s, root, &r, &ctx).into_iter();
+            held.chain(apart.map(|_| Holds::Loader))
+                .map(move |h| (r.build.clone(), h))
+        })
         .collect()
 }
 
@@ -53,7 +65,9 @@ pub(super) fn installer_holds(name: &str, bytes: &[u8]) -> Vec<(String, Holds)> 
 /// installers, without it ([`installer_holds`]).
 pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
     let held = installer_holds(name, bytes).into_iter();
-    held.filter(|(_, h)| *h != Holds::Variant).map(|(b, _)| b).collect()
+    held.filter(|(_, h)| matches!(h, Holds::Whole | Holds::MainImage))
+        .map(|(b, _)| b)
+        .collect()
 }
 
 /// What of `r`'s package `root` holds; `None` for nothing, or a part of the members of a package that is one installer.
@@ -67,6 +81,10 @@ fn holds(s: &Session, root: NodeId, r: &BuildRecipe, ctx: &OpCtx<'_>) -> Option<
         None => Some(root),
     };
     if let Some(from) = from.filter(|n| has(*n, &r.mcu)) {
+        let mut written = r.loader.iter().flat_map(|l| &l.files);
+        if !written.all(|m| has(from, m)) {
+            return Some(Holds::OtherVariants);
+        }
         if packs(from) || (two && packs(root)) {
             return Some(Holds::Whole);
         }
@@ -75,19 +93,26 @@ fn holds(s: &Session, root: NodeId, r: &BuildRecipe, ctx: &OpCtx<'_>) -> Option<
     (two && packs(root)).then_some(Holds::Variant)
 }
 
-/// The packages a recipe's die is laid from: its package, and the variant's own for a recipe that names a second
-/// installer ([`BuildRecipe::variant_installer`]).
+/// The packages a recipe's die is laid from: its package, the variant's own for a recipe that names a second installer
+/// ([`BuildRecipe::variant_installer`]), and what holds its flash loader for one that takes it from another phone's
+/// package ([`BuildRecipe::loader_apart`]).
 #[derive(Clone, Debug)]
 pub struct Packages {
     /// The package with the main image.
     pub package: Package,
     /// The variant's own.
     pub variant: Option<Package>,
+    /// The one with the flash loader: of another phone's package that one file alone, taken out of it.
+    pub loader: Option<Package>,
 }
 
 impl From<Package> for Packages {
     fn from(package: Package) -> Packages {
-        Packages { package, variant: None }
+        Packages {
+            package,
+            variant: None,
+            loader: None,
+        }
     }
 }
 
@@ -102,6 +127,8 @@ pub struct Installers<'f> {
     main: Option<&'f Given>,
     /// The one with the reference variant, for a build of two: `main` itself where that holds it too.
     variant: Option<&'f Given>,
+    /// The flash loader and its name, where any of them holds the one the build takes from another phone's package.
+    loader: Option<Given>,
 }
 
 /// The installers of the registered build `build` among `files`; `None` where none of them is one, or no build of that
@@ -112,13 +139,17 @@ pub fn installers_of<'f>(build: &str, files: &'f [Given]) -> Option<Installers<'
     let r = of_or_by_name(product, registered, &NoLibrary)?;
     let two = r.variant_installer.is_some();
     let d = DefaultCtx::default();
-    let held: Vec<(&Given, Holds)> = files
-        .iter()
-        .filter_map(|f| {
-            let (s, root) = open_package(base(&f.0), &f.1).ok()?;
-            Some((f, holds(&s, root, &r, &d.ctx())?))
-        })
-        .collect();
+    let mut loader = None;
+    let mut held: Vec<(&Given, Holds)> = Vec::new();
+    for f in files {
+        let Ok((s, root)) = open_package(base(&f.0), &f.1) else {
+            continue;
+        };
+        held.extend(holds(&s, root, &r, &d.ctx()).map(|h| (f, h)));
+        if loader.is_none() {
+            loader = r.loader_apart().and_then(|l| loader_in(&s, root, &l.pin, &d.ctx()));
+        }
+    }
     let first = |h: Holds| held.iter().find(|(_, x)| *x == h).map(|(f, _)| *f);
     let whole = first(Holds::Whole);
     let i = Installers {
@@ -126,8 +157,9 @@ pub fn installers_of<'f>(build: &str, files: &'f [Given]) -> Option<Installers<'
         build: registered,
         main: whole.or_else(|| first(Holds::MainImage)),
         variant: whole.filter(|_| two).or_else(|| first(Holds::Variant)),
+        loader,
     };
-    (i.main.is_some() || i.variant.is_some()).then_some(i)
+    (i.main.is_some() || i.variant.is_some() || i.loader.is_some()).then_some(i)
 }
 
 impl Installers<'_> {
@@ -142,8 +174,8 @@ impl Installers<'_> {
         self.build.pins.is_some_and(|p| p.variant_package.is_some())
     }
 
-    /// What a person still gives beside a second installer alone: the one with the phone's software, by its package's
-    /// usual name.
+    /// What a person still gives beside a second installer, or another phone's package, alone: the one with the phone's
+    /// software, by its package's usual name.
     fn lacks_main(&self) -> String {
         let name = self.build.pins.map_or("", |p| p.package.name);
         format!(
@@ -211,19 +243,34 @@ impl Installers<'_> {
 
     /// The recipe `r` of one of the build's variants as these files lay it, with its packages: from the installer with
     /// the main image alone where `r` names one installer, or that one holds the reference variant too; else from the
-    /// two.
+    /// two. A flash loader `r` takes from another phone's package comes with them, that one file.
     ///
     /// # Errors
     /// In words: the installer still to give, by its package's usual name.
     pub fn laid(&self, r: BuildRecipe) -> Result<(BuildRecipe, Packages), String> {
         let (_, main) = self.main.ok_or_else(|| self.lacks_main())?;
         let package = Package::One(main.clone());
+        let loader = match r.loader_apart() {
+            Some(l) => {
+                let file = self.loader.clone().ok_or_else(|| loader_wanted(&r, l))?;
+                Some(Package::Set(vec![file]))
+            }
+            None => None,
+        };
         if r.variant_installer.is_none() || self.in_one() {
-            return Ok((r.of_one_installer(), package.into()));
+            let packages = Packages {
+                loader,
+                ..package.into()
+            };
+            return Ok((r.of_one_installer(), packages));
         }
         let (_, variant) = self.variant.ok_or_else(|| self.lacks_variant())?;
-        let variant = Some(Package::One(variant.clone()));
-        Ok((r, Packages { package, variant }))
+        let packages = Packages {
+            package,
+            variant: Some(Package::One(variant.clone())),
+            loader,
+        };
+        Ok((r, packages))
     }
 }
 
@@ -247,4 +294,79 @@ pub fn packages(r: &BuildRecipe, files: &[Given]) -> Result<(BuildRecipe, Packag
         .find(holds)
         .ok_or_else(|| format!("{build}: none of the files given is its installer"))?;
     Ok((r.clone(), Package::One(bytes.clone()).into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use ngfxe_desc::{ChipArea, Digest, FilePin, LoaderPin};
+
+    use super::*;
+    use crate::recipe::{Loader, recipes};
+
+    /// A flash loader another phone's package holds: its bytes, and a recipe that takes it from there.
+    fn taking(file: &[u8]) -> BuildRecipe {
+        let digest = Digest {
+            size: file.len() as u64,
+            sha256: Box::leak(ngfxe_digest::sha256_hex(file).to_string().into_boxed_str()),
+        };
+        let packages = Box::leak(Box::new([FilePin {
+            name: "other_phone.exe",
+            digest,
+        }]));
+        BuildRecipe {
+            loader: Some(Box::new(Loader {
+                installer: String::from("other_phone.exe"),
+                pin: LoaderPin {
+                    packages,
+                    of: "Other Phone",
+                    members: &["other.ldr"],
+                    digest,
+                    area: ChipArea { image: 1, raw: 2 },
+                },
+                files: Vec::new(),
+            })),
+            ..recipes(&NoLibrary).into_iter().next().expect("a registered build")
+        }
+    }
+
+    /// The build's own package goes with the one file of the other phone's, and without that file the refusal says
+    /// whose package is wanted, for what, and its name; a recipe that takes none asks for none.
+    #[test]
+    fn another_phones_flash_loader_comes_with_the_package_or_is_asked_for() {
+        let file = vec![7; 64];
+        let r = taking(&file);
+        let main: Given = (String::from("mine.exe"), vec![1, 2, 3]);
+        let (product, build) = CATALOGUE.build(&r.build).expect("registered");
+        let given = |loader| Installers {
+            product,
+            build,
+            main: Some(&main),
+            variant: None,
+            loader,
+        };
+        let (_, p) = given(Some((String::from("other.ldr"), file.clone())))
+            .laid(r.clone())
+            .expect("both given");
+        assert_eq!(p.package, Package::One(main.1.clone()));
+        assert_eq!(p.loader, Some(Package::Set(vec![(String::from("other.ldr"), file)])));
+        assert_eq!(
+            given(None)
+                .laid(r.clone())
+                .expect_err("the other phone's package is not here"),
+            format!(
+                "The {} also needs the package of the Other Phone for its flash loader: add other_phone.exe",
+                product.model_name()
+            )
+        );
+        // from the phone's own package, or no loader at all: nothing beside it
+        let own = Loader {
+            installer: r.installer.clone(),
+            ..*r.loader.clone().expect("its loader")
+        };
+        for loader in [Some(Box::new(own)), None] {
+            let r = BuildRecipe { loader, ..r.clone() };
+            let (_, p) = given(None).laid(r).expect("one package");
+            assert!(p.loader.is_none() && p.variant.is_none());
+        }
+    }
 }

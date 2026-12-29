@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | the package | one file ([`Package::One`]): the installer, the installer inside a `.zip`, or the unpacked flash files as one `.zip` or `.7z` (the three forms `tests/tests/factory.rs` tests), opened in a facade session; or a set of files ([`Package::Set`]: loose flash files, an unpacked or installed folder's) | members by name: [`ngfxe_fw_facade::package::find`], or the set's identification ([`crate::set`]) |
 //! | the variant's own package | a second installer, where the build's pins name one: the members the package lacks are found in it | `Members` |
-//! | the flash loader | where the recipe names one: a third package, another type's | its one member, by name and digest: [`loader`] |
+//! | the flash loader | where the recipe names one: the phone's own package, or another type's | its one member, by name and digest: [`loader`] |
 //! | the MCU image | the corpus's copy when the recipe names one, else the package's MCU container decrypted (kept only when the stored checksum closes) | [`ngfxe_fw_facade::decrypt::decrypt_file`] |
 //! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; a language pack the MCU image's header has the phone read enciphered, deciphered with the image's own key; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas. A lay without a content (`dct4-ppm`) reads none | [`ngfxe_fw_facade::window::window_of`], [`ngfxe_fw_facade::window::placed`] |
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
@@ -17,9 +17,9 @@
 //! | an application engine's files | for `dct4-ape` (with the feature `upp-omap1`): each read whole, as its flash loader takes them | `Members`, `crate::procedure::dct4_ape` |
 
 use ngfxe_bytes::Memory;
-use ngfxe_desc::SwTypeRule;
+use ngfxe_desc::{LoaderPin, SwTypeRule};
 use ngfxe_fw_core::ctx::DefaultCtx;
-use ngfxe_fw_core::{Limits, NodeId};
+use ngfxe_fw_core::{Limits, NodeId, OpCtx};
 use ngfxe_fw_facade::decrypt::DataCipher;
 use ngfxe_fw_facade::die::{ContainerAreas, DieLayout, Nor, Placed};
 use ngfxe_fw_facade::window::Pack;
@@ -77,7 +77,7 @@ impl Files {
                 None => None,
             },
             loader_package: match &r.loader {
-                Some(l) => Some(host.package(&l.installer).map_err(|e| loader_absent(l, e))?),
+                Some(l) => Some(host.package(&l.installer).map_err(|e| loader_absent(r, l, e))?),
                 None => None,
             },
             pm: match &r.pm {
@@ -118,18 +118,44 @@ impl Files {
     }
 }
 
-/// Why the flash loader's package is not read, for a person: which phone's package is wanted, and for what.
-fn loader_absent(l: &Loader, e: FileError) -> FactoryError {
+/// What a person still gives for the build of `r`, whose flash loader is in another phone's package: which phone's, for
+/// what, and the names of those known to hold it. The one place these words are.
+pub(crate) fn loader_wanted(r: &BuildRecipe, l: &Loader) -> String {
+    let mut products = ngfxe_catalogue::CATALOGUE.products();
+    let phone = match products.find(|p| p.designator == r.product) {
+        Some(p) => p.model_name(),
+        None => &r.product,
+    };
     let names: Vec<&str> = l.pin.packages.iter().map(|p| p.name).collect();
-    let words = format!(
-        "a package of the {} is needed beside the phone's own, for its flash loader alone ({})",
+    format!(
+        "The {phone} also needs the package of the {} for its flash loader: add {}",
         l.pin.of,
         names.join(" or ")
-    );
+    )
+}
+
+/// Why the flash loader's package is not read, for a person.
+fn loader_absent(r: &BuildRecipe, l: &Loader, e: FileError) -> FactoryError {
+    let words = loader_wanted(r, l);
     match e {
         FileError::Absent(why) => FactoryError::Absent(format!("{words}: {why}")),
         FileError::Unreadable(why) => FactoryError::failed(Stage::Inputs, format!("{words}: {why}")),
     }
+}
+
+/// The flash loader `pin` names among what `from` holds of the open package `s`, with its name there: the first member
+/// of its names that has its size and SHA-256; `None` where there is none.
+pub(crate) fn loader_in(s: &Session, from: NodeId, pin: &LoaderPin, ctx: &OpCtx<'_>) -> Option<(String, Vec<u8>)> {
+    pin.members.iter().find_map(|m| {
+        let n = ngfxe_fw_facade::package::find(s, from, m, ctx).ok()?;
+        let b = ngfxe_fw_facade::package::bytes(s, n).ok()?;
+        is_loader(pin, &fingerprint(&b)).then(|| (String::from(*m), b))
+    })
+}
+
+/// Whether a file `is` the flash loader of `pin`, by its size and SHA-256.
+fn is_loader(pin: &LoaderPin, is: &Fingerprint) -> bool {
+    (is.size, is.sha256.as_str()) == (pin.digest.size, pin.digest.sha256)
 }
 
 /// The flash loader of `r` ([`BuildRecipe::loader`]): the one member taken from its package, found by its names and
@@ -148,7 +174,7 @@ pub fn loader(r: &BuildRecipe, files: &Files) -> Result<Vec<u8>, FactoryError> {
     for &m in l.pin.members {
         let Some(b) = members.own(m)? else { continue };
         let is = fingerprint(&b);
-        if (is.size, is.sha256.as_str()) == (l.pin.digest.size, l.pin.digest.sha256) {
+        if is_loader(&l.pin, &is) {
             return Ok(b);
         }
         other.get_or_insert((m, is));

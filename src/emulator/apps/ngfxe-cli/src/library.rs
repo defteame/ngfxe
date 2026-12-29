@@ -230,14 +230,25 @@ fn check(as_json: bool, con: &mut Console) -> u8 {
     };
     let mut rows = Vec::new();
     let mut missing = 0usize;
-    for (_, b) in ngfxe_catalogue::CATALOGUE.builds() {
+    for (p, b) in ngfxe_catalogue::CATALOGUE.builds() {
         let Some(pins) = b.pins else { continue };
+        // another phone's package with the flash loader: any of those known to hold it serves
+        let apart = p.package_of(b).and_then(|(_, rule)| rule.loader_apart(pins));
+        let loader = apart.and_then(|l| {
+            let held = l.packages.iter().find(|f| ix.locate(f.digest.sha256).is_some());
+            held.or(l.packages.first())
+        });
         let files = [
             ("package", pins.package.name, Some(pins.package.digest)),
             (
                 "second package",
                 pins.variant_package.map_or("(none)", |f| f.name),
                 pins.variant_package.map(|f| f.digest),
+            ),
+            (
+                "flash loader",
+                loader.map_or("(none)", |f| f.name),
+                loader.map(|f| f.digest),
             ),
             (
                 "product file",
