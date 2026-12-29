@@ -115,8 +115,8 @@ calls and new messages, and you can dial there. The key held as long again switc
 Sounds, music, films and ringing tones play through its loudspeaker, and *Voice recorder* records from the microphone.
 How loud they are has not been compared with a real phone.
 
-Its camera takes photos and records video clips, and RealPlayer plays them. The clips have no sound. A clip is recorded
-and played much slower than on a real phone.
+Its camera takes photos and records video clips, and RealPlayer plays them. A clip is recorded and played much slower
+than on a real phone.
 
 Its keyboard is the one in Nokia's press pictures, number 10 of those its software knows. Nokia's product code for this
 software, 0516733, goes with the British keyboard, which has some signs on other keys.
@@ -147,7 +147,10 @@ build runs it, from the same two files.
 - Without a memory card it takes about 14 seconds longer to start. Nothing in the phone tells its software whether a
   card is in the slot, so it asks hundreds of times and waits for an answer each time. Whether a real 7710 starts as
   slowly without a card is not known.
-- Sounds, music and films play through its loudspeaker. How loud they are has not been compared with a real phone.
+- Sounds, music and films play through its loudspeaker, and *Voice recorder* records from the microphone. How loud they
+  are has not been compared with a real phone.
+- Its camera takes photos and records video clips, and RealPlayer plays them. A clip is recorded and played much slower
+  than on a real phone.
 - Web pages as their sites send them take long over GPRS: a long article shows its text after about two minutes. With
   *Convert pages to be viewable on the phone* on (*Configuration*, *Network*), it stands after about 15 seconds. A new
   7710 in the apps starts with it on.
@@ -158,10 +161,8 @@ build runs it, from the same two files.
 
 What is missing:
 
-- Its camera: the phone says "Unable to open Camera".
 - Its radio: *Visual Radio* opens, but receives nothing.
 - Bluetooth: a headset's voice.
-- Recording a sound: the clip has no length.
 
 ### The Nokia 8310
 
@@ -227,7 +228,9 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Speed | At its start, as a call begins to ring and as it is answered, a phone can fall behind real time for a moment, and its sound can break off. The 6230, the 7610 and the 6600 need the most of your computer. They use a second processor core in the desktop app, in Chrome, in Edge and in Firefox on a computer that has four or more. On Android and in Safari on a Mac, only the 6230 does. In every browser on an iPhone or iPad they use one. With one core they fall further behind at these moments. In Firefox the 6230 can fall behind for a whole call, even with two. Heavy programs for the 7610 and the 6600, such as film players of other makers, run slower than real time. | all; the 6230, 7610 and 6600 most |
 | Memory in Firefox | The page takes about 0.5 GB with an older phone, and 1 to 2 GB with the 6230, the 7610 or the 6600, of which their second processor core takes 200 to 400 MB. It grows while a phone runs: with an idle 3100 by 199 MB an hour in Firefox 155 on Windows 11 and by 141 in Firefox 162 on Linux, with an idle 6230 by 114 and 84. Reload the page to free it: the phone starts again and keeps its files. | all |
 | Calls | Speech calls only: a data call (CSD, HSCSD) or a fax is refused at once. One at a time, unless the network offers its services: then call waiting, hold, two calls at once, a conference of two callers, call divert, a voice mailbox at 5550103 where a diverted caller leaves a tune, call barring (password 0000), service codes such as `*100#` and delivery reports for text messages. The apps offer them on every phone, the command line with `--net services=on`. A third caller hears the busy tone. A call for a closed user group is refused, as the SIM is in none. The network tells a phone no call charges. The far end is ngfxe's: by the number dialled, an echo test, music on hold or a tune. | all |
+| A call ended as it starts | End a call within about two seconds of dialling, and the phone can go on showing "Calling" for up to half a minute, and takes no key until then. | seen on the 9500; likely on all |
 | Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options; the 6610i, the 3100 and the 8310 have no AMR); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. The streams' additional AMR modes (10.2, 7.95 and 4.75) are available only for the test patterns. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. | all; the stand-in on the 6220 and 6610i |
+| Echo test | You hear only parts of a long sentence: the phone turns its own microphone down while sound comes in, and here your own words come in while you still speak. | 6220, 6230, 7610, 7710, 9500; the others not measured |
 | Volume | Each sound plays at the level the phone sets for it: the ringing volume, the keypad tones' level, the call's volume. How loud the loudspeaker is against the earpiece is in no document read: each sound at its default plays as the phone's DSP makes it, and on the 6230, the 7610 and the 6600 the earpiece is set 6 dB below the other outputs. Through a headset, a car kit or a loopset a sound plays by its code against the phone's own references. With the stand-in, a change of volume is heard from the mixer's next 10 ms, not from the phone's write. | all |
 | Text messages | The network sends a phone plain text of up to 6 messages (918 characters, 402 where a character is outside the GSM alphabet). The 3100, 3220, 5140 and 6020 show it as one message (the 6020 joins all 6, the most ngfxe's network sends), the 6220 joins 4 messages, the 6610i and 7250i 3, and the 8310, 2300, 1600 and 1100 show each message on its own. Business cards, ringtones, logos and other special texts go only to the phones that take them; only the 8310 takes a caller group's logo. The 7610 and the 6600 save an operator logo but don't show it here: ngfxe's network has the number 001 01, and the 7610 looks for the logo under the number without its leading zeros. The 1100, 1600 and 2300 save one too, and their idle screen goes on showing the network's name. None goes over GPRS: a phone set to that sends them the usual way. A text sent with `--port-in` to a port that no program waits on stands in the 7610's and the 6600's Inbox like any other; the 6230 refuses it and shows nothing, and the log says so. | all |
 | Messages on their way | A message the phone hasn't received yet waits on ngfxe's network, also while the phone is switched off. It is lost when you stop the phone in ngfxe, or close the page or the app, also when it was sent only two or three seconds before: send it again. Switched off just as a text message arrives, a 3100 with firmware 06.31 can come back on and a 6220 with firmware 06.34 can stop with *Run ended*. The text is kept. | all |
