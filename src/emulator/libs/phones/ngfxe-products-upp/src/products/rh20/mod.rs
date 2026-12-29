@@ -28,8 +28,8 @@ use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Attach, Band, BatteryPack, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults,
-    DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
+    DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Keypad,
+    LcdView, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
     RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
@@ -207,7 +207,10 @@ const BATTERY: Option<&BatteryPack> = Some(&power::BLD3_780MAH);
 
 /// The key set of every RH-20 board ([`shared::keypad`]): the 22 matrix keys, copper on the PWB under the keymat
 /// assembly (item I002), and the UEM inputs named as keys, all wired to the `upp` node.
-const KEYS: &ngfxe_desc::Keypad = &shared::keypad::KEYPAD_22;
+const KEYS: &Keypad = &Keypad {
+    second: Keypad::SECOND_MISSED,
+    ..shared::keypad::KEYPAD_22
+};
 
 /// The companion every RH-20 board fits.
 const UEMK_EDGE: Companion = Companion {

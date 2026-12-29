@@ -27,6 +27,10 @@
 //! - a phone with a keyboard gets its keys no faster than it takes them: a key goes down [`PRESS_APART_MS`] after the
 //!   one before it at the soonest. On a slow phone a person is far ahead of it: what waits is never dropped, and each
 //!   key that waits is let go before the next is pressed, so that none is held longer than the person held it;
+//! - some phones' software reads no key pressed while another is down ([`Input::one_at_a_time`]), and whoever types
+//!   fast presses the next key before the last one is up. There a press lets go of the key before it, which has its
+//!   minimum first, as long as that is a short press yet. A key held for longer is held: the phone reads no other
+//!   until it comes up, as when its own keys are pressed;
 //! - a plug (the charger, a headset, the SIM out of its holder) is not held: each press is one down edge, which the
 //!   session resolves against the machine's own state (plug in or pull out);
 //! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
@@ -139,6 +143,9 @@ pub struct Input {
     map: KeyMap,
     /// What the phone's keyboard types; `None` on a phone without one.
     typing: Option<Typing>,
+    /// How long a press is a short one, machine milliseconds, on a phone that reads one key at a time; `None`: it reads
+    /// a key pressed while another is down.
+    short_for: Option<u64>,
     /// The keyboard's modifiers that are down with the PC's keys.
     modifiers: Vec<usize>,
     /// Machine milliseconds a key that is no modifier of the keyboard went down last; `None`: none yet.
@@ -154,6 +161,8 @@ pub struct Input {
     ptr: Vec<u8>,
     /// Machine milliseconds a press holds each key until ([`MIN_HOLD_MS`]). Zero means none.
     min_until: Vec<u64>,
+    /// Machine milliseconds each key that is down went down at, as the phone was told.
+    down_at: Vec<u64>,
     /// Machine milliseconds each key went up at, as the phone was told; `None`: not since the start.
     up_at: Vec<Option<u64>>,
     /// The key's minimum is a pointer's press's, not a PC key's.
@@ -193,6 +202,7 @@ impl Input {
                 .collect(),
             map,
             typing: None,
+            short_for: None,
             modifiers: Vec::new(),
             pressed_at: None,
             last: None,
@@ -200,6 +210,7 @@ impl Input {
             kbd: vec![0; n],
             ptr: vec![0; n],
             min_until: vec![0; n],
+            down_at: vec![0; n],
             up_at: vec![None; n],
             min_by_ptr: vec![false; n],
             waiting: VecDeque::new(),
@@ -220,6 +231,14 @@ impl Input {
     #[must_use]
     pub fn typed_on(mut self, typing: Option<Typing>) -> Input {
         self.typing = typing;
+        self
+    }
+
+    /// The same for a phone whose software reads no key pressed while another is down: `short_ms` is how long it takes a
+    /// press for a short one. `None` for a phone that reads both.
+    #[must_use]
+    pub fn one_at_a_time(mut self, short_ms: Option<u32>) -> Input {
+        self.short_for = short_ms.map(u64::from);
         self
     }
 
@@ -269,9 +288,12 @@ impl Input {
             return;
         }
         self.down[k] = held;
-        if !held {
+        if held {
+            self.down_at[k] = self.now_ms;
+        } else {
             self.up_at[k] = Some(self.now_ms);
-        } else if !self.is_modifier(k) {
+        }
+        if held && !self.is_modifier(k) {
             self.pressed_at = Some(self.now_ms);
         }
         self.n_edges += 1;
@@ -389,6 +411,7 @@ impl Input {
             if self.kinds[k] == KeyKind::Plug {
                 self.plug(k);
             } else if !on_keyboard {
+                self.make_way(k);
                 self.keyboard(KeyEdge { key: k, down: true });
             } else if modifier.is_none() {
                 self.stroke(code, k, level);
@@ -414,6 +437,33 @@ impl Input {
             self.with(&stay);
         }
         true
+    }
+
+    /// Key `k` is pressed. A phone that reads one key at a time doesn't see it while another is down: whatever holds
+    /// another for a short press lets go of it, and that key's own release does nothing then.
+    fn make_way(&mut self, k: usize) {
+        let Some(short) = self.short_for else { return };
+        let ends = |i: &Input, j: usize| {
+            let long = i.down[j] && i.now_ms >= i.down_at[j] + short;
+            j != k && i.kinds[j] == KeyKind::Press && !long
+        };
+        for p in 0..self.pc.len() {
+            if let Some(key) = self.pc[p].key.filter(|j| ends(self, *j)) {
+                self.pc[p].key = None;
+                self.keyboard(KeyEdge { key, down: false });
+            }
+        }
+        for j in 0..self.names.len() {
+            if self.ptr[j] != 0 && ends(self, j) {
+                self.ptr[j] = 0;
+                self.settle(j);
+            }
+        }
+        for turn in &mut self.waiting {
+            if let Turn::Press(j, held) = turn {
+                *held &= *j == k;
+            }
+        }
     }
 
     /// The keyboard's modifiers that the PC holds.
@@ -526,7 +576,8 @@ impl Input {
     fn try_keyboard(&mut self, edge: KeyEdge) -> bool {
         let k = edge.key;
         if edge.down {
-            let waits = self.must_wait(k) || self.third_leaves() || self.press_too_soon(k);
+            let behind = self.short_for.is_some() && self.tap_ending();
+            let waits = behind || self.must_wait(k) || self.third_leaves() || self.press_too_soon(k);
             if self.kbd[k] == 0 && waits {
                 return false;
             }
@@ -560,6 +611,7 @@ impl Input {
                 self.plug(k);
                 return;
             }
+            self.make_way(k);
             // a drawn key pressed while the PC holds the keyboard's Shift
             self.modifiers_used();
             let held = self.held_modifiers();
@@ -644,8 +696,10 @@ impl Input {
     }
 
     /// A pointer's tap already released still holds its key for the minimum: the firmware would not read a second key.
+    /// On a phone that reads one key at a time, a PC key's too.
     fn tap_ending(&self) -> bool {
-        (0..self.names.len()).any(|k| self.min_by_ptr[k] && self.only_minimum(k))
+        let one = self.short_for.is_some();
+        (0..self.names.len()).any(|k| (one || self.min_by_ptr[k]) && self.only_minimum(k))
     }
 
     /// The key is up, and went up less than the gap ago.
@@ -867,6 +921,34 @@ mod tests {
         // a release of a key no pointer holds any more is dropped
         i.pointer(Some(1), false);
         assert_eq!(log(&mut i), "5+ 5-");
+    }
+
+    /// A phone that reads one key at a time: a press lets go of the key before it, whoever holds it, once that has had
+    /// its minimum. A key held for long stays, and the phone leaves the other unread.
+    #[test]
+    fn a_press_ends_the_one_before_it_where_the_phone_reads_one_key_at_a_time() {
+        let mut i = input().one_at_a_time(Some(700));
+        let nine = |i: &mut Input, down| i.pc_key(Code::Digit9, Mods::NONE, None, down, false);
+        i.pointer(Some(0), true);
+        run(&mut i, 20);
+        nine(&mut i, true);
+        assert_eq!(log(&mut i), "2+");
+        run(&mut i, MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "2- 9+");
+        i.pointer(Some(1), true);
+        assert_eq!(log(&mut i), "");
+        run(&mut i, MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "9- 5+");
+        // their own releases do nothing now
+        i.pointer(Some(0), false);
+        nine(&mut i, false);
+        assert_eq!(log(&mut i), "");
+        run(&mut i, 700);
+        nine(&mut i, true);
+        nine(&mut i, false);
+        run(&mut i, MIN_HOLD_MS);
+        i.pointer(Some(1), false);
+        assert_eq!(log(&mut i), "9+ 9- 5-");
     }
 
     /// A keyboard's line presses while a person reaches its key, the keypad's else; a key held as the phone closes comes

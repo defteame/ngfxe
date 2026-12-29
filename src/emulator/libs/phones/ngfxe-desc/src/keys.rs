@@ -592,6 +592,9 @@ pub struct Keypad {
     /// How a start switches the telephone on, on a phone whose power key switches that alone ([`PowerKey::Telephone`]):
     /// the rest starts with the battery and leaves the telephone off. `None` for every other phone.
     pub telephone_start: Option<Fact<TelephoneStart>>,
+    /// What its software makes of a key pressed while another is down: an app gives it the keys of a fast typist so
+    /// that it reads them all.
+    pub second: Fact<SecondKey>,
 }
 
 /// The press of the power key that switches a phone's telephone on at a start, and what comes of it, milliseconds of the
@@ -606,6 +609,19 @@ pub struct TelephoneStart {
     pub ready_ms: u32,
 }
 impl FactValue for TelephoneStart {}
+
+/// What a phone's software makes of a key pressed while another is down.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SecondKey {
+    /// It reads it, as any press.
+    Read,
+    /// It leaves it unread, however long the key stays down: every one, or some.
+    Missed {
+        /// How long it takes a press for a short one, milliseconds: a key held for longer does what it does held.
+        short_ms: u32,
+    },
+}
+impl FactValue for SecondKey {}
 
 /// What the power key switches.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -634,6 +650,7 @@ impl Keypad {
         off_hold_ms: Keypad::OFF_HOLD_MS,
         power: Keypad::POWER,
         telephone_start: None,
+        second: Fact::c(SecondKey::Read, "a set of no keys"),
     };
 
     /// The time of a phone whose software looks at the power key early in every start: one second.
@@ -653,6 +670,20 @@ impl Keypad {
     pub const POWER: Fact<PowerKey> = Fact::s(
         PowerKey::Phone,
         "survey:boards (every modelled phone of one processor is off until the key is held, and off after it) [C:run]",
+    );
+
+    /// Software that reads a key pressed while another is down.
+    pub const SECOND_READ: Fact<SecondKey> = Fact::s(
+        SecondKey::Read,
+        "survey:boards (nine digits on the idle screen, each pressed before the last one was up: all nine are read) \
+         [C:run]",
+    );
+
+    /// Software that reads no key while another is down.
+    pub const SECOND_MISSED: Fact<SecondKey> = Fact::s(
+        SecondKey::Missed { short_ms: 700 },
+        "survey:boards (nine digits on the idle screen, each pressed before the last one was up: 1, 3, 5, 7 and 9 are \
+         read; 0 held for 700 ms types 0, for 900 ms it opens the browser) [C:run]",
     );
 
     /// A key by name.
@@ -986,6 +1017,8 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, off_hold_ms, power, telephone_start, titles, places, nav, typing });
+digest_fields!(Keypad {
+    keys => "keys"
+} skip { start_hold_ms, off_hold_ms, power, telephone_start, second, titles, places, nav, typing });
 
 digest_record!(KeyWire, Key);

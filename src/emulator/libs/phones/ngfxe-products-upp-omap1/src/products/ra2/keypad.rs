@@ -25,7 +25,7 @@
 
 use ngfxe_desc::{
     EdgeSlot, Ev, Fact, Key, KeyFunction, KeyPlace, KeySeat, KeySide, KeyWire, Keypad, NavKey, NavPart, PmicInput,
-    PowerKey, TelephoneStart,
+    PowerKey, SecondKey, TelephoneStart,
 };
 
 /// An input of the modem's power chip named as a key.
@@ -412,6 +412,12 @@ pub(super) static KEYPAD: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: POWER,
     telephone_start: Some(TELEPHONE_START),
+    second: Fact::c(
+        SecondKey::Read,
+        "run:9500 (05.22, two texts of 104 letters typed into a document, each key down until after the next one's \
+         press: all there 40 ms apart and slower; closed, nine digits on its idle screen likewise 60 ms apart and \
+         slower) [C:run]",
+    ),
 };
 
 #[cfg(test)]

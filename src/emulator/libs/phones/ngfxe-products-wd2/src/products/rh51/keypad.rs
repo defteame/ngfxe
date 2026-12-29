@@ -28,7 +28,7 @@
 //!
 //! Every key is wired to the board's node, `wd2`.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput, SecondKey};
 
 /// The node every key is wired to.
 const WD2: &str = "wd2";
@@ -122,6 +122,11 @@ pub static KEYPAD_RH51: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    second: Fact::c(
+        SecondKey::Missed { short_ms: 600 },
+        "survey:runs (nine digits on the idle screen, each pressed before the last one was up: 1, 3, 5, 7 and 9 are read; \
+         0 held for 600 ms types 0, for 700 ms it opens the browser) [C:run]",
+    ),
     titles: &[],
     places: &[],
     nav: Fact::c(

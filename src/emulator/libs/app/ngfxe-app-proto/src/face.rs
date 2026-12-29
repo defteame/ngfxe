@@ -262,6 +262,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "PowerKey::is_phone")]
     #[cfg_attr(feature = "ts", ts(as = "Option<PowerKey>", optional))]
     pub power_key: PowerKey,
+    /// How long the phone's software takes a press for a short one, milliseconds, where it reads one key at a time: a
+    /// key pressed while another is down goes unread there. Omitted for a phone that reads both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub one_at_a_time: Option<u32>,
     /// What its keyboard types, for typing on it with the PC's by the character. Omitted for a phone without a key for
     /// each letter. Boxed: few phones have one, and a face is moved about by value on frames `clippy.toml` bounds.
     #[serde(default, skip_serializing_if = "Option::is_none")]

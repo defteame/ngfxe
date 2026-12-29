@@ -445,7 +445,9 @@ pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 
 /// The translator of the PC's keys for this phone, made off the stack frame that builds the rest of it.
 fn input_of(face: &Face, map: KeyMap) -> Input {
-    Input::new(&face.name_refs(), &face.kinds, map).typed_on(face.typing.as_deref().cloned())
+    Input::new(&face.name_refs(), &face.kinds, map)
+        .typed_on(face.typing.as_deref().cloned())
+        .one_at_a_time(face.one_at_a_time)
 }
 
 /// Give the phone the session on the heap, keeping the temporary session and its error

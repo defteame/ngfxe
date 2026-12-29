@@ -76,7 +76,7 @@ pub use digest::{DigestRecord, MachineDigest};
 pub use fact::{Cite, Ev, Fact, FactValue, Missing, Tag};
 pub use keys::{
     EdgeSlot, Key, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeySigns, KeyTitle, KeyWire, Keypad,
-    NavKey, NavPart, PadColumn, PadRow, PmicInput, PowerKey, TelephoneStart, Typing,
+    NavKey, NavPart, PadColumn, PadRow, PmicInput, PowerKey, SecondKey, TelephoneStart, Typing,
 };
 pub use light::{DrawnLight, Edge, Light, LightPin, LightPlace, LightSource, PmicLight};
 pub use link::{Endpoint, Link, LinkKind, NetRole};

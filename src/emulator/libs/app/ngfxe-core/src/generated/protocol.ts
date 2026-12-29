@@ -2375,6 +2375,11 @@ nav?: NavKey,
  */
 power_key?: PowerKey,
 /**
+ * How long the phone's software takes a press for a short one, milliseconds, where it reads one key at a time: a
+ * key pressed while another is down goes unread there. Omitted for a phone that reads both.
+ */
+one_at_a_time?: number,
+/**
  * What its keyboard types, for typing on it with the PC's by the character. Omitted for a phone without a key for
  * each letter. Boxed: few phones have one, and a face is moved about by value on frames `clippy.toml` bounds.
  */

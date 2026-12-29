@@ -219,6 +219,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         places: places_of(&f.places),
         nav: nav_of(f.nav),
         power_key: power_of(f.power),
+        one_at_a_time: f.one_at_a_time,
         typing: f.typing.as_ref().map(|t| Box::new(typing_of(t))),
         names,
         lcd_w: f.lcd[0],

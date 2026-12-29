@@ -1723,6 +1723,7 @@
         ],
         "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","ptt","power","charger","headset","hook","simout"],
         "nav": "stick",
+        "one_at_a_time": 700,
         "poses": [],
         "skins": [
           {

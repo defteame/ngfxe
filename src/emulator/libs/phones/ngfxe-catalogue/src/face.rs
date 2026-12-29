@@ -17,7 +17,7 @@ use alloc::vec::Vec;
 
 use ngfxe_desc::{
     Abilities, Board, CableLists, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, KeySigns, Keypad,
-    LcdView, NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role, Typing,
+    LcdView, NetProgram, Node, Part, PartRef, Pose, Product, RadioSystem, Role, SecondKey, Typing,
 };
 
 use crate::catalogue::Catalogue;
@@ -59,6 +59,9 @@ pub struct BoardFace {
     pub nav: NavKey,
     /// What its power key switches ([`Keypad::power`]).
     pub power: PowerKey,
+    /// How long its software takes a press for a short one, milliseconds, where it reads one key at a time
+    /// ([`Keypad::second`]); `None` where it reads a key pressed while another is down, or nobody has looked.
+    pub one_at_a_time: Option<u32>,
     /// What its keyboard types ([`Keypad::typing`]); `None` for a phone without a key for each letter.
     pub typing: Option<FaceTyping>,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
@@ -533,6 +536,10 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         places: keys.iter().map(|k| pad.place(k.name)).collect(),
         nav: pad.nav.value().unwrap_or(NavKey::Apart),
         power: pad.power.value().unwrap_or(PowerKey::Phone),
+        one_at_a_time: match pad.second.value() {
+            Some(SecondKey::Missed { short_ms }) => Some(short_ms),
+            Some(SecondKey::Read) | None => None,
+        },
         typing: pad.typing.as_ref().and_then(|t| typing_of(t, keys)),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd: main.size,

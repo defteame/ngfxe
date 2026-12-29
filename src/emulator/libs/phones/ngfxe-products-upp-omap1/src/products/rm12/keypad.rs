@@ -200,6 +200,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
          telephone and puts the display to sleep; the key held a second brings the desk back) [C:run]",
     ),
     telephone_start: None,
+    second: Fact::Unknown("nothing was typed fast on it: it has no keys for digits or letters"),
 };
 
 #[cfg(test)]

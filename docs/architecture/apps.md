@@ -523,6 +523,10 @@ gives a person the key they name, so an open communicator types, and a closed on
   its programs have commands with the one, and its keys signs with the other. The window's commands are in its menus,
   and the menus and the *Keyboard* section leave the shortcuts with Ctrl out then. A key the phone lacks stays the
   window's, so that the browser does not take it.
+- Every key typed reaches the phone, however far a slow one is behind: what waits is never dropped, and the keys of a
+  phone's keyboard go down no faster than its software takes them. Some phones' software reads no key that is pressed
+  while another is down (`Keypad.second`), as a fast typist presses them. There a press lets go of the key before it,
+  unless that one has been held for a long press.
 - A key map without that section, as one written for another phone, has the built-in one's lines.
 - An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there. In full screen the browser
   keeps Escape, and the key left of 1 is the phone's Esc as well.

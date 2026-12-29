@@ -303,6 +303,9 @@ with the picture of the phone in its user guide: every key is there, about where
   the phone's software takes no notice of a key in one of its positions, that position names it (`Pose::unanswered`).
   The apps then move the phone into the first position that answers the power key when a person switches its telephone
   on, and back again.
+- `Keypad.second` says whether the phone's software reads a key that is pressed while another is down, and if it doesn't,
+  how long a press is a short one there. Type nine digits on the idle screen with `ngfxe run --keys`, each pressed before
+  the last is up, and count them; then hold `0` for longer and longer, until it does something else.
 - `Keypad.typing` says what a keyboard types: each key's sign alone, with Shift and with the key for the third signs, in
   the software's language. With it the computer's keyboard types by the character
   ([the computer's keyboard](../architecture/apps.md#the-computers-keyboard)).

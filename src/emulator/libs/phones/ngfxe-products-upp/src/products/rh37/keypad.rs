@@ -98,6 +98,7 @@ pub static KEYPAD_RH37: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    second: Keypad::SECOND_MISSED,
 };
 
 #[cfg(test)]

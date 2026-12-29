@@ -9,7 +9,7 @@
 //! and its builds' key-code table is the 6610i's: 03.10's equals 6610i 03.10's entry for entry, and 06.31's differs in
 //! its last entry only. There are no volume keys.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyWire, Keypad, NavKey};
+use ngfxe_desc::{Ev, Fact, Key, KeyWire, Keypad, NavKey, SecondKey};
 
 use crate::shared::keypad::{CHARGER, HEADSET, HOOK, POWER, SIMOUT, UPP};
 
@@ -94,6 +94,12 @@ pub static KEYPAD_RH19: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    second: Fact::s(
+        SecondKey::Missed { short_ms: 700 },
+        "survey:runs (03.10 and 06.31, nine digits on the idle screen, each pressed before the last one was up: 5 is \
+         left out, whose key is pressed while 4 is down; 0 held for 700 ms types 0, for 800 ms it opens the browser) \
+         [C:run]",
+    ),
 };
 
 #[cfg(test)]

@@ -269,6 +269,7 @@ static KEYS: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    second: Keypad::SECOND_READ,
 };
 
 static NODE: Node = Node {

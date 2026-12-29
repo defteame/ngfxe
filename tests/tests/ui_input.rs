@@ -6,13 +6,15 @@
 //! auto-repeat or a second down is not a second press; a key held by several things goes down and up once; a release
 //! goes where its press went, whatever the modifiers; a plug is one "down" per press, never an up; losing the keyboard
 //! lets go of everything held; a menu's timed hold runs in machine time; a snapshot's "forget" tells the phone nothing.
-//! Each pointer holds its own key, as the functions below check.
+//! Each pointer holds its own key, as the functions below check. Digits typed fast are all read, on every phone and
+//! however far it is behind, also by software that reads one key at a time.
 
 use std::collections::BTreeSet;
 
-use ngfxe_app_model::input::{Input, KeyKind, MIN_GAP_MS, MIN_HOLD_MS};
+use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_GAP_MS, MIN_HOLD_MS};
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::keymap::{Entry, KeyMap};
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_shell::face;
 
 struct Rig {
@@ -446,5 +448,163 @@ fn numpad_multiply_is_star() {
         assert_eq!(face.names[edges[0].key], "*", "{id}");
         assert!(edges[0].down);
         assert_eq!(face.kinds[edges[0].key], KeyKind::Press);
+    }
+}
+
+/// Every board's face with a key for each digit, and its id.
+fn faces_with_digits() -> Vec<(&'static str, Face)> {
+    let mut faces = Vec::new();
+    for id in ngfxe_catalogue::CATALOGUE.boards().map(|b| b.id) {
+        let face = face::face_of(&ngfxe_catalogue::card::board_card(id).unwrap(), None, "");
+        if DIGITS.iter().all(|(name, _)| face.key(name).is_some()) {
+            faces.push((id, face));
+        }
+    }
+    faces
+}
+
+const DIGITS: [(&str, Code); 9] = [
+    ("1", Code::Digit1),
+    ("2", Code::Digit2),
+    ("3", Code::Digit3),
+    ("4", Code::Digit4),
+    ("5", Code::Digit5),
+    ("6", Code::Digit6),
+    ("7", Code::Digit7),
+    ("8", Code::Digit8),
+    ("9", Code::Digit9),
+];
+
+/// The translator as the driver makes it for a phone.
+fn input_of(face: &Face) -> Input {
+    Input::new(&face.name_refs(), &face.kinds, KeyMap::builtin()).one_at_a_time(face.one_at_a_time)
+}
+
+/// The phone's software: it reads each press, or where it reads one key at a time none that comes while another key is
+/// down.
+#[derive(Default)]
+struct Software {
+    one_at_a_time: bool,
+    down: Vec<usize>,
+    read: Vec<usize>,
+}
+
+impl Software {
+    fn take(&mut self, edges: &[KeyEdge]) {
+        for e in edges {
+            if !e.down {
+                self.down.retain(|k| *k != e.key);
+                continue;
+            }
+            if !self.one_at_a_time || self.down.is_empty() {
+                self.read.push(e.key);
+            }
+            self.down.push(e.key);
+        }
+    }
+}
+
+/// The digits 1 to 9 as a fast typist's hands give them, one each `apart` ms by the clock on the wall and each still
+/// down when the next is pressed, on a phone that runs at `percent` of real time (0: paused): what its software reads.
+fn typed_fast(face: &Face, by_finger: bool, percent: u64, apart: u64) -> String {
+    let mut input = input_of(face);
+    let mut software = Software {
+        one_at_a_time: face.one_at_a_time.is_some(),
+        ..Software::default()
+    };
+    let mut hands = Vec::new();
+    for ((name, code), at) in DIGITS.iter().zip((1..).map(|n| n * apart)) {
+        hands.extend([(at, name, *code, true), (at + apart * 4 / 3, name, *code, false)]);
+    }
+    hands.sort_by_key(|(at, ..)| *at);
+    let mut now = 0;
+    for (at, name, code, down) in hands {
+        while now + 10 <= at * percent / 100 {
+            now += 10;
+            input.tick(now);
+            software.take(&input.take_edges());
+        }
+        if by_finger {
+            input.pointer(face.key(name), down);
+        } else {
+            let _ = input.pc_key(code, N, None, down, false);
+        }
+        software.take(&input.take_edges());
+    }
+    for _ in 0..200 {
+        now += 10;
+        input.tick(now);
+        software.take(&input.take_edges());
+    }
+    assert!(!input.any_down() && software.down.is_empty(), "a key stays down");
+    software.read.iter().map(|k| face.names[*k].as_str()).collect()
+}
+
+/// A number typed fast is read whole: by the PC's keys and by two thumbs on the drawn ones, in real time, on a slow
+/// device and while the phone is paused.
+#[test]
+fn digits_typed_fast_are_all_read() {
+    let faces = faces_with_digits();
+    assert!(
+        faces.iter().any(|(_, f)| f.one_at_a_time.is_some()) && faces.iter().any(|(_, f)| f.one_at_a_time.is_none())
+    );
+    for (id, face) in &faces {
+        for by_finger in [false, true] {
+            for percent in [0, 10, 40, 100] {
+                for apart in [30, 60, 120, 200] {
+                    let read = typed_fast(face, by_finger, percent, apart);
+                    assert_eq!(
+                        read, "123456789",
+                        "{id}: {percent} %, {apart} ms, by finger: {by_finger}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// On a phone that reads one key at a time a key let go for the next is up for good, whoever still holds it, and one
+/// held for longer than a short press stays down: the other is the phone's to leave unread. A phone that reads both
+/// has both.
+#[test]
+fn a_held_key_stays_held() {
+    for (id, face) in &faces_with_digits() {
+        let (four, five) = (face.key("4").unwrap(), face.key("5").unwrap());
+        for by_finger in [false, true] {
+            let mut input = input_of(face);
+            let mut now = 0;
+            let mut give = |input: &mut Input, key: usize, down: bool, then_ms: u64| {
+                if by_finger {
+                    input.pointer(Some(key), down);
+                } else {
+                    let _ = input.pc_key(
+                        if key == four { Code::Digit4 } else { Code::Digit5 },
+                        N,
+                        None,
+                        down,
+                        false,
+                    );
+                }
+                now += then_ms;
+                input.tick(now);
+            };
+            give(&mut input, four, true, 100);
+            give(&mut input, five, true, 2_000);
+            let one = face.one_at_a_time;
+            assert_eq!(input.is_down(four), one.is_none(), "{id}");
+            assert!(input.is_down(five), "{id}");
+            give(&mut input, four, false, 100);
+            assert!(!input.is_down(four) && input.is_down(five), "{id}");
+            give(&mut input, five, false, 100);
+            assert!(!input.any_down(), "{id}");
+            // held: longer than a short press
+            give(&mut input, four, true, one.map_or(2_000, u64::from));
+            give(&mut input, five, true, 100);
+            assert!(input.is_down(four) && input.is_down(five), "{id}");
+            give(&mut input, five, false, 100);
+            assert!(input.is_down(four) && !input.is_down(five), "{id}");
+            give(&mut input, four, false, 100);
+            assert!(!input.any_down(), "{id}");
+        }
     }
 }
