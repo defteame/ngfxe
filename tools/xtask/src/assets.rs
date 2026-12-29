@@ -33,6 +33,7 @@ use anyhow::{Context, Result};
 use ngfxe_skin::v5::{Folder, MANIFEST, Package};
 
 use crate::checks::skins::SKINS;
+use crate::checks::skins::originals::{listing, read};
 use crate::util::args::value;
 use crate::util::report::{Print as _, Report};
 use ngfxe_catalog_facts::yaml;
@@ -43,8 +44,6 @@ const NAME: &str = "assets check";
 pub(crate) const REGISTRY: &str = "product-catalog";
 /// What an original's name has before its extension: the display copy's or the view's stem, and this.
 const ORIGINAL: &str = "-original";
-/// A folder's notes, which no record names.
-const README: &str = "README.md";
 
 /// One source the repository records as held outside it: its path in the originals folder (`/`-separated, from the
 /// folder's root), its recorded SHA-256 and size in bytes (where its record gives one: a skin's gives none), and the
@@ -249,36 +248,6 @@ pub(crate) fn skin_sources(p: &Package) -> (Vec<Source>, Vec<String>) {
     (sources, problems)
 }
 
-/// Every file of the folder by its `/`-separated path, but git's own (`.git/`), the dot-files (`.gitattributes`) and
-/// the folders' notes ([`README`]).
-fn listing(dir: &Path) -> Result<BTreeSet<String>> {
-    let mut out = BTreeSet::new();
-    let mut stack = vec![(dir.to_path_buf(), String::new())];
-    while let Some((path, rel)) = stack.pop() {
-        for e in std::fs::read_dir(&path).with_context(|| format!("cannot list {}", path.display()))? {
-            let e = e.with_context(|| format!("cannot list {}", path.display()))?;
-            let name = e.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            let at = if rel.is_empty() {
-                name.clone()
-            } else {
-                format!("{rel}/{name}")
-            };
-            let kind = e
-                .file_type()
-                .with_context(|| format!("cannot read {}", e.path().display()))?;
-            if kind.is_dir() {
-                stack.push((e.path(), at));
-            } else if name != README {
-                out.insert(at);
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// How a recorded source stands in the folder.
 #[derive(Debug, PartialEq, Eq)]
 enum Standing {
@@ -294,7 +263,7 @@ fn judge(path: &Path, s: &Source) -> Result<Standing> {
     if !path.is_file() {
         return Ok(Standing::Missing);
     }
-    let d = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let d = read(path)?;
     if let Some((oid, size)) = crate::util::tree::lfs_pointer(&d) {
         return Ok(if s.is(&oid, size) {
             Standing::NotFetched

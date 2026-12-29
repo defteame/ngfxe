@@ -15,11 +15,12 @@
 //! **A built-in picture view**: its picture is `<look>-<view>.webp` (`front-open` for the view `front@open`), a
 //! **lossless WebP with alpha** whose long edge is at most [`MAX_EDGE`] pixels, made from its original by its recipe.
 //! The original (`sha256` and `size` given) is kept in the originals folder ([`HELD`]) as
-//! `skins/<package>/<look>-<view>-original.<ext>`, never in the package's folder.
+//! `skins/<package>/<look>-<view>-original.<ext>`, or under another name there (one a skin and the catalog share is
+//! held with the catalog's), never in the package's folder.
 //! A light's `lit` picture is `<look>-<view>-<light>-lit.webp`, a lossless WebP with alpha ([`lit_pictures`]).
 //! The pixel check (`ngfxe_skin::v5::cutout::verify`) makes a view again only with `--originals DIR`: each original
-//! read there, held to its `sha256` and `size`, and the picture to it pixel for pixel. Without it each view says *not
-//! made again*, a note, never a failure.
+//! read there ([`Originals`]), held to its `sha256` and `size`, and the picture to it pixel for pixel. Without it each
+//! view says *not made again*, a note, never a failure.
 //!
 //! **A family this build leaves out**: a package that fits no registered board is refused, unless every product it
 //! names is in the product catalog and of a family this build registers none of (the `tiku` packages without the
@@ -36,7 +37,9 @@
 //! package to this check before it writes it over a built-in one ([`check_these`]).
 
 pub(crate) mod fit;
+pub(crate) mod originals;
 pub(crate) mod schema;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -46,6 +49,7 @@ use ngfxe_skin::picture;
 use ngfxe_skin::ring::chords_contain;
 use ngfxe_skin::v5::{self, Folder, Kind, MANIFEST, Package, README, View};
 
+use crate::checks::skins::originals::Originals;
 use crate::util::report::{Print as _, Report};
 
 /// A path of the built-in packages' folder, from the workspace's root: the one place xtask spells where they are (a
@@ -282,11 +286,12 @@ pub(crate) fn check_these(
     let facts = ngfxe_catalog_facts::read(root)?;
     let sides = fit::catalog_sides(&facts);
     let catalog = facts.pictures();
+    let originals = assets.map(Originals::new);
     for b in packages {
         if !only.is_empty() && !only.contains(&b.folder.package.id.as_str()) {
             continue;
         }
-        check_one(&mut r, root, &facts, &rules, b, assets)?;
+        check_one(&mut r, root, &facts, &rules, b, originals.as_ref())?;
         // each outline scored on its own picture; each side key where the catalog puts it
         fit::check_scores(&mut r, &b.folder, low);
         fit::check_sides(&mut r, &sides, &b.folder);
@@ -369,7 +374,7 @@ fn check_one(
     facts: &ngfxe_catalog_facts::Facts,
     rules: &crate::util::policy::Derived,
     b: &Builtin,
-    assets: Option<&Path>,
+    originals: Option<&Originals<'_>>,
 ) -> Result<()> {
     let registered: Vec<_> = ngfxe_catalogue::CATALOGUE.products().collect();
     let products = registered.as_slice();
@@ -434,15 +439,25 @@ fn check_one(
             lights_on_phone(r, f, &l.id, v);
         }
     }
-    let held = match assets {
-        Some(a) => {
-            let at = a.join(SKINS).join(&p.id);
-            let (with, found) = f.with_originals(|o| std::fs::read(at.join(&o.file)).ok());
-            for e in &found.errors {
-                r.fail(format!("{}: in {HELD} ({}): {e}", p.id, at.display()));
+    let held = match originals {
+        Some(folder) => {
+            let unread = RefCell::new(None);
+            let (with, found) = f.with_originals(|o| {
+                folder.read(&p.id, o).unwrap_or_else(|e| {
+                    unread.borrow_mut().get_or_insert(e);
+                    None
+                })
+            });
+            if let Some(e) = unread.into_inner() {
+                return Err(e);
             }
-            for n in &found.notes {
-                r.fail(format!("{}: {n} in {}", p.id, at.display()));
+            for e in found
+                .errors
+                .iter()
+                .map(ToString::to_string)
+                .chain(found.notes.iter().map(ToString::to_string))
+            {
+                r.fail(format!("{}: in {HELD}: {e}", p.id));
             }
             with
         }

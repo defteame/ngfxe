@@ -37,6 +37,7 @@ use ngfxe_skin::v5::{self, Folder, Side, View};
 use serde_json::{Value, json};
 
 use crate::checks::skins::DIR;
+use crate::checks::skins::originals::Originals;
 
 /// The built-in packages as folders, in their folders' order, each opened from its folder's files
 /// (`v5::Folder::from_files`).
@@ -121,6 +122,7 @@ fn args(rest: &[String]) -> Result<Args> {
 /// A package or picture that cannot be read, a manifest that cannot be written.
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     let a = args(rest)?;
+    let originals = a.originals.as_deref().map(Originals::new);
     let mut report = Vec::new();
     let mut failing = 0usize;
     for (dir, folder) in packages(root)? {
@@ -145,7 +147,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
                 if view.picture.is_svg() {
                     continue;
                 }
-                let (pic, scale, source) = picture_of(&folder, view, a.originals.as_deref())?;
+                let (pic, scale, source) = picture_of(&folder, view, originals.as_ref())?;
                 let view_id = view.name();
                 let run = Run {
                     score_only: a.score_only,
@@ -233,16 +235,19 @@ fn decode(bytes: &[u8], file: &str) -> Result<ngfxe_skin::Picture> {
 
 /// A view's picture as luminance's source: its original (from `originals`) where held there, else its own; the scale
 /// (picture pixels an outline pixel) and which it was.
-fn picture_of(folder: &Folder, v: &View, originals: Option<&Path>) -> Result<(ngfxe_skin::Picture, f64, String)> {
+fn picture_of(
+    folder: &Folder,
+    v: &View,
+    originals: Option<&Originals<'_>>,
+) -> Result<(ngfxe_skin::Picture, f64, String)> {
     let id = &folder.package.id;
-    if let (Some(dir), Some(o)) = (originals, v.picture.original.as_ref()) {
-        let at = dir.join(crate::checks::skins::SKINS).join(id).join(&o.file);
-        if let Ok(bytes) = std::fs::read(&at) {
-            let pic = decode(&bytes, &o.file)?;
-            let size = folder.sizes().get(&v.picture.file).copied();
-            let scale = size.map_or(1.0, |s| pic.width as f64 / f64::from(s[0]));
-            return Ok((pic, scale, format!("original {}", o.file)));
-        }
+    if let (Some(held), Some(o)) = (originals, v.picture.original.as_ref())
+        && let Some(bytes) = held.read(id, o)?
+    {
+        let pic = decode(&bytes, &o.file)?;
+        let size = folder.sizes().get(&v.picture.file).copied();
+        let scale = size.map_or(1.0, |s| pic.width as f64 / f64::from(s[0]));
+        return Ok((pic, scale, format!("original {}", o.file)));
     }
     let bytes = folder
         .file(&v.picture.file)

@@ -296,8 +296,8 @@ What each does:
   and fits it to the phones it names.
 - `cargo xtask skins schema` holds the schema to the reader and the format page.
 - `cargo xtask skins check` adds [the built-in packages' rules](../formats/skin.md#the-built-in-packages) and every
-  product's default skin. With `--originals <folder>` (the originals under `skins/<package>/` in it), it also makes
-  each view again from its original.
+  product's default skin. With `--originals <folder>` (the originals under `skins/<package>/` in it, or anywhere in it
+  under another name: they are found by their SHA-256), it also makes each view again from its original.
 
 To see it:
 
