@@ -212,7 +212,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
 
   it("lists the contacts, the messages, the calendar and the calls to export", async () => {
     const { user } = await section();
-    await user.click(within(region()).getByRole("button", { name: "Export all content…" }));
+    await user.click(await within(region()).findByRole("button", { name: "Export all content…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: "Apps and games" })).toBeChecked();
     for (const list of [/^Contacts/, /^Text messages/, /^Calendar/, /^Calls/]) {
@@ -466,6 +466,8 @@ describe("The lists such a phone keeps in its files", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     const row = await dialog.findByRole("checkbox", { name: /^Contacts/ });
     expect(row).toBeChecked();
+    // the lists alone: the hundreds of files beside them take seconds
+    await user.click(dialog.getByRole("checkbox", { name: /^File system/ }));
     await user.click(dialog.getByRole("button", { name: "Export" }));
     const noSim = /There is no SIM card in the phone, so what the card keeps/;
     expect(await dialog.findByText(noSim, {}, EXPORTED)).toBeInTheDocument();
@@ -485,6 +487,7 @@ describe("The lists such a phone keeps in its files", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: /^Contacts/ })).toBeDisabled();
     expect(dialog.getAllByText("Can't be read")).toHaveLength(4);
+    await user.click(dialog.getByRole("checkbox", { name: /^File system/ }));
     await user.click(dialog.getByRole("button", { name: "Export" }));
     expect(await dialog.findByText(/^Exported \d+ files/, {}, EXPORTED)).toBeInTheDocument();
     for (const list of ["Contacts", "Text messages", "Calendar, to-do list and notes", "Calls"])
