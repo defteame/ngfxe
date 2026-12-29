@@ -1064,6 +1064,7 @@ pub static PRODUCT: Product = Product {
              20, 40 and 80 KB, ended its browser in 1, 7, 6 and 5 of 20 loads each, whole at 122 KB in 3 of 20; \
              loaded again after that, in 15 of 15; converted, those of 10 and 20 KB in none of 18 [C:run]",
         ),
+        pages_slow: Fact::Unknown("not measured"),
         files: Fact::c(
             true,
             unit!(

@@ -657,6 +657,7 @@
           "multimedia": false,
           "packet_data": false,
           "pages_end_browser": false,
+          "pages_slow": false,
           "stream": "no",
           "sync": "no"
         },

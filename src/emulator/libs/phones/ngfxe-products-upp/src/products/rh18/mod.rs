@@ -588,6 +588,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(false, NO_HTML),
         html: Fact::c(false, NO_HTML),
         pages_end_browser: Fact::c(false, NO_HTML),
+        pages_slow: Fact::Unknown("not measured: its browser reads WML alone"),
         files: Fact::c(false, NO_FILES),
         lists: shared::content::CONTACTS_ALONE,
         contacts_in: shared::content::CONTACTS_ASKED,

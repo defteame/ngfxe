@@ -319,6 +319,7 @@ pub static PRODUCT: Product = Product {
              before the page was whole; pages of 20 and 40 KB ended it in none of 20; converted, that of 122 KB in none \
              of 10 [C:run]",
         ),
+        pages_slow: Fact::Unknown("not measured"),
         files: Fact::c(true, "doc:nhl10/Repair_Hints_3.0 p. 9 (C: drive on flash)"),
         lists: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),
         contacts_in: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),

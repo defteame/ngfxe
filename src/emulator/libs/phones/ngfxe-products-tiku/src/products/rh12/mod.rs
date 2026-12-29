@@ -1190,6 +1190,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         pages_end_browser: Fact::Unknown("nobody has looked for such a page; no page of its runs ended it"),
+        pages_slow: Fact::Unknown("not measured"),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
         lists: Fact::c(
             CableLists::ALL,

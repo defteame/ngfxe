@@ -22,6 +22,7 @@ const ALL: FaceAbilities = FaceAbilities {
     browser: true,
     html: true,
     pages_end_browser: false,
+    pages_slow: false,
     files: true,
     lists: CableLists::ALL,
     content: true,
@@ -155,6 +156,32 @@ fn the_models_whose_browser_some_pages_end() {
     }
 }
 
+/// The models measured to keep a person waiting a minute and longer for an article as its site sends it, whose new
+/// phones the apps start with pages converted. The others are not measured, and say so.
+#[test]
+fn the_models_whose_articles_come_slowly() {
+    let mut with: Vec<&str> = CATALOGUE
+        .products()
+        .filter(|p| p.abilities.pages_slow.value() == Some(true))
+        .inspect(|p| assert_ne!(p.abilities.html.value(), Some(false), "{}", p.designator))
+        .map(|p| p.designator)
+        .collect();
+    with.sort_unstable();
+    let want: &[&str] = if cfg!(feature = "upp-omap1") {
+        &["RA-2", "RM-12"]
+    } else {
+        &[]
+    };
+    assert_eq!(with, want);
+    // and its faces say so
+    for p in CATALOGUE.products() {
+        for b in p.boards {
+            let says = board_face(&CATALOGUE, b).is_ok_and(|f| f.abilities.pages_slow);
+            assert_eq!(says, with.contains(&p.designator), "{}", b.id);
+        }
+    }
+}
+
 /// A model with a build whose folders are known keeps files.
 #[test]
 fn a_model_with_folders_keeps_files() {
@@ -185,6 +212,7 @@ fn a_face_carries_its_model_s_abilities() {
         browser: true,
         html: false,
         pages_end_browser: false,
+        pages_slow: false,
         files: false,
         lists: CableLists::ALL,
         content: false,

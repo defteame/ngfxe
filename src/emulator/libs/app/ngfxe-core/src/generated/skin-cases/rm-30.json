@@ -1673,6 +1673,7 @@
           "multimedia": true,
           "packet_data": true,
           "pages_end_browser": false,
+          "pages_slow": false,
           "stream": "no",
           "sync": "sent_alone"
         },

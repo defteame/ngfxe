@@ -867,6 +867,12 @@ pub static PRODUCT: Product = Product {
             "survey:runs: on a new phone's first start the push program first asked for a message 79.0 to 99.6 s after \
              the registration, in six starts, the slowest with three programs opened as the desk came (4.10.0) [C:run]",
         ),
+        pages_slow: Fact::c(
+            true,
+            "survey:runs: 4.10.0 in coding scheme CS-4 on four timeslots: a Wikipedia article (366 KB) as its site sends it \
+             shows its first text after about 135 s, the front page of BBC News (401 KB) after 93 s; converted, each \
+             after 9 s [C:run]",
+        ),
         download_slots: Fact::c(
             4,
             "survey:runs: 4.10.0 names GPRS multislot class 10 as it attaches; in coding scheme CS-4 a page of 122 KB \

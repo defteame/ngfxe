@@ -161,6 +161,7 @@ export const MOCK_FACE: Face = {
     browser: true,
     html: true,
     pages_end_browser: false,
+    pages_slow: false,
     files: true,
     lists: { contacts: true, messages: true, calendar: true, calls: true },
     content: true,

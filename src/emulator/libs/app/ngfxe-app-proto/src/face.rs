@@ -438,6 +438,9 @@ pub struct FaceAbilities {
     /// Some HTML pages, as their sites send them, end its browser by themselves, so a new phone with it starts with
     /// pages converted. Not known counts as none.
     pub pages_end_browser: bool,
+    /// An article of today's web, as its site sends it, shows no text for a minute and longer, so a new phone with it
+    /// starts with pages converted. Not measured counts as no.
+    pub pages_slow: bool,
     /// It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
     pub files: bool,
     /// The lists it gives a computer over its cable. An app leaves the others out, and says so.
@@ -525,6 +528,7 @@ impl Default for FaceAbilities {
             browser: true,
             html: true,
             pages_end_browser: false,
+            pages_slow: false,
             files: true,
             lists: CableLists::default(),
             content: true,

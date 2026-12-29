@@ -513,6 +513,9 @@ pub struct Abilities {
     /// opened from, and everything else goes on. An app starts a new phone of it with pages converted. `Unknown`: none
     /// that anyone has seen.
     pub pages_end_browser: Fact<bool>,
+    /// An article of today's web, as its site sends it, shows no text for a minute and longer. An app starts a new phone
+    /// of it with pages converted. `Unknown`: not measured.
+    pub pages_slow: Fact<bool>,
     /// Files: it has a file system, which a computer lists and reads. One without keeps its contacts, texts and notes
     /// as records of its permanent memory.
     pub files: Fact<bool>,
@@ -648,6 +651,7 @@ impl Abilities {
             browser: Fact::Unknown(why),
             html: Fact::Unknown(why),
             pages_end_browser: Fact::Unknown(why),
+            pages_slow: Fact::Unknown(why),
             files: Fact::Unknown(why),
             lists: Fact::Unknown(why),
             contacts_in: Fact::Unknown(why),

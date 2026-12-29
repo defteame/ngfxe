@@ -249,6 +249,7 @@ impl Walker {
             browser,
             html,
             pages_end_browser,
+            pages_slow,
             files,
             lists,
             contacts_in,
@@ -271,6 +272,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.browser"), browser);
         self.fact(&format!("{designator}.abilities.html"), html);
         self.fact(&format!("{designator}.abilities.pages_end_browser"), pages_end_browser);
+        self.fact(&format!("{designator}.abilities.pages_slow"), pages_slow);
         self.fact(&format!("{designator}.abilities.files"), files);
         self.fact(&format!("{designator}.abilities.lists"), lists);
         self.fact(&format!("{designator}.abilities.contacts_in"), contacts_in);

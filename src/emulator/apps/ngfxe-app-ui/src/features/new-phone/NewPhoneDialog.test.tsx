@@ -140,9 +140,12 @@ describe("Start's dialog", () => {
     expect(h.store.getState().phone?.options.internet_content).toBe("adapted");
   });
 
-  it("has pages converted at first for a phone whose browser some pages end", async () => {
+  it.each([
+    ["whose browser some pages end", { pages_end_browser: true }],
+    ["on which an article shows no text for a minute", { pages_slow: true }],
+  ])("has pages converted at first for a phone %s", async (_, can) => {
     const { h, user, row } = await modelPage();
-    browser(h, { pages_end_browser: true });
+    browser(h, can);
     const dialog = await configure(user, row);
     expect(h.store.getState().draft.internet_content).toBe("adapted");
     expect(dialog.querySelectorAll("[data-config-section][data-changed]")).toHaveLength(0);

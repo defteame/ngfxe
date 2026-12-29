@@ -2574,6 +2574,11 @@ html: boolean,
  */
 pages_end_browser: boolean,
 /**
+ * An article of today's web, as its site sends it, shows no text for a minute and longer, so a new phone with it
+ * starts with pages converted. Not measured counts as no.
+ */
+pages_slow: boolean,
+/**
  * It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
  */
 files: boolean,
