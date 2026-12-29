@@ -130,6 +130,11 @@ impl LineIn {
         self.stood.iter().any(Stood::sounds)
     }
 
+    /// Whether anything of the inputs is heard as the way stands now.
+    pub(crate) fn sounding(&self) -> bool {
+        self.stood.last().is_some_and(Stood::sounds)
+    }
+
     /// Lays the inputs' sound over `pairs`, left and right in turn, the host's samples from `from` on.
     pub(crate) fn over(&mut self, from: u64, pairs: &mut [i16]) {
         let end = from + (pairs.len() / 2) as u64;

@@ -27,7 +27,7 @@ use ngfxe_emu_core::build::{NodeRefusal, Spawner};
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, HostPort, Input, MediaView, Panel, PhoneIo, PortKind, ReportAsk, ReportSection,
-    SoundContent, SoundStream, Switch,
+    SoundContent, SoundStream, SurfaceParts, Switch, Tone,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
@@ -1057,11 +1057,24 @@ impl Omap1Node {
 /// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the camera, the keys, the lid, the
 /// battery's door and the touch screen.
 impl PhoneIo for Omap1Node {
-    /// Of the front panel the chip has the display's sleep ([`crate::screens`]) and, on a board with a connector for it,
-    /// whether the USB cable is in; the rest is the other node's.
+    /// The tone, where the board has a codec.
+    fn answers(&self) -> SurfaceParts {
+        if self.fab.d.sound.is_some() {
+            SurfaceParts::TONE
+        } else {
+            SurfaceParts::NONE
+        }
+    }
+
+    /// Of the front panel the chip has its codec's sound, the display's sleep ([`crate::screens`]) and, on a board with
+    /// a connector for it, whether the USB cable is in; the rest is the other node's.
     fn panel(&self) -> Panel {
         let d = &self.fab.d;
+        let sound = d.sound.as_deref();
         Panel {
+            tone: sound.map(|s| Tone {
+                on: s.sounding(d.line.as_deref()),
+            }),
             display_asleep: d.screens.asleep(),
             usb: d.socket.is_some().then_some(d.usb.cable),
             ..Panel::default()

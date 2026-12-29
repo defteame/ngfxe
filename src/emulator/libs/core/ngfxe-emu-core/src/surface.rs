@@ -206,8 +206,9 @@ pub struct LightEdge {
     pub level: u8,
 }
 
-/// The tone: whether any of the phone's sound is audible (the sound is in [`PhoneIo::sound`]'s streams). Its pitch is a
-/// sound model's inspector view ([`names::SOUND_PITCH`](crate::inspect::names::SOUND_PITCH): the HLE mixer's loudest
+/// The tone: whether any of the phone's sound is audible (the sound is in [`PhoneIo::sound`]'s streams). Every node
+/// that sounds answers it for its own sound, and the phone's is on while any of theirs is ([`Panel::or`]). Its pitch is
+/// a sound model's inspector view ([`names::SOUND_PITCH`](crate::inspect::names::SOUND_PITCH): the HLE mixer's loudest
 /// voice), not part of the surface.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Tone {
@@ -301,13 +302,17 @@ pub struct Panel {
 }
 
 impl Panel {
-    /// This panel, each part it lacks taken from `other`: how the machine combines its nodes' panels. A board where two
-    /// nodes answer one part is refused ([`SurfaceParts::twice`]), so nothing is chosen between answers or summed.
+    /// This panel, each part it lacks taken from `other`: how the machine combines its nodes' panels. The tone is on
+    /// where either is. A board where two nodes answer another part is refused ([`SurfaceParts::twice`]), so nothing is
+    /// chosen between answers or summed.
     #[must_use]
     pub fn or(self, other: Panel) -> Panel {
         Panel {
             powered: self.powered.or(other.powered),
-            tone: self.tone.or(other.tone),
+            tone: match (self.tone, other.tone) {
+                (Some(a), Some(b)) => Some(Tone { on: a.on || b.on }),
+                (a, b) => a.or(b),
+            },
             vibra: self.vibra.or(other.vibra),
             supply: self.supply.or(other.supply),
             headset: self.headset.or(other.headset),
@@ -321,8 +326,9 @@ impl Panel {
 }
 
 /// The scalar parts of the surface a node answers ([`PhoneIo::answers`]), as bits: the [`Panel`]'s parts and the radio
-/// the [`Network`] binds. A phone has one of each, so one node answers each. The lists (lights, displays, media,
-/// streams) are not here: each node answers its own, and they concatenate.
+/// the [`Network`] binds. A phone has one of each, so one node answers each; the tone alone is every node's that sounds
+/// ([`Tone`]). The lists (lights, displays, media, streams) are not here: each node answers its own, and they
+/// concatenate.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct SurfaceParts(u16);
 
@@ -400,13 +406,17 @@ impl SurfaceParts {
     }
 
     /// The first part (in [`SurfaceParts::EACH`] order) that two of `answers` declare, with its name and the two nodes;
-    /// `None` when each part has at most one answer, as a board's surface must.
+    /// `None` when each part has at most one answer, as a board's surface must. The tone may have several ([`Tone`]).
     #[must_use]
     pub fn twice(answers: &[SurfaceParts]) -> Option<(SurfaceParts, &'static str, usize, usize)> {
-        SurfaceParts::EACH.iter().find_map(|&(part, name)| {
+        let one = SurfaceParts::EACH
+            .iter()
+            .filter(|(part, _)| *part != SurfaceParts::TONE);
+        let mut twice = one.filter_map(|&(part, name)| {
             let mut who = answers.iter().enumerate().filter(|(_, a)| a.has(part)).map(|(i, _)| i);
             Some((part, name, who.next()?, who.next()?))
-        })
+        });
+        twice.next()
     }
 }
 
@@ -1108,6 +1118,22 @@ mod tests {
             SurfaceParts::twice(&[SurfaceParts::NONE, both, cmt]).map(|t| (t.2, t.3)),
             Some((1, 2))
         );
+        // the tone is each node's that sounds
+        assert_eq!(SurfaceParts::twice(&[cmt.with(SurfaceParts::TONE), ape]), None);
+    }
+
+    /// Any node that sounds has the phone's tone on, in either order; a node without one changes nothing.
+    #[test]
+    fn the_tone_is_on_while_any_node_sounds() {
+        // the node numbered 1 sounds
+        let node = |n| Part(n, SurfaceParts::TONE).panel();
+        let on = |p: Panel| p.tone.map(|t| t.on);
+        assert_eq!(on(node(0).or(node(2))), Some(false));
+        assert_eq!(on(node(0).or(node(1))), Some(true));
+        assert_eq!(on(node(1).or(node(0))), Some(true));
+        let none = Part(3, SurfaceParts::NONE).panel();
+        assert_eq!((on(none.or(node(1))), on(node(0).or(none))), (Some(true), Some(false)));
+        assert_eq!(on(none.or(none)), None);
     }
 
     /// A two-node phone: a modem node (0) answers what hangs on its power chip (the outputs' power, the vibra, the

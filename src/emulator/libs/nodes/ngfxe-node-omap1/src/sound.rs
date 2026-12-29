@@ -170,6 +170,12 @@ impl Sound {
         );
     }
 
+    /// Whether the host hears anything now, of the codec's frames or of the sound at its line inputs `line`.
+    pub(crate) fn sounding(&self, line: Option<&LineIn>) -> bool {
+        // the mean has a clip wherever the difference has one, and silence is none
+        self.mean.sounding().0 || line.is_some_and(LineIn::sounding)
+    }
+
     /// The host's sample at which it hears what the codec's outputs have at `now`.
     pub(crate) fn sample_of(&self, now: Time) -> u64 {
         self.mean.sample_of(now.0 / crate::REFERENCE_TICKS) + BEHIND

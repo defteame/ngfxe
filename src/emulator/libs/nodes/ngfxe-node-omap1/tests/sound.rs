@@ -10,7 +10,7 @@ mod support;
 
 use ngfxe_cpu_arm::ArmBus as _;
 use ngfxe_emu_core::pins::i2c::I2cTarget as _;
-use ngfxe_emu_core::surface::{PhoneIo as _, SoundContent};
+use ngfxe_emu_core::surface::{PhoneIo as _, SoundContent, SurfaceParts, Tone};
 use ngfxe_emu_core::{Effects, FaultPolicy, LinkItem, Node as _, NodeRun, Origin, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::{clocks, latches, mcbsp};
@@ -138,6 +138,23 @@ fn the_host_hears_what_the_port_sends() {
     for [left, right] in &got[600..1_400] {
         assert!((7_990..=8_045).contains(left), "{left}");
         assert!((-3_010..=-2_990).contains(right), "{right}");
+    }
+}
+
+/// The node answers the tone for its own sound: on while the host hears something of the frames, off while they are
+/// silence.
+#[test]
+fn the_tone_is_on_while_the_codec_sounds() {
+    let mut n = node(true);
+    assert_eq!(
+        (n.answers(), SurfaceParts::of(&n)),
+        (SurfaceParts::TONE, SurfaceParts::TONE)
+    );
+    run(&mut n, FRAME / 2);
+    for (from, level, on) in [(0, 0, false), (160, 9_000, true), (320, 0, false)] {
+        send(&mut n, from, &[[level, -level]; 160]);
+        let _ = heard(&mut n);
+        assert_eq!(n.panel().tone, Some(Tone { on }), "from frame {from}");
     }
 }
 
@@ -274,6 +291,7 @@ fn the_line_inputs_are_heard_through_the_bypass() {
     let ([left, right], sha256, content) = station();
     let mut n = radio();
     assert!(next(&mut n, 80).iter().all(|p| *p == [0, 0]), "nothing at the inputs");
+    assert_eq!(n.panel().tone, Some(Tone { on: false }));
     say(&mut n, [left.word(), right.word()]);
     assert!(next(&mut n, 80).iter().all(|p| *p == [0, 0]), "not given yet");
     let mut wants = Vec::new();
@@ -285,6 +303,8 @@ fn the_line_inputs_are_heard_through_the_bypass() {
         let got = next(n, 80);
         assert_eq!(got.len(), 160);
         assert!(got.iter().all(|p| *p == want), "{what}: {:?}", got[0]);
+        let on = want != [0, 0];
+        assert_eq!(n.panel().tone, Some(Tone { on }), "{what}");
     };
     hears(&mut n, [2_500, -1_250], "0 dB");
     // a word from the other node has the node look at the codec's settings, as the software's own word does

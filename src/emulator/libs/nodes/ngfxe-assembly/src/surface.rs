@@ -156,7 +156,8 @@ impl BoardSurface {
     ///
     /// # Errors
     ///
-    /// [`TwoAnswers`]: two nodes declare one part (a battery, a SIM holder or a vibra belongs to one node).
+    /// [`TwoAnswers`]: two nodes declare one part (a battery, a SIM holder or a vibra belongs to one node; the tone is
+    /// each node's that sounds).
     pub(crate) fn of(board: &Board, built: &[(&'static Node, Declared)]) -> Result<BoardSurface, TwoAnswers> {
         let nodes: Vec<&'static str> = built.iter().map(|(n, _)| n.id).collect();
         let answers: Vec<SurfaceParts> = built.iter().map(|(_, d)| d.answers).collect();
@@ -352,6 +353,9 @@ mod tests {
         )
         .expect("each part once");
         assert_eq!((t.answering(SurfaceParts::SUPPLY), t.sensor_node()), (Some(1), 1));
+        // both sound, as a phone whose telephone and applications each have a codec: no refusal
+        let sounds = [(cmt, modem.with(SurfaceParts::TONE)), (ape, face)].map(|(n, a)| (n, Declared::answering(a)));
+        assert!(BoardSurface::of(&two, &sounds).is_ok());
         // no node answers the supply: the sensor's reading goes to node 0
         let bare = BoardSurface::of(
             &two,
