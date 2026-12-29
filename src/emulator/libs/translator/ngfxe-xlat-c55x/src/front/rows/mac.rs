@@ -325,7 +325,10 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
                 "01" => Acc::Add,
                 _ => Acc::Sub,
             };
-            smem_cmem(t, o, how).map(|_| ())
+            t.low_read = t.rev2();
+            let made = smem_cmem(t, o, how);
+            t.low_read = false;
+            made.map(|_| ())
         }
         // MACM[R]Z [T3 = ]Smem, Cmem, ACx (`mac::smem_cmem`'s delay form): the word copied to the next in its page too
         "11010000 MMMMMMMM Urddxxcc" if t.rev2() => {

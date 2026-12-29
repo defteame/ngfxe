@@ -95,6 +95,9 @@ pub(crate) struct Tx {
     /// A `dbl(Lmem)` read's operand is being formed (`rows::lword`, with [`BusRules::FAR_READS`]): its long word may
     /// lie in another page, both words then read in one access ([`Tx::read_long`]).
     pub(super) long_far: bool,
+    /// The word a multiply reads beside its coefficient is being formed (revision 2's rows alone): its pointer, stepped
+    /// by the block since it was a small number, may stand on one of the first registers ([`Tx::low_data`]).
+    pub(super) low_read: bool,
     /// A single repeat's bundle is a block-repeat loop's last (`loops::repeat`): its iterations but the last decide no
     /// loop (`unit::p::gate` asks the loop only before the repeat's last), so they run as plain bundles.
     pub(super) single_at_end: bool,
@@ -176,6 +179,8 @@ pub(super) struct BundleState {
     /// The data addresses the bundle formed, and those whose write guard a bus access took ahead of itself
     /// (`Tx::before_bus_access`).
     pub(super) formed: Vec<Val>,
+    /// The address that may be one of the first registers' and whether it is (0/1): [`Tx::low_data`].
+    pub(super) low: Option<(Val, Val)>,
     pub(super) write_guarded: Vec<Val>,
     /// The granules' attributes the bundle loaded, by address (one load an address).
     pub(super) attrs: Vec<(Val, Val)>,
@@ -295,6 +300,7 @@ impl Tx {
             io_bundles: 0,
             io_loop: false,
             long_far: false,
+            low_read: false,
             single_at_end: false,
             lasts_ahead: false,
             failing: None,

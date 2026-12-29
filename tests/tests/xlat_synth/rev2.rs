@@ -441,6 +441,70 @@ fn the_first_words_of_page_1_are_the_blocks() {
     }
 }
 
+/// Runs `MPYM *AR0, *(CDP+T0), AC0 || SWAP T0, T2` in a loop that steps AR0 by `step` under `mask` before it, CDP around
+/// a ring of 22 words and the registers a small AR0 stands on each a value of its own; the bundles run in blocks, of 900, and the
+/// blocks' side exits.
+fn read_by_a_counter<R: Geometry>(step: u16, mask: u8) -> (u64, u64)
+where
+    Safe: Executor<C55x<R>>,
+{
+    let [hi, lo] = step.to_be_bytes();
+    // ADD #step, AR0; AND #mask, AR0; MPYM *AR0, *(CDP+T0), AC0 || SWAP T0, T2; B L7 back
+    let code = [
+        0x7B, hi, lo, 0x88, 0x18, mask, 0x88, 0xD1, 0x01, 0x03, 0x5F, 0x04, 0x4A, 0x72,
+    ];
+    let (mut a, mut b, mut ba, mut bb) = rev2(|| loop_case(1));
+    for bus in [&mut ba, &mut bb] {
+        let at = synth::CODE as usize;
+        bus.ram[at..at + code.len()].copy_from_slice(&code);
+    }
+    for c in [&mut a, &mut b] {
+        let r = c.regs_mut();
+        (r.arh, r.cdph, r.ar[0], r.cdp) = ([0; 8], 0, 0, 2);
+        (r.t[0], r.t[2], r.bk[2], r.bsa[4]) = (21, 8, 22, 0x706D);
+        (r.ier, r.ifr) = ([0x0F04, 0], [0x20A8, 0]);
+        // CDP alone circular
+        r.st[2] = r.st[2] & !0x1FF | 0x100;
+    }
+    let mut xl: Dispatcher<Safe, R> = Dispatcher::of(
+        Safe::new(),
+        DispatchOptions {
+            hot: 1,
+            ..DispatchOptions::default()
+        },
+    );
+    let ran = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 900)
+        .unwrap_or_else(|e| panic!("step {step:#x}, mask {mask:#x}: {e}"));
+    let sides = xl.stats.exits[2];
+    println!(
+        "xlat_synth rev2 a word by a counter, step {step:#x}, mask {mask:#x}: {ran} of 900 bundles in blocks, {sides} side exits"
+    );
+    (ran, sides)
+}
+
+/// A multiply through a pointer the block steps as a counter reads the register the pointer stands on, one of the first
+/// eight, or memory, without leaving the block; a register past them is another block's or the interpreter's.
+#[test]
+fn a_word_read_by_a_counter_stays_in_its_block() {
+    for (ran, sides) in [
+        read_by_a_counter::<Ram64K>(1, 0x07),
+        read_by_a_counter::<Ram80K>(1, 0x07),
+        // a register and a word of the memory in turn
+        read_by_a_counter::<Ram64K>(0x81, 0x87),
+        read_by_a_counter::<Ram80K>(0x81, 0x87),
+    ] {
+        assert!(ran > 860 && sides < 20, "{ran} bundles in blocks, {sides} side exits");
+    }
+    // half the 225 passes on the registers at 8 to 15; then registers past them, and memory every fourth
+    for (step, mask, least) in [(1, 0x0F, 90), (0x20, 0x7F, 90)] {
+        let (_, sides) = read_by_a_counter::<Ram80K>(step, mask);
+        assert!(
+            sides > least,
+            "a register past the first eight read in the block: {sides}"
+        );
+    }
+}
+
 /// `MOV [uns(]Smem[)] << #SHIFTW, ACx` past bit 23 runs in blocks, under every mode of the D unit it reads.
 #[test]
 fn a_load_shifted_past_bit_23_runs_in_blocks() {

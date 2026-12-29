@@ -599,11 +599,18 @@ fn indirect(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> Translat
 }
 
 /// [`indirect`], its plain path's word another page's where `far` ([`data_sized`]: a single operand's), else the fast
-/// path's alone (`Tx::data`: a soft-dual member's, whose word in another page stays the interpreter's).
+/// path's alone (`Tx::data`: a soft-dual member's, whose word in another page stays the interpreter's). A linear pointer
+/// of page 0 that was below 60h at the block's entry may be on a register still where the row asks ([`Tx::low_read`]).
 fn indirect_in(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool, far: bool) -> Translated<(Option<Stage>, Val)> {
     let tag = |off: i64| Val::C(super::rows::MMR_TAG | off);
+    let low = t.low_read
+        && size == Size::Word
+        && !circ
+        && matches!(p, Ptr::Ar(n) if u32::from(t.snap.ar[usize::from(n & 7)]) < MMR_END);
     let plain = |t: &mut Tx, pg: Val, off: Val| {
-        if far {
+        if low && pg == Val::C(0) && matches!(off, Val::V(_)) {
+            t.low_data(off)
+        } else if far {
             data_sized(t, pg, off, size)
         } else {
             t.data(pg, off)

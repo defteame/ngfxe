@@ -6,6 +6,10 @@
 use super::*;
 use ngfxe_xlat::ir::Var;
 
+/// The registers a pointer that is a counter is read on ([`Tx::low_data`]): the interrupt and status registers at 0 to 7
+/// (SPRU371F Table 2-2).
+const LOW_MMRS: u8 = 8;
+
 impl Tx {
     /// A guarded fast-path data word address from page `page` and 16-bit offset `off`: the internal RAM, not an MMR, a
     /// plain-memory page (when some are not). The address is the offset in page 0; past page 0, the page sits above its
@@ -34,6 +38,45 @@ impl Tx {
         }
         self.bundle.formed.push(a);
         Ok(a)
+    }
+
+    /// A word of page 0 at `off` to be read, a register or memory as the run finds it: one of the first [`LOW_MMRS`]
+    /// registers, or a word on the fast path as [`Tx::data`]'s. The registers past them are the interpreter's. For a
+    /// pointer that is a counter elsewhere, read through for the sake of the bundle's other effects (a multiply that
+    /// steps CDP by T0): it changes from pass to pass, so no variant can hold it.
+    pub(super) fn low_data(&mut self, off: Val) -> Translated<Val> {
+        let low = self.b.ltu(off, Val::C(i64::from(LOW_MMRS)));
+        let memory = if self.opts.slow_pages {
+            let at = self.attr_of(off);
+            let s = self.b.and(at, Val::C(i64::from(SLOW | MMR)));
+            self.b.eqz(s)
+        } else {
+            self.b.geu(off, Val::C(i64::from(MMR_END)))
+        };
+        let ok = self.b.or(low, memory);
+        self.guard(ok)?;
+        self.bundle.low = Some((off, low));
+        self.bundle.formed.push(off);
+        Ok(off)
+    }
+
+    /// The word at `a`, which [`Tx::low_data`] formed: the register where `low`, else memory (counted as a read there).
+    fn read_low(&mut self, a: Val, low: Val) -> Val {
+        let memory = self.b.eqz(low);
+        let m = self.member();
+        let at = m.writes.len();
+        m.reads.push((at, Some(memory)));
+        let mut v = self.b.read(a, Acc::BE16);
+        for k in 0..LOW_MMRS {
+            match rows::mmr_read(self, k) {
+                Ok(r) => {
+                    let here = self.b.eq(a, Val::C(i64::from(k)));
+                    v = self.b.select(here, r, v);
+                }
+                Err(e) => self.bundle.mmr_fail = Some(e.0),
+            }
+        }
+        v
     }
 
     /// A window past page 0 ([`Tx::data`]): the address of offset `off` in page `page` (a page the block wrote is
@@ -295,6 +338,9 @@ impl Tx {
         }
         if self.is_far(a) {
             return self.far_read(a);
+        }
+        if let Some((_, low)) = self.bundle.low.filter(|&(w, _)| w == a) {
+            return self.read_low(a, low);
         }
         if let Val::C(x) = a
             && x & rows::MMR_TAG != 0
