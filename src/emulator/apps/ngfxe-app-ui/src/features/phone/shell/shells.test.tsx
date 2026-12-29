@@ -963,6 +963,34 @@ describe("the top bar's menus under a mouse", () => {
   });
 });
 
+describe("the menu's panel under a mouse", () => {
+  it("hands the keyboard to the phone after each control and after a window it opens; a key leaves it there", async () => {
+    mediaLists();
+    await phone();
+    const user = userEvent.setup();
+    const keys = screen.getByRole("application");
+    const panel = must(document.querySelector<HTMLElement>('[data-menu="expanded"]'));
+    // the one button, whose word is Resume next
+    const pause = within(panel).getByRole("button", { name: "Pause" });
+    await user.click(pause);
+    expect(keys).toHaveFocus();
+    await user.click(within(panel).getByRole("radio", { name: "Unlimited" }));
+    expect(keys).toHaveFocus();
+    await user.click(within(panel).getByRole("button", { name: "Incoming call…" }));
+    await screen.findByRole("dialog", { name: "Incoming call" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    await waitFor(() => {
+      expect(keys).toHaveFocus();
+    });
+    pause.focus();
+    await user.keyboard("{Enter}");
+    expect(pause).toHaveFocus();
+  });
+});
+
 describe("the status bar under the menu's drawer", () => {
   it("starts the hint's words past the drawer while it stands over the bar's start, the meters in their place", async () => {
     // a narrower desktop window: the rail, its panel a drawer beside it over the stage and the bar's start

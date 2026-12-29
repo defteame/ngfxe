@@ -41,6 +41,7 @@ import { barsOf } from "../../shared/layout/shell";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { Pen, penAt } from "../../model/input/pen";
+import { doneWith } from "../../model/input/pointerFocus";
 import type { Rock } from "../../model/input/rock";
 import type { AppState } from "../../store/state";
 import type { PhoneSession } from "../../store/store";
@@ -326,6 +327,22 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const focusStage = useCallback(() => {
     box.current?.focus({ preventScroll: true });
   }, []);
+  // after the control's own work: where that opened a window or moved the keyboard, it stays there
+  useEffect(() => {
+    let after: ReturnType<typeof setTimeout> | undefined;
+    const clicked = (e: MouseEvent) => {
+      const control = doneWith(e);
+      clearTimeout(after);
+      after = setTimeout(() => {
+        if (control !== null && document.activeElement === control) focusStage();
+      });
+    };
+    document.addEventListener("click", clicked, true);
+    return () => {
+      clearTimeout(after);
+      document.removeEventListener("click", clicked, true);
+    };
+  }, [focusStage]);
   const staged = useRef(false);
   const stageCame = useCallback(() => {
     const at = document.activeElement;

@@ -461,6 +461,9 @@ describe("the emulator's group of Actions", () => {
     await user.click(must(unlimited));
     expect(h.store.getState().phone?.status.fast).toBe(true);
     expect(unlimited).toHaveAttribute("aria-checked", "true");
+    // the click gave the keyboard to the phone, and Tab brings it here again
+    expect(unlimited).not.toHaveFocus();
+    must(unlimited).focus();
     // the arrow held as a person holds it (Radix moves the choice with the focus while an arrow is down)
     await user.keyboard("{ArrowLeft>}");
     await waitFor(() => {
