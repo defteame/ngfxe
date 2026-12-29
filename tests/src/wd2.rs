@@ -7,7 +7,7 @@
 
 #[cfg(feature = "wd2")]
 pub mod cabled;
-#[cfg(feature = "wd2")]
+#[cfg(any(feature = "wd2", feature = "upp-omap1"))]
 pub mod pc;
 #[cfg(feature = "wd2")]
 pub mod phone;

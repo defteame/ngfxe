@@ -28,6 +28,8 @@ pub mod loose;
 pub mod near;
 pub mod offers;
 pub mod pc_sync;
+#[cfg(any(feature = "wd2", feature = "upp-omap1"))]
+pub mod phone;
 pub mod premade;
 pub mod rf;
 pub mod rig;

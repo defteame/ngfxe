@@ -4,7 +4,7 @@
 //! install flow over the virtual PC (`docs/architecture/apps.md#content-install`), on the phone's own time
 //! ([`Phone::meets`]).
 //!
-//! [`Phone::meets`]: super::phone::Phone::meets
+//! [`Phone::meets`]: crate::phone::Phone::meets
 
 use std::time::Duration;
 
@@ -170,7 +170,7 @@ impl Computer {
     }
 
     /// The phone's bytes up to `now`: the computer's.
-    pub(super) fn meet(&mut self, now: Duration, heard: &[u8]) -> Vec<u8> {
+    pub(crate) fn meet(&mut self, now: Duration, heard: &[u8]) -> Vec<u8> {
         self.crossed.0 += heard.len();
         if !heard.is_empty() {
             self.tail.extend_from_slice(heard);
