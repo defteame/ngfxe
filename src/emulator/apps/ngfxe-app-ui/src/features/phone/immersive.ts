@@ -14,6 +14,9 @@
 // Either way the bars begin hidden, and the arrow in the corner (`./shell/BarCorner.tsx`) brings them and takes them
 // away: one rule (`../../shared/layout/shell.ts`'s `barsOf`), read here (`useBars`).
 //
+// In the Android app *Full screen* is on until the person turns it off, on every window, and its shell puts Android's own
+// bars away with it, on every page (`useAndroidBars`).
+//
 // An installed app on Android is full screen already (`display_override`). iOS keeps its status bar over a home-screen
 // app: Apple's meta tags offer no hidden status bar (`apple-mobile-web-app-status-bar-style`:
 // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html),
@@ -27,10 +30,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
+import { tellShell } from "@ngfxe/host-web/transport";
 import { useFrame } from "@ngfxe/ui-kit/frame";
 import { overlayOpen } from "@ngfxe/ui-kit/overlay";
 
-import { inDesktop } from "../../core/env";
+import { host, inDesktop } from "../../core/env";
 import { useApp, useAppStore } from "../../store/context";
 import { installStore } from "../../store/install";
 import type { Face } from "../../core/types";
@@ -40,18 +44,21 @@ import { useShellLayout } from "../../shared/layout/ShellProvider";
 
 const inFull = (doc: Document): boolean => (doc.fullscreenElement ?? null) !== null;
 
+/** Whether *Full screen* is the browser's own alone: on a phone's window, but in the Android app, whose shell has it. */
+const browsersAlone = (phoneWindow: boolean): boolean => phoneWindow && host() !== "android";
+
 /** Whether the person's full screen is on: as they set it (`immersive`), on a phone's window the browser's own. */
 export function fullNow(
   { immersive }: Pick<AppState, "immersive">,
   phoneWindow: boolean,
   doc: Document = document,
 ): boolean {
-  return phoneWindow ? inFull(doc) : immersive;
+  return browsersAlone(phoneWindow) ? inFull(doc) : immersive;
 }
 
 /** Whether *Full screen* has anything to do: on a phone's window only where the browser has bars of its own to hide. */
 export function fullOffered(phoneWindow: boolean, doc: Document = document): boolean {
-  return !phoneWindow || (doc.fullscreenEnabled && !installStore.getState().installed);
+  return !browsersAlone(phoneWindow) || (doc.fullscreenEnabled && !installStore.getState().installed);
 }
 
 /** `fullNow`, followed. */
@@ -70,7 +77,7 @@ export function useFull(doc: Document = document): boolean {
     ),
     () => inFull(doc),
   );
-  return phoneWindow ? own : immersive;
+  return browsersAlone(phoneWindow) ? own : immersive;
 }
 
 /** `useFull` for what offers it: null where it has nothing to do (`fullOffered`). */
@@ -146,12 +153,12 @@ const keyboardOf = (doc: Document) => (doc.defaultView?.navigator as KeyboardLoc
  *  nothing, and it is not the page's to leave. */
 let askedBy: "person" | "turn" | null = null;
 
-/** The browser's own full screen, for one of the two, or left (null): asked for where there is one (never in the desktop
- *  app, nor on an iPhone), inside a press, without a word where the browser refuses, with the keys a browser keeps
+/** The browser's own full screen, for one of the two, or left (null): asked for where there is one (never in an app of
+ *  its own, nor on an iPhone), inside a press, without a word where the browser refuses, with the keys a browser keeps
  *  otherwise for a phone with a Ctrl key (`ctrl`); left only where the page asked for it, also where it comes after the
  *  page no longer wants it. */
 function browserFull(by: "person" | "turn" | null, doc: Document, ctrl = false): void {
-  if (inDesktop()) return;
+  if (host() !== "browser") return;
   const leave = () => {
     keyboardOf(doc)?.unlock?.();
     if (inFull(doc)) doc.exitFullscreen().catch(() => undefined);
@@ -192,6 +199,15 @@ export function setImmersiveFrom(
 ): void {
   app.setImmersive(on);
   browserFull(on ? "person" : null, doc, hasCtrl(app));
+}
+
+/** In the Android app: Android's own bars are away in full screen, on every page and from the start, and while a phone
+ *  lies on its side with the page. The shell does it, and puts them away again whenever Android brought them back. */
+export function useAndroidBars(): void {
+  const away = useApp((s) => s.immersive || s.lying !== null);
+  useEffect(() => {
+    tellShell(away ? "!bars away" : "!bars there");
+  }, [away]);
 }
 
 /** The browser leaving the full screen that the page asked for (a swipe, Escape) turns the page's own off. */

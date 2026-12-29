@@ -19,6 +19,7 @@ import { createStore } from "zustand/vanilla";
 import { displayMode, fingerOnly, onDisplayMode, type MediaHost } from "@ngfxe/ui-kit/env";
 import { storageOf } from "@ngfxe/ui-kit/storage";
 
+import type { Host } from "../core/env";
 import { DISMISSED_KEY, RAN_KEY, iosShare, type IosShare } from "../model/pwa/offer";
 
 /** The browser's install question, as Chrome hands it to the page. */
@@ -222,17 +223,19 @@ async function register(host: InstallHost, own: string | null): Promise<void> {
   }, CHECK_EVERY_MS);
 }
 
-/** What the page starts with: in an app of its own (the desktop's window, Android's), on the dev server, and its entry
- *  script's URL (else the document's: `entryScript`). */
+/** What the page starts with: where it runs, whether from the dev server, and its entry script's URL (else the
+ *  document's: `entryScript`). */
 interface InstallStart {
-  app: boolean;
+  where: Host;
   dev: boolean;
   own?: string;
 }
 
-/** The page as an installable app, from its start: nothing at all in an app of its own. */
+/** The page as an installable app, from its start: nothing at all in the desktop's window; in the Android app, that it
+ *  is an installed one, and nothing more. */
 export function startInstall(host: InstallHost, start: InstallStart): void {
-  if (start.app) return;
+  if (start.where === "android") installStore.setState({ installed: true, touch: fingerOnly(host) });
+  if (start.where !== "browser") return;
   actions = { reload: () => host.location.reload(), host };
   const touch = fingerOnly(host);
   installStore.setState({

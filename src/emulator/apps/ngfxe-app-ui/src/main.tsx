@@ -81,7 +81,7 @@ installDesktop();
 keepFrame();
 // the page as an installable app (its service worker, the browser's install question, its bars' colour), never in an
 // app of its own (the desktop's, Android's) or on the dev server (`./store/install.ts`)
-startInstall(window, { app: host() !== "browser", dev: import.meta.env.DEV });
+startInstall(window, { where: host(), dev: import.meta.env.DEV });
 root.render(<Starting />);
 
 // the page's environment and flags, once, before the core starts: fixed for the page's life

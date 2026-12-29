@@ -121,6 +121,42 @@ describe("full screen", () => {
     expect(unlock).toHaveBeenCalledOnce();
   });
 
+  it("is on from the start in the Android app, on a phone's window too, and takes Android's own bars with it", async () => {
+    const said: string[] = [];
+    vi.stubGlobal("ngfxeShell", {
+      postMessage: (word: string) => {
+        if (word.startsWith("!bars")) said.push(word);
+      },
+    });
+    try {
+      setWindowWidth(390, { resize: false });
+      installStore.setState({ installed: true });
+      const h = await runningPhone("dies/ab12-0100/r3/final.nor");
+      const s = () => h.store.getState();
+      expect([s().immersive, fullNow(s(), true), fullOffered(true)]).toEqual([true, true, true]);
+      expect(said).toEqual(["!bars away"]);
+      act(() => {
+        s().setImmersive(false);
+      });
+      expect([h.deps.prefs.get("ngfxe.immersive"), said.at(-1)]).toEqual(["off", "!bars there"]);
+      // a phone on its side has the whole screen, whatever was said of it upright
+      act(() => {
+        s().setLying("left");
+      });
+      expect(said.at(-1)).toBe("!bars away");
+      act(() => {
+        s().setLying(null);
+      });
+      expect(said.at(-1)).toBe("!bars there");
+      act(() => {
+        s().setImmersive(true);
+      });
+      expect(said.at(-1)).toBe("!bars away");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("is off on a desktop's window unless turned on, and kept in this browser", async () => {
     const h = await phone(1440, false);
     expect(view()).toBeNull();

@@ -90,7 +90,7 @@ function host(opts: { touch?: boolean; fine?: boolean; controller?: boolean; sec
 
 /** The page's promises and a worker's answer over its message port (a turn of Node's own event loop) settled. */
 const flush = () => new Promise((ok) => setTimeout(ok, 30));
-const START = { app: false, dev: false, own: "https://app.example/assets/main-AAAA.js" };
+const START = { where: "browser" as const, dev: false, own: "https://app.example/assets/main-AAAA.js" };
 
 beforeEach(() => {
   installStore.setState({
@@ -106,9 +106,18 @@ beforeEach(() => {
 });
 
 describe("the installable page", () => {
+  it("is an installed app from its start in the Android app, with nothing to install and no worker", async () => {
+    const h = host();
+    startInstall(h.h, { ...START, where: "android" });
+    await flush();
+    expect(installStore.getState()).toMatchObject({ installed: true, touch: true, question: null });
+    expect(h.listeners.size).toBe(0);
+    expect(h.container.register).not.toHaveBeenCalled();
+  });
+
   it("does nothing at all in an app of its own, and registers no worker on the dev server", async () => {
     const desk = host();
-    startInstall(desk.h, { ...START, app: true });
+    startInstall(desk.h, { ...START, where: "desktop" });
     await flush();
     expect(desk.listeners.size).toBe(0);
     expect(desk.container.register).not.toHaveBeenCalled();
@@ -302,7 +311,7 @@ describe("the installable page", () => {
     document.head.innerHTML = "";
     expect(entryScript(document)).toBeNull();
     const t = host();
-    startInstall(t.h, { app: false, dev: false });
+    startInstall(t.h, { where: "browser", dev: false });
     await flush();
     const w = new FakeWorker(true);
     t.reg.installing = w;

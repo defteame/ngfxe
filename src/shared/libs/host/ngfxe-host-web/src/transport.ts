@@ -75,6 +75,15 @@ export const ANDROID_CORE = "ngfxeCore";
 /** The name of the Android shell's own port, on every page the app shows. */
 export const ANDROID_SHELL = "ngfxeShell";
 
+/** A word of the page's to the app's shell: whether Android's own bars (its status bar, its navigation bar) are away. */
+export type ShellWord = "!bars away" | "!bars there";
+
+/** Says `word` to the Android app's shell; to nobody elsewhere. */
+export function tellShell(word: ShellWord): void {
+  const shell = (globalThis as Record<string, unknown>)[ANDROID_SHELL];
+  if (shell !== undefined) (shell as { postMessage(word: ShellWord): void }).postMessage(word);
+}
+
 /** Where this page runs, by what its host puts on it: Tauri's IPC, the Android shell's port. */
 export function host(): Host {
   if (typeof globalThis !== "object") return "browser";

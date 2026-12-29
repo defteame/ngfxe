@@ -31,6 +31,7 @@ import {
   loadMemoryCardDialog,
   loadSyncDialog,
 } from "../features/files";
+import { useAndroidBars } from "../features/phone/immersive";
 import { PhoneScreen } from "../features/phone/PhoneScreen";
 import { usePanelStart } from "../features/phone/shell/panelStart";
 import { TryIt } from "../features/try/TryIt";
@@ -144,6 +145,7 @@ function PageTitle() {
 }
 
 function AppBody() {
+  useAndroidBars();
   const store = useAppStore();
   const core = useCore();
   const phase = useApp((s) => s.phase);

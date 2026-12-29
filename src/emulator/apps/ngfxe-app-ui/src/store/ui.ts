@@ -13,6 +13,7 @@
 
 import { USUAL, type Side } from "@ngfxe/ui-kit/frame";
 
+import { host } from "../core/env";
 import type { Core, CoreInfo, Face } from "../core/types";
 import { lightOf, lightValue, SATURATION_KEY, STRENGTH_KEY, type StageLight } from "../model/lights/stageLight";
 import type { Prefs, SeenAt } from "../model/privacy/seen";
@@ -276,8 +277,8 @@ export interface UiState {
   /** The command palette is open (Ctrl K, ⌘K). */
   palette: boolean;
   dialog: DialogName | null;
-  /** *Full screen* as the person set it on a window that is no phone's, kept in this browser
-   *  (`../features/phone/immersive.ts`). */
+  /** *Full screen* as the person set it on a window that is no phone's, and on any in the Android app, kept in this
+   *  browser (`../features/phone/immersive.ts`). */
   immersive: boolean;
   /** The side of the page that is the device's foot while a phone held on its side lies so with the page on a phone's
    *  window; null: nothing lies so. Never kept. */
@@ -462,7 +463,8 @@ export function uiSlice(
     },
     palette: false,
     dialog: null,
-    immersive: prefs.get(IMMERSIVE_KEY) === "on",
+    // on from the start in the Android app, whose window has Android's bars to take away
+    immersive: (prefs.get(IMMERSIVE_KEY) ?? (host() === "android" ? "on" : "off")) === "on",
     lying: null,
     barsSaid: null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",

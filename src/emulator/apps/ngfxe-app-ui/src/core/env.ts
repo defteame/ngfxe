@@ -19,6 +19,7 @@ import {
   nativeCore,
   NGFXE_REGISTRY,
   type EnvFile,
+  type Host,
   type InternetWay,
   type Relay,
 } from "@ngfxe/core";
@@ -26,6 +27,7 @@ import {
 /** Where the page runs, whether that is the desktop app's window, and whether its core is the host's own (`@ngfxe/core`'s:
  *  the host's answer, not a guess). */
 export { host, inDesktop, nativeCore };
+export type { Host };
 
 /** The raw DPI of the monitor the desktop app's window is on (`@ngfxe/core/desktop`'s: null in a browser). */
 export { monitorDpi } from "@ngfxe/core/desktop";
