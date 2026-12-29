@@ -35,8 +35,8 @@ export interface StartAsk {
   /** When the phone was asked to start last, or its charger pulled out while it was dark; null: neither, or it has
    *  started since, or shows that it charges. */
   asked: number | null;
-  /** Its charger came in while it was off with its battery empty, and no key was pressed since: it charges and isn't on,
-   *  which its status alone doesn't say (`powered` either way). */
+  /** Its charger came in while it was off with its battery empty, or was in while it was dark, and no key was pressed
+   *  since: it charges and isn't on, which its status alone doesn't say (`powered` either way). */
   charges: boolean;
 }
 
@@ -84,6 +84,7 @@ export function askAfter(face: Pick<Face, "functions">, was: Seen, now: Seen, as
   if (!now.charger || now.keys_down.length > 0) charges = false;
   // not in the first moment of a session: its own start may hold the power key
   else if (!was.charger && !was.powered && was.guest_ms >= DARK_MS && tooEmpty(now)) charges = true;
+  else if (batteryNote(now, now.guest_ms, undefined) === "charging") charges = true;
   return held === ask.held && asked === ask.asked && charges === ask.charges ? ask : { held, asked, charges };
 }
 
@@ -103,6 +104,11 @@ export function batteryNote(
   if (asked === null || ask?.held !== null || s.powered) return null;
   return guest_ms - asked >= DARK_MS ? "empty" : null;
 }
+
+/** Whether a phone that only charges can be switched on by now: it shows its battery, which holds what a phone starts
+ *  at. */
+export const chargedEnough = (s: Pick<PhoneStatus, "drawn"> & Battery, ask: StartAsk | undefined): boolean =>
+  ask?.charges === true && s.drawn && !tooEmpty(s);
 
 /** What plugs the charger into the phone; null for a phone without a charger's socket. */
 export function plugCharger(face: Pick<Face, "connectors">): PhoneCommand | null {

@@ -7,7 +7,7 @@
 import { useState } from "react";
 
 import { telephoneDark } from "../../../model/skin/power";
-import { batteryNote, wakes } from "../../../model/status/emptyBattery";
+import { batteryNote, chargedEnough, wakes } from "../../../model/status/emptyBattery";
 import { useApp, useAppStore } from "../../../store/context";
 import type { AppState } from "../../../store/store";
 import { StageNote } from "./StageNote";
@@ -17,6 +17,8 @@ import { StageNote } from "./StageNote";
  *  again. */
 function offOf({ phone: p, pulse, switchingOff }: AppState, pressed: number | null): "phone" | "telephone" | null {
   if (p?.state !== "running" || switchingOff) return null;
+  // charged from empty: it was never on, and nothing switched it off
+  if (chargedEnough(p.status, p.startAsk)) return wakes(p.startAsk, pressed, pulse.guest_ms) ? null : "phone";
   if (p.status.switched_off !== true && (p.wasOn !== true || p.status.powered))
     return telephoneDark(p) ? "telephone" : null;
   const at = pulse.guest_ms;
@@ -29,8 +31,9 @@ export function OffNote({ covered, onPressed }: { covered: boolean; onPressed: (
   const store = useAppStore();
   const [pressed, setPressed] = useState<number | null>(null);
   const off = useApp((s) => offOf(s, pressed));
-  // once it is on, that press is over: switched off again right after, it says so at once
-  const on = useApp((s) => s.phone?.status.powered === true);
+  // once it is on, that press is over: switched off again right after, it says so at once. One that charges may count as
+  // powered before
+  const on = useApp((s) => s.phone?.status.powered === true && s.phone.startAsk?.charges !== true);
   if (on && pressed !== null) setPressed(null);
   if (off === null || covered) return null;
   return (

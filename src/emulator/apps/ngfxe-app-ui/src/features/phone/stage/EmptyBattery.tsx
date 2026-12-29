@@ -34,9 +34,7 @@ export function EmptyBattery({ covered, onPlugged }: { covered: boolean; onPlugg
       }
       data-battery-note={note}
     >
-      {note === "empty"
-        ? "The battery is empty"
-        : "The battery is charging. Switch the phone on with its power key when it shows the battery."}
+      {note === "empty" ? "The battery is empty" : "The battery is charging"}
     </StageNote>
   );
 }

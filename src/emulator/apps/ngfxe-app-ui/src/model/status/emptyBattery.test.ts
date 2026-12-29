@@ -10,6 +10,7 @@ import {
   askAfter,
   ASK_MS,
   batteryNote,
+  chargedEnough,
   plugCharger,
   startAsked,
   wakes,
@@ -35,6 +36,7 @@ function phone(from?: Parameters<typeof startAsked>[0]) {
       return batteryNote(now, now.guest_ms, ask);
     },
     ask: () => ask,
+    now: () => was,
   };
 }
 
@@ -187,6 +189,28 @@ describe("a phone with its battery empty and its charger in", () => {
     began.says({ guest_ms: 100, charger: true, powered: true });
     began.says({ guest_ms: 9_000, drawn: true });
     expect(began.ask().charges).toBe(false);
+  });
+
+  it("only charges too where a session begins with the charger in and it stays dark", () => {
+    const p = phone("kept");
+    p.says({ guest_ms: 100, charger: true, powered: true });
+    expect(p.ask().charges).toBe(false);
+    expect(p.says({ guest_ms: 1_500 })).toBe("charging");
+    expect(p.ask().charges).toBe(true);
+  });
+
+  it("can be switched on once it shows its battery with enough in it, until a key is pressed", () => {
+    const p = phone();
+    const can = (next: Partial<PhoneStatus>) => {
+      p.says(next);
+      return chargedEnough(p.now(), p.ask());
+    };
+    expect(can({ guest_ms: 5_000 })).toBe(false);
+    expect(can({ guest_ms: 5_250, charger: true, powered: true })).toBe(false);
+    expect(can({ guest_ms: 40_000, drawn: true, battery_permille: 29 })).toBe(false);
+    expect(can({ guest_ms: 90_000, battery_permille: 30 })).toBe(true);
+    expect(can({ guest_ms: 91_000, keys_down: POWER })).toBe(false);
+    expect(can({ guest_ms: 93_000, keys_down: [] })).toBe(false);
   });
 
   it("has its charger's plug by the phone's own socket, none without one", () => {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The note of a phone whose battery is too empty to start: there once the phone was asked and stays dark; its button
 // plugs the charger in and hands the keys back to the phone; then that it charges, until the phone draws its battery
-// itself; the first words again where the charger is pulled out before that; the power key works once there is enough.
+// itself; the first words again where the charger is pulled out before that; once there is enough, that the phone is off
+// (`./OffNote.tsx`), whose button switches it on.
 
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,13 +12,14 @@ import { DARK_MS, STARTS_AT } from "../../../model/status/emptyBattery";
 import { runningPhone } from "../../../test/app";
 
 const EMPTY = "The battery is empty";
-const CHARGING = /^The battery is charging\./;
+const CHARGING = "The battery is charging";
 const PLUG = { cmd: "plug", connector: "charger-jack", accessory: "charger" } as const;
 const KEY = "phone:everyday";
 /** For a wait on the phone's own time, which a loaded host makes slowly. */
 const LOADED = { timeout: 30_000 };
 
 const note = () => document.querySelector<HTMLElement>("[data-battery-note]");
+const off = () => document.querySelector<HTMLElement>("[data-off-note]");
 
 describe("the note of an empty battery", () => {
   it("stands at the stage's foot, then says that it charges until the phone draws its battery", async () => {
@@ -41,19 +43,20 @@ describe("the note of an empty battery", () => {
       expect(note()).toBeNull();
     }, LOADED);
     expect(phone()?.status.battery_permille).toBeLessThan(STARTS_AT);
-    // charged a while: its power key switches it on, and no note since
+    expect(off()).toBeNull();
+    // charged a while: it can be switched on, as any phone that is off
     await waitFor(() => {
-      expect(phone()?.status.battery_permille).toBeGreaterThanOrEqual(STARTS_AT);
+      expect(off()).toHaveTextContent("The phone is off");
     }, LOADED);
-    act(() => {
-      h.store.getState().pressPower();
-    });
+    expect(phone()?.status.battery_permille).toBeGreaterThanOrEqual(STARTS_AT);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Switch it on" }));
+    expect(off()).toBeNull();
     expect(h.store.getState().notice?.text).toBe("Power key held");
     expect(phone()?.poweringOff ?? null).toBeNull();
     await waitFor(() => {
       expect(phone()?.status.net).toBe("registered");
     }, LOADED);
-    expect(note()).toBeNull();
+    expect([note(), off()]).toEqual([null, null]);
   }, 60_000);
 
   it("says that it charges without a button, and that it is empty again with the charger out", async () => {
