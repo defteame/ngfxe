@@ -419,6 +419,8 @@ export const VARIABLES = [
   "--drawn-symbol-faint",
   "--drawn-symbol-lit",
   "--drawn-side-line",
+  "--drawn-own",
+  "--drawn-own-sign",
   "--drawn-focus",
   "--drawn-stroke",
   "--drawn-corner",

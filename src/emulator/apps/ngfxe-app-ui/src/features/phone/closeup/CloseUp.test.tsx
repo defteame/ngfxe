@@ -454,14 +454,14 @@ describe("a phone held sideways in a phone's window", () => {
     expect(key("kb-q")).toBeInTheDocument();
   });
 
-  it("has keys of its own that look like none of the phone's, by a word and all that is behind it", async () => {
+  it("has keys of its own that are none of the phone's, by a sign, a word and all that is behind it", async () => {
     page(844, 390, true);
     await running(LID, LARGE);
     const own = () => [...document.querySelectorAll<HTMLElement>("[data-own]")];
     /** Each of them by its word and its name; every one with the keyboard's sign, and none in the phone's keys. */
     const said = () => {
       for (const k of own()) {
-        expect(k.querySelector("svg.lucide-keyboard")).not.toBeNull();
+        expect(k.querySelector("[data-own-sign] svg")).not.toBeNull();
         expect(k).not.toHaveAttribute("data-look");
         expect(k.closest("[data-phone-keys]")).toBeNull();
       }

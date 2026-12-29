@@ -673,6 +673,21 @@ export const TOKENS = {
     default: "var(--faint-foreground)",
     doc: "a side key's and the top key's outline: the faint level (3:1 on the stage)",
   }),
+  "drawn-own": emu({
+    axis: "mode",
+    kind: "colour",
+    role: "stage",
+    default: "color-mix(in oklab, var(--foreground) 6%, var(--drawn-key))",
+    doc: "a key of the page's own among a phone's large ones: their grey",
+  }),
+  "drawn-own-sign": emu({
+    axis: "mode",
+    kind: "colour",
+    role: "stage",
+    default:
+      "color-mix(in oklab, var(--primary) 60%, color-mix(in oklab, var(--foreground) 62%, color-mix(in oklab, var(--foreground) 6%, var(--drawn-key))))",
+    doc: "the small sign beside its word, which says that it is the page's: the accent, softened to the keys' second print",
+  }),
   "drawn-focus": emu({
     axis: "mode",
     kind: "colour",
@@ -902,6 +917,7 @@ export const CONTRAST: readonly { text: ModeToken; ground: readonly ContrastGrou
   { text: "drawn-symbol", ground: ["drawn-key"], min: 4.5 },
   { text: "drawn-symbol-faint", ground: ["drawn-key"], min: 4.5 },
   { text: "drawn-side-line", ground: ["stage"], min: 3 },
+  { text: "drawn-own-sign", ground: ["drawn-own"], min: 4.5 },
 ];
 
 /**

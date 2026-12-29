@@ -8,7 +8,6 @@
 // keys are the phone's.
 
 import { memo, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { KeyboardIcon } from "lucide-react";
 
 import type { Hands } from "../../../model/input/latch";
 import {
@@ -59,6 +58,7 @@ import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
 import { KeyPrint, printSize, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
+import { SignLines } from "./SignLines";
 import { TurnHint } from "./TurnHint";
 import { UntouchedNote } from "./UntouchedNote";
 import { useFullScreen } from "./useFullScreen";
@@ -237,6 +237,7 @@ export function CloseUp({
       ),
     [layout, facts, face],
   );
+  const board = boardPrint([layout.swap, layout.programs], words);
   const down = (key: number) => isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
   const chr = face.typing?.third;
   const withChr = chr !== undefined && down(chr);
@@ -398,6 +399,7 @@ export function CloseUp({
               <BoardKey
                 at={layout.swap}
                 to={letters ? "arrows" : "letters"}
+                print={board}
                 onClick={() => {
                   setLetters(!letters);
                   setPrograms(false);
@@ -409,6 +411,7 @@ export function CloseUp({
               <BoardKey
                 at={layout.programs}
                 to={programs ? "numbers" : "programs"}
+                print={board}
                 onClick={() => {
                   setPrograms(!programs);
                   ui.focusStage();
@@ -439,36 +442,58 @@ const BOARDS = {
   numbers: { word: "Numbers", all: "Numbers and signs" },
 } as const;
 
-/** Such a key's sign, the room between it and the word and at their ends, and the word's sizes, CSS pixels: a key too
- *  narrow for the least of them beside the sign has the word under it. */
-const BOARD_SIGN = 16;
-const BOARD_ROOM = 13;
-const BOARD_WORD = { most: 12, least: 10.5 };
-/** How wide the widest of the words is, in its size: one for all of them, so they are one size. */
-const BOARD_WIDE = 4.4;
+/** Such a key's sign: a keyboard, in fine lines, and its size and weight. */
+const BOARD_SIGN = {
+  d:
+    "M5 5.7H19a2.9 2.9 0 0 1 2.9 2.9V15.7a2.9 2.9 0 0 1-2.9 2.9H5a2.9 2.9 0 0 1-2.9-2.9V8.6A2.9 2.9 0 0 1 5 5.7" +
+    "M6.6 10.2H6.61M10.2 10.2H10.21M13.8 10.2H13.81M17.4 10.2H17.41M8.1 14.4H15.9",
+  size: 16,
+  weight: 1.7,
+};
+/** How wide the widest of their words is, in its size; the size it has at most, and at least beside the sign; and the
+ *  room between the two and at their ends, CSS pixels. */
+const BOARD_WORD = { wide: 4.4, most: 11.5, least: 10.5, room: 12 };
 
-/** A key of the layout itself, which changes the keys: no key of the phone, so in the look of the page's bar, a sign and
- *  a word in a hairline, no cap. The word says where it leads. */
-function BoardKey({ at, to, onClick }: { at: Box; to: keyof typeof BOARDS; onClick: () => void }) {
+/** How the keys of one layout that change it are printed: in one size, the narrowest's, and all with the sign beside the
+ *  word, or over it where that has no room. */
+function boardPrint(keys: readonly (Box | null)[], most: number): { size: number; over: boolean } {
+  const w = Math.min(...keys.flatMap((at) => (at === null ? [] : [at.w])));
+  const { wide, least, room } = BOARD_WORD;
+  const fits = (across: number) => Math.min(most, BOARD_WORD.most, across / wide);
+  const beside = fits(w - BOARD_SIGN.size - room);
+  return beside < least ? { size: fits(w - room / 2), over: true } : { size: beside, over: false };
+}
+
+/** A key of the layout itself, which changes the keys: a key as those round it. That it is none of the phone's says the
+ *  small sign by its word, in the accent. The word says where it leads. */
+function BoardKey({
+  at,
+  to,
+  print,
+  onClick,
+}: {
+  at: Box;
+  to: keyof typeof BOARDS;
+  print: ReturnType<typeof boardPrint>;
+  onClick: () => void;
+}) {
   const { word, all } = BOARDS[to];
-  const fits = (w: number) => Math.min(BOARD_WORD.most, w / BOARD_WIDE);
-  const beside = fits(at.w - BOARD_SIGN - BOARD_ROOM);
-  const under = fits(at.w - BOARD_ROOM / 2);
-  const over = beside < BOARD_WORD.least && at.h >= BOARD_SIGN + under + BOARD_ROOM / 2;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
           className={cn(styles.key, styles.ownKey)}
-          style={{ ...placed(at), ...printSize(over ? under : beside) }}
+          style={{ ...placed(at), ...printSize(print.size) }}
           data-own=""
           data-swap={to}
           aria-label={all.includes(word) ? all : `${word}, ${all.toLowerCase()}`}
           onClick={onClick}
         >
-          <span className={cn(styles.own, styles.sized, over ? styles.stacked : styles.beside)}>
-            <KeyboardIcon size={BOARD_SIGN} strokeWidth={1.75} aria-hidden="true" />
+          <span className={cn(styles.own, styles.sized, print.over ? styles.under : styles.beside)}>
+            <span className={styles.ownSign} data-own-sign="">
+              <SignLines {...BOARD_SIGN} />
+            </span>
             {word}
           </span>
         </button>

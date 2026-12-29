@@ -111,10 +111,6 @@
     background: color-mix(in oklab, var(--foreground) 14%, var(--cap));
   }
 
-  .key.ownKey:hover:not([data-down]) {
-    background: color-mix(in oklab, var(--foreground) 7%, transparent);
-  }
-
   .key[data-look="word"]:hover::after {
     opacity: 1;
   }
@@ -273,10 +269,9 @@
   text-anchor: middle;
 }
 
-/* a key of the layout that changes the keys: a control of the page's as its bar's are, no cap and no key of the phone */
+/* a key of the page's own, which changes the keys: as every key, with a sign by its word */
 .ownKey {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 26%, transparent);
+  --cap: var(--drawn-own);
   touch-action: manipulation;
 }
 
@@ -285,10 +280,14 @@
 }
 
 .beside {
-  gap: var(--spacing);
+  gap: calc(var(--spacing) * 0.75);
 }
 
-.stacked {
+.under {
   flex-direction: column;
-  gap: var(--spacing);
+  gap: calc(var(--spacing) * 0.5);
+}
+
+.ownSign {
+  color: var(--drawn-own-sign);
 }

@@ -186,6 +186,7 @@ menu's well too, with the well's own tokens.
 | `--drawn-symbol` | `--drawn-key` | 5.43:1 | 4.5:1 |
 | `--drawn-symbol-faint` | `--drawn-key` | 5.43:1 | 4.5:1 |
 | `--drawn-side-line` | `--stage` | 3.41:1 | 3:1 |
+| `--drawn-own-sign` | `--drawn-own` | 4.92:1 | 4.5:1 |
 
 ### Disabled
 
@@ -455,6 +456,7 @@ menu's well too, with the well's own tokens.
 | `--drawn-symbol` | `--drawn-key` | 5.85:1 | 4.5:1 |
 | `--drawn-symbol-faint` | `--drawn-key` | 5.85:1 | 4.5:1 |
 | `--drawn-side-line` | `--stage` | 3.87:1 | 3:1 |
+| `--drawn-own-sign` | `--drawn-own` | 5.85:1 | 4.5:1 |
 
 ### Disabled
 

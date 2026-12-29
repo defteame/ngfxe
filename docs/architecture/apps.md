@@ -617,8 +617,8 @@ kept for the phone in all of its positions, until another way is chosen.
   (`features/phone/closeup/words.ts`).
 - On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. *ABC 123* and *Arrows* go
   from one to the other, at the lower left of both. With the letters *Programs* and *Numbers* change some of the rows
-  for the programs' keys and back. These keys are the page's own: a sign of a keyboard and a word in a thin line, no
-  ground of a key. The word says what comes.
+  for the programs' keys and back. These keys are the page's own, on any drawn board: a key as every other
+  (`--drawn-own`), with a small keyboard in the accent by its word (`--drawn-own-sign`). The word says what comes.
 - Before a picture with a whole keyboard, a screen reader has a button that goes past its keys
   (`features/phone/face/PastKeys.tsx`).
 - Shift, Ctrl and Chr stay down after a tap, until the next key has been pressed or they are tapped again
