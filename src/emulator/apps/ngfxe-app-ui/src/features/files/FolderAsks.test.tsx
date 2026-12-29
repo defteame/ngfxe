@@ -8,6 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { MockOptions } from "../../core/mock";
+import { filesOnDrives, listedId } from "../../model/files/drives";
+import { fileMark } from "../../model/files/listing";
 import { foldersOver } from "../../store/can";
 import { dropWords, INTO_THE_FOLDER } from "../../store/content";
 import { folderShown } from "../../store/files";
@@ -173,6 +175,28 @@ describe("the folders of a phone whose drives a link shows", () => {
     expect(files?.length).toBeGreaterThan(1);
     expect(files?.every((f) => f.held?.folder.join("/") === "Nokia/Sounds/Digital")).toBe(true);
     stayedOn(seen);
+  });
+
+  it("are deleted without a file that went a moment ago, which the listing has still", async () => {
+    const { h, user } = await reached("Phone memory (C:)", "Nokia", "Sounds");
+    const all = h.store.getState().phoneFiles;
+    const now = all[""];
+    if (!now?.view) throw new Error("no listing");
+    const inside = filesOnDrives(now.view, now.drives).filter((f) => f.folder.at(-1) === "Digital");
+    const went = now.view.files.find((f) => inside.some((x) => listedId(x.id) === f.id));
+    if (!went) throw new Error("no file in the folder");
+    act(() => {
+      h.store.setState({ phoneFiles: { ...all, "": { ...now, gone: new Set([fileMark(went)]) } } });
+    });
+    const { deletes } = watched(h);
+    await user.click(within(region()).getByRole("button", { name: "Delete…: Digital" }));
+    const ask = within(await screen.findByRole("alertdialog", { name: "Delete the folder Digital from the phone?" }));
+    await user.click(ask.getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(deletes).toHaveBeenCalledTimes(1);
+    });
+    const ids = deletes.mock.calls[0]?.[0].map((f) => listedId(f.id));
+    expect(ids).toEqual(inside.map((f) => listedId(f.id)).filter((id) => id !== went.id));
   });
 
   it("have their files deleted one by one too, and none of the system's", async () => {

@@ -246,7 +246,9 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     const work = core.deleteFiles;
     const now = get().phoneFiles[""];
     if (!work || !now?.view) return;
-    const { files, folders } = allIn(now.view, now.drives, folder);
+    const { files: listed, folders } = allIn(now.view, now.drives, folder);
+    // one that went a moment ago is in the listing until the phone's files are read again
+    const files = listed.filter((f) => !now.gone.has(fileMark({ ...f, id: listedId(f.id) })));
     const busy = { what: "delete", ids: [], done: 0, of: files.length + folders.length, waiting: [] } as const;
     const done = await run("", busy, () => work(files, folders));
     if (done === null) return;
