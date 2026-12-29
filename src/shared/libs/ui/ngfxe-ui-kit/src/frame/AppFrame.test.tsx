@@ -63,9 +63,10 @@ describe("the app's frame", () => {
     (at) => {
       const side = { at, bar: <footer className="w-11">Side</footer> };
       const { rerender } = render(frame("in", false, side));
-      // in its row the bar is an item of the row itself, which stretches it
-      expect(holder("side")?.className).toBe("contents");
-      expect(holder("side")?.parentElement?.className.split(/\s+/)).toContain("flex");
+      // in its row the bar is stretched to the page's foot, and the stage beside it ends above the safe area there
+      const middle = document.querySelector('[data-slot="app-frame-middle"]');
+      expect(holder("side")?.className.split(/\s+/)).toEqual(["flex", "-mb-(--safe-bottom)", "shrink-0"]);
+      expect(middle?.className.split(/\s+/)).toEqual(expect.arrayContaining(["flex", "pb-(--safe-bottom)"]));
       for (const away of [true, false, true, false]) {
         rerender(frame("over", away, side));
         const has = holder("side")?.className.split(/\s+/) ?? [];
@@ -73,6 +74,8 @@ describe("the app's frame", () => {
         expect(has).toEqual(expect.arrayContaining(["absolute", "inset-y-0", "flex", `${at}-0`]));
         expect(has.includes(at === "left" ? "-translate-x-full" : "translate-x-full")).toBe(away);
         expect(holder("side")?.hasAttribute("inert")).toBe(away);
+        // the stage's foot is where it was
+        expect(middle?.className.split(/\s+/)).toContain("pb-(--safe-bottom)");
       }
     },
   );

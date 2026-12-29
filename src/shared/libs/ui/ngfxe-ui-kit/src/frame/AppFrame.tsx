@@ -5,7 +5,7 @@
 // (`overlays`: sheets, dialogs). It never scrolls (`overflow-clip`; its parts scroll themselves) and is the container
 // for its parts' container queries (`@container/page`). It paints no background: the page's shows in the safe areas
 // (a notch, a home indicator), which the middle keeps clear of at its end always, at its start where nothing stands,
-// and at top and foot while the bars stand over the stage.
+// at top and foot while the bars stand over the stage, and at the foot beside a bar along its side.
 //
 // The bars stand in their own rows (`bars="in"`), or over the stage, which then has the whole window (`"over"`: an
 // immersive view); there they slide off the window's edges while `away` (a transform, inert, the stage never moving)
@@ -59,9 +59,11 @@ export function AppFrame({
     side === null ? null : (
       <div
         className={cn(
+          "flex",
           over
-            ? cn("absolute inset-y-0 z-(--z-chrome) flex", side.at === "left" ? "left-0" : "right-0", SLIDE)
-            : "contents",
+            ? cn("absolute inset-y-0 z-(--z-chrome)", side.at === "left" ? "left-0" : "right-0", SLIDE)
+            : // past the middle's room at the foot, to the page's end
+              "-mb-(--safe-bottom) shrink-0",
           gone && (side.at === "left" ? "-translate-x-full" : "translate-x-full"),
         )}
         inert={gone}
@@ -101,7 +103,8 @@ export function AppFrame({
           // the safe area at a bar's side is the bar's
           (over || side?.at !== "right") && "pr-(--safe-right)",
           (start === undefined || start === null) && (over || side?.at !== "left") && "pl-(--safe-left)",
-          over && "pt-(--safe-top) pb-(--safe-bottom)",
+          over && "pt-(--safe-top)",
+          (over || side !== null) && "pb-(--safe-bottom)",
         )}
         data-slot="app-frame-middle"
       >

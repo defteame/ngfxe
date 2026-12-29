@@ -228,6 +228,23 @@
     --safe-left: env(safe-area-inset-bottom, 0px);
   }
 
+  /* a page the system turned: an iPhone's browser keeps the notch's room free at both sides (Safari, a home-screen app),
+     and the device's foot has no notch, only the glass's round corners. Where the two sides differ the browser knows
+     which one has it, and its word stands */
+  :root[data-foot="right"] {
+    --safe-right: min(
+      env(safe-area-inset-right, 0px),
+      max(0.75rem, env(safe-area-inset-right, 0px) - env(safe-area-inset-left, 0px))
+    );
+  }
+
+  :root[data-foot="left"] {
+    --safe-left: min(
+      env(safe-area-inset-left, 0px),
+      max(0.75rem, env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+    );
+  }
+
   :root[data-turned] > body {
     width: var(--app-w);
     height: var(--app-h);

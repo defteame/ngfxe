@@ -493,6 +493,11 @@
     height: var(--app-h);
   }
 
+  /* what the browser shows past the page of a phone that has the whole screen is its stage's ground */
+  body:has([data-shell="phone"][data-immersive]) {
+    background-color: var(--stage);
+  }
+
   main {
     padding-inline: var(--safe-left) var(--safe-right);
   }

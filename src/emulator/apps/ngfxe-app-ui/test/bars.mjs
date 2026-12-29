@@ -8,6 +8,9 @@
 // corner each time, the same tab with the same sign whether the bar was sent away or full screen has it away; and the
 // phone's room stays the same while the bar comes and goes over it in full screen.
 //
+// On a page on its side the stage ends above the home indicator, keeps clear of the notch and has the room at the other
+// end but for the glass's round corners; what lies round it is its own ground.
+//
 // `--phones`: some of them, by commas; `--shots DIR`: a picture where something is wrong.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,8 +46,12 @@ const READ = `(() => {
   const controls = [...document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")];
   const corner = controls.filter(top);
   const phone = document.querySelector("[data-phone-keys]")?.getBoundingClientRect();
+  const stage = document.querySelector("[data-stage-area]").getBoundingClientRect();
   const ground = (e) => getComputedStyle(e).backgroundColor;
   return {
+    stage: [stage.left, innerWidth - stage.right, innerHeight - stage.bottom].map(Math.round),
+    round: ground(document.querySelector('[data-slot="app-frame-middle"]')),
+    past: ground(document.body),
     items: items.length,
     seen: items.filter(top).length,
     short: Math.round((lies ? innerWidth - r.width : innerHeight - r.height) * 10) / 10,
@@ -175,7 +182,13 @@ export async function bars({ page, url, opt }) {
       if (now.corner.length !== 1) return `${String(now.corner.length)} controls in the corner`;
       if (now.seen !== (due ? now.items : 0)) return `${String(now.seen)} of ${String(now.items)} items to press`;
       if (due && Math.abs(now.short) > 0.5) return `${String(now.short)} px shorter than its edge`;
-      return null;
+      if (now.full && now.past !== now.round) return `${now.past} past the page, ${now.round} round the stage`;
+      if (held === "upright") return null;
+      const [left, right, under] = now.stage;
+      const [notch, foot] = held === "left" ? [left, right] : [right, left];
+      if (under < 21) return `the stage ends ${String(under)} px above the page's foot`;
+      if (notch !== 59) return `the stage begins ${String(notch)} px beside the notch's edge`;
+      return now.full && foot !== 12 ? `the stage ends ${String(foot)} px before the other edge` : null;
     };
     const shot = async () => {
       if (shots === null) return;

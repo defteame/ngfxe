@@ -104,6 +104,18 @@ export function footOf(turn: Turn, win: { width: number; height: number }, angle
   return angle === 270 ? "left" : "right";
 }
 
+/** Which side of a page the system turned is the device's foot, as the browser says it, for the style sheet
+ *  (`./styles.css`): an iPhone's browser keeps the notch's room free at both sides, and only its head has the notch. Null
+ *  on a page that stands or turned itself, whose sides the browser has right, and where it is not said. */
+export const footSaid = (
+  turn: Turn,
+  win: { width: number; height: number; finger: boolean },
+  angle: number | undefined,
+): Foot | null =>
+  turn === 0 && win.finger && win.width > win.height && (angle === 90 || angle === 270)
+    ? footOf(turn, win, angle)
+    : null;
+
 /** A length as whole device pixels, CSS pixels: a page moved by a part of one is drawn blurred. */
 export function wholePixels(length: number, ratio: number): number {
   const r = ratio > 0 ? ratio : 1;
@@ -206,12 +218,14 @@ const FINGER = "(pointer: coarse)";
 const same = (old: Frame, now: Frame): Frame =>
   (["turn", "laid", "foot", "width", "height", "raised"] as const).every((k) => old[k] === now[k]) ? old : now;
 
+/** How far the system has turned the window, degrees; undefined where the browser does not say. */
+const angleOf = (win: Window): number | undefined =>
+  (win.screen as { orientation?: ScreenOrientation }).orientation?.angle;
+
 /** The page unturned in a window, what is held lying so on it; `raised`: only for as long as a text field is used. */
 const unturned = (win: Window, laid: Turn, raised: boolean): Frame => {
   const size = windowSize(win);
-  // not in every browser, nor in a test's
-  const { orientation } = win.screen as { orientation?: ScreenOrientation };
-  const foot = footOf(0, size, orientation?.angle ?? 0);
+  const foot = footOf(0, size, angleOf(win) ?? 0);
   return { turn: 0, laid, foot, ...size, ...(raised ? { raised } : {}) };
 };
 
@@ -269,7 +283,7 @@ export function useFrame(): Frame {
 
 /** Keeps the page in its frame, from before its first picture on: the window's height on the root (`--window-h`), and
  *  while the page is turned `data-turned`, where its head is (`right`, `left`), with the page's size and its transform
- *  (`./styles.css` lays `body` out by them). The sensor is followed only while the page is turned and seen. It follows the
+ *  (`./styles.css` lays `body` out by them); on one the system turned `data-foot`, the device's foot (`footSaid`). The sensor is followed only while the page is turned and seen. It follows the
  *  window by the root's own box, which says every change of it: at a page's start a browser can give another
  *  `innerHeight` first and send no resize. Returns its removal. */
 export function keepFrame(win: Window = window): () => void {
@@ -319,8 +333,12 @@ export function keepFrame(win: Window = window): () => void {
     );
     const size = windowSize(win);
     const glass = Math.min(win.screen.width, win.screen.height);
-    const lies = heldTurn({ ...size, finger: matches(win, FINGER) ?? false, glass }, asked, held.side);
+    const finger = matches(win, FINGER) ?? false;
+    const lies = heldTurn({ ...size, finger, glass }, asked, held.side);
     const turn = pageTurn(lies, asked, held.way);
+    const foot = footSaid(turn, { ...size, finger }, angleOf(win));
+    if (foot === null) delete root.dataset.foot;
+    else root.dataset.foot = foot;
     const heeded = lies !== 0 && asked.follow;
     // not known any more once nothing lies: the device may be stood up meanwhile, unheard
     if (!heeded) held = { ...held, way: 0, fresh: true };

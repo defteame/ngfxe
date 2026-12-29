@@ -714,6 +714,11 @@ frame, not the browser:
 - in code `useFrame()` for the size, `boxOf` for an element's box, `pointOf` for where a pointer is, `elementAt` for what
   lies at a point. In an unturned page they are the browser's own numbers.
 
+On a page the system laid on its side a phone's browser keeps the notch's room free at both sides. The frame says at which
+of the two the glass's foot is (`footSaid`, `data-foot` on `html`), and there the safe area is only what the glass's round
+corners need. Where the browser doesn't say how it was turned, both sides stay as the browser has them. The stage ends
+above the home indicator, and what lies round it has its colour.
+
 Three things follow the page's sides by themselves, so a component writes them as for an upright page:
 
 - the variants `landscape:`, `portrait:`, `sm:`, `md:`, `max-sm:` and `max-md:` go by the page, and so does the layout's

@@ -16,6 +16,7 @@ import {
   atSwipeEdge,
   boxOf,
   elementAt,
+  footSaid,
   frameNow,
   heldTurn,
   iosHomeScreenApp,
@@ -90,6 +91,21 @@ describe("the page's turn", () => {
 
   it("is none over the system's keyboard", () => {
     expect(pageTurn(90, { ...RIGHT, typing: true, turned: true }, 90)).toBe(0);
+  });
+});
+
+describe("the device's foot on a page the system turned", () => {
+  const wide = { width: 932, height: 366, finger: true };
+
+  it("is at the right with the device's top to the left, and the other way round", () => {
+    expect([90, 270].map((angle) => footSaid(0, wide, angle))).toEqual(["right", "left"]);
+  });
+
+  it("is not said on a page that stands or turned itself, under a mouse, or where the browser gives no angle", () => {
+    expect(footSaid(0, { ...wide, width: 430, height: 932 }, 90)).toBeNull();
+    expect(footSaid(90, wide, 90)).toBeNull();
+    expect(footSaid(0, { ...wide, finger: false }, 90)).toBeNull();
+    for (const angle of [undefined, 0, 180]) expect(footSaid(0, wide, angle)).toBeNull();
   });
 });
 
@@ -389,6 +405,20 @@ describe("a page kept in its frame", () => {
     expect(frameNow()).toEqual({ turn: 0, laid: 0, foot: "right", width: 844, height: 390 });
   });
 
+  it("says where the device's foot is while the system has the page turned, and no longer", () => {
+    const system = (width: number, height: number, angle: number) => {
+      windowOf(width, height);
+      vi.stubGlobal("screen", { width: 390, height: 844, orientation: { angle } });
+      window.dispatchEvent(new Event("resize"));
+      return root.dataset.foot;
+    };
+    expect(root.dataset.foot).toBeUndefined();
+    expect([system(844, 390, 90), system(844, 390, 270), system(390, 844, 0)]).toEqual(["right", "left", undefined]);
+    // a page that turned itself has its sides by the browser's own words
+    askFrame({ hold: "right", turned: true });
+    expect([root.dataset.turned, root.dataset.foot]).toEqual(["right", undefined]);
+  });
+
   it("tells a follower each change once, also one that was read before it was told", () => {
     const heard = vi.fn();
     const stop = onFrame(heard);
@@ -429,6 +459,18 @@ describe("the style sheet", () => {
         expect(rule(":root")).toContain(`--safe-${page}: env(safe-area-inset-${page}, 0px);`);
         expect(rule(`:root[data-turned="${head}"]`)).toContain(`--safe-${page}: env(safe-area-inset-${glass}, 0px);`);
       }
+    }
+  });
+
+  it("keeps the notch's room free at its own side alone, unless the browser says which side has it", () => {
+    for (const [foot, head] of [
+      ["right", "left"],
+      ["left", "right"],
+    ]) {
+      const said = rule(`:root[data-foot="${foot}"]`).replaceAll(/\s+/g, " ");
+      const [at, far] = [foot, head].map((s) => `env(safe-area-inset-${s}, 0px)`);
+      expect(said).toContain(`--safe-${foot}: min( ${at}, max(0.75rem, ${at} - ${far}) );`);
+      expect(said).not.toContain(`--safe-${head}`);
     }
   });
 
