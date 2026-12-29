@@ -141,28 +141,75 @@ fn aadd_and_asub_move_a_circular_destination_inside_its_buffer() {
 fn the_reader_of_a_full_ring_steps_back_by_the_whole_buffer() {
     // L3-CIRC-STEP: a ring of 41 words keeps its write index and its fill; its reader finds the oldest word by
     // ASUB T0, AR4 with T0 the fill. Full, the fill is BK47 and the oldest word lies at the write index
-    for write in [0u16, 17, 40] {
-        for fill in [0u16, 1, 40, 41] {
-            let (mut c, mut bus) = one("0001010E SSSSxxxx DDDD0010", &[(b'S', 4), (b'D', 12)], None, &[]);
-            set(&mut c, Mode::Ar4lc, true);
-            let r = c.regs_mut();
-            (r.bk, r.ar[4], r.t[0]) = ([10, 41, 0], write, fill);
-            step(&mut c, &mut bus);
-            assert_eq!(c.regs().ar[4], (write + 41 - fill) % 41, "write {write}, fill {fill}");
+    for cfg in [Config::lead3(), Config::rev2()] {
+        for write in [0u16, 17, 40] {
+            for fill in [0u16, 1, 40, 41] {
+                let (mut c, mut bus) = asub_ar4(cfg, 41, write, fill);
+                step(&mut c, &mut bus);
+                assert_eq!(c.regs().ar[4], (write + 41 - fill) % 41, "write {write}, fill {fill}");
+            }
         }
     }
-    // a word more is beyond one correction and still stops, and so does the whole buffer under revision 2
-    for (cfg, fill) in [(Config::lead3(), 42u16), (Config::rev2(), 41)] {
-        let mut a = Asm::default();
-        a.ins("0001010E SSSSxxxx DDDD0010", &[(b'S', 4), (b'D', 12)], None, &[]);
-        let (mut c, mut bus) = core(cfg, &a);
-        set(&mut c, Mode::Ar4lc, true);
-        let r = c.regs_mut();
-        (r.bk, r.ar[4], r.t[0]) = ([10, 41, 0], 0, fill);
+    // a word more is beyond the rule and stops
+    for write in [0, 17] {
+        let (mut c, mut bus) = asub_ar4(Config::lead3(), 41, write, 42);
         assert!(
             matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
-            "a step of {fill} in 41 words"
+            "a step of 42 in 41 words from {write}"
         );
+    }
+}
+
+/// `ASUB T0, AR4` on a core of `cfg`, AR4 circular in BK47 = `bk` words, at index `at` and with T0 = `t0`.
+fn asub_ar4(cfg: Config, bk: u16, at: u16, t0: u16) -> (a_unit::Core, support::Recorder<ngfxe_cpu_c55x::BareBus>) {
+    let mut a = Asm::default();
+    a.ins("0001010E SSSSxxxx DDDD0010", &[(b'S', 4), (b'D', 12)], None, &[]);
+    let (mut c, bus) = core(cfg, &a);
+    set(&mut c, Mode::Ar4lc, true);
+    let r = c.regs_mut();
+    (r.bk, r.ar[4], r.t[0]) = ([10, bk, 0], at, t0);
+    (c, bus)
+}
+
+#[test]
+fn a_step_of_the_ring_and_two_words_steps_two_words_back() {
+    // R2-CIRC-STEP: the filter of a music decoder moves four pointers in a ring of 400h words by ASUB with 402h, two
+    // words back, and with 3FEh, two words on. Its 402h comes at the indices 2 to 3FEh of the ring
+    for at in (2..=0x3FE).step_by(2) {
+        let (mut c, mut bus) = asub_ar4(Config::rev2(), 0x400, at, 0x402);
+        step(&mut c, &mut bus);
+        assert_eq!(c.regs().ar[4], at - 2, "402h back from {at:X}h");
+        let (mut c, mut bus) = asub_ar4(Config::rev2(), 0x400, at, 0x3FE);
+        step(&mut c, &mut bus);
+        assert_eq!(c.regs().ar[4], (at + 2) % 0x400, "3FEh back from {at:X}h");
+    }
+    // one comparison and one correction, whatever they leave of the ring: up from its last word to past its end, and
+    // back from outside it with no correction (R2-CIRC-INDEX); the high bits are kept
+    for (at, t0, want) in [
+        (0x3FF, 0xFBFE, 0x401),
+        (0x500, 0x402, 0x0FE),
+        (0x2BFF, 0xFC00, 0x2BFF),
+        (0x2860, 0x402, 0x285E),
+    ] {
+        let (mut c, mut bus) = asub_ar4(Config::rev2(), 0x400, at, t0);
+        step(&mut c, &mut bus);
+        assert_eq!(c.regs().ar[4], want, "{t0:04X} back from {at:04X}");
+    }
+    // an index the correction leaves below 0 or above its bits (7FFh here) stops, and any step of more than the ring
+    // on the Lead3
+    for (cfg, at, t0) in [
+        (Config::rev2(), 0, 0x402),
+        (Config::rev2(), 1, 0x402),
+        (Config::rev2(), 0x7FF, 0xFBFE),
+        (Config::lead3(), 0x60, 0x402),
+    ] {
+        let (mut c, mut bus) = asub_ar4(cfg, 0x400, at, t0);
+        assert!(
+            matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
+            "{:?}: {t0:04X} back from {at:04X}",
+            cfg.page
+        );
+        assert_eq!(c.regs().ar[4], at);
     }
 }
 

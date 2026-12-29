@@ -149,10 +149,10 @@ fn circular_and_linear_qualifiers() {
     }
 }
 
-/// SPRU371F §6.11: a circular step larger than the buffer is outside the contract: stop. A buffer of no words holds the
-/// pointer to nothing, and it moves linearly (the delta register's `R2-CIRC-ZERO` [D]).
+/// A circular step past what one correction brings back into the index's bits stops: no source has it. A buffer of no
+/// words holds the pointer to nothing, and it moves linearly (the delta register's `R2-CIRC-ZERO` [D]).
 #[test]
-fn a_step_past_the_buffer_stops_and_one_in_a_buffer_of_none_is_linear() {
+fn a_step_past_the_index_bits_stops_and_one_in_a_buffer_of_none_is_linear() {
     let step = |bk: u16, t0: u16| {
         let mut st = state(R);
         st.bk[0] = bk;
@@ -163,13 +163,22 @@ fn a_step_past_the_buffer_stops_and_one_in_a_buffer_of_none_is_linear() {
         let mut m = machine(R, st, tagged(0x01_0A00, 8), &enc(R, 229, &[tr(1), ar_t0(1)]));
         (m.step(&Lines::default()), m.st.t[1], m.st.ar[1])
     };
-    assert!(matches!(step(3, 5).0, Outcome::Stop(Stop::Unspecified { .. })));
+    // BK = 3, two bits, index 1: 1 + 5 - 3 = 3 is their last, 1 + 6 - 3 = 4 past them; 1 - 4 + 3 = 0, 1 - 5 + 3 below 0
+    assert_eq!(step(3, 5), (Outcome::Retired, tag(0x01_0A01), 0x0A03));
+    assert_eq!(step(3, 0xFFFC), (Outcome::Retired, tag(0x01_0A01), 0x0A00));
+    for t0 in [6, 0xFFFB] {
+        assert!(
+            matches!(step(3, t0).0, Outcome::Stop(Stop::Unspecified { .. })),
+            "T0 {t0:04X}"
+        );
+    }
     assert_eq!(step(0, 5), (Outcome::Retired, tag(0x01_0A01), 0x0A06));
     assert_eq!(step(0, 0xFFFC), (Outcome::Retired, tag(0x01_0A01), 0x09FD));
 }
 
 /// SPRU371F §6.11.2 bounds offsets and "a programmed amount (supplied by a constant or by T0, AR0, or T1)" by BK - 1;
-/// the fixed +/-1 of `*ARn+` is none, so a buffer of one word wraps it back to index 0, while T0 = BK = 1 stops.
+/// the fixed +/-1 of `*ARn+` is none, so a buffer of one word wraps it back to index 0, and T0 = BK = 1 does the same
+/// (the delta register's `R2-CIRC-STEP` [D]).
 #[test]
 fn circular_fixed_steps_and_programmed_ones() {
     let run = |bk: u16, t0: u16, ar1: u16, mode: u32| {
@@ -181,18 +190,15 @@ fn circular_fixed_steps_and_programmed_ones() {
         (o, m.st.ar[1])
     };
     assert_eq!(run(1, 0, 0x0A00, ar_inc(1)), (Outcome::Retired, 0x0A00));
-    assert!(matches!(
-        run(1, 1, 0x0A00, ar_t0(1)).0,
-        Outcome::Stop(Stop::Unspecified { .. })
-    ));
+    assert_eq!(run(1, 1, 0x0A00, ar_t0(1)), (Outcome::Retired, 0x0A00));
 }
 
 /// The delta register's `L3-CIRC-INDEX` and `R2-CIRC-INDEX` (adopted [D]): a circular pointer's index may be anywhere.
 /// `*AR1` is BSA01 + AR1 for index 41 of 32 words, index 9 of 8 and a buffer of none; a move corrects once (US
 /// 6,363,470's Table 2 [R]): 41 + 1 - 32 = 10, 41 - 1 = 40 left alone, a step of 0 compared too (41 - 32 = 9), 400h of
 /// 400h words back by 40h without a correction. A step of the whole buffer, up or down, is corrected back to where it
-/// began under the Lead3 (`L3-CIRC-STEP`). What still stops: a step past BK, one of BK under revision 2, and under the
-/// Lead3 a move with BK = 0.
+/// began (`L3-CIRC-STEP`, `R2-CIRC-STEP`). A longer one stops under the Lead3; under revision 2 it is corrected once and
+/// stops where that leaves the index's bits. A move with BK = 0 stops under the Lead3.
 #[test]
 fn a_circular_pointer_is_held_to_no_range() {
     let run = |model: PageModel, bk: u16, t0: u16, ar1: u16, mode: u32| {
@@ -234,16 +240,35 @@ fn a_circular_pointer_is_held_to_no_range() {
                 "{model:?}: BK {bk}, T0 {t0:04X}, AR1 {from:04X}"
             );
         }
-        stops(model, 32, 33, ar_t0(1));
+        for t0 in [41, 0xFFD7] {
+            assert_eq!(
+                run(model, 41, t0, 0x1200, ar_t0(1)),
+                (Outcome::Retired, tag(0x1C00), 0x1200),
+                "{model:?}: T0 {t0:04X}"
+            );
+        }
     }
-    for t0 in [41, 0xFFD7] {
+    // a music decoder's 402h in a ring of 400h words (revision 2): two words back from 60h and from 2, and up from the
+    // ring's last word to a word past its end; index 41 of 32 words by 33 is 42, by 55 past its six bits, 1 by -402h
+    // below 0
+    for (bk, t0, from, after) in [
+        (0x400, 0xFBFE, 0x060, 0x05E),
+        (0x400, 0xFBFE, 0x002, 0x000),
+        (0x400, 0x0402, 0x3FF, 0x401),
+        (32, 33, 0x29, 0x2A),
+    ] {
         assert_eq!(
-            run(L3, 41, t0, 0x1200, ar_t0(1)),
-            (Outcome::Retired, tag(0x1C00), 0x1200),
-            "T0 {t0:04X}"
+            run(R, bk, t0, from, ar_t0(1)),
+            (Outcome::Retired, tag(0x0A00 + u32::from(from)), after),
+            "BK {bk}, T0 {t0:04X}, AR1 {from:04X}"
         );
-        stops(R, 41, t0, ar_t0(1));
     }
+    stops(R, 32, 55, ar_t0(1));
+    assert!(matches!(
+        run(R, 0x400, 0xFBFE, 1, ar_t0(1)).0,
+        Outcome::Stop(Stop::Unspecified { .. })
+    ));
+    stops(L3, 32, 33, ar_t0(1));
     stops(L3, 0, 0, ar_inc(1));
 }
 

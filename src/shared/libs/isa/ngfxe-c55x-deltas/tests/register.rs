@@ -362,7 +362,25 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert!(cs.hypothesis.contains("a longer one still stops"));
-    assert!(cs.hypothesis.contains("revision 2 keeps the manual's rule"));
+    assert!(cs.hypothesis.contains("R2-CIRC-STEP"));
+    // Revision 2's own rule for the step: a music decoder's filter, whose step is its ring and two words more
+    let rs = entry("R2-CIRC-STEP").expect("R2-CIRC-STEP");
+    assert_eq!(
+        (rs.kind, rs.standing, rs.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [
+        ("SPRU371F", Tag::C),
+        ("US6363470", Tag::R),
+        ("omap-coders", Tag::C),
+        ("omap-coders", Tag::D),
+    ] {
+        assert!(
+            rs.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "R2-CIRC-STEP: no {source} [{tag:?}]"
+        );
+    }
+    assert!(rs.hypothesis.contains("the core stops"));
     // A pair writing one data word in one phase with one value writes it once -- the manual's rule against the downlink
     // speech processing's clearing loop, whose two pointers meet in the middle
     let ow = entry("L3-PAIR-ONE-WORD").expect("L3-PAIR-ONE-WORD");

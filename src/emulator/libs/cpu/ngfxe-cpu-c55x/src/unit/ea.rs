@@ -45,9 +45,11 @@
 //! - On revision 2 a pointer moves as a linear one with a size of 0 (`R2-CIRC-ZERO` \[D\]: a speech encoder walks its
 //!   tables so).
 //! - On the Lead3 a programmed step may be the whole buffer (`L3-CIRC-STEP` \[D\]: a ring's reader steps back by its
-//!   fill, which is BK when the ring is full).
-//!
-//! From any index of N bits, one correction after such a step leaves an index of N bits.
+//!   fill, which is BK when the ring is full). From any index of N bits, one correction after such a step leaves an
+//!   index of N bits.
+//! - On revision 2 a step may be longer than the buffer (`R2-CIRC-STEP` \[D\]: a music decoder steps its pointers back
+//!   by two words with a step of its ring and two more). It has the one correction as any other step. Where that leaves
+//!   an index of more than N bits, or one below 0, no source says what the chip does, and the core stops.
 //!
 //! BOFxx or BSAxx: the Lead3's era names the start registers BOFxx (US 6,363,470, TI's 1998 filing), where the physical
 //! address is the offset added to the pointer, whose high bits are kept \[R\]. That is revision 2's BSAxx rule
@@ -233,6 +235,26 @@ pub(crate) fn buffer(r: Seen<'_>, c54cm: bool, p: Ptr) -> (u16, u16) {
     }
 }
 
+/// The bits of a circular pointer that are its index in a buffer of `bk` words, `bk` not 0: the N low ones, N the
+/// smallest with 2^N > `bk`.
+const fn index_bits(bk: u16) -> u16 {
+    let n = 16 - bk.leading_zeros();
+    if n >= 16 { u16::MAX } else { (1u16 << n) - 1 }
+}
+
+/// `index` moved by `step` in a buffer of `size` words, by US 6,363,470's Table 2 \[R\]: one sum, one comparison, one
+/// correction; `late` the mutation tests' off-by-one wrap.
+const fn corrected(index: i32, step: i32, size: i32, late: bool) -> i32 {
+    let s = index + step;
+    if step >= 0 {
+        if s > size || (s == size && !late) { s - size } else { s }
+    } else if s < 0 {
+        s + size
+    } else {
+        s
+    }
+}
+
 /// Pointer `v` moved by `step` in a circular buffer of `bk` words (SPRU371F §6.11.2; US 6,363,470 \[R\]): its low N
 /// bits (N the smallest with 2^N > `bk`) are the index, moved modulo `bk` (`bk` subtracted once the index reaches it,
 /// added once it goes below 0); its high bits are kept. With no words the correction is none, and the pointer moves
@@ -247,49 +269,41 @@ fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
     if bk == 0 {
         return v.wrapping_add(step as u16);
     }
-    let n = 16 - bk.leading_zeros();
-    let mask = if n >= 16 { u16::MAX } else { (1u16 << n) - 1 };
-    let (index, size) = (i32::from(v & mask), i32::from(bk));
-    let s = index + step;
-    let moved = if step >= 0 {
-        if s > size || (s == size && !late) { s - size } else { s }
-    } else if s < 0 {
-        s + size
-    } else {
-        s
-    };
+    let mask = index_bits(bk);
+    let moved = corrected(i32::from(v & mask), step, i32::from(bk), late);
     (v & !mask) | ((moved as u16) & mask)
 }
 
-/// Whether a pointer of a circular buffer of `bk` words may be moved by `step` (programmed: an offset, a constant, T0,
-/// AR0, T1; else the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\]: the buffer holds
-/// a word ("initialize the … buffer size register"; the Lead3 only: revision 2's of no words holds the pointer to
-/// nothing, `R2-CIRC-ZERO`), a programmed step is at most `bk` − 1 in absolute value ("make sure that the absolute
-/// value of that amount is less than or equal to (buffer size − 1)"; revision 2 only: the Lead3's may be `bk`,
-/// `L3-CIRC-STEP`), a fixed one at most `bk` (one subtraction or addition moves an index inside the buffer back
-/// inside). The rule for the index ("load the selected pointer … with a value from 0 to (buffer size − 1)") stops
-/// nothing (`L3-CIRC-INDEX`, `R2-CIRC-INDEX`).
+/// Whether pointer `v` of a circular buffer of `bk` words may be moved by `step` (an offset, a constant, T0, AR0, T1 or
+/// the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\] as far as they stop the core.
+/// A step of at most `bk` in absolute value may be made from anywhere: one subtraction or addition moves an index inside
+/// the buffer back inside (the manual asks for a word less of a programmed one, "make sure that the absolute value of
+/// that amount is less than or equal to (buffer size − 1)": `L3-CIRC-STEP`, `R2-CIRC-STEP`). Past that the Lead3
+/// stops, as it does with no words in the buffer ("initialize the … buffer size register"). Revision 2 moves the
+/// pointer of a buffer of no words as a linear one (`R2-CIRC-ZERO`), and makes a longer step whose one correction
+/// leaves an index of N bits (`R2-CIRC-STEP`). The rule for the index ("load the selected pointer … with a value from 0
+/// to (buffer size − 1)") stops nothing (`L3-CIRC-INDEX`, `R2-CIRC-INDEX`).
 ///
 /// # Errors
 /// [`Stop::Invalid`] naming the broken rule: the ISS stops where no source decides.
-pub fn circ_check(page: PageModel, step: i32, bk: u16, programmed: bool) -> Result<(), Stop> {
+pub fn circ_check(page: PageModel, v: u16, step: i32, bk: u16) -> Result<(), Stop> {
+    let rev2 = page == PageModel::Rev2;
     if bk == 0 {
-        if page == PageModel::Rev2 {
+        if rev2 {
             return Ok(());
         }
         return Err(Stop::Invalid(
             "circular addressing with a zero buffer size (SPRU371F §6.11.2: undefined)",
         ));
     }
-    let limit = if programmed && page == PageModel::Rev2 {
-        u32::from(bk) - 1
-    } else {
-        u32::from(bk)
-    };
-    if step.unsigned_abs() > limit {
-        return Err(Stop::Invalid(
-            "a circular step larger than the buffer allows (SPRU371F §6.11.2: undefined)",
-        ));
+    if step.unsigned_abs() > u32::from(bk) {
+        let mask = index_bits(bk);
+        let moved = corrected(i32::from(v & mask), step, i32::from(bk), false);
+        if !rev2 || moved < 0 || moved > i32::from(mask) {
+            return Err(Stop::Invalid(
+                "a circular step larger than the buffer allows (SPRU371F §6.11.2: undefined)",
+            ));
+        }
     }
     Ok(())
 }

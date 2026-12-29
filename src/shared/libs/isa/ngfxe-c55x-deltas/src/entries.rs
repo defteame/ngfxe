@@ -2131,10 +2131,56 @@ pub const ENTRIES: &[Entry] = &[
         ],
         hypothesis: "revision 2 follows the Lead3's rule for the index (L3-CIRC-INDEX): an unmoved circular pointer \
             addresses BSAxx + pointer whatever the pointer and BKxx hold, a moved one is corrected once by BKxx from \
-            any index. A programmed step of BKxx words or more still stops, and so does BSAxx + pointer past FFFFh",
+            any index. BSAxx + pointer past FFFFh still stops; the step's own rule is R2-CIRC-STEP",
         test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a pointer outside its buffer, \
             unmoved and moved, under each model), the core's tests/a_unit.rs (the filter's step); the mode matrices, \
             whose circular pointers lie outside their buffer in one state of four",
+        knob: "",
+    },
+    Entry {
+        id: "R2-CIRC-STEP",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "on a revision-2 core a step longer than the circular buffer is corrected once, as any other",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.11.2 asks the programmer for less ('make sure that the absolute value of that amount is \
+                less than or equal to (buffer size - 1)') and says nothing of what more does",
+            ),
+            ev(
+                Tag::R,
+                "US6363470",
+                "Table 2, the circular unit's algorithm: one sum of index and step, one comparison and one correction \
+                by BKxx, with no condition on the step in it. The text asks for step registers 'lower than or equal to \
+                the buffer size BKxx', and builds the new ARx 'from the modified virtual buffer index ... and the high \
+                (15-N) bits of the old content': nothing on an index of more bits",
+            ),
+            ev(
+                Tag::C,
+                "omap-coders",
+                "the MP3 decoder's synthesis filter, in both phones' files: AR2LC-AR5LC set, BK03 = BK47 = 400h, T0 = \
+                80h, AR7 = 402h. Each round takes eight steps of T0 through every pointer, the whole ring, then moves \
+                two of them by ASUB AR7 with 402h and, after ASUB #4h, AR7, the other two by ASUB AR7 with 3FEh",
+            ),
+            ev(
+                Tag::D,
+                "omap-coders",
+                "by Table 2 402h is two words back and 3FEh two words on, the two halves of a window filter's fold, \
+                which go through the ring towards each other. Over the ring's 16 places the loops make the step of 402h \
+                from the indices 2 to 3FEh only, so it always ends inside the ring",
+            ),
+        ],
+        hypothesis: "under revision 2 a step of any length (an offset, a constant, T0, AR0, T1) is corrected once by \
+            BKxx, whether that brings the index back into the buffer or leaves it outside. Where it leaves an index \
+            below 0 or one of more than N bits (2^N the least above BKxx), which no program seen does and no source \
+            decides [U], the core stops. The Lead3 stops at any step past BKxx (L3-CIRC-STEP)",
+        test: "the core's tests/a_unit.rs (the filter's two steps from every place it takes them, the steps that leave \
+            the ring, the stops) and tests/addressing.rs, the reference's tests/addressing.rs, and the N-version \
+            suites' mode matrices with steps of up to twice the buffer",
         knob: "",
     },
     Entry {
@@ -2219,9 +2265,8 @@ pub const ENTRIES: &[Entry] = &[
             ),
         ],
         hypothesis: "under the Lead3 a programmed step (an offset, a constant, T0, AR0, T1) of BKxx is corrected once \
-            as any other, so the index stays; a longer one still stops; revision 2 keeps the manual's rule, its \
-            silicon unmeasured [U]",
-        test: "the core's tests/a_unit.rs (the ring's reader at every fill to the full one, one more and revision 2 \
+            as any other, so the index stays; a longer one still stops; revision 2 has its own rule (R2-CIRC-STEP)",
+        test: "the core's tests/a_unit.rs (the ring's reader at every fill to the full one, one more \
             stopping) and tests/addressing.rs, the reference's tests/addressing.rs, and the N-version suites' mode \
             matrices with steps of the whole buffer",
         knob: "",

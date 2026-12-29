@@ -137,8 +137,8 @@ fn circular_stage<B: C55xBus, const P: bool>(
     let late = x.fault(Fault::CircWrap);
     let narrow = x.fault(Fault::BitRevWidth);
     // a move: a programmed step (an offset, a constant, T0, AR0, T1), or the size's fixed ±1/±2
-    let step = |from: u16, d: i32, programmed: bool| -> Result<u16, Stop> {
-        circ_check(x.cfg().page, d, bk, programmed)?;
+    let step = |from: u16, d: i32| -> Result<u16, Stop> {
+        circ_check(x.cfg().page, from, d, bk)?;
         Ok(circ_step_at(from, d, bk, late))
     };
     let signed = |w: u16| i32::from(w as i16);
@@ -146,29 +146,29 @@ fn circular_stage<B: C55xBus, const P: bool>(
     // (L3-CIRC-INDEX, R2-CIRC-INDEX), and a bit-reversed one is held to no buffer (L3-REV-CIRC, R2-REV-CIRC)
     let (index, update) = match m {
         Modifier::None => (v, None),
-        Modifier::PostInc => (v, Some(step(v, unit, false)?)),
-        Modifier::PostDec => (v, Some(step(v, -unit, false)?)),
-        Modifier::PostAddT0 => (v, Some(step(v, signed(t0), true)?)),
-        Modifier::PostSubT0 => (v, Some(step(v, -signed(t0), true)?)),
-        Modifier::PostAddT1 => (v, Some(step(v, signed(t1), true)?)),
-        Modifier::PostSubT1 => (v, Some(step(v, -signed(t1), true)?)),
+        Modifier::PostInc => (v, Some(step(v, unit)?)),
+        Modifier::PostDec => (v, Some(step(v, -unit)?)),
+        Modifier::PostAddT0 => (v, Some(step(v, signed(t0))?)),
+        Modifier::PostSubT0 => (v, Some(step(v, -signed(t0))?)),
+        Modifier::PostAddT1 => (v, Some(step(v, signed(t1))?)),
+        Modifier::PostSubT1 => (v, Some(step(v, -signed(t1))?)),
         // a bit-reversed pointer configured circular has its buffer start added and moves with reverse carry (SPRU371F
         // §6.5.3.9's note as the Lead3's and the OMAP's programs need it: L3-REV-CIRC, R2-REV-CIRC)
         Modifier::PostAddT0B => (v, Some(rev_move(v, t0, false, narrow))),
         Modifier::PostSubT0B => (v, Some(rev_move(v, t0, true, narrow))),
-        Modifier::IndexT0 => (step(v, signed(t0), true)?, None),
-        Modifier::IndexT1 => (step(v, signed(t1), true)?, None),
-        Modifier::Index(k) => (step(v, signed(k), true)?, None),
+        Modifier::IndexT0 => (step(v, signed(t0))?, None),
+        Modifier::IndexT1 => (step(v, signed(t1))?, None),
+        Modifier::Index(k) => (step(v, signed(k))?, None),
         Modifier::PreInc => {
-            let n = step(v, unit, false)?;
+            let n = step(v, unit)?;
             (n, Some(n))
         }
         Modifier::PreDec => {
-            let n = step(v, -unit, false)?;
+            let n = step(v, -unit)?;
             (n, Some(n))
         }
         Modifier::PreAdd(k) => {
-            let n = step(v, signed(k), true)?;
+            let n = step(v, signed(k))?;
             (n, Some(n))
         }
     };

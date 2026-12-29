@@ -819,7 +819,7 @@ The instruction sets' decoders (the ARM's with its disassembler, the C55x's with
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-c55x-deltas`](../../src/shared/libs/isa/ngfxe-c55x-deltas/) | `isa` · ns | 3.4k | The Lead3 delta register: where the Lead3 departs from TI's revision-2 C55x documents, with evidence, tests and knobs | — | — |
+| [`ngfxe-c55x-deltas`](../../src/shared/libs/isa/ngfxe-c55x-deltas/) | `isa` · ns | 4.6k | The Lead3 delta register: where the Lead3 departs from TI's revision-2 C55x documents, with evidence, tests and knobs | — | `entries` 3.1k, `status` 888 |
 | [`ngfxe-isa-arm`](../../src/shared/libs/isa/ngfxe-isa-arm/) | `isa` · ns | 2.7k | ARM and Thumb decode tables and disassembler, with no emulator dependency | (dev) digest, testkit | — |
 | [`ngfxe-isa-c55x`](../../src/shared/libs/isa/ngfxe-isa-c55x/) | `isa` · ns | 3.4k | The Lead3 (TI C55x) encoding table, length engine, encoder and disassembler, with no emulator dependency | c55x-deltas; (dev) digest, testkit | — |
 

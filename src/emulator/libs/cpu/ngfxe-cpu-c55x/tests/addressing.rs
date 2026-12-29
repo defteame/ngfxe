@@ -280,8 +280,7 @@ fn the_buffer_sizes_at_their_edges() {
         [(0xFFFF, 7)]
     );
     // breaking a rule SPRU371F §6.11.2 states, and leaves undefined when broken, stops the core: a move with BK = 0, a
-    // programmed step larger than BK (the Lead3's bound, L3-CIRC-STEP; revision 2's is BK - 1), BSAxx plus the pointer
-    // past FFFFh (an index outside the buffer: next test)
+    // step larger than BK (the Lead3's bound, L3-CIRC-STEP; revision 2's: next test), BSAxx plus the pointer past FFFFh
     for (bk, ar2, t0, bsa, mode) in [
         (0u16, 7u16, 0u16, 0x2000u16, ar(2, 0b0001)),
         (5, 1, 6, 0x2000, ar(2, 0b0011)),
@@ -344,9 +343,58 @@ fn a_circular_pointers_index_is_held_to_no_range() {
             assert_eq!(got, want, "{page:?}: mode {mode:04b}, BK03 {bk}, AR2 {ar2:04X}, T0 {t}");
         }
     }
-    // the whole buffer (L3-CIRC-STEP), up and down: back where it began
-    assert_eq!(circle(ar(2, 0b0011), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
-    assert_eq!(circle(ar(2, 0b0100), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
+    // the whole buffer (L3-CIRC-STEP, R2-CIRC-STEP), up and down: back where it began
+    for cfg in [Config::lead3(), Config::rev2()] {
+        for mode in [0b0011, 0b0100] {
+            assert_eq!(
+                circle_in(cfg, ar(2, mode), None, 41, 7, 1, t0(41)),
+                [(0x2007, 7)],
+                "{:?}: mode {mode:04b}",
+                cfg.page
+            );
+        }
+    }
+}
+
+#[test]
+fn a_step_longer_than_the_ring_is_corrected_once_on_revision_2() {
+    // the delta register's R2-CIRC-STEP, BK03 = 400h, the index 11 bits: *(AR2 - T0) and *(AR2 + T0), and *AR2(T0),
+    // which leaves AR2
+    let t0 = |v: u16| move |c: &mut a_unit::Core| c.regs_mut().t[0] = v;
+    for (mode, ar2, t, word, after) in [
+        // 402h down is two words back, 402h up two words on; 3FFh + 402h - 400h lies past the ring's end
+        (0b0100, 0x460u16, 0x402u16, 0x2460u32, 0x05Eu16),
+        (0b0100, 0x060, 0x402, 0x2060, 0x05E),
+        (0b0011, 0x060, 0x402, 0x2060, 0x062),
+        (0b0011, 0x3FF, 0x402, 0x23FF, 0x401),
+        (0b0101, 0x060, 0x402, 0x2062, 0x060),
+        (0b0101, 0x060, 0xFBFE, 0x205E, 0x060),
+        // up to the last index of 11 bits
+        (0b0011, 0x3FF, 0x800, 0x23FF, 0x7FF),
+    ] {
+        assert_eq!(
+            circle_in(Config::rev2(), ar(2, mode), None, 0x400, ar2, 1, t0(t)),
+            [(word, after)],
+            "mode {mode:04b}, AR2 {ar2:04X}, T0 {t:04X}"
+        );
+    }
+    // an index the one correction leaves below 0 or past its 11 bits: no source, so the core stops
+    for (mode, ar2, t) in [
+        (0b0100, 0x001u16, 0x402u16),
+        (0b0011, 0x3FF, 0x801),
+        (0b0011, 0x7FF, 0x401),
+        (0b0101, 0x001, 0xFBFE),
+    ] {
+        let (mut c, mut bus) = core(Config::rev2(), &read_word(ar(2, mode), None, &[]));
+        pages(&mut c);
+        set(&mut c, Mode::Ar2lc, true);
+        let r = c.regs_mut();
+        (r.bk[0], r.bsa[1], r.ar[2], r.t[0]) = (0x400, 0x2000, ar2, t);
+        assert!(
+            matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
+            "mode {mode:04b}, AR2 {ar2:04X}, T0 {t:04X}"
+        );
+    }
 }
 
 #[test]

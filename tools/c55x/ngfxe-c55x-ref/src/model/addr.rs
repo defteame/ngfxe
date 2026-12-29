@@ -17,13 +17,14 @@
 //!   BK - 1 in absolute value, a BSA addition that stays below 10000h — stops as `Unspecified` when broken (SPRU371F
 //!   §6.11.2), but for its index inside the buffer (next item). The +/-1 or +/-2 of an increment or a
 //!   decrement is no programmed amount (the text names offsets and "a programmed amount (supplied by a constant or
-//!   by T0, AR0, or T1)"): one of at most BK is defined by the one wrap \[C\]. With BK = 0 the pointer moves as a linear
-//!   one, held to nothing (the delta register's `R2-CIRC-ZERO` \[D\], adopted), under `Rev2` only.
+//!   by T0, AR0, or T1)"): one of at most BK is defined by the one wrap \[C\], and so is a programmed amount of BK (the
+//!   delta register's `L3-CIRC-STEP` and `R2-CIRC-STEP` \[D\], adopted). With BK = 0 the pointer moves as a linear one,
+//!   held to nothing (`R2-CIRC-ZERO` \[D\], adopted), under `Rev2` only.
 //! - The index may be anywhere (the delta register's `L3-CIRC-INDEX` and `R2-CIRC-INDEX` \[D\], adopted): an operand
 //!   that leaves its pointer alone reads `BSA + pointer` whatever BK holds, 0 included; one that moves or offsets it
 //!   adds its step to the index and corrects once by BK, as US 6,363,470's Table 2 writes it \[R\]. What a move still
-//!   needs under `Lead3Mdp`: BK != 0 and an amount of at most BK, a programmed one too (`L3-CIRC-STEP` \[D\], adopted:
-//!   the whole buffer brings the index back to where it was); the sum past FFFFh stops as before.
+//!   needs under `Lead3Mdp`: BK != 0 and an amount of at most BK; under `Rev2`: an index of N bits after the one
+//!   correction, whatever the amount (`R2-CIRC-STEP`); the sum past FFFFh stops as before.
 //! - Bit-reverse modes on a circular pointer: the address is `BSA + ARn` (p. 3-10) \[C\], and ARn moves with reverse
 //!   carry as a linear pointer does and is held to no buffer -- BK and the index rules do not apply, a sum past FFFFh
 //!   still stops (the delta register's `L3-REV-CIRC` and, for `Rev2`, `R2-REV-CIRC` \[D\]).
@@ -310,18 +311,18 @@ impl Ctx<'_> {
     }
 }
 
-/// Circular pointer arithmetic: `p` stepped by `step` inside a buffer of `bk` words (see the module notes); a
-/// `programmed` step (an offset, a constant, T0, AR0, T1) of at most BK - 1 under `Rev2`, any other of at most BK.
+/// Circular pointer arithmetic: `p` stepped by `step` inside a buffer of `bk` words (see the module notes).
 ///
 /// # Errors
-/// When the manuals' contract is broken (under `Lead3Mdp` BK = 0, which is linear under `Rev2`; a step past its limit).
-pub fn circ(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool) -> Result<u16, Undef> {
-    circ_at(model, p, step, bk, programmed, false)
+/// When the manuals' contract is broken: under `Lead3Mdp` BK = 0 (which is linear under `Rev2`) or a step past BK, under
+/// `Rev2` an index that one correction does not bring back into its bits.
+pub fn circ(model: PageModel, p: u16, step: i32, bk: u16) -> Result<u16, Undef> {
+    circ_at(model, p, step, bk, false)
 }
 
 /// [`circ`], the index wrapping only once it passes BK when `late` (the mutation tests' CircWrap, the `faults` feature
 /// only).
-fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool, late: bool) -> Result<u16, Undef> {
+fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, late: bool) -> Result<u16, Undef> {
     if bk == 0 {
         // the delta register's R2-CIRC-ZERO [D]: Table 2's one correction by BK is by nothing
         return match model {
@@ -332,9 +333,7 @@ fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool, late:
     let n = 16 - bk.leading_zeros();
     let mask: u32 = (1u32 << n) - 1;
     let idx = u32::from(p) & mask;
-    let short = programmed && model == PageModel::Rev2;
-    let limit = u32::from(bk) - u32::from(short);
-    if step.unsigned_abs() > limit {
+    if model == PageModel::Lead3Mdp && step.unsigned_abs() > u32::from(bk) {
         return Err("a circular step larger than the buffer");
     }
     // US 6,363,470's Table 2: BK off once a step up reaches it, on once a step down passes 0 (a step down that stays
@@ -345,7 +344,11 @@ fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool, late:
     } else if ni < 0 {
         ni += i32::from(bk);
     }
-    Ok(((u32::from(p) & !mask & 0xFFFF) | ni as u32) as u16)
+    // the patent builds ARn from the new index and the old high bits, and gives an index no more bits than N
+    match u32::try_from(ni) {
+        Ok(ni) if ni <= mask => Ok(((u32::from(p) & !mask & 0xFFFF) | ni) as u16),
+        _ => Err("a circular step past the bits of the index"),
+    }
 }
 
 /// Resolves an addressing mode for one operand.
@@ -441,7 +444,6 @@ pub fn resolve(
         }
         Mode::Cdp(m) => {
             let circular = !q.linear && (q.circular || c.flag(Flag::Cdplc));
-            let fixed = matches!(m, CdpMod::PostInc | CdpMod::PostDec);
             let (step, pre, index): (i32, bool, Option<i32>) = match m {
                 CdpMod::Plain => (0, false, None),
                 CdpMod::PostInc => (access.step(), false, None),
@@ -459,7 +461,7 @@ pub fn resolve(
                 8,
                 st.cdp,
                 Reg::Cdp,
-                (step, fixed),
+                step,
                 pre,
                 index,
                 circular,
@@ -482,7 +484,6 @@ pub fn resolve(
             let t = |i: Idx| i32::from(c.idx(i) as i16);
             // the bit-reverse modes add the raw T0/AR0 pattern with reverse carry (p. 3-10)
             let raw = c.idx(Idx::T0);
-            let fixed = matches!(m, ArMod::PostInc | ArMod::PostDec | ArMod::PreInc | ArMod::PreDec);
             let (step, pre, index, rev): (i32, bool, Option<i32>, Option<(u16, bool)>) = match m {
                 ArMod::Plain => (0, false, None, None),
                 ArMod::PostInc => (s, false, None, None),
@@ -507,7 +508,7 @@ pub fn resolve(
                 n,
                 p,
                 Reg::Ar(n),
-                (step, fixed),
+                step,
                 pre,
                 index,
                 circular,
@@ -520,8 +521,7 @@ pub fn resolve(
     }
 }
 
-/// The address generation shared by AR and CDP (pointer `n`: 0..=7 or 8 for CDP); `step` with whether it is an
-/// increment's or a decrement's fixed one. A modifying mode writes its pointer whatever its step: `*(AR1 + T0)` with
+/// The address generation shared by AR and CDP (pointer `n`: 0..=7 or 8 for CDP). A modifying mode writes its pointer whatever its step: `*(AR1 + T0)` with
 /// T0 = 0 writes AR1 unchanged -- a modification all the same, as SPRU371F §6.4.2's note counts them ("You can use the
 /// same ARn for both operands only if one of the operands does not modify ARn") and SPRU375G §2.2's pair rule does
 /// ("conflicting address mode modifications (for example, *AR2+ versus *AR2-)", p. 2-3) \[C\]: `*AR1+, *(AR1 + T1)`
@@ -532,7 +532,7 @@ fn generate(
     n: u8,
     p: u16,
     reg: Reg,
-    (step, fixed): (i32, bool),
+    step: i32,
     pre: bool,
     index: Option<i32>,
     circular: bool,
@@ -543,9 +543,9 @@ fn generate(
 ) -> Result<Resolved, Undef> {
     let (bk, bsa) = c.buffer(n);
     let late = c.cfg.fault(Fault::CircWrap);
-    let mv = |v: u16, d: i32, programmed: bool| -> Result<u16, Undef> {
+    let mv = |v: u16, d: i32| -> Result<u16, Undef> {
         if circular {
-            circ_at(c.cfg.model, v, d, bk, programmed, late)
+            circ_at(c.cfg.model, v, d, bk, late)
         } else {
             Ok(v.wrapping_add(d as u16))
         }
@@ -564,14 +564,14 @@ fn generate(
         };
         (p, Some(r))
     } else if let Some(i) = index {
-        (mv(p, i, true)?, None)
+        (mv(p, i)?, None)
     } else if step == 0 && !modifies {
         (p, None)
     } else if pre {
-        let np = mv(p, step, !fixed)?;
+        let np = mv(p, step)?;
         (np, Some(np))
     } else {
-        (p, Some(mv(p, step, !fixed)?))
+        (p, Some(mv(p, step)?))
     };
     let compared = if pre { newp.unwrap_or(p) } else { p };
     let offset = if circular {
