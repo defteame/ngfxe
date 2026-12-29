@@ -40,14 +40,14 @@ describe("the stage's transition", () => {
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([2, 2]);
   });
 
-  it("eases the room the phone's bar gives or takes back, where it stands in a row under the stage", () => {
+  it("eases the room the phone's bar gives or takes back, under the stage or beside it", () => {
     const t = new StageTransition(
       () => undefined,
       () => false,
     );
     const before = vi.spyOn(t.motion, "before");
     const expect_ = vi.spyOn(t.motion, "expect");
-    // no bar under the stage (a window turned on its side, the immersive view, another shell): no room of it changes
+    // no bar of the phone's own (the full screen, another shell): no room of it changes
     t.changed(state({ barCollapsed: true }), state({ barCollapsed: false }));
     expect(before).not.toHaveBeenCalled();
     t.line(true);

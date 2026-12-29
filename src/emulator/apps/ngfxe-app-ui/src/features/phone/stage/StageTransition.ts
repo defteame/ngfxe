@@ -24,7 +24,7 @@ export class StageTransition {
   readonly motion: SizeMotion;
   /** Whether the menu is docked beside the stage (its panel's change is then the room's). */
   #docked = false;
-  /** Whether the phone's bar stands in a row under the stage (hiding it is then the room's change). */
+  /** Whether the phone's bar stands under the stage or beside it (hiding it is then the room's change). */
   #lined = false;
 
   constructor(setScale: (n: number) => void, still: () => boolean = reducedMotion) {
@@ -36,7 +36,7 @@ export class StageTransition {
     this.#docked = on;
   }
 
-  /** The phone's bar in a row under the stage, or not (the stage says so as it lays itself out). */
+  /** The phone's bar under the stage or beside it, or not (the stage says so as it lays itself out). */
   line(on: boolean): void {
     this.#lined = on;
   }

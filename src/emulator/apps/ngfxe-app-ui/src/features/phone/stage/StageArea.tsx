@@ -274,7 +274,7 @@ export function StageArea({
   const stowed = useBarStowed();
   useLayoutEffect(() => {
     transition.dock(docked);
-    transition.line(phoneShell && !turned && !immersive.on);
+    transition.line(phoneShell && !immersive.on);
   });
   // the stage's area: its box, less what stands beside the phone, is the phone's room, a person's change of it eased
   // in
