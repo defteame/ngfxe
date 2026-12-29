@@ -6,7 +6,10 @@
 //! ([`Pace`]). The rules, in machine time:
 //!
 //! - one finger touches at a time, on one display. While it is down the phone is told where it goes: every
-//!   [`Pace::place_ms`], the newest place alone, and on the way to a far one a place each [`Pace::step`] pixels;
+//!   [`Pace::place_ms`], the newest place, and on the way to a far one a place each [`Pace::step`] pixels. A place the
+//!   phone was not told yet is left out where the finger went straight on; where it turned the place stays (`TURNS` of
+//!   them at most), so that a small letter keeps its shape on a slow machine too and the phone is never far behind the
+//!   finger;
 //! - a lift comes [`Pace::stand_ms`] after the last place at the soonest, so that a quick tap is read and a stroke ends
 //!   where the finger left;
 //! - the next touch comes [`Pace::lifted_ms`] after the lift the phone saw: two taps stay two, however few slices they
@@ -29,6 +32,19 @@ pub struct Pace {
     /// The least the screen stays untouched between two touches, milliseconds.
     pub lifted_ms: u16,
 }
+
+/// How far beside the straight way a place may lie and still be left out, pixels.
+const STRAIGHT: i64 = 1;
+
+/// The most turns a finger made that wait for the phone; of more, the flattest is left out.
+///
+/// Enough for a small letter: on a machine at a quarter of real time a whole one lies between a few readings, and while
+/// a letter is written the machine is slower than on the average. Letters written at 60 and 120 mm a second into the
+/// 7710's own recognition and read right (`[C:run]`): at 40 % of real time and less 5 of 31 with one turn waiting,
+/// 40 of 41 with eight; at 60 %, 53 of 58 and 8 of 8. At real time a turn is told as soon, however many may wait, and so
+/// is a straight pull at any speed, of a slider say: it has no turns. The price, on a slow machine, is that the last
+/// place comes this many times [`Pace::place_ms`] of its time later at most.
+const TURNS: usize = 8;
 
 /// A finger on a display, or its lift.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -150,15 +166,29 @@ impl Pen {
         self.waiting.back().map(|(_, t)| *t).or(self.told)
     }
 
-    /// The finger went from `at` to `t`'s place: it takes the place of a move that still waits.
+    /// The finger went from `at` to `t`'s place: the places it passed on a straight way there need not wait any more.
     fn go(&mut self, at: Touch, t: Touch) {
         if (at.x, at.y) == (t.x, t.y) {
             return;
         }
-        if matches!(self.waiting.back(), Some((Step::Move, _))) {
-            self.waiting.pop_back();
-        }
         self.waiting.push_back((Step::Move, Touch { down: true, ..t }));
+        // the last of the row that are moves, and the place before each
+        let moves = self.waiting.iter().rev().take_while(|(s, _)| *s == Step::Move).count();
+        let first = self.waiting.len() - moves;
+        let place = |i: usize| i.checked_sub(1).map_or(self.told, |i| Some(self.waiting[i].1));
+        let beside = |i: usize| match (place(i), place(i + 2)) {
+            (Some(a), Some(b)) => aside(a, b, self.waiting[i].1),
+            _ => 0,
+        };
+        let turns = first..self.waiting.len() - 1;
+        let last = turns
+            .clone()
+            .next_back()
+            .filter(|&i| beside(i) <= STRAIGHT * STRAIGHT * PARTS);
+        let flattest = turns.min_by_key(|&i| beside(i)).filter(|_| moves > TURNS + 1);
+        if let Some(i) = last.or(flattest) {
+            self.waiting.remove(i);
+        }
     }
 
     fn lift(&mut self) {
@@ -216,9 +246,26 @@ fn towards(at: Touch, to: Touch, step: u16) -> Touch {
     }
 }
 
+/// What [`aside`] counts in: parts of a square pixel.
+const PARTS: i64 = 256;
+
+/// How far `p` lies from the straight way between `a` and `b`, squared.
+fn aside(a: Touch, b: Touch, p: Touch) -> i64 {
+    let to = |q: Touch| (i64::from(q.x) - i64::from(a.x), i64::from(q.y) - i64::from(a.y));
+    let ((bx, by), (px, py)) = (to(b), to(p));
+    let (long, along) = (bx * bx + by * by, bx * px + by * py);
+    if along <= 0 {
+        (px * px + py * py) * PARTS
+    } else if along >= long {
+        ((px - bx).pow(2) + (py - by).pow(2)) * PARTS
+    } else {
+        (bx * py - by * px).pow(2) * PARTS / long
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Pace, Pen, Touch};
+    use super::{Pace, Pen, TURNS, Touch};
 
     const PLACE_MS: u64 = 10;
     const STAND_MS: u64 = 30;
@@ -301,7 +348,7 @@ mod tests {
         assert_eq!(run(&mut p, 600), want);
     }
 
-    /// A far place is reached in steps, straight, however late the phone hears of it; a new one meanwhile turns the way.
+    /// A far place is reached in steps, straight, however late the phone hears of it, and the next one from there.
     #[test]
     fn a_fast_stroke_goes_step_by_step() {
         let mut p = pen();
@@ -312,8 +359,48 @@ mod tests {
         assert_eq!(start, [(0, 600, 10), (10, 510, 55), (20, 420, 100)]);
         p.touch(up(420, 319));
         let rest = places(run(&mut p, 200));
-        assert_eq!(rest, [(30, 420, 190), (40, 420, 280), (50, 420, 319), (80, 420, 319)]);
+        assert_eq!(rest, [(30, 330, 145), (40, 376, 235), (50, 420, 319), (80, 420, 319)]);
         assert!(!p.is_down());
+    }
+
+    /// Between two readings a finger goes round a corner: the phone is told the corner, and none of the places on the
+    /// straight ways before and after it. One that goes back stays. Of more corners than may wait the flattest is left
+    /// out, however long the stroke; its end and the lift come last.
+    #[test]
+    fn a_stroke_keeps_its_turns() {
+        let told = |way: &[(u16, u16)]| -> Vec<_> {
+            let mut p = pen();
+            for &(x, y) in way {
+                p.touch(at(x, y));
+            }
+            run(&mut p, 100).into_iter().map(|(_, t)| (t.x, t.y)).collect()
+        };
+        let corner = [(100, 100), (100, 109), (101, 120), (110, 120), (121, 121), (130, 121)];
+        assert_eq!(told(&corner), [(100, 100), (101, 120), (130, 121)]);
+        let back = [(100, 100), (130, 100), (100, 100)];
+        assert_eq!(told(&back), back);
+
+        // up and down, a turn at each place between the first and the last
+        let zigzag = |turns: u16| -> Vec<_> { (0..turns + 2).map(|i| (100 + 10 * i, 100 + 10 * (i % 2))).collect() };
+        let whole = zigzag(u16::try_from(TURNS).unwrap());
+        assert_eq!(told(&whole), whole);
+        let mut more = zigzag(u16::try_from(TURNS).unwrap() + 1);
+        more[5].1 = 104;
+        let flattest = more[5];
+        let kept: Vec<_> = more.iter().copied().filter(|p| *p != flattest).collect();
+        assert_eq!(told(&more), kept);
+
+        // round and round a small square: the first place, the turns, the end, the lift
+        let mut p = pen();
+        for i in 0..200 {
+            let (x, y) = [(100, 100), (110, 100), (110, 110), (100, 110)][i % 4];
+            p.touch(at(x, y));
+        }
+        p.touch(up(130, 130));
+        let long = run(&mut p, 1_000);
+        let end = PLACE_MS * (TURNS as u64 + 1);
+        assert_eq!(long.len(), TURNS + 3);
+        assert_eq!(long[TURNS + 1..], [(end, at(130, 130)), (end + STAND_MS, up(130, 130))]);
     }
 
     /// A finger on another display lifts the first one there; so does the window's lost keyboard. After a snapshot the
