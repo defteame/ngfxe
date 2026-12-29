@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 
 import { CommandPalette as Palette } from "@ngfxe/ui-kit/patterns/command-palette";
+import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { samePlaced, type Placed } from "@ngfxe/ui-kit/registry";
 import { useApp, useAppSame, useAppStore } from "../store/context";
 import { shownSection } from "../features/phone/menu/menuFocus";
@@ -28,9 +29,14 @@ export function CommandPalette() {
   const placed = useAppSame((s) => (s.palette ? APP_COMMANDS.placed("palette", ctx(s)) : NONE), samePlaced);
   // the menu's section requests when the palette opened: one more means this palette's command asked for a section
   const asked = useRef(0);
+  // whether one of its commands ran
+  const ran = useRef(false);
   useEffect(() => {
-    if (open) asked.current = store.getState().menu.asked;
+    if (!open) return;
+    asked.current = store.getState().menu.asked;
+    ran.current = false;
   }, [open, store]);
+  const giveBack = useOpenerFocus(open);
   return (
     <Palette
       open={open}
@@ -38,6 +44,11 @@ export function CommandPalette() {
         store.getState().setPalette(o);
       }}
       onCloseAutoFocus={(e) => {
+        // closed with no command run: back to what had the keyboard, on the page or the phone
+        if (!ran.current) {
+          giveBack(e);
+          if (e.defaultPrevented) return;
+        }
         // back to the phone when nothing else took the keyboard (a dialog the command opened focuses itself), or to the
         // header of the menu section the command asked for
         const st = store.getState();
@@ -50,6 +61,7 @@ export function CommandPalette() {
       placed={placed}
       headings={PALETTE_HEADINGS}
       onRun={(id) => {
+        ran.current = true;
         APP_COMMANDS.execute(id, ctx(store.getState()), "palette");
       }}
     />
