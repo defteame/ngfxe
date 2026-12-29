@@ -319,9 +319,11 @@ pub fn database(tables: &[Table]) -> Vec<u8> {
 }
 
 /// The fields a made phone's contacts may have: each one's number, its label, and what it is.
-const FIELDS: [(u32, &str, &[u32]); 16] = [
+const FIELDS: [(u32, &str, &[u32]); 18] = [
     (0x00, "Last name", &[0x1000_402E]),
     (0x01, "First name", &[0x1000_402E]),
+    (0x05, "Title", &[0x1000_402E]),
+    (0x06, "Middle name", &[0x1000_402E]),
     (0x02, "Tel. (home)", &[0x1000_39DD, 0x1000_39DB, 0x1000_402A]),
     (
         0x04,
@@ -365,6 +367,20 @@ pub type Fields<'a> = &'a [(&'a str, &'a str)];
 /// For a label no field has.
 #[must_use]
 pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
+    contacts_of(people, true)
+}
+
+/// [`contacts`] of a phone whose database says no label, as the 9500's: its application has them.
+///
+/// # Panics
+/// For a label no field has.
+#[must_use]
+pub fn contacts_unlabelled(people: &[Fields<'_>]) -> Vec<u8> {
+    contacts_of(people, false)
+}
+
+/// The database of the contacts `people`, the fields' labels in it or not.
+fn contacts_of(people: &[Fields<'_>], labels: bool) -> Vec<u8> {
     let words = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
     let mut made_from = words(&[4]);
     made_from.extend(count(FIELDS.len()));
@@ -377,7 +393,7 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
         made_from.extend(words(&[0xFFC0_0114 | kept | (is.len() as u32 - 1) << 18]));
         made_from.extend(words(&[rest[0], rest[1], number << 22]));
         made_from.extend(words(is));
-        if label == PICTURE {
+        if label == PICTURE || !labels {
             made_from.extend(words(&[0]));
         } else {
             made_from.extend(words(&[label.len() as u32]));

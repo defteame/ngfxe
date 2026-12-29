@@ -103,6 +103,33 @@ fn a_contact_has_every_field_the_phone_shows() {
     assert_eq!(kept.records, [anna, zoya]);
 }
 
+/// A phone whose database says no label calls a company and a job title what a business card does; what is neither is there
+/// without one. A name has its title, and what is between its two.
+#[test]
+fn a_contact_is_whole_where_the_database_has_no_labels() {
+    let fields: series60::Fields<'_> = &[
+        ("Title", "Dr"),
+        ("First name", "Anna"),
+        ("Middle name", "Maria"),
+        ("Last name", "Berg"),
+        ("Company", "Acme"),
+        ("Job title", "Baker"),
+        ("Ringing tone", "C:\\Sounds\\Ann.amr"),
+        ("Tel. (home)=Boat", "5550123"),
+    ];
+    let kept = contacts(&series60::contacts_unlabelled(&[fields, &[("Company", "Acme")]])).unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (2, 0));
+    let anna = &kept.records[0];
+    assert_eq!(anna.name, "Dr Anna Maria Berg");
+    assert_eq!(anna.notes, ["Company: Acme", "Job title: Baker", "Ann.amr"]);
+    assert_eq!(anna.numbers, [number(NumberKind::Home, "5550123")]);
+    let acme = &kept.records[1];
+    assert_eq!(
+        (acme.name.as_str(), &acme.notes[..]),
+        ("", &["Company: Acme".to_owned()][..])
+    );
+}
+
 /// A number under a label of the person's own is of the kind it was, a field that is listed by its label has theirs, and a
 /// birthday takes nothing else with it.
 #[test]

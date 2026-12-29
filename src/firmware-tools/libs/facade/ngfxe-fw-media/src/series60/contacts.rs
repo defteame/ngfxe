@@ -6,13 +6,14 @@
 //! A contact is a row that says its fields, and one text with what they hold, field after field. Its names and its e-mail
 //! addresses are in tables of their own, and its picture is among bytes of its own, at a place its field says. What a field
 //! is, its label with it, is said once, by the row 0 that every contact is made from: the labels are in the phone's
-//! language. A number that came in a business card or by a synchronisation is a field of kinds of its own, which it says
+//! language. The 9500's row 0 has none: its application has them, and here a company and a job title are called as a
+//! business card's are \[C:run\]. A number that came in a business card or by a synchronisation is a field of kinds of its own, which it says
 //! itself as the row 0 does; its label is still that of the row 0's field it goes by \[C:run\].
 
 use alloc::collections::BTreeMap;
-use alloc::format;
 use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
+use alloc::{format, vec};
 
 use ngfxe_fmt_symbian::database::{Database, Row, Value};
 use ngfxe_fmt_symbian::store::Values;
@@ -35,6 +36,7 @@ mod is {
     pub(super) const WEB: u32 = 0x1000_402D;
     pub(super) const NAME: u32 = 0x1000_402E;
     pub(super) const COMPANY: u32 = 0x1000_4026;
+    pub(super) const JOB_TITLE: u32 = 0x1000_402C;
     pub(super) const NOTE: u32 = 0x1000_4025;
     pub(super) const TONE: u32 = 0x1000_6517;
     pub(super) const PICTURE: u32 = 0x1000_4027;
@@ -196,15 +198,22 @@ fn contact(row: &Row, tables: &Tables) -> Option<Contact> {
     let (held, picture) = held(row, &tables.fields)?;
     let mut out = Contact {
         location: u16::try_from(id).ok()?,
-        name: format!("{first} {last}").trim().to_string(),
         picture,
         ..Contact::default()
     };
+    // what a name has before the two in the table, between them and after them, as a title: a contact's fields say its
+    // text, and of the table's a blank
+    let (mut around, mut tabled): ([Vec<String>; 3], usize) = Default::default();
     // at home, at work, and of no said place: each one's parts in an envelope's order
     let mut addresses: [Vec<(usize, String)>; 3] = Default::default();
     for Held { is: kinds, label, text } in held {
         let is = |kind: u32| kinds.contains(&kind);
         let text = if is(is::NAME) {
+            if text.trim().is_empty() {
+                tabled = tabled.saturating_add(1).min(2);
+            } else {
+                around.get_mut(tabled)?.push(text);
+            }
             continue;
         } else if is(is::EMAIL) {
             plain(tables.emails.get(&(id, text.parse().ok()?))?)
@@ -237,15 +246,28 @@ fn contact(row: &Row, tables: &Tables) -> Option<Contact> {
             out.urls.push(text);
         } else if is(is::NOTE) {
             out.notes.push(text);
-        } else if !label.is_empty() {
+        } else {
+            let label = match label.as_str() {
+                "" if is(is::COMPANY) => "Company",
+                "" if is(is::JOB_TITLE) => "Job title",
+                said => said,
+            };
             // the phone names a tone by its file
             let text = match text.rsplit_once('\\') {
                 Some((_, file)) if is(is::TONE) => file,
                 _ => &text,
             };
-            out.notes.push(format!("{label}: {text}"));
+            out.notes.push(if label.is_empty() {
+                text.to_string()
+            } else {
+                format!("{label}: {text}")
+            });
         }
     }
+    let [before, between, after] = around;
+    let name: Vec<String> = [before, vec![first], between, vec![last], after].concat();
+    let name: Vec<&str> = name.iter().map(|n| n.trim()).filter(|n| !n.is_empty()).collect();
+    out.name = name.join(" ");
     for mut parts in addresses.into_iter().filter(|p| !p.is_empty()) {
         parts.sort_by_key(|(part, _)| *part);
         let parts: Vec<String> = parts.into_iter().map(|(_, text)| text).collect();
