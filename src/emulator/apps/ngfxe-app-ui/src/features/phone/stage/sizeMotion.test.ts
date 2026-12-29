@@ -173,6 +173,30 @@ describe("the phone box's motion", () => {
     );
   });
 
+  it("re-centres the stage once for a change it eases, and at once for one that only the window makes", () => {
+    const b = box(100, 200, 300);
+    const m = new SizeMotion(() => false);
+    m.attach(b.el, b.host);
+    const told: string[] = [];
+    const layOut = (n: string) => {
+      m.after(() => told.push(`${n} eased`));
+      m.centre(() => told.push(`${n} at once`));
+    };
+    m.before();
+    b.layout(new DOMRect(40, 120, 600, 1200));
+    layOut("larger");
+    expect(told).toEqual(["larger eased"]);
+    const ease = b.animate.mock.results[0]?.value as ReturnType<typeof animation>;
+    expect(ease.cancels()).toBe(0);
+    expect(b.el.hasAttribute("data-easing")).toBe(true);
+    // the device turned while it eases: the display is read where it is laid out
+    b.layout(new DOMRect(0, 0, 200, 400));
+    layOut("turned");
+    expect(told).toEqual(["larger eased", "turned at once"]);
+    expect(ease.cancels()).toBe(1);
+    expect(b.el.hasAttribute("data-easing")).toBe(false);
+  });
+
   it("keeps where the phone stood first over the changes that follow at once, and eases nothing without a change", () => {
     const b = box(100, 200, 300);
     const m = new SizeMotion(() => false);

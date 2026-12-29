@@ -68,6 +68,8 @@ export class SizeMotion {
   #pinch: Pinch | null = null;
   #first: DOMRect | null = null;
   #anim: Animation | null = null;
+  /** The layout just done had its display put in the stage's middle by `after`. */
+  #centred = false;
   #until = 0;
   /** While a person's change is under way, the box's place as the last frame drew it (`expect`). */
   #drawn: DOMRect | null = null;
@@ -135,6 +137,7 @@ export class SizeMotion {
       this.#hint(this.#held);
       this.#held = null;
     }
+    this.#centred = first !== null && recentre !== undefined;
     if (first === null) return;
     this.#first = null;
     this.#anim?.cancel();
@@ -144,6 +147,17 @@ export class SizeMotion {
     const anim = flip(el, first, { last: laidBoxOf(el) });
     this.#anim = anim;
     this.#marked(el, anim);
+  }
+
+  /** `recentre` for a layout that no person's change brought (the device turned), told after `after`: at once, with what
+   *  still eases ended first, for the display is read where it is drawn. Nothing where `after` has done it: the ease that
+   *  it began shows the display elsewhere. */
+  centre(recentre: () => void): void {
+    if (this.#centred) return;
+    this.#anim?.cancel();
+    this.#anim = null;
+    if (this.#el) this.#marked(this.#el, null);
+    recentre();
   }
 
   /** The box marked while `anim` eases it (`data-easing`). The stage's dither is hidden meanwhile (`globals.css`): its

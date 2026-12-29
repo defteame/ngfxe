@@ -437,6 +437,14 @@ export function StageArea({
       centreDisplay(area.current, box.current);
     });
   }, [transition, area, box, phone.scale, shownDpr, room, panelOpen, immersive.on]);
+  // the device turned, which is no change of a person's: a size larger than the stage has its display in the middle
+  // again, once the stage is turned and once it has the size kept for it so
+  const wide = free.width > free.height;
+  useLayoutEffect(() => {
+    transition.motion.centre(() => {
+      centreDisplay(area.current, box.current);
+    });
+  }, [transition, area, box, wide, lies, phone.scale]);
   // the display mounts once the core runs, after the layout above: centred again when it appears
   useEffect(() => {
     const b = box.current;

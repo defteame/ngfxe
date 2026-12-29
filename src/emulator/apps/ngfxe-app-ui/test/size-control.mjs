@@ -216,6 +216,31 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     const turned = await sizedWhen(p, (z) => z.tall === false, "the stage turned");
     await turn(portrait.width, portrait.height, 0);
     const returned = await sizedWhen(p, (z) => z.tall === true, "the stage turned back");
+    // larger than the stage, as chosen and turned there and back: its display in the stage's middle, as far as the phone
+    // reaches
+    const middleOf = () =>
+      p.eval(`(() => {
+        const c = document.querySelector("[data-phone-scroll]");
+        const [s, d] = [c, document.querySelector("[data-lcd]")].map((e) => e.getBoundingClientRect());
+        const way = (off, at, most) => ({ off: Math.round(off), at: Math.round(at), most, held: off < 0 ? at <= 1 : at >= most - 1 });
+        return [
+          way(d.x + d.width / 2 - s.x - c.clientWidth / 2, c.scrollLeft, c.scrollWidth - c.clientWidth),
+          way(d.y + d.height / 2 - s.y - c.clientHeight / 2, c.scrollTop, c.scrollHeight - c.clientHeight),
+        ];
+      })()`);
+    await openSheet();
+    for (let i = 0; i < 3; i++) {
+      await tap(p, await part("size-more"));
+      await sleep(400);
+    }
+    const chosen = await middleOf();
+    await closeSheet();
+    await turn(portrait.height, portrait.width, 90);
+    await sizedWhen(p, (z) => z.tall === false, "the stage turned with a larger size");
+    await turn(portrait.width, portrait.height, 0);
+    const grown = await sizedWhen(p, (z) => z.tall === true && z.scale === fit + 2, "the larger size again");
+    await sleep(400);
+    const middle = await middleOf();
     return {
       ok:
         control !== null &&
@@ -252,6 +277,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         turned.size === "fit" &&
         returned.size === String(fit - 1) &&
         returned.scale === fit - 1 &&
+        [chosen, middle].every((m) => m.some((x) => x.most > 0) && m.every((x) => Math.abs(x.off) <= 2 || x.held)) &&
         errors.length === 0,
       fit,
       control,
@@ -265,6 +291,9 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
       kept,
       turned,
       returned,
+      grown,
+      chosen,
+      middle,
       errors,
     };
   } finally {
