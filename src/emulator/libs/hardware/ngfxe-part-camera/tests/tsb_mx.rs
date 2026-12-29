@@ -9,7 +9,7 @@ use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_camera::exposure::Exposure;
 use ngfxe_part_camera::tsb_mx::{
-    ADDRESS, FILL, FULL, Format, HEADER, IDENTITY, TsbMx, escape, magnified, reg, stuffed,
+    ADDRESS, FILL, FULL, Format, HEADER, IDENTITY, TsbMx, WHOLE, escape, magnified, reg, stuffed,
 };
 use ngfxe_part_camera::{ImageScene, Scene};
 
@@ -131,6 +131,7 @@ fn the_picture_register_names_the_drivers_pictures() {
     }
     assert!(write(&mut s, reg::PICTURE, &[0x60]));
     assert_eq!(s.picture(), Some((FULL, Format::Jpeg)));
+    assert_eq!(s.full(), FULL);
     // the 7710's driver has bits 5 and 4 at 0 (its `0x502E0104` and `0x502E1154`)
     assert!(write(&mut s, reg::PICTURE, &[0x03]));
     assert_eq!(
@@ -138,7 +139,7 @@ fn the_picture_register_names_the_drivers_pictures() {
         (Some(((160, 120), Format::Yuv422)), 0x962C)
     );
     assert!(write(&mut s, reg::PICTURE, &[0x40]));
-    assert_eq!(s.picture(), Some((FULL, Format::Jpeg)));
+    assert_eq!((s.picture(), s.full()), (Some((WHOLE, Format::Jpeg)), WHOLE));
     s.enable(false);
     s.enable(true);
     assert_eq!((s.picture(), s.frame().len()), (None, 0), "none named after a start");
@@ -218,18 +219,25 @@ fn a_jpeg_picture_tells_its_length() {
         jpeg.len()
     );
     assert_eq!(told[4] & 0xC0, 0xC0, "both bits the driver wants");
-    // its size, in its start-of-frame segment
-    let sof = jpeg
-        .windows(2)
-        .position(|w| w == [0xFF, 0xC0])
-        .expect("a baseline frame");
-    let hw = |i: usize| u32::from(jpeg[sof + i]) << 8 | u32::from(jpeg[sof + i + 1]);
-    assert_eq!((hw(7), hw(5)), FULL);
+    assert_eq!(told_size(&jpeg), FULL);
     // a coarser step makes a shorter stream
     assert!(write(&mut s, reg::QUALITY, &[4]));
     let coarse = unstuffed(&s.frame()[HEADER..]);
     assert!(coarse.len() < jpeg.len());
     assert_eq!(s.scene_reads(), 2);
+    // the 7710's, of all the sensor
+    assert!(write(&mut s, reg::PICTURE, &[0x40]));
+    assert_eq!(told_size(&unstuffed(&s.frame()[HEADER..])), WHOLE);
+}
+
+/// The width and height in a JPEG stream's start-of-frame segment.
+fn told_size(jpeg: &[u8]) -> (u32, u32) {
+    let sof = jpeg
+        .windows(2)
+        .position(|w| w == [0xFF, 0xC0])
+        .expect("a baseline frame");
+    let hw = |i: usize| u32::from(jpeg[sof + i]) << 8 | u32::from(jpeg[sof + i + 1]);
+    (hw(7), hw(5))
 }
 
 /// The bytes of two pixels as sent: U, Y, V, Y.
@@ -251,19 +259,25 @@ fn the_pixels_come_as_u_y_v_y() {
 /// of 200, 300, 400 and the last), to the size at which a pixel is one of the sensor's.
 #[test]
 fn the_zooms_step_shows_the_middle_larger() {
-    for (h, step, percent) in [
-        (120, 0, 100),
-        (120, 20, 200),
-        (120, 57, 720),
-        (240, 37, 360),
-        (480, 17, 180),
-        (96, 63, 900),
-        (144, 40, 398),
-        (144, 52, 600),
-        (288, 32, 300),
-        (864, 40, 100),
+    for (h, step, most, percent) in [
+        (120, 0, 864, 100),
+        (120, 20, 864, 200),
+        (120, 57, 864, 720),
+        (240, 37, 864, 360),
+        (480, 17, 864, 180),
+        (96, 63, 864, 900),
+        (144, 40, 864, 398),
+        (144, 52, 864, 600),
+        (288, 32, 864, 300),
+        (864, 40, 864, 100),
+        // the last steps of the 7710's lists
+        (120, 60, 960, 800),
+        (240, 40, 960, 400),
+        (480, 20, 960, 200),
+        (144, 55, 960, 667),
+        (288, 35, 960, 333),
     ] {
-        let (w, lines) = magnified(h, step);
+        let (w, lines) = magnified(h, step, most);
         assert_eq!(w, lines * 4 / 3);
         assert!(
             (100 * lines).abs_diff(h * percent) <= h * percent / 50,

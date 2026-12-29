@@ -11,12 +11,12 @@
 //!   (`0x503E3DE4`).
 //! - Register `0x01` is the part's identity, read once at power-up. The driver takes every value; it chooses its tables
 //!   by it, the first to `0x52` and the second above (`0x503E22DC`). [`IDENTITY`] is the model's.
-//! - Register `0x04` names the picture: bit 6 the JPEG coder, bits 2–0 the size ([`size`]). Every value the driver
-//!   writes there has bits 5–4 at 2 (its tables from `0x503E5574`). The 7710's driver leaves them at 0 for every size
-//!   and for one of its two JPEG formats, 2 for the other, and lets five pictures pass when it changes them \[C:fw:
-//!   4.10.0's `campdd.pdd`, the start values at `0x502E0104`, the formats at `0x502E1154`, `0x502DE5B8`\]; what they
-//!   choose is not known \[U\]. The register is 0 at the start, a value neither driver writes, and the model gives
-//!   pictures once it is another \[S\].
+//! - Register `0x04` names the picture: bit 6 the JPEG coder, bits 2–0 the size ([`size`]), bits 5–4 how much of the
+//!   sensor is the full one ([`full`]). Every value the driver writes there has them at 2 (its tables from
+//!   `0x503E5574`). The 7710's driver leaves them at 0 for every size and for the JPEG format its camera server uses, 2
+//!   for its other one, and lets five pictures pass when it changes them \[C:fw: 4.10.0's `campdd.pdd`, the start values
+//!   at `0x502E0104`, the formats at `0x502E1154`, `0x502DE5B8`\]. The register is 0 at the start, a value neither
+//!   driver writes, and the model gives pictures once it is another \[S\].
 //! - A picture is a header of [`HEADER`] bytes, then the pixels, two bytes each, or the JPEG coder's stream (`0x503E36BC`,
 //!   the lengths the driver wants: [`HEADER`] + width × height × 2). The header's bytes 1 to 3 count the pictures, seven
 //!   bits a byte, the lowest first (`0x503E375C`); the model's other header bytes are 0 \[S\].
@@ -29,7 +29,8 @@
 //! - Register `0xE0`'s bits 5–0 are the zoom's step: the driver has a list of the percentages the steps give for each
 //!   size (from `0x503E5C78`) and writes the place in it of the one asked for (`0x503E2044`). Each list is a power of
 //!   two every twenty steps, to within 1.2 % (2.6 % at 128 × 96), and ends where the picture's pixels are the sensor's
-//!   own ([`magnified`]).
+//!   own ([`magnified`]). The 7710's lists are the same and end at 960 lines, not 864 (from `0x502E062C`); its last
+//!   three steps at 128 × 96 go beyond the power of two, to 1000 % where it is 888 %.
 //! - The night setting writes registers `0x1D`, `0x58`, `0x5A` and `0x8C` (`0x503E5548`; `0x503E5558` at the smaller
 //!   sizes; back again from `0x503E5564`). `0x1D`'s bits 5–0 go from 0 to 3, or to 2 at the smaller sizes: the
 //!   pictures' times an exposure goes on for beyond its own \[D: the 6600's driver, with the setting on, waits four
@@ -66,9 +67,15 @@ use crate::scene::{Part, Scene};
 pub const NAME: &str = "M-X";
 /// Its I²C address \[C:fw\].
 pub const ADDRESS: u8 = 0x3C;
-/// Its largest picture \[C: the system module chapter, "1M Pixel (1152 x 864 pixels)"; C:fw the size the driver's
+/// The 7610's full picture \[C: the system module chapter, "1M Pixel (1152 x 864 pixels)"; C:fw the size the driver's
 /// JPEG format names\].
 pub const FULL: (u32, u32) = (1152, 864);
+/// The 7710's full picture, all of the sensor \[C:fw: its camera server has the JPEG decoder take a window of this size
+/// out of the module's stream (`0x502C9D14`), and the decoder refuses a stream that is smaller (`0x502D29EA`); its
+/// driver's zooms end at 960 lines; D: the maker's TCM8240MD has the same register with "4VGA(1280x960)" for bits 5–4
+/// at 0, W: its application note of 14 December 2004, page 2; Nokia's troubleshooting guide for the phone names 1152 x
+/// 864, which its own software can't take\].
+pub const WHOLE: (u32, u32) = (1280, 960);
 /// Its registers: one byte's worth of numbers.
 pub const REGS: usize = 0x100;
 /// What its identity register reads: the highest value the driver's first table takes \[S: no unit's is on record\].
@@ -116,6 +123,8 @@ pub mod reg {
 
 /// [`reg::PICTURE`]'s bit for the JPEG coder \[C:fw\].
 const JPEG: u8 = 0x40;
+/// [`reg::PICTURE`]'s bits for how much of the sensor a full picture is \[C:fw\].
+const FULL_PICTURE: u8 = 0x30;
 /// [`reg::LIGHT`]'s bit for pictures only as long as the light asks for \[D\].
 const AS_LIGHT_ASKS: u8 = 0x40;
 /// [`reg::TEST`]'s bit for the test picture \[S\].
@@ -126,12 +135,24 @@ const STREAM_WHOLE: u8 = 0x80;
 /// See [`STREAM_WHOLE`].
 const STREAM_READY: u8 = 0x40;
 
-/// The size [`reg::PICTURE`]'s bits 2–0 name, as the driver's formats pair them with their lengths \[C:fw: its tables
-/// from `0x503E5574` and `0x503E57F4`, each length [`HEADER`] + width × height × 2\]. `None` for 7.
+/// The full picture that `picture`, a value of [`reg::PICTURE`], names: [`WHOLE`] with bits 5–4 at 0, else [`FULL`]
+/// \[C:fw for 0 and 2, S for 1 and 3, which no driver writes\].
 #[must_use]
-pub const fn size(code: u8) -> Option<(u32, u32)> {
-    Some(match code & 7 {
-        0 => FULL,
+pub const fn full(picture: u8) -> (u32, u32) {
+    if picture != 0 && picture & FULL_PICTURE == 0 {
+        WHOLE
+    } else {
+        FULL
+    }
+}
+
+/// The size `picture`, a value of [`reg::PICTURE`], names in its bits 2–0, as the driver's formats pair them with their
+/// lengths \[C:fw: its tables from `0x503E5574` and `0x503E57F4`, each length [`HEADER`] + width × height × 2\].
+/// `None` for 7.
+#[must_use]
+pub const fn size(picture: u8) -> Option<(u32, u32)> {
+    Some(match picture & 7 {
+        0 => full(picture),
         1 => (640, 480),
         2 => (320, 240),
         3 => (160, 120),
@@ -143,10 +164,10 @@ pub const fn size(code: u8) -> Option<(u32, u32)> {
 }
 
 /// The size at which the scene is drawn for a picture `h` lines high with the zoom at `step`, whose middle the picture
-/// then is: 4:3, larger by a power of two every twenty steps, never larger than [`FULL`] \[C:fw: the driver's lists of
-/// percentages, by this formula within 1.2 %, 2.6 % at 128 × 96\].
+/// then is: 4:3, larger by a power of two every twenty steps, never higher than `most`, the full picture's lines
+/// \[C:fw: the driver's lists of percentages, by this formula within 1.2 %, 2.6 % at 128 × 96\].
 #[must_use]
-pub const fn magnified(h: u32, step: u8) -> (u32, u32) {
+pub const fn magnified(h: u32, step: u8, most: u32) -> (u32, u32) {
     // 2^(k / 20) in 16 fractional bits
     const PART: [u32; 20] = [
         65_536, 67_847, 70_240, 72_717, 75_281, 77_936, 80_684, 83_530, 86_475, 89_525, 92_682, 95_950, 99_334,
@@ -154,7 +175,7 @@ pub const fn magnified(h: u32, step: u8) -> (u32, u32) {
     ];
     let step = step as usize & 0x3F;
     let lines = ((h as u64 * PART[step % 20] as u64) << (step / 20)) >> 16;
-    let lines = if lines > FULL.1 as u64 { FULL.1 } else { lines as u32 };
+    let lines = if lines > most as u64 { most } else { lines as u32 };
     (lines * 4 / 3, lines)
 }
 
@@ -253,6 +274,12 @@ impl TsbMx {
     #[must_use]
     pub fn register(&self, r: u8) -> u8 {
         self.reg.get(usize::from(r)).copied().unwrap_or(0)
+    }
+
+    /// Its full picture, as the driver names it.
+    #[must_use]
+    pub const fn full(&self) -> (u32, u32) {
+        full(self.reg[reg::PICTURE])
     }
 
     /// The picture it is giving, its size and payload; `None` while it is off, no picture is named or its size is one it
@@ -369,7 +396,7 @@ impl TsbMx {
     /// The scene through the lens at `w × h` (RGB888): the middle of the 4:3 scene as high as the picture, or larger by
     /// the zoom ([`magnified`]). None of [`size`]'s is wider than 4:3.
     fn seen(&self, w: u32, h: u32) -> Vec<u8> {
-        let whole = magnified(h, self.reg[reg::ZOOM]);
+        let whole = magnified(h, self.reg[reg::ZOOM], self.full().1);
         let mut out = vec![0u8; (w * h * 3) as usize];
         self.scene
             .render_part(self.frames, whole, Part::middle(whole, w, h), &mut out);

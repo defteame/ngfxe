@@ -49,7 +49,7 @@ impl Sensor {
     #[must_use]
     pub const fn full(&self) -> (u32, u32) {
         match self {
-            Self::Mx(_) => tsb_mx::FULL,
+            Self::Mx(s) => s.full(),
             Self::Vga(_) => tcm8100::FULL,
         }
     }

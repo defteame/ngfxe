@@ -446,7 +446,7 @@ fn a_picture_armed_at_its_start_comes_whole() {
     assert_eq!(picture.len(), tsb_mx::HEADER + 38_400);
     assert!(picture == expected_of_mx(&finder).0, "the finder's picture");
     let c = n.camera(0).unwrap();
-    assert_eq!((c.width, c.height, n.camera_large(0)), (1152, 864, false));
+    assert_eq!((c.width, c.height, n.camera_large(0)), (1280, 960, false));
 }
 
 /// The 7710's photo: the module's own JPEG stream, whose length its registers tell afterwards.
