@@ -33,6 +33,8 @@ use ngfxe_emu_core::{
     Place, PortId, PowerMode, PowerNote, PowerWake, Processor, ResetKind, ResetNote, ResultCode, RunExit, RunOn,
     SectionDecl, SectionTable, Sections, StepNode, Time,
 };
+#[cfg(mpu_xlat)]
+use ngfxe_emu_core::{XlatCaches, xlat::store::Key};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
 use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
@@ -49,6 +51,7 @@ use crate::devs::Devs;
 use crate::dsp;
 use crate::fabric::Fab;
 use crate::keys::{self, KeyLine};
+use crate::levers;
 use crate::links::{self, Purx, port};
 use crate::map::KEPT;
 use crate::screens::Port;
@@ -162,6 +165,11 @@ pub struct Omap1Node {
     /// The MPU's translator, where it is on ([`crate::mpu_xlat`]). Not state.
     #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
     pub(crate) mpu_xlat: Option<Box<crate::mpu_xlat::MpuXlat>>,
+    /// What another machine or a store left for it while it is off.
+    #[cfg(mpu_xlat)]
+    pub(crate) mpu_ahead: crate::mpu_xlat::Ahead,
+    /// Why the switch that was to turn it on made none ([`crate::levers::MPU_XLAT`]).
+    pub(crate) mpu_refused: Option<String>,
     /// The host's way to start a thread, for the translator's makings.
     #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
     pub(crate) spawn: Option<Spawner>,
@@ -226,6 +234,9 @@ impl Omap1Node {
             decls,
             secs,
             mpu_xlat: None,
+            #[cfg(mpu_xlat)]
+            mpu_ahead: Default::default(),
+            mpu_refused: None,
             spawn,
             keys,
             rest: Rest::default(),
@@ -359,6 +370,9 @@ impl Omap1Node {
             self.cpu.counts().steps,
             if f.d.clkm.sleeps() { ", its clock stopped" } else { "" }
         )];
+        if let Some(why) = &self.mpu_refused {
+            lines.push(format!("mpu       its code is interpreted: {why}"));
+        }
         if f.console.n_chars != 0 {
             lines.push(format!(
                 "uart3     {} character(s) sent{}{}",
@@ -931,6 +945,54 @@ impl PhoneIo for Omap1Node {
         };
         self.fab.dsp_leaves_out = on;
         true
+    }
+
+    fn speed_switches(&self) -> &'static [&'static str] {
+        &levers::ALL
+    }
+
+    fn set_speed(&mut self, name: &str, on: bool) -> bool {
+        self.set_lever(name, on)
+    }
+
+    #[cfg(mpu_xlat)]
+    fn take_xlat_caches(&mut self) -> Option<XlatCaches> {
+        self.xlat_give()
+    }
+
+    #[cfg(mpu_xlat)]
+    fn put_xlat_caches(&mut self, caches: XlatCaches) -> Result<(), XlatCaches> {
+        self.xlat_put(caches)
+    }
+
+    #[cfg(mpu_xlat)]
+    fn xlat_queued(&self) -> usize {
+        self.xlat_in_flight()
+    }
+
+    #[cfg(mpu_xlat)]
+    fn xlat_settle(&mut self, budget_us: u64) -> usize {
+        self.xlat_wait(budget_us)
+    }
+
+    #[cfg(mpu_xlat)]
+    fn set_xlat_recording(&mut self, on: bool) {
+        self.xlat_record(on);
+    }
+
+    #[cfg(mpu_xlat)]
+    fn xlat_records(&self) -> usize {
+        self.xlat_recorded()
+    }
+
+    #[cfg(mpu_xlat)]
+    fn xlat_store(&self, key: &Key) -> Option<Vec<u8>> {
+        self.xlat_store_out(key)
+    }
+
+    #[cfg(mpu_xlat)]
+    fn put_xlat_store(&mut self, bytes: &[u8], key: &Key) -> Result<(), &'static str> {
+        self.xlat_store_in(bytes, key)
     }
 
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {

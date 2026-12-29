@@ -11,7 +11,7 @@ use ngfxe_xlat_arm::dispatch::Probe;
 use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 
 use super::check::Before;
-use super::look::{Met, NodeSrc, SIZE, entry, gone, look, met, open, windows};
+use super::look::{ANYWHERE, Met, NodeSrc, SIZE, entry, gone, look, met, open, windows};
 use super::port::{Port, Tables};
 use super::*;
 
@@ -310,7 +310,8 @@ impl Omap1Node {
             if hot {
                 d.make_hot(pc, thumb, &src).map(|r| (r, 0))
             } else {
-                d.enter(pc, thumb, &src)
+                let windows = &ANYWHERE;
+                d.enter(pc, thumb, &NodeSrc { windows, ..src })
             }
         };
         // the new blocks' code marked, so that a write there is seen
@@ -495,7 +496,7 @@ impl MpuXlat {
 }
 
 /// Marks virtual `[lo, hi)`, a block's code or literals, in the arena.
-fn mark(f: &mut Fab, segs: &[Seg], lo: u32, hi: u32) {
+pub(super) fn mark(f: &mut Fab, segs: &[Seg], lo: u32, hi: u32) {
     let mut a = lo;
     while a < hi {
         let i = segs.partition_point(|s| s.va <= a);
@@ -591,5 +592,9 @@ fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut MpuXlat) {
         s.windows = windows(&segs);
         s.segs = segs;
         s.forget();
+        if x.brought {
+            // those in the pages that are new have no marks yet
+            s.dispatcher.remark();
+        }
     }
 }

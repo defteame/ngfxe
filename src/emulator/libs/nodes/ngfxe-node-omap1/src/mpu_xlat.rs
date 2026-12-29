@@ -35,7 +35,7 @@
 //! The interpreter's result stands.
 //!
 //! Parts: `look` (the windows, the front end's view of the machine, the TLB's fills), `port` (the waits), `run` (the runs
-//! and their landing), `check` (the lockstep).
+//! and their landing), `check` (the lockstep), `carry` (the blocks between machines and between runs).
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -56,10 +56,13 @@ use crate::fabric::Fab;
 use crate::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use crate::node::Omap1Node;
 
+mod carry;
 mod check;
 mod look;
 mod port;
 mod run;
+
+pub(crate) use carry::Ahead;
 
 /// The executor: the desktop's (Cranelift), or the browser's (wasm made at run time).
 #[cfg(not(target_arch = "wasm32"))]
@@ -249,6 +252,8 @@ pub(crate) struct MpuXlat {
     unready: bool,
     /// The words a side's run changed, for the other side's frame.
     moved: Vec<u16>,
+    /// Blocks came from another machine or a store: each may lie in pages no look has found yet.
+    brought: bool,
     stats: XStats,
     /// Runs checked and differing, the first differences.
     checks: (u64, u64),
@@ -422,6 +427,7 @@ impl MpuXlat {
             passed: Default::default(),
             unready: true,
             moved: Vec::new(),
+            brought: false,
             stats: XStats::default(),
             checks: (0, 0),
             first: Vec::new(),
@@ -456,7 +462,8 @@ impl MpuXlat {
             out.push_str(&format!(
                 "mpuxlat   {name}: {} window(s) of {} KiB, {} block(s) made ({} away, {} instruction(s)), {} refused, \
                  {} dropped, {} stale; {} run(s) over {} instruction(s), {} hop(s) ({} by the lookup), {} side \
-                 exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed)\n",
+                 exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed), {} carried in, {} \
+                 from a store\n",
                 side.windows.len(),
                 side.windows.iter().map(|w| (w.end - w.base) >> 10).sum::<u32>(),
                 s.made,
@@ -473,6 +480,8 @@ impl MpuXlat {
                 s.resumed,
                 s.checked,
                 s.changed,
+                s.carried,
+                s.loaded,
             ));
         }
         out.push_str(&format!(
@@ -539,7 +548,7 @@ impl MpuXlat {
 
 impl Omap1Node {
     /// Sets the MPU's translator to `mode`, its blocks made as `setup` says: a new translator whatever there was, and
-    /// off drops it with its code's marks.
+    /// off drops it with its code's marks. It takes what another machine or a store left for it.
     ///
     /// # Errors
     ///
@@ -556,6 +565,7 @@ impl Omap1Node {
         let x = MpuXlat::new(f, execs, mode, &setup)?;
         f.code.on(&mut f.stores, x.owner);
         self.mpu_xlat = Some(x);
+        self.xlat_take_ahead();
         Ok(())
     }
 
@@ -578,6 +588,13 @@ impl Omap1Node {
     #[must_use]
     pub fn mpu_xlat_report(&self) -> Option<String> {
         self.mpu_xlat.as_deref().map(MpuXlat::report)
+    }
+
+    /// The instructions its runs made, when there is one.
+    #[must_use]
+    pub fn mpu_xlat_ran(&self) -> Option<u64> {
+        let x = self.mpu_xlat.as_deref()?;
+        Some(x.sides.iter().map(|s| s.dispatcher.stats.steps).sum())
     }
 
     /// The lockstep's verdict so far: runs checked and differing.

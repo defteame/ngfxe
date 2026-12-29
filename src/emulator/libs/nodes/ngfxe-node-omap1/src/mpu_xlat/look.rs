@@ -54,9 +54,9 @@ impl Src for NodeSrc<'_> {
         self.windows.to_vec()
     }
 
-    /// Every instruction of a window.
+    /// Every instruction of a page of code.
     fn ok(&self, pc: u32) -> bool {
-        self.window(pc).is_some()
+        self.part(pc, 1).is_some()
     }
 
     /// Another program can lie there then.
@@ -86,6 +86,14 @@ impl Copier for NodeSrc<'_> {
         Vec::new()
     }
 }
+
+/// The one window a block from elsewhere is held against ([`Src::windows`]): it is as right among other windows, as
+/// long as its pages are code and its bytes the same.
+pub(super) const ANYWHERE: [Window; 1] = [Window {
+    base: 0,
+    end: u32::MAX,
+    ws: [0; 4],
+}];
 
 /// What a look at the tables found.
 #[derive(Default)]

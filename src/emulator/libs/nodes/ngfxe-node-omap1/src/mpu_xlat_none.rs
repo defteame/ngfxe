@@ -49,6 +49,12 @@ impl Omap1Node {
         None
     }
 
+    /// No translator: no run.
+    #[must_use]
+    pub const fn mpu_xlat_ran(&self) -> Option<u64> {
+        None
+    }
+
     /// No lockstep.
     #[must_use]
     pub const fn mpu_xlat_checks(&self) -> Option<(u64, u64)> {

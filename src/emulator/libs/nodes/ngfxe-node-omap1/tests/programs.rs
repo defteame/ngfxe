@@ -12,12 +12,14 @@ use ngfxe_cpu_arm::Ti925tCaches;
 use ngfxe_cpu_arm::arch::UNITS;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo as _};
+use ngfxe_emu_core::xlat::store::Key;
 use ngfxe_emu_core::{DiagEvent, Node as _, NodeRun, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::clocks::{self, Dpll, status};
 use ngfxe_ip_omap::omap1::{gpio, i2c, intc, latches, lcd, mpuio, uwire, watchdog};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::keys::{DOOR, GLASS, LID};
+use ngfxe_node_omap1::levers;
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use ngfxe_node_omap1::screens::Port;
@@ -1007,6 +1009,96 @@ fn a_loaded_node_forgets_the_blocks_of_the_one_before() {
     for ((name, a), b) in names.iter().zip(saved(&mut from)).zip(saved(&mut to)) {
         assert!(a == b, "{name} differs");
     }
+}
+
+/// The blocks of one run, taken by another machine or read from a store, run there where none could be made, and leave
+/// the interpreter's state; whether they come before the translator is on or while it runs.
+#[test]
+fn blocks_from_another_run_leave_the_state_of_the_interpreted_one() {
+    let hot = |hot| MpuXlatSetup {
+        hot,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    let key = Key::new("a build", "a firmware");
+    let first = || {
+        let mut n = busy();
+        n.set_xlat_recording(true);
+        n.set_mpu_xlat(MpuXlatMode::On, hot(2)).unwrap();
+        run(&mut n, ms(20));
+        n
+    };
+    let mut from = first();
+    assert!(from.xlat_records() > 4, "{} records", from.xlat_records());
+    let store = from.xlat_store(&key).unwrap();
+    let (early, late) = (from.take_xlat_caches().unwrap(), first().take_xlat_caches().unwrap());
+    assert!(early.blocks() > 4 && from.mpu_xlat_mode() == MpuXlatMode::Off);
+    assert!(from.xlat_store(&key).is_none(), "nothing is left to keep");
+
+    // no key is ever met often enough: what runs came with them
+    let never = hot(u32::MAX);
+    let (mut plain, mut read, mut carried, mut taken) = (busy(), busy(), busy(), busy());
+    read.put_xlat_store(&store, &key).unwrap();
+    read.set_mpu_xlat(MpuXlatMode::On, never).unwrap();
+    carried.put_xlat_caches(early).unwrap();
+    carried.set_mpu_xlat(MpuXlatMode::On, never).unwrap();
+    taken.set_mpu_xlat(MpuXlatMode::On, never).unwrap();
+    let mut late = Some(late);
+    for t in 1..=12 {
+        run(&mut plain, ms(t));
+        let want = saved(&mut plain);
+        for (name, n) in [("read", &mut read), ("carried", &mut carried), ("taken", &mut taken)] {
+            run(n, ms(t));
+            assert!(
+                saved(n) == want,
+                "{name} differs at {t} ms\n{}",
+                n.mpu_xlat_report().unwrap()
+            );
+        }
+        if t == 5 {
+            assert_eq!(taken.mpu_xlat_ran(), Some(0));
+            taken.put_xlat_caches(late.take().unwrap()).unwrap();
+        }
+    }
+    for n in [&read, &carried, &taken] {
+        let ran = n.mpu_xlat_ran().unwrap();
+        assert!(ran > 1000, "{ran} instructions\n{}", n.mpu_xlat_report().unwrap());
+    }
+}
+
+/// The lockstep's blocks write a journal: no other machine takes them, and no store has them.
+#[test]
+fn the_lockstep_s_blocks_stay_with_it() {
+    let key = Key::new("a build", "a firmware");
+    let mut check = busy();
+    assert!(check.set_speed(levers::MPU_XLAT_CHECK, true));
+    run(&mut check, ms(3));
+    assert!(check.xlat_store(&key).is_none());
+    let caches = check.take_xlat_caches().unwrap();
+    let mut on = busy();
+    assert!(on.set_speed(levers::MPU_XLAT, true));
+    assert!(on.put_xlat_caches(caches).is_err());
+    let store = on.xlat_store(&key).unwrap();
+    assert!(on.put_xlat_store(&store, &Key::new("another", "a firmware")).is_err());
+}
+
+/// Each switch by its name, on as built but for the translator's, and no other name.
+#[test]
+fn the_speed_switches_are_set_by_name() {
+    let mut n = busy();
+    for name in n.speed_switches() {
+        assert!(n.set_speed(name, false) && n.set_speed(name, true), "{name}");
+    }
+    assert_eq!(n.mpu_xlat_mode(), MpuXlatMode::Off, "off as built");
+    for (name, on, mode) in [
+        (levers::MPU_XLAT, true, MpuXlatMode::On),
+        (levers::MPU_XLAT_CHECK, true, MpuXlatMode::Check),
+        (levers::MPU_XLAT, false, MpuXlatMode::Off),
+    ] {
+        assert!(n.set_speed(name, on));
+        assert_eq!(n.mpu_xlat_mode(), mode, "{name} {on}");
+    }
+    assert!(!n.set_speed("mpu-xlat.other", true) && !n.set_speed("", true));
 }
 
 /// The board's codec takes a word of two bytes over the I²C, and nobody has the address beside its own. The chip's own
