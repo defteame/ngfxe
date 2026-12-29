@@ -9,8 +9,8 @@ import { useTabWide } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import styles from "./BarTab.module.css";
 
-/** `away`: the bar is hidden; `over`: it stands over the stage, no row of the bar's under it. `children`: its one
- *  button. */
+/** `away`: the bar is hidden, and the tab reaches over the stage, whichever of the two the page has first; `over`: it
+ *  stands over the stage, no row of the bar's under it. `children`: its one button. */
 export function BarTab({
   away,
   over = false,
@@ -26,7 +26,7 @@ export function BarTab({
   return (
     <div
       ref={ref}
-      className={`${styles.tab ?? ""} ${over ? "z-(--z-chrome)" : ""}`}
+      className={`${styles.tab ?? ""} ${away ? "z-(--z-chrome)" : ""}`}
       data-bar-tab=""
       data-at={useRail() ?? "foot"}
       data-away={away ? "" : undefined}

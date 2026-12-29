@@ -5,7 +5,8 @@
 // again; and, for a phone held on its side, the page turned round by the person. After each step the corner's control is
 // pressed twice by a finger. Of a bar that is there, each item is on top where it is drawn and the bar is as long as the
 // edge it stands along; of one that is away nothing but the corner's control can be pressed; that control is in the
-// corner each time; and the phone's room stays the same while the bar comes and goes over it in full screen.
+// corner each time, the same tab with the same sign whether the bar was sent away or full screen has it away; and the
+// phone's room stays the same while the bar comes and goes over it in full screen.
 //
 // `--phones`: some of them, by commas; `--shots DIR`: a picture where something is wrong.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -39,14 +40,40 @@ const READ = `(() => {
     .map((m) => bar.querySelector(m)).filter((e) => e !== null);
   const r = bar.getBoundingClientRect();
   const lies = r.width > r.height;
-  const corner = [...document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")].filter(top);
+  const controls = [...document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")];
+  const corner = controls.filter(top);
   const phone = document.querySelector("[data-phone-keys]")?.getBoundingClientRect();
+  const ground = (e) => getComputedStyle(e).backgroundColor;
   return {
     items: items.length,
     seen: items.filter(top).length,
     short: Math.round((lies ? innerWidth - r.width : innerHeight - r.height) * 10) / 10,
     corner: corner.map((e) => ({ at: mid(e).map(Math.round), words: e.getAttribute("aria-label") })),
+    // what a press at the place of a control finds that it does not reach
+    under: corner.length > 0 ? null : controls.map((e) => {
+      const at = document.elementFromPoint(...mid(e));
+      return mid(e).map(Math.round).join(" ") + ": " + (at === null ? "nothing" : at.outerHTML.slice(0, 160));
+    }),
+    // the tab of a bar that is away: its box, its ground, its button's box and which way its sign points
+    tab: corner.map((e) => {
+      const tab = e.closest("[data-bar-tab]");
+      const box = (at) => {
+        const r = at.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height].map(Math.round).join(" ");
+      };
+      const m = new DOMMatrix();
+      const sign = e.querySelector("svg");
+      for (let at = sign; at !== e; at = at.parentElement) {
+        const own = getComputedStyle(at);
+        if (own.transform !== "none") m.preMultiplySelf(new DOMMatrix(own.transform));
+        if (own.rotate !== "none") m.rotateSelf(parseFloat(own.rotate));
+      }
+      const down = ["down", "left", "up", "right"].findIndex((w) => sign.matches(".lucide-chevron-" + w));
+      const turn = Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
+      return [box(tab), ground(tab), box(e), "points " + String((((down * 90 + turn) % 360) + 360) % 360)].join(", ");
+    })[0] ?? null,
     full: document.querySelector("[data-immersive]") !== null,
+    turned: document.documentElement.dataset.turned ?? "as the window",
     phone: phone === undefined ? null : [phone.left, phone.top, phone.width, phone.height].map(Math.round).join(" "),
   };
 })()`;
@@ -83,7 +110,11 @@ export async function bars({ page, url, opt }) {
       await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] });
       await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
+    let held = "upright";
+    /** The tab of a bar that is away, by how the window is held and how the page lies in it. */
+    const tabs = {};
     const hold = async (how) => {
+      held = how;
       const { width, height, angle, safe } = HELD[how];
       await p.send("Emulation.setSafeAreaInsetsOverride", { insets: safe });
       await p.send("Emulation.setDeviceMetricsOverride", {
@@ -105,7 +136,9 @@ export async function bars({ page, url, opt }) {
         20000,
         "the phone running",
       );
-      if (phone.opens) await p.eval(`document.querySelector('[data-pose-switch="open"]')?.click()`);
+      if (!phone.opens) return;
+      await p.eval(`document.querySelector('[data-pose-switch="open"]')?.click()`);
+      await until(async () => (await state(p)).phone.pose === "open" || null, 5000, "the phone open");
     };
     /** A row of the View menu, by a script: this is about the bar, not the way to its menu. */
     const view = async (row) => {
@@ -146,8 +179,12 @@ export async function bars({ page, url, opt }) {
     };
     const shot = async () => {
       if (shots === null) return;
-      const { data } = await p.send("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(shots, `bars-${id}-${String(bad.length)}.png`), Buffer.from(data, "base64"));
+      try {
+        const { data } = await p.send("Page.captureScreenshot", { format: "png" });
+        writeFileSync(join(shots, `bars-${id}-${String(bad.length)}.png`), Buffer.from(data, "base64"));
+      } catch (e) {
+        bad.at(-1).shot = String(e.message ?? e);
+      }
     };
     const STEPS = {
       press: async () => tap((await settled()).corner[0].at),
@@ -164,7 +201,9 @@ export async function bars({ page, url, opt }) {
       reload: async () => {
         await p.eval("window.__before = true");
         await p.reload();
-        await until(() => p.eval("window.__before === undefined || null"), 20000, "the page again");
+        // asked while it goes, the old page answers with an error
+        const again = () => p.eval("window.__before === undefined || null").catch(() => null);
+        await until(again, 20000, "the page again");
         await start();
       },
       ...(phone.lies && { "turned round": () => view("turn-round") }),
@@ -183,6 +222,11 @@ export async function bars({ page, url, opt }) {
         await STEPS[step]();
         const was = await settled();
         const there = was.seen > 0;
+        if (was.corner.length !== 1) {
+          bad.push({ at: label, why: wrong(was, there), now: was });
+          await shot();
+          continue;
+        }
         for (const [due, press] of [
           [there, false],
           [!there, true],
@@ -196,6 +240,7 @@ export async function bars({ page, url, opt }) {
             (now.corner[0].at.some((v, i) => Math.abs(v - was.corner[0].at[i]) > 40)
               ? "the corner's control moved"
               : null);
+          if (now.seen === 0) (tabs[`${held}, ${now.turned}`] ??= new Set()).add(now.tab);
           if (why === null) continue;
           bad.push({ at: label, press, due, why, now });
           await shot();
@@ -203,6 +248,8 @@ export async function bars({ page, url, opt }) {
         }
         if (bad.length > 12) break;
       }
+      for (const [how, are] of Object.entries(tabs))
+        if (are.size !== 1) bad.push({ at: `${id}: the tab of a bar away, ${how}`, tabs: [...are] });
       if (errors.length > 0) bad.push({ at: id, errors });
     } catch (e) {
       bad.push({ at: `${id}: ${before}`, why: String(e.message ?? e) });

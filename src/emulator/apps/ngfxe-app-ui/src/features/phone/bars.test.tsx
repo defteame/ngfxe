@@ -142,6 +142,21 @@ describe("the phone's bar", () => {
     expect(there()).toBe(true);
   });
 
+  it.each([
+    ["left", 270],
+    ["right", 90],
+  ] as const)("sent away at the %s, leaves its control over the stage", async (side, angle) => {
+    page(393, 700, true);
+    turnPage(852, 335, angle);
+    unkept = keepFrame();
+    await runningPhone("phone:everyday");
+    press();
+    expect(there()).toBe(false);
+    // the control reaches past the bar's room, and at the left the page has the stage after it
+    const tab = corner()[0]?.closest<HTMLElement>("[data-bar-tab]");
+    expect([tab?.dataset.at, tab?.className]).toEqual([side, expect.stringContaining("z-(--z-chrome)")]);
+  });
+
   it("is sent away at once by its toggle in full screen, and the choice kept for it stays", async () => {
     page(393, 700, true);
     const h = await runningPhone("phone:everyday", {

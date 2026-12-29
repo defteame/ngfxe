@@ -72,5 +72,9 @@ describe("a phone opened or closed", () => {
     expect(sheet).toMatch(
       /\[data-calm\] :is\(\[data-stage-area\], \[data-stage-area\] \*, \[data-pose-switch\]\) \{\s*pointer-events: none !important;/,
     );
+    // what brings the bar back answers
+    expect(sheet).toMatch(
+      /\[data-calm\] \[data-stage-area\] :is\(\[data-bar-tab\], \[data-bar-tab\] \*\) \{\s*pointer-events: auto !important;/,
+    );
   });
 });
