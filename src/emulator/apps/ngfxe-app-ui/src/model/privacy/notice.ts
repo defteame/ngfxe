@@ -60,15 +60,14 @@ const ANDROID =
   "your phones, their data and the phone network stay here, and the phone's internet uses your own connection. " +
   "Otherwise the app contacts only a flash image registry you turn on.";
 
-/** Why the Android app asks Google about no address, over either core. */
+/** Why the Android app asks Google about no address. */
 const ANDROID_LINKS =
   "Links open in your browser. The app shows no page but its own, so Google's check of addresses (Safe Browsing) is " +
   "off in it.";
 
 /** Where the app runs, for its notice: a browser with ngfxe's gateway, one with no gateway (a local build), the desktop
- *  app, or the Android app over its native core or over the page's own (`android-page`). The apps have no notice on
- *  Home, only Privacy. */
-export type PrivacyPlace = "web" | "desktop" | "local" | "android" | "android-page";
+ *  app, or the Android app. The apps have no notice on Home, only Privacy. */
+export type PrivacyPlace = "web" | "desktop" | "local" | "android";
 
 /** Whether `place` is a browser: Home and a phone's view show the notice there. */
 export const inBrowser = (place: PrivacyPlace): place is "web" | "local" => place === "web" || place === "local";
@@ -83,10 +82,6 @@ export interface Notice {
 export function privacyNotice(place: PrivacyPlace, counts: boolean): Notice {
   if (place === "desktop") return { lead: `${RUNS_ON_COMPUTER}:`, rest: DESKTOP };
   if (place === "android") return { lead: `${RUNS_ON_DEVICE}:`, rest: `${ANDROID} ${ANDROID_LINKS}` };
-  if (place === "android-page") {
-    const uses = serverUses("local", counts, "");
-    return { lead: `${RUNS_ON_DEVICE}:`, rest: `${STAYS} A server is used only for ${uses}. ${ANDROID_LINKS}` };
-  }
   return {
     lead: `${RUNS_IN_BROWSER}:`,
     rest: `${STAYS} A server is used only for ${serverUses(place, counts, " (ngfxe's gateway)")}.`,

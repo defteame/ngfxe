@@ -426,7 +426,8 @@ pub(crate) fn page(site: &Path) -> Result<Vec<(String, Vec<u8>)>> {
         .map(|(rel, _)| rel)
         .filter(|rel| {
             let hidden = rel.split('/').any(|s| s.starts_with('.'));
-            let other = rel == "sw.js" || rel.ends_with("/index.html");
+            // the core is the library: none of the page's modules, no worker of a site's
+            let other = rel == "sw.js" || rel.ends_with("/index.html") || rel.ends_with(".wasm");
             !hidden && !other && rel.strip_prefix("skins/").is_none_or(|s| skins.contains(s))
         })
         .map(|rel| Ok((format!("{PAGE}{rel}"), read(&site.join(&rel))?)))

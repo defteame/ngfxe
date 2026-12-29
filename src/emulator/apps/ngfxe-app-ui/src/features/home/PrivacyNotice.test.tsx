@@ -6,7 +6,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvFile } from "@ngfxe/core";
-import { ANDROID_CORE, ANDROID_SHELL } from "@ngfxe/host-web/transport";
+import { ANDROID_SHELL } from "@ngfxe/host-web/transport";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { shortNotice } from "../../model/privacy/notice";
 import { resolveFlags, setPage } from "../../core/flags";
@@ -116,11 +116,9 @@ describe("Home's privacy notice", () => {
     expect(d.deps.stored.get(seenKey("home"))).toBeUndefined();
   });
 
-  it("in the Android app, over either core: none, as in the desktop app", async () => {
+  it("in the Android app: none, as in the desktop app", async () => {
     try {
       vi.stubGlobal(ANDROID_SHELL, {});
-      expect(privacyPlace()).toBe("android-page");
-      vi.stubGlobal(ANDROID_CORE, {});
       expect(privacyPlace()).toBe("android");
       const { container } = notice(await withPrefs({}));
       expect(container.querySelector("[data-privacy]")).toBeNull();

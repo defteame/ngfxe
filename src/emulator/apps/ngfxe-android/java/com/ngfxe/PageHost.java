@@ -25,6 +25,7 @@ import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -65,17 +66,17 @@ final class PageHost {
   private JavaScriptReplyProxy shell;
 
   /** Why this device's web view cannot show the page, in the person's words; null where it can. */
-  static String lacking(boolean nativeCore) {
+  static String lacking() {
     PackageInfo p = WebView.getCurrentWebViewPackage();
     if (p == null) return "ngfxe needs Android System WebView. It is missing or turned off on this device.";
     boolean can = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
-        && (!nativeCore || WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER));
+        && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER);
     if (can) return null;
     return "ngfxe needs a newer Android System WebView. Yours is version " + p.versionName
         + ", it needs 116 or later. Update it in your app store, then open ngfxe again.";
   }
 
-  /** A web view with the page on its way. `bridge`: its way to the native core, or null over the page's own. */
+  /** A web view with the page on its way. `bridge`: its way to the core. */
   @SuppressLint("SetJavaScriptEnabled")
   PageHost(Activity activity, Owner owner, Bridge bridge) throws IOException {
     this.activity = activity;
@@ -91,19 +92,19 @@ final class PageHost {
     s.setAllowContentAccess(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     s.setMediaPlaybackRequiresUserGesture(false);
-    // over the native core the page has no business on the network: the core reaches it
-    s.setBlockNetworkLoads(bridge != null);
+    // the page has no business on the network: the core reaches it
+    s.setBlockNetworkLoads(true);
     WebViewCompat.addWebMessageListener(
         web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> {
           if (!mainFrame) return;
           shell = proxy;
           said(message.getData());
         });
-    if (bridge != null) WebViewCompat.addWebMessageListener(web, Bridge.NAME, OURS, bridge);
+    WebViewCompat.addWebMessageListener(web, Bridge.NAME, OURS, bridge);
     web.setWebViewClient(new Client());
     // what a worker of the page's asks for comes this way, though the page has no service worker
     ServiceWorkerController workers = ServiceWorkerController.getInstance();
-    workers.getServiceWorkerWebSettings().setBlockNetworkLoads(bridge != null);
+    workers.getServiceWorkerWebSettings().setBlockNetworkLoads(true);
     workers.setServiceWorkerClient(new Workers());
     web.setWebChromeClient(new Chrome());
     web.loadUrl(Addresses.ORIGIN + Addresses.PAGE);
@@ -111,7 +112,7 @@ final class PageHost {
 
   /** The web view taken away, its page with it. */
   void close() {
-    if (bridge != null) bridge.close();
+    bridge.close();
     ViewGroup in = (ViewGroup) web.getParent();
     if (in != null) in.removeView(web);
     web.destroy();
@@ -204,22 +205,15 @@ final class PageHost {
 
   private WebResourceResponse answer(WebResourceRequest request) {
     String url = request.getUrl().toString();
-    switch (Addresses.of(url, request.getMethod(), request.isForMainFrame(), bridge != null)) {
+    switch (Addresses.of(url, request.isForMainFrame())) {
       case APP:
         return file(request.getUrl());
-      case REGISTRY:
-        Registry.Answer a = Registry.ask(url, request.getRequestHeaders());
-        if (a.why != null) Log.w(NgfxeApp.TAG, "the registry did not answer: " + a.why);
-        String of = String.valueOf(request.getUrl().getPath());
-        return new WebResourceResponse(type(of), null, a.status, a.words, a.headers, a.body);
-      case NETWORK:
-        return null;
       case STAYS:
         // the one answer after which a web view goes nowhere; links came to shouldOverrideUrlLoading before this
         Log.w(NgfxeApp.TAG, "a page from outside was not loaded");
-        return answer(204, "No Content", "", Registry.nothing());
+        return answer(204, "No Content", "", nothing());
       default:
-        return answer(403, "Refused", "", Registry.nothing());
+        return answer(403, "Refused", "", nothing());
     }
   }
 
@@ -237,7 +231,11 @@ final class PageHost {
   }
 
   private WebResourceResponse missing() {
-    return answer(404, "Not Found", "", Registry.nothing());
+    return answer(404, "Not Found", "", nothing());
+  }
+
+  private static InputStream nothing() {
+    return new ByteArrayInputStream(new byte[0]);
   }
 
   private WebResourceResponse answer(int status, String words, String path, InputStream body) {
@@ -287,8 +285,6 @@ final class PageHost {
         return "text/javascript";
       case "css":
         return "text/css";
-      case "wasm":
-        return "application/wasm";
       case "json":
         return "application/json";
       case "webmanifest":

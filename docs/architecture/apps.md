@@ -521,9 +521,13 @@ memory, or because the web view itself is updated), and the core is in the app's
 
 #### The page's port
 
-The web view gives the page two objects, to this page's address alone. `ngfxeShell` is on every page of the app and
-says that the page is in it. `ngfxeCore` is there over the native core and carries the protocol (`@ngfxe/host-web`'s
-`android.ts`, the shell's `Bridge`):
+The web view gives the page two objects, to this page's address alone. `ngfxeShell` says that the page is in the app
+and carries a few words. `!bars away` and `!bars there` put Android's own bars away or bring them back: they are away
+from the app's first picture on, and the page brings them back when the person leaves *Full screen*. `!back page` and
+`!back away` say whether the next Back is the page's, which it is while the page has something to close; the shell then
+answers a Back with `!back`. Any other Back puts the app away.
+
+`ngfxeCore` carries the protocol (`@ngfxe/host-web`'s `android.ts`, the shell's `Bridge`):
 
 | From the page | To the page |
 |---|---|
@@ -539,10 +543,8 @@ fewer pictures and never a queue.
 
 Every request to the page's address is answered from the app's assets, with the hosted site's headers
 (`ngfxe_site_policy::base_headers`). The address is `Addresses.ORIGIN`. No host has it and none may get it, since the
-page's storage hangs on it. Over the native core every other request is refused, and the web view's network is off.
-Over the page's own core the network is the page's, as in a browser. Only the registry is asked by the shell for it,
-since [its server names the hosted sites alone](registry.md) to a browser. The shell asks the registry's own host over
-HTTPS and follows no redirect; the page holds each file to the size and hash in the registry's list, as in a browser.
+page's storage hangs on it. Every other request is refused, and the web view's network is off: the core asks the
+registry and carries the phone's internet. The page's WebAssembly modules are not in the app.
 
 The web view never shows a page from outside. A link opens in the person's browser. The page's policy, as the app sends
 it, has no frame and no form that leaves. A page that would still come in the place of the app's is answered with

@@ -7,12 +7,6 @@ import java.io.IOException;
 
 /** The library's methods, and those the library calls. src/java.rs is their other side: each is changed in both. */
 final class Core {
-  /**
-   * Which core a page runs over: the library's, compiled natively, or the page's own module. Both are in the app, and
-   * this is the one place that chooses.
-   */
-  static final boolean NATIVE = true;
-
   /** What the core of one page says, from the core's own threads. */
   interface Page {
     void onEvent(int page, String envelope);

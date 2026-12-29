@@ -22,12 +22,6 @@ final class Addresses {
   /** Where the page is at its address, as on the hosted site. */
   static final String PAGE = "/app/";
 
-  /**
-   * ngfxe's registry. It answers the pages of the two hosted sites and no other page, and the PC app's core as it is:
-   * so for the page's own core the app asks, as the native core does for itself.
-   */
-  static final String REGISTRY = "https://files.ngfxe.com/";
-
   /** What the page's own rules get added in the app: no frame in it, and no form that leaves it. */
   static final String NO_WAY_OUT = "frame-src 'none'; form-action 'none'";
 
@@ -35,10 +29,6 @@ final class Addresses {
   enum Way {
     /** Answered from the app's own files. */
     APP,
-    /** Asked of the registry by the app. */
-    REGISTRY,
-    /** Left to the network, as a browser's page has it. */
-    NETWORK,
     /** Not answered; nothing goes out. */
     REFUSED,
     /** A page from outside, in the place of the app's: not loaded, and the app's stays. */
@@ -58,13 +48,11 @@ final class Addresses {
   }
 
   /**
-   * What becomes of a request for `url`. `page`: it would be shown in the place of the app's page. `nativeCore`: the
-   * page is over the native core, which reaches the network itself; the page then has no business there.
+   * What becomes of a request for `url`. `page`: it would be shown in the place of the app's page. The core reaches the
+   * network itself; the page has no business there.
    */
-  static Way of(String url, String method, boolean page, boolean nativeCore) {
+  static Way of(String url, boolean page) {
     if (ours(url)) return Way.APP;
-    if (page) return Way.STAYS;
-    if (nativeCore) return Way.REFUSED;
-    return url.startsWith(REGISTRY) && "GET".equals(method) ? Way.REGISTRY : Way.NETWORK;
+    return page ? Way.STAYS : Way.REFUSED;
   }
 }

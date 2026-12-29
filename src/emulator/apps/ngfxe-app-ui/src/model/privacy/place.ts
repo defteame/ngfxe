@@ -5,7 +5,7 @@
 
 import type { PrivacyPlace } from "./notice";
 
-import { host, inDesktop, nativeCore } from "../../core/env";
+import { host, inDesktop } from "../../core/env";
 import { internetViaServer, pageEnv } from "../../core/flags";
 import { countsUrl } from "../counts/counts";
 
@@ -17,6 +17,6 @@ export function countsOffered(): boolean {
 
 export function privacyPlace(desktop: boolean = inDesktop(), gateway: boolean = internetViaServer()): PrivacyPlace {
   if (desktop) return "desktop";
-  if (host() === "android") return nativeCore() ? "android" : "android-page";
+  if (host() === "android") return "android";
   return gateway ? "web" : "local";
 }

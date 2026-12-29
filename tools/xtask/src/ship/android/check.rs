@@ -3,7 +3,7 @@
 //! **What the Android app's file may hold** ([`file()`]), read from the file itself and with none of Google's tools:
 //!
 //! - its entries: the manifest, the resources, the classes, the one library for 64-bit ARM, the page with every file it
-//!   names, every built-in sound byte for byte, and nothing else;
+//!   names and none of its WebAssembly, every built-in sound byte for byte, and nothing else;
 //! - the library and the resource table stored and aligned, the library's parts fit for pages of 16 KB, and only
 //!   Android's own libraries needed;
 //! - the manifest as Android reads it equal to [`MANIFEST`], so a permission, an exported part or a setting is changed
@@ -141,7 +141,7 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
             || name == LIBRARY
             || name.starts_with("res/")
             || name.starts_with(PAGE);
-        if !expected {
+        if !expected || name.ends_with(".wasm") {
             out.push(format!("{name} has no place in the app"));
         }
         if stored(name) {
@@ -388,6 +388,10 @@ mod tests {
             (
                 "a.opus is not the sound",
                 Box::new(|f, _| set(f, "assets/web/app/sounds/a.opus", b"noise".to_vec())),
+            ),
+            (
+                "assets/web/app/pass/core.wasm has no place",
+                Box::new(|f, _| set(f, "assets/web/app/pass/core.wasm", vec![1])),
             ),
             (
                 "for the processor 62",
