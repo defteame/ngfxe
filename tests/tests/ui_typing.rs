@@ -937,11 +937,14 @@ fn number_keys_go_by_the_sign_and_every_other_key_as_it_did() {
         let one = |input: &Input, code, mods, typed| press(&mut input.clone(), code, mods, typed);
         for code in W3C_NAMES.iter().map(|n| n.parse::<Code>().expect("a key's name")) {
             let letter = code.to_string().starts_with("Key");
+            let arrow = code.to_string().starts_with("Arrow");
             let moved = [Code::NumpadAdd, Code::NumpadSubtract, Code::F10, Code::ContextMenu].contains(&code);
             for mods in mods {
                 let key = KeySpec::new(code, mods);
                 let place = one(&now, code, mods, None);
-                if letter && mods != Mods::ALT {
+                if arrow && mods == Mods::ALT {
+                    assert_eq!(place, one(&now, code, Mods::NONE, None), "{}: {key}", phone.product);
+                } else if letter && mods != Mods::ALT {
                     assert_eq!(place, (false, Vec::new()), "{}: {key}", phone.product);
                 } else if !letter && !moved {
                     assert_eq!(place, one(&then, code, mods, None), "{}: {key}", phone.product);

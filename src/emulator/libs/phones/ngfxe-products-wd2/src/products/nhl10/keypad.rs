@@ -84,7 +84,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         "survey:runs (nine digits on the idle screen, each pressed before the last one was up: 1, 3, 5, 7 and 9 are read; \
          0 held for 500 ms types 0, for 600 ms it opens the browser) [C:run]",
     ),
-    strokes: &[Keypad::PLUS],
+    strokes: crate::strokes::STROKES,
     titles: &[],
     places: &[],
     nav: Fact::c(

@@ -190,7 +190,8 @@ fn the_built_in_keys() {
     }
 }
 
-/// Lookups take exact modifiers first; Shift alone falls back to the key's own line, Ctrl or Alt never do.
+/// Lookups take exact modifiers first; Shift alone falls back to the key's own line, Ctrl never does, Alt for an arrow
+/// alone.
 #[test]
 fn lookup_modifiers() {
     let p = parse(&in_page("[keys]\n5 = 5\nShift+F1 = rsk\nF1 = lsk\n"), None, false);
@@ -203,6 +204,8 @@ fn lookup_modifiers() {
     // Ctrl, Alt, or Shift with them: only an exact line
     assert_eq!(m.lookup(KeySpec::new(Code::Digit5, Mods::CTRL)), None);
     assert_eq!(m.lookup(KeySpec::new(Code::Digit5, Mods::ALT)), None);
+    assert_eq!(m.lookup(KeySpec::new(Code::ArrowLeft, Mods::ALT)), Some("left"));
+    assert_eq!(m.lookup(KeySpec::new(Code::ArrowLeft, Mods::CTRL)), None);
     assert_eq!(m.lookup(KeySpec::new(Code::Digit5, Mods::CTRL | Mods::SHIFT)), None);
     assert_eq!(m.lookup(k(Code::KeyQ)), None);
 }

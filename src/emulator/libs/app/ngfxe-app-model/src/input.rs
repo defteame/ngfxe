@@ -579,12 +579,14 @@ impl Input {
     }
 
     /// Key `k` is pressed. A phone that reads one key at a time doesn't see it while another is down: whatever holds
-    /// another for a short press lets go of it, and that key's own release does nothing then.
+    /// another for a short press lets go of it, and that key's own release does nothing then. A key that the phone has
+    /// held for others ([`Input::strokes`]) stays down.
     fn make_way(&mut self, k: usize) {
         let Some(short) = self.short_for else { return };
+        let for_others: Vec<usize> = self.strokes.iter().flat_map(|s| s.held.iter().copied()).collect();
         let ends = |i: &Input, j: usize| {
             let long = i.down[j] && i.now_ms >= i.down_at[j] + short;
-            j != k && i.kinds[j] == KeyKind::Press && !long
+            j != k && i.kinds[j] == KeyKind::Press && !long && !for_others.contains(&j)
         };
         for p in 0..self.pc.len() {
             if let Some(key) = self.pc[p].key.filter(|j| ends(self, *j)) {
@@ -600,7 +602,7 @@ impl Input {
         }
         for turn in &mut self.waiting {
             if let Turn::Press(j, held) = turn {
-                *held &= *j == k;
+                *held &= *j == k || for_others.contains(j);
             }
         }
     }
@@ -1046,7 +1048,11 @@ mod tests {
 
     /// The edges given since the last call, as `2+ 5- …`.
     fn log(i: &mut Input) -> String {
-        let names = ["2", "5", "9", "charger"];
+        log_by(i, &["2", "5", "9", "charger"])
+    }
+
+    /// The edges since the last look, by the keys' `names`.
+    fn log_by(i: &mut Input, names: &[&str]) -> String {
         i.take_edges()
             .iter()
             .map(|e| format!("{}{}", names[e.key], if e.down { "+" } else { "-" }))
@@ -1117,6 +1123,43 @@ mod tests {
         run(&mut i, MIN_HOLD_MS);
         i.pointer(Some(1), false);
         assert_eq!(log(&mut i), "9+ 9- 5-");
+    }
+
+    /// A key that the phone has held for others stays down with them, whoever holds it, though the phone reads one key
+    /// of a fast typist's at a time.
+    #[test]
+    fn a_key_held_for_others_stays_down_with_them() {
+        let mark = Stroke {
+            name: "mark-up".to_owned(),
+            held: vec![0],
+            key: 1,
+            times: 1,
+        };
+        let names = ["edit", "up", "5"];
+        let phone = || {
+            let map = parse(&web_default_text(), None, false).map;
+            let i = Input::new(&names, &[KeyKind::Press; 3], map);
+            i.that_does(vec![mark.clone()]).one_at_a_time(Some(500))
+        };
+        let log = |i: &mut Input| log_by(i, &names);
+        let pc = |i: &mut Input, code, mods, down| i.pc_key(code, mods, None, down, false);
+        let mut i = phone();
+        // the two held by the PC's own keys, Alt still down from the first
+        assert!(pc(&mut i, Code::KeyE, Mods::ALT, true) && pc(&mut i, Code::ArrowUp, Mods::ALT, true));
+        assert_eq!(log(&mut i), "edit+ up+");
+        // a digit isn't what it is held for, yet it stays
+        run(&mut i, 200);
+        assert!(i.pc_key(Code::Digit5, Mods::NONE, Some('5'), true, false));
+        assert_eq!(log(&mut i), "up- 5+");
+        // by two fingers
+        let mut i = phone();
+        i.pointer(Some(0), true);
+        run(&mut i, 100);
+        i.pointer(Some(1), true);
+        run(&mut i, 100);
+        i.pointer(Some(1), false);
+        i.pointer(Some(0), false);
+        assert_eq!(log(&mut i), "edit+ up+ up- edit-");
     }
 
     /// A keyboard's line presses while a person reaches its key, the keypad's else; a key held as the phone closes comes

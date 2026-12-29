@@ -180,7 +180,9 @@ function lineOf(b: KeyBindings, code: string, mods: number, reached: Reached): K
   const line = (keyboard: boolean) => {
     const find = (m: number) =>
       b.keys.find((k) => (k.keyboard ?? false) === keyboard && k.code === code && k.mods === m);
-    return find(mods) ?? (mods === MODS.shift ? find(0) : undefined);
+    // with Shift a key without a line of its own, and an arrow with Alt, is the key alone (`takes_its_own_line`)
+    const own = mods === MODS.shift || (mods === MODS.alt && code.startsWith("Arrow"));
+    return find(mods) ?? (own ? find(0) : undefined);
   };
   const typed = line(true);
   return typed !== undefined && reached(typed.target) ? typed : line(false);

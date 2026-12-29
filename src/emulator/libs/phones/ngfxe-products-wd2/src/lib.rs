@@ -22,6 +22,7 @@ use ngfxe_desc::{
 
 pub mod content;
 mod first_start;
+mod strokes;
 
 // @generated begin products: `cargo xtask gen products` writes this block from src/products/; do not edit.
 pub mod products {

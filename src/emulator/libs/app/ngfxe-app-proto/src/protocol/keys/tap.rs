@@ -10,6 +10,7 @@ use super::{KeyBindings, KeyChord, KeyVerdict};
 use crate::protocol::PhoneCommand;
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
+use ngfxe_app_model::keymap::takes_its_own_line;
 use ngfxe_app_model::shortcuts::Table;
 use ngfxe_app_model::stroke::by_sign;
 use ngfxe_app_model::typing::{Holds, Typing, with_command};
@@ -44,8 +45,8 @@ pub(crate) struct Edge<'a> {
 }
 
 impl KeyBindings {
-    /// The phone key a PC key presses: the line for exactly these modifiers, or with Shift alone held the key's own
-    /// line; a keyboard's first, where `reached` says that a person reaches its key (the rule of
+    /// The phone key a PC key presses: the line for exactly these modifiers, or the key's own line where they leave it
+    /// that; a keyboard's first, where `reached` says that a person reaches its key (the rule of
     /// `ngfxe_app_model::keymap::KeyMap::lookup_reached`).
     #[must_use]
     pub fn target(&self, code: &str, mods: u8, reached: Reached<'_>) -> Option<&str> {
@@ -59,7 +60,8 @@ impl KeyBindings {
                 let of = |k: &&KeyChord| k.keyboard == keyboard && k.code == code && k.mods == m;
                 self.keys.iter().find(of)
             };
-            find(mods).or_else(|| (mods == Mods::SHIFT.bits()).then(|| find(0)).flatten())
+            let own = || Code::from_str(code).is_ok_and(|c| takes_its_own_line(KeySpec::new(c, Mods::from_bits(mods))));
+            find(mods).or_else(|| find(0).filter(|_| own()))
         };
         line(true).filter(|k| reached(&k.target)).or_else(|| line(false))
     }

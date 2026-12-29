@@ -140,7 +140,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "nav": "stick",
-    "strokes": [{"key":4,"name":"plus","times":2}],
+    "strokes": [{"key":4,"name":"plus","times":2},{"held":[3],"key":19,"name":"mark-up"},{"held":[3],"key":21,"name":"mark-down"},{"held":[3],"key":22,"name":"mark-left"},{"held":[3],"key":20,"name":"mark-right"}],
     "lcd_w": 176,
     "lcd_h": 208
   },
@@ -151,7 +151,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"],["usb_cable"]],
     "nav": "pad",
-    "strokes": [{"key":4,"name":"plus","times":2}],
+    "strokes": [{"key":4,"name":"plus","times":2},{"held":[3],"key":19,"name":"mark-up"},{"held":[3],"key":21,"name":"mark-down"},{"held":[3],"key":22,"name":"mark-left"},{"held":[3],"key":20,"name":"mark-right"}],
     "lcd_w": 176,
     "lcd_h": 208
   },

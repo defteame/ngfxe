@@ -1245,6 +1245,21 @@ fn by_character() -> Vec<Characters> {
             ],
         ),
         (
+            "an arrow with Alt, still down from the key before, is the arrow; with Ctrl it is the browser's",
+            false,
+            false,
+            vec![
+                ("AltLeft", true, None),
+                ("ArrowLeft", true, None),
+                ("ArrowLeft", false, None),
+                ("AltLeft", false, None),
+                ("ControlLeft", true, None),
+                ("ArrowLeft", true, None),
+                ("ArrowLeft", false, None),
+                ("ControlLeft", false, None),
+            ],
+        ),
+        (
             "macOS: Control and Option with a letter press a key that some phones have; Command with one is the browser's",
             true,
             false,
@@ -1340,7 +1355,8 @@ pub fn tap_cases() -> String {
         .map(|(name, mac, phone, keyboard, edges)| {
             let b = if mac { &macos } else { &default };
             // a phone with a keyboard, or with number keys
-            let reached: &dyn Fn(&str) -> bool = &move |name| keyboard || name.len() == 1 || name == "plus";
+            let reached: &dyn Fn(&str) -> bool =
+                &move |name| keyboard || name.len() == 1 || ["plus", "left"].contains(&name);
             let phone_now = phone.then_some(reached);
             let signs = keyboard.then_some(Keyboard {
                 typing: &small.typing,

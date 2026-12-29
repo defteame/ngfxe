@@ -97,6 +97,15 @@ pub const BROWSER_KEYS: [(Code, Mods, &str); 13] = [
     (Code::F4, Mods::ALT, "closes the window: a page never sees it"),
 ];
 
+/// Whether a key held with modifiers that no line names presses what it presses alone: with Shift, and an arrow with
+/// Alt, which is still down from a key of the phone's that the arrow is held with (Alt+E, then an arrow marks text). A
+/// browser would go back a page for it.
+#[must_use]
+pub fn takes_its_own_line(key: KeySpec) -> bool {
+    let arrow = [Code::ArrowUp, Code::ArrowDown, Code::ArrowLeft, Code::ArrowRight].contains(&key.code);
+    key.mods == Mods::SHIFT || (arrow && key.mods == Mods::ALT)
+}
+
 /// Why the browser keeps a key from a page ([`BROWSER_KEYS`]), or `None`.
 #[must_use]
 pub fn browser_keeps(key: KeySpec) -> Option<&'static str> {
@@ -633,8 +642,8 @@ impl KeyMap {
         if keyboard { &self.keyboard } else { &self.entries }
     }
 
-    /// The phone key a PC key presses by `[keys]`: the line for exactly these modifiers, or with Shift alone held the
-    /// key's own line. `None` when neither exists.
+    /// The phone key a PC key presses by `[keys]`: the line for exactly these modifiers, or the key's own line where
+    /// they leave it that ([`takes_its_own_line`]). `None` when neither exists.
     #[must_use]
     pub fn lookup(&self, key: KeySpec) -> Option<&str> {
         self.line(false, key)
@@ -648,16 +657,11 @@ impl KeyMap {
         self.line(true, key).filter(|t| reached(t)).or_else(|| self.lookup(key))
     }
 
-    /// A section's line for a PC key: for exactly these modifiers, or with Shift alone held the key's own.
+    /// A section's line for a PC key: for exactly these modifiers, or the key's own ([`takes_its_own_line`]).
     fn line(&self, keyboard: bool, key: KeySpec) -> Option<&str> {
         let find = |key: KeySpec| self.section(keyboard).iter().find(|e| e.key == key);
-        find(key)
-            .or_else(|| {
-                (key.mods == Mods::SHIFT)
-                    .then(|| find(KeySpec::new(key.code, Mods::NONE)))
-                    .flatten()
-            })
-            .map(|e| e.target.as_str())
+        let own = || find(KeySpec::new(key.code, Mods::NONE)).filter(|_| takes_its_own_line(key));
+        find(key).or_else(own).map(|e| e.target.as_str())
     }
 
     /// The map as text, one line per entry, in order, in W3C names: `[keys]`, then `[keys.keyboard]` where it has
@@ -706,7 +710,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the lines a release had go to `keymaps/earlier/` as they leave here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "3d87c2cdcfaed77b443ba51ebd2479afed4a61f1f11178adcc5842a468b305b0");
+        assert_eq!(hex, "8ad9970fb5a60d2f71a73a315d6d2c2e4df280bdf555f67fd3fa041205ac1901");
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);
