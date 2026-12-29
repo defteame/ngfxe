@@ -4,7 +4,7 @@
   "title": "Demo two-pose phone",
   "version": 1,
   "author": "the demo core",
-  "description": "A clamshell, closed and open. Closed: the small display on the lid, the volume keys on its edge. Open: the main display in the lid, the keypad below the hinge. Drag the lid's top edge to open it, the hinge to close it.",
+  "description": "A clamshell, closed and open. Closed: the small display on the lid, the volume keys on its edge. Open: the main display in the lid, the keypad below the hinge. The lid's upper edge opens and closes it.",
   "fits": ["EF-56"],
   "looks": [
     {
@@ -269,10 +269,10 @@
             {
               "to": "closed",
               "outline": [
-                [150, 930, 24],
-                [450, 930, 24],
-                [450, 996, 24],
-                [150, 996, 24]
+                [150, 62, 14],
+                [450, 62, 14],
+                [450, 112, 14],
+                [150, 112, 14]
               ]
             }
           ]

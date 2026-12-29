@@ -32,7 +32,7 @@
 // button shows its state; one without (seen from its own side, or on the front as the Nokia 2300's power key) is shaded
 // as a face key is, with a tooltip naming the key and its shortcut.
 //
-// A view's moves (a clamshell's hinge or lip, grabbed to change the pose) are drawn with the keys, shown under the
+// A view's moves (the edge of a lid, taken to change the pose) are drawn with the keys, shown under the
 // pointer and named for the pose they lead to; a click shows that pose (`shownPose`) and its views.
 //
 // The view's lights glow over and beneath the picture (`../stage/ViewLights.tsx`): the machine's, and a fitted
