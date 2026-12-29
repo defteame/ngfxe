@@ -379,8 +379,8 @@ pub struct Phone<E: Opens> {
     drawn: status::Drawn,
     /// The position its start brings it into, until the first step has.
     begins: Option<u32>,
-    /// The start of its telephone, while it goes on.
-    switch_on: Option<SwitchOn>,
+    /// The start of its telephone, or what a person asked for of it, while that goes on (boxed: it is seldom there).
+    switch_on: Option<Box<SwitchOn>>,
     /// The calls the network gave up, as last looked at (`status::call_lost`).
     calls_lost: u32,
     /// The last position request, as last looked at (`status::position_said`).
@@ -488,12 +488,12 @@ fn begin_in(s: &mut Session, left: Option<PhoneLeft>) -> Option<u32> {
 }
 
 /// The press that switches the telephone on, where the board's phone starts with it off; none where it was off before.
-fn switch_on(s: &Session, left: Option<PhoneLeft>) -> Option<SwitchOn> {
+fn switch_on(s: &Session, left: Option<PhoneLeft>) -> Option<Box<SwitchOn>> {
     if left.is_some_and(|l| l.telephone == Some(false)) {
         return None;
     }
     let (key, t) = s.telephone_start()?;
-    Some(SwitchOn::new(key.0, (t.after_ms, t.hold_ms), t.ready_ms))
+    Some(Box::new(SwitchOn::new(key.0, (t.after_ms, t.hold_ms), t.ready_ms)))
 }
 
 /// Why a phone did not open.
@@ -1088,13 +1088,71 @@ impl<E: Opens> Phone<E> {
         self.pen.tick(guest_us / 1_000);
     }
 
-    /// The start's own press of the power key, where its telephone is still to be switched on.
-    fn press_on(&mut self, guest_us: u64) {
-        if let Some(e) = self.switch_on.as_mut().and_then(|s| s.edge(guest_us / 1_000)) {
+    /// The driver's own press of the power key, where the telephone is still to be switched on.
+    fn press_on<H: Host>(&mut self, guest_us: u64, h: &mut H) {
+        let now = guest_us / 1_000;
+        let telephone = self.s.telephone();
+        let Some(s) = self.switch_on.as_mut() else {
+            return;
+        };
+        let (edge, done) = s.step(now, telephone);
+        self.press(edge);
+        let Some(done) = done else {
+            return;
+        };
+        self.switch_on = None;
+        if let Some(at) = done.back {
+            self.move_to(at);
+        }
+        if !done.on {
+            Self::notice(
+                h,
+                Notice::error("The telephone did not switch on. Try again in a minute."),
+            );
+        }
+    }
+
+    /// The power key's edge of the driver's own press.
+    fn press(&mut self, edge: Option<telephone::Edge>) {
+        if let Some(e) = edge {
             self.s.command(Command::Key {
                 key: KeyId(e.key),
                 down: e.down,
             });
+        }
+    }
+
+    /// *Switch the telephone on*: by the power key, held as long as the board says, in the first position the phone's
+    /// software answers it in; the phone goes back into its own once the telephone is on (`telephone`). Only one the
+    /// modem says is off is switched: the same key would switch one that is on off. Where the key switches nothing
+    /// apart, or the board has no time for it, it is *Switch on or off*.
+    fn telephone_on<H: Host>(&mut self, key: usize, h: &mut H) {
+        let Some((id, t)) = self.s.telephone_start() else {
+            self.command(PhoneCmd::Power { key }, h);
+            return;
+        };
+        if self.switch_on.is_some() || self.s.telephone() != Some(false) {
+            return;
+        }
+        let answers = |at: usize| self.face.poses.get(at).is_none_or(|p| !p.unanswered.contains(&key));
+        let here = self.s.pose();
+        let to = match here {
+            Some(at) if !answers(at) => (0..self.face.poses.len()).find(|&p| answers(p)),
+            _ => None,
+        };
+        if let Some(at) = to {
+            self.move_to(at);
+        }
+        let now = self.s.status().guest_us / 1_000;
+        self.switch_on = Some(Box::new(SwitchOn::asked(id.0, now, t.hold_ms, to.and(here))));
+    }
+
+    /// Brings the phone into the position `at`: the switch moves at the next step, and the status tells the position
+    /// from it. The face lists the board's positions, so there is one of that number.
+    fn move_to(&mut self, at: usize) {
+        if let Some(pose) = self.s.poses().get(at) {
+            self.s
+                .command(Command::Pose(ngfxe_emu_proto::common::PoseId(pose.id.to_owned())));
         }
     }
 
@@ -1105,7 +1163,7 @@ impl<E: Opens> Phone<E> {
                 if let Command::Key { key, down } = c {
                     self.pressed |= down;
                     // the person has the power key in hand: theirs from here on
-                    self.switch_on = self.switch_on.filter(|s| s.key() != key.0);
+                    self.switch_on = self.switch_on.take().filter(|s| s.key() != key.0);
                 }
                 self.s.command(c);
             }
@@ -1182,6 +1240,7 @@ impl<E: Opens> Phone<E> {
                 h.audio_key();
                 self.tl.key(h.wall_us());
             }
+            PhoneCmd::TelephoneOn { key } => self.telephone_on(key, h),
             PhoneCmd::SetMap(m) => self.input.set_map(m),
             PhoneCmd::KeepSounds { count } => {
                 // none kept: no sound taken from now on (an open take dropped); some again: taken again in LLE mode
@@ -1261,13 +1320,13 @@ impl<E: Opens> Phone<E> {
                 id: ngfxe_emu_proto::common::SensorId(id),
                 value,
             }),
-            // its lid: the switch moves at the next step, and the status tells the position from it. The face lists the
-            // board's positions, so there is one of that number.
+            // its lid, moved by the person: the phone is in their hands, and no longer brought back
             PhoneCmd::Pose(at) => {
-                if let Some(pose) = self.s.poses().get(at) {
-                    self.s
-                        .command(Command::Pose(ngfxe_emu_proto::common::PoseId(pose.id.to_owned())));
+                if let Some((true, up)) = self.switch_on.as_ref().map(|s| s.taken()) {
+                    self.switch_on = None;
+                    self.press(up);
                 }
+                self.move_to(at);
             }
             PhoneCmd::Hangup { from } => {
                 let (send, notice) = ngfxe_app_model::sms::hangup(&self.calls(), &from);
@@ -1735,7 +1794,7 @@ impl<E: Opens> Phone<E> {
         self.beside.look(&self.s, guest_us);
         self.tick_input(guest_us);
         self.give_edges();
-        self.press_on(guest_us);
+        self.press_on(guest_us, h);
         let t = h.wall_us();
         self.pcm.clear();
         self.side.clear();
@@ -1897,7 +1956,7 @@ impl<E: Opens> Phone<E> {
         let frame = frame.map(|f| (f.display.0, f.generation, f.rgb));
         let epoch = self.s.status().epoch;
         st.drawn = self.drawn.look(epoch, st.powered, frame);
-        self.switch_on = self.switch_on.filter(|s| s.say(&mut st));
+        self.switch_on = self.switch_on.take().filter(|s| s.say(&mut st));
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
         st.paused = self.paused;
         st.fast = self.fast;

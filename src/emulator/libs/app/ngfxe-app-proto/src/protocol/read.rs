@@ -759,6 +759,7 @@ impl PhoneCommand {
                 ms: f.uint("ms")?,
             },
             "power" => PhoneCommand::Power,
+            "telephone_on" => PhoneCommand::TelephoneOn,
             "power_tap" => PhoneCommand::PowerTap,
             "headset_button" => PhoneCommand::HeadsetButton,
             "plug" => PhoneCommand::Plug {

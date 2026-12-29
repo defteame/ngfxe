@@ -95,6 +95,10 @@ pub enum PhoneCommand {
     },
     /// Hold the power key (1.5 s of machine time): on, or off.
     Power,
+    /// Switch the telephone on, on a phone whose power key switches that alone ([`Face::power_key`]): in whatever
+    /// position it is, the key is held where the phone answers it, as long as its board says, and the phone is back in
+    /// its position once the telephone is on. One that is on stays on. On every other phone the same as `power`.
+    TelephoneOn,
     /// Tap the power key (0.2 s): the profiles.
     PowerTap,
     /// Press the headset's button (0.3 s).
@@ -361,6 +365,9 @@ impl PhoneCommand {
                 ms: u64::from(*ms),
             },
             PhoneCommand::Power => PhoneCmd::Power {
+                key: key(KeyFunction::Power)?,
+            },
+            PhoneCommand::TelephoneOn => PhoneCmd::TelephoneOn {
                 key: key(KeyFunction::Power)?,
             },
             PhoneCommand::PowerTap => PhoneCmd::Hold {

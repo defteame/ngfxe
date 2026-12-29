@@ -64,6 +64,14 @@ pub enum PhoneCmd {
         /// The power key's index.
         key: usize,
     },
+    /// *Switch the telephone on*, on a phone whose power key switches that alone: whatever position it is in, the
+    /// driver holds the key where the phone answers it, for as long as its board says, and brings the phone back once
+    /// its modem says that the telephone is on. One that is on stays on. On every other phone it is
+    /// [`PhoneCmd::Power`].
+    TelephoneOn {
+        /// The power key's index.
+        key: usize,
+    },
     /// A menu holds a key for this long of machine time (a plug: one press).
     Hold {
         /// The key's index.

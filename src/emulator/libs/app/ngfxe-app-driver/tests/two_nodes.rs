@@ -80,6 +80,67 @@ fn die_that_says(identity: &[u8]) -> Vec<u8> {
     die
 }
 
+/// The 9500's synthetic die whose modem tells the application engine of its telephone as Nokia's software does
+/// (`ngfxe_node_upp::telephone`): off as it comes up, and on a few seconds later where `on`.
+fn die_that_tells(on: bool) -> Vec<u8> {
+    /// Where the program lies in the die, its table behind it.
+    const AT: usize = 0x1000;
+    // each entry of the table is written to the inter-processor port and waited after; one at no register is a wait of
+    // its own, or with none the end
+    let program: [u32; 15] = [
+        0xE59F_4030, // ldr   r4, [pc, #0x30]   the port
+        0xE28F_1030, // add   r1, pc, #0x30     the table
+        0xE0D1_20B2, // next: ldrh r2, [r1], #2
+        0xE0D1_30B2, // ldrh  r3, [r1], #2
+        0xE352_0000, // cmp   r2, #0
+        0x0A00_0004, // beq   wait
+        0xE184_30B2, // strh  r3, [r4, r2]
+        0xE3A0_5B01, // mov   r5, #0x400
+        0xE255_5001, // spin: subs r5, r5, #1
+        0x1AFF_FFFD, // bne   spin
+        0xEAFF_FFF6, // b     next
+        0xE1B0_5803, // wait: movs r5, r3, lsl #16
+        0x1AFF_FFFA, // bne   spin
+        0xEAFF_FC71, // b     0x200             the synthetic program
+        0x0601_0500,
+    ];
+    // the port on at 1 Mbit/s, as the 9500's driver sets it up; its data register takes a byte in the high half
+    let set_up: [(u16, u16); 6] = [
+        (0x72, 0x0004),
+        (0x72, 0x0002),
+        (0x74, 0x0001),
+        (0x8A, 0x0006),
+        (0x76, 0xA001),
+        (0x74, 0x0004),
+    ];
+    let told = |state: u8| {
+        let message = [
+            0x28, 0x00, 0x0C, 0x36, 0, 0, 0, 0x15, 6, 0, 0x4A, 0x2F, 0, 0xC0, state, 0x04,
+        ];
+        message.map(|b| (0x7A, u16::from(b) << 8))
+    };
+    let mut table = set_up.to_vec();
+    table.extend(told(0x0A));
+    if on {
+        table.push((0, 0x80));
+        table.extend(told(0x01));
+    }
+    table.push((0, 0));
+
+    let mut die = synthetic_die();
+    let mut put = |at: usize, bytes: &[u8]| die[at..at + bytes.len()].copy_from_slice(bytes);
+    // its start: b AT
+    put(0x100, &0xEA00_03BE_u32.to_be_bytes());
+    let code: Vec<u8> = program.iter().flat_map(|w| w.to_be_bytes()).collect();
+    put(AT, &code);
+    let table: Vec<u8> = table
+        .iter()
+        .flat_map(|(at, v)| [at.to_be_bytes(), v.to_be_bytes()].concat())
+        .collect();
+    put(AT + code.len(), &table);
+    die
+}
+
 fn identified(die: &Path, bytes: &[u8]) -> PhoneImage {
     let mut img = PhoneImage::at(die);
     identify_file(&mut img, bytes);
@@ -114,6 +175,8 @@ struct Watching {
     light: (bool, u8, u8),
     last: BTreeMap<u8, (FrameHeader, Vec<u8>)>,
     log: Vec<String>,
+    /// What the page was told in a notice.
+    notices: Vec<String>,
     /// The last snapshot written: its path and its bytes.
     snapshot: Option<(String, Vec<u8>)>,
 }
@@ -170,6 +233,7 @@ impl Host for Watching {
                 self.keys = s.keys_down;
             }
             PageEvent::Log { lines } => self.log.extend(lines),
+            PageEvent::Notice(n) => self.notices.push(n.text),
             _ => {}
         }
     }
@@ -462,6 +526,136 @@ fn its_telephone_is_switched_apart() {
     assert_eq!((p.session().switched_off(), h.switched_off), (None, None));
 }
 
+/// The 9500 on the die `bytes`, left open with its telephone off, run until its modem has told that; and the command
+/// that switches the telephone on.
+fn left_off(bytes: Vec<u8>, dir: &TempDir) -> (Box<Phone<TcpEndpoint>>, Watching, PhoneCmd) {
+    let mut launch = launch(Path::new("final.nor"), bytes, None, dir);
+    let key = launch
+        .face
+        .names
+        .iter()
+        .position(|n| n == "power")
+        .expect("its power key");
+    launch.left = Some(PhoneLeft {
+        pose: Some(1),
+        telephone: Some(false),
+    });
+    let mut h = Watching::default();
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    runs(&mut p, &mut h, 1_000, |h| h.telephone.is_some());
+    assert_eq!((h.telephone, h.pose, h.starting), (Some(false), Some(1), None));
+    (p, h, PhoneCmd::TelephoneOn { key })
+}
+
+/// Runs the phone until `end`, at most `ms` of the wall's: how many of them.
+fn runs(p: &mut Phone<TcpEndpoint>, h: &mut Watching, ms: u64, end: impl Fn(&Watching) -> bool) -> u64 {
+    let from = h.now;
+    while !end(h) && h.now < from + ms * 1_000 {
+        slice(p, h);
+    }
+    (h.now - from) / 1_000
+}
+
+/// *Switch the telephone on* with the lid open, where the phone leaves its power key unanswered: the lid is closed, the
+/// key held as long as the board says, and the lid open again once the modem says that the telephone is on. One that is
+/// on stays on.
+#[test]
+fn a_telephone_switched_on_with_the_lid_open_leaves_it_open() {
+    let dir = TempDir::new("two-nodes-telephone-on").expect("a scratch directory");
+    let (mut p, mut h, on) = left_off(die_that_tells(true), &dir);
+    p.command(on.clone(), &mut h);
+    slice(&mut p, &mut h);
+    assert_eq!(
+        (h.telephone, h.pose, h.starting),
+        (None, Some(0), None),
+        "not off: it comes on"
+    );
+    // once more while it goes on: nothing more
+    p.command(on.clone(), &mut h);
+    let took = runs(&mut p, &mut h, 20_000, |h| h.pose == Some(1));
+    assert!((3_900..20_000).contains(&took), "{took} ms");
+    assert_eq!((h.telephone, h.power_key().len()), (Some(true), 1));
+    let (down, up) = h.power_key()[0];
+    assert!((29..=31).contains(&(up - down)), "{down} to {up}, tenths of a second");
+    p.command(on, &mut h);
+    runs(&mut p, &mut h, 2_000, |_| false);
+    assert_eq!((h.telephone, h.pose, h.power_key().len()), (Some(true), Some(1), 1));
+    assert!(h.keys.is_empty() && h.notices.is_empty(), "{:?}", h.notices);
+}
+
+/// A telephone that does not come on is given up within a minute: the lid is open again, the status says that the
+/// telephone is off, and a notice that it did not come on.
+#[test]
+fn a_telephone_that_does_not_come_on_is_told_of_and_the_lid_is_open_again() {
+    let dir = TempDir::new("two-nodes-telephone-stays-off").expect("a scratch directory");
+    let (mut p, mut h, on) = left_off(die_that_tells(false), &dir);
+    p.command(on, &mut h);
+    slice(&mut p, &mut h);
+    let took = runs(&mut p, &mut h, 70_000, |h| h.telephone.is_some());
+    assert!((50_000..=60_000).contains(&took), "{took} ms");
+    runs(&mut p, &mut h, 100, |_| false);
+    assert_eq!((h.telephone, h.pose), (Some(false), Some(1)));
+    assert!(
+        h.power_key().iter().all(|(down, up)| (29..=31).contains(&(up - down))),
+        "{:?}",
+        h.power_key()
+    );
+    assert_eq!(h.notices, ["The telephone did not switch on. Try again in a minute."]);
+}
+
+/// A lid the person moves while the telephone is being switched on stays where they put it, and the key comes up: the
+/// phone is in their hands.
+#[test]
+fn a_lid_moved_while_the_telephone_is_switched_on_stays() {
+    let dir = TempDir::new("two-nodes-telephone-taken").expect("a scratch directory");
+    let (mut p, mut h, on) = left_off(die_that_tells(false), &dir);
+    p.command(on, &mut h);
+    runs(&mut p, &mut h, 1_500, |_| false);
+    p.command(PhoneCmd::Pose(1), &mut h);
+    runs(&mut p, &mut h, 20_000, |_| false);
+    assert_eq!((h.telephone, h.pose), (Some(false), Some(1)));
+    let [(down, up)] = h.power_key()[..] else {
+        panic!("{:?}", h.power_key());
+    };
+    assert!((9..=11).contains(&(up - down)), "{down} to {up}");
+    assert!(h.notices.is_empty(), "{:?}", h.notices);
+}
+
+/// Nothing is pressed where the modem has not told of the telephone: the key would switch one that is on off. A phone
+/// whose key switches it whole has its key held as *Switch on or off* does.
+#[test]
+fn a_telephone_nobody_knows_of_is_left_alone() {
+    let dir = TempDir::new("two-nodes-telephone-untold").expect("a scratch directory");
+    for (die, name, left, presses) in [
+        (synthetic_die(), "final.nor", Some(Some(false)), 0),
+        (die_that_says(IDENTITY_7710), "final.nor", None, 1),
+    ] {
+        let mut launch = launch(Path::new(name), die, None, &dir);
+        let key = launch
+            .face
+            .names
+            .iter()
+            .position(|n| n == "power")
+            .expect("its power key");
+        launch.left = left.map(|telephone| PhoneLeft {
+            pose: Some(1),
+            telephone,
+        });
+        let mut h = Watching::default();
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        runs(&mut p, &mut h, 2_000, |_| false);
+        let (pose, before) = (h.pose, h.power_key().len());
+        p.command(PhoneCmd::TelephoneOn { key }, &mut h);
+        runs(&mut p, &mut h, 8_000, |_| false);
+        assert_eq!(
+            (h.pose, h.power_key().len() - before),
+            (pose, presses),
+            "{:?}",
+            h.power_key()
+        );
+    }
+}
+
 /// The 7710 is switched off in the list its power key opens, which its status tells by its display: awake here, so
 /// switched on. It tells nothing of the telephone alone.
 #[test]
@@ -649,6 +843,19 @@ fn the_driver_runs_the_9500_from_its_two_files() {
             "in {LID_S} s"
         );
     }
+    // the start's press found the lid open and was lost: the telephone is off, and comes on where a person asks for it,
+    // the lid open again
+    assert_eq!((p.session().telephone(), h.telephone), (Some(false), Some(false)));
+    let power = p.session().telephone_start().expect("its power key").0;
+    let key = usize::from(power.0);
+    p.command(PhoneCmd::TelephoneOn { key }, &mut h);
+    slice(&mut p, &mut h);
+    assert_eq!((h.telephone, h.pose), (None, u32::try_from(place(&p, "closed")).ok()));
+    let took = runs(&mut p, &mut h, 70_000, |h| h.telephone.is_some());
+    eprintln!("the telephone is on after {took} ms: {:?}", h.power_key());
+    assert_eq!(h.telephone, Some(true));
+    runs(&mut p, &mut h, LID_S * 1_000, |h| h.pose == Some(1) && h.drawn(INNER));
+    assert_eq!((h.telephone, h.pose, h.drawn(INNER)), (Some(true), Some(1), true));
     p.close(&mut h);
     for line in h.log.iter().filter(|l| l.starts_with("rewind ")) {
         eprintln!("{line}");

@@ -1181,6 +1181,7 @@ export class MockCore implements NgfxeCore {
         break;
       }
       case "power":
+      case "telephone_on":
         this.status = {
           ...this.status,
           powered: !this.status.powered,

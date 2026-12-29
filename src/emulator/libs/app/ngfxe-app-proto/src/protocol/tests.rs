@@ -403,6 +403,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
         PhoneCommand::Press { key: None, down: true },
         PhoneCommand::Hold { key: 3, ms: u32::MAX },
         PhoneCommand::Power,
+        PhoneCommand::TelephoneOn,
         PhoneCommand::PowerTap,
         PhoneCommand::HeadsetButton,
         PhoneCommand::Plug {
@@ -554,6 +555,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Press { .. }
             | PhoneCommand::Hold { .. }
             | PhoneCommand::Power
+            | PhoneCommand::TelephoneOn
             | PhoneCommand::PowerTap
             | PhoneCommand::HeadsetButton
             | PhoneCommand::Plug { .. }
@@ -2830,6 +2832,10 @@ fn captured_sounds_are_kept_within_the_range_or_not_at_all() {
 fn phone_commands_become_the_drivers() {
     let f = face();
     assert_eq!(PhoneCommand::Power.to_cmd(&f), Ok(PhoneCmd::Power { key: 1 }));
+    assert_eq!(
+        PhoneCommand::TelephoneOn.to_cmd(&f),
+        Ok(PhoneCmd::TelephoneOn { key: 1 })
+    );
     let plug = |connector: &str, accessory: &str| PhoneCommand::Plug {
         connector: connector.into(),
         accessory: accessory.into(),

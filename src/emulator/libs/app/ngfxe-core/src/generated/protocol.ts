@@ -5212,7 +5212,7 @@ key: number,
 /**
  * Milliseconds of machine time.
  */
-ms: number, } | { "cmd": "power" } | { "cmd": "power_tap" } | { "cmd": "headset_button" } | { "cmd": "plug",
+ms: number, } | { "cmd": "power" } | { "cmd": "telephone_on" } | { "cmd": "power_tap" } | { "cmd": "headset_button" } | { "cmd": "plug",
 /**
  * The connector (`charger-jack`, `pop-port`, `sim`).
  */
