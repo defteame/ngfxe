@@ -1,36 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
-// The offer to install the page as an app (`../../model/pwa/offer.ts` says when): a quiet card at Home's foot on a
-// phone or tablet, above the status bar and clear of the safe areas. *Install ngfxe* with the browser's own question
-// behind its button where the browser gives one (Android's Chrome); on iOS Safari, which asks nothing, the way to it
-// (Share, then Add to Home Screen). Never over a running phone; *Not now* dismisses it for good in this browser. It
-// notes that a phone has run here (the offer waits for that), and where it stands, for Home's scroller to leave room
-// (`../home/offerRoom.ts`).
+// The offer to install the page as an app (`../../model/pwa/offer.ts` says when): a quiet card among Home's notes on a
+// phone or tablet, so it lies over nothing. *Install ngfxe* with the browser's own question behind its button where the
+// browser gives one (Android's Chrome); on iOS Safari, which asks nothing, the way to it (Share, then Add to Home
+// Screen). *Not now* dismisses it for good in this browser.
 
 import { ShareIcon, XIcon } from "lucide-react";
-import { useEffect } from "react";
 import { useStore } from "zustand";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
-import { FLOATING } from "@ngfxe/ui-kit/components/surface";
-import { cn } from "@ngfxe/ui-kit/utils";
 
-import { useApp } from "../../store/context";
-import { askToInstall, dismissOffer, installStore, notePhoneRan } from "../../store/install";
+import { askToInstall, dismissOffer, installStore } from "../../store/install";
 import { OFFER_WORDS, offerOf } from "../../model/pwa/offer";
 import { inDesktop } from "../../core/env";
 
-/** The offer's card told to the store as it comes and goes. */
-function placed(el: HTMLElement | null): void {
-  installStore.setState({ offerBox: el });
-}
-
 export function InstallOffer() {
-  const running = useApp((s) => s.phone !== null);
-  const home = useApp((s) => s.phone === null && s.tryIt === null && s.route === "home");
   const state = useStore(installStore);
-  useEffect(() => {
-    if (running) notePhoneRan();
-  }, [running]);
   const offer = offerOf({
     desktop: inDesktop(),
     installed: state.installed,
@@ -39,19 +23,13 @@ export function InstallOffer() {
     prompt: state.question !== null,
     dismissed: state.dismissed,
     ran: state.ran,
-    home,
   });
   if (offer === null) return null;
   return (
     <aside
-      ref={placed}
       aria-label={offer === "ios" ? OFFER_WORDS.iosTitle : OFFER_WORDS.title}
       data-install-offer={offer}
-      // above Home's status bar (32 px, and the home bar's safe area), clear of the side ones (a notch)
-      className={cn(
-        FLOATING,
-        "fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(2.75rem+var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-50 mx-auto flex max-w-md items-start gap-3 p-3",
-      )}
+      className="flex items-start gap-3 rounded-lg border bg-card p-3"
     >
       <img src="./icon-192.png" alt="" className="size-control shrink-0 rounded-md" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">

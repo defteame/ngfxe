@@ -19,15 +19,13 @@ export interface Situation {
   prompt: boolean;
   dismissed: boolean;
   ran: boolean;
-  /** Home is shown (no phone running, no other page). */
-  home: boolean;
 }
 
 /** The offer shown: the banner (the browser's question behind its button), iOS's hint, or none. */
 export type Offer = "banner" | "ios" | null;
 
 export function offerOf(s: Situation): Offer {
-  if (s.desktop || s.installed || !s.touch || s.dismissed || !s.ran || !s.home) return null;
+  if (s.desktop || s.installed || !s.touch || s.dismissed || !s.ran) return null;
   if (s.iosSafari) return "ios";
   return s.prompt ? "banner" : null;
 }

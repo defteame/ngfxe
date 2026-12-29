@@ -4,11 +4,10 @@
 // (`./ModelPage.tsx`); *Phone instances*, the last used first, a row each with Start and its menu, and *Import…* (an
 // exported instance's zip) in its head; the files no phone can run, if any; the status bar's line; the sheets and
 // questions. On a phone's window a person's phones come first, *Start new* under them. An exported instance also comes
-// in by a drop anywhere and by the palette's Import. While the install offer covers the page's foot, the scroller
-// leaves it room (`./offerRoom.ts`).
+// in by a drop anywhere and by the palette's Import.
 
 import { ChevronRightIcon, FolderOpenIcon, XIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -26,6 +25,7 @@ import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { HomeBar, usePageColumn } from "../chrome";
 import { useApp, useAppStore, usePicks } from "../../store/context";
+import { InstallOffer } from "../pwa";
 import { ClosedLine } from "./ClosedLine";
 import { GoneNote } from "./GoneNote";
 import { ImageRows } from "./ImageRows";
@@ -39,7 +39,6 @@ import { HomeOverlays } from "./HomeOverlays";
 import { HomeStatusLine } from "./HomeStatusLine";
 import { HeldAsk } from "./HeldAsk";
 import { KeptAsk } from "./KeptAsk";
-import { useOfferRoom } from "./offerRoom";
 
 const NO_PHONES: PhoneCard[] = [];
 const NO_IMAGES: ImageCard[] = [];
@@ -273,7 +272,7 @@ function Unrunnable() {
 
 /** Home's notes at its head, one group of quiet cards close together: the phones whose files the browser deleted
  *  (`./GoneNote.tsx`) and the line of a page the browser closed while a phone ran (`./ClosedLine.tsx`), both in a browser
- *  alone, a browser's privacy notice, then the vote's card (`./VoteCard.tsx`); nothing where none shows (the desktop app,
+ *  alone, the offer to install the page (`../pwa/InstallOffer.tsx`), a browser's privacy notice, then the vote's card (`./VoteCard.tsx`); nothing where none shows (the desktop app,
  *  its card closed). */
 function Notes() {
   const closed = useApp((s) => s.voteCardClosed);
@@ -282,6 +281,7 @@ function Notes() {
     <div className="flex flex-col gap-3">
       <GoneNote />
       <ClosedLine />
+      <InstallOffer />
       <PrivacyNotice />
       <VoteCard />
     </div>
@@ -292,9 +292,6 @@ export function Home() {
   const store = useAppStore();
   const banner = useApp((s) => s.banner);
   const act = store.getState;
-  const scroller = useRef<HTMLElement>(null);
-  // how much of the scroller the install offer covers at its foot while shown (0: none)
-  const room = useOfferRoom(scroller);
   // on a phone's window a person's own phones come first, the models below
   const phoneShaped = useShellLayout().phoneShaped;
   const pageColumn = usePageColumn();
@@ -313,11 +310,8 @@ export function Home() {
       {/* Privacy among the bar's links here too, with the website and the source, as on every page's bar */}
       <HomeBar />
       <main
-        ref={scroller}
         {...focusRoom}
         className={cn("min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto overscroll-contain", STATUS_ROOM.into)}
-        // a scroll into view (keyboard focus) stops clear of the offer
-        style={room > 0 ? { scrollPaddingBottom: room } : undefined}
       >
         <div className={pageColumn}>
           {banner !== null ? (
@@ -344,8 +338,6 @@ export function Home() {
           {phonesFirst ? models : null}
           <Unrunnable />
         </div>
-        {/* the offer's room at the scroller's foot: Home's last item scrolls clear of it */}
-        {room > 0 ? <div aria-hidden="true" data-offer-room="" style={{ height: room }} /> : null}
       </main>
       <HomeStatusLine />
       <HomeOverlays />

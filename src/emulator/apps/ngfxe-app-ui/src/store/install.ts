@@ -43,9 +43,6 @@ interface InstallState {
   ran: boolean;
   /** A build newer than the page's is ready: the page offers to reload. */
   updateReady: boolean;
-  /** The offer as it stands on the page (`../features/pwa/InstallOffer.tsx`'s card), null while none shows: Home's
-   *  scroller leaves room for it at its foot (`../features/home/offerRoom.ts`). */
-  offerBox: HTMLElement | null;
 }
 
 /** The page's own. */
@@ -57,7 +54,6 @@ export const installStore = createStore<InstallState>(() => ({
   dismissed: false,
   ran: false,
   updateReady: false,
-  offerBox: null,
 }));
 
 /** What the page needs of its window (a test gives its own): its media queries, as the env adapter asks them, and the

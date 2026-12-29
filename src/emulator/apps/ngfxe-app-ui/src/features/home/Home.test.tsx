@@ -31,6 +31,7 @@ import {
 } from "../../model/options/internet";
 import { resolveFlags, setPage } from "../../core/flags";
 import { OFFER_WORDS } from "../../model/pwa/offer";
+import { VOTE_QUESTION } from "../../model/vote/words";
 import { installStore } from "../../store/install";
 import { itemOf } from "../../store/phones";
 import { renderIn, running, started } from "../../test/harness";
@@ -838,32 +839,18 @@ describe("Home", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Demo phone/ })).toBeInTheDocument();
   });
 
-  it("leaves the offer to install the page room at its scroller's foot while it shows, and none once it goes", async () => {
-    // the boxes as a phone's window lays them out (the tests' page lays nothing out): Home's scroller down to 812 px,
-    // the offer's card from 656 to 800 over it
-    const boxes = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-      if (this.matches("main")) return new DOMRect(0, 56, 390, 756);
-      if (this.matches("[data-install-offer]")) return new DOMRect(12, 656, 366, 144);
-      return new DOMRect(0, 0, 0, 0);
-    });
+  it("has the offer to install the page among its notes, over nothing of its own", async () => {
     // iOS Safari on a phone, a phone run here before: the offer's hint
     installStore.setState({ touch: true, ran: true, iosSafari: true, dismissed: false, installed: false });
     try {
       await home();
       const offer = await screen.findByRole("complementary", { name: OFFER_WORDS.iosTitle });
-      const main = screen.getByRole("main");
-      // the offer covers 156 px of the scroller (812 less 656): Home's content ends that far above the scroller's
-      // foot, and a scroll into view stops that far above it
-      expect(main.querySelector("[data-offer-room]")).toHaveStyle({ height: "156px" });
-      expect(main.style.scrollPaddingBottom).toBe("156px");
-      // dismissed: no room left for it
+      expect(offer.parentElement).toContainElement(screen.getByRole("region", { name: VOTE_QUESTION }));
+      expect(screen.getByRole("main")).toContainElement(offer);
       await userEvent.setup().click(within(offer).getByRole("button", { name: OFFER_WORDS.dismiss }));
       expect(screen.queryByRole("complementary", { name: OFFER_WORDS.iosTitle })).toBeNull();
-      expect(main.querySelector("[data-offer-room]")).toBeNull();
-      expect(main.style.scrollPaddingBottom).toBe("");
     } finally {
-      boxes.mockRestore();
-      installStore.setState({ touch: false, ran: false, iosSafari: false, dismissed: false, offerBox: null });
+      installStore.setState({ touch: false, ran: false, iosSafari: false, dismissed: false });
     }
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The installable page on screen: the banner on a phone's Chrome, iOS Safari's hint, neither on a computer, over a
-// running phone or once dismissed; and *A new version is ready* with *Reload*.
+// The installable page on screen: the banner on a phone's Chrome, iOS Safari's hint, neither on a computer or
+// once dismissed; and *A new version is ready* with *Reload*.
 
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { OFFER_WORDS } from "../../model/pwa/offer";
 import { installStore, type InstallQuestion } from "../../store/install";
 import { renderIn, running, started } from "../../test/harness";
 import { Installable } from "./Installable";
+import { InstallOffer } from "./InstallOffer";
 import { UPDATE_WORDS } from "./UpdateNotice";
 
 const question = (outcome: "accepted" | "dismissed") =>
@@ -25,7 +26,6 @@ beforeEach(() => {
     dismissed: false,
     ran: true,
     updateReady: false,
-    offerBox: null,
   });
 });
 
@@ -35,7 +35,7 @@ describe("the offer on screen", () => {
     const prompt = vi.fn(() => Promise.resolve());
     const q = { prompt, userChoice: Promise.resolve({ outcome: "accepted" }) } as unknown as InstallQuestion;
     installStore.setState({ question: q });
-    renderIn(h, <Installable />);
+    renderIn(h, <InstallOffer />);
     const banner = screen.getByRole("complementary", { name: OFFER_WORDS.title });
     expect(banner.dataset.installOffer).toBe("banner");
     expect(banner).toHaveTextContent(OFFER_WORDS.banner);
@@ -51,26 +51,23 @@ describe("the offer on screen", () => {
   it("is iOS Safari's hint: the Share button, then Add to Home Screen; Not now dismisses it for good", async () => {
     const h = await started();
     installStore.setState({ iosSafari: true });
-    renderIn(h, <Installable />);
+    renderIn(h, <InstallOffer />);
     const hint = screen.getByRole("complementary", { name: OFFER_WORDS.iosTitle });
     // its words as read (the no-break space in "Home Screen" read as a space)
     expect(hint).toHaveTextContent(`${OFFER_WORDS.iosBefore} ${OFFER_WORDS.iosAfter}`.replace(/\u00a0/g, " "));
     expect(hint.textContent).toContain("Home\u00a0Screen");
     expect(screen.getByLabelText(OFFER_WORDS.iosShare)).toBeInTheDocument();
-    // where it stands, told to the store while it shows (Home leaves it room: `../home/offerRoom.ts`)
-    expect(installStore.getState().offerBox).toBe(hint);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: OFFER_WORDS.dismiss }));
     });
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(installStore.getState().dismissed).toBe(true);
-    expect(installStore.getState().offerBox).toBeNull();
   });
 
   it("is never on a computer, in the app itself, or before a phone has run", async () => {
     const h = await started();
     installStore.setState({ question: question("accepted"), touch: false });
-    renderIn(h, <Installable />);
+    renderIn(h, <InstallOffer />);
     expect(screen.queryByRole("complementary")).toBeNull();
     act(() => {
       installStore.setState({ touch: true, installed: true });
@@ -82,7 +79,7 @@ describe("the offer on screen", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("never covers a running phone, and a phone run is what it waits for", async () => {
+  it("waits for a phone to have run", async () => {
     const h = await started();
     installStore.setState({ question: question("accepted"), ran: false });
     renderIn(h, <Installable />);
@@ -91,7 +88,6 @@ describe("the offer on screen", () => {
     });
     await running(h);
     expect(installStore.getState().ran).toBe(true);
-    expect(screen.queryByRole("complementary")).toBeNull();
   });
 
   it("says a new version is ready, with Reload", async () => {

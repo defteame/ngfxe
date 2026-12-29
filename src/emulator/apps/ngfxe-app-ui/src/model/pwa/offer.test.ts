@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The offer to install the page as an app (on a phone or a tablet alone, after a phone has run, on Home, never once
-// dismissed), iOS Safari told apart, and the browser's bars in the theme's colours.
+// The offer to install the page as an app (on a phone or a tablet alone, after a phone has run, never once dismissed), iOS Safari told apart, and the browser's bars in the theme's colours.
 
 import theme from "@ngfxe/theme-default";
 import { themeColours } from "@ngfxe/ui-tokens/compile";
@@ -16,7 +15,6 @@ const PHONE: Situation = {
   prompt: true,
   dismissed: false,
   ran: true,
-  home: true,
 };
 
 const UA = {
@@ -42,13 +40,12 @@ describe("the offer to install", () => {
     expect(offerOf({ ...PHONE, prompt: false })).toBeNull();
   });
 
-  it("is none on a computer, in the app itself, in the desktop app, before a phone ran, off Home, once dismissed", () => {
+  it("is none on a computer, in the app itself, in the desktop app, before a phone ran, once dismissed", () => {
     for (const not of [
       { touch: false },
       { installed: true },
       { desktop: true },
       { ran: false },
-      { home: false },
       { dismissed: true },
     ] as Partial<Situation>[]) {
       expect(offerOf({ ...PHONE, ...not }), JSON.stringify(not)).toBeNull();
