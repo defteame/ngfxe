@@ -75,13 +75,36 @@ export const ANDROID_CORE = "ngfxeCore";
 /** The name of the Android shell's own port, on every page the app shows. */
 export const ANDROID_SHELL = "ngfxeShell";
 
-/** A word of the page's to the app's shell: whether Android's own bars (its status bar, its navigation bar) are away. */
-export type ShellWord = "!bars away" | "!bars there";
+/** A word of the page's to the app's shell: whether Android's own bars (its status bar, its navigation bar) are away;
+ *  whom Android's Back is for, the page or Android itself, which puts the app away. */
+export type ShellWord = "!bars away" | "!bars there" | "!back page" | "!back away";
+
+/** The Android shell's own port, as the page has it. */
+interface ShellPort {
+  postMessage(word: ShellWord): void;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+}
+
+function shellPort(): ShellPort | null {
+  return ((globalThis as Record<string, unknown>)[ANDROID_SHELL] as ShellPort | undefined) ?? null;
+}
 
 /** Says `word` to the Android app's shell; to nobody elsewhere. */
 export function tellShell(word: ShellWord): void {
-  const shell = (globalThis as Record<string, unknown>)[ANDROID_SHELL];
-  if (shell !== undefined) (shell as { postMessage(word: ShellWord): void }).postMessage(word);
+  shellPort()?.postMessage(word);
+}
+
+/** Calls `f` at each Back the shell hands to the page (`!back`), one listener at a time; answers its removal. */
+export function onShellBack(f: () => void): () => void {
+  const port = shellPort();
+  if (port === null) return () => undefined;
+  const heard = (ev: { data: unknown }) => {
+    if (ev.data === "!back") f();
+  };
+  port.onmessage = heard;
+  return () => {
+    if (port.onmessage === heard) port.onmessage = null;
+  };
 }
 
 /** Where this page runs, by what its host puts on it: Tauri's IPC, the Android shell's port. */

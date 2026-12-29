@@ -15,6 +15,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { inDesktop } from "../core/env";
 import { flagOn, pageEnv, pageFlags } from "../core/flags";
 import { ShellProvider } from "../shared/layout/ShellProvider";
+import { useAndroidBack } from "./back";
 import { installKeys } from "./keyListeners";
 import { KeymapEditor } from "../features/keymap/KeymapEditor";
 import { titleOf } from "../model/options/dsp";
@@ -146,6 +147,7 @@ function PageTitle() {
 
 function AppBody() {
   useAndroidBars();
+  useAndroidBack();
   const store = useAppStore();
   const core = useCore();
   const phase = useApp((s) => s.phase);
