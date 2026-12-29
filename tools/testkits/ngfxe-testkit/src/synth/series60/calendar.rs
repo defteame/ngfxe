@@ -2,6 +2,7 @@
 
 //! A Series 60 phone's calendar with its to-do list ([`calendar`]), and its notes ([`notes`]).
 
+use super::multimedia::numbers;
 use super::{Cell, LONG_TEXT, TIME, Table, WHEN, WORD, compressed, count, database, store_again, text};
 
 /// The first day of 2004, a Thursday, as the calendar numbers it.
@@ -179,7 +180,6 @@ pub fn calendar(streams: &[&[Planned<'_>]]) -> Vec<u8> {
 pub fn calendar_again(streams: &[&[Planned<'_>]], times: u8) -> Vec<u8> {
     const FIRST: u32 = 15;
     let used = u32::from(times) << 24;
-    let numbers = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
     let list = |of: &[u32]| [count(of.len()), numbers(of)].concat();
     let with: Vec<u32> = (FIRST..).take(streams.len()).map(|n| n | used).collect();
     let mut all = vec![
@@ -247,4 +247,22 @@ pub fn notes(notes: &[&str]) -> Vec<u8> {
         columns: vec![("key", WORD, true), ("time", WHEN, true), ("memo", LONG_TEXT, true)],
         rows: notes.iter().zip(0..).map(row).collect(),
     }])
+}
+
+/// The file of the one note `note`, of a phone that keeps each in its own: a direct store, whose first stream names the text
+/// and the program's name.
+#[must_use]
+pub fn note(note: &str) -> Vec<u8> {
+    const PROGRAM: u32 = 0x101F_8E50;
+    let mut file = numbers(&[0x1000_0037, 0x1000_3A12, PROGRAM, 0, 0]);
+    let words = file.len() as u32;
+    file.extend(text(note));
+    let name = file.len() as u32;
+    file.extend(numbers(&[PROGRAM]));
+    file.extend(text("Note.app"));
+    let first = file.len() as u32;
+    file.extend(count(2));
+    file.extend(numbers(&[PROGRAM, words, 0x1000_3A34, name]));
+    file[16..20].copy_from_slice(&first.to_le_bytes());
+    file
 }

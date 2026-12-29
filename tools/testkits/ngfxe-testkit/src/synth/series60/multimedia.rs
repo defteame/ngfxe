@@ -32,7 +32,7 @@ pub struct Multimedia<'a> {
     pub parts: &'a [Attached<'a>],
 }
 
-fn numbers(w: &[u32]) -> Vec<u8> {
+pub(super) fn numbers(w: &[u32]) -> Vec<u8> {
     w.iter().flat_map(|w| w.to_le_bytes()).collect()
 }
 

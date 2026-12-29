@@ -16,7 +16,7 @@
 //! | [`image`] | an EKA1 executable's `TRomImageHeader`, its exports and its DLL reference table, over the same memory |
 //! | [`rofs`] | `TRofsHeader`, the `TRofsDir`/`TRofsEntry` tree, the ROFx origin |
 //! | [`ape`] | the header before a DCT-4 communicator's images (a core ROM, an extension, a loader), stored or deflated |
-//! | [`store`] | a permanent file store's streams, and the values in one |
+//! | [`store`] | a permanent file store's streams, a direct one's, and the values in one |
 //! | [`database`] | the tables and rows of a database in a store |
 //! | [`scsu`] | the compressed text both hold |
 //! | [`format`] | the registry handlers and their containers; the version files' facts and the resources' languages; a ROM placed in pieces by a layout rule |

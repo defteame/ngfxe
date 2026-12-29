@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A made permanent file store and a database in it: what was put in is read back, what is damaged is counted or refused,
+//! A made permanent file store and a database in it, and a direct one: what was put in is read back, what is damaged is counted or refused,
 //! and nothing a file holds makes the readers panic.
 
 use ngfxe_fmt_symbian::database::{Database, Value};
-use ngfxe_fmt_symbian::store::Store;
+use ngfxe_fmt_symbian::store::{Direct, Store};
 use ngfxe_testkit::Rng;
 use ngfxe_testkit::synth::series60::{self, BIT, Cell, LONG_BYTES, LONG_TEXT, SHORT, TEXT, Table, WHEN, WORD};
 use proptest::prelude::*;
@@ -42,6 +42,26 @@ fn a_store_being_changed_reads_as_before() {
     file[16..20].copy_from_slice(&(last << 1 | 1).to_le_bytes());
     file[24..28].fill(0xFF);
     assert_eq!(*Store::open(&file).unwrap().stream(1).unwrap(), b"one"[..]);
+}
+
+/// The plainer store: its first stream names the others by what they are, each by its place in the file.
+#[test]
+fn a_direct_store_s_streams_are_found_by_their_names() {
+    let file = series60::note("the first note");
+    let s = Direct::open(&file).unwrap();
+    assert_eq!(s.named(0x101F_8E50).unwrap().text().unwrap(), "the first note");
+    let mut program = s.named(0x1000_3A34).unwrap();
+    assert_eq!(program.u32(), Some(0x101F_8E50));
+    assert_eq!(program.text().unwrap(), "Note.app");
+    assert!(s.named(1).is_none());
+    // the head is no stream, nor is what lies past the end
+    for at in [0u32, 0x13, file.len() as u32 + 1, u32::MAX] {
+        let mut bad = file.clone();
+        bad[16..20].copy_from_slice(&at.to_le_bytes());
+        assert!(Direct::open(&bad).is_none(), "{at:#x}");
+    }
+    assert!(Direct::open(&file[..file.len() - 1]).is_none() && Direct::open(&[]).is_none());
+    assert!(Direct::open(&series60::store(&[b"one".to_vec()], 1, 0)).is_none());
 }
 
 /// A text no row holds, of Latin letters and others.
@@ -187,6 +207,12 @@ proptest! {
         }
         if let Some(db) = Database::open(&file) {
             let _ = db.rows("Things");
+        }
+        let mut file = series60::note("a note \u{41F}");
+        let at = r.below(file.len() as u64) as usize;
+        file[at] = r.bytes(1)[0];
+        if let Some(mut text) = Direct::open(&file).and_then(|s| s.named(0x101F_8E50)) {
+            let _ = text.text();
         }
     }
 }

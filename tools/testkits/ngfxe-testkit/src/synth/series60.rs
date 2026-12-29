@@ -2,15 +2,15 @@
 
 //! The files a Series 60 phone keeps a person's data in, written as the phone writes them: a permanent file store
 //! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]), its calls
-//! ([`calls`]), its messages ([`mail`], [`mailbox`]), its calendar ([`calendar`]) and its notes ([`notes`]); and the file of its clock
-//! ([`locale`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's
+//! ([`calls`]), its messages ([`mail`], [`mailbox`]), its calendar ([`calendar`]) and its notes ([`notes`]; or a file each,
+//! [`note`]); and the file of its clock ([`locale`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's
 //! files, whose tables, columns and fields these follow; indexes and the head's sum are left out. The names and numbers
 //! are made up.
 
 mod calendar;
 mod multimedia;
 
-pub use calendar::{Again, Is, NEW_YEAR, Planned, calendar, calendar_again, notes};
+pub use calendar::{Again, Is, NEW_YEAR, Planned, calendar, calendar_again, note, notes};
 pub use multimedia::{Attached, Multimedia, mailbox};
 
 /// A permanent file store's first word.

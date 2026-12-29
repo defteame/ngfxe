@@ -303,6 +303,29 @@ fn the_notes_come_with_it() {
     assert!(c.events.is_empty() && c.todos.is_empty());
 }
 
+/// A phone may keep each note in a file of its own. One that does not read is counted, and what lies beside their folder is
+/// none.
+#[test]
+fn notes_in_files_of_their_own_come_with_it() {
+    let (short, long) = (
+        series60::note("The key"),
+        "Two\u{2029}lines \u{41E}\u{2029}".repeat(900),
+    );
+    let long = series60::note(&long);
+    let (c, lost) = read(&[
+        ("System/Apps/NOTE/notes/Note", &short),
+        ("System/Apps/Note/Notes/Note(01)", &long),
+        ("System/Apps/NOTE/notes/Note(02)", b"the phone's own"),
+        ("System/Apps/NOTE/Note.ini", &short),
+        ("System/Apps/NOTE/notes/More/Note", &short),
+    ])
+    .unwrap();
+    assert_eq!(lost, 1);
+    let texts: Vec<&str> = c.notes.iter().map(|n| n.text.as_str()).collect();
+    assert_eq!(texts, ["The key", "Two\nlines \u{41E}\n".repeat(900).trim_end()]);
+    assert_ne!(c.notes[0].location, c.notes[1].location);
+}
+
 #[test]
 fn one_that_does_not_read_is_no_empty_one() {
     assert_eq!(read(&[]), Ok((Calendar::default(), 0)));

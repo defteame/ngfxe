@@ -245,7 +245,7 @@ pub fn pm(data: &[u8]) {
 /// the ROFS listing and the ROM directory walk; the input as a store, its streams, as a database, its rows, and as a
 /// compressed text.
 pub fn symbian(data: &[u8]) {
-    use ngfxe_fmt_symbian::{database::Database, rofs, rom, romdir, scsu, store::Store};
+    use ngfxe_fmt_symbian::{database::Database, rofs, rom, romdir, scsu, store};
     walk_all(&ngfxe_fmt_symbian::formats(), data);
     let _ = ngfxe_fmt_symbian::summarise(data);
     let _ = ngfxe_fmt_symbian::format::ImageKind::of(data);
@@ -260,8 +260,11 @@ pub fn symbian(data: &[u8]) {
     let _ = romdir::walk(&vm, root as u32, 10_000);
     let _ = scsu::expand(data, None);
     let _ = scsu::expand(image, Some(root as usize));
-    if let Some(s) = Store::open(data) {
+    if let Some(s) = store::Store::open(data) {
         let _ = s.streams().filter_map(|n| s.stream(n)).count();
+    }
+    if let Some(mut text) = store::Direct::open(data).and_then(|s| s.named(root as u32)) {
+        let _ = text.text();
     }
     if let Some(db) = Database::open(data) {
         for table in ["CONTACTS", "IDENTITYTABLE", "EMAILTABLE", "Event", "Type"] {

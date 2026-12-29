@@ -8,6 +8,9 @@
 //! the marks before it. The store's list of its streams is a frame of its own, and the file's head says where the last whole
 //! one is, so a store that is being changed reads as it was before \[C:run: the files of a 7610 and a 6600, and the help in
 //! their ROMs, stores of 250 KB\]. The head's sum is not checked: how it is made is not known.
+//!
+//! A direct file store ([`Direct`]) is the plainer kind, which a program writes whole each time: its streams stand one after
+//! the other with nothing between them, and a stream's number is its place in the file.
 
 use alloc::borrow::Cow;
 use alloc::collections::BTreeMap;
@@ -20,6 +23,10 @@ use crate::scsu;
 
 /// A permanent file store's first word.
 pub const PERMANENT: u32 = 0x1000_0050;
+/// A direct file store's first word.
+pub const DIRECT: u32 = 0x1000_0037;
+/// The bytes of a direct file store's head: its three names and their sum, and the place of the stream read first.
+const DIRECT_HEAD: u32 = 0x14;
 /// The file's bytes before the store's place 0, the first frame's descriptor the last two of them.
 const HEAD: usize = 0x20;
 /// So many places are between two marks.
@@ -158,6 +165,46 @@ impl<'a> Store<'a> {
     pub fn stream(&self, number: u32) -> Option<Cow<'a, [u8]>> {
         let (is, at) = self.streams.get(&(number & 0x00FF_FFFF))?;
         (*is == number).then(|| frame(self.file, *at, DATA))?
+    }
+}
+
+/// A direct file store whose first stream names the others, as a program's document is kept \[C:run: a note of a 9500's\]. It
+/// borrows the file.
+#[derive(Clone, Debug)]
+pub struct Direct<'a> {
+    file: &'a [u8],
+    /// The streams, each by what it is and its place.
+    named: Vec<(u32, u32)>,
+}
+
+impl<'a> Direct<'a> {
+    /// The store in `file`; `None` where it is none, or its list of streams does not read whole.
+    #[must_use]
+    pub fn open(file: &'a [u8]) -> Option<Direct<'a>> {
+        Cursor::new(file).le_u32().filter(|first| *first == DIRECT)?;
+        let root = Cursor::at(file, 16).le_u32()?;
+        let mut store = Direct {
+            file,
+            named: Vec::new(),
+        };
+        let mut v = store.values(root)?;
+        for _ in 0..v.count()? {
+            store.named.push((v.u32()?, v.u32()?));
+        }
+        Some(store)
+    }
+
+    /// The values from the store's place `at` on: nothing says where a stream ends.
+    fn values(&self, at: u32) -> Option<Values<'a>> {
+        let at = usize::try_from(Some(at).filter(|at| *at >= DIRECT_HEAD)?).ok()?;
+        self.file.get(at..).map(Values::new)
+    }
+
+    /// The values of the stream named `name`, and of all behind it.
+    #[must_use]
+    pub fn named(&self, name: u32) -> Option<Values<'a>> {
+        let (_, at) = self.named.iter().find(|(is, _)| *is == name)?;
+        self.values(*at)
     }
 }
 

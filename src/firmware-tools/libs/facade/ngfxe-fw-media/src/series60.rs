@@ -28,7 +28,7 @@ use ngfxe_fmt_lffs::{Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
 use ngfxe_media::mms::Pdu;
-use ngfxe_media::personal::{Calendar, Call, Contact, TextMessage};
+use ngfxe_media::personal::{Calendar, Call, Contact, Note, TextMessage};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
 mod calendar;
@@ -40,6 +40,7 @@ mod kept;
 mod messages;
 mod multimedia;
 mod nodes;
+mod notes;
 
 pub use kept::Kept;
 pub use nodes::{DriveNode, Rom};
@@ -200,7 +201,10 @@ impl<'a> Series60<'a> {
     /// The calendar, the to-do list and the notes, and how many more of them could not be read.
     pub(crate) fn calendar(&self) -> Option<(Calendar, u32)> {
         let planned = self.kept(&["System", "Data", "Calendar"], calendar::read)?;
-        let notes = self.kept(&["System", "Data", "Notepad.dat"], calendar::notes)?;
+        let mut notes = self.kept(&["System", "Data", "Notepad.dat"], calendar::notes)?;
+        let apart = self.notes_apart();
+        notes.records.extend(apart.records);
+        notes.lost = notes.lost.saturating_add(apart.lost);
         let mut all = Calendar {
             notes: notes.records,
             ..Calendar::default()
@@ -212,6 +216,21 @@ impl<'a> Series60<'a> {
             }
         }
         Some((all, planned.lost.saturating_add(notes.lost)))
+    }
+
+    /// The notes of a phone that keeps each in a file of its own.
+    fn notes_apart(&self) -> Kept<Note> {
+        let one = |n: &&Node| {
+            let same = |(a, b): (&String, &str)| a.eq_ignore_ascii_case(b);
+            !n.is_folder && n.folder.len() == notes::FOLDER.len() && n.folder.iter().zip(notes::FOLDER).all(same)
+        };
+        let read = |n: &Node| {
+            Some(Note {
+                location: n.number,
+                text: notes::read(&self.drive.read(n.number)?)?,
+            })
+        };
+        Kept::of(self.drive.nodes().iter().filter(one).map(read), 0)
     }
 
     pub(crate) fn calls(&self) -> Option<Kept<Call>> {
