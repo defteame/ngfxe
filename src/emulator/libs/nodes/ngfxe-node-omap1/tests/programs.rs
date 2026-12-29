@@ -1591,9 +1591,8 @@ fn shows_its_screens(released: bool) -> Start {
 
 /// A program that sends the same picture to the 7710's display and starts it as that phone's loader does \[C:fw: 17.0.0,
 /// `0x13B0CFCC` and `0x13B11250`\]: the id, the levels, the status before and after the picture is on; then the driver's
-/// self-test's word. The four reads go to [`RESULT`], a half-word each. `small`: at the end the panel shows its small
-/// picture, whose first row starts with red, white, black and blue.
-fn starts_a_panel_of_registers(small: bool) -> Start {
+/// self-test's word. The four reads go to [`RESULT`], a half-word each. The words of `then` follow.
+fn starts_a_panel_of_registers(then: &[u32]) -> Start {
     fn go(a: &mut Asm, transfer: u32) {
         a.put16(0, uwire::CSR, 1 << 13 | 1 << 12 | 3 << 10 | transfer);
         let poll = a.here();
@@ -1618,10 +1617,8 @@ fn starts_a_panel_of_registers(small: bool) -> Start {
     tell(&mut a, 0x6100);
     read(&mut a, 2, 0x0A);
     read(&mut a, 3, 0x0D);
-    if small {
-        for word in [0x0E00, 0x6200, 0x4B00, 0x4A9F, 0x4900, 0x99C1] {
-            tell(&mut a, word);
-        }
+    for &word in then {
+        tell(&mut a, word);
     }
     let end = a.here();
     a.branch(14, end);
@@ -1687,7 +1684,7 @@ fn a_program_shows_a_picture_on_each_display() {
 /// does not depend on how it is cut.
 #[test]
 fn a_program_starts_a_panel_of_registers() {
-    let mut n = support::register_screen_node_of(starts_a_panel_of_registers(false));
+    let mut n = support::register_screen_node_of(starts_a_panel_of_registers(&[]));
     run(&mut n, ms(5));
     assert_eq!((word(&n, RESULT), word(&n, RESULT + 4)), (0, 0xAAA5_0040));
     let d = n.display(0).unwrap();
@@ -1700,23 +1697,43 @@ fn a_program_starts_a_panel_of_registers() {
     };
     assert_eq!((panel.n_words, panel.n_unknown), (11, 0));
 
-    let mut cut = support::register_screen_node_of(starts_a_panel_of_registers(false));
+    let mut cut = support::register_screen_node_of(starts_a_panel_of_registers(&[]));
     for t in 1..=100 {
         run(&mut cut, Time(ms(5).0 * t / 100));
     }
     assert!(saved(&mut cut) == saved(&mut n), "cut in 100");
 }
 
-/// The 7710's display shows the panel's small picture in place of the controller's, which still runs.
+/// The 7710's display shows the panel's small picture in place of the controller's, which still runs: its first row
+/// starts with red, white, black and blue.
 #[test]
 fn a_program_shows_the_panel_s_small_picture() {
-    let mut n = support::register_screen_node_of(starts_a_panel_of_registers(true));
+    let small = [0x0E00, 0x6200, 0x4B00, 0x4A9F, 0x4900, 0x99C1];
+    let mut n = support::register_screen_node_of(starts_a_panel_of_registers(&small));
     run(&mut n, ms(5));
     let mut rgb = [0xEE; 32 * 3];
     assert!(n.display(0).unwrap().rgb888(&mut rgb));
     let mut want = [0; 32 * 3];
     want[..12].copy_from_slice(&[255, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 255]);
     assert_eq!(rgb, want);
+}
+
+/// Whether a panel of registers sleeps is told, as its software's last word on it says; a panel of commands, which
+/// sleeps after its reset too, and a board without a display tell nothing of it.
+#[test]
+fn a_display_put_to_sleep_is_told_of() {
+    let after = |words: &[u32]| {
+        let mut n = support::register_screen_node_of(starts_a_panel_of_registers(words));
+        run(&mut n, ms(5));
+        n.panel().display_asleep
+    };
+    assert_eq!(
+        [after(&[]), after(&[0x0800]), after(&[0x0800, 0x0900])],
+        [Some(false), Some(true), Some(false)]
+    );
+    let commands = support::screens_node_of(shows_its_screens(true), &ngfxe_parts::omap1::CMT_LCD_4850827).unwrap();
+    assert_eq!(commands.panel().display_asleep, None);
+    assert_eq!(node(&[0], Vec::new()).panel().display_asleep, None);
 }
 
 /// A board's display needs a model of its kind; a board with none has none.

@@ -295,6 +295,9 @@ pub struct Panel {
     /// Whether the telephone is on, on a phone whose modem runs whether it is or not, by what the modem tells the other
     /// processor; `None`: it has told nothing since its reset, or the phone and its telephone are one.
     pub telephone: Option<bool>,
+    /// Whether the phone's software has put its main display to sleep, by the last word on the display's port; `None`:
+    /// the display does not tell that apart from its state after a reset.
+    pub display_asleep: Option<bool>,
 }
 
 impl Panel {
@@ -312,6 +315,7 @@ impl Panel {
             accessory: self.accessory.or(other.accessory),
             usb: self.usb.or(other.usb),
             telephone: self.telephone.or(other.telephone),
+            display_asleep: self.display_asleep.or(other.display_asleep),
         }
     }
 }
@@ -953,6 +957,7 @@ mod tests {
                 accessory: None,
                 usb: None,
                 telephone: None,
+                display_asleep: None,
             }
         }
     }

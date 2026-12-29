@@ -148,6 +148,7 @@ fn panel(uem: &Uem, pack: &Pack, card: CardSlot, sounding: bool, on: bool, now: 
         accessory: None,
         usb: None,
         telephone: None,
+        display_asleep: None,
     }
 }
 

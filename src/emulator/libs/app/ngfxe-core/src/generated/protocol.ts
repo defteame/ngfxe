@@ -5855,6 +5855,11 @@ pose?: number,
  */
 telephone?: boolean,
 /**
+ * Whether the phone is switched off, on a phone whose processors run on then and `powered` says so: its display
+ * sleeps, and the power key brings it back without a start. Omitted on every other phone.
+ */
+switched_off?: boolean,
+/**
  * The host camera the phone sees live, by name, while it does (the window shows it).
  */
 live_camera: string | null,

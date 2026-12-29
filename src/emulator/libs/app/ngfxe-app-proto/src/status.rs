@@ -170,6 +170,11 @@ pub struct PhoneStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub telephone: Option<bool>,
+    /// Whether the phone is switched off, on a phone whose processors run on then and `powered` says so: its display
+    /// sleeps, and the power key brings it back without a start. Omitted on every other phone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub switched_off: Option<bool>,
     /// The host camera the phone sees live, by name, while it does (the window shows it).
     pub live_camera: Option<String>,
     /// The host microphone the phone hears live, by name, while it does (the window shows it).
@@ -260,12 +265,16 @@ mod tests {
     fn a_status_leaves_out_what_the_phone_has_not() {
         let fields = |s: &PhoneStatus| serde_json::to_value(s).expect("JSON");
         let plain = fields(&PhoneStatus::default());
-        assert!(plain.get("dsp_left_out").is_none() && plain.get("second_core_ms").is_none());
+        for name in ["dsp_left_out", "second_core_ms", "switched_off"] {
+            assert!(plain.get(name).is_none(), "{name}");
+        }
         let s = PhoneStatus {
             dsp_left_out: Some(3),
+            switched_off: Some(false),
             ..PhoneStatus::default()
         };
         assert_eq!(fields(&s)["dsp_left_out"], 3);
+        assert_eq!(fields(&s)["switched_off"], false);
     }
 
     #[test]

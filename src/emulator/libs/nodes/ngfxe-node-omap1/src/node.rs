@@ -26,7 +26,7 @@ use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::{NodeRefusal, Spawner};
 use ngfxe_emu_core::inspect::Inspect;
 use ngfxe_emu_core::surface::{
-    Applied, Camera, CameraScene, Input, MediaView, PhoneIo, ReportAsk, ReportSection, SoundStream, Switch,
+    Applied, Camera, CameraScene, Input, MediaView, Panel, PhoneIo, ReportAsk, ReportSection, SoundStream, Switch,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, GateReasons, IrqInputs, Jump, Leaf, LinkItem, Node, NodeClock, NodeRun,
@@ -813,6 +813,14 @@ impl NodeRun for Omap1Node {
 /// Of the chip the user has the displays, the DiskOnChip's medium, a memory card, the camera, the keys, the lid, the
 /// battery's door and the touch screen.
 impl PhoneIo for Omap1Node {
+    /// Of the front panel the chip has the display's sleep alone ([`crate::screens`]).
+    fn panel(&self) -> Panel {
+        Panel {
+            display_asleep: self.fab.d.screens.asleep(),
+            ..Panel::default()
+        }
+    }
+
     fn displays(&self) -> usize {
         let s = &self.fab.d.screens;
         usize::from(s.scanned.is_some()) + usize::from(s.serial.is_some())

@@ -106,6 +106,7 @@ impl PhoneIo for ToyPhone {
             accessory: None,
             usb: None,
             telephone: None,
+            display_asleep: None,
         }
     }
 

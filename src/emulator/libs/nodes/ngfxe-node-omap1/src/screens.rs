@@ -187,6 +187,15 @@ impl Screens {
         Ok(screens)
     }
 
+    /// Whether the software has put the scanned display to sleep. `None` where its port takes commands: such a panel
+    /// sleeps after its reset too ([`RgbPanel::sleep_out`]), so its sleep tells nothing of the software.
+    pub(crate) fn asleep(&self) -> Option<bool> {
+        match &self.scanned.as_ref()?.panel {
+            Port::Commands(_) => None,
+            Port::Registers(p) => Some(p.asleep),
+        }
+    }
+
     /// The reset lines as the chip drives them.
     pub(crate) fn resets(&mut self, gpio: &Gpio) {
         let released = |f: &ScreenFacts| gpio.driven(u32::from(f.reset_gpio)) == Some(true);

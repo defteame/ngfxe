@@ -191,6 +191,16 @@ impl Session {
         self.panel().telephone.filter(|_| apart)
     }
 
+    /// Whether the phone is switched off with its processors running on, on a phone that a person switches off in the
+    /// list its power key opens ([`PowerKey::List`]): its software has put its display to sleep. `None` on every other
+    /// phone, as the panel's own `powered` says whether it is on. One that shows its battery as it charges has its
+    /// display awake for it, and reads as on.
+    #[must_use]
+    pub fn switched_off(&self) -> Option<bool> {
+        let by_list = self.keypad().and_then(|k| k.power.value()) == Some(PowerKey::List);
+        self.panel().display_asleep.filter(|_| by_list)
+    }
+
     /// While the start's own hold still holds the power key (its release queued at a step the machine has not reached),
     /// the machine millisecond it lets go at; `None` once it has, and where the start held none.
     #[must_use]

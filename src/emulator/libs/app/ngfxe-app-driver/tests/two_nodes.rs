@@ -99,6 +99,8 @@ struct Watching {
     keys: Vec<u16>,
     /// Whether its telephone is on, as the last status told it.
     telephone: Option<bool>,
+    /// Whether it is switched off, its processors running on, as the last status told it.
+    switched_off: Option<bool>,
     frames: u64,
     /// Whether its outputs have power, the displays' and the keypad's light, percent, as the last status told them.
     light: (bool, u8, u8),
@@ -133,6 +135,7 @@ impl Host for Watching {
                 self.light = (s.powered, s.display_light, s.keypad_light);
                 self.pose = s.pose;
                 self.telephone = s.telephone;
+                self.switched_off = s.switched_off;
                 self.keys = s.keys_down;
             }
             PageEvent::Log { lines } => self.log.extend(lines),
@@ -276,7 +279,7 @@ fn the_driver_closes_and_opens_it() {
 }
 
 /// Its face says that the power key switches the telephone alone, and not with the lid open; the status says nothing of
-/// the telephone as long as the modem's software has told nothing.
+/// the telephone as long as the modem's software has told nothing, and never that the phone is switched off.
 #[test]
 fn its_telephone_is_switched_apart() {
     let dir = TempDir::new("two-nodes-telephone").expect("a scratch directory");
@@ -295,6 +298,22 @@ fn its_telephone_is_switched_apart() {
         slice(&mut p, &mut h);
     }
     assert_eq!((p.session().telephone(), h.telephone), (None, None));
+    assert_eq!((p.session().switched_off(), h.switched_off), (None, None));
+}
+
+/// The 7710 is switched off in the list its power key opens, which its status tells by its display: awake here, so
+/// switched on. It tells nothing of the telephone alone.
+#[test]
+fn the_7710_tells_whether_it_is_switched_off() {
+    let dir = TempDir::new("two-nodes-off").expect("a scratch directory");
+    let mut h = Watching::default();
+    let launch = launch(Path::new("final.nor"), die_that_says(IDENTITY_7710), None, &dir);
+    assert_eq!(launch.face.power_key, PowerKey::List);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    for _ in 0..50 {
+        slice(&mut p, &mut h);
+    }
+    assert_eq!((h.telephone, h.switched_off), (None, Some(false)));
 }
 
 /// A key goes down and up in the status, one past the 64th as well.

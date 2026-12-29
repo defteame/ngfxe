@@ -411,6 +411,7 @@ impl PhoneIo for UppNode {
                 .as_deref()
                 .and_then(|x| x.telephone.on())
                 .map(|on| on && f.power.on),
+            display_asleep: None,
         }
     }
 
