@@ -18,7 +18,7 @@
 //! 4. PUT each file: Name and Length alone in the first packet (no Type: the phone types a file by its name): `90`;
 //!    then its bytes in Body packets no larger than the phone's size, the last an End of Body with PUT's final bit:
 //!    `90` until the final `A0`;
-//! 5. DISCONNECT `81`: `A0`; then Tiny TP's, IrLMP's and IrLAP's disconnection.
+//! 5. DISCONNECT `81`: `A0`; then Tiny TP's and IrLMP's disconnection, and two seconds later IrLAP's.
 //!
 //! The phone shows nothing and asks nothing. Any other answer is a refusal ([`Error::Refused`], with the request and
 //! its response code); files put before it stay on the phone.
@@ -117,6 +117,11 @@ pub type Keep<'a> = dyn FnMut(&str, &[u8]) -> Result<String, String> + 'a;
 const GONE: Duration = Duration::from_secs(12);
 /// How long after its last request to our OBEX server a connected phone still counts as doing something with us.
 const IDLE: Duration = Duration::from_secs(10);
+/// How long the link stays once its last service is closed, as in a computer's own stack (Linux's `LM_IDLE_TIMEOUT`
+/// \[R\]). The phone opens its server for the next one meanwhile: the 9500 takes a tenth of a second for it, and
+/// where the link ends within that it says "Unknown error" and has no server until its infrared is switched off and on
+/// \[C:run\].
+const UNUSED: Duration = Duration::from_secs(2);
 
 /// Acts as a PC with IrDA on: the phone discovers us, connects and pushes; `keep` gets each object after its final
 /// PUT. `timeout` bounds the whole exchange. A phone that connects and opens no OBEX only looked at what we have, as the
@@ -523,7 +528,7 @@ async fn close(p: &mut Peer, s: &mut Session) -> Result<(), Error> {
     leave(p, s).await
 }
 
-/// Tiny TP's, IrLMP's and IrLAP's disconnection, OBEX's own said already.
+/// Tiny TP's and IrLMP's disconnection, OBEX's own said already; then the link's.
 async fn leave(p: &mut Peer, s: &Session) -> Result<(), Error> {
     p.send_ctrl(s.obex_lsap, s.lsap, LM_DISC, 0x01, &[]);
     p.pump(
@@ -534,7 +539,22 @@ async fn leave(p: &mut Peer, s: &Session) -> Result<(), Error> {
         secs(10.0),
     )
     .await?;
-    p.disconnect().await
+    let_go(p).await
+}
+
+/// IrLAP's disconnection, once the link was unused for [`UNUSED`] or the phone has ended it.
+async fn let_go(p: &mut Peer) -> Result<(), Error> {
+    let until = p.now() + UNUSED;
+    let mut unused = |p: &mut Peer| {
+        p.lmp_take()?;
+        // in our own turn: an answer still on its way would come in the place of the DISC's
+        Ok(!p.awaiting && p.now() >= until)
+    };
+    match p.pump(&mut unused, UNUSED + secs(5.0)).await {
+        // a phone that is gone by now has what it was given
+        Ok(()) | Err(Error::Timeout(_)) => p.disconnect().await,
+        Err(e) => Err(e),
+    }
 }
 
 /// Pushes `data` to the phone's inbox as `name`, typed `mime` or by the name's extension, in packets no larger than
@@ -699,7 +719,7 @@ pub async fn synchronise(
 ) -> Result<Synced, Error> {
     let found = link(p, timeout).await?;
     if versioned && has_version(p).await? == Some(false) {
-        p.disconnect().await?;
+        let_go(p).await?;
         return Ok(Synced::NoVersion);
     }
     let mut s = obex_to(p, found, Some(sync::TARGET)).await?;
@@ -744,5 +764,34 @@ mod tests {
             (got.received[0].name.as_str(), &got.received[0].body),
             ("note.txt", &body)
         );
+    }
+
+    /// The phone's side of a push: how long the link stayed after the computer closed its service.
+    async fn stays(mut p: Peer) -> Result<Duration, Error> {
+        assert!(p.answer(secs(30.0)).await?, "no connection");
+        let (mut inbox, mut closed) = (Inbox::new(), None);
+        p.pump(
+            &mut |p: &mut Peer| {
+                let mut on = |p: &mut Peer, what: Happened| -> Result<(), Error> {
+                    if matches!(what, Happened::Disconnected) {
+                        closed = Some(p.now());
+                    }
+                    Ok(())
+                };
+                answer_requests(p, &mut inbox, &mut on)?;
+                Ok(!p.connected)
+            },
+            secs(60.0),
+        )
+        .await?;
+        Ok(p.now() - closed.expect("the service was closed"))
+    }
+
+    #[test]
+    fn the_link_stays_while_the_phone_opens_its_server_again() {
+        let ((a, phone), (b, mut pc)) = (station(1), station(2));
+        let push = async move { send(&mut pc, b"a note", "note.txt", None, secs(30.0), 65_535).await };
+        let stayed = run(&a, Task::new(stays(phone)), &b, Task::new(push)).expect("the push");
+        assert!(stayed >= UNUSED && stayed < UNUSED + secs(1.0), "{stayed:?}");
     }
 }
