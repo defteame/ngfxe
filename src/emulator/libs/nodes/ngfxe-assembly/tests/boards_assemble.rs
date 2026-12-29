@@ -8,6 +8,7 @@ use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::face::board_face;
 use ngfxe_emu_core::Node;
 use ngfxe_emu_core::surface::PhoneIo;
+use ngfxe_part_mem::docg3::array::{BLOCKS, CELL, PAGES};
 
 #[test]
 fn every_registered_board_assembles_on_blank_media() {
@@ -23,14 +24,19 @@ fn every_registered_board_assembles_on_blank_media() {
         );
         assert_eq!(m.nodes().len(), ids.len(), "board {}", b.id);
         assert_eq!(m.steps(), 0, "board {}: nothing stepped", b.id);
-        // the NOR is a board slot, and each node's first medium is blank
+        // the NOR is a board slot, and each node's first medium is as its maker sells it: erased, a DiskOnChip but for the
+        // pages 0 and 4 of each floor, each with its neighbour
         assert!(s.medium(&format!("{}.nor", b.step_node.id)).is_some(), "board {}", b.id);
         for n in m.nodes().iter().filter(|n| n.kind() != "absent") {
             let d = n.medium(0).unwrap_or_else(|| panic!("board {}: a medium", b.id));
-            let mut erased = !d.is_empty();
-            d.pages(0x1_0000, |_, p| erased &= p.iter().all(|&x| x == 0xFF))
-                .unwrap_or_else(|e| panic!("board {}: {e}", b.id));
-            assert!(erased, "board {}: {} is blank", b.id, d.name);
+            let mut blank = !d.is_empty();
+            d.pages(CELL, |at, p| {
+                let page = usize::try_from(at).unwrap() / CELL % (BLOCKS * PAGES);
+                let makers = d.name == "nand" && matches!(page, 0 | 1 | 4 | 5);
+                blank &= makers != p.iter().all(|&x| x == 0xFF);
+            })
+            .unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+            assert!(blank, "board {}: {} is blank", b.id, d.name);
         }
         boards += 1;
     }

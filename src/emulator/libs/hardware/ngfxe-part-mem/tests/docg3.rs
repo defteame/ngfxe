@@ -268,7 +268,7 @@ fn a_page_programmed_reads_back_with_good_codes() {
     // the other floor, and the pages beside it, are erased
     let [x, _] = t.whole(0, [10, 13], 5);
     assert!(x.iter().all(|v| *v == 0xFF));
-    assert_eq!(t.d.array.held(), 2);
+    assert_eq!(t.d.array.held(), 2 + 2, "beside each floor's first block");
 }
 
 #[test]
@@ -346,10 +346,41 @@ fn a_flipped_bit_is_told_by_what_the_software_corrects_by() {
 }
 
 #[test]
-fn an_erased_page_is_neither_written_nor_in_error() {
+fn an_erased_page_is_not_written_and_its_code_does_not_fit() {
     let mut t = Doc::new(1);
     t.whole(0, [100, 101], 63);
+    assert_eq!(t.rd8(reg::ECC1) & (ECC_ERROR | ECC_WRITTEN), ECC_ERROR);
+    // what the phone's own routine answers "more than 4 bits" to
+    let told: Vec<u8> = (0..7).map(|k| t.rd8(reg::BCH + k)).collect();
+    assert_eq!(told, [0xCF, 0x72, 0xFC, 0x1B, 0xA9, 0xC7, 0xB9]);
+    // its spare bytes alone run no such code
+    t.begin(0);
+    t.seq(0x0E, &[0x00]);
+    t.open([100, 101], 63, 0x80);
+    t.codes(ECC_READ | ECC_HAMMING, 8);
+    t.take(8);
     assert_eq!(t.rd8(reg::ECC1) & (ECC_ERROR | ECC_WRITTEN), 0);
+    assert_ne!(t.rd8(reg::HAMMING), 0);
+}
+
+/// As the phone's driver asks, in the fast mode: page 4 of a floor's first block, then the first 32 bytes of its page 0.
+#[test]
+fn a_new_chip_tells_its_good_blocks_on_each_floor() {
+    let mut t = Doc::new(2);
+    for floor in 0..2 {
+        for (page, bytes, codes) in [(4, 512, ECC_READ | ECC_HAMMING | ECC_BCH), (0, 32, ECC_READ | ECC_BCH)] {
+            t.begin(floor);
+            t.seq(0x0E, &[0x00]);
+            t.seq(0x05, &[0xA2]);
+            t.open([0, 1], page, 0);
+            // the data, then 7 bytes of information and their code beside a whole page, then the BCH code and one byte
+            let spare = if bytes == 512 { 8 } else { 0 };
+            t.codes(codes, bytes + spare + 7);
+            assert_eq!(t.take(bytes), vec![0xFF; bytes], "floor {floor}, page {page}");
+            t.take(spare + 8);
+            assert_eq!(t.rd8(reg::ECC1) & (ECC_ERROR | ECC_WRITTEN), ECC_WRITTEN);
+        }
+    }
 }
 
 #[test]
@@ -360,7 +391,7 @@ fn an_erase_empties_its_blocks_and_counts() {
     t.erase(0, &[4, 5]);
     let [x, y] = t.whole(0, [4, 5], 0);
     assert!(x.iter().chain(&y).all(|v| *v == 0xFF));
-    assert_eq!((t.d.array.held(), t.d.array.erases(4), t.d.array.erases(5)), (0, 2, 1));
+    assert_eq!((t.d.array.held(), t.d.array.erases(4), t.d.array.erases(5)), (1, 2, 1));
     // the extra bytes: a mark on each plane and the counts, inverted
     t.begin(0);
     t.seq(0x10, &[0x50]);
@@ -469,7 +500,7 @@ fn it_saves_in_the_middle_of_a_program() {
     let mut fresh = DocG3::new(t.d.cfg).array;
     assert!(t.d.array.erase(9) && t.d.array.program(9 * PAGES, &[0; CELL]));
     round_trip("medium", &mut t.d.array, &mut fresh);
-    assert_eq!(fresh.held(), 1);
+    assert_eq!(fresh.held(), 2);
 }
 
 #[test]

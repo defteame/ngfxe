@@ -37,8 +37,12 @@
 //!
 //! **The codes.** `ECCCONF0` starts the two codes ([`ecc`]) for the bytes that pass next. On a write the parities are
 //! read once the bytes they cover have passed; on a read they are what the stored parities differ by, 0 on a good
-//! page, and `ECCCONF1` says so. A page of nothing but `0xFF` is told as not written and not in error \[S: the
-//! driver's read would else refuse an erased page\].
+//! page, and `ECCCONF1` says so. An erased page's do not fit its bytes either: it is told as in error and not written.
+//! The driver knows an erased page by that: its search for the last page a block pair holds takes an error it cannot
+//! correct, with at most 2 bits fallen, for an erased page, and a page without one for a damaged one
+//! \[C:fw: `0x5006FB88`, `0x5006FB00`; Linux's driver tells the two apart by the same bits, R\].
+//!
+//! **A new chip** is not all erased: the maker has written two pages on each floor (`shipped`).
 //!
 //! **What is not here.** The protection of partitions and its keys, the DMA request, the real-time clock: their
 //! registers are kept words or read 0. The boot block is blank unless the machine's build gives it
@@ -54,7 +58,7 @@ use alloc::vec;
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Stream, Time, Timed, Width};
 
-use array::{Array, BLOCKS, CELL, ERASED, PAGES};
+use array::{Array, BLOCKS, CELL, ERASED, PAGE, PAGES};
 use ecc::{BCH_BYTES, Bch, HAMMING_BYTES, HAMMING_END, hamming_step};
 
 /// The model's key in the descriptors.
@@ -212,6 +216,40 @@ pub const PROGRAM_US: u64 = 800;
 pub const ERASE_US: u64 = 2100;
 /// A reset of the flash, and the first half of a program, µs \[S\].
 pub const SHORT_US: u64 = 5;
+
+/// The page of a floor's first block that tells the good blocks.
+const GOOD_BLOCKS: usize = 4;
+/// The bytes of a floor's first page that stand under a code of their own.
+const LABEL: usize = 32;
+
+/// The array of a new chip: erased, but for two pages in the first block of each floor, each with its neighbour, as the
+/// fast mode reads them. The driver refuses a chip on which the code of either does not fit.
+///
+/// - Page 4: the good blocks, a bit each, 1 for good \[C:fw: `0x5006BDBC`; Linux's driver reads them there too, R\].
+///   Here all are.
+/// - Page 0: 32 bytes and their BCH code. The third is `0xFF` on a chip that keeps two bits in a cell
+///   \[C:fw: `0x5006C334`, `0x50069578`\]; what the others say is not known, and they are `0xFF` too \[S\].
+fn shipped(floors: u8) -> Array {
+    let mut label = [ERASED; CELL];
+    let code = ecc::bch(&label[..LABEL]);
+    label[LABEL..LABEL + BCH_BYTES].copy_from_slice(&code);
+
+    let mut good = [ERASED; CELL];
+    let info = PAGE + HAMMING_BYTES;
+    good[info] = ecc::hamming(&[ERASED; HAMMING_BYTES]);
+    let code = ecc::bch(&good[..=info]);
+    good[info + 1..][..BCH_BYTES].copy_from_slice(&code);
+
+    let mut array = Array::new(floors);
+    for floor in 0..usize::from(floors) {
+        let first = floor * BLOCKS * PAGES;
+        for (page, cell) in [(0, &label), (GOOD_BLOCKS, &good)] {
+            array.program(first + page, cell);
+            array.program(first + page + 1, cell);
+        }
+    }
+    array
+}
 
 /// How one chip is built and wired.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -474,12 +512,12 @@ impl ngfxe_emu_state::Visit for DocG3 {
 }
 
 impl DocG3 {
-    /// A chip at its power-on, in the reset mode, its flash erased and its boot blocks blank.
+    /// A new chip at its power-on, in the reset mode, its flash as the maker leaves it and its boot blocks blank.
     #[must_use]
     pub fn new(cfg: DocG3Config) -> DocG3 {
         DocG3 {
             cfg,
-            array: Array::new(cfg.floors),
+            array: shipped(cfg.floors),
             boot: vec![ERASED; usize::from(cfg.floors) * BOOT].into_boxed_slice(),
             mode: MODE_BY_INPUT,
             asked: 0,
@@ -811,9 +849,9 @@ impl DocG3 {
         let mut v = self.ecc1 & ECC1_KEPT;
         if self.codes.written {
             v |= ECC_WRITTEN;
-            if self.reading() && self.covered().0.is_some() && (0..BCH_BYTES).any(|k| self.bch_byte(k) != 0) {
-                v |= ECC_ERROR;
-            }
+        }
+        if self.reading() && self.covered().0.is_some() && (0..BCH_BYTES).any(|k| self.bch_byte(k) != 0) {
+            v |= ECC_ERROR;
         }
         v
     }
