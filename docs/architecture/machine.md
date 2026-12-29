@@ -404,7 +404,8 @@ refuses.
 
 Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
 once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,
-`ngfxe-emu-session`'s `die_ids`):
+`ngfxe-emu-session`'s `die_ids`). A board whose digest moved more than once has an entry for each digest from before,
+and the snapshot's header names the one it was saved with:
 
 - The die's id. Up to 0.4.3 the 6220's, the 3220's and the 5140's UPP8M v3 dies answered the other id of their pair. A
   snapshot of one carries that id, and of the 3220 or the 5140 the configuration hash of the digest it was pinned at.
