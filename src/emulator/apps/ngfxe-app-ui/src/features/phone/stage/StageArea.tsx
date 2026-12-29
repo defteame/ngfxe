@@ -101,6 +101,7 @@ import { WayOut } from "../closeup/WayOut";
 import { WholeWords } from "../closeup/WholeWords";
 import { useDrawnCorner } from "../face/corner";
 import { useCases } from "../face/pictures";
+import { KeyNames } from "../names/KeyNames";
 import { useBarStowed } from "../shell/BarToggle";
 import { BarsHandle } from "./BarsHandle";
 import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
@@ -724,6 +725,7 @@ export function StageArea({
                   >
                     <SceneView presenter={presenter} scene={scene} status={phone.status} />
                     <EdgePills phone={phone} scene={scene} />
+                    <KeyNames phone={phone} scene={scene} room={room} />
                     {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
                     {facts !== null && facts.words.length > 0 && facts.pose === pose ? (
                       <WholeWords phone={phone} facts={facts} box={box} />

@@ -37,7 +37,8 @@ import { drawnRound, genericLayout } from "../../../model/skin/genericPresenter"
 import { seenDisplay } from "../../../model/skin/layout";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { HANDSET, handsetPlace } from "../../../model/skin/handset";
-import { edgeTip, keyInfo, keyName, keyTitle, navPart, tipSide } from "../../../model/skin/keys";
+import { keyTip } from "../../../model/skin/keycaps";
+import { keyInfo, keyName, keyTitle, navPart, tipSide } from "../../../model/skin/keys";
 import { drawnVars } from "../../../model/skin/looks";
 import { MARK_WEIGHT, markPlace } from "../../../model/skin/marks";
 import type { ItemProps } from "../../../model/skin/presenter";
@@ -494,7 +495,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
               u={d.u}
               nav={d.nav}
               down={isShownDown(ui, status, k.key)}
-              tip={tipSide(name, k.place) === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
+              tip={tipSide(name, k.place) === null ? null : keyTip(name, bindings?.[name] ?? [], face)}
               grid={grid}
             />
           );

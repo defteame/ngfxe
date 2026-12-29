@@ -36,7 +36,7 @@ import { inDesktop, monitorDpi } from "../../../core/env";
 import type { Core, WindowCommand } from "../../../core/types";
 import { isLarge } from "../../../model/skin/shownAs";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
-import { phoneHasCtrl, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
+import { phoneHasCtrl, phoneHasLetters, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
@@ -225,8 +225,8 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const store = useAppStore();
   const ui = usePhoneUi();
   const shortcuts = useApp((s) => s.shortcuts);
-  const phoneCtrl = useApp(phoneHasCtrl);
-  const sc = (c: WindowCommand) => shortcutOf(shortcutsShown(shortcuts, phoneCtrl), c);
+  const phones = { ctrl: useApp(phoneHasCtrl), letters: useApp(phoneHasLetters) };
+  const sc = (c: WindowCommand) => shortcutOf(shortcutsShown(shortcuts, phones), c);
   /** A menu's row's shortcut, where the command has one. */
   const hint = (c: WindowCommand) => {
     const key = sc(c);

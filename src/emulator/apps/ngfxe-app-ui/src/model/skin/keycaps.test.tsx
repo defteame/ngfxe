@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
-// The key map at a glance: a line per phone key in families, a PC key as a cap, the arrows and the digits as runs; and
-// the Keyboard section on the demo core.
+// The computer's keys in words, as a PC and as a Mac write them; the key map at a glance: a line per phone key in
+// families, a PC key as a cap, the arrows and the digits as runs; and the Keyboard section on the demo core.
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { WEB_DEFAULT_KEYS } from "@ngfxe/core";
+import { boundOn, EVERY_KEY_FACE } from "@ngfxe/core/key-faces";
+import { keymapInfo } from "../../core/bindings";
 import { type Harness } from "../../test/harness";
-import { capOf, keySummary } from "./keycaps";
+import { bestCap, capOf, keyTip, keySummary, menusHave, shortcutCap } from "./keycaps";
 import { runningPhone } from "../../test/app";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 /** The built-in map's bindings, for a phone of the usual keys (`ngfxe-app-model`'s `keymaps/keymap.ini`, the web's changes taken). */
 const BUILT_IN: Record<string, string[]> = {
@@ -62,10 +69,49 @@ describe("a PC key as a cap", () => {
       ["Numpad5", "NumpadAdd", "NumpadSubtract", "NumpadMultiply", "NumpadDivide", "NumpadEnter"].map(cap),
     ).toEqual(["Num 5", "Num +", "Num −", "Num *", "Num /", "Num Enter"]);
     expect(["Minus", "Equals", "Comma", "Slash", "Backquote"].map(cap)).toEqual(["-", "=", ",", "/", "`"]);
-    // its modifiers kept; its name in the map is the tooltip's
-    expect(capOf("Ctrl+Alt+5")).toEqual({ text: "Ctrl+Alt+5", name: "Ctrl+Alt+5" });
-    expect(capOf("Shift+Up")).toEqual({ text: "Shift+↑", name: "Shift+Up" });
+    expect(["AltRight", "ControlLeft", "ShiftRight", "ContextMenu"].map(cap)).toEqual([
+      ...["Right Alt", "Ctrl", "Right Shift", "Menu"],
+    ]);
+    // those held with it before it, each a cap of its own
+    expect(capOf("Ctrl+Alt+5")).toEqual({ parts: ["Ctrl", "Alt", "5"], text: "Ctrl Alt 5", name: "Ctrl+Alt+5" });
+    expect(capOf("Shift+Up").text).toBe("Shift ↑");
     expect(capOf("NumpadMultiply").name).toBe("NumpadMultiply");
+  });
+
+  it("is what a Mac writes there: its signs in its order, Alt as Control with Option, the F keys with fn", () => {
+    const cap = (n: string) => capOf(n, true).text;
+    expect(["Alt+1", "Alt+Up", "Ctrl+C", "Shift+Alt+M"].map(cap)).toEqual(["⌃⌥1", "⌃⌥↑", "⌃C", "⌃⌥⇧M"]);
+    expect(["Command+C", "Option+Left"].map(cap)).toEqual(["⌘C", "⌥←"]);
+    expect(["F1", "Shift+F1", "AltRight", "AltLeft", "Enter", "Home"].map(cap)).toEqual([
+      ...["fn F1", "⇧ fn F1", "Right Option", "Option", "Return", "fn ←"],
+    ]);
+    expect(capOf("Alt+1", true).parts).toEqual(["⌃", "⌥", "1"]);
+    expect(capOf("F1", true).parts).toEqual(["fn", "F1"]);
+    // a shortcut of the window's is Command's
+    expect(["Ctrl+S", "Ctrl+Shift+L", "Alt+Shift+T"].map((n) => shortcutCap(n, true).text)).toEqual([
+      ...["⌘S", "⇧⌘L", "⌥⇧T"],
+    ]);
+    expect(shortcutCap("Ctrl+S", false).text).toBe("Ctrl S");
+  });
+
+  it("is none for a key that this computer has not: Command and Option are a Mac's, the menu key a PC's", () => {
+    const bound = ["ContextMenu", "Command+Left", "Option+Left", "Alt+Shift+M"];
+    expect(bestCap(bound, false)?.text).toBe("Menu");
+    expect(bestCap(bound, true)?.text).toBe("⌘←");
+    expect(bestCap(["Command+C"], false)).toBeUndefined();
+  });
+});
+
+describe("a key's tip", () => {
+  it("is its name in the lists and the PC keys that press it", () => {
+    expect(keyTip("kb-desk", ["Alt+1"])).toBe("Desk · Alt 1");
+    expect(keyTip("kb-func", ["AltRight"])).toBe("Chr · Right Alt");
+    expect(keyTip("volup", ["PageUp"])).toBe("Volume up · PgUp");
+    expect(keyTip("power", ["P", "F12"])).toBe("Power · P, F12");
+    expect(keyTip("voldown", [])).toBe("Volume down");
+    expect(keyTip("ptt", ["Alt+T"], { names: ["ptt"], titles: ["Talk key"] })).toBe("Talk key · Alt T");
+    // star and hash by their signs too, whatever key types them
+    expect(keyTip("*", ["NumpadMultiply"])).toBe("Star · *, Num *");
   });
 });
 
@@ -121,7 +167,7 @@ describe("the lines", () => {
 
   it("show every binding as a cap", () => {
     expect(texts(line("lsk"))).toEqual([["Enter", "Num Enter", "F1"]]);
-    expect(line("lsk").items[0]?.title).toBe("Left soft key: Enter, NumpadEnter, F1");
+    expect(line("lsk").items[0]?.title).toBe("Left soft key: Enter, Num Enter, F1");
     const many = keySummary(KEYS, { ...BUILT_IN, lsk: ["Enter", "NumpadEnter", "F1", "Space", "Tab"] });
     expect(many.find((r) => r.id === "lsk")?.items[0]?.caps.map((c) => c.text)).toEqual([
       "Enter",
@@ -132,8 +178,8 @@ describe("the lines", () => {
     ]);
     expect(texts(line("send"))).toEqual([["F3", "Num +"]]);
     expect(texts(line("end"))).toEqual([["F4", "Num −"]]);
-    expect(texts(line("*"))).toEqual([["S", "Num *"]]);
-    expect(texts(line("#"))).toEqual([["H", "Num /"]]);
+    expect(texts(line("*"))).toEqual([["*", "S", "Num *"]]);
+    expect(texts(line("#"))).toEqual([["#", "H", "Num /"]]);
     expect(texts(line("power"))).toEqual([["P"]]);
     expect(texts(line("volup"))).toEqual([["PgUp"]]);
     expect(texts(line("hook"))).toEqual([["K"]]);
@@ -147,7 +193,7 @@ describe("the lines", () => {
     ]);
     // each stands for every digit: any of them down shows it pressed
     expect(digits.items[0]?.keys).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
-    expect(digits.items[0]?.title).toBe("Keys 0 to 9: 0–9, Numpad0–Numpad9");
+    expect(digits.items[0]?.title).toBe("Keys 0 to 9: 0–9, Num 0–Num 9");
     // a binding outside the runs, or no run whole (a digit unbound): a line each, every binding a cap
     const more = keySummary(KEYS, { ...BUILT_IN, "5": ["5", "Numpad5", "Space"] });
     expect(more.find((r) => r.id === "digits")).toBeUndefined();
@@ -174,14 +220,14 @@ describe("the lines", () => {
     const seen = keySummary(names, typed);
     expect(seen.map((l) => [l.label, ...texts(l).flat()])).toEqual([
       ["Command buttons", "F1", "F4"],
-      ["Desk key", "Alt+1"],
-      ["Esc key", "`"],
+      ["Desk", "Alt 1"],
+      ["Esc", "`"],
       ["Keyboard digits", "0", "9", "Num 0", "Num 9"],
-      ["Equals key", "="],
+      ["Equals", "="],
       ["Letters", "A", "Z"],
-      ["Enter key", "Enter", "Num Enter"],
+      ["Enter", "Enter", "Num Enter"],
       ["Arrow keys", "↑", "↓", "←", "→"],
-      ["Space key", "Space"],
+      ["Space", "Space"],
     ]);
     const letters = seen.find((l) => l.id === "kb-letters")?.items[0];
     expect(letters).toMatchObject({ range: true, title: "Keys A to Z: A–Z" });
@@ -205,6 +251,85 @@ describe("the lines", () => {
     expect(open[0]?.split).toBe(false);
     // unasked, as they were
     expect(keySummary(names, typed)).toEqual(keySummary(names, typed, undefined, () => true));
+  });
+
+  it("have the program keys on one line, and a stick worked with the arrows and a key held", () => {
+    const programs = ["desk", "telephone", "messaging", "web", "contacts", "documents", "calendar", "myown"];
+    const stick = { "kb-stick-up": "Up", "kb-stick-down": "Down", "kb-stick-left": "Left", "kb-stick-right": "Right" };
+    const names = [...programs.map((p) => `kb-${p}`), "kb-stick", ...Object.keys(stick)];
+    const map: Record<string, string[]> = {
+      ...Object.fromEntries(programs.map((p, i) => [`kb-${p}`, [`Alt+${String(i + 1)}`]])),
+      "kb-stick": ["Alt+Enter"],
+      ...Object.fromEntries(Object.entries(stick).map(([k, arrow]) => [k, [`Alt+${arrow}`]])),
+    };
+    const seen = (bound: typeof map) => keySummary(names, bound).map((l) => [l.label, ...texts(l).flat()]);
+    expect(seen(map)).toEqual([
+      ["Desk to My own", "Alt 1", "Alt 8"],
+      ["Joystick", "Alt ↑", "Alt ↓", "Alt ←", "Alt →"],
+      ["Joystick, pressed", "Alt Enter"],
+    ]);
+    // one of them held otherwise: a line each
+    expect(seen({ ...map, "kb-stick-up": ["Ctrl+Up"] }).map(([label]) => label)).toEqual([
+      ...["Desk to My own", "Joystick, pressed", "Joystick: up", "Joystick: right", "Joystick: down", "Joystick: left"],
+    ]);
+  });
+
+  it("have what a phone does with several keys and a computer with one, or with its Ctrl", () => {
+    const communicator = EVERY_KEY_FACE.find((f) => f.strokes?.some((stroke) => stroke.name === "kb-home"));
+    if (communicator === undefined) throw new Error("no phone with a keyboard");
+    const does = (map: Record<string, string[]>) =>
+      keySummary(communicator.names, map, communicator)
+        .filter((l) => !l.items.some((i) => i.keys.some((k) => communicator.names.includes(k))))
+        .map((l) => [l.label, ...texts(l).flat()]);
+    const { bindings } = keymapInfo(boundOn(WEB_DEFAULT_KEYS, communicator), null);
+    expect(does(bindings)).toEqual([
+      ["Start and end of the line", "Home", "End"],
+      ["Start and end of the text", "Ctrl Home", "Ctrl End"],
+      ["A page up and down", "PgUp", "PgDn"],
+      ["A word left and right", "Ctrl ←", "Ctrl →"],
+      ["A paragraph up and down", "Ctrl ↑", "Ctrl ↓"],
+      ["Delete to the right", "Del"],
+      ["Zoom in and out", "Ctrl +", "Ctrl -"],
+    ]);
+    // a map that gives the phone's Ctrl another key: none with the computer's
+    expect(does({ ...bindings, "kb-ctrl": ["CapsLock"], "kb-end": [] })).toEqual([
+      ["A page up and down", "PgUp", "PgDn"],
+      ["Delete to the right", "Del"],
+    ]);
+    // a Mac's own lines of the built-in map, which only a Mac reads
+    const macs: Record<string, string> = {
+      "kb-home": "Command+Left",
+      "kb-end": "Command+Right",
+      "kb-text-start": "Command+Up",
+      "kb-text-end": "Command+Down",
+      "kb-word-left": "Option+Left",
+      "kb-word-right": "Option+Right",
+      "kb-paragraph-up": "Option+Up",
+      "kb-paragraph-down": "Option+Down",
+    };
+    const onAMac = Object.fromEntries(
+      [...new Set([...Object.keys(bindings), ...Object.keys(macs)])].map((name) => {
+        const own = macs[name];
+        return [name, [...(bindings[name] ?? []), ...(own === undefined ? [] : [own])]];
+      }),
+    );
+    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
+    expect(does(onAMac)).toEqual([
+      ["Start and end of the line", "⌘←", "⌘→"],
+      ["Start and end of the text", "⌘↑", "⌘↓"],
+      ["A page up and down", "fn ↑", "fn ↓"],
+      ["A word left and right", "⌥←", "⌥→"],
+      ["A paragraph up and down", "⌥↑", "⌥↓"],
+      ["Delete to the right", "fn Delete"],
+      ["Zoom in and out", "⌘+", "⌘-"],
+    ]);
+  });
+
+  it("leave a key that the menus have to them while no key presses it", () => {
+    const names = ["power", "charger", "hook", "simout"];
+    const map = { hook: ["Alt+K"], charger: ["C"] };
+    expect(keySummary(names, map).map((l) => l.label)).toEqual(["Charger", "Headset button"]);
+    expect(menusHave({ names }, map)).toEqual(["Power", "SIM card"]);
   });
 
   it("put a key the families do not know last, a line each, and say when no PC key presses a key", () => {
@@ -285,23 +410,25 @@ describe("the Keyboard section", () => {
       "Digits",
       "Star",
       "Hash",
-      "Power",
       "Volume up",
       "Volume down",
-      "Charger",
-      "Headset",
       "Headset button",
-      "SIM card",
     ]);
+    // the rest are the menus'
+    expect(glance.querySelector("[data-menus-have]")).toHaveTextContent(
+      /^In the menus: Power, Charger, Headset, SIM card$/,
+    );
     // a cap is a <kbd>; the arrows are glyphs; the keypad's keys say Num; an alternate is joined by "or"
     const group = (name: string) => within(glance).getByRole("group", { name });
     const caps = (name: string) => [...group(name).querySelectorAll("kbd")].map((k) => k.textContent);
-    expect(caps("Navigation key: up: Up")).toEqual(["↑"]);
-    expect(caps("Left soft key: Enter, NumpadEnter, F1")).toEqual(["Enter", "Num Enter", "F1"]);
-    expect(group("Left soft key: Enter, NumpadEnter, F1").textContent).toBe("EnterorNum EnterorF1");
+    expect(caps("Navigation key: up: ↑")).toEqual(["↑"]);
+    expect(caps("Left soft key: Enter, Num Enter, F1")).toEqual(["Enter", "Num Enter", "F1"]);
+    expect(group("Left soft key: Enter, Num Enter, F1").textContent).toBe("EnterorNum EnterorF1");
     expect(caps("Call key: F3")).toEqual(["F3"]);
-    expect(caps("Volume up: PageUp")).toEqual(["PgUp"]);
-    expect(caps("Headset button: Alt+K")).toEqual(["Alt+K"]);
+    expect(caps("Volume up: PgUp")).toEqual(["PgUp"]);
+    // the keys held with one are caps of their own, read out and copied apart
+    expect(caps("Headset button: Alt K")).toEqual(["Alt", "K"]);
+    expect(group("Headset button: Alt K").textContent).toBe("Alt K");
     const runs = within(glance).getAllByRole("group", { name: /^Keys 0 to 9/ });
     expect(runs.map((r) => r.textContent)).toEqual(["0–9", "orNum 0–Num 9"]);
     // the head's actions; how many keys first, then where the map is kept
@@ -316,26 +443,39 @@ describe("the Keyboard section", () => {
     expect(glance.querySelector("dl button, dl input")).toBeNull();
   });
 
-  it("leaves the window's shortcuts with Ctrl out while Ctrl is the phone's own, and says where they are", async () => {
+  it("leaves out what the phone's keyboard takes of the window's shortcuts, and says where they are", async () => {
     const h = await runningPhone("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
     act(() => {
       h.store.getState().setPose(1);
       h.store.getState().setMenu(true, "keyboard");
     });
     const section = await screen.findByRole("region", { name: "Window shortcuts" });
-    const caps = () => [...section.querySelectorAll("kbd")].map((k) => k.textContent);
-    // open, with its keyboard: every line has a key, and none is with Ctrl
-    expect(caps()).toContain("Alt+Shift+P");
-    expect(caps().filter((c) => c.startsWith("Ctrl+"))).toEqual([]);
-    expect(caps()).toHaveLength(within(section).getAllByRole("term").length);
-    expect(section).toHaveTextContent("Ctrl is the phone's own key now.");
+    const lines = () =>
+      [...section.querySelectorAll('[data-slot="key-value"]')].map((l) => [
+        l.querySelector("dt")?.textContent,
+        ...[...l.querySelectorAll("[data-cap]")].map((c) => c.textContent),
+      ]);
+    const taken = "The phone's keyboard takes Ctrl and the letters now.";
+    // open, with its keyboard: the page's own keys alone
+    expect(lines()).toEqual([
+      ["Commands", "Ctrl K"],
+      ["Out of the phone and back", "F6"],
+      ["Close lid", "F8"],
+    ]);
+    expect(section).toHaveTextContent(`${taken} The window's commands are in its menus and under Ctrl K.`);
+    expect(section).toHaveTextContent("In a tab the browser keeps Ctrl N, Ctrl T and Ctrl W for itself.");
     act(() => {
       h.store.getState().setPose(0);
     });
     await waitFor(() => {
-      expect(caps()).toContain("Ctrl+S");
+      expect(lines()).toContainEqual(["Save a snapshot", "Ctrl S"]);
     });
-    expect(section).not.toHaveTextContent("Ctrl is the phone's own key now.");
+    expect(lines().slice(-2)).toEqual([
+      ["Commands", "Ctrl K"],
+      ["Open lid", "F8"],
+    ]);
+    expect(section).not.toHaveTextContent(taken);
+    expect(section).not.toHaveTextContent("the browser keeps");
   });
 
   it("shows a key's caps pressed while the phone's key is down: held on the keyboard, or pressed on the phone", async () => {
@@ -377,7 +517,7 @@ describe("the Keyboard section", () => {
   it("shows a change of the map at once, and a map's error as one line", async () => {
     const h = await phone();
     const glance = await screen.findByRole("region", { name: "Phone keys" });
-    expect(within(glance).getByRole("group", { name: "Volume up: PageUp" })).toBeInTheDocument();
+    expect(within(glance).getByRole("group", { name: "Volume up: PgUp" })).toBeInTheDocument();
     expect(glance.querySelector("[data-map-note]")).toBeNull();
     // a map read with volume up on Q too, and the right soft key on two keys more: the summary is the store's key
     // map's (the demo core reads no map of its own, so the map read is set as a core reports it)
@@ -390,7 +530,7 @@ describe("the Keyboard section", () => {
       h.store.setState({ keymap: { ...map, bindings } });
     });
     expect(
-      [...within(glance).getByRole("group", { name: "Volume up: PageUp, Q" }).querySelectorAll("kbd")].map(
+      [...within(glance).getByRole("group", { name: "Volume up: PgUp, Q" }).querySelectorAll("kbd")].map(
         (k) => k.textContent,
       ),
     ).toEqual(["PgUp", "Q"]);
@@ -404,6 +544,6 @@ describe("the Keyboard section", () => {
     const note = glance.querySelector("[data-map-note]");
     expect(note).toHaveAttribute("role", "alert");
     expect(note).toHaveTextContent(/^Map errors, previous map in use: .*'nokey' is not a key of this phone/);
-    expect(within(glance).getByRole("group", { name: "Volume up: PageUp" })).toBeInTheDocument();
+    expect(within(glance).getByRole("group", { name: "Volume up: PgUp" })).toBeInTheDocument();
   });
 });

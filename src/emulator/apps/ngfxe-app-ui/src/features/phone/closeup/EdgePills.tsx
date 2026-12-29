@@ -11,7 +11,8 @@ import { memo, useMemo, type CSSProperties } from "react";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { useLaid } from "@ngfxe/ui-kit/frame";
 import { HANDSET } from "../../../model/skin/handset";
-import { edgeTip, keyInfo, type Mark } from "../../../model/skin/keys";
+import { keyTip } from "../../../model/skin/keycaps";
+import { keyInfo, type Mark } from "../../../model/skin/keys";
 import { CHEVRON, markLines } from "../../../model/skin/marks";
 import { shapeBox, type Box, type Scene } from "../../../model/skin/scene";
 import type { Side } from "../../../model/skin/lidEdge";
@@ -242,5 +243,5 @@ export function EdgePills({ phone, scene }: { phone: PhoneSession; scene: Scene 
 /** A button's keys by name, and the words a resting mouse is told: `bindings`, the computer's keys for each. */
 function wordsOf(b: Button, face: PhoneSession["face"], bindings: Readonly<Record<string, string[]>> | undefined) {
   const names = b.keys.map(({ key }) => face.names[key] ?? "");
-  return { names, tips: names.map((n) => edgeTip(n, bindings?.[n] ?? [], face)) };
+  return { names, tips: names.map((n) => keyTip(n, bindings?.[n] ?? [], face)) };
 }

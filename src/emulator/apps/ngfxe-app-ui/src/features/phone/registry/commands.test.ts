@@ -407,14 +407,13 @@ describe("the commands' registry", () => {
     expect(speed?.items[0]?.shortcut).toBeUndefined();
   });
 
-  it("shows no shortcut with Ctrl while that is a key of the phone's own", async () => {
+  it("shows no shortcut that the phone's own keyboard takes: with Ctrl, or Alt, Shift and a letter", async () => {
     const s = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
     h = s;
     const keys = () => itemsFor("menubar", ctx(s)).flatMap((g) => g.items.flatMap((i) => i.shortcut ?? []));
-    // open, with its keyboard
+    // open, with its keyboard: the lid's key is left
     s.store.getState().setPose(1);
-    expect(keys()).toContain("Alt+Shift+P");
-    expect(keys().filter((k) => k.startsWith("Ctrl+"))).toEqual([]);
+    expect(keys()).toEqual(["F8"]);
     s.store.getState().setPose(0);
     expect(keys()).toEqual(expect.arrayContaining(["Alt+Shift+P", "Ctrl+S"]));
   });

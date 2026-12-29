@@ -139,7 +139,7 @@ const KEYBOARD: readonly KeyInfo[] = [
   worked("down", "Arrow key: down", { mark: "down", withChr: "zoom out" }),
   worked("right", "Arrow key: right", { mark: "right", withChr: "infrared" }),
   worked("menu", "Menu key", "Menu"),
-  worked("stick", "Joystick", { mark: "bar" }),
+  { ...worked("stick", "Joystick", { mark: "bar" }), line: "Joystick, pressed" },
   ...(["up", "right", "down", "left"] as const).map((d) => worked(`stick-${d}`, `Joystick: ${d}`, { mark: d })),
 ];
 
@@ -359,11 +359,4 @@ export function tipSide(name: string, place: KeyPlace | null | undefined): Edge[
   if (place?.on === "edge") return place.side;
   const usual = keyInfo(name)?.place;
   return usual?.on === "edge" ? usual.side : null;
-}
-
-/** Such a key's tooltip: its name (on `face`, its guide's own words where it has them) and the PC keys that press
- *  it. */
-export function edgeTip(name: string, bound: readonly string[], face?: KeyFace): string {
-  const what = keyTitle(name, face);
-  return bound.length > 0 ? `${what} (${bound.join(", ")})` : what;
 }

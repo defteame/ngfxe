@@ -135,12 +135,13 @@ function Label({
 
 const kbdVariants = cva("inline-flex items-center justify-center whitespace-nowrap select-none", {
   variants: {
-    /** A shortcut's key in words (`default`), or a phone's key cap (`key`: its legend in the code face, pressed while
-     *  `data-down` is on it). */
+    /** A shortcut's key in words (`default`), a phone's key cap (`key`: its legend in the code face, pressed while
+     *  `data-down` is on it), or a key's name laid over a picture (`tag`: it fills the box that its place gives it). */
     variant: {
       default:
         "h-badge w-fit min-w-(--spacing-badge) gap-1 rounded-sm border border-border bg-muted px-1.5 font-sans text-micro font-control text-muted-foreground",
       key: "h-6 min-w-6 rounded-md border border-b-2 border-border bg-card px-1.5 font-mono text-note font-control text-foreground tabular-nums transition-[background-color,border-color,color,translate] duration-75 data-[down]:translate-y-px data-[down]:border-selected-border data-[down]:border-b-selected-border data-[down]:bg-primary-tint data-[down]:text-foreground",
+      tag: "size-full rounded-sm border border-border bg-popover font-mono text-micro font-control text-popover-foreground",
     },
   },
   defaultVariants: { variant: "default" },

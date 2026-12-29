@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 import { barFace } from "../../test/skins";
 import {
   connectorsOf,
-  edgeTip,
   hasPowerKey,
   keyInfo,
   keyName,
@@ -106,11 +105,7 @@ describe("a key's place", () => {
 });
 
 describe("a tooltip", () => {
-  it("names a key on an edge and the PC keys that press it, on the key's side", () => {
-    expect(edgeTip("volup", ["PageUp"])).toBe("Volume up (PageUp)");
-    expect(edgeTip("power", ["P", "F12"])).toBe("Power key (P, F12)");
-    expect(edgeTip("voldown", [])).toBe("Volume down");
-    expect(edgeTip("ptt", ["T"], { names: ["ptt"], titles: ["Talk key"] })).toBe("Talk key (T)");
+  it("is on the side of a key on an edge", () => {
     const side = (name: string) => tipSide(name, keyInfo(name)?.place);
     expect(["volup", "voldown", "ptt", "power"].map(side)).toEqual(["left", "left", "right", "top"]);
     expect(["5", "lsk", "up", "menu", "charger", "camera"].map(side)).toEqual([null, null, null, null, null, null]);

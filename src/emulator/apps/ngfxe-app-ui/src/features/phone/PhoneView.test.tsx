@@ -494,7 +494,7 @@ describe("the drawn phone", () => {
     fireEvent.pointerEnter(screen.getByRole("button", { name: "Star key" }));
     // the key's name, then its keys, which give way first
     const said = () => [...document.querySelectorAll("[data-hint] [data-hint-words]")].map((e) => e.textContent);
-    expect(said()).toEqual(["Star key", "NumpadMultiply"]);
+    expect(said()).toEqual(["Star", "*, Num *"]);
     fireEvent.pointerLeave(screen.getByRole("button", { name: "Star key" }));
     // the pointer gone: nothing (how to use the phone is Help's; its state the top bar's)
     expect(document.querySelector("[data-hint]")?.textContent).toBe("");
@@ -855,13 +855,13 @@ describe("the menus and dialogs", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const section = await screen.findByRole("region", { name: "Keyboard" });
     const glance = within(section).getByRole("region", { name: "Phone keys" });
-    expect(within(glance).getByRole("group", { name: "Left soft key: Enter, NumpadEnter, F1" })).toBeInTheDocument();
+    expect(within(glance).getByRole("group", { name: "Left soft key: Enter, Num Enter, F1" })).toBeInTheDocument();
     const shortcuts = within(section).getByRole("region", { name: "Window shortcuts" });
     expect(
       within(shortcuts)
         .getByText(/Close the window/)
         .closest('[data-slot="key-value"]'),
-    ).toHaveTextContent("Alt+Shift+X");
+    ).toHaveTextContent("Alt Shift X");
   });
 
   it("change the battery while the phone runs: On restart, taken by the restart card's Restart now", async () => {
@@ -1321,7 +1321,7 @@ describe("the photo", () => {
       [k, false],
     ]);
     await userEvent.setup().hover(power);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Power key/);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Power$/);
   });
 
   it("stands the phone on its stage; on Screen light the stage's light follows the screen", async () => {

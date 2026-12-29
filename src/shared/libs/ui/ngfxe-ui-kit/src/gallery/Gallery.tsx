@@ -897,6 +897,9 @@ function Board({ density }: { density: Density }) {
               <Kbd variant="key" data-down="">
                 *
               </Kbd>
+              <span className="h-4 w-8">
+                <Kbd variant="tag">F1</Kbd>
+              </span>
             </>
           ) : null}
         </Row>

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // The desktop's status bar while a phone runs. At its left the last word: a notice for six seconds (news, or an error
-// in red); else that a communicator's telephone is being switched, as long as that lasts; else the key under the pointer, its name (a connector's: that it plugs in or out) then its PC keys, whole or
-// not at all. The phone's state is the top bar's alone. The hint takes the room the rest leaves, never less than its
-// floor (`data-hint-floor`: the longest key name, 11rem); below that the meters and a development build's mark give
-// way; its whole text is its tooltip. At its right the phone's status (`../meters/StatusItems.tsx`): DSP, speed,
-// network, screen light, keypad light, vibra, sound, LIVE, machine time and steps, as the window's width (`barShape`)
-// and the bar's room (`./useBarFit.ts`) allow, never on two lines. While the menu's drawer stands over the bar's start
-// (a narrower window's), the hint's words start past the drawer's edge, never under it; the meters keep their place,
-// and where the hint has no room past the drawer, its words give way.
+// in red); else that a communicator's telephone is being switched, as long as that lasts; else the key under the
+// pointer, its name (a connector's: that it plugs in or out) then its PC keys, whole or not at all; else, until a
+// person has typed on a phone's keyboard, that theirs types on it, with the way to all its keys
+// (`../names/TypeHint.tsx`). The phone's state is the top bar's alone. The hint takes the room the rest leaves, never
+// less than its floor (`data-hint-floor`: the longest key name, 11rem); below that the meters and a development build's
+// mark give way; its whole text is its tooltip. At its right the phone's status (`../meters/StatusItems.tsx`): DSP,
+// speed, network, screen light, keypad light, vibra, sound, LIVE, machine time and steps, as the window's width
+// (`barShape`) and the bar's room (`./useBarFit.ts`) allow, never on two lines. While the menu's drawer stands over the
+// bar's start (a narrower window's), the hint's words start past the drawer's edge, never under it; the meters keep
+// their place, and where the hint has no room past the drawer, its words give way.
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
@@ -16,7 +18,7 @@ import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { DiagSlot, StatusBar } from "../../chrome";
 import { useApp, useAppStore } from "../../../store/context";
-import { keyTitle } from "../../../model/skin/keys";
+import { keysSaid, lineName } from "../../../model/skin/keycaps";
 import { telephoneBeing } from "../../../model/skin/power";
 import { StatusItems } from "../meters/StatusItems";
 import { notKept } from "../../../model/status/storageWords";
@@ -25,6 +27,8 @@ import { clockText, failed, soundOut } from "../../../model/status/status";
 import { stepsShort } from "../../../model/status/meterWords";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useBarFit } from "./useBarFit";
+import { TypeHint } from "../names/TypeHint";
+import { useTypeHint } from "../names/useTypeHint";
 import { NO_OUTPUT } from "../../../model/status/heldWords";
 import { usePhoneState } from "./phoneState";
 import { rowBand, useToastBand } from "../stage/toastBands";
@@ -128,8 +132,9 @@ export function DesktopStatusBar({
       ]
     : [];
   const shape = useBarFit(bar, table, JSON.stringify([table, density, relay, held]));
+  const typeHint = useTypeHint(phone);
   // what is said: a key's name apart from its keys (`tail`), which give way first
-  let text: string | null = null;
+  let text: string | null;
   let tail: string | null = null;
   let tone: keyof typeof TONE = "dim";
   // a notice saying no more than the state's word (Paused) is left to the top bar's badge, and one of what the page
@@ -143,14 +148,19 @@ export function DesktopStatusBar({
   } else if (hover !== null && phone) {
     const name = phone.face.names[hover] ?? "";
     const plug = phone.face.kinds[hover] === "plug";
-    const keys = bindings?.[name] ?? [];
-    text = `${keyTitle(name, phone.face)}${plug ? ": plug in or out" : ""}`;
-    tail = keys.length > 0 ? keys.join(", ") : null;
+    text = `${lineName(name, phone.face)}${plug ? ": plug in or out" : ""}`;
+    tail = keysSaid(name, bindings?.[name] ?? []);
   } else if (phone && out === "none") {
     text = NO_OUTPUT;
     tone = "warn";
+  } else {
+    text = null;
   }
-  const said = [text, tail].filter((x) => x !== null).join(" · ");
+  const toType = text === null && shape.hint ? typeHint : null;
+  const said =
+    toType === null
+      ? [text, tail].filter((x) => x !== null).join(" · ")
+      : [toType.type, toType.buttons].filter((x) => x !== null).join(" ");
   // the keys, whole or not at all (never cut to an ellipsis: the tooltip has them)
   const keysBox = useRef<HTMLSpanElement>(null);
   const keysWhole = useFitsWhole(keysBox, tail);
@@ -180,6 +190,7 @@ export function DesktopStatusBar({
               {keepDesignators(text)}
             </span>
           )}
+          {toType === null ? null : <TypeHint words={toType} />}
           {tail === null ? null : (
             <span
               ref={keysBox}

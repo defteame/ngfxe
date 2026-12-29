@@ -47,7 +47,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/component
 import { laidBoxOf } from "@ngfxe/ui-kit/frame";
 import type { SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
-import { edgeTip, keyPlaces, keyTitle, tipSide } from "../../../model/skin/keys";
+import { keyTip } from "../../../model/skin/keycaps";
+import { keyPlaces, keyTitle, tipSide } from "../../../model/skin/keys";
 import { L, onItsSide } from "../../../model/skin/layout";
 import { outlineExtent } from "../../../model/skin/outline";
 import { KeysEnd } from "./KeysEnd";
@@ -611,7 +612,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
                 outline={k.outline}
                 down={isShownDown(ui, status, k.key, place)}
                 out={out}
-                tip={tipAt === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
+                tip={tipAt === null ? null : keyTip(name, bindings?.[name] ?? [], face)}
                 tipAt={tipAt}
                 hidden={exposedIn(scene, k.key) !== index}
                 part={parts.get(k.key)}

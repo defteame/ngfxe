@@ -1,31 +1,47 @@
 // SPDX-License-Identifier: MPL-2.0
 // The Keyboard section's lists: the phone's keys (`../../../model/skin/keycaps.ts`) and the window's shortcuts in one
 // grid, so both lists' caps start at one x. A line per phone key: its name at the left, the PC keys that press it as
-// key caps at the right (arrows as glyphs, digits as runs), an alternate joined by "or"; families split by a hairline.
-// The phone keys' head carries the map's actions; under the list, the map's errors and notes, how many keys it binds
-// and where it is kept. Read only. A phone key that is down (held on the keyboard, or pressed on the phone) shows its
-// caps pressed; a change of the map shows at once. Of a communicator, the keys reached in its position come first.
-// While Ctrl is the phone's own (an open communicator), the window's shortcuts with it are left out, and a line says
-// where their commands are.
+// key caps at the right (arrows as glyphs, digits as runs), those held with one before it, an alternate joined by "or";
+// families split by a hairline. The phone keys' head carries the map's actions; under the list, the keys that the menus
+// have, the map's errors and notes, how many keys it binds and where it is kept. Read only. A phone key that is down
+// (held on the keyboard, or pressed on the phone) shows its caps pressed; a change of the map shows at once. Of a
+// communicator, the keys reached in its position come first. What the phone's keyboard takes of the window's shortcuts
+// (an open communicator's Ctrl, its letters) is left out, and a line says where their commands are; under them, the
+// keys of the page's own and what a browser keeps for itself.
 
 import { Kbd } from "@ngfxe/ui-kit/components/form";
 import { KeyValue, KeyValueGrid, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
-import { paletteKeys } from "@ngfxe/ui-kit/components/palette-hint";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { TriangleAlertIcon } from "lucide-react";
 import { Fragment, useId, type ReactNode } from "react";
 
 import type { Face, KeymapInfo, ShortcutInfo } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { shortcutsShown } from "../../../model/input/shortcuts";
-import { capOf, keySummary, type Cap, type SummaryItem } from "../../../model/skin/keycaps";
+import { type PhonesKeys, shortcutsShown } from "../../../model/input/shortcuts";
+import {
+  keySummary,
+  menusHave,
+  shortcutCap,
+  type Cap,
+  type ListedFace,
+  type SummaryItem,
+} from "../../../model/skin/keycaps";
 
-/** A key cap: a small rounded key, its legend in the mono face, the key map's word its tooltip; `down`: pressed. */
+/** A key's cap, a small rounded key with its legend in the mono face, after those of the keys held with it, one unit;
+ *  `down`: pressed. */
 function KeyCap({ cap, down = false }: { cap: Cap; down?: boolean }) {
   return (
-    <Kbd variant="key" title={cap.text === cap.name ? undefined : cap.name} data-down={down ? "" : undefined}>
-      {cap.text}
-    </Kbd>
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap" data-cap="">
+      {cap.parts.map((part, i) => (
+        <Fragment key={part}>
+          {/* no gap of the page's: what a reader hears and a copy has between them */}
+          {i > 0 ? " " : null}
+          <Kbd variant="key" data-down={down ? "" : undefined}>
+            {part}
+          </Kbd>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
@@ -80,16 +96,26 @@ function Item({ item, down, alternate }: { item: SummaryItem; down: boolean; alt
   );
 }
 
+/** A key of the page's own: what it does, and its name as a shortcut's (`Ctrl+K`). */
+export interface OwnKey {
+  what: string;
+  key: string;
+}
+
 interface KeymapSummaryProps {
-  face: Pick<Face, "names">;
+  face: Pick<Face, "names"> & ListedFace;
   keymap: KeymapInfo | null;
   /** The phone keys down, by index (the status's), with the keys the pointers hold (shown at once). */
   keysDown: readonly number[];
   held: ReadonlySet<number>;
   /** The window's shortcuts, as the menus show them. */
   shortcuts: readonly ShortcutInfo[];
-  /** Ctrl is the phone's now. */
-  phoneCtrl: boolean;
+  /** What of the computer's keyboard is the phone's now. */
+  phones: PhonesKeys;
+  /** The page's own keys, after them. */
+  own: readonly OwnKey[];
+  /** Who takes keys before the phone, a sentence each (`takenBefore`). */
+  before: readonly string[];
   /** Whether a person reaches a key in the phone's position now; none: a phone with the same keys in each. */
   reached?: ((key: string) => boolean) | undefined;
   /** The phone keys' head actions: the map's editor and reload. */
@@ -103,12 +129,16 @@ export function KeymapSummary({
   keysDown,
   held,
   shortcuts,
-  phoneCtrl,
+  phones,
+  own,
+  before,
   reached,
   actions,
 }: KeymapSummaryProps) {
   const id = useId();
-  const lines = keySummary(face.names, keymap?.bindings ?? {}, face, reached);
+  const bindings = keymap?.bindings ?? {};
+  const lines = keySummary(face.names, bindings, face, reached);
+  const elsewhere = menusHave(face, bindings);
   const down = (name: string) => {
     const k = face.names.indexOf(name);
     return k >= 0 && (keysDown.includes(k) || held.has(k));
@@ -116,7 +146,9 @@ export function KeymapSummary({
   const errors = keymap?.errors ?? [];
   const notes = keymap?.notes ?? [];
   const bound = keymap?.bound ?? 0;
-  const shown = shortcutsShown(shortcuts, phoneCtrl);
+  const left = shortcutsShown(shortcuts, phones);
+  const taken = left !== shortcuts;
+  const shown = taken ? left.filter((s) => s.keys.length > 0) : left;
   return (
     // the names' column as wide as the widest name up to half the panel (a long shortcut's words wrap); the caps the
     // rest
@@ -139,6 +171,11 @@ export function KeymapSummary({
             </KeyValue>
           ))}
         </KeyValueList>
+        {elsewhere.length === 0 ? null : (
+          <p className="mt-1 text-note text-muted-foreground" data-menus-have="">
+            In the menus: {elsewhere.join(", ")}
+          </p>
+        )}
         {errors.length + notes.length === 0 ? null : (
           <p
             className={cn(
@@ -171,21 +208,34 @@ export function KeymapSummary({
       <section className="grid grid-cols-subgrid gap-y-1 *:col-span-full" aria-labelledby={`${id}-window`}>
         <SectionHead titleId={`${id}-window`}>Window shortcuts</SectionHead>
         <KeyValueList layout="shared" data-shortcuts-list="">
-          {(phoneCtrl ? shown.filter((s) => s.keys.length > 0) : shown).map((s) => (
+          {shown.map((s) => (
             <KeyValue key={s.command} label={s.what} caps data-command={s.command}>
               {s.keys.map((k, i) => {
-                const cap = <KeyCap cap={capOf(k)} />;
+                const cap = <KeyCap cap={shortcutCap(k)} />;
                 return i > 0 ? <Or key={k}>{cap}</Or> : <Fragment key={k}>{cap}</Fragment>;
               })}
             </KeyValue>
           ))}
+          {own.map(({ what, key }) => (
+            <KeyValue key={key} label={what} caps data-own-key={key}>
+              <KeyCap cap={shortcutCap(key)} />
+            </KeyValue>
+          ))}
         </KeyValueList>
-        {phoneCtrl ? (
-          <p className="mt-1 text-note text-muted-foreground" data-phone-ctrl="">
-            Ctrl is the phone&apos;s own key now. The window&apos;s other commands are in its menus and under{" "}
-            {paletteKeys()}.
+        {taken ? (
+          <p className="mt-1 text-note text-muted-foreground" data-phones-keys="">
+            {phones.letters
+              ? `The phone's keyboard takes ${phones.ctrl ? "Ctrl and the letters" : "the letters"} now.`
+              : "Ctrl is the phone's own key now."}{" "}
+            The window&apos;s {shown.length > 0 ? "other " : ""}commands are in its menus and under{" "}
+            {shortcutCap("Ctrl+K").text}.
           </p>
         ) : null}
+        {before.map((said) => (
+          <p key={said} className="mt-1 text-note text-muted-foreground" data-taken-before="">
+            {said}
+          </p>
+        ))}
       </section>
     </KeyValueGrid>
   );
