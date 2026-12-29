@@ -791,16 +791,36 @@
   }
 }
 
-.toast-lane[data-sonner-toaster] {
-  @variant phone-upright {
-    width: var(--width);
-  }
+/* on every window: a page turned on its side is narrow to sonner's own rules, and wide to this sheet's */
+.toaster.toast-lane[data-sonner-toaster] {
+  width: var(--width);
 }
 
-.toast-lane[data-sonner-toaster] [data-sonner-toast] {
-  @variant phone-upright {
-    width: 100%;
-  }
+.toaster.toast-lane[data-sonner-toaster] [data-sonner-toast] {
+  right: auto;
+  width: 100%;
+}
+
+/* a lane narrower than a notice (`ToastRoom.slim`): the words over its whole width, only their first line kept clear of
+   the close, no icon */
+.toaster.toast-slim[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  padding-inline: 0.625rem 0.5rem;
+}
+
+.toaster.toast-slim[data-sonner-toaster] [data-sonner-toast][data-styled="true"] > [data-icon] {
+  display: none;
+}
+
+.toaster.toast-slim[data-sonner-toaster] [data-sonner-toast] [data-content] {
+  overflow-wrap: anywhere;
+  scrollbar-gutter: auto;
+}
+
+.toaster.toast-slim[data-sonner-toaster] [data-sonner-toast] [data-title]::before {
+  content: "";
+  float: inline-end;
+  width: 1.5rem;
+  height: var(--text-body--line-height);
 }
 
 /* while no place is clear of the open modals, a toast already shown steps out of sight (never over a dialog's head or

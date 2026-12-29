@@ -73,7 +73,7 @@ describe("a notice's words", () => {
     expect((await screen.findByText(LONG)).textContent).toBe(LONG);
     const css = sheet();
     const from = css.indexOf("/* a toast's words, never cut");
-    const rules = css.slice(from, css.indexOf("/* toasts on a phone-shaped window"));
+    const rules = css.slice(from, css.indexOf("/* toasts on an upright phone-shaped window"));
     // nothing cuts them: no clamp, no ellipsis, no single line, nothing hidden
     expect(rules).not.toMatch(/line-clamp|text-overflow|white-space: nowrap|display: none/);
     expect(rules).toContain(

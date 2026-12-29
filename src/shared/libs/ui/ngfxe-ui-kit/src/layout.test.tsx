@@ -211,7 +211,7 @@ describe("the phone query", () => {
     for (const rule of [
       ".toaster[data-sonner-toaster] { @variant phone-upright { position: fixed;",
       '.toaster[data-sonner-toaster][data-x-position="center"] { @variant phone-upright {',
-      ".toast-lane[data-sonner-toaster] { @variant phone-upright { width: var(--width);",
+      ".toaster.toast-lane[data-sonner-toaster] { width: var(--width); }",
       "@custom-variant phone-upright { @media (max-width: 639.98px) and (orientation: portrait), (max-height: 499.98px) and (pointer: coarse) and (orientation: portrait) {",
     ]) {
       expect(sheet).toContain(rule);

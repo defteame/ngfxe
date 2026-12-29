@@ -88,6 +88,8 @@ export interface ToastRoom {
   bar: ToastBox | null;
   /** A notice that is no error held, not drawn (the immersive view). */
   quiet?: boolean;
+  /** Narrower than a notice: its words take the lane's whole width, under its close, with no icon. */
+  slim?: boolean;
 }
 
 /** Where the toasts stand (window pixels): the stack's top left corner, its width and its height (the room the toast
@@ -783,6 +785,7 @@ function Toaster({
             : "toaster group",
           nowhere && "toaster-held",
           overBarRow && "toast-over-bar",
+          where && shown?.slim === true && "toast-slim",
         )}
         icons={{
           success: <CircleCheckIcon className="size-icon text-success" />,

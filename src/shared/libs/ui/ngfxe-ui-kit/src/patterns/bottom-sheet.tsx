@@ -21,10 +21,12 @@ import {
   type RefObject,
 } from "react";
 
+import { useFrame } from "../frame";
 import { usePortalContainer } from "../layout";
 import { openOverlays, overlayRef } from "../overlay";
 import { onToast, outsidePress } from "../outsidePress";
 import { cn } from "../utils";
+import { useTurnedDrag } from "./turnedDrag";
 
 /** A detent: a share of the window's height (0 to 1), or pixels. */
 type Detent = number;
@@ -87,6 +89,10 @@ function BottomSheet({
       },
     );
   }, [open]);
+  const turned = useFrame().turn !== 0;
+  useTurnedDrag(surface, open, turned, () => {
+    change.current(false);
+  });
   return (
     <Surface value={surface}>
       <DrawerPrimitive.Root
@@ -159,6 +165,8 @@ function BottomSheetContent({
   const own = useContext(Surface);
   const drawnOpen = useContext(DrawnOpen);
   const panel = surface === "panel";
+  // on a turned page the drag is the kit's own (`./turnedDrag.ts`)
+  const turned = useFrame().turn !== 0;
   // the overlays open: a panel is a drawer, an action sheet a menu (`../overlay.ts`)
   const ref = useMemo(() => overlayRef<HTMLDivElement>(panel ? "drawer" : "menu", own ?? undefined), [panel, own]);
   return (
@@ -172,6 +180,7 @@ function BottomSheetContent({
           ref={ref}
           data-slot={slots?.surface ?? "drawer"}
           {...data}
+          {...(turned ? { "data-base-ui-swipe-ignore": "" } : {})}
           {...(initialFocus === undefined ? {} : { initialFocus })}
           {...(finalFocus === undefined
             ? {}
@@ -181,7 +190,7 @@ function BottomSheetContent({
                 finalFocus: typeof finalFocus === "function" ? () => !ref.openedOver() && finalFocus() : finalFocus,
               })}
           className={cn(
-            "relative flex w-full max-w-lg [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] flex-col transition-transform duration-(--dur-panel) ease-(--ease-spring) outline-none data-[ending-style]:[transform:translateY(100%)] data-[ending-style]:duration-(--dur-panel-out) data-[ending-style]:ease-(--ease-in) data-[starting-style]:[transform:translateY(100%)] data-[swiping]:duration-0 data-[swiping]:select-none phone:max-w-none",
+            "relative flex w-full max-w-lg [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)+var(--page-drag,0px)))] flex-col transition-transform duration-(--dur-panel) ease-(--ease-spring) outline-none data-[ending-style]:[transform:translateY(100%)] data-[ending-style]:duration-(--dur-panel-out) data-[ending-style]:ease-(--ease-in) data-[starting-style]:[transform:translateY(100%)] data-[swiping]:duration-0 data-[swiping]:select-none phone:max-w-none",
             panel
               ? cn(
                   // clipped at its corners, never a scroller of its own: found text brought to the window's middle would
@@ -195,6 +204,7 @@ function BottomSheetContent({
                 )
               : "mx-auto max-h-[calc(var(--view-h)-var(--safe-top)-2rem)] gap-2 px-2 pb-[max(var(--safe-bottom),0.5rem)]",
             drawnOpen && "transition-none",
+            turned && "**:data-[slot=drawer-handle]:touch-none **:data-[slot=panel-header]:touch-none",
             className,
           )}
         >

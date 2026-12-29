@@ -6,6 +6,8 @@
 // itself takes the focus instead, ringless, and the keyboard's first Tab reaches that control (`docs/architecture/ui.md`,
 // Focus: "every other control under the keyboard alone").
 
+import { pageTurned } from "./frame";
+
 /** What last moved the page: a key (not a lone modifier), or a pointer's press or a mouse's or pen's move; also on
  *  the page's root as `data-input`, for a ring the keyboard alone asks for: a menu's or the palette's row the pointer
  *  moved to takes the highlight alone (Radix and cmdk move the focus with the pointer, and the browser then draws its
@@ -74,6 +76,12 @@ function textField(el: Element): boolean {
 /** A dialog's or a sheet's `onOpenAutoFocus`: `theirs` first (a page's own choice); then, opened by a pointer onto a
  *  first control that is no text field, the dialog's own element (`box`) takes the focus in its place. */
 export function openFocus(e: Event, box: HTMLElement | null, theirs?: (e: Event) => void): void {
+  // on a page turned on its side a field's keyboard would stand the page up again: not before its field is tapped
+  if (box !== null && pageTurned()) {
+    e.preventDefault();
+    box.focus({ preventScroll: true });
+    return;
+  }
   theirs?.(e);
   if (e.defaultPrevented || box === null || !pointerLast()) return;
   const first = firstControl(box);
