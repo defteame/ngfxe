@@ -5,7 +5,8 @@
 //!
 //! The calendar is a permanent store with several entries to a stream. An entry says what it is, how it comes again, its
 //! alarm, its words and its days, and after the last of a stream's is the place of each. Days are counted from 1 January
-//! 1980 and hours in minutes, both on the phone's own clock: they are what it shows, whatever its zone.
+//! 1980 and hours in minutes, both on the phone's own clock: they are what it shows, whatever its zone. Only a 9500
+//! keeps its meetings in universal time, and shows them by its home city's ([`Home`]) \[C:run\].
 
 use alloc::collections::BTreeSet;
 use alloc::string::String;
@@ -15,7 +16,7 @@ use ngfxe_fmt_symbian::database::{Database, Row};
 use ngfxe_fmt_symbian::store::Values;
 use ngfxe_media::personal::{Event, EventKind, Note, Priority, Repeat, Todo, When};
 
-use super::clock::Clock;
+use super::clock::{self, Home};
 use super::kept::{Kept, Streams, plain};
 
 /// What the store's first stream names the calendar by.
@@ -39,8 +40,7 @@ const WORDS: [u32; 9] = [
     0,
     0x1000_3A25,
 ];
-/// Minutes from the year 0 to 1 January 1980, a Tuesday, and in a day.
-const SINCE: i64 = 1_041_396_480;
+/// The minutes of a day.
 const DAY: u16 = 1440;
 /// The last year of the phone's calendar.
 const LAST: u16 = 2100;
@@ -56,15 +56,21 @@ pub(super) enum Planned {
 const NEVER: u16 = u16::MAX;
 /// The alarm of an entry whose own was too far from it to be kept: none.
 const NO_ALARM: (u16, u16) = (u16::MAX, 0);
+/// The length of what is behind an entry's kinds where a zone is there too, by its octet, and what that is in bytes.
+const ZONED: usize = 60;
+const BEFORE_ZONE: usize = 16;
+/// In the place of a zone's minutes: the entry has days alone.
+const NO_ZONE: i16 = 99;
 
 /// The `minute` of the day numbered `day`.
 fn at(day: u16, minute: u16) -> Option<When> {
-    let minutes = SINCE
-        .checked_add(i64::from(day).checked_mul(i64::from(DAY))?)?
-        .checked_add(i64::from(Some(minute).filter(|m| *m < DAY)?))?;
-    Clock::AS_KEPT
-        .when(minutes.checked_mul(60_000_000)?)
-        .filter(|w| w.year <= LAST)
+    after((day, minute), 0)
+}
+
+/// So many minutes `later` than the minute of a day.
+fn after((day, minute): (u16, u16), later: i64) -> Option<When> {
+    let minute = i64::from(Some(minute).filter(|m| *m < DAY)?);
+    clock::on(i64::from(day), minute.checked_add(later)?).filter(|w| w.year <= LAST)
 }
 
 /// How an entry comes again.
@@ -136,9 +142,61 @@ fn apart(store: &Streams<'_>, number: u32) -> Option<String> {
     words(&mut v).filter(|_| v.left() == 0)
 }
 
+/// An entry as its bytes have it, before what is behind the last of a stream's says whether it is in universal time.
+enum Draft {
+    Event {
+        event: Event,
+        /// Its beginning and its end, each a day and a minute.
+        start: (u16, u16),
+        end: Option<(u16, u16)>,
+        /// The days taken out.
+        without: Vec<u16>,
+    },
+    Todo(Todo),
+}
+
+impl Draft {
+    /// The entry, at this `place`. `utc`: it is in universal time, and was made where a clock added so many minutes to it;
+    /// it is shown by the clocks `at_home`.
+    fn planned(self, place: &str, utc: Option<i64>, at_home: Option<Home>) -> Option<Planned> {
+        let shown = |at: (u16, u16)| {
+            let adds = match (utc, at_home) {
+                (None, _) => 0,
+                (Some(_), Some(home)) => home.adds(at)?,
+                (Some(there), None) => there,
+            };
+            after(at, adds)
+        };
+        let (mut event, start, end, without) = match self {
+            Draft::Todo(t) => return Some(Planned::Todo(t)),
+            Draft::Event {
+                event,
+                start,
+                end,
+                without,
+            } => (event, start, end, without),
+        };
+        event.detail = plain(place);
+        let first = shown(start)?;
+        event.start = Some(first);
+        if let Some(end) = end {
+            event.end = Some(shown(end)?);
+        }
+        for day in without {
+            // the days are the clock's own
+            event.without.push(When {
+                hour: first.hour,
+                minute: first.minute,
+                ..at(day, 0)?
+            });
+        }
+        Some(Planned::Event(event))
+    }
+}
+
 /// The entry of `store` that `v` is at; `None` where its end can't be found, and in it `None` for one that says what is
 /// not understood.
-fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
+fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Draft>> {
     // its stream and its place there, and the number it had when it was last kept, which the phone finds it by
     let (is, _, has, location) = (v.u8()?, v.u32()?, v.u16()?, v.u32()?);
     // how it is synchronised, and when it was changed last
@@ -173,7 +231,7 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
             _ => None,
         };
         let todo = || {
-            Some(Planned::Todo(Todo {
+            Some(Draft::Todo(Todo {
                 location,
                 text: text?,
                 due: if due == NEVER { None } else { Some(at(due, 0)?) },
@@ -204,12 +262,9 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
             location,
             kind,
             text: text?,
-            start: Some(at(start.0, start.1)?),
             ..Event::default()
         };
-        if let Some((day, minute)) = end {
-            e.end = Some(at(day, minute)?);
-        }
+        let mut without = Vec::new();
         if let Some((before, more)) = alarm.filter(|a| *a != NO_ALARM) {
             let before = i32::from(before).checked_add(i32::from(more))?;
             e.alarm = Some(before.checked_sub(i32::from(DAY))?);
@@ -220,11 +275,14 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
             if let Some(day) = a.until {
                 e.until = Some(at(day, 0)?);
             }
-            for day in a.without {
-                e.without.push(at(day, start.1)?);
-            }
+            without = a.without;
         }
-        Some(Planned::Event(e))
+        Some(Draft::Event {
+            event: e,
+            start,
+            end,
+            without,
+        })
     };
     Some(event())
 }
@@ -237,19 +295,28 @@ fn counted(v: &mut Values<'_>) -> Option<String> {
     String::from_utf16(&text).ok()
 }
 
+/// What the clock added where the entry was made whose zone `v` is at, in minutes; `None` in it for one of days alone.
+fn zone(v: &mut Values<'_>) -> Option<Option<i64>> {
+    // the zone's own minutes and those of its daylight saving, and what both come to on the entry's day
+    v.take(4)?;
+    let adds = i16::from_le_bytes(v.u16()?.to_le_bytes());
+    // whether summer is at the year's turn there; the day daylight saving begins and the one it ends, each with its minute
+    // in universal time; and what is not known
+    v.take(25)?;
+    Some((adds != NO_ZONE).then_some(i64::from(adds)))
+}
+
 /// The entries in a stream of `store`'s; `None` where it is not one of them to its end.
-fn stream(store: &Streams<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
+fn stream(store: &Streams<'_>, bytes: &[u8], at_home: Option<Home>) -> Option<Vec<Option<Planned>>> {
     let mut v = Values::new(bytes);
     // whether they come again
     v.u8()?;
-    let mut all = (0..v.u8()?).map(|_| entry(store, &mut v)).collect::<Option<Vec<_>>>()?;
-    for one in &mut all {
+    let drafts = (0..v.u8()?).map(|_| entry(store, &mut v)).collect::<Option<Vec<_>>>()?;
+    let mut all = Vec::with_capacity(drafts.len());
+    for draft in drafts {
         v.u32().filter(|n| *n == PLACE)?;
         v.u32()?;
         let place = counted(&mut v)?;
-        if let Some(Planned::Event(e)) = one {
-            e.detail = plain(&place);
-        }
         // who is asked to come, which one that came from elsewhere may say: what each is and has answered, and the name
         for _ in 0..v.u32()? {
             v.take(4)?;
@@ -265,13 +332,21 @@ fn stream(store: &Streams<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
             counted(&mut v)?;
         }
         let kinds = from.wrapping_sub(v.left());
-        v.take(length.wrapping_sub(5).wrapping_sub(kinds) & 0xFF)?;
+        let rest = length.wrapping_sub(5).wrapping_sub(kinds) & 0xFF;
+        let utc = if rest == ZONED {
+            v.take(BEFORE_ZONE)?;
+            zone(&mut v)?
+        } else {
+            v.take(rest)?;
+            None
+        };
+        all.push(draft.and_then(|d| d.planned(&place, utc, at_home)));
     }
     (v.left() == 0).then_some(all)
 }
 
-/// The entries in `file`; `None` where it does not read as a calendar.
-pub(super) fn read(file: &[u8]) -> Option<Kept<Planned>> {
+/// The entries in `file`, of a phone `at_home` there; `None` where it does not read as a calendar.
+pub(super) fn read(file: &[u8], at_home: Option<Home>) -> Option<Kept<Planned>> {
     let store = Streams::open(file)?;
     let root = store.first()?;
     let mut v = Values::new(&root);
@@ -292,7 +367,7 @@ pub(super) fn read(file: &[u8]) -> Option<Kept<Planned>> {
             continue;
         }
         let bytes = store.stream(number).unwrap_or_default();
-        match stream(&store, &bytes) {
+        match stream(&store, &bytes, at_home) {
             Some(entries) => all.extend(entries),
             // how many it says there are
             None => lost = lost.saturating_add(bytes.get(1).map_or(1, |n| usize::from(*n).max(1))),

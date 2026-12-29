@@ -31,6 +31,12 @@ pub const CENTRE: i32 = 8;
 /// saving on where `saving`.
 #[must_use]
 pub fn locale(minutes: i32, saving: bool) -> Vec<u8> {
+    home(minutes, saving, 1)
+}
+
+/// The same with the phone's own zone by its bit: 1 Europe's, 2 the north's, 4 the south's, 0 one of no daylight saving.
+#[must_use]
+pub fn home(minutes: i32, saving: bool, zone: u8) -> Vec<u8> {
     let mut b = vec![2, 44, 0];
     b.extend(&(minutes * 60).to_le_bytes()[..2]);
     b.extend([1, 0, 0, 0, 2, 0, 1]);
@@ -43,7 +49,7 @@ pub fn locale(minutes: i32, saving: bool) -> Vec<u8> {
     }
     b.extend([1, 1]);
     b.extend(u32::to_le_bytes(if saving { 0x4000_0000 } else { 0 }));
-    b.extend([1, 0, 0, 0, 0x1F, 0, 0, 0, 0, 0, 0, 0, 0, 0x30, 0]);
+    b.extend([zone, 0, 0, 0, 0x1F, 0, 0, 0, 0, 0, 0, 0, 0, 0x30, 0]);
     b
 }
 

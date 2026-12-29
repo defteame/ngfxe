@@ -10,6 +10,8 @@ use ngfxe_testkit::synth::wd2;
 
 const CALENDAR: &str = "System/Data/Calendar";
 const NOTES: &str = "System/Data/Notepad.dat";
+/// Where the phone says what city it is at home in.
+const CLOCK: &str = "System/Bootdata/LocaleData.D01";
 
 /// What is read of a phone with these files.
 fn read(files: &[(&str, &[u8])]) -> Result<(Calendar, u32), Refusal> {
@@ -301,6 +303,119 @@ fn the_notes_come_with_it() {
     };
     assert_eq!(c.notes, [note(0, "The key"), note(1, "Two\nlines")]);
     assert!(c.events.is_empty() && c.todos.is_empty());
+}
+
+/// Meetings kept in universal time are read as the phone shows them, by the clocks of the city it is at home in, wherever
+/// one was made \[C:run: a 9500 with these in London, Chicago, Sydney and Mumbai\].
+#[test]
+fn a_meeting_kept_in_universal_time_is_read_as_shown() {
+    // 15 July 2004, 10 February and 5 October
+    let (summer, winter, spring) = (NEW_YEAR + 196, NEW_YEAR + 40, NEW_YEAR + 278);
+    let made = |zone, text, day, from: u16| Planned {
+        zone: Some(zone),
+        ..Planned::new(Is::Meeting([day, from, day, from + 60]), text)
+    };
+    let (london, chicago, sydney) = ([0, 60, 60], [-360, 60, -300], [600, 60, 600]);
+    let entries = [
+        made(london, "Boat", summer, 510),
+        made([0, 60, 0], "Ice", winter, 1200),
+        made(chicago, "Lake", summer, 870),
+        made(sydney, "Tea", spring, 300),
+    ];
+    let calendar = series60::calendar(&[&entries]);
+    let starts = |files: &[(&str, &[u8])]| {
+        let (c, lost) = read(files).unwrap();
+        assert_eq!(lost, 0);
+        c.events.iter().map(|e| e.start).collect::<Vec<_>>()
+    };
+    let at_home = |clock: &[u8]| starts(&[(CALENDAR, &calendar), (CLOCK, clock)]);
+    let shown = [at(7, 15, 9, 30), at(2, 10, 20, 0), at(7, 15, 15, 30), at(10, 5, 6, 0)];
+    assert_eq!(at_home(&series60::home(0, false, 1)), shown, "London");
+    // what is set of daylight saving is the clock's, not the calendar's
+    assert_eq!(at_home(&series60::home(0, true, 1)), shown, "London, set on");
+    assert_eq!(
+        at_home(&series60::home(-360, false, 2)),
+        [at(7, 15, 3, 30), at(2, 10, 14, 0), at(7, 15, 9, 30), at(10, 5, 0, 0)],
+        "Chicago"
+    );
+    assert_eq!(
+        at_home(&series60::home(600, false, 4)),
+        [at(7, 15, 18, 30), at(2, 11, 7, 0), at(7, 16, 0, 30), at(10, 5, 15, 0)],
+        "Sydney"
+    );
+    assert_eq!(
+        at_home(&series60::home(330, false, 0)),
+        [at(7, 15, 14, 0), at(2, 11, 1, 30), at(7, 15, 20, 0), at(10, 5, 10, 30)],
+        "Mumbai"
+    );
+    // a phone that does not say where it is: as the entry was made
+    assert_eq!(
+        starts(&[(CALENDAR, &calendar)]),
+        [at(7, 15, 9, 30), at(2, 10, 20, 0), at(7, 15, 9, 30), at(10, 5, 15, 0)]
+    );
+}
+
+/// The days daylight saving begins and ends on, as the entries of a 9500 name them for 2004 and 2005.
+#[test]
+fn daylight_saving_begins_and_ends_on_a_sunday() {
+    let noon = |day: u16| Planned {
+        zone: Some([0, 60, 0]),
+        ..Planned::new(Is::Meeting([day, 720, day, 780]), "Noon")
+    };
+    // the day before and the day itself: 28 March, 4 April, 31 October 2004; 27 March, 30 October 2005
+    let days = [8852, 8853, 8859, 8860, 9069, 9070, 9216, 9217, 9433, 9434].map(noon);
+    let calendar = series60::calendar(&[&days]);
+    let hours = |clock: &[u8]| {
+        let (c, _) = read(&[(CALENDAR, &calendar), (CLOCK, clock)]).unwrap();
+        c.events.iter().map(|e| e.start.unwrap().hour).collect::<Vec<_>>()
+    };
+    let home = |minutes, zone| hours(&series60::home(minutes, false, zone));
+    assert_eq!(home(0, 1), [12, 13, 13, 13, 13, 12, 12, 13, 13, 12]);
+    assert_eq!(home(-360, 2), [6, 6, 6, 7, 7, 6, 6, 6, 7, 6]);
+    assert_eq!(home(600, 4), [23, 22, 22, 22, 22, 23, 23, 22, 22, 23]);
+    assert_eq!(home(330, 0), [17; 10]);
+}
+
+/// The days a meeting comes on and is left out of are the shown ones, and an entry of days alone is in no zone.
+#[test]
+fn days_are_the_shown_ones_in_every_zone() {
+    // 5 June 2004, a Saturday
+    let june = NEW_YEAR + 156;
+    let days = |is, text| Planned {
+        zone: Some([99; 3]),
+        ..Planned::new(is, text)
+    };
+    let daily = Again {
+        by: 1,
+        days: [june, june + 9],
+        every: 1,
+        ever: false,
+        on: 0,
+        without: &[june + 4],
+    };
+    let train = Planned {
+        zone: Some([0, 60, 60]),
+        again: Some(daily),
+        ..Planned::new(Is::Meeting([june - 1, 1395, june - 1, 1425]), "Night train")
+    };
+    let calendar = series60::calendar(&[
+        &[days(Is::Memo([june, june + 1]), "Camp")],
+        &[train],
+        &[days(Is::Todo(u16::MAX, 2, None), "Some day")],
+    ]);
+    let (c, lost) = read(&[(CALENDAR, &calendar), (CLOCK, &series60::locale(0, false))]).unwrap();
+    assert_eq!(lost, 0);
+    let times: Vec<_> = c.events.iter().map(|e| (e.text.as_str(), e.start, e.end)).collect();
+    assert_eq!(
+        times,
+        [
+            ("Camp", at(6, 5, 0, 0), at(6, 6, 0, 0)),
+            ("Night train", at(6, 5, 0, 15), at(6, 5, 0, 45)),
+        ]
+    );
+    assert_eq!(c.events[1].until, at(6, 14, 0, 0));
+    assert_eq!(c.events[1].without, [at(6, 9, 0, 15).unwrap()]);
+    assert_eq!((c.todos[0].text.as_str(), c.todos[0].due), ("Some day", None));
 }
 
 /// A to-do due on no day is one, done or not, and so is what is beside it in its stream.

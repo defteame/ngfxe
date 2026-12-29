@@ -46,7 +46,7 @@ pub use kept::Kept;
 pub use nodes::{DriveNode, Rom};
 
 use self::calendar::Planned;
-use self::clock::Clock;
+use self::clock::{Clock, Home};
 use self::drive::{Drive, is_unmade, is_volume};
 use self::messages::Index;
 use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, Store};
@@ -84,6 +84,8 @@ pub(crate) struct Series60<'a> {
     /// The drive's listed files that are copies of the ROM's.
     copies: Vec<EntryId>,
     clock: Clock,
+    /// The city it is at home in, where it says so.
+    home: Option<Home>,
 }
 
 /// Whether `image` is a Series 60 phone's flash: a WD2 core's boot block heads it.
@@ -143,10 +145,12 @@ impl<'a> Series60<'a> {
             tones: rom.nodes().iter().filter(|n| n.is_tone()).cloned().collect(),
             copies: Vec::new(),
             clock: Clock::of(None),
+            home: None,
         };
         phone.copies = phone.copied(rom);
         if let Some(set) = phone.file(&clock::FILE) {
-            phone.clock = Clock::of(Some(&phone.drive.read(set.number).unwrap_or_default()));
+            let set = phone.drive.read(set.number).unwrap_or_default();
+            (phone.clock, phone.home) = (Clock::of(Some(&set)), Home::of(Some(&set)));
         }
         Ok(phone)
     }
@@ -200,7 +204,7 @@ impl<'a> Series60<'a> {
 
     /// The calendar, the to-do list and the notes, and how many more of them could not be read.
     pub(crate) fn calendar(&self) -> Option<(Calendar, u32)> {
-        let planned = self.kept(&["System", "Data", "Calendar"], calendar::read)?;
+        let planned = self.kept(&["System", "Data", "Calendar"], |file| calendar::read(file, self.home))?;
         let mut notes = self.kept(&["System", "Data", "Notepad.dat"], calendar::notes)?;
         let apart = self.notes_apart();
         notes.records.extend(apart.records);

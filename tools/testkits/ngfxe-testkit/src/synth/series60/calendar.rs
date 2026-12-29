@@ -57,6 +57,9 @@ pub struct Planned<'a> {
     pub kinds: &'a [(u8, &'a str)],
     /// Who is asked to come, as one from a PC can say.
     pub guests: &'a [&'a str],
+    /// What a phone that keeps its times in universal time says of the zone an entry was made in, in minutes: the zone's,
+    /// those of its daylight saving, and what both come to on the entry's day; 99 each for days alone.
+    pub zone: Option<[i16; 3]>,
 }
 
 impl<'a> Planned<'a> {
@@ -71,6 +74,7 @@ impl<'a> Planned<'a> {
             alarm: None,
             kinds: &[],
             guests: &[],
+            zone: None,
         }
     }
 }
@@ -230,8 +234,15 @@ pub fn calendar_again(streams: &[&[Planned<'_>]], times: u8) -> Vec<u8> {
                 kinds.extend(counted(name));
             }
             kinds.extend([0; 12]);
-            // the length, with five octets before it, as far as it goes into one
-            b.push((kinds.len() + 5) as u8);
+            // the length, with five octets before it, as far as it goes into one; a zone counts thirteen more
+            let mut length = kinds.len() + 5;
+            if let Some(zone) = p.zone {
+                kinds.extend([0; 4]);
+                kinds.extend(zone.iter().flat_map(|w| w.to_le_bytes()));
+                kinds.extend([0; 25]);
+                length = kinds.len() + 18;
+            }
+            b.push(length as u8);
             b.extend(kinds);
         }
         all.push(b);
