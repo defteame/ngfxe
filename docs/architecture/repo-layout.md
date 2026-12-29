@@ -558,7 +558,7 @@ The instruction-set cores: the ARM cores (mGBA's ARM7TDMI, the ARMv4T core of th
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-cpu-arm`](../../src/emulator/libs/cpu/ngfxe-cpu-arm/) | `cores` · ns | 12.6k | ARM interpreters: mGBA's ARM7TDMI, its quirks and trace hooks; the ARMv4T architecture core, the TI925T's MMU and CP15 | bytes, digest, emu-core, emu-state, isa-arm; (dev) testkit | `mgba` 8.0k, `arch` 2.3k |
+| [`ngfxe-cpu-arm`](../../src/emulator/libs/cpu/ngfxe-cpu-arm/) | `cores` · ns | 17.2k | ARM interpreters: mGBA's ARM7TDMI, its quirks and trace hooks; the ARMv4T architecture core, the TI925T's MMU and CP15 | bytes, digest, emu-core, emu-state, isa-arm; (dev) testkit | `mgba` 7.9k, `arch` 3.6k, `mmu` 2.9k |
 | [`ngfxe-cpu-c55x`](../../src/emulator/libs/cpu/ngfxe-cpu-c55x/) | `cores` · ns | 23.9k | The Lead3 (TI C55x) core: the three units, the address engine in both page models, interrupts, repeats, cost and cache models | bytes, c55x-deltas, emu-core, emu-state, isa-c55x; (dev) c55x-kit, c55x-ref, testkit | `unit` 13.0k, `exec` 2.7k |
 
 ### `src/emulator/libs/dsp/` — 3 crates, layers `dsp`, `wire`
@@ -684,7 +684,7 @@ The code translator: the engine, generic over its guests, its two executors (Cra
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-xlat`](../../src/emulator/libs/translator/ngfxe-xlat/) | `translator` · ns | 6.3k | The translator's engine: the IR, its builder and clean-up, the guest ABI, the safe executor, the block table and the wire | — | `exec` 1.4k, `build` 1.1k, `wire` 929, `ir` 753 |
-| [`ngfxe-xlat-arm`](../../src/emulator/libs/translator/ngfxe-xlat-arm/) | `translator` · ns | 8.6k | The translator's ARM front ends: the ARM7TDMI's code as engine IR exactly as mGBA's handlers run it, the TI925T's as the architecture core does | digest, isa-arm, xlat; (dev) cpu-arm, emu-core, testkit, xlat-native | `ti925t` 3.0k, `front` 2.8k, `dispatch` 1.6k |
+| [`ngfxe-xlat-arm`](../../src/emulator/libs/translator/ngfxe-xlat-arm/) | `translator` · ns | 11.9k | The translator's ARM front ends: the ARM7TDMI's code as engine IR exactly as mGBA's handlers run it, the TI925T's as the architecture core does | digest, isa-arm, xlat; (dev) cpu-arm, emu-core, emu-state, testkit, xlat-native | `dispatch` 3.7k, `ti925t` 3.6k, `front` 2.8k |
 | [`ngfxe-xlat-c55x`](../../src/emulator/libs/translator/ngfxe-xlat-c55x/) | `translator` · ns | 18.2k | The translator's C55x front end: Lead3 bundles to the engine's IR, the guest ABI, and the dispatcher with its block cache | bytes, cpu-c55x, digest, emu-core, isa-c55x, xlat; (dev) xlat-native | `front` 9.0k, `dispatch` 3.6k |
 | [`ngfxe-xlat-native`](../../src/emulator/libs/translator/ngfxe-xlat-native/) | `translator` · std-h | 2.2k | The translator's desktop executor: the engine's IR compiled with Cranelift into the process at run time | xlat; (dev) xlat-testkit | — |
 | [`ngfxe-xlat-wasm`](../../src/emulator/libs/translator/ngfxe-xlat-wasm/) | `translator` · ns | 5.3k | The translator's browser executor: the engine's IR as wasm modules generated at run time, over the core's memory and table | xlat; (dev) xlat-testkit | `lower` 2.4k, `exec` 2.1k |

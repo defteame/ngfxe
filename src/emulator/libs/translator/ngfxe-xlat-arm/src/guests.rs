@@ -15,7 +15,9 @@ use crate::front::{Block, FrontOptions, Src};
 use crate::guest::Arm7;
 
 /// An ARM guest: blocks of ARM and Thumb code ([`Block`]), a block's identity its pc and state.
-pub trait ArmGuest: Guest<Part = (), Block = Block, Copied = Copied<Self>> + Copy + core::fmt::Debug + Send {
+pub trait ArmGuest:
+    Guest<Part: Default, Block = Block, Copied = Copied<Self>> + Copy + core::fmt::Debug + Send
+{
     /// The field of a computed exit's state ([`Guest::PC`] is its pc's).
     const THUMB: Field;
 

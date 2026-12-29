@@ -44,7 +44,7 @@ fn lowering_of(b: u16) -> Got<Lowering> {
 
 /// What lowered code calls ([`Frag`]'s flags) as a byte.
 fn calls_bits(f: &Frag) -> u8 {
-    let bits = u8::from(f.far2) | u8::from(f.waits) << 1 | u8::from(f.far_write) << 2;
+    let bits = u8::from(f.far2) | u8::from(f.waits) << 1 | u8::from(f.far_write) << 2 | u8::from(f.asks) << 4;
     #[cfg(feature = "copr")]
     let bits = bits | u8::from(f.copr) << 3;
     bits
@@ -175,6 +175,7 @@ pub fn answer<G: Wire>(bytes: &[u8], reasons: &mut Reasons) -> Got<Answer<G::Blo
         far2: calls & 1 != 0,
         waits: calls & 2 != 0,
         far_write: calls & 4 != 0,
+        asks: calls & 16 != 0,
     };
     Ok((made, Some((frag, at))))
 }
@@ -212,6 +213,12 @@ mod tests {
                 value: word,
                 at,
             },
+            Inst::Ask {
+                dst: 0,
+                a: word,
+                b: word,
+                what: 0,
+            },
         ];
         let bits = calls.map(|x| {
             let f = Func {
@@ -221,7 +228,7 @@ mod tests {
             };
             calls_bits(&frag::<Toy>(&f, Lowering::default()))
         });
-        assert_eq!(bits, [0, 1, 2, 4]);
+        assert_eq!(bits, [0, 1, 2, 4, 16]);
     }
 
     /// The toy guest's makings, sent as jobs, come back the same as the direct making for every block of its scenario;

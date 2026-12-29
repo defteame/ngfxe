@@ -13,7 +13,7 @@ use ngfxe_xlat::field::W;
 use ngfxe_xlat::frame::CYCLES;
 use ngfxe_xlat::ir::Val;
 
-use super::{CACHES, FC, FNZX, FV, Flow, HELD, Ix, M, PSR, READS, Translated, WRITES, c32, no};
+use super::{CACHES, FC, FNZX, FV, Flow, HELD, Ix, M, PSR, READS, Translated, Use, WRITES, c32, no, wait_in};
 
 /// What an instruction's body did: its data reads and writes, the target r15 took (checked, [`Ix::jump`]), and its
 /// eighths of a cycle when it runs (a multiply's early termination apart: [`multiply`]).
@@ -113,6 +113,14 @@ fn status_form(op: u32, class: ArmClass, pcv: u32) -> bool {
     }
 }
 
+/// Whether an instruction of `class` may leave at its side exit: what it waits for is asked at its body's end then.
+fn guarded(class: ArmClass) -> bool {
+    matches!(
+        class,
+        ArmClass::Word { .. } | ArmClass::Half { .. } | ArmClass::Block { .. } | ArmClass::Msr { .. } | ArmClass::Mcr
+    )
+}
+
 /// [`left`] of a single transfer's address: off `rn`, r15 its offset register, the base written back.
 fn left_address(rn: usize, rm_is_15: bool, writeback: bool) -> Option<&'static str> {
     if rn == 15 && writeback {
@@ -131,15 +139,21 @@ pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u32) -> Translated<Flow> {
         return Err(no("the NV space"));
     }
     let class = ArmClass::of_opcode(op);
+    // a cache operation moves the lines a core with caches holds
+    let status = ix.at.core.status && !(ix.at.core.cached && class == ArmClass::Mcr);
     if let Some(why) = left(op, class)
-        && !(ix.at.status && status_form(op, class, ix.at.pcv))
+        && !(status && status_form(op, class, ix.at.pcv))
     {
         return Err(no(why));
     }
+    if !guarded(class) {
+        ix.waits();
+    }
     let p = ix.cond(cond);
     match p {
-        // the condition fails with the flags as the block left them
+        // the condition fails with the flags as the block left them: its line alone is waited for
         Val::C(0) => {
+            ix.waits();
             let units = ix.units(arm9::FAILED);
             ix.count(0, 0, units);
             Ok(Flow::Next)
@@ -248,9 +262,19 @@ fn under(ix: &mut Ix<'_, '_>, p: Val, op: u32, class: ArmClass) -> Translated<Fl
 /// `f` in the arm condition `p` takes (an instruction's translation over the same builder, its additions kept).
 fn conditional(ix: &mut Ix<'_, '_>, p: Val, f: impl FnOnce(&mut Ix<'_, '_>) -> Translated<()>) -> Translated<()> {
     let at = ix.at;
-    let out = &mut *ix.out;
+    let (out, due) = (&mut *ix.out, &mut *ix.due);
+    // the line is waited for whether the condition passes or not
+    let line = due.line;
     let mut r: Translated<()> = Ok(());
-    ix.b.if_(p, |b| r = f(&mut Ix { b, at, out }), |_| {});
+    ix.b.if_(
+        p,
+        |b| r = f(&mut Ix { b, at, out, due }),
+        |b| {
+            if let Some(pc) = line {
+                wait_in(b, Use::Fetch, c32(pc), 1);
+            }
+        },
+    );
     r
 }
 
@@ -265,6 +289,7 @@ fn body(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Did> {
     let il = ix.interlock(arm9::arm_load(op, class))?;
     let units = ix.units(arm9::arm_cycles(op, class) + il);
     let d = body_of(ix, op, class)?;
+    ix.waits();
     Ok(Did { units, ..d })
 }
 
@@ -645,6 +670,7 @@ impl Ix<'_, '_> {
             && let Some(v) = self.at.src.literal(a)
         {
             self.out.literals.push(a);
+            self.due_data(Use::Load, c32(a), 1);
             return Ok(c32(v));
         }
         self.load1(c32(a), W::B32)
@@ -688,7 +714,7 @@ impl Ix<'_, '_> {
         let vals: Vec<Val> = (0..16)
             .filter(|&i| list & (1 << i) != 0)
             .map(|i| {
-                if w && i == rn && i != lowest && !self.at.old_base {
+                if w && i == rn && i != lowest && !self.at.core.old_base {
                     moved
                 } else {
                     self.stored(i)

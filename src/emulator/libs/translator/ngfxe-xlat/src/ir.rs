@@ -243,6 +243,29 @@ pub enum Inst {
         /// Its lines the fetch takes.
         lines: u8,
     },
+    /// 1 when word `index` of the frame's mirror ([`crate::guest::Guest::MIRROR`], modulo its length) is `word`, else
+    /// 0: the guest's model has nothing to do for what the word stands for (a cache line held, an address translated).
+    Mirrored {
+        /// 0 or 1.
+        dst: Var,
+        /// The word's index.
+        index: Val,
+        /// What it is compared with.
+        word: Val,
+    },
+    /// Asks the guest's model beside the code ([`crate::guest::Guest::ask`], over the frame and the run's ports): `dst`
+    /// what it answers. It can change the mirror, no register and no memory; a front end makes it past every guard of
+    /// its instruction.
+    Ask {
+        /// The answer.
+        dst: Var,
+        /// The question's first operand.
+        a: Val,
+        /// The second.
+        b: Val,
+        /// A constant the guest's front end and its model agree on.
+        what: u32,
+    },
     /// An instruction's fetch of program bytes `[lo, hi)` through the instruction cache, its misses filled
     /// ([`crate::guest::Guest::fill`]: the C55x's `ngfxe_cpu_c55x::icache::fetch_lines` over the frame's mirror, at the
     /// bus's burst and fill cost; the fills are counted in the frame for the dispatcher to hand back to the core).
@@ -390,6 +413,8 @@ impl Inst {
             | Inst::Read(d, ..)
             | Inst::Attr(d, _)
             | Inst::Fetched { dst: d, .. }
+            | Inst::Mirrored { dst: d, .. }
+            | Inst::Ask { dst: d, .. }
             | Inst::Fill { dst: d, .. }
             | Inst::Cross { dst: d, .. }
             | Inst::Waits { dst: d }
@@ -437,6 +462,8 @@ impl Inst {
             Inst::Bin(_, _, a, b)
             | Inst::Write(a, b, _)
             | Inst::PortWrite { port: a, value: b, .. }
+            | Inst::Mirrored { index: a, word: b, .. }
+            | Inst::Ask { a, b, .. }
             | Inst::FarWrite { word: a, value: b, .. } => {
                 v(a);
                 v(b);
@@ -480,6 +507,8 @@ impl Inst {
             Inst::Bin(_, _, a, b)
             | Inst::Write(a, b, _)
             | Inst::PortWrite { port: a, value: b, .. }
+            | Inst::Mirrored { index: a, word: b, .. }
+            | Inst::Ask { a, b, .. }
             | Inst::FarWrite { word: a, value: b, .. } => {
                 f(a);
                 f(b);
@@ -507,8 +536,8 @@ impl Inst {
     }
 
     /// Its variable, when it is a pure definition: nothing but the variable changes, so a pass may drop it when
-    /// nothing reads the variable. A memory read that may leave at its miss ([`Acc::miss`]), a fill, a port access and
-    /// the step crossed are not.
+    /// nothing reads the variable. A memory read that may leave at its miss ([`Acc::miss`]), a fill, a question to the
+    /// guest's model, a port access and the step crossed are not.
     #[must_use]
     pub const fn pure_def(&self) -> Option<Var> {
         match self {
@@ -518,6 +547,7 @@ impl Inst {
             | Inst::Select(d, ..)
             | Inst::Load(d, _)
             | Inst::Attr(d, _)
+            | Inst::Mirrored { dst: d, .. }
             | Inst::Fetched { dst: d, .. } => Some(*d),
             Inst::Read(d, _, acc) if acc.miss == 0 => Some(*d),
             _ => None,
@@ -739,6 +769,25 @@ mod tests {
             ),
             (Inst::Waits { dst: 1 }, vec![1], vec![]),
             (
+                Inst::Mirrored {
+                    dst: 1,
+                    index: Val::V(2),
+                    word: Val::V(3),
+                },
+                vec![1],
+                vec![2, 3],
+            ),
+            (
+                Inst::Ask {
+                    dst: 1,
+                    a: Val::V(2),
+                    b: Val::V(3),
+                    what: 4,
+                },
+                vec![1],
+                vec![2, 3],
+            ),
+            (
                 Inst::FarWrite {
                     ok: 5,
                     word: Val::V(2),
@@ -804,7 +853,8 @@ mod tests {
         assert_eq!(x.pure_def(), None);
     }
 
-    /// A pure definition: its variable; a read that may leave, a port's access, a fill, a crossing and a store not.
+    /// A pure definition: its variable; a read that may leave, a port's access, a fill, a
+    /// question, a crossing and a store not.
     #[test]
     fn a_pure_definition_changes_its_variable_alone() {
         let pure: Vec<Option<Var>> = every_kind().iter().map(|(x, ..)| x.pure_def()).collect();
@@ -825,6 +875,8 @@ mod tests {
             Some(1),
             None,
             None,
+            None,
+            Some(1),
             None,
             None,
             None,

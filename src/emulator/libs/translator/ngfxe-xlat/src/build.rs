@@ -628,6 +628,20 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         Val::V(dst)
     }
 
+    /// Whether word `index` of the guest's mirror is `word` (0/1).
+    pub fn mirrored(&mut self, index: Val, word: Val) -> Val {
+        let dst = self.var();
+        self.emit(Inst::Mirrored { dst, index, word });
+        Val::V(dst)
+    }
+
+    /// What the guest's model answers to `what` with `a` and `b` ([`Inst::Ask`]).
+    pub fn ask(&mut self, what: u32, a: Val, b: Val) -> Val {
+        let dst = self.var();
+        self.emit(Inst::Ask { dst, a, b, what });
+        Val::V(dst)
+    }
+
     /// The attributes at `index` of the guest's attribute table ([`Inst::Attr`]).
     pub fn attr(&mut self, index: Val) -> Val {
         let d = self.var();

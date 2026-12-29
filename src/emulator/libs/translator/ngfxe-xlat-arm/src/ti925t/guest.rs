@@ -136,6 +136,48 @@ impl Regs {
         self.v = cpsr & (1 << 28) != 0;
         true
     }
+
+    /// Field `f` of the file and of the frame's head `h` ([`Guest::get`]).
+    pub(crate) fn field(&self, h: &Head, f: Field) -> i64 {
+        match f.index() {
+            i @ 0..=15 => i64::from(self.r[i]),
+            16 => i64::from(self.nz),
+            17 => i64::from(self.c),
+            18 => i64::from(self.v),
+            19 => i64::from(self.pc),
+            20 => i64::from(self.thumb),
+            21 => i64::from(self.va),
+            22 => i64::from(self.jidx),
+            i @ 23..=29 => h.slot(i - 23) as i64,
+            30 => i64::from(self.lead),
+            31 => self.nzx as i64,
+            32 => i64::from(self.psr),
+            33 => i64::from(self.held),
+            34 => i64::from(self.caches),
+            _ => 0,
+        }
+    }
+
+    /// Sets it ([`Guest::set`]).
+    pub(crate) fn set_field(&mut self, h: &mut Head, f: Field, v: i64) {
+        match f.index() {
+            i @ 0..=15 => self.r[i] = v as u32,
+            16 => self.nz = v as u32,
+            17 => self.c = v != 0,
+            18 => self.v = v != 0,
+            19 => self.pc = v as u32,
+            20 => self.thumb = v != 0,
+            21 => self.va = v as u32,
+            22 => self.jidx = v as u32,
+            i @ 23..=29 => *h.slot_mut(i - 23) = v as u64,
+            30 => self.lead = v as u32,
+            31 => self.nzx = v as u64,
+            32 => self.psr = v as u32,
+            33 => self.held = v as u32,
+            34 => self.caches = v as u32,
+            _ => {}
+        }
+    }
 }
 
 /// r0–r15.
@@ -252,45 +294,11 @@ impl Guest for Ti925t {
     const MIRROR: Table = Table::NONE;
 
     fn get(r: &Regs, fr: &Frame<()>, f: Field) -> i64 {
-        let h = &fr.head;
-        match f.index() {
-            i @ 0..=15 => i64::from(r.r[i]),
-            16 => i64::from(r.nz),
-            17 => i64::from(r.c),
-            18 => i64::from(r.v),
-            19 => i64::from(r.pc),
-            20 => i64::from(r.thumb),
-            21 => i64::from(r.va),
-            22 => i64::from(r.jidx),
-            i @ 23..=29 => h.slot(i - 23) as i64,
-            30 => i64::from(r.lead),
-            31 => r.nzx as i64,
-            32 => i64::from(r.psr),
-            33 => i64::from(r.held),
-            34 => i64::from(r.caches),
-            _ => 0,
-        }
+        r.field(&fr.head, f)
     }
 
     fn set(r: &mut Regs, fr: &mut Frame<()>, f: Field, v: i64) {
-        let h = &mut fr.head;
-        match f.index() {
-            i @ 0..=15 => r.r[i] = v as u32,
-            16 => r.nz = v as u32,
-            17 => r.c = v != 0,
-            18 => r.v = v != 0,
-            19 => r.pc = v as u32,
-            20 => r.thumb = v != 0,
-            21 => r.va = v as u32,
-            22 => r.jidx = v as u32,
-            i @ 23..=29 => *h.slot_mut(i - 23) = v as u64,
-            30 => r.lead = v as u32,
-            31 => r.nzx = v as u64,
-            32 => r.psr = v as u32,
-            33 => r.held = v as u32,
-            34 => r.caches = v as u32,
-            _ => {}
-        }
+        r.set_field(&mut fr.head, f, v);
     }
 
     fn tlb(r: &Regs) -> &[TlbEntry] {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The guests' wire, the ARM7TDMI's and the TI925T's: a making's copies and a block as bytes and back, with the guest's tag,
+//! The guests' wire, the ARM7TDMI's and the TI925Ts': a making's copies and a block as bytes and back, with the guest's tag,
 //! for the browser's second worker; and [`Maker`], the guests' maker there.
 //!
 //! **A making and a block cross whole**, so the block made there is the one the dispatcher's own job makes (literals
@@ -17,6 +17,7 @@ use ngfxe_xlat::wire::{
     put_counts, put_spans,
 };
 
+use crate::cached::Cached;
 use crate::copies::{CODE_PAGE, CodePage, Copied, Copies, OK_WORDS};
 use crate::front::{Block, FrontOptions, ResumeSite, Window};
 use crate::guest::{Arm7, NF};
@@ -44,6 +45,12 @@ impl Make<Ti915t> for Maker {
 
 impl Make<Ti925t> for Maker {
     fn make(&mut self, c: &Copied<Ti925t>) -> Made<Block> {
+        c.make()
+    }
+}
+
+impl Make<Cached> for Maker {
+    fn make(&mut self, c: &Copied<Cached>) -> Made<Block> {
         c.make()
     }
 }
@@ -203,6 +210,7 @@ macro_rules! arm_wire {
 arm_wire!(Arm7, NF);
 arm_wire!(Ti915t, crate::ti925t::guest::NF);
 arm_wire!(Ti925t, crate::ti925t::guest::NF);
+arm_wire!(Cached, crate::ti925t::guest::NF);
 
 #[cfg(test)]
 mod tests {
@@ -212,6 +220,7 @@ mod tests {
     use ngfxe_xlat::wire::{self, In, Make, Out, Reasons, Wire};
 
     use super::Maker;
+    use crate::cached::Cached;
     use crate::copies::{Copied, Copies};
     use crate::front::tests::{Code, thumb_code};
     use crate::front::{Block, FrontOptions, Window, make, make_with};
@@ -493,5 +502,8 @@ mod tests {
         // the status forms are the TI915T's alone
         let blocks = [crosses::<Ti925t>(&arm, false), crosses::<Ti915t>(&arm, false)];
         assert_eq!(blocks, [2, 5]);
+        // with the caches' time, the status forms are translated and the cache operation is not
+        assert!(crosses::<Cached>(&thumb, true) > 5);
+        assert_eq!(crosses::<Cached>(&arm, false), 4);
     }
 }

@@ -33,6 +33,21 @@ fn left(op: u32, class: ThumbClass) -> Option<&'static str> {
     }
 }
 
+/// Whether an instruction of `class` may leave at its side exit: what it waits for is asked at its end then.
+fn guarded(class: ThumbClass) -> bool {
+    use ThumbClass::{
+        Ldmia, Ldr1, Ldr2, Ldr3, Ldr4, Ldrb1, Ldrb2, Ldrh1, Ldrh2, Ldrsb, Ldrsh, Pop, PopR, Push, PushR, Stmia, Str1,
+        Str2, Str3, Strb1, Strb2, Strh1, Strh2,
+    };
+    matches!(
+        class,
+        Ldr1 | Ldr2 | Ldr3 | Ldr4 | Ldrb1 | Ldrb2 | Ldrh1 | Ldrh2 | Ldrsb | Ldrsh | Pop | PopR | Ldmia
+    ) || matches!(
+        class,
+        Str1 | Str2 | Str3 | Strb1 | Strb2 | Strh1 | Strh2 | Push | PushR | Stmia
+    )
+}
+
 /// The Thumb instruction `op`, translated into the block.
 pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u16) -> Translated<Flow> {
     let class = ThumbClass::of_opcode(op);
@@ -44,6 +59,9 @@ pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u16) -> Translated<Flow> {
     let (rd, rs, rn, r8) = (low(0), low(3), low(6), low(8));
     let imm5 = (o >> 6) & 0x1F;
     let imm8 = o & 0xFF;
+    if !guarded(class) {
+        ix.waits();
+    }
     // its time when it goes on to the next instruction (a conditional branch not taken), its load's interlock with it
     let il = ix.interlock(arm9::thumb_load(op, class))?;
     let units = ix.units(arm9::thumb_cycles(op, class, false) + il);
@@ -204,6 +222,7 @@ pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u16) -> Translated<Flow> {
             };
             reads = list.count_ones();
             if let Some(to) = ix.block_load(rn, list, BlockDir::Ia, true, TARGET)? {
+                ix.waits();
                 ix.leave(to, Val::C(1), reads, arm9::thumb_cycles(op, class, false));
                 return Ok(Flow::Ended);
             }
@@ -250,6 +269,7 @@ pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u16) -> Translated<Flow> {
         }
         ThumbClass::Swi | ThumbClass::Bkpt | ThumbClass::Ill => return Err(no("a class left to the interpreter")),
     }
+    ix.waits();
     ix.count(reads, writes, units);
     Ok(Flow::Next)
 }

@@ -331,8 +331,8 @@ fn result_bits(x: &Inst, w: &[u8], field_bits: &dyn Fn(Field) -> u8, rules: &Wid
         Inst::Load(d, f) => one(d, field_bits(f)),
         Inst::Read(d, _, acc) => one(d, acc.w.bits()),
         Inst::Attr(d, _) => one(d, 8),
-        Inst::Fetched { dst, .. } | Inst::Cross { dst, .. } => one(dst, 1),
-        Inst::Fill { dst, .. } | Inst::Waits { dst } => one(dst, 64),
+        Inst::Fetched { dst, .. } | Inst::Mirrored { dst, .. } | Inst::Cross { dst, .. } => one(dst, 1),
+        Inst::Fill { dst, .. } | Inst::Waits { dst } | Inst::Ask { dst, .. } => one(dst, 64),
         Inst::PortRead { dst, ok, .. } | Inst::FarRead { dst, ok, .. } => {
             [Some((dst, rules.port_value)), Some((ok, 2))]
         }

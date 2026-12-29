@@ -13,7 +13,9 @@ use ngfxe_emu_core::Time;
 
 use crate::arch::Arm;
 use crate::bus::ArmBus;
+use crate::cache::{Caches, Use};
 use crate::cp::{Coprocessor, CpReg};
+use crate::mmu::{Access, Mmu};
 use crate::regs::{FIQ_LINE, IRQ_LINE, PC, psr};
 use crate::variant::CoreVariant;
 
@@ -154,6 +156,61 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         c.insns = c.insns.wrapping_add(l.n);
         c.units = c.units.wrapping_add(l.units);
         c.fold = c.fold.wrapping_add(l.fold);
+        // the next instruction asks for its line, which costs nothing where it is the last one's
+        self.code_line = crate::arch::NO_LINE;
+    }
+
+    /// Tells `f` each word of what is ready in the caches that changed since the last call ([`Caches::changes`]).
+    pub fn ready_changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
+        self.caches.changes(f);
+    }
+
+    /// What [`Arm::waits_in_run`] moves: the caches, and the count at which the memory outside is done.
+    #[must_use]
+    pub fn memory(&self) -> (V::Caches, u64) {
+        (self.caches.clone(), self.run.outside)
+    }
+
+    /// Puts that back ([`Arm::memory`]), for a check that has a run's instructions interpreted after it.
+    pub fn set_memory(&mut self, (caches, outside): (V::Caches, u64)) {
+        self.caches = caches;
+        self.run.outside = outside;
+        self.code_line = crate::arch::NO_LINE;
+    }
+
+    /// The eighths that the accesses `what` at the `words` words from `va` on wait (a fetch's: the line of `va`), made
+    /// as the interpreter makes them for an instruction that has come `now` eighths past the count. A translated run asks
+    /// it for what is not ready, in the program's order, of addresses its regime lets it reach; its landing counts the
+    /// time. `bus` is asked for the translation tables' words and for what lies outside alone: a node whose memory the
+    /// run has in hand gives one of its own.
+    pub fn waits_in_run<W: ArmBus>(&mut self, bus: &mut W, what: Use, va: u32, words: u32, now: u64) -> u32 {
+        let since = self.run.since;
+        self.run.since = since.wrapping_add(now);
+        self.stall = 0;
+        let privileged = self.privileged();
+        if what == Use::Fetch {
+            // the walk, where the MMU holds no entry yet, as the window's would have made it
+            if let Ok(page) = self.mmu.fetch(bus, va, privileged) {
+                self.code_waits(bus, va, page.pa_of(va).wrapping_sub(va));
+            }
+        } else {
+            let write = what == Use::Store;
+            for k in 0..words {
+                let va = va.wrapping_add(4 * k);
+                let access = Access {
+                    write,
+                    privileged,
+                    size: 1,
+                };
+                match self.mmu.data(bus, va, access) {
+                    Ok(pa) if write => self.store_waits(bus, va, pa),
+                    Ok(pa) => self.load_waits(bus, va, pa),
+                    Err(_) => {}
+                }
+            }
+        }
+        self.run.since = since;
+        core::mem::take(&mut self.stall)
     }
 
     /// [`Arm::land`]'s rest where the run moved the interrupt masks (`psr`, the CPSR's bits 7-0 with the mode as it is)

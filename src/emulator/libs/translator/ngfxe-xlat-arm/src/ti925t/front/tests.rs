@@ -15,7 +15,7 @@ use ngfxe_xlat::frame::{CYCLES, Frame, INSTR, NCTR, STEPS};
 use ngfxe_xlat::ir::Inst;
 use ngfxe_xlat::mem::TlbEntry;
 
-use super::{Block, FrontOptions, MAX_INSNS, ResumeSite, Src, Window, make_status, make_with};
+use super::{Block, Core, FrontOptions, MAX_INSNS, ResumeSite, Src, Window, make_cached, make_status, make_with};
 use crate::ti925t::guest::{
     ARENA, FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, Regs, TLB_BITS, Ti925t, WRITES,
 };
@@ -663,7 +663,14 @@ fn a_stored_base_is_the_moved_or_the_old_one_by_the_core_s_rule() {
     let arm = arm_code(0x2000, &[0xE8A2_0006, 0xE12F_FF1E]);
     let thumb = thumb_code(0x2000, &[0xC206, 0x4770]);
     for (c, thumb) in [(&arm, false), (&thumb, true)] {
-        let by = |status, old| super::make(c, 0x2000, thumb, &FrontOptions::default(), status, old).expect("a block");
+        let by = |status, old_base| {
+            let core = Core {
+                status,
+                old_base,
+                cached: false,
+            };
+            super::make(c, 0x2000, thumb, &FrontOptions::default(), core).expect("a block")
+        };
         let stored = |b: &Block| {
             let mut r = Run::new(&[(1, 0x11), (2, 0x3_0000), (14, 0x2041)]);
             r.map(0x3_0000, 0x10_0000, true);
@@ -678,6 +685,24 @@ fn a_stored_base_is_the_moved_or_the_old_one_by_the_core_s_rule() {
         let given = [make_with, make_status].map(|m| m(c, 0x2000, thumb, &FrontOptions::default()).expect("a block"));
         assert_eq!(given.map(|b| stored(&b)), [0x3_0008; 2], "the two guests' own");
     }
+}
+
+/// Of a core with caches the line an instruction comes from is waited for whatever its condition; a load the block knows
+/// not to run waits for nothing else.
+#[test]
+fn a_condition_known_to_fail_waits_for_its_line_alone() {
+    let compares = |cond: u32| {
+        // MOVS r0, #1, a line's last word; LDR<cond> r1, [r2]; BX lr
+        let c = arm_code(0x400C, &[0xE3B0_0001, cond << 28 | 0x0592_1000, 0xE12F_FF1E]);
+        let b = make_cached(&c, 0x400C, false, &FrontOptions::default()).expect("a block");
+        let mut n = 0;
+        for x in &b.func.body {
+            x.walk(&mut |y| n += usize::from(matches!(y, Inst::Mirrored { .. })));
+        }
+        (b.len, n)
+    };
+    // EQ: the two lines; NE: the word too
+    assert_eq!([compares(0), compares(1)], [(3, 2), (3, 3)]);
 }
 
 /// Resume points: a run begun at one does what the code from there does, with the registers it finds (no value the code

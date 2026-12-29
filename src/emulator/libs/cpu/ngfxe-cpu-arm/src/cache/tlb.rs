@@ -69,12 +69,14 @@ impl Tlb {
         true
     }
 
-    /// Takes the entry a walk found for `mva`, of `mask` and one bytes.
-    pub(super) fn take(&mut self, mva: u32, mask: u32) {
+    /// Takes the entry a walk found for `mva`, of `mask` and one bytes, in the place of the one it answers.
+    pub(super) fn take(&mut self, mva: u32, mask: u32) -> [u32; 2] {
         let at = usize::from(self.victim) % ENTRIES;
         self.victim = ((at + 1) % ENTRIES) as u8;
+        let old = self.entries[at];
         self.forget(at);
         self.entries[at] = [mva & !mask, mask];
+        old
     }
 
     /// Drops the entry that covers `mva`.

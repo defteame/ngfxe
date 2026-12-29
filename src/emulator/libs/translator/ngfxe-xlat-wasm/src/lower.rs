@@ -17,11 +17,13 @@
 //! | `copr(cb, frame, op, a, b, c) -> i64` | with the feature `copr`, and only in a module whose blocks hold one (or a long far read): a coprocessor's operation (`Inst::Copr`, the guest's `Guest::copr`), its first result shifted left by 2, or'ed with its code; the second left in the frame at the guest's table |
 //! | `far_read2(cb, word, at) -> i64` | only in a module whose blocks hold one (or a bundle's waits): two units of another page in one access (`Inst::FarRead2`), their value (the first unit high) shifted left by 2, or'ed with the access's code |
 //! | `waits(cb, frame) -> i64` | only in a module whose blocks hold one (or a far write): a bundle's waits taken in the block (`Inst::Waits`, the guest's `Guest::waits` over the frame and the run's ports): the cycles they add, or −1 |
-//! | `far_write(cb, frame, word, value, at) -> i64` | only in a module whose blocks hold one: a write outside the fast path (`Inst::FarWrite`, the guest's `Guest::far_write` over the frame and the run's ports): the access's code |
+//! | `far_write(cb, frame, word, value, at) -> i64` | only in a module whose blocks hold one (or a question): a write outside the fast path (`Inst::FarWrite`, the guest's `Guest::far_write` over the frame and the run's ports): the access's code |
 //!
-//! The optional imports ([`optional_imports`]: `copr` with the feature, then `far_read2`, `waits`, `far_write`) keep
-//! their indices in every module: a module that calls one imports every one before it too, so a block's code is the
-//! same in any module.
+//! | `ask(cb, frame, a, b, what) -> i64` | only in a module whose blocks hold one: a question to the guest's model (`Inst::Ask`, the guest's `Guest::ask` over the frame and the run's ports): the answer |
+//!
+//! The optional imports ([`optional_imports`]: `copr` with the feature, then `far_read2`, `waits`, `far_write`, `ask`)
+//! keep their indices in every module: a module that calls one imports every one before it too, so a block's code is
+//! the same in any module.
 //!
 //! A module exports its functions as `b0`, `b1`, … ([`export_name`]); the host puts them into the core's function
 //! table. (A module importing the table instead costs every later `table.set` an update of its own copy in V8, where
@@ -107,6 +109,10 @@ pub const WAITS_FUNC: &str = "waits";
 /// before it, the module then imports too); every other module's imports are as without it.
 pub const FAR_WRITE_FUNC: &str = "far_write";
 
+/// The import a module whose blocks ask the guest's model takes after [`FAR_WRITE_FUNC`] (which, and every optional
+/// import before it, the module then imports too); every other module's imports are as without it.
+pub const ASK_FUNC: &str = "ask";
+
 /// The imported functions' indices; the module's own follow.
 const PORT_READ: u32 = 0;
 const PORT_WRITE: u32 = 1;
@@ -124,6 +130,8 @@ const FAR_READ2: u32 = if cfg!(feature = "copr") { IMPORTED + 1 } else { IMPORTE
 const WAITS: u32 = FAR_READ2 + 1;
 /// A far write's call, in a module that imports it ([`FAR_WRITE_FUNC`]): after a bundle's waits'.
 const FAR_WRITE: u32 = WAITS + 1;
+/// A question's call, in a module that imports it ([`ASK_FUNC`]): after a far write's, whose type it has.
+const ASK: u32 = FAR_WRITE + 1;
 
 /// The type section's entries.
 const T_BLOCK: u32 = 0;
@@ -234,6 +242,8 @@ pub struct Frag {
     pub waits: bool,
     /// It writes outside the fast path (an `Inst::FarWrite`): its module imports [`FAR_WRITE_FUNC`].
     pub far_write: bool,
+    /// It asks the guest's model (an `Inst::Ask`): its module imports [`ASK_FUNC`].
+    pub asks: bool,
 }
 
 impl Frag {
@@ -331,6 +341,7 @@ pub fn frag<G: Guest>(f: &Func, opts: Lowering) -> Frag {
         far2: calls_far2(f),
         waits: calls_waits(f),
         far_write: calls_far_write(f),
+        asks: calls_ask(f),
     }
 }
 
@@ -360,6 +371,12 @@ pub fn calls_far_write(f: &Func) -> bool {
     holds(f, |y| matches!(y, Inst::FarWrite { .. }))
 }
 
+/// Whether block `f`'s code calls the guest's model: it holds a question (`Inst::Ask`).
+#[must_use]
+pub fn calls_ask(f: &Func) -> bool {
+    holds(f, |y| matches!(y, Inst::Ask { .. }))
+}
+
 /// Whether block `f` holds an instruction `is` picks.
 fn holds(f: &Func, is: fn(&Inst) -> bool) -> bool {
     let mut found = false;
@@ -370,10 +387,13 @@ fn holds(f: &Func, is: fn(&Inst) -> bool) -> bool {
 }
 
 /// The optional imports a module of `frags` takes after [`IMPORTED_FUNCS`]: every one up to the last its blocks call
-/// ([`FAR_WRITE_FUNC`], [`WAITS_FUNC`], [`FAR_READ2_FUNC`], with the coprocessor's before them under the feature
-/// `copr`), so each keeps its index in every module. Its own functions are that many places on.
+/// ([`ASK_FUNC`], [`FAR_WRITE_FUNC`], [`WAITS_FUNC`], [`FAR_READ2_FUNC`], with the coprocessor's before them under the
+/// feature `copr`), so each keeps its index in every module. Its own functions are that many places on.
 #[must_use]
 pub fn optional_imports(frags: &[&Frag]) -> u32 {
+    if frags.iter().any(|f| f.asks) {
+        return ASK + 1 - IMPORTED;
+    }
     if frags.iter().any(|f| f.far_write) {
         return FAR_WRITE + 1 - IMPORTED;
     }

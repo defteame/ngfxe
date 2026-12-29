@@ -53,6 +53,9 @@ pub(crate) struct Imports {
     /// `far_write(cb, frame, word, value, at) -> code`: a write outside the fast path (`Inst::FarWrite`, the guest's
     /// `Guest::far_write` over the frame and the run's ports); declared only in a block that holds one.
     pub(crate) far_write: Option<FuncRef>,
+    /// `ask(cb, frame, a, b, what) -> answer`: a question to the guest's model (`Inst::Ask`, the guest's `Guest::ask`
+    /// over the frame and the run's ports); declared only in a block that holds one.
+    pub(crate) ask: Option<FuncRef>,
     /// `log_write(cb, word)`: a data word written ([`crate::NativeOptions::log_writes`]).
     pub(crate) log: FuncRef,
     /// `fill(cb, frame, lo, hi | frozen << 31) -> cycles or -1` ([`fill_end`]): a bundle's own fetch, its misses filled
@@ -792,6 +795,41 @@ impl<'a, G: Guest> Lower<'a, G> {
                 let r = self.widen(c);
                 self.def(*dst, r);
             }
+            Inst::Mirrored { dst, index, word } => {
+                let len = G::MIRROR.len.max(1);
+                let w = match index {
+                    Val::C(i) => {
+                        let at = 4 * (*i as usize & (len - 1)) as i32;
+                        self.b.ins().uload32(flags, self.frame, mirror_at::<G>() + at)
+                    }
+                    Val::V(_) => {
+                        let i = self.val(*index);
+                        let i = if self.fits(i, len.trailing_zeros() as u8) {
+                            i
+                        } else {
+                            self.b.ins().band_imm_u(i, (len - 1) as i64)
+                        };
+                        let i = self.b.ins().ishl_imm_u(i, 2);
+                        let a = self.b.ins().iadd(self.frame, i);
+                        self.b.ins().uload32(flags, a, mirror_at::<G>())
+                    }
+                };
+                let x = self.val(*word);
+                let c = self.b.ins().icmp(IntCC::Equal, w, x);
+                let r = self.widen(c);
+                self.def(*dst, r);
+            }
+            Inst::Ask { dst, a, b, what } => {
+                let ask = self
+                    .imports
+                    .ask
+                    .expect("a question's call, declared in a block that holds one");
+                let (a, b) = (self.val(*a), self.val(*b));
+                let what = self.b.ins().iconst(types::I64, i64::from(*what));
+                let call = self.b.ins().call(ask, &[self.cb, self.frame, a, b, what]);
+                let r = self.b.inst_results(call)[0];
+                self.def(*dst, r);
+            }
             Inst::Fill { dst, lo, hi, frozen } => {
                 // the cache frozen: bit 31 of the end (a program address is 24 bits)
                 let lo = self.b.ins().iconst(types::I64, i64::from(*lo));
@@ -980,7 +1018,8 @@ fn leaves(arm: &[Inst]) -> bool {
     matches!(arm.last(), Some(Inst::Exit(_))) && !arm.iter().any(|i| matches!(i, Inst::If(..) | Inst::Loop(_)))
 }
 
-/// Whether an `If`'s arm fills a fetch's misses (`Inst::Fill`): a call, off the path of the hits.
+/// Whether an `If`'s arm fills a fetch's misses (`Inst::Fill`) or asks the guest's model (`Inst::Ask`): a call, off the
+/// path of the hits.
 fn fills(arm: &[Inst]) -> bool {
-    arm.first().is_some_and(|i| matches!(i, Inst::Fill { .. }))
+    arm.iter().any(|i| matches!(i, Inst::Ask { .. })) || arm.first().is_some_and(|i| matches!(i, Inst::Fill { .. }))
 }

@@ -23,6 +23,8 @@ ngfxe-digest = { workspace = true }
 ngfxe-cpu-arm = { workspace = true }
 # the bus's non-instruction-set half (`StepCrossing`), with defaults for the test's bus
 ngfxe-emu-core = { workspace = true }
+# a core's whole state, for the check of the blocks that wait for its caches
+ngfxe-emu-state = { workspace = true }
 # the dataset root, loud skips and reads
 ngfxe-testkit = { workspace = true }
 

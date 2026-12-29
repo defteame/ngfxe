@@ -66,6 +66,12 @@ impl<G: Guest> Cb<'_, '_, G> {
         G::fill(frame, self.ports, lo as u32, hi, frozen)
     }
 
+    /// `ask(cb, frame, a, b, what)` (`Inst::Ask`, [`Guest::ask`] over `frame` and the run's ports): the answer.
+    #[inline(always)]
+    pub fn ask(&mut self, frame: &mut Frame<G::Part>, a: i64, b: i64, what: i64) -> i64 {
+        G::ask(frame, self.ports, a, b, what as u32)
+    }
+
     /// `waits(cb, frame)` (`Inst::Waits`, [`Guest::waits`] over `frame` and the run's ports): the cycles a bundle's
     /// waits add, or −1 with nothing taken.
     #[inline(always)]

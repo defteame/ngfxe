@@ -557,6 +557,19 @@ fn put_inst(o: &mut Out<'_>, x: &Inst) {
             o.u8(22);
             o.u32(*dst);
         }
+        Inst::Mirrored { dst, index, word } => {
+            o.u8(24);
+            o.u32(*dst);
+            put_val(o, *index);
+            put_val(o, *word);
+        }
+        Inst::Ask { dst, a, b, what } => {
+            o.u8(25);
+            o.u32(*dst);
+            put_val(o, *a);
+            put_val(o, *b);
+            o.u32(*what);
+        }
         #[cfg(feature = "copr")]
         Inst::Copr {
             dst,
@@ -645,6 +658,17 @@ fn get_inst(i: &mut In<'_>, depth: u32, fields: usize) -> Got<Inst> {
             cycles: i.bool()?,
         },
         22 => Inst::Waits { dst: i.u32()? },
+        24 => Inst::Mirrored {
+            dst: i.u32()?,
+            index: get_val(i)?,
+            word: get_val(i)?,
+        },
+        25 => Inst::Ask {
+            dst: i.u32()?,
+            a: get_val(i)?,
+            b: get_val(i)?,
+            what: i.u32()?,
+        },
         23 => Inst::FarWrite {
             ok: i.u32()?,
             word: get_val(i)?,
@@ -973,6 +997,17 @@ mod tests {
                     cycles: true,
                 },
                 Inst::Waits { dst: 9 },
+                Inst::Mirrored {
+                    dst: 8,
+                    index: Val::V(1),
+                    word: Val::C(0xFFFF_FFF1),
+                },
+                Inst::Ask {
+                    dst: 9,
+                    a: Val::V(1),
+                    b: Val::C(7),
+                    what: 0x102,
+                },
                 Inst::FarWrite {
                     ok: 8,
                     word: Val::C(0x41_2345),

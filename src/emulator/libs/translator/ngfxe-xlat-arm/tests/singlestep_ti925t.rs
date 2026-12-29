@@ -3,6 +3,8 @@
 //! **The TI925T's front end against its interpreter** (`ngfxe-cpu-arm`'s architecture core, `Arm<Ti925tLe, _>`), and the
 //! TI915T's, which is the same one with its status forms, against `Arm<Ti915tLe, _>` ([`Die`]): the same state, the same
 //! little-endian memory, the translated instructions on the engine's safe executor and as many steps of the interpreter.
+//! The TI925T's with its caches' time ([`Cached`]) runs against `Arm<Ti925tPagesLe, _>`, its waits asked of a second core
+//! ([`Twin`]) that the runs land in: the two cores save the same bytes after every run.
 //! Compared: the registers, the CPSR whole, the next pc and state, every byte of the pages reached, the steps, their
 //! eighths of a cycle and the memory's fold of them, the data reads and writes, the cache operations; the banked
 //! registers and the SPSRs the interpreter must have left alone.
@@ -15,8 +17,8 @@
 //!   fails, and so does one left that should translate. A run that leaves at the instruction's side exit must have the
 //!   state as it found it and a reason: a misaligned access of the interpreter's, a block transfer across a page, or what
 //!   a status form leaves to the interpreter ([`status_left`]), at which no run may go on either.
-//! - [`random_code_through_the_ti925t_front_end`], [`random_code_through_the_ti915t_front_end`]: runs of random ARM and
-//!   Thumb code in whole blocks, which the vectors do not reach: every option, short budgets, stops, other blocks'
+//! - [`random_code_through_the_ti925t_front_end`], [`random_code_through_the_ti915t_front_end`],
+//!   [`random_code_with_the_caches_time`]: runs of random ARM and Thumb code in whole blocks, which the vectors do not reach: every option, short budgets, stops, other blocks'
 //!   entries, entries at resume points, the journal read back. They need no dataset.
 //!
 //! **The native leg**: every [`NATIVE_EVERY`]-th block also runs on the desktop executor (`ngfxe-xlat-native`) from the
@@ -30,10 +32,13 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use ngfxe_cpu_arm::arch::ArchRegs;
+use ngfxe_cpu_arm::arch::stretch::Landing;
 use ngfxe_cpu_arm::{
-    Ack, Arm, ArmBus, CoreVariant, Data, FetchRegion, StepResult, Ti915tLe, Ti925tLe, WaitStates, select_bank,
+    Ack, Arm, ArmBus, Caches, CoreVariant, Cost, Data, FetchRegion, Mmu, Outside, StepResult, Ti915tLe, Ti925tLe,
+    Ti925tPagesLe, WaitStates, mode, select_bank,
 };
 use ngfxe_emu_core::Origin;
+use ngfxe_emu_state::{load, save};
 use ngfxe_isa_arm::cond::passes;
 use ngfxe_testkit::Rng;
 use ngfxe_testkit::singlestep::{FILES, Test, V_CPSR, V_R_FIQ, bank_index, cap, dataset, file, spsr_index};
@@ -43,6 +48,7 @@ use ngfxe_xlat::exec::{Ctx, Executor, Safe};
 use ngfxe_xlat::frame::{CYCLES, Frame, NCTR, STEPS};
 use ngfxe_xlat::guest::Guest;
 use ngfxe_xlat::mem::TlbEntry;
+use ngfxe_xlat_arm::cached::{self, Cached, Ready};
 use ngfxe_xlat_arm::front::{Block, FrontOptions, ResumeSite, Src, Window};
 use ngfxe_xlat_arm::guests::ArmGuest;
 use ngfxe_xlat_arm::ti915t::{Ports, Ti915t};
@@ -71,16 +77,26 @@ trait Die: ArmGuest + Guest<Regs = Regs> {
     const NAME: &'static str;
     /// Its blocks take `MRS` and `MSR` of the CPSR and the cache operations, and hold N and Z both set.
     const STATUS: bool;
-    /// Ports that hold no device.
-    fn none(ports: &mut ()) -> &mut Self::Ports<'_>;
+    /// Its blocks wait for the memory as the core's caches say.
+    const CACHED: bool = false;
+    /// The ports of a run: the twin's, where the blocks ask a core, else ones that hold no device.
+    fn ports(twin: &mut Twin<Self>) -> &mut Self::Ports<'_>;
+    /// The core's whole state, its caches' with it, where the blocks ask it.
+    fn saved(_: &mut Cpu<Self>) -> Vec<u8> {
+        Vec::new()
+    }
+    /// The core takes that state.
+    fn take(_: &mut Cpu<Self>, _: &[u8]) {}
+    /// The frame's part brought up to date with the core's caches.
+    fn follow(_: &mut Twin<Self>) {}
 }
 
 impl Die for Ti925t {
     type Core = Ti925tLe;
     const NAME: &'static str = "TI925T";
     const STATUS: bool = false;
-    fn none(ports: &mut ()) -> &mut () {
-        ports
+    fn ports(twin: &mut Twin<Self>) -> &mut () {
+        &mut twin.none
     }
 }
 
@@ -88,8 +104,91 @@ impl Die for Ti915t {
     type Core = Ti915tLe;
     const NAME: &'static str = "TI915T";
     const STATUS: bool = true;
-    fn none(ports: &mut ()) -> &mut (dyn Ports + '_) {
-        ports
+    fn ports(twin: &mut Twin<Self>) -> &mut (dyn Ports + '_) {
+        &mut twin.none
+    }
+}
+
+impl Die for Cached {
+    type Core = Ti925tPagesLe;
+    const NAME: &'static str = "TI925T with its caches' time";
+    const STATUS: bool = true;
+    const CACHED: bool = true;
+    fn ports(twin: &mut Twin<Self>) -> &mut (dyn cached::Ports + '_) {
+        twin
+    }
+    fn saved(cpu: &mut Cpu<Self>) -> Vec<u8> {
+        save("core", cpu).expect("a core saves")
+    }
+    fn take(cpu: &mut Cpu<Self>, state: &[u8]) {
+        load("core", cpu, state).expect("and loads");
+    }
+    fn follow(twin: &mut Twin<Self>) {
+        twin.cpu.ready_changes(&mut |at, word| twin.part.words[at] = word);
+        assert_eq!(twin.part.words[..], *twin.cpu.caches().ready_words());
+    }
+}
+
+/// The core a run's blocks ask for their waits, and that the run lands in; its bus, which counts the memory's time; the
+/// frame's part between the runs.
+struct Twin<D: Die> {
+    cpu: Cpu<D>,
+    bus: Bus,
+    part: D::Part,
+    none: (),
+    /// The eighths of the run's first block before the point it began at.
+    before: u64,
+    /// The waits asked for.
+    asked: u64,
+}
+
+impl<D: Die> Twin<D> {
+    fn new() -> Twin<D> {
+        Twin {
+            cpu: Arm::new(),
+            bus: Bus::default(),
+            part: D::Part::default(),
+            none: (),
+            before: 0,
+            asked: 0,
+        }
+    }
+
+    /// The run of `b` that left at `site` with `counts` lands in the core.
+    fn land(&mut self, x: &Machine, b: &Block, (site, counts): (u16, [u64; NCTR])) {
+        let g = &x.regs;
+        let (pc, thumb) = match b.exits[usize::from(site)].pc {
+            Some(pc) => (pc, b.exit_thumb(site)),
+            None => (g.pc, g.thumb),
+        };
+        self.cpu.land(&Landing {
+            r: core::array::from_fn(|i| g.r[i]),
+            pc,
+            thumb,
+            nzcv: g.flags_x(),
+            n: counts[STEPS],
+            units: counts[CYCLES],
+            fold: counts[FOLDS],
+        });
+        self.cpu.land_status(g.psr, g.caches);
+    }
+}
+
+impl cached::Ports for Twin<Cached> {
+    fn starts(&mut self, before: u64) {
+        self.before = before;
+    }
+
+    fn waits(&mut self, what: cached::Use, va: u32, n: u32, now: u64, ready: &mut Ready) -> u32 {
+        let what = match what {
+            cached::Use::Fetch => ngfxe_cpu_arm::Use::Fetch,
+            cached::Use::Load => ngfxe_cpu_arm::Use::Load,
+            cached::Use::Store => ngfxe_cpu_arm::Use::Store,
+        };
+        self.asked += 1;
+        let wait = self.cpu.waits_in_run(&mut self.bus, what, va, n, now - self.before);
+        self.cpu.ready_changes(&mut |at, word| ready.words[at] = word);
+        wait
     }
 }
 
@@ -131,13 +230,22 @@ struct Touch {
     write: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Bus {
     mem: Memory,
     log: Vec<Touch>,
     /// The memory's fold, eighths an instruction: the window's `ws[0]`.
     fold: u8,
+    /// The pages' two bits for the caches in the translation tables, by the page's or the section's number.
+    bits: u32,
+    /// The memory's open row.
+    row: u32,
 }
+
+/// The first level of the tables: every address is its own physical one, a section a megabyte.
+const TABLE: u32 = 0x4000_0000;
+/// The second level, 256 small pages a megabyte: the code's and the data's.
+const COARSE: u32 = 0x4040_0000;
 
 impl ArmBus for Bus {
     fn fetch_region(&mut self, _pa: u32) -> Option<FetchRegion> {
@@ -179,6 +287,36 @@ impl ArmBus for Bus {
         });
         self.mem.put(pa & !(bytes - 1), bytes, value);
         true
+    }
+
+    /// The tables, made as they are read.
+    fn table_read(&mut self, pa: u32) -> Data {
+        let cb = |number: u32| ((self.bits >> (2 * (number % 16))) & 3) << 2;
+        Data::ok(if pa < COARSE {
+            let mb = (pa - TABLE) / 4;
+            if mb == CODE >> 20 || mb == DATA >> 20 {
+                (COARSE + (mb << 10)) | 0b01
+            } else {
+                mb << 20 | 3 << 10 | cb(mb) | 0b10
+            }
+        } else {
+            let page = (pa - COARSE) / 4;
+            page << 12 | 0xFF0 | cb(page) | 0b10
+        })
+    }
+
+    /// Times of a like order to a phone's: another row costs more.
+    fn outside(&mut self, pa: u32, access: Outside) -> Cost {
+        let row = pa >> 11;
+        let opens = if row == self.row { 0 } else { 61 };
+        self.row = row;
+        let takes = match access {
+            Outside::Line => 220,
+            Outside::Read => 124,
+            Outside::Write => 74,
+            Outside::Table => 148,
+        };
+        Cost { opens, takes }
     }
 
     // the plain accesses answer everything
@@ -419,12 +557,14 @@ fn run_on<D: Die, E: Executor<D>>(
     e: &mut E,
     b: &Block,
     x: &mut Machine,
+    twin: &mut Twin<D>,
     from: Option<&ResumeSite>,
     budget: u64,
 ) -> (u16, [u64; NCTR]) {
     let owed = from.map_or([0; NCTR], |r| r.counts);
     let code = e.compile(&b.func);
-    let mut frame: Box<Frame<()>> = Frame::new();
+    let mut frame: Box<Frame<D::Part>> = Frame::new();
+    core::mem::swap(&mut frame.guest, &mut twin.part);
     frame.head.start_run(
         budget + owed[CYCLES] as u64,
         u64::MAX,
@@ -436,11 +576,12 @@ fn run_on<D: Die, E: Executor<D>>(
             regs: &mut x.regs,
             mem: &mut x.arena,
             frame: &mut frame,
-            ports: D::none(&mut ()),
+            ports: <D as ArmGuest>::ports(<D as Die>::ports(twin), owed[CYCLES] as u64),
             writes: None,
             lookup: None,
         },
     );
+    core::mem::swap(&mut frame.guest, &mut twin.part);
     let ex = &b.exits[usize::from(site)];
     let counts = core::array::from_fn(|i| frame.head.counter(i).wrapping_add((ex.counts[i] - owed[i]) as u64));
     (site, counts)
@@ -691,7 +832,12 @@ fn lay(t: &Test, thumb: bool) -> Memory {
     m
 }
 
-fn vector<D: Die>(t: &Test, x: &mut Machine, cpu: &mut Cpu<D>, native: Option<&mut Native<D>>) -> Outcome {
+fn vector<D: Die>(
+    t: &Test,
+    x: &mut Machine,
+    (cpu, twin): (&mut Cpu<D>, &mut Twin<D>),
+    native: Option<&mut Native<D>>,
+) -> Outcome {
     let thumb = t.initial[V_CPSR] & T != 0;
     let wrong = |what: &str| Outcome::Wrong(format!("{:08X} at {:#x}, Thumb {thumb}: {what}", t.opcode, t.base));
     if t.base & if thumb { 1 } else { 3 } != 0 {
@@ -726,8 +872,7 @@ fn vector<D: Die>(t: &Test, x: &mut Machine, cpu: &mut Cpu<D>, native: Option<&m
     // the interpreter's step, for the result or for why there is none to compare
     let mut bus = Bus {
         mem: mem.clone(),
-        log: Vec::new(),
-        fold: 0,
+        ..Bus::default()
     };
     cpu.drop_window();
     let from = time(cpu);
@@ -750,7 +895,7 @@ fn vector<D: Die>(t: &Test, x: &mut Machine, cpu: &mut Cpu<D>, native: Option<&m
     x.clear();
     let ran = loop {
         x.enter(&before, 0, &mem);
-        let ran = run_on::<D, _>(&mut Safe::new(), &b, x, None, 1);
+        let ran = run_on::<D, _>(&mut Safe::new(), &b, x, twin, None, 1);
         let side = b.exits[usize::from(ran.0)].kind == ExitKind::Side;
         if !(side && x.map(x.regs.va, true)) {
             break ran;
@@ -759,7 +904,7 @@ fn vector<D: Die>(t: &Test, x: &mut Machine, cpu: &mut Cpu<D>, native: Option<&m
     if let Some(n) = native {
         let safe = x.left();
         x.enter(&before, 0, &mem);
-        if run_on::<D, _>(n, &b, x, None, 1) != ran || x.left() != safe {
+        if run_on::<D, _>(n, &b, x, twin, None, 1) != ran || x.left() != safe {
             return wrong("the desktop executor leaves another state than the safe one");
         }
     }
@@ -771,11 +916,7 @@ fn vector<D: Die>(t: &Test, x: &mut Machine, cpu: &mut Cpu<D>, native: Option<&m
         if !(misaligned || across || left) {
             return wrong("a side exit for no reason");
         }
-        let found = Bus {
-            mem,
-            log: Vec::new(),
-            fold: 0,
-        };
+        let found = Bus { mem, ..Bus::default() };
         let d = differences(x, &b, ran, &before, &before, &found, (0, Time::default()));
         return if d.is_empty() {
             Outcome::Side
@@ -827,6 +968,7 @@ fn vectors<D: Die>(no_file: &[&str]) {
     let cap = cap();
     let mut x = Machine::new::<D>();
     let mut cpu: Cpu<D> = Arm::new();
+    let mut twin = Twin::<D>::new();
     let mut native = native::<D>();
     let mut table = format!(
         "{:<30} {:>8} {:>10} {:>6} {:>9} {:>8}  kept by the interpreter\n",
@@ -844,7 +986,7 @@ fn vectors<D: Die>(no_file: &[&str]) {
             row[0] += 1;
             let n = (i as u64).is_multiple_of(NATIVE_EVERY).then_some(&mut native);
             let on_native = u64::from(n.is_some());
-            match vector::<D>(t, &mut x, &mut cpu, n) {
+            match vector::<D>(t, &mut x, (&mut cpu, &mut twin), n) {
                 Outcome::Same => {
                     row[1] += 1;
                     n_native += on_native;
@@ -1073,6 +1215,54 @@ fn random_code_through_the_ti915t_front_end() {
     random_code::<Ti915t>(0x0915_7E57);
 }
 
+#[test]
+fn random_code_with_the_caches_time() {
+    random_code::<Cached>(0x0C0D_7E57);
+}
+
+/// The boot code's page.
+const BOOT: u32 = 0x0070_0000;
+
+/// The core's MMU on over the bus's tables and its caches as `control` says (c1), whatever they held gone.
+fn boot<D: Die>(cpu: &mut Cpu<D>, bus: &mut Bus, control: u32) {
+    // MCR p15: c1 (off), c2, c3, c8 and c7 (all entries, all lines), c1; a branch to itself drops what was fetched before
+    let code = [
+        0xEE01_4F10,
+        0xEE02_1F10,
+        0xEE03_2F10,
+        0xEE08_0F17,
+        0xEE07_0F17,
+        0xEE01_3F10,
+        0xEAFF_FFFE,
+    ];
+    for (k, op) in (0..).zip(code) {
+        bus.mem.put(BOOT + 4 * k, 4, op);
+    }
+    let mut r = [0; 16];
+    (r[1], r[2], r[3], r[15]) = (TABLE, 1, control, BOOT);
+    *cpu.regs_mut() = ArchRegs {
+        r,
+        cpsr: 0xDF,
+        bank_mode: 0x1F,
+        ..ArchRegs::default()
+    };
+    cpu.drop_window();
+    // the branch again and again, until one is fetched through the MMU
+    for _ in 0..code.len() + 4 {
+        assert_eq!(cpu.step(bus), StepResult::Ran);
+    }
+    assert_eq!(cpu.pc(), BOOT + 24);
+    assert!(cpu.mmu().walk_of(BOOT).is_some() && !cpu.lagging());
+}
+
+/// An access somewhere in the model of both cores: lines, pages and rows a program would not reach.
+fn elsewhere(g: &mut Rng) -> (ngfxe_cpu_arm::Use, u32, u32) {
+    use ngfxe_cpu_arm::Use::{Fetch, Load, Store};
+    let what = [Fetch, Load, Store][g.below(3) as usize];
+    let base = [CODE, DATA, 0x0123_4000, 0x0A10_0000][g.below(4) as usize];
+    (what, base + (g.below(0x8000) as u32 & !3), g.range(1, 9) as u32)
+}
+
 /// Runs of random code, block by block: each block made with options at random (the window's fold at random too), run
 /// from the interpreter's state within a budget of eighths and held to as many of its steps, each of which started
 /// below the budget; an instruction no block takes is the interpreter's. The TI915T's have its status forms too, some of
@@ -1085,12 +1275,16 @@ fn random_code<D: Die>(seed: u64) {
     let g = &mut Rng::seeded(seed);
     let mut x = Machine::new::<D>();
     let mut cpu: Cpu<D> = Arm::new();
+    let mut twin = Twin::<D>::new();
+    let mut spare = Twin::<D>::new();
     let mut native = native::<D>();
     let (mut runs, mut translated, mut alone) = (0u64, 0u64, 0u64);
     let (mut resumed, mut journaled, mut on_native) = (0u64, 0u64, 0u64);
     // in translated runs: the steps that moved a mask, those with N and Z both set, the cache operations; the runs that
     // left rather than let an interrupt in
     let (mut moved, mut both, mut caches, mut kept_out) = (0u64, 0u64, 0u64, 0u64);
+    // the runs whose every access was ready
+    let mut ready = 0u64;
     let mut kinds: BTreeMap<String, u64> = BTreeMap::new();
     for program in 0..PROGRAMS {
         let thumb = g.chance(50);
@@ -1116,6 +1310,13 @@ fn random_code<D: Die>(seed: u64) {
                 bus.mem.put(at + k, 4, op);
             }
         }
+        for a in (0..if D::CACHED && !thumb { PAGE_BYTES } else { 0 }).step_by(4) {
+            // no write of the coprocessor but the cache operations: the regime stays
+            let op = bus.mem.get(CODE + a, 4);
+            if op & 0x0F10_0010 == 0x0E00_0010 && (op >> 16) & 0xF != 7 {
+                bus.mem.put(CODE + a, 4, 0xE1A0_0000);
+            }
+        }
         for a in (0..2 * PAGE_BYTES).step_by(4) {
             bus.mem.put(DATA + a, 4, value(g));
         }
@@ -1128,6 +1329,16 @@ fn random_code<D: Die>(seed: u64) {
         let ws = [g.u8(); 4];
         bus.fold = ws[0];
         cpu.drop_window();
+        if D::CACHED {
+            // the pages' bits at random, mostly the copy-back's; the caches and the write buffer mostly on
+            bus.bits = if g.chance(70) { 0xFFFF_FFFF } else { g.u32() };
+            let off = |g: &mut Rng, bit: u32| if g.chance(15) { bit } else { 0 };
+            let control = 0x100D & !(off(g, 4) | off(g, 8));
+            twin.bus = bus.clone();
+            boot::<D>(&mut cpu, &mut bus, control);
+            boot::<D>(&mut twin.cpu, &mut twin.bus, control);
+            cpu.regs_mut().r[15] = 0;
+        }
         // the interrupt lines that are up, as the masks that keep them out
         let mut up = 0;
         // the last run's block, for a run from one of its resume points
@@ -1138,7 +1349,9 @@ fn random_code<D: Die>(seed: u64) {
                 end: CODE + PAGE_BYTES,
                 ws,
             };
-            if !win.holds(cpu.pc(), 4) || g.chance(15) {
+            // a mode the code made that is none has no state to save
+            let lost = D::CACHED && !mode::is_valid(cpu.regs().bank_mode);
+            if !win.holds(cpu.pc(), 4) || lost || g.chance(15) {
                 *cpu.regs_mut() = ArchRegs {
                     r: registers(g),
                     // System mode, the reserved bits anything: a block keeps them
@@ -1169,11 +1382,20 @@ fn random_code<D: Die>(seed: u64) {
                 c.r[15] = at.pc;
                 c.cpsr = (c.cpsr & !T) | if b.thumb { T } else { 0 };
             }
+            if D::CACHED {
+                *twin.cpu.regs_mut() = cpu.regs().clone();
+                for _ in 0..if g.chance(15) { 6 } else { 0 } {
+                    let (what, va, n) = elsewhere(g);
+                    let wait = cpu.waits_in_run(&mut bus, what, va, n, 0);
+                    assert_eq!(twin.cpu.waits_in_run(&mut twin.bus, what, va, n, 0), wait);
+                }
+                D::follow(&mut twin);
+            }
             let before = cpu.regs().clone();
             let in_thumb = cpu.is_thumb();
             // a run starts with every line that is up masked
             x.held = up & before.cpsr;
-            let made = if !D::STATUS && before.cpsr & NZ == NZ {
+            let made = if (!D::STATUS && before.cpsr & NZ == NZ) || (D::CACHED && cpu.lagging()) {
                 None
             } else if resume.is_some() {
                 resume
@@ -1200,13 +1422,17 @@ fn random_code<D: Die>(seed: u64) {
                 D::make(&code, before.r[15], in_thumb, &o).ok().map(|b| (b, o, None))
             };
             let Some((b, o, from)) = made else {
-                cpu.step(&mut bus);
+                cpu.run_step(&mut bus);
+                if D::CACHED {
+                    twin.cpu.run_step(&mut twin.bus);
+                    assert!(D::saved(&mut twin.cpu) == D::saved(&mut cpu), "a step alone");
+                }
                 bus.log.clear();
                 steps += 1;
                 alone += 1;
                 continue;
             };
-            let budget = if g.chance(30) { g.range(1, 96) } else { 64 * 12 };
+            let budget = if g.chance(30) { g.range(1, 96) } else { 64 * 12 } * if D::CACHED { 16 } else { 1 };
             let jidx = if g.chance(90) { 0 } else { JCAP - g.below(24) as u32 };
             x.clear();
             x.map(DATA, true);
@@ -1214,7 +1440,16 @@ fn random_code<D: Die>(seed: u64) {
             x.map(CODE, false);
             x.map_journal();
             x.enter(&before, jidx, &bus.mem);
-            let ran = run_on::<D, _>(&mut Safe::new(), &b, &mut x, from.as_ref(), budget);
+            let on_the_desktop = runs.is_multiple_of(NATIVE_EVERY);
+            if D::CACHED && on_the_desktop {
+                // the desktop executor's twin: the state alone, so nothing is ready
+                D::take(&mut spare.cpu, &D::saved(&mut twin.cpu));
+                spare.bus = twin.bus.clone();
+                D::follow(&mut spare);
+            }
+            let asked = twin.asked;
+            let ran = run_on::<D, _>(&mut Safe::new(), &b, &mut x, &mut twin, from.as_ref(), budget);
+            ready += u64::from(D::CACHED && twin.asked == asked);
             let (n, kind) = (ran.1[STEPS], b.exits[usize::from(ran.0)].kind);
             let what = || {
                 format!(
@@ -1223,11 +1458,26 @@ fn random_code<D: Die>(seed: u64) {
                     b.pc, b.len
                 )
             };
-            if runs.is_multiple_of(NATIVE_EVERY) {
+            if D::CACHED {
+                twin.land(&x, &b, ran);
+            }
+            if on_the_desktop {
                 let safe = x.left();
                 x.enter(&before, jidx, &bus.mem);
-                let same = run_on::<D, _>(&mut native, &b, &mut x, from.as_ref(), budget) == ran && x.left() == safe;
-                assert!(same, "{}: the desktop executor leaves another state", what());
+                let same = run_on::<D, _>(&mut native, &b, &mut x, &mut spare, from.as_ref(), budget) == ran;
+                assert!(
+                    same && x.left() == safe,
+                    "{}: the desktop executor leaves another state",
+                    what()
+                );
+                if D::CACHED {
+                    spare.land(&x, &b, ran);
+                    assert!(
+                        D::saved(&mut spare.cpu) == D::saved(&mut twin.cpu) && spare.bus.row == twin.bus.row,
+                        "{}: the desktop executor asks for other waits",
+                        what()
+                    );
+                }
                 on_native += 1;
             }
             // as many steps of the interpreter, its state and its time before each kept; each step started below the
@@ -1238,7 +1488,7 @@ fn random_code<D: Die>(seed: u64) {
             for _ in 0..n {
                 let (at, masks) = (since(&cpu, start).units, cpu.cpsr() & MASKS);
                 assert!(at < budget, "{}: a step started at {at} eighths", what());
-                assert_eq!(cpu.step(&mut bus), StepResult::Ran, "{}", what());
+                assert_eq!(cpu.run_step(&mut bus), StepResult::Ran, "{}", what());
                 assert_eq!(x.held & !cpu.cpsr(), 0, "{}: an interrupt let in", what());
                 moved += u64::from(cpu.cpsr() & MASKS != masks);
                 both += u64::from(cpu.cpsr() & NZ == NZ);
@@ -1253,6 +1503,19 @@ fn random_code<D: Die>(seed: u64) {
                 journaled += 1;
             }
             assert!(d.is_empty(), "{}:{d}", what());
+            if D::CACHED {
+                let same = D::saved(&mut twin.cpu) == D::saved(&mut cpu) && twin.bus.row == bus.row;
+                let of = |c: &Cpu<D>, b: &Bus| (c.count(), c.memory().1, c.counts().steps, b.row);
+                assert!(
+                    same,
+                    "{}: the cores differ after the run: count, memory done, steps, row {:?}/{:?}",
+                    what(),
+                    of(&twin.cpu, &twin.bus),
+                    of(&cpu, &bus)
+                );
+                twin.bus.mem = bus.mem.clone();
+                D::follow(&mut twin);
+            }
             *kinds.entry(format!("{kind:?}")).or_insert(0) += 1;
             runs += 1;
             translated += n;
@@ -1260,7 +1523,12 @@ fn random_code<D: Die>(seed: u64) {
             resumed += u64::from(from.is_some());
             if kind == ExitKind::Side {
                 // the instruction it left at is the interpreter's (it may write the code)
-                cpu.step(&mut bus);
+                cpu.run_step(&mut bus);
+                if D::CACHED {
+                    twin.cpu.run_step(&mut twin.bus);
+                    let same = D::saved(&mut twin.cpu) == D::saved(&mut cpu);
+                    assert!(same, "{}: the cores differ after the step behind the run", what());
+                }
                 kept_out += u64::from(x.held & !cpu.cpsr() != 0);
                 steps += 1;
                 alone += 1;
@@ -1274,10 +1542,15 @@ fn random_code<D: Die>(seed: u64) {
         "{}, random code: {runs} runs, {translated} steps, the same as the interpreter ({kinds:?}; {resumed} from a \
          resume point, {journaled} journaled, {on_native} on the desktop executor too); {alone} steps the interpreter's \
          alone; {moved} masks moved, {caches} cache operations, {both} steps with N and Z both set, {kept_out} runs left \
-         before an interrupt",
-        D::NAME
+         before an interrupt; {} waits asked for, none in {ready} runs",
+        D::NAME,
+        twin.asked
     ));
-    if D::STATUS {
+    if D::CACHED {
+        // the cache operations are the interpreter's
+        assert!([moved, both, kept_out].iter().all(|n| *n > 20) && caches == 0);
+        assert!(twin.asked > 1000 && ready > 100);
+    } else if D::STATUS {
         assert!([moved, both, caches, kept_out].iter().all(|n| *n > 20));
     } else {
         assert_eq!([moved, both, caches, kept_out], [0; 4]);

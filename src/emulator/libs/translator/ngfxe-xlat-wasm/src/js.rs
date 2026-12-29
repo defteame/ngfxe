@@ -98,6 +98,13 @@ extern "C" fn xl_far_write<G: Guest>(cb: *mut u8, frame: *mut u8, word: i64, val
     cb.far_write(frame, word, value, at)
 }
 
+/// `ask(cb, frame, a, b, what)` ([`Cb::ask`]).
+extern "C" fn xl_ask<G: Guest>(cb: *mut u8, frame: *mut u8, a: i64, b: i64, what: i64) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.ask(frame, a, b, what)
+}
+
 /// `waits(cb, frame)` ([`Cb::waits`]).
 extern "C" fn xl_waits<G: Guest>(cb: *mut u8, frame: *mut u8) -> i64 {
     // SAFETY: as `xl_fill`
@@ -228,6 +235,12 @@ impl<G: Guest> JsHost<G> {
             let f = xl_far_write::<G> as extern "C" fn(*mut u8, *mut u8, i64, i64, i64) -> i64 as usize;
             let func: JsValue = table.get(f as u32)?.into();
             Reflect::set(&x, &crate::lower::FAR_WRITE_FUNC.into(), &func)?;
+        }
+        // the model's, which only a module whose blocks ask it imports
+        {
+            let f = xl_ask::<G> as extern "C" fn(*mut u8, *mut u8, i64, i64, i64) -> i64 as usize;
+            let func: JsValue = table.get(f as u32)?.into();
+            Reflect::set(&x, &crate::lower::ASK_FUNC.into(), &func)?;
         }
         let imports = Object::new();
         Reflect::set(&imports, &IMPORT_MODULE.into(), &x)?;

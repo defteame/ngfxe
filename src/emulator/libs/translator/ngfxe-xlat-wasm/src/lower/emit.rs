@@ -36,6 +36,8 @@ impl<G: Guest> L<'_, G> {
     const ATTR: u32 = (part_offset::<G::Part>() + G::ATTR.offset) as u32;
     /// The fetch mirror in the frame, a word a block (`Inst::Fetched`; [`Guest::MIRROR`]).
     const MIRROR: u32 = (part_offset::<G::Part>() + G::MIRROR.offset) as u32;
+    /// The index mask of that mirror.
+    const MIRROR_MASK: i32 = (if G::MIRROR.len == 0 { 1 } else { G::MIRROR.len } - 1) as i32;
     /// The index mask of the attribute table.
     const ATTR_MASK: i32 = (if G::ATTR.len == 0 { 1 } else { G::ATTR.len } - 1) as i32;
     /// The coprocessor's second result in the frame (`Inst::Copr`; `Guest::COPR`).
@@ -656,6 +658,36 @@ impl<G: Guest> L<'_, G> {
                 self.i(I::I64Const(i64::from(*tag) << 8 | i64::from(*lines)));
                 self.i(I::I64Eq);
                 self.i(I::I64ExtendI32U);
+                self.def_end(*dst);
+            }
+            Inst::Mirrored { dst, index, word } => {
+                self.def_begin(*dst);
+                self.i(I::LocalGet(FRAME));
+                let at = match index {
+                    Val::C(i) => 4 * (*i as u32 & Self::MIRROR_MASK as u32),
+                    Val::V(_) => {
+                        self.addr32(*index, Self::MIRROR_MASK);
+                        self.i(I::I32Const(2));
+                        self.i(I::I32Shl);
+                        self.i(I::I32Add);
+                        0
+                    }
+                };
+                self.i(I::I64Load32U(ma(Self::MIRROR + at, 2)));
+                self.val(*word);
+                self.i(I::I64Eq);
+                self.i(I::I64ExtendI32U);
+                self.def_end(*dst);
+            }
+            Inst::Ask { dst, a, b, what } => {
+                // its module imports the call ([`optional_imports`])
+                self.def_begin(*dst);
+                self.i(I::LocalGet(CB));
+                self.i(I::LocalGet(FRAME));
+                self.val(*a);
+                self.val(*b);
+                self.i(I::I64Const(i64::from(*what)));
+                self.i(I::Call(ASK));
                 self.def_end(*dst);
             }
             Inst::Fill { dst, lo, hi, frozen } => {

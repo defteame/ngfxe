@@ -50,6 +50,7 @@ use super::guest::{
     CACHES, FC, FNZ, FNZX, FOLDS, FV, HELD, JCAP, JENTRY, JHOP, JIDX, JVA, LEAD, NF, PAGE, PSR, R, READS, THUMB,
     Ti925t, VA, WRITES,
 };
+use crate::cached::{LINE, Use};
 use crate::front::{Block, Flow, FrontOptions, M, MAX_INSNS, Out, ResumeSite, Src, Window};
 
 /// The builder.
@@ -76,10 +77,27 @@ struct At<'a> {
     room: u32,
     /// The eighths of a cycle each instruction of the window costs beyond its cycles: the memory's fold.
     fold: i64,
-    /// The TI915T's blocks ([`make_status`]).
+    /// What the guest's core states.
+    core: Core,
+}
+
+/// What a guest's core states of its blocks.
+#[derive(Clone, Copy, Default)]
+struct Core {
+    /// `MRS` and `MSR` of the CPSR translated, N and Z both set held ([`make_status`]).
     status: bool,
-    /// The guest's core stores a base it writes back as it stood (its variant's `STORES_OLD_BASE` in `ngfxe-cpu-arm`).
+    /// The core stores a base it writes back as it stood (its variant's `STORES_OLD_BASE` in `ngfxe-cpu-arm`).
     old_base: bool,
+    /// Each access waits for the memory as the caches say ([`make_cached`]).
+    cached: bool,
+}
+
+/// What an instruction still waits for, of a core with caches: the line it comes from, where the one before it came from
+/// another, by its address; its data, by kind, first address and words.
+#[derive(Clone, Copy, Default)]
+struct Due {
+    line: Option<u32>,
+    data: Option<(Use, Val, u32)>,
 }
 
 /// One instruction's translation.
@@ -87,6 +105,7 @@ struct Ix<'a, 'b> {
     b: &'b mut B,
     at: &'b At<'a>,
     out: &'b mut Out,
+    due: &'b mut Due,
 }
 
 impl Ix<'_, '_> {
@@ -128,7 +147,7 @@ impl Ix<'_, '_> {
 
     /// N and Z from the 32-bit result `d` (kept as it: N its bit 31, Z its being 0), C and V as they were.
     fn nz(&mut self, d: Val) {
-        if self.at.status {
+        if self.at.core.status {
             self.b.st(FNZX, d);
             self.out.result = true;
         } else {
@@ -205,7 +224,7 @@ impl Ix<'_, '_> {
         if c & 0xF == 0xE {
             return Val::C(1);
         }
-        let [n, z, cf, v] = if self.at.status {
+        let [n, z, cf, v] = if self.at.core.status {
             self.flags_x()
         } else {
             let b = &mut *self.b;
@@ -288,13 +307,14 @@ impl Ix<'_, '_> {
             let a = self.add32(first, c32(k * w.bytes()));
             got.push(self.b.read(a, acc));
         }
+        self.due_data(Use::Load, first, n);
         Ok(got)
     }
 
     /// The value at `a`, `w` wide: asked of the run's devices where the source says so ([`Src::far`]).
     fn load1(&mut self, a: Val, w: W) -> Translated<Val> {
         let pc = self.at.pcv.wrapping_sub(if self.at.thumb { 4 } else { 8 });
-        if self.at.status && w == W::B32 && self.at.src.far(pc) {
+        if self.at.core.status && !self.at.core.cached && w == W::B32 && self.at.src.far(pc) {
             return self.far(a);
         }
         let got = self.load(a, w, 1)?;
@@ -338,7 +358,7 @@ impl Ix<'_, '_> {
         // a lead run's: the switch read at run time, the room checked first
         let lead = if journal {
             None
-        } else if self.at.status {
+        } else if self.at.core.status {
             self.lead_entries(&at, w);
             None
         } else {
@@ -366,6 +386,7 @@ impl Ix<'_, '_> {
         for (&a, &v) in at.iter().zip(vals) {
             self.b.write(a, v, acc);
         }
+        self.due_data(Use::Store, first, n);
         match lead {
             None if !journal => {}
             None => self.journal_done(n),
@@ -444,13 +465,13 @@ impl Ix<'_, '_> {
         let steps = self.b.steps_now();
         let mut words = alloc::vec![c32(key), steps, Val::C(0), Val::C(0)];
         words.extend((0..15).map(|i| self.reg(i)));
-        let nz = self.b.ld(if self.at.status { FNZX } else { FNZ });
+        let nz = self.b.ld(if self.at.core.status { FNZX } else { FNZ });
         let c = self.b.ld(FC);
         let v = self.b.ld(FV);
         let v = self.b.shl(v, 1);
         let mut cv = self.b.or(c, v);
         let (mut nz, mut psr) = (nz, Val::C(0));
-        if self.at.status {
+        if self.at.core.status {
             // bit 2: N and Z both set
             let both = self.b.shru(nz, 32);
             let both = self.b.shl(both, 2);
@@ -465,6 +486,27 @@ impl Ix<'_, '_> {
         self.journal(0, &words);
         self.journal_done(JHOP);
         Ok(())
+    }
+
+    // ---- the waits -----------------------------------------------------------------------------------------------
+
+    /// The instruction waits for the `n` units from `first` on, of a core with caches.
+    fn due_data(&mut self, what: Use, first: Val, n: u32) {
+        if self.at.core.cached {
+            self.due.data = Some((what, first, n));
+        }
+    }
+
+    /// The waits still due: the line's, then the data's. Past the instruction's guards alone, as nothing may leave at its
+    /// side exit once a wait is taken.
+    fn waits(&mut self) {
+        let due = core::mem::take(self.due);
+        if let Some(pc) = due.line {
+            wait_in(self.b, Use::Fetch, c32(pc), 1);
+        }
+        if let Some((what, first, n)) = due.data {
+            wait_in(self.b, what, first, n);
+        }
     }
 
     // ---- the flow ------------------------------------------------------------------------------------------------
@@ -650,6 +692,46 @@ fn count_in(b: &mut B, units: i64, fold: i64, reads: u32) {
     b.count(READS, i64::from(reads));
 }
 
+/// The `n` words from `first` on wait as the accesses `what` where the code stands ([`crate::cached`]): nothing where the
+/// words of what is ready name every line of theirs, else what the model answers, in the time and in the census's fold.
+fn wait_in(b: &mut B, what: Use, first: Val, n: u32) {
+    let mut ready: Option<Val> = None;
+    // the first word, one in each line after it, the last
+    let mut k = 0;
+    loop {
+        let a = if k == 0 {
+            first
+        } else {
+            let a = b.add(first, c32(4 * k));
+            b.and(a, Val::C(M))
+        };
+        let line = b.shru(a, i64::from(LINE.trailing_zeros()));
+        let at = b.and(line, c32(what.sets() - 1));
+        let at = b.add(at, c32(what.first()));
+        let r = b.mirrored(at, line);
+        ready = Some(match ready {
+            Some(all) => b.and(all, r),
+            None => r,
+        });
+        if k + 1 >= n {
+            break;
+        }
+        k = (k + LINE / 4).min(n - 1);
+    }
+    let Some(ready) = ready else { return };
+    let not = b.eqz(ready);
+    b.if_(
+        not,
+        |b| {
+            let now = b.cycles_now();
+            let stall = b.ask(what.ask(n), first, now);
+            b.count_val(CYCLES, stall);
+            b.count_val(FOLDS, stall);
+        },
+        |_| {},
+    );
+}
+
 /// The constant `v`.
 fn c32(v: u32) -> Val {
     Val::C(i64::from(v))
@@ -661,7 +743,7 @@ fn c32(v: u32) -> Val {
 ///
 /// Where no instruction of it translates: why the first is the interpreter's.
 pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
-    make(src, pc, thumb, opts, false, false)
+    make(src, pc, thumb, opts, Core::default())
 }
 
 /// [`make_with`] for the TI915T ([`crate::ti915t`]): `MRS` and `MSR` of the CPSR in the mode as it is and the cache
@@ -671,18 +753,32 @@ pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Re
 ///
 /// As [`make_with`]'s.
 pub fn make_status(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
-    make(src, pc, thumb, opts, true, false)
+    let core = Core {
+        status: true,
+        ..Core::default()
+    };
+    make(src, pc, thumb, opts, core)
 }
 
-/// The block, by what the guest's core states: [`At::status`], [`At::old_base`].
-fn make(
-    src: &dyn Src,
-    pc: u32,
-    thumb: bool,
-    opts: &FrontOptions,
-    status: bool,
-    old_base: bool,
-) -> Result<Block, &'static str> {
+/// [`make_status`] for a TI925T with its caches' time ([`crate::cached`]): each instruction that comes from another line
+/// than the one before it and each data access wait as the caches say, a block store stores the old base, and the cache
+/// operations are the interpreter's, as every other write of the coprocessor. The block's resume points are the
+/// instructions that ask for their line.
+///
+/// # Errors
+///
+/// As [`make_with`]'s.
+pub fn make_cached(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
+    let core = Core {
+        status: true,
+        old_base: true,
+        cached: true,
+    };
+    make(src, pc, thumb, opts, core)
+}
+
+/// The block, by what the guest's core states.
+fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions, core: Core) -> Result<Block, &'static str> {
     let win = src.window(pc).ok_or("no executable window")?;
     let width = if thumb { 2 } else { 4 };
     let mut b = B::new(&[]);
@@ -701,6 +797,8 @@ fn make(
     let mut seen: Vec<u32> = Vec::new();
     // the resume points marked: each one's index among the builder's marks and its instruction's pc
     let mut points: Vec<(usize, u32)> = Vec::new();
+    // the line the last instruction came from, of a core with caches
+    let mut line = None;
     while n < MAX_INSNS {
         if !win.holds(x, width) {
             why = "the window's end";
@@ -724,7 +822,9 @@ fn make(
             why = "another block's entry";
             break;
         }
-        if opts.resumes && n > 0 {
+        let asks = core.cached && line != Some(x / LINE);
+        let resumes = opts.resumes && (asks || !core.cached);
+        if resumes && n > 0 {
             // a resume point: the code from here assumes nothing from the code before it
             b.forget_all();
             out.result = false;
@@ -760,16 +860,20 @@ fn make(
             seen: &seen,
             room: MAX_INSNS - n,
             fold: i64::from(win.ws[0]),
-            status,
-            old_base,
+            core,
+        };
+        let mut due = Due {
+            line: asks.then_some(x),
+            data: None,
         };
         let mut ix = Ix {
             b: &mut b,
             at: &at,
             out: &mut out,
+            due: &mut due,
         };
         // the hop's record at a journaled block's top and at each resume point
-        let hop = if opts.journal && (n == 0 || opts.resumes) {
+        let hop = if opts.journal && (n == 0 || resumes) {
             ix.hop_record(crate::dispatch::key(x, thumb))
         } else {
             Ok(())
@@ -781,6 +885,11 @@ fn make(
                 arm::insn(&mut ix, src.code32(x))
             }
         });
+        debug_assert!(
+            r.is_err() || (due.line.is_none() && due.data.is_none()),
+            "a wait left out"
+        );
+        line = Some(x / LINE);
         match r {
             Ok(Flow::Next) => {
                 n += 1;

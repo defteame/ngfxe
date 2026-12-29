@@ -136,6 +136,13 @@ extern "C" fn xl_far_write<G: Guest>(cb: *mut u8, frame: *mut u8, word: i64, val
     cb.far_write(frame, word, value, at)
 }
 
+/// A question to the guest's model ([`Cb::ask`]).
+extern "C" fn xl_ask<G: Guest>(cb: *mut u8, frame: *mut u8, a: i64, b: i64, what: i64) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.ask(frame, a, b, what)
+}
+
 /// A bundle's waits taken in the block ([`Cb::waits`]).
 extern "C" fn xl_waits<G: Guest>(cb: *mut u8, frame: *mut u8) -> i64 {
     // SAFETY: as `xl_fill`
@@ -177,6 +184,7 @@ struct Compiler<G: Guest> {
     far2: FuncId,
     waits: FuncId,
     far_write: FuncId,
+    ask: FuncId,
     log: FuncId,
     fill: FuncId,
     cross: FuncId,
@@ -235,6 +243,7 @@ impl<G: Guest> Compiler<G> {
         builder.symbol("xl_far_read2", xl_far_read2::<G> as *const u8);
         builder.symbol("xl_waits", xl_waits::<G> as *const u8);
         builder.symbol("xl_far_write", xl_far_write::<G> as *const u8);
+        builder.symbol("xl_ask", xl_ask::<G> as *const u8);
         builder.symbol("xl_log_write", xl_log_write::<G> as *const u8);
         builder.symbol("xl_fill", xl_fill::<G> as *const u8);
         builder.symbol("xl_cross", xl_cross::<G> as *const u8);
@@ -265,6 +274,7 @@ impl<G: Guest> Compiler<G> {
         let far2 = decl(&mut module, "xl_far_read2", &rs)?;
         let waits = decl(&mut module, "xl_waits", &wt)?;
         let far_write = decl(&mut module, "xl_far_write", &fw)?;
+        let ask = decl(&mut module, "xl_ask", &fw)?;
         let write = decl(&mut module, "xl_port_write", &ws)?;
         let log = decl(&mut module, "xl_log_write", &ls)?;
         let fill = decl(&mut module, "xl_fill", &ws)?;
@@ -285,6 +295,7 @@ impl<G: Guest> Compiler<G> {
             far2,
             waits,
             far_write,
+            ask,
             log,
             fill,
             cross,
@@ -343,6 +354,8 @@ impl<G: Guest> Compiler<G> {
                 .then(|| self.module.declare_func_in_func(self.waits, &mut self.ctx.func)),
             far_write: holds(f, |y| matches!(y, Inst::FarWrite { .. }))
                 .then(|| self.module.declare_func_in_func(self.far_write, &mut self.ctx.func)),
+            ask: holds(f, |y| matches!(y, Inst::Ask { .. }))
+                .then(|| self.module.declare_func_in_func(self.ask, &mut self.ctx.func)),
             log: self.module.declare_func_in_func(self.log, &mut self.ctx.func),
             fill: self.module.declare_func_in_func(self.fill, &mut self.ctx.func),
             cross: self.module.declare_func_in_func(self.cross, &mut self.ctx.func),

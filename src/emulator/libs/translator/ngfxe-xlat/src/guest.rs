@@ -171,6 +171,12 @@ pub trait Guest: Sized + 'static {
         0
     }
 
+    /// Word `i` of the mirror (below [`Guest::MIRROR`]'s length).
+    fn mirror(fr: &Frame<Self::Part>, i: usize) -> u32 {
+        let _ = (fr, i);
+        0
+    }
+
     /// Whether block `block` of the fetch mirror holds tag `tag` with every line of `lines` valid.
     fn fetched(fr: &Frame<Self::Part>, block: u8, tag: u16, lines: u8) -> bool {
         let _ = (fr, block, tag, lines);
@@ -219,6 +225,13 @@ pub trait Guest: Sized + 'static {
     fn fill(fr: &mut Frame<Self::Part>, p: &mut Self::Ports<'_>, lo: u32, hi: u32, frozen: bool) -> i64 {
         let _ = (fr, p, lo, hi, frozen);
         -1
+    }
+
+    /// A question to the guest's model beside the code (`Inst::Ask`): what it answers to `what` with `a` and `b`, having
+    /// brought the mirror up to date. 0 by default.
+    fn ask(fr: &mut Frame<Self::Part>, p: &mut Self::Ports<'_>, a: i64, b: i64, what: u32) -> i64 {
+        let _ = (fr, p, a, b, what);
+        0
     }
 
     /// A bundle's waits taken in the block (`Inst::Waits`): the cycles they add, or −1 with nothing taken where the

@@ -113,6 +113,9 @@ fn module_of(bodies: &[Function], names: Option<(&str, &[String])>, imported: u3
     if imported > FAR_WRITE {
         imports.import(IMPORT_MODULE, FAR_WRITE_FUNC, EntityType::Function(T_FAR_WRITE));
     }
+    if imported > ASK {
+        imports.import(IMPORT_MODULE, ASK_FUNC, EntityType::Function(T_FAR_WRITE));
+    }
     m.section(&imports);
     let mut funcs = FunctionSection::new();
     for _ in bodies {

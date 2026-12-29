@@ -25,7 +25,10 @@
 //! - Two TLBs of 64 entries, one for fetches and one for data (`tlb.rs`): an access whose page neither names waits for
 //!   the walk's one or two words, also where the cache then serves it \[D\].
 
+mod ready;
 mod tlb;
+
+pub use ready::{NONE as NO_LINE_READY, Use, WORDS as READY_WORDS};
 
 use alloc::boxed::Box;
 use alloc::vec;
@@ -108,6 +111,24 @@ pub trait Caches: Clone + Default + Visit + 'static {
     const LINE: u32 = 16;
     /// The write buffer's words.
     const BUFFER: u32 = 0;
+
+    /// Whether the access `what` at `mva` costs nothing and moves nothing the caches hold: where it does, none of the
+    /// calls below is made for it.
+    #[inline(always)]
+    fn ready(&self, what: Use, mva: u32) -> bool {
+        let _ = (what, mva);
+        false
+    }
+
+    /// The words of what is ready, each at its place ([`Use::word`]): for a copy of them beside translated code.
+    fn ready_words(&self) -> &[u32] {
+        &[]
+    }
+
+    /// Tells `f` each of them that changed since the last call, with its place.
+    fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
+        let _ = f;
+    }
 
     /// An instruction's fetch from the line of `mva`: what it asks outside, or `None` where the line is held.
     fn fetch(&mut self, mva: u32) -> Option<Outside>;
@@ -318,6 +339,8 @@ pub struct Ti925tCaches {
     frames: Box<[[u32; 2]; DATA_SETS]>,
     /// The TLBs, by [`Side`].
     tlbs: [tlb::Tlb; 2],
+    /// What asks for nothing.
+    ready: ready::Ready,
 }
 
 impl Default for Ti925tCaches {
@@ -328,11 +351,18 @@ impl Default for Ti925tCaches {
             data: Lines::default(),
             frames: boxed([0; 2]),
             tlbs: Default::default(),
+            ready: ready::Ready::default(),
         }
     }
 }
 
 impl Ti925tCaches {
+    /// Whether an instruction's fetch asks for its line alone: the instruction cache is on, and the MMU.
+    #[must_use]
+    pub const fn fetches_lines(&self) -> bool {
+        self.control & (C1_I | C1_M) == C1_I | C1_M
+    }
+
     /// Whether the data cache is on: C, with the MMU on.
     #[inline(always)]
     const fn data_on(&self) -> bool {
@@ -355,6 +385,11 @@ impl Ti925tCaches {
         if dropped {
             *tag = 0;
         }
+        let at = set as u32 * LINE;
+        self.ready.unset(Use::Store, at);
+        if dropped {
+            self.ready.unset(Use::Load, at);
+        }
     }
 
     /// The set and way of an operation on one line: by its virtual address (`opc2` 1), where it is held, or by its set
@@ -369,13 +404,43 @@ impl Ti925tCaches {
     }
 }
 
+impl Ti925tCaches {
+    /// The data line of `mva` is held and the last one its set used.
+    fn used(&mut self, mva: u32) {
+        if self.translated(Side::Data, mva) {
+            self.ready.used(mva);
+        } else {
+            self.ready.unset(Use::Load, mva);
+            self.ready.unset(Use::Store, mva);
+        }
+    }
+}
+
 impl Caches for Ti925tCaches {
     const BUFFER: u32 = 17;
+
+    #[inline(always)]
+    fn ready(&self, what: Use, mva: u32) -> bool {
+        self.ready.is(what, mva)
+    }
+
+    fn ready_words(&self) -> &[u32] {
+        self.ready.words()
+    }
+
+    fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
+        self.ready.changes(f);
+    }
 
     #[inline]
     fn fetch(&mut self, mva: u32) -> Option<Outside> {
         if self.control & C1_I == 0 {
             return Some(Outside::Read);
+        }
+        if self.translated(Side::Code, mva) {
+            self.ready.set(Use::Fetch, mva);
+        } else {
+            self.ready.unset(Use::Fetch, mva);
         }
         if self.code.hit(mva) {
             return None;
@@ -384,9 +449,13 @@ impl Caches for Ti925tCaches {
         Some(Outside::Line)
     }
 
-    #[inline(always)]
+    #[inline]
     fn serves(&mut self, mva: u32) -> bool {
-        self.data_on() && self.data.hit(mva)
+        let held = self.data_on() && self.data.hit(mva);
+        if held {
+            self.used(mva);
+        }
+        held
     }
 
     fn load(&mut self, mva: u32, pa: u32, bits: PageBits) -> Load {
@@ -396,6 +465,7 @@ impl Caches for Ti925tCaches {
         let set = Lines::<DATA_SETS>::set(mva);
         let (way, old) = self.data.take(mva);
         let frame = core::mem::replace(&mut self.frames[set][way], pa & !(LINE - 1));
+        self.used(mva);
         Load::Line((old & DIRTY != 0).then_some(frame))
     }
 
@@ -405,10 +475,15 @@ impl Caches for Ti925tCaches {
         if on && let Some(way) = self.data.way(mva) {
             let set = Lines::<DATA_SETS>::set(mva);
             self.data.recent[set] = way as u8;
+            self.used(mva);
             if bits.cacheable && bits.bufferable {
                 self.data.tags[set][way] |= DIRTY;
+                if self.ready.is(Use::Load, mva) {
+                    self.ready.set(Use::Store, mva);
+                }
                 return Store::Held;
             }
+            self.ready.unset(Use::Store, mva);
         }
         Store::Out {
             buffered: self.buffer_on() && (bits.bufferable || (on && bits.cacheable)),
@@ -421,15 +496,27 @@ impl Caches for Ti925tCaches {
     }
 
     fn walked(&mut self, side: Side, mva: u32, mask: u32) {
-        self.tlbs[side as usize].take(mva, mask);
+        let [base, mask] = self.tlbs[side as usize].take(mva, mask);
+        if mask != 0 {
+            self.ready.leaves(side, base, mask);
+        }
     }
 
     fn written(&mut self, reg: CpReg, value: u32, out: &mut dyn FnMut(u32)) -> bool {
         if reg == CpReg::p15(0, 1, 0, 0) {
             self.control = value;
+            self.ready.clear_all();
             return false;
         }
         if (reg.cp, reg.opc1, reg.crn) == (15, 0, 8) {
+            // an entry's going takes its whole side's
+            if matches!(reg.crm, 5 | 7) {
+                self.ready.clear(Use::Fetch);
+            }
+            if matches!(reg.crm, 6 | 7) {
+                self.ready.clear(Use::Load);
+                self.ready.clear(Use::Store);
+            }
             let [code, data] = &mut self.tlbs;
             match (reg.crm, reg.opc2) {
                 (7, 0) => {
@@ -452,13 +539,26 @@ impl Caches for Ti925tCaches {
             (7, 0) => {
                 self.code.drop_all();
                 self.data.drop_all();
+                self.ready.clear_all();
             }
-            (5, 0) => self.code.drop_all(),
-            (5, 1) => self.code.drop_line(value),
-            (6, 0) => self.data.drop_all(),
+            (5, 0) => {
+                self.code.drop_all();
+                self.ready.clear(Use::Fetch);
+            }
+            (5, 1) => {
+                self.code.drop_line(value);
+                self.ready.unset(Use::Fetch, value);
+            }
+            (6, 0) => {
+                self.data.drop_all();
+                self.ready.clear(Use::Load);
+                self.ready.clear(Use::Store);
+            }
             (6, 1 | 2) => {
                 if let Some((set, way)) = self.named(reg, value) {
                     self.data.tags[set][way & 1] = 0;
+                    self.ready.unset(Use::Load, value);
+                    self.ready.unset(Use::Store, value);
                 }
             }
             // cleaned, whole or a line
@@ -493,6 +593,9 @@ impl Visit for Ti925tCaches {
         let [code, data] = &mut self.tlbs;
         code.visit(v, "cache.code_tlb[e]", "cache.code_victim");
         data.visit(v, "cache.data_tlb[e]", "cache.data_victim");
+        if v.loading() {
+            self.ready.clear_all();
+        }
     }
 }
 
@@ -635,5 +738,73 @@ mod tests {
         order(&mut c, (7, 7, 0), 0);
         assert_eq!(c.fetch(0x80), Some(Outside::Line));
         assert!(order(&mut c, (7, 10, 4), 0).1, "the drain waits");
+    }
+
+    /// An access the words call ready asks for nothing and moves nothing, whatever came before; one made is ready the
+    /// next time, where its line stays; and a copy kept by the changes is the words.
+    #[test]
+    fn what_is_ready_asks_for_nothing() {
+        let mut seed = 1u32;
+        let mut any = |n: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) % n
+        };
+        // the bits go with the page, as an MMU's do
+        let bits = |mva: u32| [COPY_BACK, COPY_BACK, THROUGH, PLAIN][(mva >> 12) as usize % 4];
+        let mut c = on(ON);
+        let (mut copy, mut hits, mut last) = (vec![0; READY_WORDS], [0u32; 3], 0);
+        for turn in 0..200_000u32 {
+            // the line met last, or one of eighty small pages, a few lines of each, some of one set
+            let line = if any(2) == 0 { last } else { any(80) << 12 | any(6) << 4 };
+            last = line;
+            let mva = line | any(4) << 2;
+            let what = [Use::Fetch, Use::Load, Use::Store][any(3) as usize];
+            let ready = c.ready(what, mva);
+            let before = ready.then(|| c.clone());
+            let side = if what == Use::Fetch { Side::Code } else { Side::Data };
+            if !c.translated(side, mva) {
+                c.walked(side, mva, 0xFFF);
+            }
+            let held = match what {
+                Use::Fetch => c.fetch(mva).is_none(),
+                Use::Load => c.serves(mva) || c.load(mva, mva, bits(mva)) == Load::Single,
+                Use::Store => c.store(mva, bits(mva)) == Store::Held,
+            };
+            if let Some(b) = before {
+                assert!(held && b == c, "{turn}: {what:?} at {mva:#x}");
+                hits[what as usize] += 1;
+            } else {
+                let stays = match what {
+                    Use::Fetch => true,
+                    Use::Load => bits(mva).cacheable,
+                    Use::Store => held,
+                };
+                assert_eq!(c.ready(what, mva), stays, "{turn}: {what:?} at {mva:#x}");
+            }
+            if any(64) == 0 {
+                let ops = [
+                    (1, 0, 0),
+                    (7, 5, 1),
+                    (7, 6, 1),
+                    (7, 6, 2),
+                    (7, 10, 1),
+                    (7, 10, 2),
+                    (7, 14, 1),
+                    (8, 5, 1),
+                    (8, 6, 1),
+                    (8, 7, 0),
+                    (7, 10, 0),
+                ];
+                let op = ops[any(ops.len() as u32) as usize];
+                let value = if op.0 == 1 { ON } else { mva | any(2) << 31 };
+                order(&mut c, op, value);
+            }
+            if any(16) == 0 {
+                c.changes(&mut |at, w| copy[at] = w);
+                assert_eq!(copy[what.word(mva)] == mva / LINE, c.ready(what, mva));
+                assert!(copy[..] == *c.ready_words(), "{turn}: the copy");
+            }
+        }
+        assert!(hits.iter().all(|h| *h > 1000), "{hits:?}");
     }
 }

@@ -55,7 +55,7 @@ use ngfxe_isa_arm::{ArmClass, ThumbClass};
 
 use crate::abort::CpuAbort;
 use crate::bus::ArmBus;
-use crate::cache::{Caches, Cost, Load, Outside, Side, Store};
+use crate::cache::{Caches, Cost, Load, Outside, Side, Store, Use};
 use crate::cp::{Coprocessor, CpReg};
 use crate::mmu::{Fault, Mmu};
 use crate::regs::{self, LR, PC, StepResult, mode, mode_has_spsr, psr, vector};
@@ -805,7 +805,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             self.stall = 0;
             // one kept came before the write that ended the regime: the next one fetched asks for its line
             if pc & !(V::Caches::LINE - 1) != self.code_line && !kept {
-                self.code_waits(bus, pc);
+                self.code_waits(bus, pc, self.window.physical);
             }
         }
         self.exec_pc = pc;
@@ -876,7 +876,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
 
     /// The walk for `va`, whose translation TLB `side` does not hold.
     #[inline(never)]
-    fn walk_waits(&mut self, bus: &mut B, side: Side, va: u32) {
+    fn walk_waits<W: ArmBus>(&mut self, bus: &mut W, side: Side, va: u32) {
         let Some(w) = self.mmu.walk_of(va) else {
             return;
         };
@@ -886,10 +886,15 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.caches.walked(side, self.mmu.modified(va), w.mask);
     }
 
-    /// The instruction at `pc` comes from another line than the last one did, or from no line held.
+    /// The instruction at `pc` comes from another line than the last one did, or from no line held; `physical` more is its
+    /// physical address.
     #[inline(never)]
-    fn code_waits(&mut self, bus: &mut B, pc: u32) {
+    fn code_waits<W: ArmBus>(&mut self, bus: &mut W, pc: u32, physical: u32) {
         let mva = self.mmu.modified(pc);
+        if self.caches.ready(Use::Fetch, mva) {
+            self.code_line = pc & !(V::Caches::LINE - 1);
+            return;
+        }
         if !self.caches.translated(Side::Code, mva) {
             self.walk_waits(bus, Side::Code, pc);
         }
@@ -899,25 +904,28 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             _ => pc & !(V::Caches::LINE - 1),
         };
         if let Some(access) = asked {
-            let cost = bus.outside(pc.wrapping_add(self.window.physical), access);
+            let cost = bus.outside(pc.wrapping_add(physical), access);
             self.waits_for_read(cost);
         }
     }
 
     /// A data read at `va`, its physical address `pa`: what the data cache does not serve waits for the memory.
     #[inline(always)]
-    pub(crate) fn load_waits(&mut self, bus: &mut B, va: u32, pa: u32) {
+    pub(crate) fn load_waits<W: ArmBus>(&mut self, bus: &mut W, va: u32, pa: u32) {
         let mva = self.mmu.modified(va);
-        if !self.caches.translated(Side::Data, mva) {
-            self.walk_waits(bus, Side::Data, va);
-        }
-        if !self.caches.serves(mva) {
-            self.load_outside(bus, mva, pa);
+        if !self.caches.ready(Use::Load, mva) {
+            self.load_asks(bus, va, mva, pa);
         }
     }
 
     #[inline(never)]
-    fn load_outside(&mut self, bus: &mut B, mva: u32, pa: u32) {
+    fn load_asks<W: ArmBus>(&mut self, bus: &mut W, va: u32, mva: u32, pa: u32) {
+        if !self.caches.translated(Side::Data, mva) {
+            self.walk_waits(bus, Side::Data, va);
+        }
+        if self.caches.serves(mva) {
+            return;
+        }
         match self.caches.load(mva, pa, self.mmu.page_bits()) {
             Load::Line(replaced) => {
                 self.waits_for_read(bus.outside(pa, Outside::Line));
@@ -932,8 +940,15 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// A data write at `va`, its physical address `pa`: what leaves the data cache waits for room in the write buffer, or
     /// for its end.
     #[inline(always)]
-    pub(crate) fn store_waits(&mut self, bus: &mut B, va: u32, pa: u32) {
+    pub(crate) fn store_waits<W: ArmBus>(&mut self, bus: &mut W, va: u32, pa: u32) {
         let mva = self.mmu.modified(va);
+        if !self.caches.ready(Use::Store, mva) {
+            self.store_asks(bus, va, mva, pa);
+        }
+    }
+
+    #[inline(never)]
+    fn store_asks<W: ArmBus>(&mut self, bus: &mut W, va: u32, mva: u32, pa: u32) {
         if !self.caches.translated(Side::Data, mva) {
             self.walk_waits(bus, Side::Data, va);
         }
@@ -945,7 +960,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     }
 
     /// The dirty line at physical address `frame` goes outside through the write buffer.
-    fn line_out(&mut self, bus: &mut B, frame: u32) {
+    fn line_out<W: ArmBus>(&mut self, bus: &mut W, frame: u32) {
         let word = bus.outside(frame, Outside::Write);
         let line = word.opens + V::Caches::LINE / 4 * word.takes;
         self.waits_for_writes(line, V::Caches::BUFFER * word.takes);

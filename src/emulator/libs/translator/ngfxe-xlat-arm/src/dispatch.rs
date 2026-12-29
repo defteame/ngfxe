@@ -429,7 +429,7 @@ impl<G: ArmGuest, C> Lookup<G> for Looker<'_, C> {
         left: Left,
         site: u16,
         regs: &mut G::Regs,
-        frame: &mut Frame<()>,
+        frame: &mut Frame<G::Part>,
         ready: &mut dyn FnMut(u64) -> bool,
     ) -> Option<u64> {
         // the dispatcher sets a link where a way is free, and follows every other exit itself
@@ -509,7 +509,7 @@ pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     /// The invalidations so far.
     epoch: u64,
     /// The frame.
-    pub frame: Box<Frame<()>>,
+    pub frame: Box<Frame<G::Part>>,
     /// The register file (its soft TLB inside).
     pub regs: Box<G::Regs>,
     /// The counts.
@@ -569,7 +569,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         let caps = exec.caps();
         // resume points only for an executor that runs a block from them
         opts.resumes &= caps.resumes;
-        let mut frame: Box<Frame<()>> = Frame::new();
+        let mut frame: Box<Frame<G::Part>> = Frame::new();
         frame.head.link_gen = 1;
         Dispatcher {
             exec,

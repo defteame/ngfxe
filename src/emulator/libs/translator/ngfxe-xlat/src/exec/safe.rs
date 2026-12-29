@@ -33,6 +33,10 @@ enum Op {
     FarWr(u32, u32, u32, u32),
     /// The cache block's check: `dst`, block, tag, lines.
     Fetched(u32, u8, u16, u8),
+    /// The mirror's word compared ([`Guest::mirror`]): `dst`, the index, the value.
+    Mirrored(u32, u32, u32),
+    /// A question to the guest's model ([`Guest::ask`]): `dst`, its operands, its constant.
+    Ask(u32, u32, u32, u32),
     /// A bundle's own fetch, its misses filled ([`Guest::fill`]): `dst`, its first byte, its end, the cache frozen.
     Fill(u32, u32, u32, bool),
     /// A bundle's waits taken in the block ([`Guest::waits`]): `dst`.
@@ -205,6 +209,14 @@ impl Lower {
             Inst::Fetched { dst, block, tag, lines } => self.ops.push(Op::Fetched(*dst, *block, *tag, *lines)),
             Inst::Fill { dst, lo, hi, frozen } => self.ops.push(Op::Fill(*dst, *lo, *hi, *frozen)),
             Inst::Waits { dst } => self.ops.push(Op::Waits(*dst)),
+            Inst::Mirrored { dst, index, word } => {
+                let (i, w) = (self.slot(*index), self.slot(*word));
+                self.ops.push(Op::Mirrored(*dst, i, w));
+            }
+            Inst::Ask { dst, a, b, what } => {
+                let (a, b) = (self.slot(*a), self.slot(*b));
+                self.ops.push(Op::Ask(*dst, a, b, *what));
+            }
             Inst::Cross { dst, now, cycles } => {
                 let n = self.slot(*now);
                 self.ops.push(Op::Cross(*dst, n, *cycles));
@@ -391,7 +403,7 @@ const OP_NAMES: [&str; OP_KINDS] = {
 
 /// The kinds every build counts.
 #[cfg(feature = "ops")]
-const OP_BASE: [&str; 45] = [
+const OP_BASE: [&str; 47] = [
     "mov",
     "add",
     "sub",
@@ -437,6 +449,8 @@ const OP_BASE: [&str; 45] = [
     "far read2",
     "waits",
     "far write",
+    "mirrored",
+    "ask",
 ];
 
 /// An operation's kind, for the `ops` feature's counts.
@@ -492,8 +506,10 @@ const fn op_kind(op: &Op) -> usize {
         Op::FarRd2(..) => 42,
         Op::Waits(_) => 43,
         Op::FarWr(..) => 44,
+        Op::Mirrored(..) => 45,
+        Op::Ask(..) => 46,
         #[cfg(feature = "copr")]
-        Op::Copr(_) => 45,
+        Op::Copr(_) => 47,
     }
 }
 
@@ -628,6 +644,13 @@ impl<G: Guest> Executor<G> for Safe {
                 }
                 Op::Fetched(d, block, tag, lines) => {
                     s[d as usize] = i64::from(G::fetched(ctx.frame, block, tag, lines));
+                }
+                Op::Mirrored(d, i, w) => {
+                    let i = s[i as usize] as usize & (G::MIRROR.len.max(1) - 1);
+                    s[d as usize] = i64::from(i64::from(G::mirror(ctx.frame, i)) == s[w as usize]);
+                }
+                Op::Ask(d, a, b, what) => {
+                    s[d as usize] = G::ask(ctx.frame, ctx.ports, s[a as usize], s[b as usize], what);
                 }
                 Op::Fill(d, lo, hi, frozen) => {
                     s[d as usize] = G::fill(ctx.frame, ctx.ports, lo, hi, frozen);
