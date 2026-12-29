@@ -362,12 +362,13 @@ describe("the page's keys", () => {
         key(document.body, "Equal", true, { key: "Dead" });
         return c.store.getState().notice?.text;
       };
-      expect(press()).toBe("An accent key types nothing here");
+      expect(press()).toBe("An accent key types nothing here: tap the phone's Chr key and choose the letter");
+      // of a phone that tells of no such key, only that
       const { phone } = c.store.getState();
       if (!phone) throw new Error("no phone");
-      const typing = { shift: [], third: phone.face.names.indexOf("kb-func"), keys: [] };
-      c.store.setState({ phone: { ...phone, face: { ...phone.face, typing } } });
-      expect(press()).toBe("An accent key types nothing here: tap the phone's Chr key and choose the letter");
+      const { typing: _, ...face } = phone.face;
+      c.store.setState({ phone: { ...phone, face } });
+      expect(press()).toBe("An accent key types nothing here");
     });
   });
 

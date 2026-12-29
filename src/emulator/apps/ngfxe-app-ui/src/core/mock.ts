@@ -13,6 +13,7 @@ import {
   Emitter,
   Held,
   KEEP_SOUNDS_WEB,
+  keyboardOn,
   MODS,
   modifierOf,
   reachedOn,
@@ -3151,15 +3152,16 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       const text = k.textFocus === true;
       const reached = p?.state === "running" ? reachedOn(p.face, p.status.pose) : null;
       // the window's shortcut first, but for a key held with the phone's own Ctrl or Chr (the core's rule)
-      const phones = reached !== null && !text && claimedByPhone(WEB_DEFAULT_KEYS, heldMods, k.code, reached);
+      const own = p?.state === "running" ? keyboardOn(p.face, p.status.pose) : null;
+      const phones = reached !== null && !text && claimedByPhone(WEB_DEFAULT_KEYS, heldMods, k.code, reached, own);
       if (k.down && k.repeat !== true && !phones) {
         const shortcut = shortcutOf(WEB_DEFAULT_KEYS, k.code, heldMods.mods());
         if (shortcut !== null) return { prevent: true, shortcut };
       }
       if (p?.state !== "running" || reached === null) return NO;
       // a modifier key the map gives to the phone is held there and changes no other key's line (the core's rule)
-      const own = (code: string) => targetOf(WEB_DEFAULT_KEYS, code, 0, reached) !== null;
-      const target = targetOf(WEB_DEFAULT_KEYS, k.code, heldMods.modsBut(own), reached);
+      const bound = (code: string) => targetOf(WEB_DEFAULT_KEYS, code, 0, reached) !== null;
+      const target = targetOf(WEB_DEFAULT_KEYS, k.code, heldMods.modsBut(bound), reached);
       if (!k.down) {
         // a key-up is kept from the browser only when the phone holds its press (the core's rule): Space's key-up
         // activates a focused button
@@ -3168,7 +3170,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           p.pc.delete(k.code);
           if (!holds(p, held)) release(p, held);
         }
-        if ((modifierOf(k.code) & (MODS.ctrl | MODS.meta)) !== 0 && !own(k.code)) core.focusLost();
+        if ((modifierOf(k.code) & (MODS.ctrl | MODS.meta)) !== 0 && !bound(k.code)) core.focusLost();
         return { prevent: held !== undefined, shortcut: null };
       }
       if (target === null || text) return NO;

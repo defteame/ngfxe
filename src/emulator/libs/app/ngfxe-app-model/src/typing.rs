@@ -33,6 +33,17 @@ pub struct Typing {
     pub shift: Vec<usize>,
     /// The key held for a key's third signs.
     pub third: usize,
+    /// The least from another key's press to a move of that key, milliseconds of machine time ([`crate::input`]). A phone
+    /// that is behind with its keys judges each by it as it stands by then.
+    pub third_apart_ms: u16,
+    /// The key held for a program's command. Omitted on a keyboard without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub ctrl: Option<usize>,
+    /// The keys that open a program each, from the left. Omitted where there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<usize>>", optional))]
+    pub programs: Vec<usize>,
     /// The keys that type a sign.
     pub keys: Vec<KeySigns>,
 }
@@ -116,10 +127,18 @@ impl Typing {
             .or_else(|| among(Level::Both, |k| &k.both))
     }
 
-    /// Whether `key` is one of its modifiers: Shift, or the key for the third signs.
+    /// Whether `key` is one of its modifiers: Shift, Ctrl, or the key for the third signs.
     #[must_use]
     pub fn is_modifier(&self, key: usize) -> bool {
-        self.third == key || self.shift.contains(&key)
+        self.claims(key) || self.shift.contains(&key)
+    }
+
+    /// Whether `key` is a modifier that makes a key held with it the phone's, and no shortcut of the window's
+    /// ([`crate::tap`]): Ctrl, and the key for the third signs. Shift is none: the window's shortcuts have it beside an
+    /// Alt that is not the phone's.
+    #[must_use]
+    pub fn claims(&self, key: usize) -> bool {
+        self.third == key || self.ctrl == Some(key)
     }
 
     /// What a PC key that types `sign` presses (the module's rule), or `None`: nothing. `place` is the phone key that
@@ -169,8 +188,8 @@ impl Typing {
 mod tests {
     use super::{ACCENT, Aim, Holds, KeySigns, Level, Typing};
 
-    /// A keyboard of six keys, each with its index: `a` with two accents 0, `2` with `@` and the euro 1, the apostrophe 2,
-    /// Esc 3, Shift 4 and Chr 5.
+    /// A keyboard of seven keys, each with its index: `a` with two accents 0, `2` with `@` and the euro 1, the apostrophe
+    /// 2, Esc 3, Shift 4, Chr 5 and Ctrl 6.
     fn typing() -> Typing {
         let signs = |key, alone, shift, third: &str, both: &str| KeySigns {
             key,
@@ -182,6 +201,9 @@ mod tests {
         Typing {
             shift: vec![4],
             third: 5,
+            third_apart_ms: 210,
+            ctrl: Some(6),
+            programs: vec![],
             keys: vec![
                 signs(0, 'a', Some('A'), "áä", "ÁÄ"),
                 signs(1, '2', Some('@'), "€", ""),
@@ -216,7 +238,9 @@ mod tests {
         assert_eq!(aim('a', Some(1), CTRL), Some((0, Level::Held, None)));
         assert_eq!(aim('A', Some(1), CTRL), Some((0, Level::Held, None)));
         assert_eq!(aim('2', Some(0), THIRD), Some((1, Level::Held, None)));
-        assert!(t.is_modifier(4) && t.is_modifier(5) && !t.is_modifier(0));
+        assert_eq!([4, 5, 6, 0].map(|k| t.is_modifier(k)), [true, true, true, false]);
+        // the window keeps its shortcuts with Shift, and gives up those with the phone's Ctrl and Chr
+        assert_eq!([4, 5, 6, 0].map(|k| t.claims(k)), [false, true, true, false]);
     }
 
     #[test]

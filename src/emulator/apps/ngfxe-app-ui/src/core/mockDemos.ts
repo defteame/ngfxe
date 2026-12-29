@@ -265,6 +265,25 @@ function insideKeys(): [string, KeyPlace][] {
   return keys;
 }
 
+/** What its keyboard types: its letters, its digits and its space, with the keys that are held for others and those that
+ *  open a program. */
+function typingOf(names: readonly string[]): NonNullable<Face["typing"]> {
+  const at = (key: string) => names.indexOf(`kb-${key}`);
+  const letters = Array.from("qwertyuiopasdfghjklzxcvbnm");
+  return {
+    shift: [at("lshift"), at("rshift")],
+    third: at("func"),
+    third_apart_ms: 210,
+    ctrl: at("ctrl"),
+    programs: (KEYBOARD_ROWS[0] ?? "").split(" ").map((cell) => at(cell.split(":")[0] ?? "")),
+    keys: [
+      ...letters.map((l) => ({ key: at(l), alone: l, shift: l.toUpperCase() })),
+      ...Array.from("1234567890").map((d) => ({ key: at(d), alone: d })),
+      { key: at("space"), alone: " " },
+    ],
+  };
+}
+
 /** The communicator's face from the demo board's: closed a phone, held upright; open another machine, held sideways,
  *  its keyboard and the keys beside its wide display. It is open from its start, and its lid's switch tells it. Its
  *  power key switches its telephone alone, and does so closed. */
@@ -272,9 +291,10 @@ export function communicatorOf(face: Face): Face {
   const inside = insideKeys();
   const cover = face.names.flatMap((name, k) => (face.kinds[k] === "press" && name !== "hook" ? [k] : []));
   const power = face.functions.flatMap((of, k) => (of.includes("power") ? [k] : []));
+  const names = [...face.names, ...inside.map(([n]) => n)];
   return {
     ...face,
-    names: [...face.names, ...inside.map(([n]) => n)],
+    names,
     kinds: [...face.kinds, ...inside.map((): KeyKind => "press")],
     functions: [...face.functions, ...inside.map(() => [])],
     places: [...face.names.map((_, k) => face.places?.[k] ?? null), ...inside.map(([, place]) => place)],
@@ -283,6 +303,7 @@ export function communicatorOf(face: Face): Face {
     lcd_h: 200,
     displays: COMMUNICATOR_DISPLAYS.map((d) => ({ ...d })),
     form: "communicator",
+    typing: typingOf(names),
     power_key: "telephone",
     poses: [
       {

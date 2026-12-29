@@ -11,7 +11,6 @@ use crate::protocol::PhoneCommand;
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::shortcuts::Table;
-use ngfxe_app_model::tap::{PHONE_CTRL, claims};
 use ngfxe_app_model::typing::{Aim, Holds, Typing};
 
 /// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys
@@ -95,7 +94,7 @@ fn stroke(
     let held_for = |key: Option<&str>| held.holds(|c| key.is_some() && b.target(&c.to_string(), 0, reached) == key);
     let holds = Holds {
         shift: (typing.shift.iter()).any(|&k| held_for(names.get(k).copied())),
-        ctrl: held_for(Some(PHONE_CTRL)),
+        ctrl: held_for(typing.ctrl.and_then(|k| names.get(k).copied())),
         third: held_for(names.get(typing.third).copied()),
     };
     let place = line.and_then(|k| names.iter().position(|n| *n == k.target));
@@ -159,7 +158,14 @@ pub(crate) fn verdict_on(
     let table = table_of(b);
     let presses = |code: &str, mods: Mods| phone.is_some_and(|reached| b.target(code, mods.bits(), reached).is_some());
     let own = |c: Code| presses(&c.to_string(), Mods::NONE);
-    let claims = |c: Code| phone.is_some_and(|reached| b.target(&c.to_string(), 0, reached).is_some_and(claims));
+    let claims = |c: Code| {
+        phone
+            .zip(keyboard)
+            .is_some_and(|(reached, Keyboard { typing, names })| {
+                let target = b.target(&c.to_string(), 0, reached);
+                target.is_some_and(|name| names.iter().position(|n| *n == name).is_some_and(|k| typing.claims(k)))
+            })
+    };
     let keys = ngfxe_app_model::tap::TapKeys {
         shortcuts: &table,
         bound: &own,

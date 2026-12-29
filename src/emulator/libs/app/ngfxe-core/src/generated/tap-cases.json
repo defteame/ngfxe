@@ -2218,6 +2218,8 @@
         10
       ],
       "third": 11,
+      "third_apart_ms": 0,
+      "ctrl": 12,
       "keys": [
         {
           "key": 0,

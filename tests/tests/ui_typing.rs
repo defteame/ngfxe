@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_HOLD_MS, PRESS_APART_MS, THIRD_APART_MS};
+use ngfxe_app_model::input::{Input, KeyEdge, KeyKind, MIN_HOLD_MS, PRESS_APART_MS};
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods, W3C_NAMES};
 use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
 use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
@@ -112,9 +112,10 @@ struct Paper {
 
 impl Paper {
     fn new(phone: &Phone) -> Paper {
+        let typing = phone.typing.clone().expect("a keyboard");
         Paper {
-            typing: phone.typing.clone().expect("a keyboard"),
-            ctrl: phone.key("kb-ctrl"),
+            ctrl: typing.ctrl.expect("its Ctrl"),
+            typing,
             down: Vec::new(),
             text: String::new(),
             pressed: None,
@@ -554,7 +555,8 @@ fn chr_moves_apart_from_the_presses() {
     };
     let euro = [(chr, true), (four, true), (four, false), (chr, false)];
     // "€x€": Chr is up before x and down again after it
-    let [chr_up, chr_again, end] = [1, 2, 3].map(|n| n * THIRD_APART_MS);
+    let apart = u64::from(phone.typing.as_ref().expect("a keyboard").third_apart_ms);
+    let [chr_up, chr_again, end] = [1, 2, 3].map(|n| n * apart);
     let want = [
         (0, chr, true),
         (0, four, true),

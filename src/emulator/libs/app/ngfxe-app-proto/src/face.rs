@@ -263,10 +263,10 @@ pub struct Face {
     #[cfg_attr(feature = "ts", ts(as = "Option<PowerKey>", optional))]
     pub power_key: PowerKey,
     /// What its keyboard types, for typing on it with the PC's by the character. Omitted for a phone without a key for
-    /// each letter.
+    /// each letter. Boxed: few phones have one, and a face is moved about by value on frames `clippy.toml` bounds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
-    pub typing: Option<Typing>,
+    pub typing: Option<Box<Typing>>,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.

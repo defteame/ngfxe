@@ -3,23 +3,25 @@
 // `Ctrl+Equals`: `../skin/keycaps.ts`'s `capOf`). A phone whose keyboard has a Ctrl key takes Ctrl for itself while a
 // person reaches that key (`@ngfxe/core`'s `claimedByPhone`), so no shortcut with Ctrl is shown then.
 
-import { MODS, PHONE_CTRL, modifierOf, reachedOn } from "@ngfxe/core";
+import { MODS, modifierOf, reachedOn } from "@ngfxe/core";
 
 import type { Face, KeymapInfo, PhoneStatus, ShortcutInfo, WindowCommand } from "../../core/types";
 import { capOf } from "../skin/keycaps";
 
 /** What says whose Ctrl is: the running phone, in its position now, and the key map. */
 export interface KeysInUse {
-  phone: { face: Pick<Face, "names" | "kinds" | "poses">; status: Pick<PhoneStatus, "pose"> } | null;
+  phone: { face: Pick<Face, "names" | "kinds" | "poses" | "typing">; status: Pick<PhoneStatus, "pose"> } | null;
   keymap: Pick<KeymapInfo, "bindings"> | null;
 }
 
 /** Whether Ctrl is the phone's now: the key map gives one of the computer's to the Ctrl key of the phone's keyboard, and
  *  a person reaches that key in the phone's position. */
 export function phoneHasCtrl({ phone, keymap }: KeysInUse): boolean {
-  if (phone === null) return false;
-  const pressedBy = keymap?.bindings[PHONE_CTRL] ?? [];
-  return pressedBy.some((key) => modifierOf(key) === MODS.ctrl) && reachedOn(phone.face, phone.status.pose)(PHONE_CTRL);
+  const ctrl = phone?.face.typing?.ctrl;
+  const name = ctrl === undefined ? undefined : phone?.face.names[ctrl];
+  if (phone === null || name === undefined) return false;
+  const pressedBy = keymap?.bindings[name] ?? [];
+  return pressedBy.some((key) => modifierOf(key) === MODS.ctrl) && reachedOn(phone.face, phone.status.pose)(name);
 }
 
 /** The window's shortcuts to show: none with Ctrl while Ctrl is the phone's. */

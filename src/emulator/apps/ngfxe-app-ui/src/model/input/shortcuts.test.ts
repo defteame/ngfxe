@@ -42,9 +42,13 @@ describe("Ctrl", () => {
     next: [],
   });
   const NAMES = ["5", "kb-ctrl"];
+  const TYPING = { shift: [], third: -1, third_apart_ms: 0, ctrl: 1, keys: [] };
   const POSES = [pose("open", [1]), pose("closed", [0])];
   const inUse = (at: number | undefined, by: string[] = ["ControlLeft"], names = NAMES, poses = POSES): KeysInUse => ({
-    phone: { face: { names, kinds: names.map(() => "press"), poses }, status: at === undefined ? {} : { pose: at } },
+    phone: {
+      face: { names, kinds: names.map(() => "press"), poses, ...(names.includes("kb-ctrl") && { typing: TYPING }) },
+      status: at === undefined ? {} : { pose: at },
+    },
     keymap: { bindings: { "kb-ctrl": by } },
   });
 

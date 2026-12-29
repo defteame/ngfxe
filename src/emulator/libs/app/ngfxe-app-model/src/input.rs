@@ -22,8 +22,8 @@
 //!   phone's own Shift, Ctrl and Chr, held on the PC, wait for the key they are held with, and go down only where that
 //!   key needs them: pressed for nothing they would change the next character, as the phone's software keeps a Shift
 //!   that was tapped. Chr tapped alone is tapped on the phone, which lists its signs then. A modifier that the person
-//!   doesn't hold is down as long as the key it was pressed for. Chr goes down and comes up no sooner than
-//!   [`THIRD_APART_MS`] after another key's press, whoever holds it, and the keys after it wait for that;
+//!   doesn't hold is down as long as the key it was pressed for. Chr goes down and comes up no sooner than the phone's
+//!   [`Typing::third_apart_ms`] after another key's press, whoever holds it, and the keys after it wait for that;
 //! - a phone with a keyboard gets its keys no faster than it takes them: a key goes down [`PRESS_APART_MS`] after the
 //!   one before it at the soonest. On a slow phone a person is far ahead of it: what waits is never dropped, and each
 //!   key that waits is let go before the next is pressed, so that none is held longer than the person held it;
@@ -50,7 +50,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::keycode::{Code, KeySpec, Mods};
 use crate::keymap::KeyMap;
-use crate::tap::PHONE_CTRL;
 use crate::typing::{Holds, Level, Typing};
 
 /// The PC keys held at once that it follows.
@@ -66,14 +65,6 @@ pub const MIN_HOLD_MS: u64 = 60;
 /// firmware takes \[C:run\] (the same runs, two presses of one key): 10.2 ms apart they are one press to the dialler,
 /// 20.3 ms apart two.
 pub const MIN_GAP_MS: u64 = 40;
-
-/// The least from another key's press to a move of a phone keyboard's Chr, milliseconds of machine time. A phone that
-/// is behind with its keys judges each by Chr as it stands by then: let go too soon, Chr counts as tapped alone, and
-/// the phone lists its signs. The 9500 takes a key 10 ms after its press, for some seconds of its start 100 ms after
-/// it, and once a second \[C:run\] (05.22, "€" and the fifth accent of e typed over and over meanwhile): with Chr up
-/// 60 or 80 ms after the press the list opens, 120 or 160 ms after it a sign is lost or another, and from 210 ms on all
-/// are right.
-pub const THIRD_APART_MS: u64 = 210;
 
 /// The least between the presses of two keys of a phone's keyboard, milliseconds of machine time: as far apart as
 /// [`MIN_HOLD_MS`] sets keys that are let go before the next is pressed. The phone repeats a held key every 62.5 ms
@@ -316,14 +307,16 @@ impl Input {
 
     /// Whether a key is the keyboard's Shift, Ctrl or Chr.
     fn is_modifier(&self, k: usize) -> bool {
-        let keyboard = self.typing.as_ref();
-        keyboard.is_some_and(|t| t.is_modifier(k) || self.names.get(k).is_some_and(|n| n == PHONE_CTRL))
+        self.typing.as_ref().is_some_and(|t| t.is_modifier(k))
     }
 
     /// Whether key `k` is the keyboard's Chr and another key was pressed too short a while ago for it to move.
     fn too_soon(&self, k: usize) -> bool {
-        let third = self.typing.as_ref().is_some_and(|t| t.third == k);
-        third && self.pressed_at.is_some_and(|at| self.now_ms < at + THIRD_APART_MS)
+        let Some(third) = self.typing.as_ref().filter(|t| t.third == k) else {
+            return false;
+        };
+        let apart = u64::from(third.third_apart_ms);
+        self.pressed_at.is_some_and(|at| self.now_ms < at + apart)
     }
 
     /// Whether key `k` is up, and another went down too short a while ago for it to go down.
@@ -348,7 +341,7 @@ impl Input {
         let held = self.held_modifiers();
         Holds {
             shift: held.iter().any(|k| t.shift.contains(k)),
-            ctrl: self.key(PHONE_CTRL).is_some_and(|k| held.contains(&k)),
+            ctrl: t.ctrl.is_some_and(|k| held.contains(&k)),
             third: held.contains(&t.third),
         }
     }

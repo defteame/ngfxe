@@ -218,7 +218,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         places: places_of(&f.places),
         nav: nav_of(f.nav),
         power_key: power_of(f.power),
-        typing: f.typing.as_ref().map(typing_of),
+        typing: f.typing.as_ref().map(|t| Box::new(typing_of(t))),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -261,6 +261,9 @@ fn typing_of(t: &ngfxe_catalogue::face::FaceTyping) -> Typing {
     Typing {
         shift: t.shift.clone(),
         third: t.third,
+        third_apart_ms: t.third_apart_ms,
+        ctrl: t.ctrl,
+        programs: t.programs.clone(),
         keys: signs.collect(),
     }
 }

@@ -47,7 +47,8 @@ fn pose(p: &FacePose) -> Value {
     v
 }
 
-/// What a keyboard types as the protocol's `Typing` spells it: a sign a key has not is left out.
+/// What a keyboard types as the protocol's `Typing` spells it: a sign a key has not is left out, and so are a Ctrl and
+/// program keys a keyboard has not.
 fn typing(t: &FaceTyping) -> Value {
     let keys = t.keys.iter().map(|(key, signs)| {
         let mut v = json!({ "key": key, "alone": signs.alone });
@@ -61,7 +62,16 @@ fn typing(t: &FaceTyping) -> Value {
         }
         v
     });
-    json!({ "shift": t.shift, "third": t.third, "keys": keys.collect::<Vec<_>>() })
+    let mut v = json!({
+        "shift": t.shift, "third": t.third, "third_apart_ms": t.third_apart_ms, "keys": keys.collect::<Vec<_>>(),
+    });
+    if let Some(key) = t.ctrl {
+        v["ctrl"] = key.into();
+    }
+    if !t.programs.is_empty() {
+        v["programs"] = json!(t.programs);
+    }
+    v
 }
 
 /// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one, `nav` only for a pad

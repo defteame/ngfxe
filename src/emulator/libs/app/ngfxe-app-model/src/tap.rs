@@ -10,27 +10,15 @@
 //!
 //! A phone with a keyboard has Shift, Ctrl and Chr keys of its own. A modifier key that the key map gives to the phone
 //! ([`TapKeys::bound`]) is held there as any key is: it changes no other key's line, and its key-up releases itself
-//! alone. A window shortcut still counts it, but for the phone's own Ctrl and Chr ([`claims`]): held with a key the
-//! phone has, both are the phone's, whose programs have commands and whose keys have signs on them, and the window's
-//! commands are in its menus. A key the phone lacks stays the window's with them, so that it is not the browser's. The character a key types, which such a
-//! phone is given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this rule goes by the key.
+//! alone. A window shortcut still counts it, but for the phone's own Ctrl and Chr
+//! ([`Typing::claims`](crate::typing::Typing::claims)): held with a key the phone has, both are the phone's, whose
+//! programs have commands and whose keys have signs on them, and the window's commands are in its menus. A key the phone
+//! lacks stays the window's with them, so that it is not the browser's. The character a key types, which such a phone is
+//! given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this rule goes by the key.
 
 use crate::command::PhoneCmd;
 use crate::keycode::{Code, KeySpec, Mods};
 use crate::shortcuts::{ShortcutCmd, Table};
-
-/// The Ctrl key of a phone's keyboard, by its name among the phones' keys.
-pub const PHONE_CTRL: &str = "kb-ctrl";
-
-/// Its Chr key, for the third signs, likewise.
-pub const PHONE_CHR: &str = "kb-func";
-
-/// Whether the phone's key `name` is a modifier that makes a key held with it the phone's, and no shortcut of the
-/// window's: Ctrl and Chr. Shift is none: the window's shortcuts have it beside an Alt that is not the phone's.
-#[must_use]
-pub fn claims(name: &str) -> bool {
-    name == PHONE_CTRL || name == PHONE_CHR
-}
 
 /// The modifier a key is, if it is one.
 #[must_use]
@@ -120,8 +108,8 @@ pub struct TapKeys<'a> {
     pub shortcuts: &'a Table,
     /// Whether the key map gives a key, held with nothing, to the phone.
     pub bound: &'a dyn Fn(Code) -> bool,
-    /// Whether the key map gives a key to a modifier of the phone's that [`claims`] the keys held with it, where a
-    /// person reaches it.
+    /// Whether the key map gives a key to a modifier of the phone's that claims the keys held with it
+    /// ([`Typing::claims`](crate::typing::Typing::claims)), where a person reaches it.
     pub claims: &'a dyn Fn(Code) -> bool,
 }
 

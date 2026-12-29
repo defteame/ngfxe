@@ -11,17 +11,10 @@
 import type { KeyboardOptions, NgfxeCore } from "./api.ts";
 import { KEY_CODES, MODS } from "./generated/protocol.ts";
 import type { Face, KeyBindings, KeyChord, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
-import { aimOf, bringsCtrl, characterOf, keyboardOn, typesSign } from "./typing.ts";
+import { aimOf, bringsCtrl, characterOf, typesSign } from "./typing.ts";
 import type { Keyboard } from "./typing.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
-
-/** The Ctrl key of a phone's keyboard, by its name among the phones' keys (`tap::PHONE_CTRL`). */
-export const PHONE_CTRL = "kb-ctrl";
-
-/** The modifiers of a phone that make a key held with them the phone's, and no shortcut of the window's: its Ctrl, for
- *  its programs' commands, and its Chr, for its third signs (`tap::claims`). */
-const CLAIMS: ReadonlySet<string> = new Set([PHONE_CTRL, "kb-func"]);
 
 /** The modifier bit a key is, or 0 (`tap::modifier_of`). */
 export function modifierOf(code: string): number {
@@ -146,36 +139,33 @@ function lineOf(b: KeyBindings, code: string, mods: number, reached: Reached): K
   return typed !== undefined && reached(typed.target) ? typed : line(false);
 }
 
-/** Whether a key pressed now is the phone's by the phone's own Ctrl or Chr, held with it: no shortcut of the window's
- *  then, whose commands are in its menus. A key the phone lacks is not, so that it stays the window's, never the
- *  browser's. */
-export function claimedByPhone(b: KeyBindings, held: Held, code: string, phone: Reached): boolean {
-  const claims = (c: string) => CLAIMS.has(targetOf(b, c, 0, phone) ?? "");
-  return held.holds(claims) && targetOf(b, code, 0, phone) !== null;
+/** Whether a key pressed now is the phone's by the phone's own Ctrl or Chr, held with it (`Typing::claims`): no shortcut
+ *  of the window's then, whose commands are in its menus. A key the phone lacks is not, so that it stays the window's,
+ *  never the browser's. `keyboard`: the phone's, while a person reaches it. */
+export function claimedByPhone(
+  b: KeyBindings,
+  held: Held,
+  code: string,
+  phone: Reached,
+  keyboard: Keyboard | null,
+): boolean {
+  if (keyboard === null) return false;
+  const { typing, names } = keyboard;
+  const claims = [typing.ctrl, typing.third].flatMap((k) => (k === undefined ? [] : (names[k] ?? [])));
+  return held.holds((c) => claims.includes(targetOf(b, c, 0, phone) ?? "")) && targetOf(b, code, 0, phone) !== null;
 }
 
-/** A character typed while a person reaches the phone's keyboard. */
-export interface TypedOn {
+/** A character typed on the phone's keyboard. */
+interface Stroke {
   /** The character (`characterOf`). */
   character: string;
   keyboard: Keyboard;
 }
 
-/** What `verdict` judges a character by, on the running phone `face` in its position `pose`: null for a key that types
- *  none, and where nobody reaches a keyboard. */
-export function typedOn(
-  face: Pick<Face, "names" | "poses" | "typing">,
-  pose: number | undefined,
-  character: string | undefined,
-): TypedOn | null {
-  const keyboard = character === undefined ? null : keyboardOn(face, pose);
-  return character === undefined || keyboard === null ? null : { character, keyboard };
-}
-
 /** Whether a press held with `mods`, the modifiers that aren't the phone's, counts by its character and not by its place:
  *  not where a person wrote a line for it, nor with a modifier of the window's. The Alt with which a Mac's layout makes a
  *  sign is none, where the phone has the sign. */
-function byCharacter({ character, keyboard }: TypedOn, line: KeyChord | undefined, mods: number): boolean {
+function byCharacter({ character, keyboard }: Stroke, line: KeyChord | undefined, mods: number): boolean {
   const window = mods & ~MODS.shift;
   const made = window === MODS.alt && !/^[A-Za-z0-9]$/.test(character) && typesSign(keyboard.typing, character);
   return line?.own !== true && (window === 0 || made);
@@ -184,8 +174,8 @@ function byCharacter({ character, keyboard }: TypedOn, line: KeyChord | undefine
 const NOTHING: KeyVerdict = { prevent: false, shortcut: null, send: [] };
 
 /** What one key edge does (module head): `held` is updated. `phone`: the running phone, by the keys a person reaches on
- *  it, or null; `textFocus`: a text field has the keyboard; `typed`: what a press types, where the phone has a keyboard
- *  that a person reaches. */
+ *  it, or null; `textFocus`: a text field has the keyboard; `keyboard`: the phone's own, where it has one that a person
+ *  reaches (`keyboardOn`); `character`: what a press types (`characterOf`). */
 export function verdict(
   b: KeyBindings,
   held: Held,
@@ -194,13 +184,14 @@ export function verdict(
   repeat: boolean,
   phone: Reached | null,
   textFocus: boolean,
-  typed: TypedOn | null = null,
+  keyboard: Keyboard | null = null,
+  character?: string,
 ): KeyVerdict {
   if (!CODES.has(code)) {
     return { ...NOTHING, send: [] };
   }
   held.edge(code, down);
-  const phones = phone !== null && !textFocus && claimedByPhone(b, held, code, phone);
+  const phones = phone !== null && !textFocus && claimedByPhone(b, held, code, phone, keyboard);
   if (down && !repeat && !phones) {
     const s = shortcutOf(b, code, held.mods());
     if (s !== null) {
@@ -218,6 +209,7 @@ export function verdict(
   const own = (c: string) => targetOf(b, c, 0, phone) !== null;
   const mods = held.modsBut(own);
   const line = lineOf(b, code, mods, phone);
+  const typed = keyboard === null || character === undefined ? null : { character, keyboard };
   const stroke = typed !== null && down && !textFocus && byCharacter(typed, line, mods) ? typed : null;
   const send: PhoneCommand[] = [];
   if (!(down && textFocus)) {
@@ -234,7 +226,7 @@ export function verdict(
     const place = line === undefined ? -1 : names.indexOf(line.target);
     aim = aimOf(typing, stroke.character, place < 0 ? null : place, {
       shift: typing.shift.some((k) => holds(names[k])),
-      ctrl: holds(PHONE_CTRL),
+      ctrl: typing.ctrl !== undefined && holds(names[typing.ctrl]),
       third: holds(names[typing.third]),
     });
   }

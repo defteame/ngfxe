@@ -8,8 +8,8 @@ import cases from "../src/generated/tap-cases.json" with { type: "json" };
 import type { Face, KeyBindings, KeyVerdict } from "../src/generated/protocol.ts";
 import { KEY_CODES, MODS, WEB_DEFAULT_KEYS } from "../src/generated/protocol.ts";
 import { EVERY_KEY_FACE } from "../src/key-faces.ts";
-import { Held, modifierOf, reachedOn, shortcutOf, targetOf, typedOn, verdict } from "../src/keys.ts";
-import { ACCENT, bringsCtrl, characterOf } from "../src/typing.ts";
+import { Held, modifierOf, reachedOn, shortcutOf, targetOf, verdict } from "../src/keys.ts";
+import { ACCENT, bringsCtrl, characterOf, keyboardOn } from "../src/typing.ts";
 import type { Keyboard } from "../src/typing.ts";
 import layouts from "./keyboard-layouts.json" with { type: "json" };
 
@@ -49,8 +49,8 @@ describe("the tap's rule, as the Rust has it", () => {
       const held = new Held();
       const phone = c.phone ? () => c.keyboard : null;
       for (const [i, s] of c.steps.entries()) {
-        const typed = s.typed === undefined ? null : { character: s.typed, keyboard: file.keyboard };
-        const got = verdict(b, held, s.code, s.down, s.repeat, phone, s.text_focus, typed);
+        const keyboard = c.keyboard ? file.keyboard : null;
+        const got = verdict(b, held, s.code, s.down, s.repeat, phone, s.text_focus, keyboard, s.typed);
         expect(got, `step ${i}: ${s.code} ${s.down ? "down" : "up"}`).toEqual(s.expect);
       }
     });
@@ -125,8 +125,7 @@ describe("the rule's parts", () => {
       const keys = WEB_DEFAULT_KEYS.keys.map((k) =>
         k.code === "KeyA" && k.keyboard === true ? { ...k, target: "kb-q", ...(own && { own }) } : k,
       );
-      const typed = { character: "@", keyboard };
-      return verdict({ ...WEB_DEFAULT_KEYS, keys }, new Held(), "KeyA", true, false, () => true, false, typed);
+      return verdict({ ...WEB_DEFAULT_KEYS, keys }, new Held(), "KeyA", true, false, () => true, false, keyboard, "@");
     };
     const key = { cmd: "key", code: "KeyA", mods: 0, down: true, repeat: false };
     expect(press(true)).toEqual({ prevent: true, shortcut: null, send: [key] });
@@ -170,7 +169,7 @@ describe("every phone's keys", () => {
   it("go by their place on a phone without a keyboard, whatever they type", () => {
     const plain = phones.filter((f) => f.typing === undefined);
     expect(plain.length).toBeGreaterThanOrEqual(14);
-    for (const f of plain) expect(typedOn(f, undefined, "a"), f.product).toBeNull();
+    for (const f of plain) expect(keyboardOn(f, undefined), f.product).toBeNull();
   });
 
   it("type each sign the phone has, from every computer's layout, while a person reaches its keyboard", () => {
@@ -181,10 +180,10 @@ describe("every phone's keys", () => {
     );
     const [open, closed] = ["open", "closed"].map((id) => (code: string, mods: number, character: string) => {
       const pose = phone.poses.findIndex((p) => p.id === id);
-      const typed = typedOn(phone, pose, character);
       const held = new Held();
       if ((mods & MODS.shift) !== 0) held.edge("ShiftLeft", true);
-      return verdict(WEB_DEFAULT_KEYS, held, code, true, false, reachedOn(phone, pose), false, typed);
+      const reached = reachedOn(phone, pose);
+      return verdict(WEB_DEFAULT_KEYS, held, code, true, false, reached, false, keyboardOn(phone, pose), character);
     });
     for (const [layout, keys] of Object.entries(layouts)) {
       for (const [code, signs] of Object.entries(keys as Record<string, string[]>)) {

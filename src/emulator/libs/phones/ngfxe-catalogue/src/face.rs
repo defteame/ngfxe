@@ -103,6 +103,12 @@ pub struct FaceTyping {
     pub shift: Vec<usize>,
     /// The key held for a key's third signs.
     pub third: usize,
+    /// The least from another key's press to a move of that key, milliseconds of the phone's time.
+    pub third_apart_ms: u16,
+    /// The key held for a program's command.
+    pub ctrl: Option<usize>,
+    /// The keys that open a program each, from the left.
+    pub programs: Vec<usize>,
     /// The keys that type a sign, each with its signs.
     pub keys: Vec<(usize, KeySigns)>,
 }
@@ -538,12 +544,15 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
 }
 
 /// What a keyboard of the set `keys` types, its keys by their index; `None` where the set lacks the key for the third
-/// signs.
+/// signs, or nobody has told how long it stays as it is after another.
 fn typing_of(t: &Typing, keys: &[Key]) -> Option<FaceTyping> {
     let at = |name: &str| keys.iter().position(|k| k.name == name);
     Some(FaceTyping {
         shift: t.shift.iter().filter_map(|name| at(name)).collect(),
         third: at(t.third)?,
+        third_apart_ms: t.third_apart_ms.value()?,
+        ctrl: t.ctrl.and_then(at),
+        programs: t.programs.iter().filter_map(|name| at(name)).collect(),
         keys: t.keys.iter().filter_map(|k| Some((at(k.name)?, *k))).collect(),
     })
 }

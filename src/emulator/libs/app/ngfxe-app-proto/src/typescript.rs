@@ -561,6 +561,9 @@ impl SmallKeyboard {
             typing: Typing {
                 shift: vec![keys.len()],
                 third: keys.len() + 1,
+                third_apart_ms: 0,
+                ctrl: Some(keys.len() + 2),
+                programs: Vec::new(),
                 keys: keys.iter().enumerate().map(signs).collect(),
             },
         }

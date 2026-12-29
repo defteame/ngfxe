@@ -7854,6 +7854,19 @@ shift: Array<number>,
  */
 third: number,
 /**
+ * The least from another key's press to a move of that key, milliseconds of machine time ([`crate::input`]). A phone
+ * that is behind with its keys judges each by it as it stands by then.
+ */
+third_apart_ms: number,
+/**
+ * The key held for a program's command. Omitted on a keyboard without one.
+ */
+ctrl?: number,
+/**
+ * The keys that open a program each, from the left. Omitted where there are none.
+ */
+programs?: Array<number>,
+/**
  * The keys that type a sign.
  */
 keys: Array<KeySigns>, };
