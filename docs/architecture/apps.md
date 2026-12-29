@@ -378,6 +378,11 @@ schema to the Rust reader.
   for an open communicator shown whole: its display and its keyboard share the window's height there. Where the stage
   is too small even for the least scale, such a display is drawn at twice its pixels and shown smaller (0.9×): small
   letters keep their strokes, which a display shown smaller by itself loses.
+- The keys on a phone's edge, which its picture hardly shows, have a sign each beside the case, and so has the lid
+  (`src/model/skin/edgePills.ts`). At rest it is the sign alone, in one grey that nothing pressed or pointed at
+  elsewhere changes; its button shows under the mouse and while its own key is down. In a window as low or as narrow as
+  the phone the sign stands on the case, off every key, display and printed word, in a dark or a light ink with a
+  contrast of at least 3:1 to the picture under it.
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`) keeps
   the page and the core's modules, so the app opens offline once visited. Where the browser's storage refuses, the site
   answers. The worker never keeps the environment file, the registry's flash images or anything of another origin. The

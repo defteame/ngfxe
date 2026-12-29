@@ -12,7 +12,7 @@ import { pageSide } from "../closeup/EdgePills";
 import { LidIcon } from "../LidIcon";
 
 export function LidHandle({
-  edge: { side, handle: at, tight, lines },
+  edge: { side, handle: at, on, lines },
   lit,
   down,
   named,
@@ -35,7 +35,7 @@ export function LidHandle({
           style={{ left: at.x, top: at.y, width: at.w, height: at.h }}
           data-lid-handle={side}
           data-told={lines > 0 ? "" : undefined}
-          data-tight={tight ? "" : undefined}
+          data-on={on === "page" ? undefined : on}
           data-lit={lit ? "" : undefined}
           data-down={down ? "" : undefined}
           aria-hidden="true"

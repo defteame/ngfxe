@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The room that "as large as fits" reads for a phone in a pose: the stage's, less what the phone keeps from its edges.
 
-import { CLOSE, OVER, PILL_ROOM, type Takes } from "../../../model/skin/edgePills";
+import { CLOSE, PILL_ROOM, type Takes } from "../../../model/skin/edgePills";
 import type { FitRoom } from "../../../model/skin/scene";
 import { betweenClear, keepAtLeast, LEAST_CLEAR, type Edges } from "../../../shared/layout/occluders";
 import type { Room } from "../../../shared/layout/room";
@@ -23,8 +23,8 @@ export interface Keeps {
 
 export function fitRoomOf(room: Room, k: Keeps): FitRoom {
   if (k.takes !== "crisp") {
-    // what has to stand in it where its case runs over: a pixel less for the roundings
-    return { ...room, keep: keepAtLeast(k.beside, k.takes === "over" ? OVER - 1 : CLOSE) };
+    // a case that runs over the stage's edges: what has to stand in it has what it keeps from them (`Scene.kept`)
+    return { ...room, keep: k.takes === "over" ? k.beside : keepAtLeast(k.beside, CLOSE) };
   }
   if (!k.sideways && !k.alone) return k.drawn ? { ...room, keep: k.beside } : room;
   const keep = keepAtLeast(k.beside, k.sideways ? LEAST_CLEAR : betweenClear(room.height));

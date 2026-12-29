@@ -142,7 +142,7 @@ describe("the buttons of an edge", () => {
 
   it("stand each by the case's own edge at its place, once its picture is read", () => {
     // the case's upper edge slopes: 20 picture pixels lower under the left key than under the right one
-    const slope: Silhouette = { step: 100, left: [], right: [], top: [40, 40, 20, 20] };
+    const slope: Silhouette = { step: 100, left: [], right: [], top: [40, 40, 20, 20], tone: null };
     const s = withPills(phone({ [SEND]: box(40, 12, 40, 6), [END]: box(140, 12, 40, 6) }), OVER, WIDE, () => slope);
     const up = at(s, SEND);
     const [send, end] = [SEND, END].map((k) => at(s, k).pill.box);
@@ -209,6 +209,72 @@ describe("the buttons of an edge", () => {
     const middle = (b: Box): [number, number] => [b.x + b.w / 2, b.y + b.h / 2];
     expect(sceneHit(s, ...middle(pill.box))).toEqual({ device: undefined, key: POWER });
     expect(sceneHit(s, ...middle(pill.own))).toEqual({ device: undefined, key: POWER });
+  });
+});
+
+describe("a sign without room beside the case", () => {
+  /** The phone's picture, as light at each of its pixels as `light` says, read in cells of ten. */
+  const cased = (light: (x: number, y: number) => number): Silhouette => ({
+    step: 100,
+    left: Array<number>(8).fill(0),
+    right: Array<number>(8).fill(400),
+    top: Array<number>(4).fill(0),
+    tone: {
+      cell: 10,
+      across: 40,
+      light: Float32Array.from({ length: 40 * 80 }, (_, i) => light(10 * (i % 40) + 5, 10 * Math.floor(i / 40) + 5)),
+    },
+  });
+  const NARROW = { width: 204, height: 900 };
+  const keys = { [VOLUP]: box(10, 100, 4, 30), [VOLDOWN]: box(10, 140, 4, 30) };
+  /** The rocker's button in a stage of `room`, its box in the picture's pixels. */
+  const stands = (s: Silhouette | null, scene = phone(keys), room = NARROW) => {
+    const laid = withPills(scene, FACE, room, () => s);
+    const { pill } = at(laid, VOLUP);
+    const from = laid.items[0]?.body ?? box(0, 0, 0, 0);
+    const [x, y, w, h] = [pill.box.x - from.x, pill.box.y - from.y, pill.box.w, pill.box.h].map((v) => 2 * v);
+    return { on: pill.on, box: box(x ?? 0, y ?? 0, w ?? 0, h ?? 0) };
+  };
+
+  it("stands on it at its key, in the ink that is read there", () => {
+    const [silver, black] = [stands(cased(() => 0.6)), stands(cased(() => 0.02))];
+    expect([silver.on, black.on]).toEqual(["light", "dark"]);
+    // its middle at the rocker's, all of it on the case
+    expect(silver.box.y + silver.box.h / 2).toBeCloseTo(250, 0);
+    expect(silver.box.x).toBeGreaterThanOrEqual(0);
+    expect(black.box).toEqual(silver.box);
+  });
+
+  it("goes aside from what is printed there, and from every key and display", () => {
+    const words = box(0, 200, 200, 110);
+    const inWords = (x: number, y: number) => x < words.w && y > words.y && y < words.y + words.h;
+    const printed = stands(cased((x, y) => (inWords(x, y) ? Math.floor(x / 10) % 2 : 0.6)));
+    expect(printed.on).toBe("light");
+    expect(printed.box.y >= words.y + words.h || printed.box.y + printed.box.h <= words.y).toBe(true);
+    const five = box(20, 90, 60, 60);
+    const beside = stands(
+      cased(() => 0.6),
+      phone({ ...keys, 5: five }),
+    );
+    // the key in the picture's pixels: the card's ten off
+    const [top, foot] = [2 * (five.y - 10), 2 * (five.y - 10 + five.h)];
+    expect(beside.on).toBe("light");
+    expect(beside.box.y >= foot || beside.box.y + beside.box.h <= top).toBe(true);
+  });
+
+  it("has its own ground only where no place on the case reads", () => {
+    expect(stands(cased((x) => Math.floor(x / 10) % 2)).on).toBe("edge");
+    expect(stands(null).on).toBe("edge");
+  });
+
+  it("counts the room beside the case from where a key stands out of it", () => {
+    // the case is ten wider at its keys than the phone's body
+    const bumped: Silhouette = { ...cased(() => 0.6), left: Array<number>(8).fill(-20) };
+    const beside = stands(bumped, phone(keys), { width: 200 + 2 * (10 + PILL_ROOM), height: 900 });
+    expect(beside.on).toBe("page");
+    // two off the case and as thick as with all its room
+    expect(beside.box.x + beside.box.w).toBeCloseTo(-24, 5);
+    expect(beside.box.w).toBe(44);
   });
 });
 
@@ -320,7 +386,7 @@ describe("every built-in skin's buttons, in every window", () => {
         const c = caseBox(item);
         for (const p of item.places) {
           if (!("key" in p) || p.pill === undefined) continue;
-          const { box: b, side, own, tight } = p.pill;
+          const { box: b, side, own, on } = p.pill;
           if (side === "top" ? !stands.y : !stands.x) continue;
           // a drawn phone's own key stands out from its case
           const [x0, y0] = item.picture === null ? [Math.min(c.x, own.x), Math.min(c.y, own.y)] : [c.x, c.y];
@@ -328,7 +394,8 @@ describe("every built-in skin's buttons, in every window", () => {
           const off = { top: y0 - b.y - b.h, left: x0 - b.x - b.w, right: b.x - x1 }[side];
           // a sign's lines are 1 px and more within its box
           if (off < -0.5) over.add(`${title} ${side}`);
-          expect(tight, title).toBe(off < -0.5);
+          // a picture that is not read has no other place for it
+          expect(on, title).toBe(off >= -0.5 ? "page" : item.picture === null ? "drawn" : "edge");
           const [hit, x, y] = [shapeBox(p.shape), (room.width - laid.w) / 2, (room.height - laid.h) / 2];
           const has = { top: hit.y + hit.h + y, left: hit.x + hit.w + x, right: room.width - hit.x - x }[side];
           expect(has, title).toBeGreaterThan(23.4);

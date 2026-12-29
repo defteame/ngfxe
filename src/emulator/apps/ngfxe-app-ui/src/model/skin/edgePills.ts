@@ -30,10 +30,11 @@ import {
   standing,
   type Box,
   type Pill,
+  type PillGround,
   type Scene,
   type SceneItem,
 } from "./scene";
-import { edgeOf, reachIn, type CaseSide, type Silhouette } from "./silhouette";
+import { edgeOf, reachIn, toneOf, type CaseSide, type Silhouette } from "./silhouette";
 
 /** A button, CSS pixels: its length along the case and a rocker's least, how far off the case it stands and its height
  *  there, its sign's height and the least of both, the least gap between two, what a finger has beyond its ends, and how
@@ -58,17 +59,21 @@ export const PILL_ROOM = PILL.off + PILL.thick + PILL.off;
  *  sideways, only its display and its keys (`over`). */
 export type Takes = "crisp" | "close" | "over";
 
-/** What a phone that takes all of a phone's window (`close`) leaves between itself and the window's edges, CSS pixels. */
+/** What a phone that takes all of a phone's window (`close`) leaves between itself and the window's edges, CSS pixels:
+ *  its case, and where that runs over them (`over`) each of its keys and signs. */
 export const CLOSE = 6;
 
-/** The same between its display, a key or a sign and an edge that its case runs over (`over`), CSS pixels. */
+/** The same of its display where its case runs over the window's edges, whose frame is round it, CSS pixels. */
 export const OVER = 3;
 
 /** How much larger than a crisp size it has to be to stand between two (`./scene.ts`'s `betweenFit`). */
 export const CLOSE_GAIN = 1.02;
 
-/** The same as `CLOSE` at a side with a button, CSS pixels: its sign, clear of the case and of the edge by four. */
-const CLOSE_SIGN = PILL.sign + 8;
+/** The same as `CLOSE` at a side with a button, CSS pixels: its sign as far from the edge, clear of the case by four. */
+const CLOSE_SIGN = 4 + PILL.sign + CLOSE;
+
+/** How high a button is that stands on the case: its sign and as much round it. */
+const CASE_THICK = PILL.sign + 4;
 
 /** The least that a phone has over it for a button on its upper edge, where its stage has as much, CSS pixels: a sign,
  *  clear of both. */
@@ -222,11 +227,18 @@ function unitsOf(item: SceneItem, face: Pick<Face, "names">, places: readonly (K
   });
 }
 
-/** How far off its case a button stands and its height there, in a room of `free`. */
-function fitted(free: number): { off: number; thick: number } {
+/** How far off its case a button stands, its height there and how far it is off the stage's edge, in a room of `free`;
+ *  `close`: its sign as far off that edge as `CLOSE`. */
+function fitted(free: number, close: boolean): { off: number; thick: number; end: number } {
   const { sign, least } = PILL;
+  if (close) {
+    const middle = CLOSE + sign / 2;
+    const thick = Math.min(PILL.thick, 2 * (Math.max(CLOSE_SIGN, free) - PILL.off - middle));
+    return { off: PILL.off, thick, end: middle - thick / 2 };
+  }
   const thick = Math.min(PILL.thick, Math.max(least, Math.min(sign, free), free - 2 * PILL.off));
-  return { thick, off: Math.min(PILL.off, Math.max(0, (free - thick) / 2)) };
+  const off = Math.min(PILL.off, Math.max(0, (free - thick) / 2));
+  return { thick, off, end: off };
 }
 
 /** The stage as an item's own coordinates have it, where its case runs over the stage's edges: over those at its ends
@@ -237,50 +249,167 @@ type Within = { readonly stage: Box; readonly across: boolean; readonly down: bo
 const runsOver = (within: Within, side: CaseSide): boolean =>
   within !== null && (lies(side) ? within.down : within.across);
 
-/** The buttons of an item's side with where the middle of each stands along it, and the case's edge there. `within`:
- *  they stay in the stage, and on an edge that the case runs over off the display and the keys that reach there (`clear`
- *  false where one has no such place). */
-function standAt(item: SceneItem, units: readonly Unit[], s: Silhouette | null, side: CaseSide, within: Within = null) {
+/** The inks of a sign on a picture's case, as `features/phone/closeup/EdgePills.module.css` has them: how light the one for
+ *  a light ground and the one for a dark one are, and the least contrast of either with all that is under it. */
+const INK = { light: 0.0106, dark: 0.8, least: 3 } as const;
+
+/** Where a sign may stand on the case: how far off its key's place along the edge and how much farther in than it has to
+ *  be, CSS pixels, by steps; and what a step aside, a ground of two tones and a key under the button's ends, which show
+ *  while it is pressed, count for, as such pixels: a sign goes a little way for a plain ground, and none for one that is
+ *  nearly as plain. */
+const RIM = { aside: 400, deep: 30, step: 2, moved: 6, inward: 2, uneven: 12, crowded: 40 } as const;
+
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/** What a sign has under it in a box on the case, and how uneven that is; null where it can't be read there, or some of
+ *  it is off the case. */
+function groundIn(item: SceneItem, s: Silhouette | null, b: Box): { on: PillGround; uneven: number } | null {
+  if (item.picture === null) return { on: "drawn", uneven: 0 };
+  if (s === null) return null;
+  if (s.tone === null) return { on: "light", uneven: 0 };
+  const [x0, y0, x1, y1] = item.picture.src;
+  const { x, y, w, h } = item.body;
+  const [kx, ky] = [(x1 - x0) / w, (y1 - y0) / h];
+  const at = (px: number, py: number) => [x0 + (px - x) * kx, y0 + (py - y) * ky] as const;
+  const seen = toneOf(s.tone, ...at(b.x, b.y), ...at(b.x + b.w, b.y + b.h));
+  if (seen === null) return null;
+  const [dark, light] = seen;
+  const [onLight, onDark] = [contrast(dark, INK.light), contrast(light, INK.dark)];
+  if (dark <= INK.light || Math.max(onLight, onDark) < INK.least)
+    return light < INK.dark && onDark >= INK.least ? { on: "dark", uneven: 0 } : null;
+  return { on: onLight >= onDark ? "light" : "dark", uneven: Math.log2(contrast(light, dark)) };
+}
+
+const meet = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Where the signs of a side stand that have no room beside the case, each `wished` along it: on the case, as near to
+ *  their keys and to its edge as there is a plain ground, off every key and display, all as far in; null for one that has
+ *  no such place. `last`: the stage's edge there; `taken`: what others have along it, `span`: what there is of it. */
+function onRim(
+  item: SceneItem,
+  s: Silhouette | null,
+  side: CaseSide,
+  units: readonly { readonly u: Unit; readonly wished: number }[],
+  last: number,
+  taken: readonly (readonly [number, number])[],
+  span: readonly [number, number] | null,
+): ({ at: number; mid: number; on: PillGround } | null)[] {
+  if (units.length === 0) return [];
+  const half = CASE_THICK / 2;
+  // every key, one on the rim too
+  const others = [
+    ...item.screens.map((d) => d.box),
+    ...(item.marks ?? []),
+    ...item.places.flatMap((p) => ("key" in p ? [shapeBox(p.shape)] : [])),
+  ].map((b) => grownBy(b, 1));
+  const [from, to] = span ?? [-Infinity, Infinity];
+  const quarter = CASE_THICK / 4;
+  let best: { cost: number; at: ({ at: number; mid: number; on: PillGround } | null)[] } | null = null;
+  const reach = last - CLOSE - PILL.sign / 2;
+  for (let deep = 0; deep <= RIM.deep; deep += RIM.step) {
+    if (best !== null && RIM.inward * deep * units.length >= best.cost) break;
+    const has = [...taken];
+    let cost = RIM.inward * deep * units.length;
+    const row = units.map(({ u, wished }) => {
+      // a rocker's signs are all along it
+      const long = u.parts.length > 1 ? u.long : CASE_THICK;
+      let own: { cost: number; at: number; mid: number; on: PillGround } | null = null;
+      for (let n = 0; n <= (2 * RIM.aside) / RIM.step; n++) {
+        const aside = Math.ceil(n / 2) * RIM.step;
+        const far = aside === 0 ? 0 : RIM.moved + aside;
+        if (own !== null && far >= own.cost) break;
+        const at = wished + (n % 2 === 0 ? aside : -aside);
+        const [a, b] = [at - u.long / 2, at + u.long / 2];
+        if (a < from - 0.01 || b > to + 0.01 || has.some(([c, d]) => b > c - OVER + 0.01 && a < d + OVER - 0.01))
+          continue;
+        // the case is round there: its least along the sign
+        const edges = [-2, -1, 0, 1].map((i) => caseAt(item, s, side, at + i * quarter, at + (i + 1) * quarter));
+        const mid = Math.min(reach, ...edges.map((e) => e - CLOSE - PILL.sign / 2)) - deep;
+        const box = boxAt(side, at, long, mid - half, mid + half);
+        if (others.some((o) => meet(o, box))) continue;
+        const ground = groundIn(item, s, box);
+        if (ground === null) continue;
+        const crowded = others.some((o) => meet(o, boxAt(side, at, u.long, mid - half, mid + half))) ? RIM.crowded : 0;
+        const it = far + RIM.uneven * ground.uneven + crowded;
+        if (own === null || it < own.cost) own = { cost: it, at, mid, on: ground.on };
+      }
+      // one without a place counts for more than all that the others may gain
+      cost += own?.cost ?? 1000;
+      if (own !== null) has.push([own.at - u.long / 2, own.at + u.long / 2]);
+      return own;
+    });
+    if (best === null || cost < best.cost) best = { cost, at: row };
+  }
+  return best?.at ?? units.map(() => null);
+}
+
+/** The buttons of an item's side with where the middle of each stands along it, and the case's edge there. `last`: the
+ *  stage's edge; `room`: the least beside the case that one takes there. One with less stands on the case (`rim`), or
+ *  nowhere (`clear` false). `within`: all stay in the stage, where the case runs over its edges. */
+function standAt(
+  item: SceneItem,
+  units: readonly Unit[],
+  s: Silhouette | null,
+  side: CaseSide,
+  within: Within = null,
+  last = Infinity,
+  room = 0,
+) {
   const here = units.filter((u) => u.side === side);
   const middles = along(
     here.map((u) => u.at),
     here.map((u) => u.long),
   );
-  const taken: [number, number][] = [];
   const stage = within?.stage;
-  if (stage !== undefined && runsOver(within, side))
-    for (const b of keptOf(item, units))
-      if (reachOut(b, side) > reachOut(stage, side) - CLOSE_SIGN)
-        taken.push(lies(side) ? [b.x, b.x + b.w] : [b.y, b.y + b.h]);
+  const runs = stage !== undefined && runsOver(within, side);
   const span: [number, number] | null =
     stage === undefined
       ? null
       : lies(side)
         ? [
-            Math.max(stage.x, phoneBox(item).x) + OVER,
-            Math.min(stage.x + stage.w, reachOut(phoneBox(item), "right")) - OVER,
+            Math.max(stage.x, phoneBox(item).x) + CLOSE,
+            Math.min(stage.x + stage.w, reachOut(phoneBox(item), "right")) - CLOSE,
           ]
-        : [stage.y + OVER, stage.y + stage.h - OVER];
-  return here.map((u, i) => {
+        : [stage.y + CLOSE, stage.y + stage.h - CLOSE];
+  const placed: [number, number][] = [];
+  const edgeAt = (u: Unit, at: number) => caseAt(item, s, side, at - u.long / 2, at + u.long / 2);
+  const all = here.map((u, i) => {
     // the sign of the lid stands off the middle of a case that it lies on, where the maker's name is
-    const lid = span !== null && runsOver(within, side) && u.parts.every((p) => p.name === "");
+    const lid = span !== null && runs && u.parts.every((p) => p.name === "");
     const wished = lid ? span[0] + (span[1] - span[0]) / 4 : (middles[i] ?? u.at);
-    const free = span === null ? wished : besideAll(wished, u.long, span, taken);
-    const at = free ?? wished;
-    taken.push([at - u.long / 2, at + u.long / 2]);
-    return { u, at, edge: caseAt(item, s, side, at - u.long / 2, at + u.long / 2), clear: free !== null };
+    const at = (span === null ? null : besideAll(wished, u.long, span, placed)) ?? wished;
+    const beside = last - edgeAt(u, at) >= room;
+    if (beside) placed.push([at - u.long / 2, at + u.long / 2]);
+    return { u, wished, at, beside };
+  });
+  const rim = onRim(
+    item,
+    s,
+    side,
+    all.filter((o) => !o.beside),
+    last,
+    placed,
+    span,
+  );
+  let n = 0;
+  return all.map(({ u, at, beside }) => {
+    const on = beside ? null : (rim[n++] ?? null);
+    return { u, at: on?.at ?? at, edge: edgeAt(u, on?.at ?? at), rim: on, clear: beside || on !== null };
   });
 }
 
-/** What of an item has to stand in the stage where its case may run over the edges: its displays, and its keys but
- *  those that a button beside the case stands for. */
-function keptOf(item: SceneItem, units: readonly Unit[]): Box[] {
+/** What of an item has to stand in the stage where its case may run over the edges, and how far from them: its displays,
+ *  and its keys but those that a button beside the case stands for. */
+function keptOf(item: SceneItem, units: readonly Unit[]): { readonly box: Box; readonly gap: number }[] {
   const beside = new Set(units.flatMap((u) => u.parts.map((p) => p.place)));
   return [
-    ...item.screens.map((d) => d.box),
-    ...item.places.flatMap((p, i) => ("key" in p && !beside.has(i) ? [shapeBox(p.shape)] : [])),
+    ...item.screens.map((d) => ({ box: d.box, gap: OVER })),
+    ...item.places.flatMap((p, i) => ("key" in p && !beside.has(i) ? [{ box: shapeBox(p.shape), gap: CLOSE }] : [])),
   ];
 }
+
+/** A box with `by` round it. */
+const grownBy = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, w: b.w + 2 * by, h: b.h + 2 * by });
 
 /** Where along an edge a sign on the case has its middle: at `at`, or as near to it as it is off all of `taken` (the
  *  places from and to that others have there) and within `from` and `to`; null where it has no room. */
@@ -306,6 +435,13 @@ function backAt(item: SceneItem, units: readonly Unit[], s: Silhouette | null, s
   return Math.min(...standAt(item, units, s, side).map(({ edge }) => whole - edge));
 }
 
+/** How far a key on the case, or the case itself, reaches out at the buttons of a side past the phone's own box: a
+ *  skin's box is that of the body, and a key may stand out from it. */
+function bumpAt(item: SceneItem, units: readonly Unit[], s: Silhouette | null, side: CaseSide): number {
+  const whole = reachOut(phoneBox(item), side);
+  return Math.max(0, ...standAt(item, units, s, side).map(({ edge }) => edge - whole));
+}
+
 /** An item's buttons laid beside its case, each no farther out than `most` from it: by its places. */
 function laidOut(
   item: SceneItem,
@@ -318,19 +454,22 @@ function laidOut(
   const { touch, out } = PILL;
   const laid = new Map<number, { shape: { rect: Box }; pill: Pill }>();
   for (const side of ["left", "top", "right"] as const) {
-    const here = standAt(item, units, s, side, within);
-    if (here.length === 0) continue;
-    const free = most[side] + (close ? backAt(item, units, s, side) : 0);
-    // over the case, where that runs over the stage's edge, a button has all its height
-    const { off, thick } = fitted(runsOver(within, side) ? Math.max(CLOSE_SIGN, free) : free);
+    // from the case's own edge, which is not the phone's box: a rounded part has more, a key that stands out less
+    const free = most[side] + (close ? backAt(item, units, s, side) : -bumpAt(item, units, s, side));
+    const { off, thick: beside, end } = fitted(free, close);
     const last = reachOut(phoneBox(item), side) + most[side];
-    here.forEach(({ u, at, edge }, i) => {
-      const line = Math.min(last - off - thick, edge + off);
+    const here = standAt(item, units, s, side, within, last, close ? CLOSE_SIGN - 0.5 : beside + end - 0.5);
+    here.forEach(({ u, at, edge, rim, clear }, i) => {
+      const thick = rim === null ? beside : CASE_THICK;
+      const line = rim === null ? Math.min(last - end - thick, edge + off) : rim.mid - thick / 2;
+      const on = clear ? (rim?.on ?? "page") : "edge";
       // as much of it in the stage as of one that has all its room
       const foot = Math.min(line, last - PILL.off - PILL.thick);
       // a finger has a little beyond the button's ends, up to half the way to the next one
       const beyond = (n: number) => {
         const o = here[n];
+        // on the case the keys are near: no more than the button
+        if (rim !== null) return 0;
         return o === undefined ? touch : Math.min(touch, (Math.abs(o.at - at) - (u.long + o.u.long) / 2) / 2);
       };
       const [before, after] = [beyond(i - 1), beyond(i + 1)];
@@ -341,7 +480,7 @@ function laidOut(
         const [low, high] = [n === 0 ? before : 0, n === u.parts.length - 1 ? after : 0];
         laid.set(place, {
           shape: { rect: boxAt(side, from + (half + high - low) / 2, half + low + high, foot, foot + out) },
-          pill: { box, side, own, part: n, of: u.parts.length, tight: line < edge + (within === null ? -0.5 : 1.1) },
+          pill: { box, side, own, part: n, of: u.parts.length, on },
         });
       });
     });
@@ -356,10 +495,8 @@ export function pillWays(scene: Pick<Scene, "items">): { across: boolean; down: 
 }
 
 /** How much lower than in its middle a phone stands in the stage, for a button on its upper edge that has no room for its
- *  sign `over` it there, and never past the stage's foot. */
-function lower(scene: Scene, height: number, over: number): number {
-  const stands = standing(scene);
-  const under = (height + scene.h) / 2 - stands.y - stands.h;
+ *  sign `over` it there, and never past the stage's foot, which it is off by `under`. */
+function lower(scene: Pick<Scene, "dpr">, over: number, under: number): number {
   if (over < 0 || under < 0) return 0;
   // in whole device pixels: the phone's display keeps its own
   return Math.floor(Math.max(0, Math.min(SIGN_ROOM - over, under)) * scene.dpr) / scene.dpr;
@@ -403,8 +540,12 @@ export function withPills(
   const [dx, dy] = [(room.width - scene.w) / 2, (room.height - scene.h) / 2];
   // what the stage has for them at each end: less than none where the case runs over it; one that the phone itself does
   // not fit scrolls, and has all they take
-  const free = (there: number, fits: boolean, runs: boolean) =>
-    runs ? Math.min(PILL_ROOM, there) : fits ? Math.min(PILL_ROOM, Math.max(0, there)) : PILL_ROOM;
+  const bump = (side: CaseSide) =>
+    close ? 0 : Math.max(0, ...stood.map((item, i) => bumpAt(item, units[i] ?? [], cases(item.view), side)));
+  const free = (side: CaseSide, there: number, fits: boolean, runs: boolean) => {
+    const all = PILL_ROOM + bump(side);
+    return runs ? Math.min(all, there) : fits ? Math.min(all, Math.max(0, there)) : all;
+  };
   const onTop = units.some((u) => u.some((o) => lies(o.side)));
   const [wide, high] = [room.width - all.w, room.height - all.h];
   const several = units.filter(beside).length > 1;
@@ -423,9 +564,14 @@ export function withPills(
   const low = has !== null && high < has.top + CLOSE - 0.5;
   // a case that runs over two edges: it begins as near to the first as its last key stands at the other one, and as far
   // from it as its first key or display stands at that one; between them where its own edge has its buttons beside it
-  const kept = takes === "over" ? stood.flatMap((item, i) => keptOf(item, units[i] ?? [])).reduce(around) : null;
+  const keptIn = (from: readonly SceneItem[], less: number): Box =>
+    from
+      .flatMap((item, i) => keptOf(item, units[i] ?? []))
+      .map(({ box, gap }) => grownBy(box, gap - less))
+      .reduce(around);
+  const kept = takes === "over" ? keptIn(stood, 0) : null;
   const run = (from: number, to: number, stage: number, wished: number) => {
-    const [least, most] = [OVER - from, stage - OVER - to];
+    const [least, most] = [-from, stage - to];
     return least > most ? null : Math.max(least, Math.min(wished, most));
   };
   const [left, right] = (["left", "right"] as const).map((side) => units.some((u) => u.some((o) => o.side === side)));
@@ -447,8 +593,14 @@ export function withPills(
   const start = over.x ?? (has !== null && wide >= 0 ? closeAt(wide, has.left, has.right) : null);
   const aside = start === null ? 0 : pixels(start - all.x - dx);
   const top = over.y ?? (has !== null && high >= 0 ? closeAt(high, has.top, CLOSE) : null);
+  const foot = Math.max(...scene.items.map((item) => phoneBox(read(item, cases(item.view)))).map((b) => b.y + b.h));
+  const stands = standing(scene);
   const down =
-    top !== null ? pixels(top - all.y - dy) : has === null && onTop ? lower(scene, room.height, all.y + dy) : 0;
+    top !== null
+      ? pixels(top - all.y - dy)
+      : has === null && onTop
+        ? lower(scene, all.y + dy - bump("top"), room.height - dy - Math.max(foot, stands.y + stands.h))
+        : 0;
   const within: Within =
     over.x === null && over.y === null
       ? null
@@ -461,16 +613,24 @@ export function withPills(
     within !== null &&
     stood.some((item, i) =>
       (["left", "top", "right"] as const).some((side) =>
-        standAt(item, units[i] ?? [], cases(item.view), side, within).some((o) => !o.clear),
+        standAt(
+          item,
+          units[i] ?? [],
+          cases(item.view),
+          side,
+          within,
+          reachOut(within.stage, side),
+          CLOSE_SIGN - 0.5,
+        ).some((o) => !o.clear),
       ),
     );
   const cramped = (thin && over.x === null) || (low && over.y === null) || blocked;
   // several phones in a row share what is free
   const share = wide / (2 * units.filter(beside).length);
   const most = {
-    left: free(several ? share : all.x + dx + aside, wide >= 0, over.x !== null),
-    right: free(several ? share : room.width - dx - all.x - all.w - aside, wide >= 0, over.x !== null),
-    top: free(all.y + dy + down, high >= 0, over.y !== null),
+    left: free("left", several ? share : all.x + dx + aside, wide >= 0, over.x !== null),
+    right: free("right", several ? share : room.width - dx - all.x - all.w - aside, wide >= 0, over.x !== null),
+    top: free("top", all.y + dy + down, high >= 0, over.y !== null),
   };
   // in whole device pixels: the phone's display keeps its own
   const whole = (v: number) => Math.ceil(Math.max(0, v) * scene.dpr) / scene.dpr;
@@ -506,12 +666,9 @@ export function withPills(
     return at;
   });
   x += 2 * Math.max(0, -aside);
-  // each way all of it stands in the stage, or what is kept where its case runs over that
+  // each way all of it stands in the stage, or what is kept where its case runs over that: a pixel less for the roundings
   const keeps = (runs: { across: boolean; down: boolean }): Box => {
-    const [entire, still] = [
-      standing({ items }),
-      items.flatMap((item, i) => keptOf(item, units[i] ?? [])).reduce(around),
-    ];
+    const [entire, still] = [grownBy(standing({ items }), CLOSE - 1), keptIn(items, 1)];
     const [h, v] = [runs.across ? still : entire, runs.down ? still : entire];
     return { x: h.x, y: v.y, w: h.w, h: v.h };
   };

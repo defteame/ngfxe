@@ -12,7 +12,8 @@
 }
 
 .button {
-  --sign: var(--faint-foreground);
+  --rest: var(--faint-foreground);
+  --sign: var(--rest);
   --ground: 0;
   --more: 0;
   --fade: 180ms;
@@ -129,18 +130,32 @@
 }
 
 .button[data-told] {
-  --sign: var(--muted-foreground);
+  --rest: var(--muted-foreground);
 }
 
-/* on the case, in a window as low or as narrow as the phone: on its own ground, or its sign would be lost there */
-.button[data-tight] {
-  --sign: var(--muted-foreground);
+/* over the case's edge, which has no place for its sign: on its own ground, or that would be lost there */
+.button[data-on="edge"] {
+  --rest: var(--muted-foreground);
   --ground: 1;
+}
+
+/* on the case, in a window as low or as narrow as the phone: the sign alone there too, in the ink that is read on it
+   (`../../../model/skin/edgePills.ts` counts on these two), on a drawn phone in that of its keys */
+.button[data-on="light"] {
+  --rest: oklch(0.22 0 0);
+}
+
+.button[data-on="dark"] {
+  --rest: oklch(0.93 0 0);
+}
+
+.button[data-on="drawn"] {
+  --rest: var(--drawn-symbol);
 }
 
 @media (hover: hover) {
   :where([data-phone-keys]:hover, [data-phone-keys]:hover ~ [data-lid-edge]) .button {
-    --sign: var(--muted-foreground);
+    --rest: var(--muted-foreground);
   }
 
   .button:hover {
@@ -168,7 +183,7 @@
 
 @media (hover: none) {
   .button {
-    --sign: var(--muted-foreground);
+    --rest: var(--muted-foreground);
     --more: 1;
   }
 }

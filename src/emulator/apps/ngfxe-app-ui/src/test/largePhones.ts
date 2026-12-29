@@ -88,7 +88,9 @@ const listed = (lines: readonly string[]) =>
 /** How far the phone reaches in a view of a skin of these. */
 export function reachOf(skin: string, view: string): Silhouette | null {
   const r = REACHES[`${skin} ${view}`];
-  return r === undefined ? null : { step: r.step, left: listed(r.left), right: listed(r.right), top: listed(r.top) };
+  return r === undefined
+    ? null
+    : { step: r.step, left: listed(r.left), right: listed(r.right), top: listed(r.top), tone: null };
 }
 
 const COVER = "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right select send end power".split(" ");

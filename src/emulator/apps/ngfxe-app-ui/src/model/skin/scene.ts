@@ -39,9 +39,13 @@ export interface Pill {
   readonly own: Box;
   readonly part: number;
   readonly of: number;
-  /** It lies over the case, where the stage has no room for it beside. */
-  tight: boolean;
+  readonly on: PillGround;
 }
+
+/** What a button's sign stands on: the page, clear of the case; or the case itself where the stage has no room beside
+ *  it, a picture's where that is `light` or `dark`, or a `drawn` one's; or, where there is no place for it on that either,
+ *  the case's `edge`. */
+export type PillGround = "page" | "light" | "dark" | "drawn" | "edge";
 
 /** What the pointer can take in an item: a key (its index in the face) or a move (the pose it leads to), with the
  *  button that stands beside the case for it. */
@@ -97,6 +101,8 @@ export interface SceneItem {
   picture: Picture | null;
   /** The phone itself, where the picture was read for it (`./edgePills.ts`'s `Close`). */
   reach?: Box;
+  /** What a drawing has on its case that no sign may lie on: its earpiece. */
+  marks?: Box[];
 }
 
 /** The scene: its items in a row, the box holding them and the anchor item everything is laid out from. */
@@ -222,6 +228,7 @@ export function shifted(item: SceneItem, dx: number, dy: number): SceneItem {
     box: b(item.box),
     body: b(item.body),
     ...(item.reach && { reach: b(item.reach) }),
+    ...(item.marks && { marks: item.marks.map(b) }),
     floor: item.floor + dy,
     screens: item.screens.map((s) => ({ ...s, box: b(s.box), centre: [s.centre[0] + dx, s.centre[1] + dy] })),
     places: item.places.map((p) => ({

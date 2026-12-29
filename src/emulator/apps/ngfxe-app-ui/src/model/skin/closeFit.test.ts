@@ -98,21 +98,23 @@ const inRoom = (scene: Scene, room: { width: number; height: number }, b: Box) =
   bottom: (room.height + scene.h) / 2 - b.y - b.h,
 });
 
+/** A button's sign, in its middle. */
+const signIn = (b: Box): Box => ({ x: b.x + b.w / 2 - 7, y: b.y + b.h / 2 - 7, w: 14, h: 14 });
+
 describe("a phone that takes all of a phone's window", () => {
   it("stands in it whole, 6 px and more from its edges, or runs over them, its display and its keys in it", () => {
     for (const { title, scene, room } of seen) {
       const free = inRoom(scene, room, standing(scene));
       if (scene.kept === undefined) {
-        expect(Math.min(...Object.values(free)), title).toBeGreaterThan(CLOSE - 0.6);
+        // a drawn phone has a least size: the lowest stage has a few pixels less for it and its sign
+        expect(Math.min(...Object.values(free)), title).toBeGreaterThan(scene.cramped === true ? 3 : CLOSE - 0.6);
         continue;
       }
-      const whole = scene.items.flatMap((i) => [
-        ...i.screens.map((s) => s.box),
-        ...i.places.flatMap((p) => ("key" in p && p.pill === undefined ? [shapeBox(p.shape)] : [])),
-      ]);
-      for (const b of whole) {
-        const at = inRoom(scene, room, b);
-        expect(Math.min(...Object.values(at)), title).toBeGreaterThan(OVER - 1);
+      const off = (b: Box) => Math.min(...Object.values(inRoom(scene, room, b)));
+      for (const i of scene.items) {
+        for (const s of i.screens) expect(off(s.box), title).toBeGreaterThan(OVER - 1);
+        for (const p of i.places)
+          if ("key" in p && p.pill === undefined) expect(off(shapeBox(p.shape)), title).toBeGreaterThan(CLOSE - 1);
       }
     }
   });
@@ -138,10 +140,13 @@ describe("a phone that takes all of a phone's window", () => {
         const c = caseBox(item);
         for (const p of item.places) {
           if (p.pill === undefined) continue;
-          const { box, side, tight } = p.pill;
+          const { box, side, on } = p.pill;
           const name = `${title}: ${"key" in p ? (q.face.names[p.key] ?? "") : "lid"}`;
           // on the case only where that runs over the stage's edges
-          if (tight) expect(scene.kept, name).toBeDefined();
+          expect(on, name).not.toBe("edge");
+          if (on !== "page") expect(scene.kept, name).toBeDefined();
+          // the sign itself, in the button's middle, as far off the window's edges as a key
+          expect(Math.min(...Object.values(inRoom(scene, room, signIn(box)))), name).toBeGreaterThan(CLOSE - 1);
           expect(side === "top" ? box.h : box.w, name).toBeGreaterThan(17.4);
           expect(Math.min(...Object.values(inRoom(scene, room, box))), name).toBeGreaterThan(-0.1);
           const hit = shapeBox(p.shape);
@@ -166,7 +171,8 @@ describe("a phone that takes all of a phone's window", () => {
             if (at !== null) edge = side === "top" ? item.body.y + (at - y0) / k : item.body.x + (at - x0) / k;
           }
           const off = { top: edge - box.y - box.h, left: edge - box.x - box.w, right: box.x - edge }[side];
-          if (!tight) expect(off, name).toBeGreaterThan(1);
+          if (on === "page") expect(off, name).toBeGreaterThan(1);
+          else expect(off, name).toBeLessThan(-14);
         }
       }
   });
@@ -176,7 +182,11 @@ describe("a phone that takes all of a phone's window", () => {
     for (const { title, scene } of seen) {
       const all = scene.items.flatMap((i) => i.places);
       const signs = [
-        ...new Map(all.flatMap(({ pill }) => (pill ? [[JSON.stringify(pill.box), pill.box]] : []))).values(),
+        ...new Map(
+          all.flatMap(({ pill }) =>
+            pill ? [[JSON.stringify(pill.box), pill.on === "page" ? pill.box : signIn(pill.box)]] : [],
+          ),
+        ).values(),
       ];
       const others = [
         ...scene.items.flatMap((i) => i.screens.map((s) => s.box)),

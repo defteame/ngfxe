@@ -14,7 +14,7 @@ import { HANDSET } from "../../../model/skin/handset";
 import { keyTip } from "../../../model/skin/keycaps";
 import { keyInfo, type Mark } from "../../../model/skin/keys";
 import { CHEVRON, markLines } from "../../../model/skin/marks";
-import { shapeBox, type Box, type Scene } from "../../../model/skin/scene";
+import { shapeBox, type Box, type PillGround, type Scene } from "../../../model/skin/scene";
 import type { Side } from "../../../model/skin/lidEdge";
 import type { CaseSide } from "../../../model/skin/silhouette";
 import { useApp } from "../../../store/context";
@@ -41,7 +41,7 @@ interface Button {
   id: string;
   box: Box;
   side: CaseSide;
-  tight: boolean;
+  on: PillGround;
   keys: { key: number; hit: Box }[];
 }
 
@@ -51,9 +51,9 @@ function buttonsOf(scene: Pick<Scene, "items">): Button[] {
   for (const { places } of scene.items)
     for (const p of places) {
       if (!("key" in p) || p.pill === undefined) continue;
-      const { box, side, part, tight } = p.pill;
+      const { box, side, part, on } = p.pill;
       const id = `${side} ${String(box.x)} ${String(box.y)}`;
-      const one = out.get(id) ?? { id, box, side, tight, keys: [] };
+      const one = out.get(id) ?? { id, box, side, on, keys: [] };
       one.keys[part] = { key: p.key, hit: shapeBox(p.shape) };
       out.set(id, one);
     }
@@ -142,7 +142,7 @@ function Sign({
 
 const EdgeButton = memo(function EdgeButton({
   ui,
-  button: { box, side, tight, keys },
+  button: { box, side, on, keys },
   names,
   tips,
   down,
@@ -169,7 +169,7 @@ const EdgeButton = memo(function EdgeButton({
       style={placed(box)}
       data-pill={names.join(" ")}
       data-side={side}
-      data-tight={tight ? "" : undefined}
+      data-on={on === "page" ? undefined : on}
       data-down={down > 0 ? "" : undefined}
     >
       {keys.map(({ key, hit }, i) => (

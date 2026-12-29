@@ -18,7 +18,7 @@ interface Key {
 const place = ({ own, button }: Key) => ({
   key: 0,
   shape: { rect: button ?? own },
-  ...(button && { pill: { box: button, side: "right", own, part: 0, of: 1, tight: false } }),
+  ...(button && { pill: { box: button, side: "right", own, part: 0, of: 1, on: "page" } }),
 });
 
 /** A phone of 300 by 200 at 100, 50, with a place for the move to the pose 1 for each of `strips`, and `keys`. */
