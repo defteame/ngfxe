@@ -165,7 +165,7 @@ static PINS_V4_55_01: BuildPins = BuildPins {
 
 /// The modem's 4.55.01 (dated 06-10-2005) with the engine's 05.22(07) of 03-11-05: so say the headers of its images in
 /// the core `RA2n5227.c01` (`001C03110505.22(07)`, at `0x4D` of the file) and in the variant `RA2n5227.l01` \[C:fw\].
-/// `Bringup`: both processors start on the die its pins give, the engine from its DiskOnChip, and the die `dct4-ape` r2
+/// `Bringup`: both processors start on the die its pins give, the engine from its DiskOnChip, and the die `dct4-ape` r3
 /// makes from them is pinned (`tests/tests/omap1_factory.rs`) \[C:run: behaviour 39\].
 pub static V4_55_01: Build = Build {
     id: "ra2-v4.55.01",
@@ -223,7 +223,7 @@ pub static V4_55_01: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("b2bd73dc92c44246d7e35360b2b1e2bb2ffcdaa85e1f9ace75f2cbd896a24a4f"),
+        die: Some("0cdd331c30b075db8e1483cf45f0be49881b1938461b00af3381d75d3550c5ca"),
         bare_die: None,
     },
     ev: Ev::c(ROW),
