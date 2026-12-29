@@ -10,7 +10,7 @@
 //   there too. The dev server omits the CSP, which its own client, an inline script, would fail.
 // - The whole build as the hosted site serves it (`/app/` and `/studio/` on one origin) is the root's `npm run preview`
 //   (`preview.config.mjs`).
-// - Also built: *Try it*'s pages (`try/<id>/` for each id of `src/model/library/tryPhones.ts`), the manifest and icons
+// - Also built: *Try it*'s pages (`try/<id>/` for each phone, `src/model/library/tryPhones.ts`), the manifest and icons
 //   (`public/`), the service worker `sw.js` beside the page with the build's files and version (`src/sw/sw.ts`, a
 //   classic script: `pwa` below), and the themes (the default alone in a release build, every theme in a development
 //   build: `NGFXE_UI_THEMES`, `@ngfxe/ui-tokens/vite`).
@@ -28,7 +28,7 @@ import { notices } from "../../../shared/libs/ui/ngfxe-ui-kit/build/notices.ts";
 import { themes } from "../../../shared/libs/ui/ngfxe-ui-tokens/src/vite.ts";
 import { diag } from "./build/diag.ts";
 import { skinSums } from "./build/skins.ts";
-import { isTryId, TRY_PHONES, tryPage } from "./src/model/library/tryPhones.ts";
+import { tryPage, tryTable, type TryModel } from "./src/model/library/tryPhones.ts";
 import {
   BUILD_PLACEHOLDER,
   describeBuild,
@@ -49,17 +49,25 @@ const policy = JSON.parse(
   ),
 ) as { csp: string; headers: Record<string, string> };
 
-/** *Try it*'s pages in the build: `try/<id>/index.html` for each id of the table, each sending the browser on to the
+/** The tables `gen ts` writes for the web core: the phones it runs (`firmware.json`), and each family's whose modules a
+ *  page loads only for it (`firmware-<family>.json`). */
+const GENERATED = fileURLToPath(new URL("../../libs/app/ngfxe-core/src/generated", import.meta.url));
+
+/** The name of a table of phones among them, with its family's. */
+const FIRMWARE_TABLE = /^firmware(?:-([a-z0-9-]+))?\.json$/;
+
+/** *Try it*'s pages in the build: `try/<id>/index.html` for each phone of the tables, each sending the browser on to the
  *  app with `?try=<id>` (a static host answers `/try/<id>` with that folder's page). */
 function tryPages(): Plugin {
   return {
     name: "ngfxe-try-pages",
     apply: "build",
     generateBundle() {
-      for (const id of Object.keys(TRY_PHONES)) {
-        if (!isTryId(id)) throw new Error(`Try it: "${id}" is no id an address can carry`);
+      const models = readdirSync(GENERATED)
+        .filter((n) => FIRMWARE_TABLE.test(n))
+        .flatMap((n) => (JSON.parse(readFileSync(join(GENERATED, n), "utf8")) as { models: TryModel[] }).models);
+      for (const id of Object.keys(tryTable(models)))
         this.emitFile({ type: "asset", fileName: `try/${id}/index.html`, source: tryPage(id) });
-      }
     },
   };
 }
@@ -69,10 +77,8 @@ const PUBLIC_DIR = fileURLToPath(new URL("public", import.meta.url));
 
 /** The families whose modules a page loads only for them (`@ngfxe/core`'s `families.ts`), by their generated tables
  *  (`firmware-<family>.json`): the service worker keeps their files on use, never at install. */
-const FAMILIES: string[] = readdirSync(
-  fileURLToPath(new URL("../../libs/app/ngfxe-core/src/generated", import.meta.url)),
-)
-  .map((n) => /^firmware-([a-z0-9-]+)\.json$/.exec(n)?.[1])
+const FAMILIES: string[] = readdirSync(GENERATED)
+  .map((n) => FIRMWARE_TABLE.exec(n)?.[1])
   .filter((f): f is string => f !== undefined);
 
 /** The worker's placeholder as the bundle writes it: a string in quotes of any kind (the minifier's are backticks). */

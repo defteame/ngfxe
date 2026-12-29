@@ -345,9 +345,10 @@ schema to the Rust reader.
 
 #### More of the page
 
-- Try it: `/try/<id>` opens one phone at once, made from the registry's image for that id
-  (`src/model/library/tryPhones.ts`). `/try/6230`, `/try/6600`, `/try/7610` and `/try/9500` know their phones only
-  where the page offers their families, and load the family's module first.
+- Try it: `/try/<id>` opens one phone at once, made from the registry's image. Every model the factory makes an image
+  of has an address, by one rule (`src/model/library/tryPhones.ts`): its number in lower case, and its latest firmware.
+  A test holds the rule to the images the hosted sites list. The address of a phone whose family has a module of its
+  own knows it only where the page offers that family, and loads the module first.
 - On a phone or a tablet the page lays out under the system's bars and keeps clear of the safe areas. Every finger
   holds its own key, and a finger presses the key whose enlarged touch area holds it. One finger
   [rocks the navigation key](#the-navigation-key) without lifting. On a display that takes touch a finger, or the

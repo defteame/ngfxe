@@ -2,12 +2,16 @@
 // *Try it*'s rule (`tryIt.ts`), the table's ids and the pages the build writes for them. A synthetic product stands in
 // (ZZ-37).
 
-import { familiesOffered, familyOfBuild } from "@ngfxe/core";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { familyOfBuild } from "@ngfxe/core";
+import { everyModel } from "@ngfxe/core/offered";
 import { describe, expect, it } from "vitest";
 
 import type { ImageOfferRow, ImageCard, PhoneCard } from "../../core/types";
-import { decideTry, tryFailureWords, type TryFailure, type TryInput } from "./tryIt";
-import { isTryId, rememberedKey, TRY_PHONES, tryPage, tryPhoneOf, type TryTable } from "./tryPhones";
+import { decideTry, TRY_PHONES, tryFailureWords, type TryFailure, type TryInput } from "./tryIt";
+import { isTryId, rememberedKey, tryIdOf, tryPage, tryPhoneOf, tryTable, type TryTable } from "./tryPhones";
 
 const TABLE: TryTable = { zz: { build: "zz37-0100", model: "Test Phone" } };
 const ZZ = TABLE.zz ?? null;
@@ -235,18 +239,47 @@ describe("Try it's rule", () => {
     expect(tryFailureWords({ kind: "unknown" }, null, "").title).toBe("No phone to try at this link");
   });
 
-  it("has ids an address can carry, a page for each, and a key to remember its phone by", () => {
-    expect(Object.keys(TRY_PHONES).length).toBeGreaterThan(0);
-    // the 6220's newest build, which both hosted environments' offers list
-    expect(TRY_PHONES["6220"]).toEqual({ build: "rh20-0634", model: "Nokia 6220" });
-    // each released model of a family with modules of its own has a page, whose build is the family's: a page that does
-    // not offer the family opens none
-    for (const f of familiesOffered((flag) => flag === "models.early"))
-      for (const { model } of f.table.models) {
-        const apart = TRY_PHONES[model.replace("Nokia ", "")];
-        expect(apart?.model).toBe(model);
-        expect(familyOfBuild(apart?.build ?? "")).toBe(f.name);
+  it("names a phone by its number, with the latest firmware the factory makes an image of", () => {
+    const build = (id: string, firmware: string, die = "00") => ({ build: id, firmware, die });
+    const zz = [build("zz37-0408", "V 04.08"), build("zz37-1002", "V 10.02(07)"), build("zz37-0634", "V 06.34")];
+    const models = [
+      { model: "Test 37i Communicator", builds: [...zz, build("zz37-1100", "V 11.00", "")] },
+      { model: "Test Phone", builds: zz },
+      { model: "Test 38", builds: [build("zz38-0100", "V 01.00", "")] },
+      { model: "Test 39", builds: [build("zz39-v5.9.0", "V 5.9.0"), build("zz39-v5.10.0", "V 5.10.0")] },
+    ];
+    expect(tryTable(models)).toEqual({
+      "37i": { build: "zz37-1002", model: "Test 37i Communicator" },
+      "39": { build: "zz39-v5.10.0", model: "Test 39" },
+    });
+    expect([tryIdOf("Test 37I"), tryIdOf("Test Phone"), tryIdOf("Test 3/7")]).toEqual(["37i", null, null]);
+  });
+
+  it("opens every phone whose pre-built image a hosted site lists", () => {
+    // a table of `deploy/images/listings.toml` is a build's, with the sites that list its image
+    const file = join(import.meta.dirname, "../../../../../../../deploy/images/listings.toml");
+    const listed = [...readFileSync(file, "utf8").matchAll(/^\[builds\."?([^"\]]+)"?\]$([^[]*)/gm)];
+    const models = everyModel();
+    for (const site of ["dev", "prod"]) {
+      const builds = listed.filter(([, , of]) => new RegExp(`^${site} = true$`, "m").test(of ?? "")).map(([, b]) => b);
+      expect(builds.length, site).toBeGreaterThan(0);
+      for (const build of builds) {
+        const model = models.find((m) => m.builds.some((b) => b.build === build))?.model ?? "";
+        const phone = tryPhoneOf(TRY_PHONES, tryIdOf(model) ?? "");
+        // the address opens the model's latest: where the site lists an older one alone, it would find no image
+        expect(phone?.model, build).toBe(model);
+        expect(builds, `${site}: ${model}`).toContain(phone?.build);
       }
+    }
+    // no two phones share an address
+    expect(Object.keys(TRY_PHONES)).toHaveLength(models.filter((m) => m.builds.some((b) => b.die !== "")).length);
+    // a page that does not offer a phone's family opens none by it: the store asks this
+    for (const { model, build } of Object.values(TRY_PHONES))
+      expect(models.find((m) => m.model === model)?.builds.some((b) => b.build === build)).toBe(true);
+    expect(Object.values(TRY_PHONES).some((p) => familyOfBuild(p.build) !== null)).toBe(true);
+  });
+
+  it("has ids an address can carry, a page for each, and a key to remember its phone by", () => {
     for (const [id, p] of Object.entries(TRY_PHONES)) {
       expect(isTryId(id)).toBe(true);
       expect(p.build).toMatch(/^[a-z0-9][a-z0-9.-]*$/);

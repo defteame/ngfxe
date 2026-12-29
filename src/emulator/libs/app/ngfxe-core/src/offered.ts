@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
-// The names of the phones a web page offers, for a page that runs none: the landing site says them when it is built.
-// They are the tables' the app lists its models from (`cargo xtask gen ts` writes them): the core's, and the families'
-// with modules of their own where the flag that offers each is on (`Family.flag`; the app's `core/family.ts` decides it
-// the same way).
+// The phones of the tables the app lists its models from (`cargo xtask gen ts` writes them): the core's, and the
+// families' with modules of their own. `offeredModels` has the names of those a web page offers, for a page that runs
+// none: the landing site says them when it is built. A family's are among them where the flag that offers it is on
+// (`Family.flag`; the app's `core/family.ts` decides it the same way).
 
-import { familiesOffered } from "./families.ts";
+import { FAMILIES, familiesOffered } from "./families.ts";
 import firmware from "./generated/firmware.json" with { type: "json" };
-import { FLAGS, type FlagKey } from "./generated/protocol.ts";
+import { FLAGS, type FlagKey, type ModelSupport, type Support } from "./generated/protocol.ts";
+
+/** Every model of the tables, whether a page offers its family or not. */
+export function everyModel(): readonly ModelSupport[] {
+  return [firmware as Support, ...FAMILIES.map((f) => f.table)].flatMap((t) => t.models);
+}
 
 /** The models' names ("Nokia 9999"), in the order the app's Home has them. `flags` are an environment's
  *  (`deploy/env/<env>.json`'s, which may name none): a flag it leaves out has its default. */

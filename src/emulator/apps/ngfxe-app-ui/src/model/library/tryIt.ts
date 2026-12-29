@@ -5,12 +5,17 @@
 // firmware), and later visits open the same phone, listed like any other.
 //
 // The rule here is pure: what to do next for what this browser holds and what the registry answers (`decideTry`; the
-// ids are in `tryPhones.ts`). The store walks it (`store/tryIt.ts`) through the app's own steps.
+// ids' rule is in `tryPhones.ts`). The store walks it (`store/tryIt.ts`) through the app's own steps.
+
+import { everyModel } from "@ngfxe/core/offered";
 
 import type { ImageOfferRow, ImageCard, PhoneCard } from "../../core/types";
 import { ALL_PHONES } from "../home/words";
 import { bestOf, byFirmware } from "./readyMade";
-import type { TryPhone } from "./tryPhones";
+import { tryTable, type TryPhone, type TryTable } from "./tryPhones";
+
+/** What the addresses of this build open. */
+export const TRY_PHONES: TryTable = tryTable(everyModel());
 
 /** What the registry said: not asked yet; none here (the host or site has no registry); asked and not answered; or its
  *  rows. */

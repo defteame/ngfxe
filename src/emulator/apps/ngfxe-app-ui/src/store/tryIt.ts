@@ -9,8 +9,8 @@ import { familyOfBuild } from "@ngfxe/core";
 import type { StoreApi } from "zustand/vanilla";
 
 import type { Core } from "../core/types";
-import { decideTry, type TryFailure, type TryService } from "../model/library/tryIt";
-import { rememberedKey, TRY_PHONES, tryPhoneOf } from "../model/library/tryPhones";
+import { decideTry, TRY_PHONES, type TryFailure, type TryService } from "../model/library/tryIt";
+import { rememberedKey, tryPhoneOf } from "../model/library/tryPhones";
 import { errorText } from "../shared/lib/text";
 import { within } from "../shared/lib/deadline";
 import { imageOf } from "./phones";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Try it*'s table: what each `/try/<id>` opens, and the small page the build writes for it (`vite.config.ts` reads
-// this file, so it imports nothing). `tryIt.ts` walks to the phone.
+// *Try it*'s addresses: the rule that gives each phone its `/try/<id>`, and the small page the build writes for it
+// (`vite.config.ts` reads this file, so it imports nothing). `tryIt.ts` walks to the phone.
 
 /** What an id opens: the pre-built image's build (the catalogue's and the die cache's name) and the model's name. */
 export interface TryPhone {
@@ -11,26 +11,43 @@ export interface TryPhone {
 /** The table, by id (a lower-case word after `/try/`). */
 export type TryTable = Readonly<Record<string, TryPhone>>;
 
-/** The phones a *Try it* address opens, with each row's basis:
- *
- *  - `6220`: the Nokia 6220 (RH-20), MCU software 06.34 (`rh20-0634`): the newer of the model's two builds in the
- *    product catalog (`ngfxe-products-upp`'s rh20: 04.08, 06.34), and one `deploy/images/listings.toml` lists for both
- *    hosted environments.
- *  - `6230`: the Nokia 6230 (RH-12), MCU software 05.50 (`rh12-v0550`);
- *  - `6600`: the Nokia 6600 (NHL-10), software 5.53.0 (`nhl10-v5.53.0`);
- *  - `7610`: the Nokia 7610 (RH-51), software 4.0421.4 (`rh51-v4.0421.4`);
- *  - `9500`: the Nokia 9500 Communicator (RA-2), its modem's software 4.55.01 (`ra2-v4.55.01`).
- *
- *  The last four are each the one build of the model whose image the listings have, for both environments too but the
- *  9500's, which only a development site lists yet. Their families have web modules of their own, so the id names a
- *  phone only on a page that offers the family (`../../core/family.ts`). */
-export const TRY_PHONES: TryTable = {
-  "6220": { build: "rh20-0634", model: "Nokia 6220" },
-  "6230": { build: "rh12-v0550", model: "Nokia 6230" },
-  "6600": { build: "nhl10-v5.53.0", model: "Nokia 6600" },
-  "7610": { build: "rh51-v4.0421.4", model: "Nokia 7610" },
-  "9500": { build: "ra2-v4.55.01", model: "Nokia 9500 Communicator" },
-};
+/** A model of the firmware tables, as far as its address needs it. */
+export interface TryModel {
+  model: string;
+  /** Its builds; `die`: the image the factory makes of one, by its sum. */
+  builds: readonly { build: string; firmware: string; die: string }[];
+}
+
+/** The id of a model: the word of its name with its number, in lower case; null for a name without one. */
+export function tryIdOf(model: string): string | null {
+  const number =
+    model
+      .split(" ")
+      .find((word) => /\d/.test(word))
+      ?.toLowerCase() ?? "";
+  return isTryId(number) ? number : null;
+}
+
+/** Two builds in order, the one with the later firmware first, by the numbers its version is made of. */
+function laterFirst(a: { firmware: string }, b: { firmware: string }): number {
+  const [x, y] = [a, b].map((v) => (v.firmware.match(/\d+/g) ?? []).map(Number)) as [number[], number[]];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const by = (y[i] ?? -1) - (x[i] ?? -1);
+    if (by !== 0) return by;
+  }
+  return 0;
+}
+
+/** What each id opens: every model the factory makes an image of, by its number, with its latest firmware. Whether a
+ *  registry lists that image, and a page offers the model's family, is asked when the address is opened. */
+export function tryTable(models: readonly TryModel[]): TryTable {
+  const phones = models.flatMap(({ model, builds }): [string, TryPhone][] => {
+    const id = tryIdOf(model);
+    const latest = builds.filter((b) => b.die !== "").sort(laterFirst)[0];
+    return id === null || latest === undefined ? [] : [[id, { build: latest.build, model }]];
+  });
+  return Object.fromEntries(phones);
+}
 
 /** The preference that remembers the phone an id made: `ngfxe.try.<id>` → the phone's key. */
 export function rememberedKey(id: string): string {
