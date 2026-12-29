@@ -1747,7 +1747,8 @@ impl<E: Opens> Phone<E> {
             }
         }
         let t = h.wall_us();
-        self.publish_status(h, false);
+        // a run's last status is of its end: no later one comes
+        self.publish_status(h, self.ended);
         // the motor's state on the sound's way, after the slice's sound (`vibra`)
         self.say_vibra(h);
         self.publish_lights(h);
