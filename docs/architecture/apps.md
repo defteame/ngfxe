@@ -577,6 +577,11 @@ the current one leads to first (`FacePose::next`). Where the phone's software is
 both ask the machine to move its lid (`PhoneCommand::Pose`), and the page shows the pose the machine's status names
 (`PhoneStatus::pose`), also after a snapshot. Any other pose is the look's alone, and the page changes it at once.
 
+The face says of every pose how the phone lies in a person's hands (`FacePose::hold`): upright, as its usual face stands,
+or tipped a quarter to the right, as a communicator does once it is open. A phone of one shape has a pose too where a
+person holds it sideways, and one alone, so there is nothing to change on it. Which way round the page draws a phone that
+lies sideways, on a screen that is held sideways itself, is the page's.
+
 A screen's `rotate` turns a display that shows turned in a view. A clamshell keeps one size as it opens and closes. A
 communicator is a phone closed and another machine open: each pose is as large as it fits, with the display it shows on
 whole pixels and a size of its own if one is chosen.

@@ -674,14 +674,13 @@ pub struct FacePose {
     pub unanswered: Vec<usize>,
     /// The poses one switch change away (the graph's edges), by their index in [`Face::poses`].
     pub next: Vec<usize>,
-    /// How a person holds the phone in it. Omitted where that is upright.
-    #[serde(default, skip_serializing_if = "FaceHold::is_upright")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<FaceHold>", optional))]
+    /// How a person holds the phone in it, said for every pose.
     pub hold: FaceHold,
 }
 
-/// How a person holds the phone in a pose, from the way its usual face stands (the board's `ngfxe_desc::Hold`, as data):
-/// what an app on a small screen turns it by.
+/// How a phone lies in a person's hands in a pose, from the way its usual face stands (the board's `ngfxe_desc::Hold`,
+/// as data): what an app on a small screen turns it by. Which way it lies is the phone's; which way round a page draws
+/// it on a screen held sideways is the page's.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
@@ -691,15 +690,6 @@ pub enum FaceHold {
     Upright,
     /// Tipped a quarter to the right: the top of its usual face at the right hand.
     Right,
-}
-
-impl FaceHold {
-    /// Whether a pose leaves it out.
-    #[must_use]
-    #[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a field by reference")]
-    pub const fn is_upright(&self) -> bool {
-        matches!(self, FaceHold::Upright)
-    }
 }
 
 /// What a look is (`ngfxe_skin::v5::Kind`, as data).

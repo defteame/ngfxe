@@ -89,7 +89,15 @@ describe("the rule's parts", () => {
   });
 
   it("asks a keyboard's lines first, where a person reaches their keys", () => {
-    const pose = (id: string, keys: number[]) => ({ id, title: id, sensed: true, displays: [], keys, next: [] });
+    const pose = (id: string, keys: number[]) => ({
+      id,
+      title: id,
+      sensed: true,
+      hold: "upright" as const,
+      displays: [],
+      keys,
+      next: [],
+    });
     const phone = {
       names: ["5", "kb-5", "kb-c", "charger"],
       kinds: ["press", "press", "press", "plug"] as Face["kinds"],

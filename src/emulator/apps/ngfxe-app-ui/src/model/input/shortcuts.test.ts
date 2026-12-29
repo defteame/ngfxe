@@ -32,7 +32,15 @@ describe("a command's shortcut", () => {
 });
 
 describe("Ctrl", () => {
-  const pose = (id: string, keys: number[]) => ({ id, title: id, sensed: true, displays: [], keys, next: [] });
+  const pose = (id: string, keys: number[]) => ({
+    id,
+    title: id,
+    sensed: true,
+    hold: "upright" as const,
+    displays: [],
+    keys,
+    next: [],
+  });
   const NAMES = ["5", "kb-ctrl"];
   const POSES = [pose("open", [1]), pose("closed", [0])];
   const inUse = (at: number | undefined, by: string[] = ["ControlLeft"], names = NAMES, poses = POSES): KeysInUse => ({

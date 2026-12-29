@@ -212,8 +212,8 @@ export function posesOfFace(names: readonly string[]): FacePose[] {
     .map((n) => names.indexOf(n))
     .filter((i) => i >= 0);
   return [
-    { id: "closed", title: "Closed", sensed: false, displays: [1], keys: outside, next: [1] },
-    { id: "open", title: "Open", sensed: false, displays: [0], keys: all, next: [0] },
+    { id: "closed", title: "Closed", sensed: false, hold: "upright", displays: [1], keys: outside, next: [1] },
+    { id: "open", title: "Open", sensed: false, hold: "upright", displays: [0], keys: all, next: [0] },
   ];
 }
 
@@ -295,7 +295,7 @@ export function communicatorOf(face: Face): Face {
         unanswered: power,
         next: [1],
       },
-      { id: "closed", title: "Closed", sensed: true, displays: [1], keys: cover, next: [0] },
+      { id: "closed", title: "Closed", sensed: true, hold: "upright", displays: [1], keys: cover, next: [0] },
     ],
   };
 }

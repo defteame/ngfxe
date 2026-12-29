@@ -724,7 +724,7 @@ fn a_phone_without_a_keyboard_takes_every_key_as_it_did() {
         if !keymap::has_figures(&names) {
             continue;
         }
-        let pose = (!phone.poses.is_empty()).then_some(CLOSED);
+        let pose = (phone.poses.len() > 1).then_some(CLOSED);
         let [then, now] = [released.as_str(), today.as_str()].map(|text| phone.input(text, pose));
         for code in W3C_NAMES.iter().map(|n| n.parse::<Code>().expect("a key's name")) {
             for mods in mods {

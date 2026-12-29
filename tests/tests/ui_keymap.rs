@@ -41,7 +41,7 @@ fn the_builtin_map_is_the_shipped_file() {
 struct Phone {
     product: String,
     names: Vec<String>,
-    /// The keys a person presses or plugs in, by index: of a communicator a set for each position, else all of them.
+    /// The keys a person presses or plugs in, by index: of a phone with positions a set for each, else all of them.
     reached: Vec<Vec<usize>>,
 }
 

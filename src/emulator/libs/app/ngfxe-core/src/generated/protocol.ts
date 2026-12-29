@@ -2751,8 +2751,9 @@ ink_lit: [number, number, number],
 detail: GlassDetail, };
 
 /**
- * How a person holds the phone in a pose, from the way its usual face stands (the board's `ngfxe_desc::Hold`, as data):
- * what an app on a small screen turns it by.
+ * How a phone lies in a person's hands in a pose, from the way its usual face stands (the board's `ngfxe_desc::Hold`,
+ * as data): what an app on a small screen turns it by. Which way it lies is the phone's; which way round a page draws
+ * it on a screen held sideways is the page's.
  */
 export type FaceHold = "upright" | "right";
 
@@ -2839,9 +2840,9 @@ unanswered?: Array<number>,
  */
 next: Array<number>,
 /**
- * How a person holds the phone in it. Omitted where that is upright.
+ * How a person holds the phone in it, said for every pose.
  */
-hold?: FaceHold, };
+hold: FaceHold, };
 
 /**
  * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],

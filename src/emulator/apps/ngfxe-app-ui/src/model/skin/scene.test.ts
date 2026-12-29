@@ -309,7 +309,15 @@ describe("as large as fits on a phone of several poses", () => {
       return { ...v, id, poses: [pose] };
     };
     const skin = { ...SLIM, views: [view("front@closed", 0, 920), view("front@open", 1, Math.round(920 * tall))] };
-    const pose = (id: string, i: number) => ({ id, title: id, sensed: false, displays: [0], keys: [], next: [1 - i] });
+    const pose = (id: string, i: number) => ({
+      id,
+      title: id,
+      sensed: false,
+      hold: "upright" as const,
+      displays: [0],
+      keys: [],
+      next: [1 - i],
+    });
     const f = {
       ...barFace(128, 128, [skin], KEYS),
       form: "fold" as const,

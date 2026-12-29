@@ -8,13 +8,13 @@
 //!
 //! A row is a phone, or a board of one whose keys or screen differ from the rows before it: its product's designator
 //! and first name, then its keys' names, kinds, functions, titles and places, how its navigation key moves, what its
-//! keyboard types, its screen's size, and the positions of a communicator, whose keys are never all reached at once, spelled as the
-//! protocol's `Face` spells them, which the protocol crate's test checks. `the_key_faces_are_current` runs with the
-//! crate's tests and writes nothing; `write_the_key_faces`, ignored, writes the file. `cargo xtask gen ts [--check]`
-//! runs the pair with the rest of `gen ts`.
+//! keyboard types, its screen's size, and its positions where its board names any, spelled as the protocol's `Face`
+//! spells them, which the protocol crate's test checks. `the_key_faces_are_current` runs with the crate's tests and
+//! writes nothing; `write_the_key_faces`, ignored, writes the file. `cargo xtask gen ts [--check]` runs the pair with
+//! the rest of `gen ts`.
 
 use ngfxe_catalogue::Catalogue;
-use ngfxe_catalogue::face::{FaceForm, FacePose, FaceTyping, NavKey, board_face};
+use ngfxe_catalogue::face::{FacePose, FaceTyping, NavKey, board_face};
 use ngfxe_desc::{Family, Hold};
 use ngfxe_testkit::generated::Generator;
 use serde_json::{Value, json};
@@ -31,13 +31,18 @@ const EVERY_FAMILY: [&Family; 4] = [
     &ngfxe_products_upp_omap1::FAMILY,
 ];
 
-/// A position as the protocol's `FacePose` spells it: `hold` only where the phone is not held upright.
+/// A position as the protocol's `FacePose` spells it: `unanswered` only where the software leaves a key unanswered.
 fn pose(p: &FacePose) -> Value {
+    let hold = match p.hold {
+        Hold::Upright => "upright",
+        Hold::Right => "right",
+    };
     let mut v = json!({
         "id": p.id, "title": p.title, "sensed": p.sensed, "displays": p.displays, "keys": p.keys, "next": p.next,
+        "hold": hold,
     });
-    if p.hold == Hold::Right {
-        v["hold"] = "right".into();
+    if !p.unanswered.is_empty() {
+        v["unanswered"] = json!(p.unanswered);
     }
     v
 }
@@ -60,7 +65,7 @@ fn typing(t: &FaceTyping) -> Value {
 }
 
 /// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one, `nav` only for a pad
-/// or a stick, `typing` only for a keyboard, `poses` only for a communicator.
+/// or a stick, `typing` only for a keyboard, `poses` only for a board that names its positions.
 fn rows() -> Vec<Vec<(&'static str, Value)>> {
     let catalogue = Catalogue {
         families: &EVERY_FAMILY,
@@ -95,7 +100,7 @@ fn rows() -> Vec<Vec<(&'static str, Value)>> {
                 row.push(("typing", typing(t)));
             }
             row.extend([("lcd_w", json!(f.lcd[0])), ("lcd_h", json!(f.lcd[1]))]);
-            if f.form == FaceForm::Communicator {
+            if !f.poses.is_empty() {
                 row.push(("poses", f.poses.iter().map(pose).collect()));
             }
             if !out.contains(&row) {

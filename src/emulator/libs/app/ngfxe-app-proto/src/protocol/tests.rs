@@ -2748,9 +2748,9 @@ fn a_phone_is_opened_and_closed_where_it_can_be() {
     assert_eq!((wire(Some(1)), wire(None)), (Some(serde_json::json!(1)), None));
 }
 
-/// A pose says how a person holds the phone only where that is not upright.
+/// Every pose says how a person holds the phone, upright too: a page tests no field for being there.
 #[test]
-fn a_pose_held_sideways_says_so() {
+fn every_pose_says_how_it_is_held() {
     let wire = |hold| {
         let pose = FacePose {
             hold,
@@ -2760,7 +2760,7 @@ fn a_pose_held_sideways_says_so() {
     };
     assert_eq!(
         (wire(FaceHold::Right), wire(FaceHold::Upright)),
-        (Some(serde_json::json!("right")), None)
+        (Some(serde_json::json!("right")), Some(serde_json::json!("upright")))
     );
 }
 
