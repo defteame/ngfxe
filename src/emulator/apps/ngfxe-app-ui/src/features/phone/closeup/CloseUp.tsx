@@ -118,7 +118,7 @@ export function CloseUp({
   const { face, status } = phone;
   const panelOpen = useApp((s) => s.menu.panelOpen);
   const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
-  const whole = useStageRoom(panelOpen, area, transition.roomWillChange);
+  const whole = useStageRoom(panelOpen, area, transition, !bars.shown);
   // what is said of the phone has its strip at the stage's foot, the phone the rest, as it lies in it (`../stage/held.tsx`)
   const { turn: lies, foot } = useLaid();
   const notes = useNoteStrip(bars);

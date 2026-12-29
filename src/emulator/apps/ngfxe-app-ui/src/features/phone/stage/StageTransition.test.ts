@@ -95,4 +95,14 @@ describe("the stage's transition", () => {
     t.roomWillChange();
     expect(before).toHaveBeenCalledTimes(1);
   });
+
+  it("eases what a window's steps came to, though no person changed the room", () => {
+    const t = new StageTransition(
+      () => undefined,
+      () => false,
+    );
+    const before = vi.spyOn(t.motion, "before");
+    t.roomWillChange(true);
+    expect(before).toHaveBeenCalledTimes(1);
+  });
 });

@@ -262,7 +262,7 @@ export function StageArea({
   });
   // the stage's area: its box, less what stands beside the phone, is the phone's room, a person's change of it eased
   // in
-  const whole = useStageRoom(panelOpen, area, transition.roomWillChange, !bars.shown);
+  const whole = useStageRoom(panelOpen, area, transition, !bars.shown);
   // beside the phone, never over it: the install queue while open; on an upright phone's window in a band at the stage's
   // foot, as tall as drawn, else at the foot of a column at its right, above a sideways phone's status and controls
   const queueOpen = useApp((s) => s.content.open);

@@ -7,8 +7,9 @@
 // - the docked menu panel shown or hidden, the bars hidden or shown, full screen on or off: the room changes, then "as
 //   large as fits" with it, eased once over both from where the phone stood.
 //
-// A change the window alone makes (a resize, a turn, another monitor) is laid out at once. A part that changes the room
-// says so through the store; the stage says when a new room is given (`roomWillChange`) and when the layout is done
+// A change the window alone makes (a resize, a turn, another monitor) is laid out at once; what is left of a turn that a
+// browser drew out in steps is eased once they rest (`../../../shared/layout/room.ts`). A part that changes the room says
+// so through the store; the stage says when a new room is given (`roomWillChange`) and when the layout is done
 // (`after`).
 
 import { useEffect, useState } from "react";
@@ -16,12 +17,15 @@ import { useEffect, useState } from "react";
 import { reducedMotion } from "@ngfxe/ui-kit/env";
 
 import { shownTimes } from "../../../model/skin/size";
+import { RoomChanges, type RoomKeeper } from "../../../shared/layout/room";
 import type { AppState, AppStore, PhoneSession } from "../../../store/store";
 import { SizeMotion } from "./sizeMotion";
 
-export class StageTransition {
+export class StageTransition implements RoomKeeper {
   /** The phone's size in motion: a pinch's steps go to the store (`setScale`). */
   readonly motion: SizeMotion;
+  /** The room's changes so far: kept here, for a turn may bring another view of the phone with its first step. */
+  readonly changes = new RoomChanges();
   /** Whether the menu is docked beside the stage (its panel's change is then the room's). */
   #docked = false;
 
@@ -34,8 +38,10 @@ export class StageTransition {
     this.#docked = on;
   }
 
-  /** Called just before the stage is given a new room: a person's change takes the phone's place then. */
-  readonly roomWillChange = (): void => {
+  /** Called just before the stage is given a new room: a person's change takes the phone's place then, and so does what
+   *  a window's steps came to (`rested`). */
+  readonly roomWillChange = (rested = false): void => {
+    if (rested) this.motion.expect();
     if (this.motion.expecting) this.motion.before();
   };
 

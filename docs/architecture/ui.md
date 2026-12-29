@@ -883,8 +883,12 @@ No key stays down under a question of the browser's. Every held key is let go of
 browser may ask, because the finger's lift may go to its question and never reach the page. Where the browser has kept
 an answer, a held key stays held (`store/live.ts`'s `question`).
 
-A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every change of the phone's room or size a person makes eases from where the phone stood (`StageTransition`). A change
-of shell waits while a menu, a drawer or a popover is open or a field has the keyboard. A modal dialog does not hold it.
+A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every change of the phone's room or size a
+person makes eases from where the phone stood (`StageTransition`). What the window alone changes is laid out at once. An
+iPhone's Chrome gives a turned page its size in a dozen small steps: under a finger these are waited out, and what they
+came to is eased once, also where the turn shows the phone in another way (`useStageRoom` in `shared/layout/room.ts`).
+A change of shell waits while a menu, a drawer or a popover is open or a field has the keyboard. A modal dialog does
+not hold it.
 
 ### Home, a model's page and the Skins page
 

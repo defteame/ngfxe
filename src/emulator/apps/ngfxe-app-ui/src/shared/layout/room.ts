@@ -9,7 +9,8 @@
 // belongs to the app shell, below every layer: the running phone's stage and the configuration's "as large as fits"
 // read it alike.
 
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 import type { Density } from "@ngfxe/ui-kit/layout";
 import { tokenPx } from "@ngfxe/ui-kit/tokens";
@@ -114,36 +115,56 @@ export function laidOutRoom(el: Pick<HTMLElement, "clientWidth" | "clientHeight"
     : null;
 }
 
+/** Who keeps the phone's motion while the views of it come and go (`../../features/phone/stage/StageTransition.ts`):
+ *  told just before a new room is given (`rested`: what the steps of a turn came to), and the changes so far. */
+export interface RoomKeeper {
+  readonly roomWillChange: (rested: boolean) => void;
+  readonly changes: RoomChanges;
+}
+
 /** The stage's room for the phone, kept current: `area`'s box where it is laid out, else the window's less the bars
  *  (the phone's bar none where hidden: `stowed`), the menu (`menu`: the store's `menu.open`) and the safe areas.
- *  Measured before the first paint, so the phone is laid out once at its room; `willChange` is told just before a new
- *  room is given. */
+ *  Measured before the first paint, so the phone is laid out once at its room; `keeper` is told just before a new one
+ *  is given. Under a finger the steps in which a browser gives a turned page its size are waited out
+ *  (`RoomChanges.step`), and what they came to is given once: one calm change, not a dozen. */
 export function useStageRoom(
   menu: boolean,
   area: RefObject<HTMLElement | null> | null = null,
-  willChange?: () => void,
+  keeper?: RoomKeeper,
   stowed = false,
 ): Room {
-  const { shell, density } = useShellLayout();
+  const { shell, density, coarse } = useShellLayout();
   const [room, setRoom] = useState(() => stageRoom(layoutWindow(), menu, safeInsets(), shell, stowed, density));
-  // the room as last given, and who is told just before it changes (the phone's size in motion takes over then)
+  // the room as last given
   const last = useRef(room);
-  const will = useRef(willChange);
-  useLayoutEffect(() => {
-    will.current = willChange;
-  });
+  const [unkept] = useState(() => new RoomChanges());
+  const changes = keeper?.changes ?? unkept;
   useLayoutEffect(() => {
     const el = area?.current ?? null;
     let media: MediaQueryList | undefined;
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    // what the page itself did is given at once: this view brought in, also with a turn, its bar or its menu come or gone
+    let own = true;
+    const give = (r: Room, rested = false) => {
+      keeper?.roomWillChange(rested);
+      last.current = r;
+      setRoom(r);
+    };
     const update = () => {
       const win = layoutWindow();
       const r = (el ? laidOutRoom(el, win.dpr) : null) ?? stageRoom(win, menu, safeInsets(), shell, stowed, density);
       const old = last.current;
+      const step = changes.step(r, performance.now());
+      clearTimeout(rest);
       if (r.width !== old.width || r.height !== old.height || r.dpr !== old.dpr) {
-        will.current?.();
-        last.current = r;
-        setRoom(r);
+        // and so is a room the phone would hang out of
+        if (coarse && !own && step && !cramped(old, r))
+          rest = setTimeout(() => {
+            give(r, true);
+          }, SETTLE_MS);
+        else give(r);
       }
+      own = false;
       watchDpr();
     };
     const watchDpr = () => {
@@ -152,15 +173,26 @@ export function useStageRoom(
       media.addEventListener("change", update);
     };
     update();
-    const off = onWindow(update);
-    const ro = el && typeof ResizeObserver === "function" ? new ResizeObserver(update) : undefined;
+    // a stage that is observed is measured once the page is laid out in its window, the bar at its new place, and the
+    // phone drawn with it; as the window says it has changed neither has moved yet
+    const ro =
+      el && typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            flushSync(update);
+          })
+        : undefined;
     if (el) ro?.observe(el);
+    const off = ro ? () => undefined : onWindow(update);
     return () => {
       off();
+      clearTimeout(rest);
       media?.removeEventListener("change", update);
       ro?.disconnect();
     };
-  }, [menu, area, shell, stowed, density]);
+  }, [menu, area, keeper, changes, shell, stowed, density, coarse]);
+  useEffect(() => {
+    changes.drawn(performance.now());
+  }, [room, changes]);
   return room;
 }
 
@@ -174,6 +206,48 @@ export const SHOWN_MS = 600;
 export interface RoomChange {
   room: Pick<Room, "width" | "height">;
   at: number;
+}
+
+/** The most a side changes by in one step of a turn that a browser draws out, as a part of itself: Chrome on an iPhone
+ *  gives the page its new height in some ten steps of up to a fifth. */
+const STEP = 0.25;
+
+/** The changes of the stage's room as they come, whichever view draws the phone: the view may change with the very turn
+ *  whose steps are still to come. */
+export class RoomChanges {
+  #last: (RoomChange & { room: Room }) | null = null;
+  #shownAt: number | null = null;
+
+  /** Whether `room`, measured `at`, is one more step of a window on its way to its size. */
+  step(room: Room, at: number): boolean {
+    const shownAt = (this.#shownAt ??= at);
+    const before = this.#last;
+    if (before === null) {
+      this.#last = { room, at };
+      return false;
+    }
+    const same = before.room.width === room.width && before.room.height === room.height && before.room.dpr === room.dpr;
+    const now = same ? before : { room, at };
+    this.#last = now;
+    return midDrag(before, now, shownAt) && isStep(before.room, room);
+  }
+
+  /** The phone is drawn in the last one, `at`: a page that was busy with it until then hears of the next step late. */
+  drawn(at: number): void {
+    if (this.#last !== null) this.#last = { ...this.#last, at };
+  }
+}
+
+/** Whether a room is the one before but for a step of a window on its way to its size: not turned, no side a quarter
+ *  longer or shorter. */
+export function isStep(old: Room, now: Room): boolean {
+  const near = (a: number, b: number) => Math.abs(b - a) <= a * STEP;
+  return now.dpr === old.dpr && near(old.width, now.width) && near(old.height, now.height);
+}
+
+/** Whether a room is so much smaller than the one the phone was laid out in that it cannot wait for the steps' end. */
+function cramped(old: Room, now: Room): boolean {
+  return now.width < old.width * (1 - STEP) || now.height < old.height * (1 - STEP);
 }
 
 /** Whether a change of the room is a step of a window being dragged (`nextScale`): it came within `SETTLE_MS` of the

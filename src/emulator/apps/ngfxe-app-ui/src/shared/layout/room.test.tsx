@@ -3,27 +3,33 @@
 // as large with the menu expanded as collapsed in common windows, the room as the stage is laid out (never the visual
 // viewport), when a new fit is taken, and what the status bar holds at a width.
 
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { useRef } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { DESKTOP_LAYOUT, LayoutProvider, type Layout } from "@ngfxe/ui-kit/layout";
 
 import type { Face } from "../../core/types";
+import { deliver, resized, watchResizes } from "../../test/resize";
 import { barFace, photoSkin } from "../../test/skins";
 import { genericPresenter } from "../../model/skin/genericPresenter";
 import { photoPresenter } from "../../model/skin/photoPresenter";
 import type { Presenter } from "../../model/skin/presenter";
 import {
   bars,
+  isStep,
   laidOutRoom,
   midDrag,
   menuWidth,
   NO_INSETS,
+  RoomChanges,
   SETTLE_MS,
   stageRoom,
   useStageRoom,
   type Room,
 } from "./room";
 import { BAR, BAR_FIT, barDropsLeft, barShape, barShapeLess, MENU, menuMode } from "./shell";
+import { ShellProvider } from "./ShellProvider";
 import { layoutWindow } from "./window";
 import { fitScale } from "../../model/skin/scene";
 
@@ -296,5 +302,187 @@ describe("the status bar's shape in a window", () => {
     const none = { ...whole, steps: false, cell: false, levels: false, live: false, words: false, clock: false };
     expect(barShapeLess(whole, 6)).toEqual(none);
     expect(barShapeLess(whole, 99)).toEqual(none);
+  });
+});
+
+describe("a turn that a browser draws out in steps", () => {
+  const PHONE: Layout = {
+    ...DESKTOP_LAYOUT,
+    pointer: { fine: false, coarse: true, hover: false },
+    viewport: "phone",
+    density: "comfortable",
+  };
+  /** The stage of a phone's page in an iPhone's Chrome as it turns, 16 to 60 ms from step to step: the page's height as
+   *  the browser says it less the safe areas, both on their way (its width is the last one's from the first). */
+  const LEFT = [208, 242, 275, 324, 335, 342, 344, 346, 347, 347, 347, 348, 348].map((h) => [734, h] as const);
+  const UPRIGHT = [368, 822, 813, 784, 773, 766, 761, 758, 755, 754, 753, 752, 751].map((h) => [430, h] as const);
+
+  /** Every room the stage is given while its box takes these sizes, and whether each was waited for; `views`: a page on
+   *  its side draws the phone in another view than one that stands. With `true` in a step the bar is hidden in it. */
+  function rooms(
+    layout: Layout,
+    first: readonly [number, number],
+    steps: readonly (readonly [number, number, boolean?])[],
+    views = false,
+  ) {
+    vi.useFakeTimers();
+    watchResizes();
+    const size = { width: first[0], height: first[1] };
+    let hidden = false;
+    let last = "";
+    const given: [number, number, boolean][] = [];
+    let rested = false;
+    const keeper = {
+      roomWillChange: (r: boolean) => {
+        rested = r;
+      },
+      changes: new RoomChanges(),
+    };
+    function Probe({ stowed }: { stowed: boolean }) {
+      const at = useRef<HTMLDivElement>(null);
+      const { width, height } = useStageRoom(false, at, keeper, stowed);
+      if (last !== `${String(width)} ${String(height)}`) given.push([width, height, rested]);
+      last = `${String(width)} ${String(height)}`;
+      return (
+        <div
+          ref={(el) => {
+            at.current = el;
+            if (!el) return;
+            Object.defineProperty(el, "clientWidth", { configurable: true, get: () => size.width });
+            Object.defineProperty(el, "clientHeight", { configurable: true, get: () => size.height });
+          }}
+        />
+      );
+    }
+    const drawn = () => (
+      <LayoutProvider layout={layout}>
+        <ShellProvider host="web">
+          <Probe key={views && size.width > size.height ? "sideways" : "upright"} stowed={hidden} />
+        </ShellProvider>
+      </LayoutProvider>
+    );
+    const page = render(drawn());
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    given.length = 0;
+    for (const [width, height, away = false] of steps)
+      act(() => {
+        Object.assign(size, { width, height });
+        const barred = hidden !== away;
+        hidden = away;
+        if (views || barred) page.rerender(drawn());
+        window.dispatchEvent(new Event("resize"));
+        deliver();
+        vi.advanceTimersByTime(45);
+      });
+    const during = given.length;
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    page.unmount();
+    return { during, given };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives the phone its turned room at once and what the steps came to once, eased, after them", () => {
+    expect(rooms(PHONE, [430, 751], LEFT)).toEqual({
+      during: 1,
+      given: [
+        [734, 208, false],
+        [734, 348, true],
+      ],
+    });
+  });
+
+  it("gives an observed stage its room once the page is laid out in the turned window, not before", () => {
+    watchResizes();
+    const size = { width: 430, height: 708 };
+    let given: [number, number] | null = null;
+    function Probe() {
+      const at = useRef<HTMLDivElement>(null);
+      const { width, height } = useStageRoom(false, at);
+      given = [width, height];
+      return (
+        <div
+          ref={(el) => {
+            at.current = el;
+            if (!el) return;
+            Object.defineProperty(el, "clientWidth", { configurable: true, get: () => size.width });
+            Object.defineProperty(el, "clientHeight", { configurable: true, get: () => size.height });
+          }}
+        />
+      );
+    }
+    render(<Probe />);
+    // the window says it has turned while the bar still stands at the page's foot
+    Object.assign(size, { width: 861, height: 301 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(given).toEqual([430, 708]);
+    Object.assign(size, { width: 829, height: 345 });
+    resized();
+    expect(given).toEqual([829, 345]);
+  });
+
+  it("does so too where the phone's view changes with the turn's first step", () => {
+    const { during, given } = rooms(PHONE, [430, 751], LEFT, true);
+    // the new view's guess before its stage is laid out, then the same two
+    expect(given.slice(-2)).toEqual([
+      [734, 208, false],
+      [734, 348, true],
+    ]);
+    expect(given.length - during).toBe(1);
+    expect(rooms(PHONE, [734, 348], UPRIGHT, true).given.slice(-2)).toEqual([
+      [430, 822, false],
+      [430, 751, true],
+    ]);
+  });
+
+  it("moves the phone with its bar at once, also while a turn is still under way", () => {
+    const steps = [[734, 208, true] as const, [690, 208] as const, [690, 212] as const];
+    expect(rooms(PHONE, [430, 751], steps).given).toEqual([
+      [734, 208, false],
+      [690, 208, false],
+      [690, 212, true],
+    ]);
+  });
+
+  it("does not wait with a phone that would hang out of its room", () => {
+    const steps = [700, 640, 580, 520, 460].map((h) => [430, h] as const);
+    expect(rooms(PHONE, [430, 751], steps).given).toEqual([
+      [430, 700, false],
+      [430, 520, false],
+      [430, 460, true],
+    ]);
+  });
+
+  it("does the same on the way back", () => {
+    const { during, given } = rooms(PHONE, [734, 348], UPRIGHT);
+    expect(given).toEqual([
+      [430, 368, false],
+      [430, 822, false],
+      [430, 751, true],
+    ]);
+    expect(during).toBe(2);
+  });
+
+  it("follows a computer's window at every step, and a lone change under a finger at once", () => {
+    const steps = [900, 890, 880].map((w) => [w, 600] as const);
+    expect(rooms(DESKTOP_LAYOUT, [910, 600], steps).during).toBe(3);
+    expect(rooms(PHONE, [430, 707], [[430, 751]])).toEqual({ during: 1, given: [[430, 751, false]] });
+  });
+
+  it("knows a step from another window", () => {
+    expect(isStep(win(734, 313, 3), win(734, 348, 3))).toBe(true);
+    expect(isStep(win(430, 822, 3), win(430, 751, 3))).toBe(true);
+    expect(isStep(win(430, 751, 3), win(734, 208, 3))).toBe(false);
+    expect(isStep(win(734, 208, 3), win(734, 275, 3))).toBe(false);
+    expect(isStep(win(734, 348, 3), win(734, 348, 2))).toBe(false);
   });
 });
