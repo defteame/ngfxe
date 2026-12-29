@@ -5667,7 +5667,8 @@ powered: boolean,
  */
 drawn: boolean,
 /**
- * The display LEDs' level, percent.
+ * The light behind the display in sight, percent: its LEDs' level, or, on a phone whose software usually lights them
+ * at less than their full level, its share of that usual level (100 above it).
  */
 display_light: number,
 /**

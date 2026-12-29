@@ -34,6 +34,7 @@ use ngfxe_desc::companion::uem::{
     AdcReading, ChargerLevels, HeadsetLevels, MicGain, RadioRef, SoundOutput, UemFacts, UemSetup, UemThermometer,
     VolumeRef,
 };
+use ngfxe_desc::light::node_lights;
 use ngfxe_desc::media::{MediaKind, MediaSlot};
 use ngfxe_desc::soc::mad::{MadPoint, MadRevFacts};
 use ngfxe_desc::soc::omap1::{Omap1Point, Omap1RevFacts};
@@ -552,8 +553,8 @@ impl Walker {
 
     /// The phone's positions: each with an id, a name and evidence, on a switch of the board's own, none told twice; the
     /// displays each shows are the UI node's, the keys reached in it the set's, and none a plug, those unanswered in it
-    /// the set's too. Every display is seen in one of them. A single position has no switch to tell of it, several
-    /// have one each.
+    /// the set's too. The light behind its displays is one of the board's, lit at some level. Every display is seen in
+    /// one of them. A single position has no switch to tell of it, several have one each.
     fn poses(&mut self, board: &str, poses: &[Pose], keys: &[Key], ui: &Node, nodes: &[&Node]) {
         let displays = ui.roles().filter(|(_, r)| matches!(r, Role::Display { .. })).count();
         for (i, p) in poses.iter().enumerate() {
@@ -563,6 +564,7 @@ impl Walker {
                 at,
                 hold: _,
                 displays: shown,
+                light,
                 keys: reached,
                 unanswered,
                 ev,
@@ -583,6 +585,14 @@ impl Walker {
                 shown.iter().all(|d| usize::from(*d) < displays),
                 "{what}: a display the UI node has not"
             );
+            self.fact(&format!("{what}.light"), light);
+            for (l, _) in light.candidates() {
+                let mut lights = nodes.iter().copied().flat_map(node_lights);
+                assert!(
+                    (1..=100).contains(&l.usual) && lights.any(|x| x.kind == l.of),
+                    "{what}: {l:?} is no light of the board, or never lit"
+                );
+            }
             for (k, name) in reached.iter().enumerate() {
                 let key = keys.iter().find(|key| key.name == *name);
                 assert!(

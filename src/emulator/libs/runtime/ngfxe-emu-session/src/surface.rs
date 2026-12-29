@@ -84,6 +84,17 @@ impl Session {
         DisplayId(seen.copied().unwrap_or_default())
     }
 
+    /// How brightly the display a person looks at now is lit, percent: the light behind it in the phone's position,
+    /// against the level a new phone's software lights it at ([`PoseLight`](ngfxe_desc::PoseLight)). `None` where the
+    /// board tells of no such level: the display's light is as [`Session::lights`] has it.
+    #[must_use]
+    pub fn light_seen(&self) -> Option<u8> {
+        // a phone of one position has no switch to tell of it
+        let only = || (self.poses().len() == 1).then_some(0);
+        let light = self.poses().get(self.pose().or_else(only)?)?.light.value()?;
+        Light::level_of(&self.lights(), light.of).map(|level| light.seen(level))
+    }
+
     /// The phone's lights as lit now, in the board's order (such as the display's and the keypad's).
     #[must_use]
     pub fn lights(&self) -> Vec<Light> {

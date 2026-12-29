@@ -3,7 +3,8 @@
 //! The 9500's two positions: open, with the inner display, the command buttons beside it and the keyboard; closed, with
 //! the cover's display and keypad. The lid is the keyboard controller's to tell, the application engine's switch 0.
 
-use ngfxe_desc::{Ev, Hold, KeyWire, Pose, SwitchAt};
+use ngfxe_desc::light::LightKind;
+use ngfxe_desc::{Ev, Fact, Hold, KeyWire, Pose, PoseLight, SwitchAt};
 
 use super::keypad::KEYPAD;
 
@@ -12,6 +13,17 @@ const LID: &str = "survey:9500 (the software, 05.22: its EKeyb.dll drops every k
                    counts as open, and tells the cover keypad's driver of the lid, which lets the command buttons \
                    through while it is open) [C:fw]; the power key held with the lid open changes nothing, with \
                    the lid closed it switches the telephone on, and off again [C:run]";
+
+/// What the lights do.
+const LIT: &str = "survey:9500 (the software, 05.22, on a new phone: with the lid open the inner display's light is at \
+                   46 %, the third of its five steps, 6, 26, 46, 66 and 100 %, and at 6 % once it has dimmed by \
+                   itself; with the lid closed it is dark, and the cover's display is lit with the cover's keys, at \
+                   100 %) [C:run]";
+
+/// The light `of`, which a new phone's software lights at `usual` percent.
+const fn lit(of: LightKind, usual: u8) -> Fact<PoseLight> {
+    Fact::c(PoseLight { of, usual }, LIT)
+}
 
 /// The lid open, or closed.
 const fn lid(open: bool) -> Option<SwitchAt> {
@@ -52,6 +64,7 @@ pub(super) static POSES: [Pose; 2] = [
         at: lid(true),
         hold: Hold::Right,
         displays: &[0],
+        light: lit(LightKind::Display, 46),
         keys: &INSIDE,
         unanswered: &["power"],
         ev: Ev::c(LID),
@@ -62,6 +75,7 @@ pub(super) static POSES: [Pose; 2] = [
         at: lid(false),
         hold: Hold::Upright,
         displays: &[1],
+        light: lit(LightKind::Keypad, 100),
         keys: &[
             "power", "lsk", "rsk", "up", "down", "left", "right", "select", "send", "end", "1", "2", "3", "4", "5",
             "6", "7", "8", "9", "*", "0", "#",

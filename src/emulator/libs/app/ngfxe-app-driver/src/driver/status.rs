@@ -114,6 +114,9 @@ pub(super) fn phone_status(s: &Session) -> PhoneStatus {
         .into_iter()
         .map(|(_, inside)| inside.map(String::from))
         .collect();
+    if let Some(level) = s.light_seen() {
+        out.display_light = level;
+    }
     out.pose = s.pose().and_then(|p| u32::try_from(p).ok());
     out.telephone = s.telephone();
     out.compass = compass_view(compass(s));

@@ -184,6 +184,7 @@ fn its_lid_is_opened_and_closed() {
     let mut s = open(None);
     let ids: Vec<&str> = s.poses().iter().map(|p| p.id).collect();
     assert_eq!((ids, s.pose()), (vec!["open", "closed"], Some(0)));
+    assert_eq!(s.light_seen(), Some(0), "no software lights a display");
     let _ = s.run(GuestDuration::Steps(1_000));
     let _ = heard(&mut s);
 

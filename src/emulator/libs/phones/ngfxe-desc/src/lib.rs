@@ -93,7 +93,7 @@ pub use part::{
     TouchFilm, UsbControllerPart, UsbTransceiverPart, WlanPart,
 };
 pub use part::{NandKind, NandPart};
-pub use pose::{Hold, Pose, SwitchAt};
+pub use pose::{Hold, Pose, PoseLight, SwitchAt};
 pub use product::{
     Abilities, Alias, CableLists, Capabilities, Component, DigestPins, Family, FamilyStatus, FirmwarePairing,
     IdFragment, ImageIdentity, ImageRole, Legality, NetProgram, Product, StoreArea, SwVersion,

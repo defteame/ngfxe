@@ -33,6 +33,7 @@
 use ngfxe_desc::companion::uem::{
     AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemPin, UemSetup,
 };
+use ngfxe_desc::light::LightKind;
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::soc::upp::UppPoint;
@@ -40,7 +41,7 @@ use ngfxe_desc::{
     Abilities, Accessory, AccessoryKind, Attach, Band, Board, BusKind, Clock, ClockGraph, ClockRole, ClockSource,
     Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint, DspDefaults, DspImpl, Endpoint,
     Ev, Fact, FirmwarePairing, Fitment, Hold, ImageIdentity, ImageRole, KeyFunction, LcdView, Link, LinkKind, NetRole,
-    Node, Part, PartRef, PointAt, Pose, Product, RadioSystem, TouchFilm,
+    Node, Part, PartRef, PointAt, Pose, PoseLight, Product, RadioSystem, TouchFilm,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_LF;
 use ngfxe_parts::{audio, fm, nor, omap1, power, rf, uem};
@@ -663,6 +664,14 @@ static POSES: [Pose; 1] = [Pose {
     at: None,
     hold: Hold::Right,
     displays: &[0],
+    light: Fact::c(
+        PoseLight {
+            of: LightKind::Display,
+            usual: 100,
+        },
+        "survey:7710 (the software, 4.10.0, on a new phone: a key or a tap lights the display at 100 %, and about 30 s \
+         later it goes out by itself) [C:run]",
+    ),
     keys: &REACHED,
     unanswered: &[],
     ev: Ev::c(

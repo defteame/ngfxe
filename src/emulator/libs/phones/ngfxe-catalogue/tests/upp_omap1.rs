@@ -10,6 +10,7 @@
 use ngfxe_catalogue::face::{FaceForm, board_face};
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
+use ngfxe_desc::light::LightKind;
 use ngfxe_desc::{DspImpl, FamilyStatus, Hold, ImageRole, KeyFunction, MediaSource, Pose, PowerKey};
 use ngfxe_products_upp_omap1::products::{ra2, rm12};
 
@@ -320,6 +321,16 @@ fn its_lid_has_two_positions() {
     assert_eq!((closed.id, lid(closed)), ("closed", Some(("ape", 0, 0))));
     assert_eq!((open.hold, open.displays), (Hold::Right, &[0_u8][..]));
     assert_eq!((closed.hold, closed.displays), (Hold::Upright, &[1_u8][..]));
+    // the inner display's own light at the step a new phone has; the cover's display is lit with the cover's keys
+    let light = |p: &Pose| p.light.value().map(|l| (l.of, l.usual));
+    assert_eq!(light(open), Some((LightKind::Display, 46)));
+    assert_eq!(light(closed), Some((LightKind::Keypad, 100)));
+    // the 7710 lights its one display in full, so its picture goes by the bare level
+    assert_eq!(light(&rm12::RM12_R1.poses[0]), Some((LightKind::Display, 100)));
+    // a phone of one processor names none, so its picture goes by its display's light as it is
+    for b in CATALOGUE.boards().filter(|b| b.nodes.len() == 1) {
+        assert!(b.poses.iter().all(|p| p.light.value().is_none()), "{}", b.id);
+    }
     assert_eq!((open.keys.len(), closed.keys.len()), (4 + 71, 22));
     assert_eq!(open.keys[..4], ["cba1", "cba2", "cba3", "cba4"]);
     assert!(open.keys[4..].iter().all(|k| k.starts_with("kb-")), "{:?}", open.keys);

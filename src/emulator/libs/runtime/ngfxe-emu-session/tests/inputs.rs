@@ -130,6 +130,7 @@ fn a_phone_of_one_shape_has_no_other_position() {
     let _ = s.run(GuestDuration::Steps(1_000));
     let _ = said(&mut s);
     assert!(s.poses().is_empty() && s.pose().is_none());
+    assert_eq!(s.light_seen(), None, "its display's light is as its lights have it");
     s.command(Command::Pose(PoseId(String::from("closed"))));
     let _ = s.run(GuestDuration::Steps(10));
     let (lines, log) = said(&mut s);

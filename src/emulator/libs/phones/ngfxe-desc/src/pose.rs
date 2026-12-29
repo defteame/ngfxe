@@ -10,7 +10,8 @@
 //! the machine: they tell a frontend how to show the phone, what to draw and which keys a finger finds. They are not in
 //! the board's digest (`crate::digest`), like its connectors.
 
-use crate::fact::{Ev, FactValue};
+use crate::fact::{Ev, Fact, FactValue};
+use crate::light::LightKind;
 
 /// A switch of a node at one of its positions (`ngfxe_emu_core::surface::Input::Switch`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -33,6 +34,25 @@ pub enum Hold {
     Right,
 }
 
+/// The light behind the displays a position shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PoseLight {
+    /// Which of the board's lights it is, by what it is for: a cover's display may be lit with the cover's keys.
+    pub of: LightKind,
+    /// The level a new phone's software lights it at, percent of its full level (1..=100).
+    pub usual: u8,
+}
+impl FactValue for PoseLight {}
+
+impl PoseLight {
+    /// How brightly a frontend shows the picture with the light at `level`, percent: in full at the usual level, which
+    /// is a clear picture on the phone, and above it.
+    pub fn seen(self, level: u8) -> u8 {
+        let share = u32::from(level) * 100 / u32::from(self.usual.max(1));
+        u8::try_from(share.min(100)).unwrap_or(100)
+    }
+}
+
 /// A position of the phone.
 #[derive(Clone, Copy, Debug)]
 pub struct Pose {
@@ -47,6 +67,9 @@ pub struct Pose {
     /// The displays seen in it, by their place among the UI node's ([`Role::Display`](crate::part::Role::Display) in
     /// part order, the main one 0).
     pub displays: &'static [u8],
+    /// The light behind those displays; while it is unknown, a frontend goes by the board's display light, full at its
+    /// full level.
+    pub light: Fact<PoseLight>,
     /// The keys a finger reaches in it, by name ([`Key::name`](crate::keys::Key::name)), in the key set's order.
     pub keys: &'static [&'static str],
     /// The keys the phone's software leaves unanswered in it though the phone hears them, by name: a frontend that
@@ -63,8 +86,9 @@ pub fn find(poses: &'static [Pose], id: &str) -> Option<(usize, &'static Pose)> 
 
 #[cfg(test)]
 mod tests {
-    use super::{Hold, Pose, SwitchAt, find};
-    use crate::fact::Ev;
+    use super::{Hold, Pose, PoseLight, SwitchAt, find};
+    use crate::fact::{Ev, Fact};
+    use crate::light::LightKind;
 
     const fn pose(id: &'static str, position: u8) -> Pose {
         Pose {
@@ -77,10 +101,22 @@ mod tests {
             }),
             hold: Hold::Upright,
             displays: &[0],
+            light: Fact::Unknown("a test"),
             keys: &[],
             unanswered: &[],
             ev: Ev::c("a test"),
         }
+    }
+
+    /// The picture is full from the light's usual level on, and has its share of it below.
+    #[test]
+    fn a_picture_is_full_at_the_usual_light() {
+        let seen = |usual, level| {
+            let of = LightKind::Display;
+            PoseLight { of, usual }.seen(level)
+        };
+        assert_eq!([0, 6, 26, 46, 66, 100].map(|l| seen(46, l)), [0, 13, 56, 100, 100, 100]);
+        assert_eq!([0, 50, 100].map(|l| seen(100, l)), [0, 50, 100]);
     }
 
     /// A pose is found by its id, with its place in the board's order.
