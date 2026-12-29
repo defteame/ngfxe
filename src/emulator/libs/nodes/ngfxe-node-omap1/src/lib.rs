@@ -62,6 +62,7 @@ pub mod flash_host;
 pub mod images;
 pub mod infrared;
 pub mod keys;
+mod late_words;
 pub mod levers;
 pub mod links;
 pub mod map;

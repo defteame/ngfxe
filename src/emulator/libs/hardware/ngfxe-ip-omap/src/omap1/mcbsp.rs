@@ -101,6 +101,17 @@ pub struct Word {
     pub at: Time,
 }
 
+/// What is known of a word to come, where a port sends without a pause ([`Mcbsp::steady`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Steady {
+    /// It starts no sooner than this.
+    pub by: Time,
+    /// The shortest time from one word's start to the next one's, in master ticks.
+    pub apart: u64,
+    /// Whether each word raises the transmitter's interrupt too.
+    pub told: bool,
+}
+
 /// The clocks of a far side that is the master (wiring): `None` while one stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Far {
@@ -375,6 +386,39 @@ impl Mcbsp {
         }
         self.listen(t);
         self.start(t, fx);
+    }
+
+    /// What is known of the `n`-th word from now on, the word in the shift register the first: `None` unless the port
+    /// sends in a far master's frames, has the word after that one too, and hears nothing.
+    #[must_use]
+    pub fn steady(&self, n: u64) -> Option<Steady> {
+        let sends = self.follows() && self.sends() && self.busy && self.waits;
+        if !sends || self.rx_next != Time::NEVER.0 {
+            return None;
+        }
+        let (bit, frames) = (self.far.bit?, self.far.tx?);
+        let shape = self.tx_shape();
+        let words = (0..).take_while(|k| shape.bits(*k).is_some()).count() as u16;
+        // the frame of the word in the shift register
+        let from = if self.tx_word == 0 { self.end } else { self.tx_frame };
+        let whole = (u64::from(self.tx_word) + n.saturating_sub(1)) / u64::from(words);
+        let by = if whole == 0 {
+            Time(self.end)
+        } else {
+            frames.edge_time(Time::ZERO, frames.edges_by(Time::ZERO, Time(from)) + whole)
+        };
+        // from a word to the next of its frame, and from the last one to the next frame
+        let ticks = |bits: u64| bit.edge_time(Time::ZERO, bits).0;
+        let last = frames
+            .edge_time(Time::ZERO, 1)
+            .0
+            .saturating_sub(ticks(shape.before(words - 1)));
+        let apart = (0..words - 1).filter_map(|k| shape.bits(k)).map(|b| ticks(b.into()));
+        Some(Steady {
+            by,
+            apart: apart.fold(last, u64::min),
+            told: self.reg(SPCR2) >> 4 & 3 == 0 && self.nets.tx_irq.is_some(),
+        })
     }
 
     /// When the word in the shift register starts, from `t` on.

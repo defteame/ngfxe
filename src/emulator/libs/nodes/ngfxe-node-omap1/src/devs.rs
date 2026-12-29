@@ -108,7 +108,9 @@ macro_rules! on {
 
 /// Runs `$body` on each model with a time of its own, in the node's fixed order.
 macro_rules! each_timed {
-    ($d:expr, [$($r:tt)+], $m:ident => $body:expr) => {
+    ($d:expr, [$($r:tt)+], $m:ident => $body:expr) => { each_timed!($d, [$($r)+], $m => $body, $body) };
+    // the codec's port apart
+    ($d:expr, [$($r:tt)+], $m:ident => $body:expr, $port:stmt) => {
         for $m in $($r)+ $d.timers { $body }
         { let $m = $($r)+ $d.timer32k; $body }
         { let $m = $($r)+ $d.rtc; $body }
@@ -119,7 +121,8 @@ macro_rules! each_timed {
         { let $m = $($r)+ $d.uwire; $body }
         { let $m = $($r)+ $d.i2c; $body }
         { let $m = $($r)+ *$d.mmc; $body }
-        for $m in $($r)+ $d.mcbsps { $body }
+        { let $m = $($r)+ $d.mcbsps[0]; $port }
+        for $m in $($r)+ $d.mcbsps[1..] { $body }
         for $m in $($r)+ *$d.mcsis { $body }
         { let $m = $($r)+ $d.lcd; $body }
         { let $m = $($r)+ $d.dma; $body }
@@ -381,12 +384,12 @@ impl Devs {
         }
     }
 
-    /// The earliest time a model changes by itself.
+    /// The earliest time a model but the codec's port, McBSP1, changes by itself.
     #[must_use]
     #[inline(never)]
-    pub fn next_due(&self) -> Time {
+    pub fn next_due_beside(&self) -> Time {
         let mut due = Time::NEVER;
-        each_timed!(self, [&], m => due = due.min(m.next_due()));
+        each_timed!(self, [&], m => due = due.min(m.next_due()), let _ = m);
         if let Some(b) = self.bluetooth.as_deref() {
             due = due.min(b.next_due(&self.uarts[bluetooth::UART]));
         }
@@ -397,6 +400,17 @@ impl Devs {
             due = due.min(s.next_due(&self.usb));
         }
         self.camera.as_deref().map_or(due, |c| due.min(c.due()))
+    }
+
+    /// The earliest time a model changes by itself.
+    #[must_use]
+    pub fn next_due(&self) -> Time {
+        self.next_due_from(self.next_due_beside())
+    }
+
+    /// The same, `beside` what the codec's port leaves.
+    pub(crate) fn next_due_from(&self, beside: Time) -> Time {
+        beside.min(self.mcbsps[0].next_due())
     }
 
     /// Every model with something due by `now` brought to it, its nets applied before the next one's turn.

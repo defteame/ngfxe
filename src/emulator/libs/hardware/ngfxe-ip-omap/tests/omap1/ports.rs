@@ -240,6 +240,55 @@ fn a_word_starts_at_the_far_sides_frame_and_frees_the_register() {
     assert_eq!(p.next_due(), Time::NEVER, "in reset");
 }
 
+/// What [`Mcbsp::steady`] says of the words to come, in one word a frame and in two: none starts sooner, and no two
+/// closer to each other.
+#[test]
+fn the_words_to_come_are_known_while_none_is_missing() {
+    for (lengths, words) in [(0x00A0, 1), (0x0140, 2)] {
+        let mut b = Bench::new("omap1");
+        let mut p = follower(&mut b);
+        p.set_far(far(), Time(b.t), &mut b.cx.fx);
+        b.t = 10;
+        b.wr16(&mut p, XCR1, lengths);
+        b.wr16(&mut p, SPCR2, u32::from(RST));
+        assert_eq!(p.steady(1), None, "nothing to send");
+        long(&mut b, &mut p, 0);
+        assert_eq!(p.steady(1), None, "a pause follows");
+        long(&mut b, &mut p, 1);
+        let known: Vec<_> = (1..=6).map(|n| p.steady(n).expect("no pause")).collect();
+        let mut starts = Vec::new();
+        for n in 2..8 {
+            let due = p.next_due().0;
+            b.advance(&mut p, due);
+            starts.push(p.take_out().expect("a word").at);
+            long(&mut b, &mut p, n);
+        }
+        for (n, (k, at)) in known.iter().zip(&starts).enumerate() {
+            assert!(
+                k.by <= *at && at.0 < k.by.0 + FRAME,
+                "word {n}: {k:?}, it started at {at:?}"
+            );
+        }
+        let apart = starts.windows(2).map(|w| w[1].0 - w[0].0).min();
+        assert!(apart.is_some_and(|t| known[0].apart <= t), "{words} a frame: {apart:?}");
+    }
+}
+
+/// Whether the words to come interrupt the processors is said with them.
+#[test]
+fn a_port_says_whether_its_words_interrupt() {
+    let mut b = Bench::new("omap1");
+    let mut p = follower(&mut b);
+    p.nets.tx_irq = Some(NetId(FIRST));
+    p.set_far(far(), Time(b.t), &mut b.cx.fx);
+    for (mode, told) in [(0, true), (3 << 4, false)] {
+        b.wr16(&mut p, SPCR2, u32::from(RST | mode));
+        long(&mut b, &mut p, 0);
+        long(&mut b, &mut p, 0);
+        assert_eq!(p.steady(1).map(|s| s.told), Some(told));
+    }
+}
+
 #[test]
 fn a_word_put_in_before_the_enable_asks_once_for_the_next() {
     // a DMA with a request kept from before the port's reset fills the register first

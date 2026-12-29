@@ -187,6 +187,12 @@ impl Intc {
         self.drive(n, false);
     }
 
+    /// Whether source `n` is masked: its line then moves neither output.
+    #[must_use]
+    pub const fn masks(&self, n: u32) -> bool {
+        n < u32::BITS && self.mir >> n & 1 != 0
+    }
+
     /// Whether an unmasked source requests: what wakes a stopped MPU \[C:doc: SPRU757 §2.1.7\].
     #[must_use]
     pub fn wakes(&self) -> bool {

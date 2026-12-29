@@ -385,6 +385,12 @@ impl Dma {
         }
     }
 
+    /// Whether a channel that is on waits for request `line`.
+    #[must_use]
+    pub fn listens(&self, line: u16) -> bool {
+        self.ch.iter().any(|c| c.enabled() && c.ccr & ccr::SYNC == line)
+    }
+
     /// The next piece of work, the channels in turn; `None` when none is ready or the clock stands.
     pub fn next_burst(&mut self) -> Option<Burst> {
         self.clock?;

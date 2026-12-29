@@ -42,6 +42,7 @@ use crate::dsp_xlat::DspXlat;
 use crate::images;
 use crate::infrared;
 use crate::keys::pulled_down;
+use crate::late_words::Late;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
 use crate::screens::Picture;
@@ -98,6 +99,10 @@ pub struct Fab {
     pub due: Time,
     /// The same without the DSP and its own blocks.
     pub(crate) devs_due: Time,
+    /// That without the codec's port, McBSP1, either.
+    pub(crate) rest_due: Time,
+    /// The port's words that may be late ([`crate::late_words`]).
+    pub(crate) late: Late,
     /// The DSP did more than run its core on its memories since a phase last asked.
     pub(crate) dsp_moved: bool,
     /// Whose steps [`StepCrossing`] is asked about.
@@ -168,6 +173,8 @@ impl Fab {
             obs: Observer::new(),
             due: Time::ZERO,
             devs_due: Time::ZERO,
+            rest_due: Time::ZERO,
+            late: Late::default(),
             dsp_moved: false,
             dsp_turn: Turn::None,
             dsp_xlat: None,
@@ -452,7 +459,8 @@ impl Fab {
         self.dsp_after_phase(now);
         let _ = self.cx.fx.take_touched();
         self.dsp_moved = false;
-        self.devs_due = self.d.next_due();
+        self.rest_due = self.d.next_due_beside();
+        self.devs_due = self.d.next_due_from(self.rest_due);
         self.due = self.devs_due.min(self.dsp_due());
     }
 
@@ -690,15 +698,8 @@ impl Fab {
                 sound.end();
             }
         }
-        while let Some(w) = d.mcbsps[0].take_out() {
-            moved = true;
-            if let (Some(codec), Some(sound), Some(period)) = (&mut d.codec, &mut d.sound, d.mcbsps[0].far.tx)
-                && let Some(frame) = codec.take_in(w.data, w.bits, w.first)
-            {
-                let amp = d.amplifier.as_ref().map(|(_, chip)| chip);
-                sound.frame(w.at, period, sound::heard(codec, amp, frame));
-            }
-        }
+        moved |= self.codec_words();
+        let d = &mut *self.d;
         if d.mcbsps[0].take_frame() {
             // nothing records
             moved = true;
@@ -712,6 +713,22 @@ impl Fab {
                 {
                     chip.framed(w.data, w.bits);
                 }
+            }
+        }
+        moved
+    }
+
+    /// The words that started on the codec's port, to the codec. Whether there was one.
+    pub(crate) fn codec_words(&mut self) -> bool {
+        let d = &mut *self.d;
+        let mut moved = false;
+        while let Some(w) = d.mcbsps[0].take_out() {
+            moved = true;
+            if let (Some(codec), Some(sound), Some(period)) = (&mut d.codec, &mut d.sound, d.mcbsps[0].far.tx)
+                && let Some(frame) = codec.take_in(w.data, w.bits, w.first)
+            {
+                let amp = d.amplifier.as_ref().map(|(_, chip)| chip);
+                sound.frame(w.at, period, sound::heard(codec, amp, frame));
             }
         }
         moved
@@ -819,7 +836,7 @@ impl Fab {
 
     /// The DMA requests that rose. Whether any did.
     #[inline(never)]
-    fn requests(&mut self, now: Time) -> bool {
+    pub(crate) fn requests(&mut self, now: Time) -> bool {
         let lines = core::mem::take(&mut self.d.asked.requests);
         for line in &lines {
             self.d.dma.request(*line, now, &mut self.cx.fx);
@@ -865,6 +882,7 @@ impl Fab {
             }
         }
         (self.due, self.devs_due) = (Time::ZERO, Time::ZERO);
+        self.late.unwatched();
         self.fetch.id = u32::MAX;
     }
 }

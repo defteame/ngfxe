@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What a serial port sends the board's codec is the node's sound: at the codec's own frames, by its volumes, for as
-//! long as it was sent, and the same after a save.
+//! long as it was sent, and the same after a save. Words the DSP's DMA sends while the MPU sleeps may be late beside the
+//! DSP's run, and nobody can tell.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 
@@ -227,4 +228,154 @@ fn a_saved_node_goes_on_sounding() {
     let (a, b) = (heard(&mut a), heard(&mut b));
     assert!(a.iter().any(|p| p[0] != p[1]));
     assert_eq!(a, b);
+}
+
+/// The DSP's RAM as the MPU sees it, and what its program counts in there.
+const RAM: u32 = 0xE000_0000;
+/// The frames of the DMA's block, and where they lie: the byte address `0x12000`.
+const BLOCK: u16 = 40;
+const FRAMES: u32 = RAM + 0x1_2000;
+
+/// `MOV #v, port(#p)`.
+fn port(p: u16, v: u16) -> [u8; 6] {
+    let ([ph, pl], [vh, vl]) = (p.to_be_bytes(), v.to_be_bytes());
+    [0xFB, 0x51, vh, vl, ph, pl]
+}
+
+/// A node whose MPU sleeps and whose DSP plays [`BLOCK`] frames again and again: its DMA's channel 1 sends each as two
+/// words to `DXR2` and `DXR1` at the port's event and interrupts the DSP where `cicr` says so. Left and right lie as the
+/// phone's sound program lays them, one after the other, or in turn. Beside that the DSP runs
+/// `body` round and round. The port interrupts by `xintm`.
+fn dsp_plays(body: &[u8], apart: bool, cicr: u16, xintm: u16) -> Omap1Node {
+    let sleeps = [
+        0xE59F_5008, // LDR r5, =ARM_CKCTL
+        0xE59F_6008, // LDR r6, =SETARM_IDLE
+        0xE585_6004, // STR r6, [r5, #4]
+        0xEAFF_FFFD, // B to the STR
+        0xFFFE_CE00,
+        0x0800,
+    ];
+    let mut code = vec![
+        0x46, 0x52, // BCLR C54CM
+        0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD): the vectors at 0x10800
+        0xFB, 0x00, 0x02, 0x00, 0x98, // MOV #0200h, mmap(@IER0): the DMA's channel 1
+    ];
+    for (p, v) in [
+        (0x0001, 1),
+        (0x0E02, 1),
+        (0x0C20, 0x0601),
+        (0x0C22, cicr),
+        (0x0C24, 0x2000),
+        (0x0C25, 0x0001),
+        (0x0C26, 0x1804),
+        (0x0C27, 0x0001),
+        (0x0C28, 2),
+        (0x0C29, BLOCK),
+        (0x0C2A, 0u16.wrapping_sub(2 * BLOCK - 1)),
+        (0x0C2B, 2 * BLOCK - 1),
+        (0x0C2E, 1),
+        (0x0C2F, 3u16.wrapping_neg()),
+        (0x0C21, if apart { 0xF3A8 } else { 0xD3A8 }),
+    ] {
+        code.extend(port(p, v));
+    }
+    code.extend([0x46, 0xB2]); // BCLR INTM
+    code.extend(body);
+    let [bh, bl] = (-(body.len() as i16) - 3).to_be_bytes();
+    code.extend([0x06, bh, bl]); // B to the body
+    let counts = [
+        0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x00, // ADD #1, *(#000200h)
+        0x48, 0x05, // RETI
+    ];
+    let vector = [0, 1, 0x04, 0x00, 0xE6, 0x6E, 9, 0x98];
+    let ramp = (0..2 * BLOCK).flat_map(|k| (k.wrapping_mul(823)).to_be_bytes());
+    let start = Start {
+        pieces: vec![
+            (CODE, bytes(&sleeps)),
+            (RAM + 0x1_0000, code.into()),
+            (RAM + 0x1_0400, counts.into()),
+            (RAM + 0x1_0800 + 8 * 9, vector.into()),
+            (FRAMES, ramp.collect()),
+        ],
+        entry: CODE,
+        ..Start::default()
+    };
+    let mut n = playing(support::codec_node_of(start), true);
+    poke(&mut n, DATA + mcbsp::SPCR2, 0);
+    // boot mode 5 for the DSP, and its reset ends
+    poke(&mut n, 0xFFFE_C918, 5);
+    poke(&mut n, 0xFFFE_CE10, 6);
+    // the port asks once the DMA waits for it
+    run(&mut n, 2 * FRAME);
+    poke(&mut n, DATA + mcbsp::SPCR2, mcbsp::RST | xintm << 4);
+    n
+}
+
+/// The words of the codec's port go late or each in its phase: the machine is the same at every end of a run, and so is
+/// the sound, while the DSP sleeps, works on its own memory, writes to what the DMA is about to send or looks at the
+/// DMA; and none is late where the port tells the processors of each.
+#[test]
+fn a_word_taken_late_changes_nothing() {
+    const SLEEPS: &[u8] = &[
+        0x7A, 0x00, 0x00, 0x0C, // IDLE
+    ];
+    const WORKS: &[u8] = &[
+        0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x01, // ADD #1, *(#000201h)
+    ];
+    const WRITES: &[u8] = &[
+        0x0C, 0x07, 0xFF, // RPT #2047
+        0x20, // NOP
+        0xF7, 0x31, 0x00, 0x33, 0x00, 0x90, 0x11, // ADD #33h, *(#009011h)
+        0xF7, 0x31, 0x00, 0x35, 0x00, 0x90, 0x4D, // ADD #35h, *(#00904Dh)
+    ];
+    const LOOKS: &[u8] = &[
+        0x0C, 0x07, 0xFF, // RPT #2047
+        0x20, // NOP
+        0xA9, 0x51, 0x0C, 0x2C, // MOV port(#0C2Ch), AR1
+        0xC9, 0x31, 0x00, 0x02, 0x02, // MOV AR1, *(#000202h)
+    ];
+    const HEARS: &[u8] = &[
+        0xFB, 0x51, 0xFF, 0xFB, 0x48, 0x02, // MOV #0FFFBh, port(#04802h): the port's words at the DSP's handler
+        0x0C, 0x07, 0xFF, // RPT #2047
+        0x20, // NOP
+        0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x01, // ADD #1, *(#000201h)
+    ];
+    for (body, apart, cicr, xintm, some) in [
+        (SLEEPS, true, 0x23, 3, true),
+        (WORKS, true, 0x23, 3, true),
+        (WRITES, true, 0x23, 3, true),
+        (WRITES, false, 0x20, 3, true),
+        (LOOKS, true, 0x23, 3, true),
+        (LOOKS, false, 0x10, 3, true),
+        (WORKS, true, 0x08, 3, false),
+        (WORKS, true, 0x23, 0, true),
+        (HEARS, true, 0x23, 0, false),
+        (HEARS, true, 0x23, 3, true),
+    ] {
+        for blocks in [false, true] {
+            let start = || dsp_plays(body, apart, cicr, xintm);
+            let (mut each, mut late) = (start(), start());
+            assert!(each.set_speed("late-words", false));
+            each.set_dsp_xlat(blocks).unwrap();
+            late.set_dsp_xlat(blocks).unwrap();
+            let mut t = 0;
+            for step in (0u64..14).map(|k| 1 + (k * 7_919_777) % 6_000_011) {
+                t += step;
+                run(&mut each, t);
+                run(&mut late, t);
+                assert!(saved(&mut each) == saved(&mut late), "at {t} beside {body:02X?}");
+            }
+            let sound = heard(&mut each);
+            assert!(sound.iter().any(|s| s[0] != 0), "no sound beside {body:02X?}");
+            assert!(sound == heard(&mut late));
+            assert!(each.fab().d.side.dma.n_blocks > 2, "the DMA stands beside {body:02X?}");
+            assert_eq!(each.fab().words_were_late(), 0);
+            let went = late.fab().words_were_late();
+            assert_eq!(
+                went != 0,
+                some,
+                "{went} words late beside {body:02X?}, {cicr:#x}, {xintm}"
+            );
+        }
+    }
 }

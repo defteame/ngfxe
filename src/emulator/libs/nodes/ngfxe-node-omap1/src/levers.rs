@@ -8,6 +8,9 @@ use crate::node::Omap1Node;
 
 /// An access that moved nothing a device phase looks at lets the MPU run on (`crate::quiet`). On as built.
 pub const QUIET_ACCESS: &str = "quiet-access";
+/// The words of the codec's port wait beside a sleeping MPU until something could see them (`crate::late_words`). On as
+/// built.
+pub const LATE_WORDS: &str = "late-words";
 /// The MPU's code runs translated ([`crate::mpu_xlat_setup`]), in a build with an executor. Off as built, so it is not
 /// among [`ALL`].
 pub const MPU_XLAT: &str = "mpu-xlat";
@@ -18,7 +21,7 @@ pub const MPU_XLAT_CHECK: &str = "mpu-xlat.check";
 pub const DSP_XLAT: &str = "app-dsp-xlat";
 
 /// The switches that are on as built.
-pub const ALL: [&str; 1] = [QUIET_ACCESS];
+pub const ALL: [&str; 2] = [QUIET_ACCESS, LATE_WORDS];
 
 /// The switches the apps turn on besides ([`PhoneIo::app_speed_switches`](ngfxe_emu_core::PhoneIo::app_speed_switches)).
 pub const APP: [&str; 1] = [MPU_XLAT];
@@ -28,6 +31,7 @@ impl Omap1Node {
     pub(crate) fn set_lever(&mut self, name: &str, on: bool) -> bool {
         match name {
             QUIET_ACCESS => self.fab.quiet = on,
+            LATE_WORDS => self.fab.late.on = on,
             MPU_XLAT => self.switch_mpu_xlat(MpuXlatMode::On, on),
             MPU_XLAT_CHECK => self.switch_mpu_xlat(MpuXlatMode::Check, on),
             DSP_XLAT => self.dsp_refused = self.set_dsp_xlat(on).err(),

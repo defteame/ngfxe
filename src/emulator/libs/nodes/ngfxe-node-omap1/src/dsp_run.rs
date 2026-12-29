@@ -16,6 +16,8 @@
 //! **Its own blocks** ([`crate::dsp::Side`]) go by the core's time, not the node's. While the core waits in `IDLE`
 //! they alone say when the DSP is next due; the line that moves then wakes it at that time.
 //!
+//! The codec's words are late beside that run where nothing sees them (`crate::late_words`).
+//!
 //! **Its DMA** works between the core's bundles: after one that reached a port, where one of its pieces ends, and in a
 //! device phase for the events of the chip's blocks (`Fab::dsp_dma`).
 //!
@@ -114,24 +116,39 @@ impl Fab {
     /// The MPU sleeps, and the node goes on to `h`: the time to look at next. The DSP alone runs meanwhile, so no beat of
     /// its needs a phase while its core reaches memory only: it goes on to the last whole beat before a model is due, or
     /// to the end of the first beat in which it did more, the context's time the beat's as if the node had stopped there.
+    ///
+    /// The codec's words up to a time have no phase either where nothing sees them ([`crate::late_words`]): the run goes
+    /// over them, and they go before anything that could see them.
     pub(crate) fn dsp_alone(&mut self, h: Time) -> Time {
         let now = self.cx.now;
-        let last = Time(h.min(self.devs_due).0 / BEAT * BEAT);
-        let side = &self.d.side;
-        if side.runs() && !side.s.asleep && !side.mmu.held() && !self.cx.fx.touched() && self.dsp_due() <= last {
-            self.dsp_beat(self.dsp_due());
-            self.dsp_runs(last, true);
-            if self.dsp_moved || self.stop.is_some() {
-                return Time(self.cx.now);
+        if self.d.side.runs() && !self.cx.fx.touched() {
+            let due = self.words_late();
+            let next = h.min(due);
+            let last = Time(next.0 / BEAT * BEAT);
+            let waits = self.d.side.s.asleep || self.d.side.mmu.held();
+            let runs = !waits && self.dsp_due() <= last;
+            if runs {
+                self.dsp_beat(self.dsp_due());
+                self.dsp_runs(last, true);
+                if self.dsp_moved || self.stop.is_some() {
+                    let end = Time(self.cx.now);
+                    self.words_to(end);
+                    self.words_end();
+                    return end;
+                }
+                self.dsp_beat(last);
             }
-            self.dsp_beat(last);
-            self.due = self.devs_due.min(self.dsp_due());
+            self.words_to(if waits { next.min(self.d.side.next_due()) } else { next });
+            if self.words_end() || runs {
+                self.devs_due = self.d.next_due_from(self.rest_due);
+                self.due = self.devs_due.min(self.dsp_due());
+            }
         }
         h.min(self.due.max(Time(now + 1)))
     }
 
     /// The context's time is `end`, where a beat ends.
-    fn dsp_beat(&mut self, end: Time) {
+    pub(crate) fn dsp_beat(&mut self, end: Time) {
         self.cx.now = end.0;
         self.cx.steps = end.0 / crate::TIME_BASE.ticks_per_step();
     }
@@ -188,6 +205,7 @@ impl Fab {
             let at = if waits { due.max(from) } else { from };
             if due <= at {
                 self.dsp_starts(at.0);
+                self.words_first();
                 turns = if at > when { 1 } else { turns + 1 };
                 when = at;
                 if turns == TURNS {
@@ -220,7 +238,7 @@ impl Fab {
     }
 
     /// The DMA at `at`: the events that came and the pieces that are ready, each moved at once.
-    fn dsp_dma(&mut self, at: Time) {
+    pub(crate) fn dsp_dma(&mut self, at: Time) {
         let Some(clock) = self.d.side.clock else { return };
         loop {
             let side = &mut *self.d.side;

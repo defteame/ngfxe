@@ -22,6 +22,8 @@
 //!
 //! While a block waits for `ENDPROG` its `EN` reads 1 here, where TI's figure 71 has it off in between \[S\].
 
+use core::ops::Range;
+
 use ngfxe_emu_bus::{Device, Fidelity, Rung};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
 
@@ -139,6 +141,52 @@ pub struct Element {
     pub to: Place,
     /// Its width.
     pub width: Width,
+}
+
+/// What a line's next events move before one of them tells anybody anything ([`DspDma::untold`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Untold {
+    /// How many events.
+    pub events: u64,
+    /// The port they read ...
+    pub port: Port,
+    /// ... and the bytes there: of each of a frame's two elements, or of all with what lies between them.
+    pub bytes: [Range<u32>; 2],
+    /// The clocks a piece of theirs takes.
+    pub clocks: u64,
+}
+
+impl Channel {
+    /// The bytes the next `n` elements read, as [`Untold::bytes`] has them; `None` where they start inside a frame whose
+    /// elements do not follow each other.
+    fn reads(&self, n: u64) -> Option<[Range<u32>; 2]> {
+        let size = i64::from(self.width().bytes());
+        let by = |i: u16| size - 1 + i64::from(i as i16);
+        let (element, frame) = match self.control() >> 12 & 3 {
+            0 => (0, 0),
+            1 => (size, size),
+            2 => (by(self.index[0]), by(self.index[0])),
+            _ => (by(self.index[0]), by(self.index[1])),
+        };
+        let (n, en) = (i64::try_from(n).ok()?, i64::from(self.en));
+        let at = |by: i64| u32::try_from(i64::from(self.src) + by).ok();
+        let all = |a: i64, b: i64| Some(at(a.min(b))?..at(a.max(b) + size)?);
+        if element == frame {
+            return Some([all(0, element * (n - 1).max(0))?, 0..0]);
+        }
+        if self.left != self.en {
+            return None;
+        }
+        // from a frame's first element to the last one's, and over a frame
+        let down = (element * (en - 1) + frame) * ((n - 1).max(0) / en);
+        if en == 2 {
+            return Some([all(0, down)?, all(element, element + down)?]);
+        }
+        let across = element * (n.min(en) - 1).max(0);
+        let ends = [0, down, across, down + across];
+        let (low, high) = ends.iter().fold((0, 0), |(l, h), e| (*e.min(&l), *e.max(&h)));
+        Some([all(low, high)?, 0..0])
+    }
 }
 
 /// The nets it pulses (wiring).
@@ -467,6 +515,55 @@ impl DspDma {
             channel: n,
             at: self.ch[n],
             count: self.ch[n].piece(),
+        })
+    }
+
+    /// What the next events on `line`, `most` of them or fewer, move from the DSP's RAM to a peripheral before one ends a
+    /// block or brings an interrupt: `None` unless one channel alone waits for them, at rest.
+    #[must_use]
+    pub fn untold(&self, line: u16, most: u64) -> Option<Untold> {
+        let mut on = self
+            .ch
+            .iter()
+            .filter(|c| c.enabled() && c.control() & ccr::SYNC == line);
+        let (c, None) = (on.next()?, on.next()) else {
+            return None;
+        };
+        let (from, to) = c.ports();
+        let waiting = c.asked || c.waits || c.left == 0 || c.frames == 0 || self.ch.iter().any(|c| c.ready(false));
+        let plain = matches!(from, Port::Saram | Port::Daram) && to == Port::Peripheral && c.width() != Width::W8;
+        if waiting || !plain {
+            return None;
+        }
+        let told = c.r[reg::CICR];
+        let tells = |events: u16| told & events != 0;
+        let (left, en, half, frames) = (
+            u64::from(c.left),
+            u64::from(c.en),
+            u64::from(c.en / 2),
+            u64::from(c.frames),
+        );
+        // the elements before the one that tells something
+        let quiet = if tells(event::HALF) && left > half {
+            left - half - 1
+        } else if tells(event::HALF | event::FRAME) {
+            left - 1
+        } else if !tells(event::LAST) {
+            left + (frames - 1) * en - 1
+        } else if frames > 1 {
+            left + (frames - 2) * en
+        } else if left == en {
+            0
+        } else {
+            left - 1
+        };
+        let piece = if c.control() & ccr::FS == 0 { 1 } else { left };
+        let events = (quiet / piece).min(most);
+        Some(Untold {
+            events,
+            port: from,
+            bytes: c.reads(events * piece)?,
+            clocks: piece * (from.clocks(c.width()) + to.clocks(c.width())),
         })
     }
 

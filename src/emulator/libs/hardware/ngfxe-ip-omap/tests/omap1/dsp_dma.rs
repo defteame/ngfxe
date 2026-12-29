@@ -2,6 +2,8 @@
 
 //! The DSP's DMA.
 
+use std::ops::Range;
+
 use ngfxe_device_bench::{Bench, round_trip};
 use ngfxe_emu_core::{ClockDomain, Ctx, NetId, ResetKind, Time, Timed, Width};
 use ngfxe_ip_omap::omap1::dma::{ccr, event};
@@ -261,6 +263,61 @@ fn a_frame_of_left_and_right_goes_to_the_ports_two_registers() {
         assert_eq!(work(&mut b, &mut d).1, frame, "frame {n}");
         let t = b.t + 100;
         b.advance(&mut d, t);
+    }
+}
+
+/// What [`DspDma::untold`] says of the events to come: so many bring nothing, the one after them does, and what they
+/// read lies where it says.
+#[test]
+fn the_events_before_one_that_tells_are_known() {
+    const FS: u16 = INCREMENT | ccr::FS;
+    const APART: u16 = 3 << 12 | 1 << 14 | ccr::FS;
+    for (control, told, elements, frames, events) in [
+        (FS, event::BLOCK, 2, 5, 4),
+        (FS, event::LAST | event::BLOCK, 2, 5, 4),
+        (FS, event::FRAME, 2, 5, 0),
+        (APART, event::BLOCK, 2, 5, 4),
+        (INCREMENT, event::BLOCK, 4, 3, 11),
+        (INCREMENT, event::HALF, 4, 3, 1),
+        (INCREMENT, event::FRAME, 4, 3, 3),
+        (INCREMENT, event::LAST, 4, 3, 8),
+    ] {
+        let (mut b, mut d) = (Bench::new("dsp"), dma());
+        assert_eq!(d.untold(8, u64::MAX), None, "nobody waits");
+        // ten words from an element to the next, and back but for one from a frame to the next
+        b.wr16(&mut d, at(N, reg::CSEI), 19);
+        b.wr16(&mut d, at(N, reg::CSFI), u32::from(19u16.wrapping_neg()));
+        let to_a_port = Copy {
+            kind: 1 | 2 << 9,
+            elements,
+            frames,
+            ..ONE
+        };
+        to_a_port.set(&mut b, &mut d, control | ccr::EN | 8);
+        b.wr16(&mut d, at(N, reg::CICR), u32::from(told));
+        let first = d.untold(8, u64::MAX).expect("at rest");
+        assert_eq!((first.port, first.events), (Port::Saram, events));
+        let fewer = d.untold(8, 2).expect("at rest");
+        assert_eq!(fewer.events, events.min(2));
+        let holds = |all: &[Range<u32>; 2], at: &u32| all.iter().any(|r| r.contains(at));
+        for n in 1..=events + 1 {
+            let known = d.untold(8, u64::MAX).expect("at rest");
+            assert_eq!(known.events, events + 1 - n);
+            ask(&mut b, &mut d, 8);
+            assert_eq!(d.untold(8, u64::MAX), None, "one is asked for");
+            let (_, moved) = work(&mut b, &mut d);
+            let t = b.t + 100;
+            b.advance(&mut d, t);
+            assert_eq!(b.fab.raises(NET) != 0, n > events, "event {n} of {events}");
+            if n <= events {
+                assert!(
+                    moved
+                        .iter()
+                        .all(|(from, _)| holds(&first.bytes, from) && holds(&known.bytes, from))
+                );
+                assert!(n > 2 || moved.iter().all(|(from, _)| holds(&fewer.bytes, from)));
+            }
+        }
     }
 }
 

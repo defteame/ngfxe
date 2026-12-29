@@ -277,6 +277,7 @@ impl Fab {
 
     /// A word at `port`, read, or `value` written.
     fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
+        self.words_first();
         // the core returns after this bundle: a line or a due may have moved
         self.cx.fx.touch();
         let ac = self.dsp_ac(pc);
@@ -406,7 +407,7 @@ impl Fab {
 }
 
 /// Whether the byte `at` of the DSP's memory lies behind `port`.
-const fn holds(port: Port, at: u32) -> bool {
+pub(crate) const fn holds(port: Port, at: u32) -> bool {
     match port {
         Port::Daram => at < DARAM,
         Port::Saram => at >= DARAM && at < RAM,
@@ -476,6 +477,9 @@ impl C55xBus for Fab {
 
     #[inline]
     fn write(&mut self, word: u32, value: u16, _: Origin) -> Result<(), BusFault> {
+        if self.late.sends(word) {
+            self.words_first();
+        }
         let (store, at, x) = self.dsp_word(word << 1, true)?;
         let at = at as usize;
         let Some(to) = self.stores.bytes_mut(store).get_mut(at..at + 2) else {
@@ -522,6 +526,7 @@ impl C55xBus for Fab {
     /// The configuration becomes the status, and the core waits if its own domain is in it \[C:doc: SPRU890A
     /// §12.3.2.2\].
     fn idle(&mut self) -> Option<bool> {
+        self.words_first();
         let s = &mut self.d.side.s;
         s.istr = s.icr;
         self.d.clkm.dsp_idle = s.istr == DOMAINS;

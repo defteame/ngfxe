@@ -9,7 +9,8 @@
 //! nothing done.
 //!
 //! **Ports.** A block reaches one in its first bundle only. The fabric is told when that bundle starts, as it is of each
-//! interpreted one, and the core returns after it ([`crate::fabric`]).
+//! interpreted one, and the core returns after it ([`crate::fabric`]). Where words of the codec's have to go first
+//! ([`crate::late_words`]) the access is the interpreter's: the DMA reads them from the RAM the block has.
 //!
 //! **Code** the MPU loads reaches the blocks as it reaches the core's decoded bundles: by the words of the subsystem's RAM
 //! it wrote, by the unit's changed entries, by the program's own clear of the cache (`Fab::dsp_sees`).
@@ -106,6 +107,7 @@ impl Omap1Node {
     ///
     /// No executor for this host: the DSP's code is interpreted.
     pub fn set_dsp_xlat(&mut self, on: bool) -> Result<(), String> {
+        self.fab.late.unwatched();
         if !on {
             self.fab.dsp_xlat = None;
         } else if self.fab.dsp_xlat.is_none()
@@ -175,6 +177,9 @@ impl FabPorts<'_> {
 
 impl Ports for FabPorts<'_> {
     fn read(&mut self, port: u16, at: u32) -> (u16, Access) {
+        if self.fab.words_wait() {
+            return (0, Access::Refused);
+        }
         match C55xBus::io_read(self.fab, port, origin(at)) {
             Ok(v) => (v, self.done()),
             Err(_) => (0, Access::Refused),
@@ -182,6 +187,9 @@ impl Ports for FabPorts<'_> {
     }
 
     fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
+        if self.fab.words_wait() {
+            return Access::Refused;
+        }
         match C55xBus::io_write(self.fab, port, value, origin(at & !READ_BESIDE)) {
             Ok(()) => self.done(),
             Err(_) => Access::Refused,
