@@ -1114,6 +1114,7 @@ pub static PRODUCT: Product = Product {
             "survey:runs: the notice of a multimedia message, a business card and a service message are taken and \
              lost up to 20.0 s after the power key, 4 s after it registers, and kept from 23.8 s on [C:run]",
         ),
+        first_settings_s: Fact::Unknown("no first start of a new one was seen to need longer than its later starts"),
         download_slots: Fact::c(
             1,
             "survey:wd2-7610: 4.0421.4, multislot class 6, in coding scheme CS-4: its browser now and then ends after a \

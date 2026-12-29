@@ -45,6 +45,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         mail,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: true,
         sync_alone,
     };
@@ -54,6 +55,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync,
         sync_alone: false,
     };
@@ -64,6 +66,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     };
     let waits = Handset {
         port_wait_s: 15,
+        first_settings_s: 0,
         ..cp(false, false, true)
     };
     for (product, version, want) in [
@@ -102,6 +105,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             mail: true,
             stream,
             port_wait_s,
+            first_settings_s: 0,
             sync: true,
             sync_alone: false,
         };
@@ -114,9 +118,17 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         };
         assert_eq!(of("RH-12", "05.50"), want);
     }
-    if ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == "RA-2") {
-        let handset = of("RA-2", "4.55.01");
-        assert_eq!(handset.takes, Some(Takes::CpByName), "{handset:?}");
+    // the phones with an application engine, whose programs are up long after it registers
+    for (product, version, port_wait_s, first_settings_s) in [("RA-2", "4.55.01", 30, 0), ("RM-12", "2.300", 45, 120)] {
+        if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
+            continue;
+        }
+        let handset = of(product, version);
+        let waits = (handset.port_wait_s, handset.first_settings_s);
+        assert_eq!(waits, (port_wait_s, first_settings_s), "{product}");
+        if product == "RA-2" {
+            assert_eq!(handset.takes, Some(Takes::CpByName), "{handset:?}");
+        }
     }
     // the Sync settings go with the others to a phone whose image has its hardware version, whichever phone it is
     for (product, version) in [
@@ -159,6 +171,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             mail: false,
             stream: false,
             port_wait_s: 0,
+            first_settings_s: 0,
             sync: false,
             sync_alone: false,
         }

@@ -472,6 +472,9 @@ pub struct Network {
     /// Whether the network can ask the phone for its position: false where it sends no such request, or the phone told
     /// it that its software takes none; `None` until the phone told.
     pub takes_positions: Option<bool>,
+    /// Whether what is sent for the phone's programs (a business card, settings) now waits on the network until they are
+    /// up.
+    pub programs_wait: bool,
     /// What became of the last such request.
     pub position: PositionRequest,
 }

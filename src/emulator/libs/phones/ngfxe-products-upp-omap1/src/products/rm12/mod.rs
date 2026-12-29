@@ -736,6 +736,21 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: 'HSCSD, GPRS multislot ... and EDGE multislot' (doc:rm12/Iss1/01-rm-12-gen p. 4)"),
     ),
-    abilities: Abilities::unread("the application engine's software gives them, and they are not read"),
+    abilities: Abilities {
+        // both are times of runs: no real phone's are known. After a full restore the phone starts like a new one, though the
+        // network has sent it its first settings: what is for its programs may then come before they are up
+        port_wait_s: Fact::c(
+            45,
+            "survey:runs: on a phone used before, the push program first asked for a message 7.6 s after the \
+             registration with a memory card in and 26.7 to 35.5 s without one, in four starts; settings that came \
+             before it asked were never shown (4.10.0) [C:run]",
+        ),
+        first_settings_s: Fact::c(
+            120,
+            "survey:runs: on a new phone's first start the push program first asked for a message 79.0 to 99.6 s after \
+             the registration, in six starts, the slowest with three programs opened as the desk came (4.10.0) [C:run]",
+        ),
+        ..Abilities::unread("the application engine's software gives them, and they are not read")
+    },
     legality: &[],
 };

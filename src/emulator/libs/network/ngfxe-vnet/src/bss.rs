@@ -495,6 +495,8 @@ pub struct NetStatus<'a> {
     /// Whether the phone takes a position request ([`Vnet::position_to_ms`]), as its classmark says; `None` until it
     /// gave one, false without the subscriber's services.
     pub takes_positions: Option<bool>,
+    /// Whether what is sent for the phone's programs now waits until they are up ([`Vnet::programs_wait`]).
+    pub programs_wait: bool,
     /// What became of the last one.
     pub position: crate::position::Fate,
 }
@@ -553,6 +555,7 @@ impl NetConfig {
                 mail: false,
                 stream: false,
                 port_wait_s: 0,
+                first_settings_s: 0,
                 sync: false,
                 sync_alone: false,
             },
@@ -753,6 +756,7 @@ impl Vnet {
             other: self.other_status(),
             calls_lost: self.calls_lost,
             takes_positions: self.takes_positions(),
+            programs_wait: self.programs_wait(),
             position: self
                 .services
                 .as_deref()

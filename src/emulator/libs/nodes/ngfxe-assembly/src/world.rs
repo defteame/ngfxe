@@ -478,6 +478,7 @@ impl AnyNode {
                 .map_or_else(String::new, |o| String::from_utf8_lossy(o.peer).into_owned()),
             calls_lost: s.calls_lost,
             takes_positions: s.takes_positions,
+            programs_wait: s.programs_wait,
             position: s.position.into(),
         })
     }

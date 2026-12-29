@@ -613,6 +613,7 @@ pub static PRODUCT: Product = Product {
             0,
             "survey:runs: a business card sent while it was off is kept after the power key [C:run]",
         ),
+        first_settings_s: Fact::Unknown("no first start of a new one was seen to need longer than its later starts"),
         download_slots: Fact::Unknown(shared::content::NO_PACKET_DATA),
         sync: Fact::c(NetProgram::No, NO_HTML),
         flash_texts: Fact::c(

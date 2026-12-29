@@ -74,6 +74,8 @@ pub struct Asked {
     pub internet: bool,
     /// The phone is registered with the network now.
     pub registered: bool,
+    /// What is sent for its programs now waits on the network until they are up.
+    pub programs_wait: bool,
     /// The network has the operator's MMSC (GPRS too).
     pub mms: bool,
     /// The network has the operator's push-to-talk service.
@@ -201,10 +203,10 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
             return (false, Notice::error(crate::mail::NO_SERVICE));
         }
     }
-    let when = if a.registered {
-        ""
-    } else {
-        " once the phone is on the network"
+    let when = match (a.registered, a.programs_wait) {
+        (false, _) => " once the phone is on the network",
+        (true, true) => crate::sms::HELD,
+        (true, false) => "",
     };
     // the streaming player's go with everything alone
     let stream = a.stream && a.stream_taken && a.phone == SettingsForm::ClientProvisioning;
@@ -265,6 +267,7 @@ mod tests {
         cell: true,
         internet: true,
         registered: true,
+        programs_wait: false,
         mms: false,
         poc: false,
         ptt: false,
@@ -526,6 +529,16 @@ mod tests {
             "{}",
             n.text
         );
+        // on it, its programs still starting: held for them
+        let (send, n) = settings(&Asked {
+            programs_wait: true,
+            ..ON
+        });
+        assert!(
+            send && n.text.contains(" settings (held until the phone's programs are up): "),
+            "{}",
+            n.text
+        );
     }
 
     /// Push-to-talk settings for a phone without the client, or on a network without the service, and MMS settings
@@ -679,6 +692,7 @@ mod tests {
                         cell,
                         internet,
                         registered,
+                        programs_wait: false,
                         mms: cell && internet,
                         mail: cell && internet,
                         mail_taken: true,

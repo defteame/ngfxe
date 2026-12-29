@@ -880,6 +880,11 @@ impl<E: Opens> Phone<E> {
         self.s.options().net.cell.sync_on()
     }
 
+    /// Whether what is sent for the phone's programs now waits on the network until they are up.
+    fn programs_wait(&self) -> bool {
+        self.s.network().is_some_and(|n| n.programs_wait)
+    }
+
     /// The network and the phone as a text or a call to the phone finds them.
     fn asked(&self) -> ngfxe_app_model::sms::Asked {
         ngfxe_app_model::sms::Asked {
@@ -887,6 +892,7 @@ impl<E: Opens> Phone<E> {
             push: self.s.options().net.cell.push,
             broadcast: self.s.options().net.cell.broadcast,
             registered: self.s.status().network.registered,
+            programs_wait: self.programs_wait(),
             calls: u8::try_from(self.calls().len()).unwrap_or(u8::MAX),
             second: self.s.options().net.cell.services,
         }
@@ -1219,6 +1225,7 @@ impl<E: Opens> Phone<E> {
                     cell: c.on,
                     internet: c.internet != ngfxe_emu_proto::options::Internet::Off,
                     registered: self.s.status().network.registered,
+                    programs_wait: self.programs_wait(),
                     mms: self.has_mmsc(),
                     poc: c.poc,
                     ptt: self.s.handset().poc,
@@ -1262,6 +1269,7 @@ impl<E: Opens> Phone<E> {
                     &ngfxe_app_model::mms::Asked {
                         mmsc: self.has_mmsc(),
                         registered: self.s.status().network.registered,
+                        programs_wait: self.programs_wait(),
                     },
                     &from,
                 );

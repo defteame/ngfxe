@@ -331,6 +331,7 @@ mod tests {
             other_peer: String::from("+15559999"),
             calls_lost: 0,
             takes_positions: Some(true),
+            programs_wait: false,
             position: PositionRequest::Waits,
         }
     }

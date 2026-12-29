@@ -15,8 +15,10 @@
 //! text ([`Vnet::flash_to_ms`]) says so in TP-DCS, and the phone shows it as it comes.
 //!
 //! A phone may take what is for a program of its own before that program is up, and lose it. For such a phone
-//! ([`Handset::port_wait_s`](crate::ota::Handset::port_wait_s)) the service centre holds what came while it was off for
-//! that long after it registers (`Vnet::settle`); a text for its user goes at once.
+//! ([`Handset::port_wait_s`](crate::ota::Handset::port_wait_s)) the service centre holds what is for its programs for
+//! that long after it registers from off, whether it came before or comes meanwhile (`Vnet::hold_for_programs`). A text
+//! for its user goes at once, before them. A new phone's programs may take longer still: its first settings wait for
+//! those ([`Handset::first_settings_s`](crate::ota::Handset::first_settings_s)), and what else is for them goes behind.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -214,25 +216,92 @@ impl Vnet {
         self.ota_held() || self.mt.iter().take(self.mt_n as usize).any(HeldSms::for_program)
     }
 
-    /// The phone registered, was off before, and something is held for its programs: where it would lose that now, the
-    /// service centre holds it for [`Vnet::port_wait_s`], and what comes for them meanwhile.
-    pub(crate) fn settle(&mut self) {
-        if self.port_wait_s != 0 {
-            self.sc_tries = SETTLING;
-            let wait = u64::from(self.port_wait_s).wrapping_mul(self.machine_hz);
-            self.sc_retry_at = self.now.wrapping_add(wait).max(1);
+    /// How long after the phone registers from off its programs are up, in seconds: [`Vnet::port_wait_s`], or, until it
+    /// has had its first settings, as long as those wait on a phone with a wait of its own for them.
+    fn programs_wait_s(&self) -> u64 {
+        if self.first_settings_held() {
+            self.welcome_s()
+        } else {
+            u64::from(self.port_wait_s)
         }
     }
 
-    /// Whether the service centre waits for the phone's programs: after [`Vnet::settle`], or, on such a phone, with the
-    /// settings after the first registration ([`Vnet::ota_welcome_held`]).
-    pub(crate) fn settling(&self) -> bool {
-        self.sc_retry_at != 0 && (self.sc_tries == SETTLING || (self.port_wait_s != 0 && self.ota_welcome_held()))
+    /// When the phone's programs are up, in machine ticks, while that is still to come: [`Vnet::programs_wait_s`] after
+    /// it registered from off. A saved state doesn't say when that was: `None` in a network that loaded one, until the
+    /// phone registers again (a wait already begun is saved, and goes on).
+    fn programs_up_at(&self) -> Option<u64> {
+        let wait = self.programs_wait_s().wrapping_mul(self.machine_hz);
+        let up = self.registered_at?.wrapping_add(wait);
+        (self.now < up).then_some(up)
     }
 
-    /// Whether the message at `at` of the queue is there and can go now.
+    /// Something is held for the phone's programs, as the phone `registers` from off or as it is queued. Where the phone
+    /// would lose it now, the service centre holds it until they are up, and says so. A wait with the settings after the
+    /// first registration, which is as long at least, goes on as it is.
+    pub(crate) fn hold_for_programs(&mut self, fx: &mut Effects, registers: bool) {
+        let with_welcome = self.settling() && self.sc_tries != SETTLING;
+        if let Some(up) = self.programs_up_at().filter(|_| registers || !with_welcome) {
+            self.sc_tries = SETTLING;
+            self.sc_retry_at = up;
+        }
+        if self.settling() {
+            self.texts_first();
+            self.say_held(fx);
+        }
+    }
+
+    /// The line for what waits until the phone's programs are up.
+    pub(crate) fn say_held(&self, fx: &mut Effects) {
+        let s = self
+            .sc_retry_at
+            .saturating_sub(self.now)
+            .div_ceil(self.machine_hz.max(1));
+        vout!(
+            self,
+            fx,
+            "NET  what is for the phone's programs is held until they are up, {s} s from now"
+        );
+    }
+
+    /// While what is for the phone's programs waits, the texts for its user go before it. Each kind keeps its order.
+    pub(crate) fn texts_first(&mut self) {
+        if self.settling() || self.first_settings_held() {
+            let n = (self.mt_n as usize).min(self.mt.len());
+            self.mt[..n].sort_by_key(HeldSms::for_program); // stable
+        }
+    }
+
+    /// `n` more messages of one kind are in the queue: the phone is paged, for what is for its programs once they are up.
+    pub(crate) fn mt_added(&mut self, fx: &mut Effects, n: u32) {
+        let for_program = self.mt[self.mt_n as usize].for_program();
+        self.mt_n += n;
+        if for_program {
+            self.hold_for_programs(fx, false);
+        } else {
+            self.texts_first();
+        }
+        if self.page_left == 0 {
+            self.page(fx);
+        }
+    }
+
+    /// Whether what is sent for the phone's programs now waits until they are up.
+    #[must_use]
+    pub fn programs_wait(&self) -> bool {
+        self.sub.registered && (self.settling() || self.programs_up_at().is_some())
+    }
+
+    /// Whether the service centre waits for the phone's programs: after [`Vnet::hold_for_programs`], or, on such a phone,
+    /// with the settings after the first registration ([`Vnet::ota_welcome_held`]).
+    pub(crate) fn settling(&self) -> bool {
+        let loses = self.port_wait_s != 0 || self.first_settings_s() != 0;
+        self.sc_retry_at != 0 && (self.sc_tries == SETTLING || (loses && self.ota_welcome_held()))
+    }
+
+    /// Whether the message at `at` of the queue is there and can go now: one for a program of the phone's not while the
+    /// service centre waits for those, nor before the first settings it holds for them.
     pub(crate) fn mt_due(&self, at: usize) -> bool {
-        self.mt_n as usize > at && !(self.settling() && self.mt[at].for_program())
+        self.mt_n as usize > at && !(self.mt[at].for_program() && (self.settling() || self.first_settings_held()))
     }
 
     /// The page went unanswered. With short messages or settings held, marks the subscriber not reachable (TS 23.040's
@@ -289,8 +358,8 @@ impl Vnet {
     }
 
     /// The service centre's retry, if due at `steps` (from the network pump); or the end of its wait with the operator's
-    /// settings after the first registration (`Vnet::ota_registered`), or for the phone's programs (`Vnet::settle`):
-    /// neither is a try.
+    /// settings after the first registration (`Vnet::ota_registered`), or for the phone's programs
+    /// (`Vnet::hold_for_programs`): neither is a try.
     pub(crate) fn sc_pump(&mut self, fx: &mut Effects, steps: u64) {
         if self.sc_retry_at == 0 || steps < self.sc_retry_at {
             return;
@@ -302,7 +371,7 @@ impl Vnet {
                 self,
                 fx,
                 "NET  settings for the phone go out, {} s after its first registration",
-                crate::ota::WELCOME_S
+                self.welcome_s()
             );
         } else if settled {
             self.sc_tries = 0;
@@ -311,7 +380,7 @@ impl Vnet {
                     self,
                     fx,
                     "NET  what is held for the phone's programs goes out, {} s after it registered",
-                    self.port_wait_s
+                    self.programs_wait_s()
                 );
             }
         } else {
@@ -408,7 +477,6 @@ impl Vnet {
                 self.mt[held + i] = HeldSms::ready(from, &r);
             }
         }
-        self.mt_n += of as u32;
         if of == 1 {
             vout!(self, fx, "NET  sms for {whom} from {}: \"{text}\"", CStr(from));
         } else {
@@ -419,9 +487,7 @@ impl Vnet {
                 CStr(from)
             );
         }
-        if self.page_left == 0 {
-            self.page(fx);
-        }
+        self.mt_added(fx, of as u32);
         true
     }
 
@@ -498,10 +564,7 @@ impl Vnet {
             return;
         };
         *slot = HeldSms::report(cstr(&sub.to), sub.mr, &at);
-        self.mt_n += 1;
-        if self.page_left == 0 {
-            self.page(fx);
-        }
+        self.mt_added(fx, 1);
     }
 
     /// The line for a text from the phone that another followed before its last part, if there is one.

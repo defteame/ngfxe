@@ -32,6 +32,8 @@ pub struct Asked {
     pub broadcast: bool,
     /// The phone is registered with the network now.
     pub registered: bool,
+    /// What is sent for its programs now waits on the network until they are up.
+    pub programs_wait: bool,
     /// The calls the phone has now.
     pub calls: u8,
     /// The network answers the subscriber's services (`--net services=on`): it puts a second call through to a phone in
@@ -46,6 +48,15 @@ const fn once(a: &Asked) -> &'static str {
     } else {
         " once the phone is on the network"
     }
+}
+
+/// Said after a message for one of the phone's programs that the network holds: they are not up yet, and the phone would
+/// lose it.
+pub(crate) const HELD: &str = " (held until the phone's programs are up)";
+
+/// [`once`], for a message to one of the phone's programs: [`HELD`] where the network holds it.
+const fn once_up(a: &Asked) -> &'static str {
+    if a.registered && a.programs_wait { HELD } else { once(a) }
 }
 
 /// Why a sender is none, in words: the character a name can't hold, a name too long, or what a sender is.
@@ -91,7 +102,7 @@ pub fn service_in(a: &Asked, url: &str, text: &str) -> (bool, Notice) {
     match service(url, text) {
         Ok(()) => (
             true,
-            Notice::info(format!("Service message with {url} on its way{}", once(a))),
+            Notice::info(format!("Service message with {url} on its way{}", once_up(a))),
         ),
         Err(NoService::Address) => (
             false,
@@ -149,7 +160,10 @@ pub fn smart_in(a: &Asked, from: &str, kind: Smart, content: &str) -> (bool, Not
         return not(&no_sender(why));
     }
     match (smart(kind, content), kind) {
-        (Ok(()), _) => (true, Notice::info(format!("{} on its way{}", special(kind), once(a)))),
+        (Ok(()), _) => (
+            true,
+            Notice::info(format!("{} on its way{}", special(kind), once_up(a))),
+        ),
         (Err(NoSmart::Content), Smart::Card) => not("the file is no business card (a .vcf file)"),
         (Err(NoSmart::Content), Smart::Entry) => not("the file is no calendar entry (a .vcs file)"),
         (Err(NoSmart::Content), Smart::Tone) => not("the file holds no melody in RTTTL"),
@@ -220,6 +234,7 @@ mod tests {
         push: true,
         broadcast: true,
         registered: true,
+        programs_wait: false,
         calls: 0,
         second: false,
     };
@@ -271,6 +286,39 @@ mod tests {
         assert!(text_in(&ON, "123", &longest, false).0);
         let (sent, words) = said(text_in(&ON, "123", &format!("{longest}a"), false));
         assert!(!sent && words.starts_with("Not sent: a text takes"), "{words}");
+    }
+
+    /// While the phone's programs start, the network holds what is for them, and the answer says so; a text for its user
+    /// goes at once.
+    #[test]
+    fn what_is_for_the_phone_s_programs_is_said_to_be_held() {
+        let up_later = Asked {
+            programs_wait: true,
+            ..ON
+        };
+        let held = " on its way (held until the phone's programs are up)";
+        let card = |a: &Asked| {
+            said(smart_in(
+                a,
+                "123",
+                Smart::Card,
+                "BEGIN:VCARD\r\nVERSION:2.1\r\nN:A\r\nEND:VCARD\r\n",
+            ))
+        };
+        assert_eq!(card(&up_later), (true, format!("Business card{held}")));
+        let service = |a: &Asked| said(service_in(a, "http://wap.operator/", "News"));
+        assert_eq!(
+            service(&up_later),
+            (true, format!("Service message with http://wap.operator/{held}"))
+        );
+        for flash in [false, true] {
+            assert_eq!(text_in(&up_later, "123", "hi", flash), text_in(&ON, "123", "hi", flash));
+        }
+        let off = Asked {
+            registered: false,
+            ..up_later
+        };
+        assert!(card(&off).1.ends_with("once the phone is on the network"));
     }
 
     #[test]

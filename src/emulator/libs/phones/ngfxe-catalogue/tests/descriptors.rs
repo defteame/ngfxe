@@ -260,6 +260,7 @@ impl Walker {
             stream,
             special_texts,
             port_wait_s,
+            first_settings_s,
             download_slots,
             sync,
             flash_texts,
@@ -287,6 +288,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.stream"), stream);
         self.fact(&format!("{designator}.abilities.special_texts"), special_texts);
         self.fact(&format!("{designator}.abilities.port_wait_s"), port_wait_s);
+        self.fact(&format!("{designator}.abilities.first_settings_s"), first_settings_s);
         self.fact(&format!("{designator}.abilities.download_slots"), download_slots);
         self.fact(&format!("{designator}.abilities.sync"), sync);
         self.fact(&format!("{designator}.abilities.flash_texts"), flash_texts);

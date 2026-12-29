@@ -41,6 +41,8 @@ pub struct Asked {
     pub mmsc: bool,
     /// The phone is registered with the network now.
     pub registered: bool,
+    /// What is sent for its programs now waits on the network until they are up.
+    pub programs_wait: bool,
 }
 
 /// Whether a message goes to the MMSC, and what the command answers.
@@ -49,10 +51,10 @@ pub fn message_in(a: &Asked, from: &str) -> (bool, Notice) {
     if !a.mmsc {
         return (false, Notice::error(NO_MMSC));
     }
-    let when = if a.registered {
-        ""
-    } else {
-        " once the phone is on the network"
+    let when = match (a.registered, a.programs_wait) {
+        (false, _) => " once the phone is on the network",
+        (true, true) => crate::sms::HELD,
+        (true, false) => "",
     };
     // the MMSC notifies the phone, which fetches the message over GPRS with the operator's multimedia settings
     (
@@ -188,6 +190,7 @@ mod tests {
             &Asked {
                 mmsc: false,
                 registered: true,
+                programs_wait: false,
             },
             DEFAULT_FROM,
         );
@@ -197,6 +200,7 @@ mod tests {
             &Asked {
                 mmsc: true,
                 registered: false,
+                programs_wait: true,
             },
             DEFAULT_FROM,
         );
@@ -205,6 +209,21 @@ mod tests {
             n.text,
             "Multimedia message from +15551234 on its way once the phone is on the network. The phone needs the \
              operator's multimedia settings: Send multimedia settings."
+        );
+        let (_, n) = message_in(
+            &Asked {
+                mmsc: true,
+                registered: true,
+                programs_wait: true,
+            },
+            DEFAULT_FROM,
+        );
+        assert!(
+            n.text.starts_with(
+                "Multimedia message from +15551234 on its way (held until the phone's programs are up). The"
+            ),
+            "{}",
+            n.text
         );
         let s = sent_notice(3, &[String::from("5550100")]);
         assert_eq!(s.text, "Multimedia message 3 sent to 5550100");

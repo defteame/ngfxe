@@ -236,7 +236,6 @@ impl Vnet {
                 },
             );
         }
-        self.mt_n += u32::from(of);
         vout!(
             self,
             fx,
@@ -244,9 +243,7 @@ impl Vnet {
             CStr(from),
             kind.name()
         );
-        if self.page_left == 0 {
-            self.page(fx);
-        }
+        self.mt_added(fx, u32::from(of));
         true
     }
 }

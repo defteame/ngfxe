@@ -110,11 +110,11 @@ impl Vnet {
         self.say(fx, "LOCATION UPDATING ACCEPT");
         self.mm_information(fx, di);
         self.rr_release(fx, di);
-        let programs = from_off && self.programs_held();
         // the operator's settings, the first time: held for now, and what is for the phone's programs with them
-        if !self.ota_registered(fx) && programs {
-            self.settle();
+        if !self.ota_registered(fx) && from_off && self.programs_held() {
+            self.hold_for_programs(fx, true);
         }
+        self.texts_first();
         self.sc_alert(fx, "a location update");
         self.page(fx); // anything held for it: page now
     }
@@ -141,11 +141,11 @@ impl Vnet {
 
     // --- short messages (24.011) -------------------------------------------------------------------------------
 
-    /// Sends the head of the queue as an SMS-DELIVER in RP-DATA (24.011 §7.3.1.1); with no text message held, the
+    /// Sends the head of the queue as an SMS-DELIVER in RP-DATA (24.011 §7.3.1.1); with no text message to send now, the
     /// operator's settings' next part, if any.
     fn sms_mt_send(&mut self, fx: &mut Effects, di: usize) {
         let st = sms::scts_in(self.seconds(), self.cell.zone_q);
-        if self.mt_n == 0 && self.ota_send(fx, di, &st) {
+        if !self.mt_due(0) && self.ota_send(fx, di, &st) {
             return;
         }
         let mut tpdu = [0u8; 180];

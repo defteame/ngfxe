@@ -544,9 +544,12 @@ pub struct Abilities {
     /// tone); the ones it only shows as a text, or refuses, are not in it.
     pub special_texts: Fact<&'static [&'static str]>,
     /// Seconds after it registers in which it takes a message for one of its programs (a business card, the notice of a
-    /// multimedia message) and loses it, as the program is not up yet: the network holds one sent while the phone was
-    /// off that long, by the phone's own time. 0: it loses none.
+    /// multimedia message, settings) and loses it, as the program is not up yet: after the phone was off the network
+    /// holds one that long, by the phone's own time. 0: it loses none.
     pub port_wait_s: Fact<u8>,
+    /// The same for the settings the network sends it by itself after it first registers, where a new phone's programs
+    /// take longer to be up than on its later starts. `Unknown` or 0: they wait as everything for its programs does.
+    pub first_settings_s: Fact<u8>,
     /// On how many timeslots the apps' network carries its long downloads, a short one staying on one: at most as many as
     /// its multislot class has, and only as many as were run on it, no page slower than on one. `Unknown`: one.
     pub download_slots: Fact<u8>,
@@ -656,6 +659,7 @@ impl Abilities {
             stream: Fact::Unknown(why),
             special_texts: Fact::Unknown(why),
             port_wait_s: Fact::Unknown(why),
+            first_settings_s: Fact::Unknown(why),
             download_slots: Fact::Unknown(why),
             sync: Fact::Unknown(why),
             flash_texts: Fact::Unknown(why),

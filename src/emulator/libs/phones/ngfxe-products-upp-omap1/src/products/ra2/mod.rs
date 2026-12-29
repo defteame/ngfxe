@@ -793,6 +793,12 @@ pub static PRODUCT: Product = Product {
     abilities: Abilities {
         browser: Fact::c(true, BROWSER),
         html: Fact::c(true, BROWSER),
+        // a precaution: none was seen lost, but its WAP server hands out its messages by the 7710's code, which loses them
+        port_wait_s: Fact::c(
+            30,
+            "survey:runs: the push program first asked for a message 10.0 to 15.6 s after the registration, in six \
+             starts of phones new and used before (4.55.01) [C:run]",
+        ),
         ..Abilities::unread("the application engine's software gives them, and they are not read")
     },
     legality: &[],

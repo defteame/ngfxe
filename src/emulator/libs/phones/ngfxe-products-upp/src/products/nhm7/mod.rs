@@ -503,6 +503,7 @@ pub static PRODUCT: Product = Product {
             0,
             "survey:runs: a business card sent while it was off is kept after the power key [C:run]",
         ),
+        first_settings_s: Fact::Unknown("no first start of a new one was seen to need longer than its later starts"),
         download_slots: Fact::c(
             1,
             "survey:runs: 06.20's factory die in coding scheme CS-4: the text of a small page is there 2.4 s after the \

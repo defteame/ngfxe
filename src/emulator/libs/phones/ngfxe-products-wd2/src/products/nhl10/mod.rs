@@ -365,6 +365,7 @@ pub static PRODUCT: Product = Product {
             "survey:runs: the notice of a multimedia message, a business card and a service message, each sent while \
              it was off, are fetched or in the Inbox after the power key [C:run]",
         ),
+        first_settings_s: Fact::Unknown("no first start of a new one was seen to need longer than its later starts"),
         download_slots: Fact::c(
             3,
             "survey:wd2-6600: 5.53.0, multislot class 6, in coding scheme CS-4: 122 KB come whole in 19.6 s on three \

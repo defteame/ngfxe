@@ -397,7 +397,7 @@ pub(super) fn world_options(o: &SessionOptions, handset: Handset, sync_off: bool
 /// browser (`Abilities::browser`), a push-to-talk client where the board has the push-to-talk key \[D\] (the 5140's:
 /// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program, a streaming player and a Sync program that
 /// take their settings from the operator (`Abilities::mail`, `stream`, `sync`), and how long its programs take to be up
-/// after it registers (`Abilities::port_wait_s`).
+/// after it registers (`Abilities::port_wait_s`, `first_settings_s`).
 ///
 /// A Sync program that needs the phone to have a hardware version is sent its settings with all the others where the
 /// image has one: `flash`, the medium its MCU starts from, as the phone is opened. Otherwise they go by themselves alone.
@@ -429,6 +429,10 @@ pub fn handset(r: &Resolved, flash: Option<&[u8]>) -> Handset {
         mail: sent(|a| a.mail),
         stream: sent(|a| a.stream),
         port_wait_s: r.product.and_then(|p| p.abilities.port_wait_s.value()).unwrap_or(0),
+        first_settings_s: r
+            .product
+            .and_then(|p| p.abilities.first_settings_s.value())
+            .unwrap_or(0),
         sync: sync.sent(),
         sync_alone: sync.alone() && !flash.is_some_and(ngfxe_fw_mcu::hwversion::has_hardware_version),
     }

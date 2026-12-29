@@ -89,6 +89,7 @@ pub(crate) const fn all_abilities(
             "survey:runs: the notice of a multimedia message and a business card, each sent while the phone was off, \
              are kept after the power key on the factory dies of the 6610i, 3100, 3220 and 5140 [C:run]",
         ),
+        first_settings_s: Fact::Unknown("no first start of a new one was seen to need longer than its later starts"),
         download_slots: Fact::c(
             slots,
             "survey:runs: the seven models' factory dies in coding scheme CS-4 on one to four timeslots: on three a Java \

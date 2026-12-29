@@ -118,6 +118,9 @@ impl Vnet {
                 ),
             }
         }
+        if queued {
+            self.hold_for_programs(fx, false);
+        }
         if queued && self.page_left == 0 {
             self.page(fx);
         }

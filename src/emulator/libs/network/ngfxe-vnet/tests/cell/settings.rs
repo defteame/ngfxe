@@ -298,6 +298,7 @@ fn test_settings_by_what_they_carry() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -313,6 +314,7 @@ fn test_settings_by_what_they_carry() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -327,6 +329,7 @@ fn test_settings_by_what_they_carry() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -386,6 +389,7 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
             mail: false,
             stream: false,
             port_wait_s: 0,
+            first_settings_s: 0,
             sync: false,
             sync_alone: false,
         };
@@ -430,6 +434,7 @@ fn test_the_streaming_players_settings() {
         mail: true,
         stream: true,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -487,6 +492,7 @@ fn test_the_mail_programs_settings() {
         mail: true,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -583,6 +589,7 @@ fn test_the_sync_programs_settings() {
         mail: true,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: true,
         sync_alone: false,
     };
@@ -648,6 +655,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -675,6 +683,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
             mail: false,
             stream: false,
             port_wait_s: 0,
+            first_settings_s: 0,
             sync: false,
             sync_alone: false,
         },
@@ -717,6 +726,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -732,6 +742,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     });
@@ -755,6 +766,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
             mail: false,
             stream: false,
             port_wait_s: 0,
+            first_settings_s: 0,
             sync: false,
             sync_alone: false,
         })
@@ -778,6 +790,7 @@ fn a_phone_that_has_had_the_settings_gets_them_only_when_asked_for() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -875,6 +888,7 @@ fn the_settings_are_due_until_the_phone_has_taken_them() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync: false,
         sync_alone: false,
     };
@@ -901,6 +915,7 @@ fn test_settings_named_in_the_script() {
             mail: false,
             stream: false,
             port_wait_s: 0,
+            first_settings_s: 0,
             sync: false,
             sync_alone: false,
         },
@@ -943,6 +958,7 @@ fn the_sync_settings_of_the_older_form_are_a_message_of_their_own() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        first_settings_s: 0,
         sync,
         sync_alone: false,
     };

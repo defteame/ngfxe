@@ -105,6 +105,7 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
     v.bool(&mut c.handset.mail);
     v.bool(&mut c.handset.stream);
     v.u8(&mut c.handset.port_wait_s);
+    v.u8(&mut c.handset.first_settings_s);
     v.bool(&mut c.handset.sync);
     v.bool(&mut c.handset.sync_alone);
 }
@@ -200,6 +201,7 @@ mod tests {
                 mail: true,
                 stream: true,
                 port_wait_s: 15,
+                first_settings_s: 120,
                 sync: true,
                 sync_alone: true,
             },

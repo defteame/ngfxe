@@ -1239,6 +1239,7 @@ pub static PRODUCT: Product = Product {
              [C:run]",
         ),
         port_wait_s: Fact::Unknown("nobody has sent it one while it was off"),
+        first_settings_s: Fact::Unknown("no first start of a new one was seen to need longer than its later starts"),
         download_slots: Fact::c(
             4,
             "survey:runs: 05.50's factory die, multislot class 10, in coding scheme CS-4: 122 KB come whole in 13.6 s on \

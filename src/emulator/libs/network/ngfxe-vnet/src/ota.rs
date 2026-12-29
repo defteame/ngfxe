@@ -65,7 +65,8 @@ pub const RP_NOT_READY: u8 = 111;
 /// clock: an operator's device detection learns of a new phone from its registration and sends its settings seconds to
 /// minutes later. Sooner, a 6230 (05.50) that is still starting refuses the push ([`RP_NOT_READY`]) and the service
 /// centre tries again 30 seconds later ([`SC_RETRY_S`]). The settings are queued at the registration and held in the
-/// service centre's wait, as a refused part is.
+/// service centre's wait, as a refused part is. A phone whose programs take longer gets them when those are up
+/// ([`Handset::port_wait_s`], [`Handset::first_settings_s`]).
 pub const WELCOME_S: u64 = 15;
 
 /// The settings the operator sends: one access point and the browser's use of it (the fields both formats carry).
@@ -235,9 +236,13 @@ pub struct Handset {
     pub mail: bool,
     /// It has a streaming player that takes its access point from the document.
     pub stream: bool,
-    /// Seconds after it registers in which it takes a message for one of its programs and loses it, as the program is
-    /// not up yet; the service centre holds one that long. 0: it loses none, or it is not known.
+    /// Seconds after it registers from off in which it takes a message for one of its programs and loses it, as the
+    /// program is not up yet; the service centre holds one that long. 0: it loses none, or it is not known.
     pub port_wait_s: u8,
+    /// The same for the settings the operator sends by itself after the first registration, where a new phone's programs
+    /// take longer than on its later starts: whatever else is for its programs goes behind them then. 0: they wait as
+    /// everything does, [`WELCOME_S`] at least.
+    pub first_settings_s: u8,
     /// It has a Sync program that does.
     pub sync: bool,
     /// … and that is sent them by themselves alone, not with all the others (`NetProgram::SentAlone`).
@@ -832,8 +837,10 @@ impl Vnet {
 
     /// Pages the phone for the queued settings unless a page is under way. Settings asked for now end the service
     /// centre's wait: for a part the phone refused ([`RP_NOT_READY`]), or with the settings after the first
-    /// registration. They do not end the one for the phone's programs ([`Vnet::settling`]).
+    /// registration. They do not end the one for the phone's programs ([`Vnet::settling`]), and begin it where those are
+    /// not up yet.
     fn page_for_settings(&mut self, fx: &mut Effects) {
+        self.hold_for_programs(fx, false);
         if !self.mnrf && !self.settling() {
             self.sc_retry_at = 0;
         }
@@ -865,24 +872,59 @@ impl Vnet {
 
     /// The phone registered: the first time, the operator queues all the settings it takes ([`Carry::All`]), or the
     /// network's own internet settings if its form is unknown, and nothing for a phone without a browser; the service
-    /// centre holds what it queued [`WELCOME_S`] in its wait (`sc_retry_at`, as for a part the phone refused):
+    /// centre holds what it queued [`Vnet::welcome_s`] in its wait (`sc_retry_at`, as for a part the phone refused):
     /// [`Vnet::sc_pump`] pages for them then. Whether that wait began.
     pub(crate) fn ota_registered(&mut self, fx: &mut Effects) -> bool {
         let Some(o) = self.ota.as_deref_mut().filter(|o| !o.welcomed) else {
             return false;
         };
         o.welcomed = true;
-        let (takes, format) = (o.handset.takes, o.format);
+        let (takes, format, before) = (o.handset.takes, o.format, o.q_n as usize);
         let queued = match takes {
             Some(Takes::Nothing) => false,
             Some(_) => self.carry_queue(fx, Carry::All),
             None => self.queue_settings(fx, &Settings::of(&self.cell), format, format.name()),
         };
+        if queued
+            && self.first_settings_s() != 0
+            && let Some(o) = self.ota.as_deref_mut()
+        {
+            o.q[..(o.q_n as usize).min(OTA_Q)].rotate_left(before); // before what was held for its programs already
+        }
         let waits = queued && self.sc_retry_at == 0 && !self.mnrf;
         if waits {
-            self.sc_retry_at = self.now.wrapping_add(WELCOME_S.wrapping_mul(self.machine_hz)).max(1);
+            let wait = self.welcome_s().wrapping_mul(self.machine_hz);
+            self.sc_retry_at = self.now.wrapping_add(wait).max(1);
+            if self.welcome_s() > WELCOME_S {
+                self.say_held(fx);
+            }
         }
         waits
+    }
+
+    /// How long after the phone's first registration its settings go out, in seconds: [`WELCOME_S`], or until its
+    /// programs are up where that takes longer ([`Handset::port_wait_s`], [`Handset::first_settings_s`]).
+    pub(crate) fn welcome_s(&self) -> u64 {
+        WELCOME_S
+            .max(u64::from(self.port_wait_s))
+            .max(u64::from(self.first_settings_s()))
+    }
+
+    /// The phone's [`Handset::first_settings_s`].
+    pub(crate) fn first_settings_s(&self) -> u8 {
+        self.ota.as_deref().map_or(0, |o| o.handset.first_settings_s)
+    }
+
+    /// Whether the settings queued at the first registration are still held, some of them at least, for a phone with a
+    /// wait of its own for them ([`Handset::first_settings_s`]): they are at the head of the queue, and the phone has
+    /// taken no part of another message before.
+    pub(crate) fn first_settings_held(&self) -> bool {
+        self.cell.settings
+            && self.first_settings_s() != 0
+            && self
+                .ota
+                .as_deref()
+                .is_some_and(|o| o.welcomed && o.q_n != 0 && u32::from(o.q[0].seq) == o.n_delivered.wrapping_add(1))
     }
 
     /// Whether the service centre's wait is the one after the first registration ([`Vnet::ota_registered`]): the
@@ -897,8 +939,9 @@ impl Vnet {
     }
 
     /// RP-DATA to the MS carrying the head part as an SMS-DELIVER, in CP-DATA on the connection's transaction (as `msc`
-    /// sends a text message), TP-More-Messages-to-Send clear where more parts are held. False when nothing is held.
+    /// sends a text message), TP-More-Messages-to-Send clear where more is held. False when nothing is held.
     pub(crate) fn ota_send(&mut self, fx: &mut Effects, di: usize, scts: &[u8; 7]) -> bool {
+        let texts = self.mt_n != 0;
         let Some(o) = self.ota.as_deref_mut() else {
             return false;
         };
@@ -909,8 +952,8 @@ impl Vnet {
         o.in_flight = di as i32;
         let mut tpdu = [0u8; 180];
         let tl = sms::deliver_data(SENDER, 0x00, p.dcs, scts, true, &p.ud[..usize::from(p.len)], &mut tpdu) as usize;
-        if o.q_n > 1 {
-            tpdu[0] &= !sms::TP_MMS; // more parts wait (23.040 s9.2.3.2)
+        if o.q_n > 1 || texts {
+            tpdu[0] &= !sms::TP_MMS; // more parts wait, or texts behind them (23.040 s9.2.3.2)
         }
         self.sms_rp_data(di, &tpdu[..tl]);
         vlog!(
