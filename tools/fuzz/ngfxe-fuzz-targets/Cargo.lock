@@ -1431,6 +1431,7 @@ dependencies = [
 name = "ngfxe-ip-omap"
 version = "0.4.9"
 dependencies = [
+ "ngfxe-digest",
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-state",

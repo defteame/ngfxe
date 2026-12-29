@@ -4,8 +4,8 @@
 //! DMA requests \[C:doc: SPRU676\].
 //!
 //! - **Rate.** A bit takes 16 times the divisor of the UART's clock, 12 MHz or 48 MHz by the configuration module's
-//!   choice, a quarter of it with `MCR`'s `CLKSEL`; `OSC_12M_SEL` makes the divisor 6.5 \[C:doc: tables 33 and 40\].
-//!   A divisor of 0 stops the UART.
+//!   choice, a quarter of it with `MCR`'s `CLKSEL`; `OSC_12M_SEL` divides by 6.5 more \[C:doc: tables 33 and 40\]. A
+//!   divisor of 0 stops the UART.
 //! - **Sending.** A character leaves the FIFO as it starts and is the node's to hand to its link ([`Uart::take_out`]);
 //!   it lasts its start, data, parity and stop bits. With automatic CTS none starts while CTS is high.
 //! - **Receiving.** The link delivers a character as it ends. One that finds the FIFO full is lost and sets
@@ -19,12 +19,16 @@
 //! - **DMA.** A request stands until as many bytes as the trigger level have been moved, then stands again if the FIFO
 //!   still asks \[C:doc: §5.5.2\].
 //!
-//! `FCR`'s low bits act whenever they are written, where TI allows it only with the divisor 0 \[S\]. The software flow
-//! control, the autobauding and UART3's infrared modes are not here: their registers keep what software writes, and a
-//! mode other than UART sends and receives nothing.
+//! `FCR`'s low bits act whenever they are written, where TI allows it only with the divisor 0 \[S\]. UART3 has the
+//! infrared's SIR mode too ([`sir`]). The software flow control and the autobauding are not here: their registers keep
+//! what software writes; a mode other than the two sends and receives nothing.
+
+pub mod sir;
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, LinkItem, NetId, ResetKind, Time, Timed, Width};
+
+use self::sir::Sir;
 
 /// UART1's, UART2's and UART3's bases \[C:doc: SPRU676 §3.1 and §7\].
 pub const BASES: [u32; 3] = [0xFFFB_0000, 0xFFFB_0800, 0xFFFB_9800];
@@ -168,6 +172,9 @@ pub struct Uart {
     /// The nets it drives.
     #[skip(wiring)]
     pub nets: UartNets,
+    /// Whether it has the infrared's mode (wiring).
+    #[skip(wiring)]
+    infrared: bool,
     /// Its functional clock, `None` while it stands: the node's to give, again after a load.
     #[skip(derived)]
     pub clock: Option<ClockDomain>,
@@ -210,6 +217,9 @@ pub struct Uart {
     /// `OSC_12M_SEL`.
     #[state]
     pub osc_12m: bool,
+    /// The infrared's mode, a section of its own ([`sir::SECTION`]).
+    #[skip(wiring)]
+    pub sir: Sir,
     /// The receive FIFO's characters.
     #[state]
     rx: [u8; FIFO],
@@ -302,6 +312,7 @@ impl Uart {
     pub const fn new(nets: UartNets) -> Uart {
         Uart {
             nets,
+            infrared: false,
             clock: None,
             divisor: 0,
             ier: 0,
@@ -316,6 +327,7 @@ impl Uart {
             mdr1: 7,
             scr: 0,
             osc_12m: false,
+            sir: Sir::new(),
             rx: [0; FIFO],
             rx_err: [0; FIFO],
             rx_at: 0,
@@ -347,22 +359,43 @@ impl Uart {
         }
     }
 
+    /// The same UART with the infrared's mode, as UART3 has it.
+    #[must_use]
+    pub const fn with_infrared(self) -> Uart {
+        Uart { infrared: true, ..self }
+    }
+
     // --- the frame -----------------------------------------------------------------------------------------------
 
-    /// Whether it sends and receives: the UART mode, a divisor and a clock.
+    /// Whether it sends and receives: a mode, a divisor and a clock.
     #[must_use]
     pub const fn runs(&self) -> bool {
-        self.mdr1 & 7 == 0 && self.half_bit() != 0 && self.clock.is_some()
+        self.moded() && self.half_bit() != 0 && self.clock.is_some()
+    }
+
+    /// Whether it is in the UART mode or in the infrared's.
+    const fn moded(&self) -> bool {
+        self.mdr1 & 7 == 0 || self.in_sir()
+    }
+
+    /// Whether it is in the infrared's SIR mode: its characters are the light's.
+    #[must_use]
+    pub const fn in_sir(&self) -> bool {
+        self.infrared && self.mdr1 & 7 == sir::MODE
     }
 
     /// Its clocks half a bit.
     const fn half_bit(&self) -> u64 {
-        let d = if self.osc_12m { 13 * 4 } else { 8 * self.divisor as u64 };
+        let d = self.divisor as u64 * if self.osc_12m { 13 * 4 } else { 8 };
         if self.mcr & CLKSEL != 0 { d * 4 } else { d }
     }
 
-    /// A character's half bits: start, data, parity and stop \[C:doc: table 18\].
+    /// A character's half bits: start, data, parity and stop \[C:doc: table 18\]; the light's are always eight data
+    /// bits and one stop bit.
     const fn halves(&self) -> u64 {
+        if self.in_sir() {
+            return 2 * (1 + 8 + 1);
+        }
         let data = 5 + (self.lcr & 3) as u64;
         let parity = (self.lcr >> 3 & 1) as u64;
         let stop = match (self.lcr >> 2 & 1, data) {
@@ -485,6 +518,11 @@ impl Uart {
     /// `LSR` but its overrun's clearing read.
     #[must_use]
     pub fn lsr(&self) -> u8 {
+        if self.in_sir() {
+            let rx = if self.rx_n == 0 { sir::line::RX_FIFO_E } else { 0 };
+            let tx = if self.tx_n == 0 { sir::line::THR_EMPTY } else { 0 };
+            return self.sir.line() | rx | tx;
+        }
         let mut v = 0;
         if self.rx_n != 0 {
             v |= line::RX_FIFO_E | self.rx_err[usize::from(self.rx_at)];
@@ -509,6 +547,18 @@ impl Uart {
         (0..usize::from(self.rx_n)).any(|n| self.rx_err[(usize::from(self.rx_at) + n) % FIFO] != 0)
     }
 
+    /// The infrared's events `IER` has on, as `IIR` shows them.
+    fn events(&self) -> u8 {
+        let mut v = self.sir.events();
+        if self.rx_n >= self.rx_level() {
+            v |= sir::event::RHR;
+        }
+        if self.thr_asks() {
+            v |= sir::event::THR;
+        }
+        v & self.ier
+    }
+
     /// `IIR`'s source, the highest priority's \[C:doc: table 24\].
     fn source(&self) -> u8 {
         if self.ier & enable::LINE != 0 && (self.overrun || self.rx_bad()) {
@@ -531,7 +581,12 @@ impl Uart {
     /// RTS, the interrupt and the DMA requests follow the state.
     fn settle(&mut self, fx: &mut Effects) {
         self.settle_rts();
-        let irq = self.source() != source::NONE || self.woken;
+        let asks = if self.in_sir() {
+            self.events() != 0
+        } else {
+            self.source() != source::NONE
+        };
+        let irq = asks || self.woken;
         if irq != self.irq {
             self.irq = irq;
             if let Some(net) = self.nets.irq {
@@ -543,7 +598,7 @@ impl Uart {
             }
         }
         let (tx, rx) = self.dma();
-        let on = self.mdr1 & 7 == 0;
+        let on = self.moded();
         let tx = if on && tx && self.depth() - self.tx_n >= self.tx_level() {
             self.tx_level()
         } else {
@@ -615,12 +670,21 @@ impl Uart {
     /// Starts the next character at `t` if one waits and may go.
     fn start(&mut self, t: Time) {
         let held = self.efr & AUTO_CTS_EN != 0 && self.cts && self.mcr & LOOPBACK_EN == 0;
-        if self.sending || self.tx_n == 0 || held || !self.runs() {
+        if self.sending || !self.runs() {
             return;
         }
-        let b = self.tx[usize::from(self.tx_at)] & self.data_mask();
-        self.tx_at = (self.tx_at + 1) % FIFO as u8;
-        self.tx_n -= 1;
+        let b = if self.in_sir() {
+            self.sir.begin(self.tx_n != 0, self.mdr1);
+            let (tx, at, n) = (&self.tx, &mut self.tx_at, &mut self.tx_n);
+            self.sir.next(|| Self::pop(tx, at, n))
+        } else if held {
+            None
+        } else {
+            Self::pop(&self.tx, &mut self.tx_at, &mut self.tx_n).map(|b| b & self.data_mask())
+        };
+        let Some(b) = b else {
+            return;
+        };
         self.sending = true;
         self.shift = b;
         self.end = t.0.saturating_add(self.ticks(self.halves()));
@@ -628,6 +692,14 @@ impl Uart {
         if self.mcr & LOOPBACK_EN == 0 {
             self.out = Some(b);
         }
+    }
+
+    /// The oldest of the `n` characters in `fifo` from `at` on, taken off it.
+    fn pop(fifo: &[u8; FIFO], at: &mut u8, n: &mut u8) -> Option<u8> {
+        *n = n.checked_sub(1)?;
+        let b = fifo[usize::from(*at) % FIFO];
+        *at = (*at + 1) % FIFO as u8;
+        Some(b)
     }
 
     const fn data_mask(&self) -> u8 {
@@ -641,7 +713,9 @@ impl Uart {
             any = true;
             let end = Time(self.end);
             self.sending = false;
-            if self.mcr & LOOPBACK_EN != 0 {
+            if self.in_sir() {
+                self.sir.character_out();
+            } else if self.mcr & LOOPBACK_EN != 0 {
                 self.take(self.shift, 0, end);
             }
             self.start(end);
@@ -662,7 +736,12 @@ impl Uart {
     pub fn receive(&mut self, data: u16, flags: u8, t: Time, fx: &mut Effects) {
         self.catch_up(t, fx);
         self.wake_up();
-        if self.runs() && self.mcr & LOOPBACK_EN == 0 {
+        if self.runs() && self.in_sir() {
+            let b = self.sir.hear(data as u8, self.rx_n < self.depth());
+            if let Some(b) = b {
+                self.take(b, 0, t);
+            }
+        } else if self.runs() && self.mcr & LOOPBACK_EN == 0 {
             let err = match flags {
                 f if f & LinkItem::BREAK != 0 => line::RX_BI,
                 f if f & LinkItem::FRAMING != 0 => line::RX_FE,
@@ -694,7 +773,7 @@ impl Uart {
     fn quiet_from(&mut self, t: Time) {
         let word = 5 + u64::from(self.lcr & 3);
         self.timed_out = false;
-        self.stale = if self.rx_n != 0 && self.fifos() && self.runs() {
+        self.stale = if self.rx_n != 0 && self.fifos() && self.runs() && !self.in_sir() {
             t.0.saturating_add(self.ticks(2 * (4 * word + 12)))
         } else {
             Time::NEVER.0
@@ -753,6 +832,7 @@ impl Uart {
             IER if div => (self.divisor >> 8) as u8,
             IER => self.ier,
             IIR if efr => self.efr,
+            IIR if self.in_sir() => self.events(),
             IIR => self.source() | if self.fifos() { 0xC0 } else { 0 },
             LCR => self.lcr,
             MCR if efr => self.flow_chars[0],
@@ -768,6 +848,7 @@ impl Uart {
             MDR1 => self.mdr1,
             SCR => self.scr,
             SSR => u8::from(self.woken) << 1 | u8::from(self.tx_n >= self.depth()),
+            off if self.infrared => self.sir.value(off, div),
             _ => 0,
         }
     }
@@ -790,13 +871,22 @@ impl Uart {
                 if self.rx_n != 0 {
                     self.rx_at = (self.rx_at + 1) % FIFO as u8;
                     self.rx_n -= 1;
+                    self.sir.byte_read(self.rx_n);
                     Self::moved(&mut self.rx_ask, self.nets.rx_dma, fx);
                 }
                 self.quiet_from(a.time);
             }
+            IIR if self.lcr != LCR_EFR && self.in_sir() => self.sir.told(v),
             IIR if self.lcr != LCR_EFR && v & 0x3F == source::FLOW => self.went_high = false,
-            LSR if self.lcr != LCR_EFR => self.overrun = false,
+            LSR if self.lcr != LCR_EFR => {
+                self.overrun = false;
+                self.sir.line_read();
+            }
             MSR if self.lcr != LCR_EFR && !self.levels_open() => self.changed = 0,
+            sir::SFLSR | sir::RESUME if self.infrared => {
+                self.sir.was_read(off);
+                self.start(a.time);
+            }
             _ => return lanes::read(u32::from(v), a),
         }
         self.settle(fx);
@@ -825,6 +915,8 @@ impl Uart {
             RHR if div => self.divisor = self.divisor & 0xFF00 | u16::from(v),
             RHR => self.send(v, fx),
             IER if div => self.divisor = self.divisor & 0x00FF | u16::from(v) << 8,
+            // the infrared's eight bits are open \[C:fw: its driver sets the last ones with no `EFR` before\]
+            IER if self.in_sir() => self.ier = v,
             IER => self.ier = self.guarded(self.ier, v, 0xF0),
             IIR if efr => self.efr = v,
             IIR => self.fifo_wr(v, fx),
@@ -843,6 +935,7 @@ impl Uart {
                 self.woken &= v & 1 << 4 != 0;
             }
             OSC_12M_SEL if !div => self.osc_12m = v & 1 != 0,
+            off if self.infrared && self.sir.write(off, v, div, self.mdr1) => {}
             _ => fx.count_ro_write(),
         }
         if self.dma() == (false, false) {
@@ -855,7 +948,7 @@ impl Uart {
 
     /// A character to send, lost where the FIFO is full.
     fn send(&mut self, v: u8, fx: &mut Effects) {
-        if self.tx_n >= self.depth() || self.mdr1 & 7 != 0 {
+        if self.tx_n >= self.depth() || !self.moded() {
             self.n_lost += 1;
             return;
         }
@@ -877,12 +970,14 @@ impl Uart {
         );
     }
 
-    /// `MDR1` written: any mode but UART's empties the FIFOs and stops the shift registers.
+    /// `MDR1` written: another mode empties the FIFOs and stops the shift registers.
     fn mode_wr(&mut self, v: u8, fx: &mut Effects) {
-        self.mdr1 = v & 7;
-        if self.mdr1 != 0 {
+        let old = self.mdr1;
+        self.mdr1 = if self.infrared { v & !0x50 } else { v & 7 };
+        if (self.mdr1 ^ old) & 7 != 0 {
             self.empty(true, true, fx);
             self.sending = false;
+            self.sir.restart();
         }
     }
 
@@ -913,9 +1008,16 @@ regs! {
         0x18 MSR_TCR_XOFF1 L1 off rw(Uart::rd, Uart::wr);
         0x1C SPR_TLR_XOFF2 L1 off rw(Uart::rd, Uart::wr);
         0x20 MDR1          L1 off rw(Uart::rd, Uart::wr);
-        0x38 UASR          L0 off r(Uart::rd);
+        0x24 MDR2          L1 off rw(Uart::rd, Uart::wr);
+        0x28 SFLSR_TXFLL   L1 off rw(Uart::rd, Uart::wr);
+        0x2C RESUME_TXFLH  L1 off rw(Uart::rd, Uart::wr);
+        0x30 SFREGL_RXFLL  L1 off rw(Uart::rd, Uart::wr);
+        0x34 SFREGH_RXFLH  L1 off rw(Uart::rd, Uart::wr);
+        0x38 BLR_UASR      L1 off rw(Uart::rd, Uart::wr);
+        0x3C ACREG_DIV16   L1 off rw(Uart::rd, Uart::wr);
         0x40 SCR           L1 off rw(Uart::rd, Uart::wr);
         0x44 SSR           L1 off r(Uart::rd);
+        0x48 EBLR          L1 off rw(Uart::rd, Uart::wr);
         0x4C OSC_12M_SEL   L1 off w(Uart::wr);
         0x50 MVR           L0 off r(Uart::rd);
     }
@@ -945,6 +1047,7 @@ impl Device for Uart {
     fn reset(&mut self, _: ResetKind, cx: &mut Ctx) {
         self.withdraw(&mut cx.fx);
         *self = Uart {
+            infrared: self.infrared,
             clock: self.clock,
             cts: self.cts,
             dsr: self.dsr,

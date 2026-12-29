@@ -83,14 +83,15 @@ impl Crc32 {
 /// complemented).
 #[must_use]
 pub fn crc16_x25(data: &[u8]) -> u16 {
-    let mut fcs = 0xFFFFu16;
-    for &b in data {
-        fcs ^= u16::from(b);
-        for _ in 0..8 {
-            fcs = if fcs & 1 != 0 { (fcs >> 1) ^ 0x8408 } else { fcs >> 1 };
-        }
-    }
-    !fcs
+    !data.iter().fold(0xFFFF, |fcs, &b| crc16_x25_step(fcs, b))
+}
+
+/// One byte into a running CRC-16/X.25, which starts at `0xFFFF` and is complemented at its end.
+#[must_use]
+pub fn crc16_x25_step(fcs: u16, b: u8) -> u16 {
+    (0..8).fold(fcs ^ u16::from(b), |fcs, _| {
+        if fcs & 1 != 0 { (fcs >> 1) ^ 0x8408 } else { fcs >> 1 }
+    })
 }
 
 /// The CCITT polynomial's table (x^16 + x^12 + x^5 + 1, `0x1021`, most significant bit first).

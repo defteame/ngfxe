@@ -15,6 +15,7 @@ mod mmc;
 mod mpuio;
 mod ports;
 mod rtc;
+mod sir;
 mod timers;
 mod uart;
 mod ulpd;

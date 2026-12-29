@@ -3636,6 +3636,7 @@ name = "ngfxe-ip-omap"
 version = "0.4.9"
 dependencies = [
  "ngfxe-device-bench",
+ "ngfxe-digest",
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-state",

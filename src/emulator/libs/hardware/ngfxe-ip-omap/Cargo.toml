@@ -14,6 +14,8 @@ publish.workspace = true
 ngfxe-emu-core = { workspace = true }
 ngfxe-emu-bus = { workspace = true }
 ngfxe-emu-state = { workspace = true }
+# the infrared frames' checksum
+ngfxe-digest = { workspace = true }
 # the bus the controller answers
 ngfxe-usb = { workspace = true }
 
