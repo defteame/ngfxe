@@ -66,6 +66,7 @@ const BROWSER: &str = "survey:7710: 04.10.0's Web program on the network's GPRS 
 
 mod build;
 mod content;
+mod first_start;
 mod keypad;
 mod profile;
 

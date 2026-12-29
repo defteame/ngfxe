@@ -13,7 +13,7 @@
 //! | 2 | the modem's image (the product code's `[Flashing] ImageFile`) | deciphered, its checksum closed, and laid at its own address, the start of the board's NOR; behind it, in the modem's permanent memory, the records the package rule makes (`PackageRule::made`); the rest of the NOR is erased |
 //! | 3 | the engine's core, its variant and its user disk (`[ProductInfo] AdspSwId`, `AdspCpId`, `AdspCp2Id`), written by the chip maker's flash loader, which the flashing tool brings | written by that loader itself, run by the emulated engine alone with its chip erased (`ngfxe_emu_session::chip`): the 9300's packages hold the 9500's too, and the package rule names one (`PackageRule::loader`) |
 //! | 4 | the product code's restore: its product profile | laid with the image, one of the records the package rule makes |
-//! | 5 | the phone's first start: the engine lays its files on the user disk, asks for the city, the date and an own contact card, and shows its desk | the die started with both processors, the built-in SIM and no network, the assistant answered with a person's keys ([`first_start`], `PackageRule::first_start`), and the run ended when the phone is at rest ([`AT_REST`]) |
+//! | 5 | the phone's first start: the engine lays its files on the user disk, asks for the city, the date and an own contact card, and shows its desk; a 7710 has its touch screen calibrated first | the die started with both processors, the built-in SIM and no network, the assistant answered with a person's keys and touches ([`first_start`], `PackageRule::first_start`), the 7710 then switched off at its desk, and the run ended when the phone is at rest ([`AT_REST`]) |
 //!
 //! **The DiskOnChip is the loader's own work.** Its translation layer, its spare areas and its block tables are written
 //! by no code of ngfxe's, and two lays of the same files give the same chip. A command of the loader's that the chip's
@@ -21,11 +21,13 @@
 //!
 //! The die is the modem's NOR (`final.nor`) and the engine's DiskOnChip beside it (`final.nand`, the chip's file,
 //! `docs/formats/diskonchip.md`), both as the first start left them. The clock it set is no part of the die: the phone
-//! made from it has a new clock chip, asks for the time and the date and opens at its desk. The phone has no off: it
-//! starts when its battery is put in, and its power key only chooses the operating mode and switches the radio
-//! \[C:doc: the service manual's baseband chapter p. 30\]. So the run ends as a battery taken out of a phone at rest:
-//! nothing written on the DiskOnChip for [`AT_REST`]. Where the rule names no keys, or the phone went another way than
-//! they mean, the die is the laid one and its first start its person's.
+//! made from it has a new clock chip and opens at its desk, the 9500 after asking for the time and the date, the 7710
+//! with the network's (`FirstStartRule::asks_time`). The 9500 has no off: it starts when its battery is put in, and its
+//! power key only chooses the operating mode and switches the radio \[C:doc: the service manual's baseband chapter
+//! p. 30\]. The 7710's "Switch off!" is a standby, its modem's power chip left on \[C:doc: its service manual's system
+//! chapter p. 11\]; the rule's last presses choose it, and its display is dark at the end. So either run ends as a
+//! battery taken out of a phone at rest: nothing written on the DiskOnChip for [`AT_REST`]. Where the rule names no
+//! presses, or the phone went another way than they mean, the die is the laid one and its first start its person's.
 
 use ngfxe_desc::{Build, FirstKey, FirstPress, ImageRole, ProcedureId, Product};
 use ngfxe_digest::fnv::fnv1a64_of;

@@ -654,7 +654,7 @@ The phones as data: the descriptor vocabulary, the parts, the `upp`, `tiku`, `wd
 | [`ngfxe-products-sketches`](../../src/emulator/libs/phones/ngfxe-products-sketches/) | `products` · ns | 2.6k | The sketches: boards of families no crate models, written from the product catalog to test the descriptors, never registered | desc, parts | — |
 | [`ngfxe-products-tiku`](../../src/emulator/libs/phones/ngfxe-products-tiku/) | `products` · ns | 2.1k | The tiku family's products, one folder each, with their boards, builds and the family's capabilities | desc, parts | — |
 | [`ngfxe-products-upp`](../../src/emulator/libs/phones/ngfxe-products-upp/) | `products` · ns | 9.8k | The upp family's products, one module each, with their boards, firmware pairings, builds and variants, and legality | desc, parts | `products` 7.3k, `shared` 2.3k |
-| [`ngfxe-products-upp-omap1`](../../src/emulator/libs/phones/ngfxe-products-upp-omap1/) | `products` · ns | 2.9k | The upp-omap1 family's products, one folder each, with their two-node boards and the family's capabilities | desc, parts | — |
+| [`ngfxe-products-upp-omap1`](../../src/emulator/libs/phones/ngfxe-products-upp-omap1/) | `products` · ns | 3.9k | The upp-omap1 family's products, one folder each, with their two-node boards and the family's capabilities | desc, parts | — |
 | [`ngfxe-products-wd2`](../../src/emulator/libs/phones/ngfxe-products-wd2/) | `products` · ns | 3.7k | The wd2 family's products, one folder each, with their boards, builds and the family's capabilities | desc, parts | — |
 
 ### `src/emulator/libs/runtime/` — 5 crates, layers `proto`, `runtime`, `spec`

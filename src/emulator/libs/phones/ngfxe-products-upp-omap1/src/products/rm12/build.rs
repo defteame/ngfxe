@@ -94,7 +94,7 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          product code 0630809, the file is the default by its name (profile) [D]",
     ),
     settings: None,
-    first_start: None,
+    first_start: Some(Fact::c(super::first_start::RM12_RULE, super::first_start::FIRST_START)),
     loader: Some(LOADER),
     procedure: ProcedureId("dct4-ape"),
     content_id: None,
