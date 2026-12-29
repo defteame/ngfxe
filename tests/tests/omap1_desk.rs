@@ -8,9 +8,9 @@
 //! started once: the built-in SIM card in, the default cell on the air, the network's time nine in the morning, the DSP's
 //! own code running (LLE mode).
 //!
-//! - *the desk*: the phone comes to it, and the network has it; the 9500 with its lid open, after the time it asks for was
-//!   taken as it stands and its telephone was switched on. It has not fallen, and stands there. The whole machine saved
-//!   there and loaded into a session of its own ends, some seconds on, as the first one does.
+//! - *the desk*: the phone comes to it, and the network has it; the 9500 with its lid open, after its telephone was
+//!   switched on, and with no question for the time, which the network gives. It has not fallen, and stands there. The
+//!   whole machine saved there and loaded into a session of its own ends, some seconds on, as the first one does.
 //! - *off and on*: the 9500's power key, held with the lid closed, switches its telephone off: the network has it no
 //!   longer, and its organiser goes on. Held again it brings it back, and the desk is there when the lid opens. The
 //!   7710's power key opens a list; *Switch off!* there puts its display out. The key starts it again, to its desk and

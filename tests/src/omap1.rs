@@ -95,15 +95,6 @@ pub const DESK: [Drawn; 2] = [
         sha256: "9a654be9b74476820cb4f584347ca783826181905a8a05f20ad5269fa31f2287",
     },
 ];
-/// The question a 9500 that lost its clock begins with, *Time and date*, and nothing entered in it. The 7710 asks none.
-const TIME_ASKED: Drawn = Drawn {
-    part: Part {
-        display: MAIN,
-        columns: 203..444,
-        rows: 36..164,
-    },
-    sha256: "fd43ac849e37b9dd6d185eac76f2ca09ca987d5b623959986f1d96d299324c86",
-};
 
 /// What a phone keeps: its modem's flash and its engine's DiskOnChip.
 #[derive(Clone)]
@@ -184,7 +175,7 @@ pub fn desk(build: &str) -> Result<(Memory, Vec<u8>), Failed> {
     let saved = DESKS[at].get_or_init(|| {
         let what = format!("{build}: the start to its desk");
         let mut p = open(&what, memory.clone(), morning()).map_err(|e| words(&e))?;
-        p.to_desk(build, true)
+        p.to_desk(build)
             .and_then(|()| steady(&p.f.s))
             .and_then(|()| p.save())
             .map_err(|e| words(&e))
@@ -298,21 +289,17 @@ impl Phone {
         Ok(last)
     }
 
-    /// The phone, `build`'s, comes to its desk, the 9500 with its lid open and once the time it asks for is taken as it
-    /// stands; the network has it, the 9500 after its telephone was switched on where it is off; and the desk stands
-    /// there again once what that brings is over.
+    /// The phone, `build`'s, comes to its desk, the 9500 with its lid open; the network has it, the 9500 after its
+    /// telephone was switched on where it is off; and the desk stands there again once what that brings is over. No
+    /// phone asks for the time on the way: the network gives it.
     ///
     /// # Errors
     ///
     /// One of these does not come.
-    pub fn to_desk(&mut self, build: &str, clock_lost: bool) -> Result<(), Failed> {
+    pub fn to_desk(&mut self, build: &str) -> Result<(), Failed> {
         let shown = &DESK[place(build)?];
         if build == RA2 {
             self.lid(true);
-            if clock_lost {
-                self.until_shown("the question for the time", STARTED_BY, &TIME_ASKED)?;
-                self.press("cba1", HOLD)?;
-            }
         }
         self.until_shown("the desk", STARTED_BY, shown)?;
         if build == RA2 && self.f.s.telephone() != Some(true) {
