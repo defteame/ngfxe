@@ -9,34 +9,45 @@
 //!
 //! | Step | The package | Here |
 //! |---|---|---|
-//! | 1 | the full factory set, ordered before the flashing (`FactorySetLevel=0`, `FactorySetEnabledBeforeFlash`) | not done (row `ngfxe-emu-factory::engine-first-start`) |
+//! | 1 | the full factory set, ordered before the flashing (`FactorySetLevel=0`, `FactorySetEnabledBeforeFlash`) | not done (row `ngfxe-emu-factory::engine-factory-set`) |
 //! | 2 | the modem's image (the product code's `[Flashing] ImageFile`) | deciphered, its checksum closed, and laid at its own address, the start of the board's NOR; behind it, in the modem's permanent memory, the records the package rule makes (`PackageRule::made`); the rest of the NOR is erased |
 //! | 3 | the engine's core, its variant and its user disk (`[ProductInfo] AdspSwId`, `AdspCpId`, `AdspCp2Id`), written by the chip maker's flash loader, which the flashing tool brings | written by that loader itself, run by the emulated engine alone with its chip erased (`ngfxe_emu_session::chip`): the 9300's packages hold the 9500's too, and the package rule names one (`PackageRule::loader`) |
 //! | 4 | the product code's restore: its product profile | not done (the same row) |
+//! | 5 | the phone's first start: the engine lays its files on the user disk, asks for the city, the date and an own contact card, and shows its desk | the die started with both processors, the built-in SIM and no network, the assistant answered with a person's keys ([`first_start`], `PackageRule::first_start`), and the run ended when the phone is at rest ([`AT_REST`]) |
 //!
 //! **The DiskOnChip is the loader's own work.** Its translation layer, its spare areas and its block tables are written
 //! by no code of ngfxe's, and two lays of the same files give the same chip. A command of the loader's that the chip's
 //! model does not carry fails the lay.
 //!
 //! The die is the modem's NOR (`final.nor`) and the engine's DiskOnChip beside it (`final.nand`, the chip's file,
-//! `docs/formats/diskonchip.md`). The phone was never started, so its first start is its person's: it is a bring-up die, never published.
+//! `docs/formats/diskonchip.md`), both as the first start left them. The clock it set is no part of the die: the phone
+//! made from it has a new clock chip, asks for the time and the date and opens at its desk. The phone has no off: it
+//! starts when its battery is put in, and its power key only chooses the operating mode and switches the radio
+//! \[C:doc: the service manual's baseband chapter p. 30\]. So the run ends as a battery taken out of a phone at rest:
+//! nothing written on the DiskOnChip for [`AT_REST`]. Where the rule names no keys, or the phone went another way than
+//! they mean, the die is the laid one and its first start its person's.
 
-use ngfxe_desc::{Build, ImageRole, ProcedureId, Product};
+use ngfxe_desc::{Build, Fact, FirstKey, ImageRole, ProcedureId, Product};
+use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
-use ngfxe_emu_proto::options::DspChoice;
+use ngfxe_emu_proto::common::{HostPath, MediaSlot};
+use ngfxe_emu_proto::options::{DspChoice, ImageSource, MediaOptions, SessionOptions};
 use ngfxe_emu_session::chip::{ChipFiles, LaidChip, lay_chip};
+use ngfxe_emu_session::open::media::beside;
+use ngfxe_emu_session::{Session, SessionInputs};
 use ngfxe_fw_core::Limits;
 use ngfxe_fw_facade::die::Nor;
 use ngfxe_fw_facade::phoenix::FlashFile;
 
-use super::dct4::{BEFORE_EXTRACT_MS, names};
+use super::dct4::{BEFORE_EXTRACT_MS, MACHINE_HZ, names};
 use crate::error::{FactoryError, Stage};
 use crate::host::{Host, Progress};
 use crate::inputs::{self, Files, Inputs, Members, Pmm};
 use crate::make::{self, Options, Say, Stages};
 use crate::recipe::{self, BuildRecipe, Library, Trust, installers};
-use crate::stamp::{BringupStamp, Key, LayStamp, Stamp, fingerprint};
+use crate::stages;
+use crate::stamp::{BringupStamp, FirstStart, Key, LayStamp, Stamp, fingerprint};
 
 /// The procedure's id (a package rule's `procedure`).
 pub const PROCEDURE: ProcedureId = ProcedureId("dct4-ape");
@@ -44,13 +55,13 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4-ape");
 /// The procedure's revision: its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub const REVISION: u32 = super::revision_of(PROCEDURE);
 
-/// Its row of [`super::PROCEDURES`]: nothing booted, no content and no product file laid; its dies keyed by its own
-/// revision and made by name only ([`recipe`]).
+/// Its row of [`super::PROCEDURES`]: the phone booted for its first start, no content and no product file laid; its dies
+/// keyed by its own revision and made by name only ([`recipe`]).
 pub(crate) const ROW: super::Procedure = super::Procedure {
     id: PROCEDURE,
     revision: REVISION,
     of_record: REVISION,
-    boots: false,
+    boots: true,
     content: None,
     product_file: false,
     without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
@@ -59,12 +70,12 @@ pub(crate) const ROW: super::Procedure = super::Procedure {
 };
 
 /// What a die of this procedure leaves out, as its stamp names it.
-pub const LACKS: &str = "no factory set, no product profile and no first start: the phone was never switched on";
+pub const LACKS: &str = "no factory set and no product profile";
 
 /// The package's steps the procedure leaves out, a known-limitations row (`cargo xtask check-debt` reads it).
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[Fidelity {
-    device: "engine-first-start",
+    device: "engine-factory-set",
     rung: Rung::L0,
     target: Rung::L1,
 }];
@@ -101,9 +112,9 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         sw_type: None,
         // laid in the modem's permanent memory with its image
         made: rule.made.value().unwrap_or_default(),
-        // nothing is started, so nothing is written through the phone
+        // nothing is written through the phone's services
         settings: &[],
-        first_start: &[],
+        first_start: rule.first_start.as_ref().and_then(Fact::value).unwrap_or_default(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
@@ -207,6 +218,193 @@ fn lay_engine(r: &BuildRecipe, host: &dyn Host, e: &Engine) -> Result<LaidChip, 
     Ok(chip)
 }
 
+/// How long nothing is written on the DiskOnChip for the phone to be at rest: 15 s. After its last question the engine
+/// lays the files of its programs for some 47 s without such a gap \[C:run\].
+pub const AT_REST: u64 = 15 * MACHINE_HZ;
+/// The first start's budget after its last key, within which the phone has to come to rest.
+pub const RESTS_WITHIN: u64 = 240 * MACHINE_HZ;
+
+/// The first start's options: the laid die, the built-in SIM and no network, the DSPs' own code, `keys` pressed.
+#[must_use]
+pub fn first_start(keys: &[FirstKey]) -> SessionOptions {
+    let (keys, last) = stages::pressed(keys);
+    let mut o = SessionOptions {
+        media: MediaOptions {
+            image: Some(ImageSource::Flash(HostPath::from(names::LAID))),
+            nor_out: Some(HostPath::from(names::FINAL)),
+            ..MediaOptions::default()
+        },
+        ..SessionOptions::default()
+    };
+    o.net.cell.on = false;
+    o.machine.dsp = DspChoice::Lle;
+    o.run.steps = last + RESTS_WITHIN;
+    o.scripts.keys = Some(keys);
+    o
+}
+
+/// What is seen of the phone at its first start, slice by slice.
+#[derive(Default)]
+struct Seen {
+    /// The pictures of the main display, each with the step it was first seen at: its generation, and its bytes' FNV-1a-64.
+    pictures: Vec<(u64, u64, u64)>,
+    /// The DiskOnChip's count of changes, and the step it was first seen at.
+    disk: Option<(u64, u64)>,
+}
+
+impl Seen {
+    /// The picture and the DiskOnChip of `s` now.
+    fn look(&mut self, s: &Session) {
+        let now = s.steps();
+        if let Some(f) = s.frames().first()
+            && self.pictures.last().is_none_or(|p| p.1 != f.generation)
+        {
+            self.pictures.push((now, f.generation, fnv1a64_of(f.rgb)));
+        }
+        let changes = s.disk_changes();
+        if self.disk.map(|d| d.1) != changes {
+            self.disk = changes.map(|c| (now, c));
+        }
+    }
+
+    /// Whether nothing was written on the DiskOnChip for [`AT_REST`] before `now`.
+    fn at_rest(&self, now: u64) -> bool {
+        self.disk.is_some_and(|(at, _)| now.saturating_sub(at) >= AT_REST)
+    }
+
+    /// The picture that stood at `step`.
+    fn picture_at(&self, step: u64) -> Option<u64> {
+        self.pictures.iter().take_while(|p| p.0 <= step).last().map(|p| p.2)
+    }
+
+    /// The first of the steps `keys` whose key left the picture as it was until the next key, or until `end`, by its
+    /// number from 1.
+    fn unanswered(&self, keys: &[u64], end: u64) -> Option<usize> {
+        let after = keys.iter().skip(1).copied().chain([end]);
+        keys.iter()
+            .zip(after)
+            .position(|(k, next)| self.picture_at(*k) == self.picture_at(next))
+            .map(|n| n + 1)
+    }
+}
+
+/// The steps `keys` are pressed at.
+fn steps_of(keys: &[FirstKey]) -> Vec<u64> {
+    (1..=keys.len())
+        .filter_map(|n| Some(stages::pressed(keys.get(..n)?).1))
+        .collect()
+}
+
+/// Both media as a first start left them, and its record; or why the phone went another way than the keys mean.
+type Started = Result<(FirstStart, Vec<u8>, Vec<u8>), String>;
+
+/// The first start's run on the laid modem `die` and the DiskOnChip `chip` ([`first_start`]), ended when the phone is at
+/// rest after its last key.
+///
+/// # Errors
+/// [`FactoryError::Failed`] at the first boot where the session refuses to open or breaks, or the build was cancelled.
+fn run_first_start(
+    r: &BuildRecipe,
+    host: &dyn Host,
+    opts: &Options,
+    die: &[u8],
+    chip: &LaidChip,
+) -> Result<Started, FactoryError> {
+    let steps = steps_of(r.first_start);
+    let last = steps.last().copied().unwrap_or_default();
+    let mut seen = Seen::default();
+    // the chip as the phone left it is what a phone is made with
+    let mut file = None;
+    let run = stages::run_seen(
+        Stage::FirstBoot,
+        make::with_dsp(first_start(r.first_start), r),
+        SessionInputs {
+            image: Some(Ok(die.to_vec())),
+            media: vec![(MediaSlot(chip.slot.clone()), Ok(chip.file.clone()))],
+            builtin_signatures: false,
+            ..SessionInputs::default()
+        },
+        &mut |s| {
+            seen.look(s);
+            let now = s.steps();
+            let rests = now >= last + AT_REST && seen.at_rest(now);
+            if rests {
+                file = s.disk().map(|d| d.as_made().to_file());
+            }
+            !rests && !host.cancelled()
+        },
+    )?;
+    make::check_cancel(host, Stage::FirstBoot)?;
+    if opts.keep_work {
+        make::write(host, &make::work(&r.build, "firstStart.log"), run.log().as_bytes())?;
+    }
+    if let Some((at, why)) = &run.power_off {
+        return Ok(Err(format!("the phone switched itself off at step {at}: {why}")));
+    }
+    if let Some((_, line)) = run.started_again.first() {
+        return Ok(Err(format!("the phone started again: {line}")));
+    }
+    if let Some(n) = seen.unanswered(&steps, run.steps) {
+        return Ok(Err(format!(
+            "key {n} of {} changed nothing on the display",
+            steps.len()
+        )));
+    }
+    let Some(file) = file else {
+        return Ok(Err(String::from("the phone still wrote on its DiskOnChip at the end")));
+    };
+    let record = FirstStart {
+        keys: u32::try_from(steps.len()).unwrap_or(u32::MAX),
+        restart_at: None,
+        answers: Vec::new(),
+        off_at: run.steps,
+        off_reason: format!(
+            "at rest: nothing written on the DiskOnChip for {} s",
+            AT_REST / MACHINE_HZ
+        ),
+        sha256: sha256_hex(&run.die).to_string(),
+    };
+    Ok(Ok((record, run.die, file)))
+}
+
+/// A die's record of its first start, where it had one; its NOR; its DiskOnChip's slot and file.
+type Die = (Option<Box<FirstStart>>, Vec<u8>, (String, Vec<u8>));
+
+/// The laid `die` and `chip` after the phone's first start ([`run_first_start`]), its lines said. As they were laid,
+/// with no record, where the recipe names no keys or the phone went another way than they mean: its phone asks its
+/// person.
+fn started(
+    r: &BuildRecipe,
+    host: &dyn Host,
+    opts: &Options,
+    die: Vec<u8>,
+    chip: LaidChip,
+    say: &mut Say<'_>,
+) -> Result<Die, FactoryError> {
+    if r.first_start.is_empty() {
+        return Ok((None, die, (chip.slot, chip.file)));
+    }
+    say.line(format!(
+        "first start: the start-up assistant answered to the desk, {} keys, then the phone left to come to rest",
+        r.first_start.len()
+    ));
+    Ok(match run_first_start(r, host, opts, &die, &chip)? {
+        Ok((record, die, file)) => {
+            say.line(format!(
+                "first start: ended at step {} ({})",
+                record.off_at, record.off_reason
+            ));
+            (Some(Box::new(record)), die, (chip.slot, file))
+        }
+        Err(why) => {
+            say.line(format!(
+                "first start: left out, the phone asks its person's questions at its first start: {why}"
+            ));
+            (None, die, (chip.slot, chip.file))
+        }
+    })
+}
+
 /// The modem's NOR, `nor`, erased but for its image from the start and the store behind it.
 ///
 /// # Errors
@@ -245,7 +443,7 @@ fn store_text(p: &Pmm) -> String {
 }
 
 /// How the procedure makes a die ([`crate::ensure`]'s): the modem's image and its records on its NOR, the engine's
-/// files on its DiskOnChip.
+/// files on its DiskOnChip, then the phone's first start.
 ///
 /// # Errors
 /// As [`gather`]'s, [`lay_modem`]'s and [`lay_engine`]'s; a cancelled build, at its next step.
@@ -285,15 +483,26 @@ pub(crate) fn build(
             .join(", "),
     ));
     let chip = lay_engine(r, host, &engine)?;
-    let other = fingerprint(&chip.file);
     say.line(format!(
         "lay: {}: {} (SHA-256), {} pages programmed and {} blocks erased in {} ms of the phone's",
-        chip.slot, other.sha256, chip.programs, chip.erases, chip.ms
+        chip.slot,
+        fingerprint(&chip.file).sha256,
+        chip.programs,
+        chip.erases,
+        chip.ms
     ));
     say.progress(Progress::Laid);
+    if opts.keep_work {
+        make::write(host, &make::work(b, names::LAID), &die)?;
+        let own = chip.slot.rsplit_once('.').map_or(chip.slot.as_str(), |(_, own)| own);
+        make::write(host, &make::work(b, &beside(names::LAID, own)), &chip.file)?;
+    }
+    let laid = sha256_hex(&die).to_string();
+    make::check_cancel(host, Stage::FirstBoot)?;
+    let (start, die, other) = started(r, host, opts, die, chip, &mut say)?;
     let die_sha = sha256_hex(&die).to_string();
     let golden = make::say_die(r, &die_sha, &mut say);
-    let others = [(chip.slot, chip.file)];
+    let others = [other];
     let mut stamp = make::stamp(
         r,
         &key,
@@ -304,7 +513,7 @@ pub(crate) fn build(
                 window: String::from("none"),
                 content: engine.words(),
                 pmm_area,
-                sha256: die_sha,
+                sha256: laid,
             }),
             stage_a: None,
             final_lay: None,
@@ -320,9 +529,7 @@ pub(crate) fn build(
         t0,
     );
     stamp.die.media = make::media_stamps(&others);
-    if opts.keep_work {
-        make::write(host, &make::work(b, names::LAID), &die)?;
-    }
+    stamp.first_start = start;
     make::finish(host, b, &say, &die, &others, None, stamp)
 }
 
@@ -333,13 +540,13 @@ mod tests {
     use super::*;
     use crate::recipe::NoLibrary;
 
-    /// The procedure's answers: a die of two media made by name, never booted, so never published.
+    /// The procedure's answers: a die of two media made by name, the phone booted for its first start.
     #[test]
     fn the_procedure_s_answers() {
         let p = crate::procedure::procedure(PROCEDURE).expect("its row");
         assert_eq!(
             (p.boots, p.content, p.product_file, p.by_name.is_some()),
-            (false, None, false, true)
+            (true, None, false, true)
         );
         assert_eq!(p.of_record, REVISION);
     }
@@ -356,7 +563,9 @@ mod tests {
             let Some(r) = r else { continue };
             found += 1;
             let l = r.loader.as_ref().expect("its loader");
-            assert!(!l.installer.is_empty() && l.files.len() == 3, "{}: {:?}", b.id, l.files);
+            let pinned = b.pins.expect("its pins").members_of(ImageRole::Ape);
+            assert!(pinned.eq(l.files.iter().map(String::as_str)), "{}: {:?}", b.id, l.files);
+            assert!(!l.installer.is_empty() && !l.files.is_empty(), "{}", b.id);
             assert_eq!((r.ucp.as_str(), r.ppm.as_str(), &r.pm), ("", "", &None), "{}", b.id);
             assert!(r.key_fields().loader.is_some(), "{}", b.id);
             // the records its rule makes, which its key names
@@ -418,5 +627,56 @@ mod tests {
         ] {
             assert!(lay_modem(&r, &inp(mcu, pmm), nor).is_err(), "{mcu:x} {pmm:x?}");
         }
+    }
+
+    /// A first start of three keys, for the tests.
+    const KEYS: [FirstKey; 3] = [key(100_000, "kb-down"), key(5_000, "cba1"), key(10_000, "cba1")];
+
+    const fn key(after_ms: u32, key: &'static str) -> FirstKey {
+        FirstKey { after_ms, key }
+    }
+
+    /// The first start presses its keys at the times its rule names, with no network, and has its budget after the last;
+    /// every registered rule's keys are the board's own.
+    #[test]
+    fn the_first_start_presses_the_rule_s_keys() {
+        let o = first_start(&KEYS);
+        assert_eq!(
+            o.scripts.keys.as_deref(),
+            Some("2600000000:kb-down:3120000,2730000000:cba1:3120000,2990000000:cba1:3120000")
+        );
+        assert_eq!(steps_of(&KEYS), [2_600_000_000, 2_730_000_000, 2_990_000_000]);
+        assert_eq!((o.net.cell.on, o.run.steps), (false, 2_990_000_000 + RESTS_WITHIN));
+        for (p, b) in CATALOGUE.builds() {
+            let Some(r) = recipe(p, b, &NoLibrary) else { continue };
+            for k in r.first_start {
+                assert!(r.board.keys.key(k.key).is_some(), "{}: {}", b.id, k.key);
+            }
+        }
+    }
+
+    /// A key is answered by another picture before the next one, the last by one before the end; the phone is at rest
+    /// once its DiskOnChip has stood long enough.
+    #[test]
+    fn a_first_start_is_held_to_what_the_phone_shows() {
+        let steps = [100, 200, 300];
+        let seen = |pictures: &[(u64, u64)]| Seen {
+            pictures: pictures.iter().zip(1..).map(|((at, p), g)| (*at, g, *p)).collect(),
+            disk: Some((350, 7)),
+        };
+        let whole = seen(&[(10, 1), (110, 2), (290, 3), (310, 4)]);
+        assert_eq!(whole.unanswered(&steps, 400), None);
+        assert_eq!(
+            whole.unanswered(&steps, 305),
+            Some(3),
+            "the last key's answer is looked for to the end"
+        );
+        // the second page never came: the third key went to the first page's successor
+        assert_eq!(seen(&[(10, 1), (110, 2), (310, 4)]).unanswered(&steps, 400), Some(2));
+        assert!(!whole.at_rest(350 + AT_REST - 1) && whole.at_rest(350 + AT_REST));
+        assert!(
+            !Seen::default().at_rest(u64::MAX),
+            "a phone without the chip never rests by it"
+        );
     }
 }

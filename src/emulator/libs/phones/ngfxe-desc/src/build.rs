@@ -536,9 +536,9 @@ pub struct PackageRule {
     /// ([`BuildPins::settings`]) are. `None` where no record is known to be right for a version not measured: it gets
     /// none.
     pub settings: Option<Fact<&'static [MadeRecord]>>,
-    /// The keys the factory presses at the first start: what the phone asks a person there, answered as it stands, then
-    /// the network's time switched on in its own menu, on which it restarts itself. `None` where a new phone asks
-    /// nothing at its first start, or takes the setting as a record ([`PackageRule::settings`]).
+    /// The keys the factory presses at the first start: what the phone asks a person there, answered as it stands, then,
+    /// on an S60 phone, the network's time switched on in its own menu, on which it restarts itself. `None` where a new
+    /// phone asks nothing at its first start, or takes the setting as a record ([`PackageRule::settings`]).
     pub first_start: Option<Fact<&'static [FirstKey]>>,
     /// The flash loader the lay writes a medium with, where the type's own packages hold none: another type's do.
     /// `None` where the lay needs none.

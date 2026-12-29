@@ -1373,8 +1373,8 @@ pub(super) static STEPS: &[Row] = &[
     )
     .of("wd2"),
     // the upp-omap1 family's factory trial: the 9500's first build laid from its package and its flash loader's, the
-    // modem's flash and the engine's DiskOnChip as recorded and twice the same (needs NGFXE_FIRMWARES; skips, and says
-    // so, without it)
+    // modem's flash and the engine's DiskOnChip as recorded, then its first start answered to the desk, the die twice the
+    // same (needs NGFXE_FIRMWARES; skips, and says so, without it)
     Row::new(
         "features-upp-omap1-factory",
         "check-features: the upp-omap1 family's factory trial",
@@ -1395,7 +1395,7 @@ pub(super) static STEPS: &[Row] = &[
                 "--include-ignored",
             ],
             "the first build is no longer laid as recorded: its modem's image, or its engine's DiskOnChip as the \
-             chip's own loader writes it; or two makes of it differ",
+             chip's own loader writes it; or its first start takes another way; or two makes of it differ",
         ),
     )
     .of("upp-omap1"),

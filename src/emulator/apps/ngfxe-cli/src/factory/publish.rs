@@ -11,8 +11,8 @@
 //!   `--no-build`) the cached image is published when its stamp is this ngfxe's and its bytes match the stamp; a build
 //!   with none is skipped.
 //! - A bring-up image laid with nothing booted is never published: an image whose stamp marks it one and records no
-//!   factory state nor first boot (the TIKU procedure's first revision's lay) fails ([`bringup_refusal`]). One booted
-//!   for its factory state (the WD2 procedure's, `ngfxe_emu_factory::procedure::dct4_wd2`) is published, its stamp
+//!   factory state, first boot nor first start (the TIKU procedure's first revision's lay) fails ([`bringup_refusal`]).
+//!   One whose phone was booted (the WD2 procedure's, `ngfxe_emu_factory::procedure::dct4_wd2`) is published, its stamp
 //!   saying what its lay leaves out.
 //! - A die laid by a procedure with a pair of its own ([`own_lay`]: the TIKU and WD2 procedures'), or one with other
 //!   media, goes into its own registry part (flash-image/2) with its lay and those media, never into `manifest.json`. A
@@ -544,10 +544,10 @@ fn to_folder(
 }
 
 /// Why the image a stamp `s` describes is not published, when it is a bring-up image laid with nothing booted (no
-/// factory state, no first boot): its lay and what the lay leaves out. A bring-up image booted for its factory state is
-/// published, its stamp naming what it lacks.
+/// factory state, no first boot, no first start): its lay and what the lay leaves out. A bring-up image whose phone was
+/// booted is published, its stamp naming what it lacks.
 pub(crate) fn bringup_refusal(s: &Stamp) -> Option<String> {
-    if s.stage_c.is_some() || s.first_boot.is_some() {
+    if s.stage_c.is_some() || s.first_boot.is_some() || s.first_start.is_some() {
         return None;
     }
     let b = s.bringup.as_ref()?;

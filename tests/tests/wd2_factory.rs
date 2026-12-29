@@ -505,7 +505,7 @@ fn first_start(test: &str, s: &Stamp, c_drive: &[u8], recorded: (u32, u64, u64, 
         .collect();
     let written = c_drive.iter().filter(|x| **x != 0xFF).count() as u64;
     say(&format!(
-        "{test}: the first start: {} keys, the phone's own restart at {}; {answered:?}; off at {} ({}); {written} \
+        "{test}: the first start: {} keys, the phone's own restart at {:?}; {answered:?}; off at {} ({}); {written} \
          bytes written on the C: drive",
         f.keys, f.restart_at, f.off_at, f.off_reason
     ));
@@ -514,7 +514,7 @@ fn first_start(test: &str, s: &Stamp, c_drive: &[u8], recorded: (u32, u64, u64, 
         (f.keys, f.restart_at, answered, f.off_at, f.off_reason.as_str(), written),
         (
             keys,
-            restart_at,
+            Some(restart_at),
             vec![("power off: 68 00", off, "01 24 00 68 00 00")],
             off_at,
             FIRST_START_OFF,

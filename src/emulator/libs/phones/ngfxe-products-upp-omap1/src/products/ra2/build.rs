@@ -84,7 +84,7 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          They are RH-20's, for the same RF die, made from the emulated board's model (rx_tuning), no phone's own [D]",
     ),
     settings: None,
-    first_start: None,
+    first_start: Some(Fact::c(&super::first_start::RA2, super::first_start::FIRST_START)),
     loader: Some(LOADER),
     procedure: ProcedureId("dct4-ape"),
     content_id: None,

@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What the factory presses at a new 9500's first start (`PackageRule::first_start`), as a person would.
+//!
+//! The start-up assistant asks for the language, of the two its files hold, with English marked: that is taken. It asks
+//! for the city the phone is in, then for the time and the date, then says that it wants the person's own contact card
+//! and shows an empty one, and says that it is done \[C:run\]. The city is London, typed into the list's search field,
+//! which leaves it as the only one: its zone is GMT, so the clock stays at the 09:00 it has. The date is confirmed as it
+//! stands, 1 January 2005, and the card is left empty: nothing of a person is made up.
+//!
+//! Then "Auto time update" is switched on, which a new 9500 has off: Desk, Tools, Control panel, General, Date and time.
+//! The phone says that it takes effect after a restart, which is the die's next start \[C:run\].
+//!
+//! The clock this start sets is the power chip's, which is no part of the die: a phone made from it has a new one, so it
+//! asks its person for the time and the date, and nothing else, and goes on to its desk \[C:run\].
+//!
+//! The times leave room: the languages stand from 60 s after the start, the list of cities 1.5 s after its key, each
+//! other page within half a second, the card's form within two \[C:run\].
+
+use ngfxe_desc::FirstKey;
+
+const fn key(after_ms: u32, key: &'static str) -> FirstKey {
+    FirstKey { after_ms, key }
+}
+
+/// The 9500's: the first command button is each page's OK, the fourth its way out.
+pub(super) static RA2: [FirstKey; 25] = [
+    // the language: English, as it is marked
+    key(90_000, "cba1"),
+    // the city: enough of "London" that the list has no other
+    key(10_000, "kb-l"),
+    key(1_000, "kb-o"),
+    key(1_000, "kb-n"),
+    key(1_000, "kb-d"),
+    key(4_000, "cba1"),
+    // the time and the date
+    key(10_000, "cba1"),
+    // "My contact card", then its empty form
+    key(10_000, "cba1"),
+    key(12_000, "cba1"),
+    // "Startup completed"
+    key(18_000, "cba1"),
+    // the desk, from Personal to Tools, which opens
+    key(15_000, "kb-right"),
+    key(1_500, "kb-right"),
+    key(1_500, "kb-right"),
+    key(1_500, "cba1"),
+    // the control panel, whose page stays white for some seconds; General; Date and time
+    key(4_000, "cba1"),
+    key(12_000, "cba1"),
+    key(7_000, "cba1"),
+    // "Auto time update", the third row: On, Done, and the note's OK
+    key(4_000, "kb-down"),
+    key(1_500, "kb-down"),
+    key(1_500, "kb-right"),
+    key(1_500, "cba4"),
+    key(4_000, "cba1"),
+    // "Close folder", then "Exit" twice: the desk
+    key(4_000, "cba4"),
+    key(4_000, "cba4"),
+    key(4_000, "cba4"),
+];
+
+/// How the keys are known.
+pub(super) const FIRST_START: &str = "ngfxe runs of 4.55.01 with both processors on the Euro English variant, the 25 keys in \
+                                      one run and each page looked at: the desk at the end, in English, the city \
+                                      London, the clock not moved, \"Auto time update\" on; the next start asks \
+                                      nothing with the clock chip kept, and the time and the date alone with a new \
+                                      one [C:run] (ngfxe:tests/tests/omap1_factory.rs)";

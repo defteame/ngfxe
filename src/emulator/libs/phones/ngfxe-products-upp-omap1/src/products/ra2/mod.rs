@@ -56,6 +56,7 @@ macro_rules! folder {
 }
 
 mod build;
+mod first_start;
 mod keypad;
 mod poses;
 

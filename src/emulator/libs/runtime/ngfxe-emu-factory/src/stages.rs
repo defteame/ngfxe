@@ -8,6 +8,7 @@
 //! translated also leaves the translator's profile, which the phones made from the die start warm from (`crate::make`);
 //! it is never part of the die.
 
+use ngfxe_desc::FirstKey;
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_proto::payload::{ExitKind, Line, PowerKind};
@@ -15,6 +16,7 @@ use ngfxe_emu_session::surface::{Inspection, names};
 use ngfxe_emu_session::{FbusReceived, GuestDuration, RunStop, Session, SessionInputs};
 
 use crate::error::{FactoryError, Stage};
+use crate::procedure::dct4::MACHINE_HZ;
 
 /// Steps per run slice (`ngfxe run`'s): the events are drained between slices.
 const SLICE: u64 = 1 << 22;
@@ -95,10 +97,25 @@ impl Collected {
 /// was made so, and a die's bytes follow its stages' steps, so a phone's own time (`ngfxe_desc::Keypad::start_hold_ms`)
 /// would make another die.
 fn held_for_a_second(mut opts: SessionOptions) -> SessionOptions {
-    opts.machine
-        .power_hold
-        .get_or_insert(crate::procedure::dct4::MACHINE_HZ);
+    opts.machine.power_hold.get_or_insert(MACHINE_HZ);
     opts
+}
+
+/// How long each key of a first start is held: 120 ms.
+pub const KEY_HELD: u64 = 3_120_000;
+
+/// The keys of a first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of the last.
+#[must_use]
+pub fn pressed(keys: &[FirstKey]) -> (String, u64) {
+    let mut at = 0;
+    let all: Vec<String> = keys
+        .iter()
+        .map(|k| {
+            at += u64::from(k.after_ms) * (MACHINE_HZ / 1_000);
+            format!("{at}:{}:{KEY_HELD}", k.key)
+        })
+        .collect();
+    (all.join(","), at)
 }
 
 /// Opens a session with `opts` and `inputs` and runs it as `ngfxe run` would (`opts.run.steps` from where it starts),
@@ -107,11 +124,25 @@ fn held_for_a_second(mut opts: SessionOptions) -> SessionOptions {
 /// # Errors
 /// [`FactoryError::Failed`] (at `stage`) when the session refuses to open, breaks, or ends with a failing exit.
 pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
+    run_seen(stage, opts, inputs, &mut |_| true)
+}
+
+/// [`run`], the session shown to `look` after each slice (some 160 ms of the phone's), whose `false` ends the run there:
+/// for a stage that ends when the phone has come to rest. A look changes nothing in the machine.
+///
+/// # Errors
+/// [`run`]'s.
+pub fn run_seen(
+    stage: Stage,
+    opts: SessionOptions,
+    inputs: SessionInputs,
+    look: &mut dyn FnMut(&Session) -> bool,
+) -> Result<Run, FactoryError> {
     let budget = opts.run.steps;
     let mut s = Session::open(held_for_a_second(opts), inputs)
         .map_err(|e| FactoryError::failed(stage, format!("the session refused: {e}")))?;
     let hz = s.machine_hz();
-    if hz != crate::procedure::dct4::MACHINE_HZ {
+    if hz != MACHINE_HZ {
         return Err(FactoryError::failed(
             stage,
             format!("the board's clock is {hz} Hz; the procedure's steps are at 26 MHz"),
@@ -136,6 +167,9 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
             RunStop::Budget => {}
             RunStop::Broken(why) => return Err(FactoryError::failed(stage, format!("the machine broke: {why}"))),
             RunStop::Ended(_) | RunStop::Off | RunStop::Paused | RunStop::Need(_) => break,
+        }
+        if !look(&s) {
+            break;
         }
     }
     s.end();

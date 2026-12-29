@@ -496,8 +496,6 @@ pub fn first_boot() -> SessionOptions {
 
 /// The first boot's die, which the first start begins from: a work file's name.
 pub const BOOTED: &str = "booted.nor";
-/// How long each key of the first start is held: 120 ms.
-pub const KEY_HELD: u64 = 3_120_000;
 /// How long after its last key, the Yes to "Phone will restart. Continue?", the phone may take to restart itself: it
 /// does within a second \[C:run\].
 pub const F3_RESTARTS: u64 = 5 * dct4::MACHINE_HZ;
@@ -507,19 +505,6 @@ pub const F3_OFF_AFTER: u64 = 40 * dct4::MACHINE_HZ;
 /// The first start's budget after that request: S60's shutdown switches the phone off within 2 s, the cellular
 /// software's timer after 10 s where Symbian sends no word ([`F2_STEPS`]).
 pub const F3_OFF_WITHIN: u64 = 20 * dct4::MACHINE_HZ;
-
-/// The keys of the first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of the last.
-fn pressed(keys: &[FirstKey]) -> (String, u64) {
-    let mut at = 0;
-    let all: Vec<String> = keys
-        .iter()
-        .map(|k| {
-            at += u64::from(k.after_ms) * (dct4::MACHINE_HZ / 1_000);
-            format!("{at}:{}:{KEY_HELD}", k.key)
-        })
-        .collect();
-    (all.join(","), at)
-}
 
 /// The first start's messages: the power-off, once the phone has restarted itself after `last` and stands idle.
 fn first_start_messages(last: u64) -> Vec<Message> {
@@ -531,7 +516,7 @@ fn first_start_messages(last: u64) -> Vec<Message> {
 /// phone switches itself off.
 #[must_use]
 pub fn first_start(keys: &[FirstKey]) -> SessionOptions {
-    let (keys, last) = pressed(keys);
+    let (keys, last) = stages::pressed(keys);
     let mut o = stage_options(BOOTED, last + F3_OFF_AFTER + F3_OFF_WITHIN, first_start_messages(last));
     o.scripts.keys = Some(keys);
     o
@@ -546,7 +531,7 @@ pub fn first_start(keys: &[FirstKey]) -> SessionOptions {
 /// [`FactoryError::Failed`] at the first boot, naming the first signal missing or wrong.
 pub fn first_start_check(run: &Run, keys: &[FirstKey]) -> Result<(u64, Vec<Answer>, u64, String), FactoryError> {
     let failed = |why: String| FactoryError::failed(Stage::FirstBoot, why);
-    let (_, last) = pressed(keys);
+    let (_, last) = stages::pressed(keys);
     let restart_at = match run.started_again.as_slice() {
         [(at, _)] if (last..=last + F3_RESTARTS).contains(at) => *at,
         [] => return Err(failed(String::from("the phone did not restart itself on the last key"))),
@@ -732,7 +717,7 @@ fn run_first_start(
     say.line(format!("  {:<54} at step {off_at}  ({off_reason})", "the phone off"));
     let record = FirstStart {
         keys: u32::try_from(r.first_start.len()).unwrap_or(u32::MAX),
-        restart_at,
+        restart_at: Some(restart_at),
         answers: stamped(&answers),
         off_at,
         off_reason,

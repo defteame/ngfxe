@@ -10,7 +10,7 @@ Builds a phone's die, the flash image it starts from, from Nokia's firmware file
 - `procedure`: the lay procedures (`dct4`, `dct4-image`, `dct4-areas`, `dct4-ppm`, `dct4-s30`, `dct4-tiku`; with the
   feature `wd2`, the WD2 procedure `dct4-wd2`, its die laid and booted for its factory state and its first boot; with
   `upp-omap1`, the lay of a phone with an application engine, `dct4-ape`, its engine's DiskOnChip written by the chip
-  maker's own loader, nothing booted, never published).
+  maker's own loader, then the phone started and its start-up assistant answered).
 - `inputs`, `stages`, `make`: the package's members read through `ngfxe-fw-facade`; a stage as a session run; a build
   cached or made.
 - `stamp`: the stamp beside a die and the cache key.

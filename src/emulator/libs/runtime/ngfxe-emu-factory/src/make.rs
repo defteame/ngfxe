@@ -16,7 +16,8 @@
 //! <die id>/r<N>/work/         the stages' media and logs: mcu.bin (when decrypted), ucp.win, ppm.win, pmm.flat (when
 //!                             a store is laid), stageA.nor, laid.nor, stageA.log, final.log, stageC.log — for the
 //!                             image lay content.img in place of ucp.win, and no stage A; for the lay without a
-//!                             content neither; for the areas' lay laidA.nor beside them
+//!                             content neither; for the areas' lay laidA.nor beside them; for the lay of a phone
+//!                             with an application engine mcu.bin, laid.nor, laid.nand and firstStart.log
 //! ```
 //!
 //! The directory is the recipe's die id (`BuildRecipe::build`): a build's reference die under its build id, its die

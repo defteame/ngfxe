@@ -18,9 +18,10 @@
 //! first boot's), the steps of each answer and the inputs' digests, so a die that moves names the stage it moved in.
 //!
 //! A bring-up die carries `bringup` ([`BringupStamp`]), what its lay leaves out: the WD2 procedure's (`dct4-wd2`),
-//! booted for its factory state with its `stage_c` and its first boot (`first_boot`), which `ngfxe factory publish`
-//! publishes with the stamp; the TIKU procedure's first revision's was laid with no stage run, which it refuses, and so
-//! is the application engine's lay (`dct4-ape`). Every other die this factory makes has `stage_c` and no `bringup`.
+//! booted for its factory state with its `stage_c` and its first boot (`first_boot`), and the application engine's
+//! (`dct4-ape`), booted for its first start (`first_start`), which `ngfxe factory publish` publishes with the stamp; the
+//! TIKU procedure's first revision's was laid with no stage run, which it refuses. Every other die this factory makes has
+//! `stage_c` and no `bringup`.
 
 use std::collections::BTreeMap;
 
@@ -235,20 +236,22 @@ pub struct FirstBoot {
     pub sha256: String,
 }
 
-/// The first start with a person's part (`dct4-wd2`): the first boot's die started again, S60's questions answered and
-/// the network's time switched on in its menu, on which the phone restarted itself, then switched off at the PC's
-/// request.
+/// The first start with a person's part: the phone's own questions answered with its keys. `dct4-wd2`: the first boot's
+/// die started again, S60's questions answered and the network's time switched on in its menu, on which the phone
+/// restarted itself, then switched off at the PC's request. `dct4-ape`: the laid die started, the start-up assistant
+/// answered to the desk, then the run ended with the phone at rest.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FirstStart {
     /// How many keys were pressed.
     pub keys: u32,
-    /// The step the phone restarted itself at.
-    pub restart_at: u64,
-    /// Its answers on the FBUS cable: the power-off's.
+    /// The step the phone restarted itself at; absent where its way holds no restart (`dct4-ape`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restart_at: Option<u64>,
+    /// Its answers on the FBUS cable: the power-off's (none for `dct4-ape`).
     pub answers: Vec<AnswerStamp>,
-    /// The step the phone switched itself off at.
+    /// The step the phone switched itself off at, or the run was ended at.
     pub off_at: u64,
-    /// Why: the power chip's reason.
+    /// Why: the power chip's reason, or what the phone was at rest by.
     pub off_reason: String,
     /// The SHA-256 of the die it left: the die.
     pub sha256: String,
@@ -256,8 +259,8 @@ pub struct FirstStart {
 
 /// A bring-up die, and what its lay leaves out: the WD2 procedure makes one (`crate::procedure::dct4_wd2`, with the
 /// feature `wd2`), booted for its factory state and published with it; the lay of a phone with an application engine
-/// makes one (`crate::procedure::dct4_ape`, with the feature `upp-omap1`) and the TIKU procedure's first revision made
-/// one with no stage run, never published.
+/// makes one (`crate::procedure::dct4_ape`, with the feature `upp-omap1`), booted for its first start; the TIKU
+/// procedure's first revision made one with no stage run, never published.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BringupStamp {
     /// What its lay leaves out.
