@@ -87,6 +87,8 @@ async function phone() {
   await store.getState().start();
   await store.getState().powerOn(KEY);
   await running({ core, store, deps });
+  // from here on only the test's own steps are time, however slowly the machine takes them
+  vi.setTimerTickMode("manual");
   await vi.advanceTimersByTimeAsync(LONG_MS);
   log = [];
   const uses = async (kind: "mic" | "camera", on: boolean, ms: number) => {
