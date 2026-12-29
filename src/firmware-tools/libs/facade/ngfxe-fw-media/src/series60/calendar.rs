@@ -52,6 +52,11 @@ pub(super) enum Planned {
     Todo(Todo),
 }
 
+/// The day of a to-do that is due on none.
+const NEVER: u16 = u16::MAX;
+/// The alarm of an entry whose own was too far from it to be kept: none.
+const NO_ALARM: (u16, u16) = (u16::MAX, 0);
+
 /// The `minute` of the day numbered `day`.
 fn at(day: u16, minute: u16) -> Option<When> {
     let minutes = SINCE
@@ -158,8 +163,9 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
         v.u32()?;
         let due = v.u16()?;
         let done = has & DONE != 0;
-        // when it was done
-        v.take(if done { 7 } else { 5 })?;
+        // two bytes only a due day has after it, three more, and when it was done
+        v.take(if due == NEVER { 0 } else { 2 })?;
+        v.take(if done { 5 } else { 3 })?;
         let priority = match v.u16()? {
             1 => Some(Priority::High),
             2 => Some(Priority::Medium),
@@ -170,7 +176,7 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
             Some(Planned::Todo(Todo {
                 location,
                 text: text?,
-                due: Some(at(due, 0)?),
+                due: if due == NEVER { None } else { Some(at(due, 0)?) },
                 priority: priority?,
                 done,
                 alarm: None,
@@ -204,7 +210,7 @@ fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
         if let Some((day, minute)) = end {
             e.end = Some(at(day, minute)?);
         }
-        if let Some((before, more)) = alarm {
+        if let Some((before, more)) = alarm.filter(|a| *a != NO_ALARM) {
             let before = i32::from(before).checked_add(i32::from(more))?;
             e.alarm = Some(before.checked_sub(i32::from(DAY))?);
             (more == u16::from(kind.whole_days())).then_some(())?;

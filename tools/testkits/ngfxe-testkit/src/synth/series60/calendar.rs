@@ -17,7 +17,8 @@ pub enum Is {
     Memo([u16; 2]),
     /// An anniversary, on this day.
     Anniversary(u16),
-    /// A to-do: the day it is due, its priority from 1, the highest, to 3, and the day it was done.
+    /// A to-do: the day it is due, `u16::MAX` for one due on no day, its priority from 1, the highest, to 3, and the day it
+    /// was done.
     Todo(u16, u16, Option<u16>),
 }
 
@@ -161,8 +162,11 @@ fn planned(p: &Planned<'_>, place: u32, kept: u32, apart: u32) -> Vec<u8> {
         Is::Todo(due, priority, done) => {
             b.extend([11, 0, 0, 0]);
             b.extend(words(&[due]));
+            if due != u16::MAX {
+                b.extend([0; 2]);
+            }
             b.extend(done.iter().flat_map(|d| d.to_le_bytes()));
-            b.extend([0; 5]);
+            b.extend([0; 3]);
             b.extend(words(&[priority]));
         }
     }

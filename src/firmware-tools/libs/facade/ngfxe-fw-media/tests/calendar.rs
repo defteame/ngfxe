@@ -303,6 +303,42 @@ fn the_notes_come_with_it() {
     assert!(c.events.is_empty() && c.todos.is_empty());
 }
 
+/// A to-do due on no day is one, done or not, and so is what is beside it in its stream.
+#[test]
+fn a_to_do_due_on_no_day_is_read() {
+    let (c, lost) = planned(&[&[
+        Planned::new(Is::Todo(u16::MAX, 2, None), "Some day"),
+        Planned::new(Is::Todo(u16::MAX, 1, Some(NEW_YEAR)), "Done"),
+        Planned::new(Is::Todo(NEW_YEAR + 4, 3, None), "Bread"),
+    ]]);
+    assert_eq!(lost, 0);
+    let todos: Vec<_> = c
+        .todos
+        .iter()
+        .map(|t| (t.text.as_str(), t.due, t.priority, t.done))
+        .collect();
+    assert_eq!(
+        todos,
+        [
+            ("Some day", None, Priority::Medium, false),
+            ("Done", None, Priority::High, true),
+            ("Bread", at(1, 5, 0, 0), Priority::Low, false),
+        ]
+    );
+}
+
+/// An alarm too far from its entry to be kept is none.
+#[test]
+fn an_alarm_that_was_not_kept_is_none() {
+    // 1,440 is added to it as it is written, and one of a whole day taken off
+    let lost_one = Planned {
+        alarm: Some(i32::from(u16::MAX) - 1440),
+        ..Planned::new(Is::Meeting([NEW_YEAR, 0, NEW_YEAR, 0]), "Birthday")
+    };
+    let (c, lost) = planned(&[&[lost_one]]);
+    assert_eq!((lost, c.events[0].alarm), (0, None));
+}
+
 /// A phone may keep each note in a file of its own. One that does not read is counted, and what lies beside their folder is
 /// none.
 #[test]
