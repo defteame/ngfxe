@@ -197,6 +197,9 @@ pub struct Omap1Node {
     /// What another machine or a store left for it while it is off.
     #[cfg(mpu_xlat)]
     pub(crate) mpu_ahead: crate::mpu_xlat::Ahead,
+    /// What another machine or a store left for the DSP's while it is off.
+    #[cfg(mpu_xlat)]
+    pub(crate) dsp_ahead: crate::xlat_carry::DspAhead,
     /// Why the switch that was to turn it on made none ([`crate::levers::MPU_XLAT`]).
     pub(crate) mpu_refused: Option<String>,
     /// Why the DSP's code is interpreted though its translator was switched on.
@@ -272,6 +275,8 @@ impl Omap1Node {
             mpu_xlat: None,
             #[cfg(mpu_xlat)]
             mpu_ahead: Default::default(),
+            #[cfg(mpu_xlat)]
+            dsp_ahead: Default::default(),
             mpu_refused: None,
             dsp_refused: None,
             spawn,

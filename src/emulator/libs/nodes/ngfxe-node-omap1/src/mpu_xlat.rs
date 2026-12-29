@@ -73,7 +73,7 @@ type Exec = ngfxe_xlat_native::Native<Cached>;
 type Exec = ngfxe_xlat_wasm::exec::WasmExec<Cached, ngfxe_xlat_wasm::js::JsHost<Cached>>;
 
 /// The translator's sides, each with blocks of its own: User, the privileged modes.
-const SIDES: usize = 2;
+pub(crate) const SIDES: usize = 2;
 
 /// Where the lockstep's journal lies in the arena: its last 64 KiB.
 const JPHYS: usize = ARENA - 0x1_0000;

@@ -79,6 +79,8 @@ pub mod sound;
 pub mod usb;
 pub mod wiring;
 pub mod wlan;
+#[cfg(mpu_xlat)]
+mod xlat_carry;
 #[cfg(all(
     feature = "mcu-xlat-wasm",
     any(test, all(target_arch = "wasm32", target_os = "unknown"))

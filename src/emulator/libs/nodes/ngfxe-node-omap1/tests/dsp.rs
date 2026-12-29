@@ -12,6 +12,7 @@ mod support;
 
 use ngfxe_cpu_arm::{ArmBus as _, Data};
 use ngfxe_emu_core::surface::Switch;
+use ngfxe_emu_core::xlat::store::Key;
 use ngfxe_emu_core::{Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_isa_c55x::encode::encode_bits;
@@ -836,6 +837,38 @@ fn the_dsp_s_translator_changes_nothing() {
         ran.push(entries.unwrap_or(0u64));
     }
     assert!(ran.iter().all(|n| *n > 0), "blocks entered by program: {ran:?}");
+}
+
+/// The DSP's translator with its blocks goes to another machine, and their records to a store, whether the switch is set
+/// before or after; the machines go on as one that has neither.
+#[test]
+fn the_dsp_s_translator_goes_to_another_machine() {
+    let key = Key::new("a build", "a firmware");
+    let start = || node_beside(Mpu::Sleeps, START, 8, true);
+    let (mut from, mut plain, mut carried, mut taken) = (start(), start(), start(), start());
+    from.set_xlat_recording(true);
+    from.set_dsp_xlat(true).unwrap();
+    run(&mut from, ms(2));
+    let store = from.xlat_store(&key).unwrap();
+    let caches = from.take_xlat_caches().unwrap();
+    assert!(from.dsp_xlat_report().is_none() && from.take_xlat_caches().is_none());
+    carried.put_xlat_caches(caches).unwrap();
+    carried.set_dsp_xlat(true).unwrap();
+    taken.set_dsp_xlat(true).unwrap();
+    taken.put_xlat_store(&store, &key).unwrap();
+    let mut read = start();
+    read.put_xlat_store(&store, &key).unwrap();
+    read.set_dsp_xlat(true).unwrap();
+    run(&mut plain, ms(3));
+    for n in [&mut carried, &mut taken, &mut read] {
+        run(n, ms(3));
+        same(&mut plain, n);
+        assert!(n.dsp_xlat_report().is_some());
+    }
+    taken.put_xlat_caches(carried.take_xlat_caches().unwrap()).unwrap();
+    run(&mut plain, ms(4));
+    run(&mut taken, ms(4));
+    same(&mut plain, &mut taken);
 }
 
 /// A node saved while the DSP's RAM lay as the MPU's port gave it: the DSP's section has version 1, and where the port

@@ -111,9 +111,16 @@ impl Omap1Node {
         } else if self.fab.dsp_xlat.is_none()
             && let Some(core) = self.fab.dsp.as_deref()
         {
-            let x = translator(executor(self.spawn.as_ref())?, core.config());
+            let mut x: DspXlat = match self.dsp_ahead.carried() {
+                Some(mut x) => {
+                    x.rebind();
+                    x
+                }
+                None => Box::new(translator(executor(self.spawn.as_ref())?, core.config())),
+            };
+            self.dsp_ahead.give(&mut x);
             window(&mut self.fab);
-            self.fab.dsp_xlat = Some(Box::new(x));
+            self.fab.dsp_xlat = Some(x);
         }
         Ok(())
     }

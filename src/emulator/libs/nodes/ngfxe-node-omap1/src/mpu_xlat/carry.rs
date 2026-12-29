@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The translator between machines and between runs: its blocks given up for another machine of this process or worker
-//! ([`XlatCaches`]), and their records in a store ([`store`]). Each block is checked by content at its first entry, so
-//! a machine runs the same with them, without them or with another phone's.
-//!
-//! The translator is off as built, and a session hands these over before it sets the switches: until then they wait in
-//! [`Ahead`].
+//! The translator's part between machines and between runs ([`crate::xlat_carry`]): its blocks for another machine, and
+//! their records for a store. While it is off, what is there for it waits in [`Ahead`].
 
-use ngfxe_emu_core::XlatCaches;
-use ngfxe_emu_core::xlat::store::{self, Key};
+use ngfxe_emu_core::xlat::store;
 use ngfxe_xlat_arm::dispatch::{Record, records_bytes, records_of};
 
 use super::look::NodeSrc;
 use super::*;
-
-/// This node's kind in a translators' store. Its slots are the sides.
-const STORE_KIND: u8 = 3;
 
 /// What is there for a translator before the switch makes it. Not state.
 #[derive(Default)]
@@ -30,7 +22,7 @@ pub(crate) struct Ahead {
 
 impl MpuXlat {
     /// The blocks it holds.
-    fn blocks(&self) -> usize {
+    pub(crate) fn blocks(&self) -> usize {
         self.sides.iter().map(|s| s.dispatcher.len()).sum()
     }
 
@@ -85,41 +77,33 @@ impl Omap1Node {
         x.record(a.recording);
     }
 
-    /// [`PhoneIo::take_xlat_caches`](ngfxe_emu_core::PhoneIo::take_xlat_caches).
-    pub(crate) fn xlat_give(&mut self) -> Option<XlatCaches> {
-        let x = match self.mpu_xlat.take() {
-            Some(x) => {
-                let f = &mut *self.fab;
-                f.code.off(&mut f.stores);
-                x
-            }
-            None => self.mpu_ahead.carried.take()?,
+    /// The translator given up, or what another machine left for it.
+    pub(crate) fn mpu_give(&mut self) -> Option<Box<MpuXlat>> {
+        let Some(x) = self.mpu_xlat.take() else {
+            return self.mpu_ahead.carried.take();
         };
-        let blocks = x.blocks();
-        Some(XlatCaches::new(x, blocks))
+        let f = &mut *self.fab;
+        f.code.off(&mut f.stores);
+        Some(x)
     }
 
-    /// [`PhoneIo::put_xlat_caches`](ngfxe_emu_core::PhoneIo::put_xlat_caches): kept for the translator while it is off.
-    pub(crate) fn xlat_put(&mut self, caches: XlatCaches) -> Result<(), XlatCaches> {
-        let x = caches.open::<Box<MpuXlat>>()?;
+    /// Another machine's: kept for the translator while it is off, given back where it does not take the blocks.
+    pub(crate) fn mpu_put(&mut self, x: Box<MpuXlat>) -> Result<(), Box<MpuXlat>> {
         let Some(own) = self.mpu_xlat.as_deref_mut() else {
             self.mpu_ahead.carried = Some(x);
             return Ok(());
         };
-        own.take_blocks(x).map_err(|x| {
-            let blocks = x.blocks();
-            XlatCaches::new(x, blocks)
-        })
+        own.take_blocks(x)
     }
 
     /// Its makings and compiles in flight.
-    pub(crate) fn xlat_in_flight(&self) -> usize {
+    pub(crate) fn mpu_in_flight(&self) -> usize {
         let x = self.mpu_xlat.as_deref();
         x.map_or(0, |x| x.sides.iter().map(|s| s.dispatcher.exec.in_flight()).sum())
     }
 
     /// Waits up to `budget_us` for each side's makings in flight and takes in what is done; those still in flight.
-    pub(crate) fn xlat_wait(&mut self, budget_us: u64) -> usize {
+    pub(crate) fn mpu_wait(&mut self, budget_us: u64) -> usize {
         let Some(x) = self.mpu_xlat.as_deref_mut() else {
             return 0;
         };
@@ -140,7 +124,7 @@ impl Omap1Node {
     }
 
     /// Records kept of the blocks made from now on, or no more.
-    pub(crate) fn xlat_record(&mut self, on: bool) {
+    pub(crate) fn mpu_record(&mut self, on: bool) {
         self.mpu_ahead.recording = on;
         if let Some(x) = self.mpu_xlat.as_deref_mut() {
             x.record(on);
@@ -148,26 +132,22 @@ impl Omap1Node {
     }
 
     /// How many records a store would hold.
-    pub(crate) fn xlat_recorded(&self) -> usize {
+    pub(crate) fn mpu_recorded(&self) -> usize {
         let x = self.mpu_xlat.as_deref();
         x.map_or(0, |x| x.sides.iter().map(|s| s.dispatcher.record_count()).sum())
     }
 
-    /// [`PhoneIo::xlat_store`](ngfxe_emu_core::PhoneIo::xlat_store); none of the lockstep's.
-    pub(crate) fn xlat_store_out(&self, key: &Key) -> Option<Vec<u8>> {
+    /// Its records for a store, by side; none of the lockstep's.
+    pub(crate) fn mpu_store(&self) -> Option<Vec<(u8, Vec<u8>)>> {
         let x = self.mpu_xlat.as_deref().filter(|x| x.mode == MpuXlatMode::On)?;
-        let parts: Vec<(u8, Vec<u8>)> = (0..)
-            .zip(&x.sides)
-            .map(|(slot, s)| (slot, records_bytes::<Cached>(&s.dispatcher.records())))
-            .collect();
-        Some(store::bytes(STORE_KIND, key, &parts))
+        let of = |s: &Side| records_bytes::<Cached>(&s.dispatcher.records());
+        Some((0..).zip(x.sides.iter().map(of)).collect())
     }
 
-    /// [`PhoneIo::put_xlat_store`](ngfxe_emu_core::PhoneIo::put_xlat_store): every part read before any is taken, and
-    /// kept for the translator while it is off.
-    pub(crate) fn xlat_store_in(&mut self, bytes: &[u8], key: &Key) -> Result<(), &'static str> {
+    /// A store's, by side: every one read before any is taken, and kept for the translator while it is off.
+    pub(crate) fn mpu_store_in(&mut self, parts: &[(u8, &[u8])]) -> Result<(), &'static str> {
         let mut records: [Vec<Record>; SIDES] = Default::default();
-        for (slot, b) in store::parts(bytes, STORE_KIND, key)? {
+        for &(slot, b) in parts {
             let side = records.get_mut(usize::from(slot)).ok_or(store::DAMAGED)?;
             *side = records_of::<Cached>(b).ok_or(store::DAMAGED)?;
         }
