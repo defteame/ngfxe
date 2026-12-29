@@ -86,11 +86,14 @@ export function familyOfPhone(lib: Library, key: string, offered: readonly strin
   return f !== null && offered.includes(f) ? f : null;
 }
 
-/** A family's model's name for the words (`Nokia 6230`): its first model in the table, else in the family's own
- *  table, else the family's name. */
-export function familyModel(support: Support | null, family: string | null): string {
+/** A family's model's name for the words (`Nokia 6230`): that of `product` where it is one of the family's, else its
+ *  first model's, in the table, else in the family's own table; else the family's name. */
+export function familyModel(support: Support | null, family: string | null, product: string | null = null): string {
   if (family === null) return "phone";
-  const ofFamily = (t: Support | null | undefined) => t?.models.find((x) => familyOfProduct(x.product) === family);
+  const ofFamily = (t: Support | null | undefined) => {
+    const models = t?.models.filter((x) => familyOfProduct(x.product) === family) ?? [];
+    return models.find((x) => x.product === product) ?? models[0];
+  };
   const m = ofFamily(support) ?? ofFamily(FAMILIES.find((f) => f.name === family)?.table);
   return m?.model ?? family;
 }

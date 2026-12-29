@@ -72,6 +72,20 @@ describe("a family of models still being brought up", () => {
     expect(asked).toEqual([FAMILY]);
   });
 
+  it("says which phone it loads the module for: the page's, also where the family has more than one", async () => {
+    for (const { name, table } of FAMILIES)
+      for (const { product, model } of table.models) {
+        const h = await started({ tickMs: 20 }, withFamilies([name]).core);
+        const said: string[] = [];
+        h.store.subscribe((s) => {
+          if (s.message !== null) said.push(s.message.text);
+        });
+        h.store.getState().openModel(product);
+        await wait(20);
+        expect(said).toContain(`Loading the ${model}…`);
+      }
+  });
+
   it("takes back what today's core said of the family's phones, until its own core has listed them", async () => {
     const { core, list } = withFamilies([FAMILY]);
     const h = await started({ tickMs: 20 }, core);

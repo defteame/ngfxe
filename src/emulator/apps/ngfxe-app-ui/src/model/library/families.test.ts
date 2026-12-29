@@ -145,6 +145,9 @@ describe("the families of models still being brought up", () => {
     expect(familyModel(TABLE, FAMILY)).toBe(TABLE.models[0]?.model);
     expect(familyModel(null, FAMILY)).toBe(TABLE.models[0]?.model);
     expect(familyModel(null, "none")).toBe("none");
+    for (const { name, table } of FAMILIES)
+      for (const m of table.models) expect(familyModel(null, name, m.product)).toBe(m.model);
+    expect(familyModel(null, FAMILY, "RH-20")).toBe(TABLE.models[0]?.model);
   });
 
   it("show the family's model on its card as any other", () => {

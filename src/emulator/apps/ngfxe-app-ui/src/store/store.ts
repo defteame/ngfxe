@@ -1438,7 +1438,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           return;
         }
         if (s.dspBusy) return;
-        const model = familyModel(s.support, family ?? s.family);
+        const onPage = s.route === "model" ? s.flow.product : null;
+        const model = familyModel(s.support, family ?? s.family, onPage);
         set({ dspBusy: true, message: { text: `Loading the ${model}…`, error: false } });
         try {
           await core.setFamily(family);
