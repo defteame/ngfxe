@@ -10,7 +10,6 @@ use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::surface::CameraScene;
 use ngfxe_emu_state::{Visit, Visitor};
 
-use crate::exposure::Exposure;
 use crate::{ImageScene, Scene, Tcm8100, TsbMx, tcm8100, tsb_mx};
 
 /// The smallest photo a phone's Camera program takes by itself \[C:run: the 7610's pictures are 1152 × 864 and the
@@ -116,10 +115,13 @@ impl Sensor {
         either!(self, s => s.frames_per_second())
     }
 
-    /// How long it exposes.
+    /// The times of a usual picture that the next one takes.
     #[must_use]
-    pub const fn exposure(&self) -> Exposure {
-        either!(self, s => s.exposure())
+    pub fn periods(&self) -> u32 {
+        match self {
+            Self::Mx(s) => s.periods(),
+            Self::Vga(s) => s.exposure().periods(),
+        }
     }
 
     /// A picture's time has passed, whether anyone took it or not.

@@ -302,6 +302,32 @@ fn the_longer_exposure_brightens_a_dark_picture() {
     ] {
         assert!(write(&mut s, reg::EXPOSURE, &[v]));
         assert_eq!((s.exposure(), s.frame()[HEADER + 1]), (exposure, y));
+        assert_eq!(s.periods(), exposure.periods());
+    }
+}
+
+/// The 7710's driver writes the 3 for any viewfinder, with bit 6 of `0x48`: a scene with light enough keeps the usual
+/// 15 pictures a second, and so does the test card, at every size. Without the bit, as the 7610's has it, every
+/// picture takes the four times.
+#[test]
+fn a_bright_scene_takes_no_longer() {
+    for (scene, periods) in [
+        (plain([40, 40, 40]), 4),
+        (plain([200, 200, 200]), 1),
+        (Scene::Pattern, 1),
+    ] {
+        let mut s = on(scene);
+        assert!(write(&mut s, reg::LIGHT, &[0xC8]));
+        assert_eq!(s.periods(), 1);
+        assert!(write(&mut s, reg::EXPOSURE, &[3]));
+        for size in 0..7 {
+            // bit 5 has no part in it: it names the full size, whose code is 0
+            assert!(write(&mut s, reg::PICTURE, &[0x20 | size]));
+            assert!(write(&mut s, reg::LIGHT, &[0xC8]));
+            assert_eq!(s.periods(), periods, "size {size}");
+            assert!(write(&mut s, reg::LIGHT, &[0x88]));
+            assert_eq!(s.periods(), 4, "size {size}");
+        }
     }
 }
 

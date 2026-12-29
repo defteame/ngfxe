@@ -33,7 +33,15 @@
 //! - The night setting writes registers `0x1D`, `0x58`, `0x5A` and `0x8C` (`0x503E5548`; `0x503E5558` at the smaller
 //!   sizes; back again from `0x503E5564`). `0x1D`'s bits 5–0 go from 0 to 3, or to 2 at the smaller sizes: the
 //!   pictures' times an exposure goes on for beyond its own \[D: the 6600's driver, with the setting on, waits four
-//!   times as long for a picture\]. What the others do is not known \[U\].
+//!   times as long for a picture\].
+//! - The 7710's driver has no night setting. At the start of any pictures but a film's (`0x502DD648`) it writes the 3
+//!   and sets bit 6 of register `0x48`, which the 7610's leaves at 0 (its start tables' `0x88` and `0x8D`). With that
+//!   bit the pictures take only as long as the scene's light asks for, up to `0x1D`'s times \[D: the part's own sheet
+//!   is not on record, but the maker's TCM8240MD has the same registers: `0x1D` "F_COUNT", `0x48` bit 6 "F_AUTO_SW",
+//!   the light control's own choice of it, and `0x58` bits 7–4 "LSESLIM", the longest exposure, which has to be
+//!   shorter than a picture's time, W: its data sheet Ver. 1.2, pages 7 and 8, and its application note of 14 December
+//!   2004, pages 1 and 2; both drivers' pairs keep to that: 3 with 1/4 s or 4/20 s, 2 with 4/20 s, 0 with 1/20 s\].
+//!   `0x58` and the registers beside it are the light control's own; the model stores them.
 //!
 //! The model is the register file, the sizes, the header and the two kinds of payload: the scene in front of the lens
 //! ([`Scene`]), drawn at the size asked for (the middle of it where that is not 4:3 or the zoom is on), brighter with
@@ -87,6 +95,9 @@ pub mod reg {
     pub const PICTURE: usize = 0x04;
     /// The night setting's longer exposure, in bits 5–0 \[C:fw; D for the meaning\].
     pub const EXPOSURE: usize = 0x1D;
+    /// The light control's switches: bit 6 lets it choose how much of [`EXPOSURE`] to take \[C:fw; D for the
+    /// meaning\].
+    pub const LIGHT: usize = 0x48;
     /// The zoom's step, in bits 5–0 \[C:fw\].
     pub const ZOOM: usize = 0xE0;
     /// The test picture's first byte \[S\].
@@ -105,6 +116,8 @@ pub mod reg {
 
 /// [`reg::PICTURE`]'s bit for the JPEG coder \[C:fw\].
 const JPEG: u8 = 0x40;
+/// [`reg::LIGHT`]'s bit for pictures only as long as the light asks for \[D\].
+const AS_LIGHT_ASKS: u8 = 0x40;
 /// [`reg::TEST`]'s bit for the test picture \[S\].
 const TEST_PICTURE: u8 = 0x80;
 /// [`reg::STATE`]'s two bits: the stream whole (bit 7, clear after one too long for the buffer \[C:fw: the driver then
@@ -265,6 +278,21 @@ impl TsbMx {
             // the maker's TCM8210MD goes to 15 pictures' times [W: its Ver. 2.07, page 1]
             n if n < 15 => Exposure::Long(n as u32 + 1),
             _ => Exposure::Long(15),
+        }
+    }
+
+    /// The times of a usual picture that the next one takes: [`TsbMx::exposure`]'s, or with [`reg::LIGHT`]'s bit 6 no
+    /// more of them than the scene's light asks for.
+    #[must_use]
+    pub fn periods(&self) -> u32 {
+        /// The light is a mean, which a picture this much smaller has too.
+        const SMALLER: u32 = 8;
+        let exposure = self.exposure();
+        match self.picture() {
+            Some(((w, h), _)) if exposure != Exposure::Usual && self.reg[reg::LIGHT] & AS_LIGHT_ASKS != 0 => {
+                exposure.taken(&self.seen(w / SMALLER, h / SMALLER))
+            }
+            _ => exposure.periods(),
         }
     }
 

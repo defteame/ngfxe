@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The night setting of the two camera modules: a longer exposure. A picture takes [`Exposure::periods`] of the others'
-//! times, so there are fewer a second, and its cells gather up to that many times the light.
+//! The night setting of the camera modules: a longer exposure. A picture takes [`Exposure::periods`] of the others'
+//! times, so there are fewer a second, and its cells gather up to that many times the light. The M-X module can be
+//! told to take no longer than its scene asks for ([`Exposure::taken`]).
 //!
 //! No scene here has a light of its own to measure: at the usual exposure the picture is the scene as it comes. At the
 //! longer one the module's own light control goes on until the picture's mean light is [`TARGET`]'s, or the exposure is
@@ -30,6 +31,16 @@ impl Exposure {
         match self {
             Exposure::Usual => 1,
             Exposure::Long(n) => n,
+        }
+    }
+
+    /// The times of a usual picture that one of `rgb`, a scene as it comes, takes where they are only the most it may:
+    /// one more for each whole part of light it lacks \[S\].
+    #[must_use]
+    pub fn taken(self, rgb: &[u8]) -> u32 {
+        match self {
+            Exposure::Usual => 1,
+            Exposure::Long(most) => gain(mean_light(rgb), most) / ONE,
         }
     }
 
@@ -95,5 +106,14 @@ mod tests {
         assert_eq!(grey(Exposure::Long(4), 200), (ONE, 200));
         assert_eq!(grey(Exposure::Usual, 40), (ONE, 40));
         assert_eq!((Exposure::Usual.periods(), Exposure::Long(4).periods()), (1, 4));
+    }
+
+    /// As many pictures' times as the light a scene lacks: all in the dark, one where it is bright enough.
+    #[test]
+    fn a_picture_takes_as_long_as_its_light() {
+        let taken = |e: Exposure, v: u8| e.taken(&vec![v; 300]);
+        let long = Exposure::Long(4);
+        assert_eq!([0, 40, 100, 125, 128, 200].map(|v| taken(long, v)), [4, 4, 3, 1, 1, 1]);
+        assert_eq!((taken(Exposure::Long(3), 40), taken(Exposure::Usual, 40)), (3, 1));
     }
 }

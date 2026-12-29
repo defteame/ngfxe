@@ -280,7 +280,7 @@ impl CameraPins {
         let gap = turn / GAP_PARTS;
         let (coming, front) = (turn - gap, gap / 2);
         // a picture comes in as fast after a longer exposure, which makes the time before it longer
-        let whole = turn * u64::from(self.sensor.exposure().periods());
+        let whole = turn * u64::from(self.sensor.periods());
         [whole - coming - front, front, coming]
     }
 

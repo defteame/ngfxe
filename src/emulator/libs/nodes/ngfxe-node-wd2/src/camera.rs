@@ -165,20 +165,19 @@ impl CameraPins {
             port.lost();
             return (Edge::None, false);
         }
-        let (rate, exposure) = (self.sensor.frames_per_second(), self.sensor.exposure());
         // a picture comes in as fast after a longer exposure, which makes the time before it longer
-        let turn = hz / u64::from(rate);
+        let turn = hz / u64::from(self.sensor.frames_per_second());
         let coming = turn - turn / GAP_PARTS;
-        let gap = turn * u64::from(exposure.periods()) - coming;
+        let gap = |s: &Sensor| turn * u64::from(s.periods()) - coming;
         if self.turn.next == NEVER {
-            self.turn.next = now + gap;
+            self.turn.next = now + gap(&self.sensor);
             return (Edge::None, false);
         }
         if self.turn.next > now {
             return (Edge::None, false);
         }
         let edge = if port.receiving() {
-            self.turn.next += gap;
+            self.turn.next += gap(&self.sensor);
             Edge::End
         } else {
             port.frame_start();
