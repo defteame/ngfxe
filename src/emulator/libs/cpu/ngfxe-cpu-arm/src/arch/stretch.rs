@@ -217,6 +217,17 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         core::mem::take(&mut self.stall)
     }
 
+    /// The eighths that the cache operation `reg` (`MCR p15, 0, Rd, c7, …`) of `value` waits, made in the caches as
+    /// [`Arm::waits_in_run`] makes an access. [`Arm::land_status`] counts it and leaves what the coprocessor keeps of it.
+    pub fn order_in_run<W: ArmBus>(&mut self, bus: &mut W, reg: CpReg, value: u32, now: u64) -> u32 {
+        let since = self.run.since;
+        self.run.since = since.wrapping_add(now);
+        self.stall = 0;
+        self.cache_order(bus, reg, value);
+        self.run.since = since;
+        core::mem::take(&mut self.stall)
+    }
+
     /// [`Arm::land`]'s rest where the run moved the interrupt masks (`psr`, the CPSR's bits 7-0 with the mode as it is)
     /// or ran `caches` cache operations, which leave what the last one does.
     pub fn land_status(&mut self, psr: u32, caches: u32) {

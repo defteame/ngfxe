@@ -761,9 +761,8 @@ pub fn make_status(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> 
 }
 
 /// [`make_status`] for a TI925T with its caches' time ([`crate::cached`]): each instruction that comes from another line
-/// than the one before it and each data access wait as the caches say, a block store stores the old base, and the cache
-/// operations are the interpreter's, as every other write of the coprocessor. The block's resume points are the
-/// instructions that ask for their line.
+/// than the one before it, each data access and each cache operation wait as the caches say, and a block store stores the
+/// old base. The block's resume points are the instructions that ask for their line.
 ///
 /// # Errors
 ///
@@ -889,7 +888,8 @@ fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions, core: Core) ->
             r.is_err() || (due.line.is_none() && due.data.is_none()),
             "a wait left out"
         );
-        line = Some(x / LINE);
+        // an operation on the instruction cache may have taken the line
+        line = (!core::mem::take(&mut out.refetch)).then_some(x / LINE);
         match r {
             Ok(Flow::Next) => {
                 n += 1;

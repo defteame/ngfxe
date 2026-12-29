@@ -68,16 +68,16 @@ impl Omap1Node {
         (writes, keys)
     }
 
-    /// The run of side `i` from here that would land as `land`, with the interrupt masks `masks` and the reads and writes
-    /// `touched`: undone, `before` put back, its instructions interpreted, what differs counted. The interpreter's
-    /// result stands.
+    /// The run of side `i` from here that would land as `land`, with the interrupt masks `masks`, the cache operations
+    /// `orders` and the reads and writes `touched`: undone, `before` put back, its instructions interpreted, what differs
+    /// counted. The interpreter's result stands.
     pub(super) fn xlat_check(
         &mut self,
         x: &mut MpuXlat,
         i: usize,
         before: Before,
         land: &Landing,
-        masks: u32,
+        (masks, orders): (u32, u32),
         touched: (u64, u64),
     ) {
         let j = core::mem::take(&mut x.sides[i].dispatcher.regs.jidx);
@@ -115,7 +115,7 @@ impl Omap1Node {
         let from = (self.cpu.pc(), self.cpu.is_thumb());
         let (start, steps) = (self.cpu.count(), self.cpu.counts().steps);
         let (census, cpsr) = (*self.cpu.census(), self.cpu.cpsr());
-        let seen = *self.fab.view.counters();
+        let (seen, ordered) = (*self.fab.view.counters(), self.cpu.events().cp_writes);
         let how = self.cpu.run_stretch(&mut *self.fab, start + land.units, false);
         if how != Stretch::Count {
             d.push_str(&format!(" the interpreter ended by {how:?}"));
@@ -151,6 +151,10 @@ impl Omap1Node {
         let made = (v.n_reads - seen.n_reads, v.n_writes - seen.n_writes);
         if made != touched {
             d.push_str(&format!(" accesses {touched:?}/{made:?}"));
+        }
+        let ordered = self.cpu.events().cp_writes.wrapping_sub(ordered);
+        if ordered != u64::from(orders) {
+            d.push_str(&format!(" cache operations {orders}/{ordered}"));
         }
         let now = Before::of(&self.cpu, &self.fab);
         for (what, same) in [

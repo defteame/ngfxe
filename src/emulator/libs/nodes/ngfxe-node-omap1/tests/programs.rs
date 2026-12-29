@@ -828,8 +828,8 @@ const TEXT_AT: u32 = SDRAM_BASE + 0x10_0000;
 const DATA: u32 = SDRAM_BASE + 0x20_0000;
 
 /// A program in pages that User reads and does not write: loads and stores around a buffer, a Thumb call, the timer
-/// read, and a call of the privileged mode that changes a domain, now and then writes the loop's code and empties the
-/// TLB; under timer 1's interrupts, ten times a millisecond.
+/// read, and a call of the privileged mode that changes a domain, sends 16 sets of the data cache outside, now and then
+/// writes the loop's code and empties the TLB; under timer 1's interrupts, ten times a millisecond.
 fn busy() -> Omap1Node {
     const PRIV: u32 = 0x800;
     const THUMB: u32 = 0xC00;
@@ -913,6 +913,12 @@ fn busy() -> Omap1Node {
         .op(0xE220_0020) // EOR r0, r0, #0x20: domain 2 a client's, a manager's
         .op(0xEE03_0F10) // MCR p15, 0, r0, c3, c0
         .op(0xEE07_AF3A) // MCR p15, 0, r10, c7, c10, 1
+        .mov(1, 0);
+    let clean = p.here();
+    p.op(0xEE07_1F5E) // MCR p15, 0, r1, c7, c14, 2
+        .add(1, 0x10)
+        .op(0xE311_0C01) // TST r1, #0x100
+        .branch(0, clean)
         .load(1, changed)
         .op(0xE317_000F) // TST r7, #15
         .op(0x0591_2000) // LDREQ r2, [r1]

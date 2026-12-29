@@ -394,13 +394,13 @@ impl Omap1Node {
             units: ran.counters[CYCLES],
             fold: ran.counters[FOLDS],
         };
-        let (va, masks) = (d.regs.va, d.regs.psr);
+        let (va, status) = (d.regs.va, (d.regs.psr, d.regs.caches));
         let touched = (ran.counters[READS], ran.counters[WRITES]);
         if let Some(before) = before {
-            self.xlat_check(x, i, before, &land, masks, touched);
+            self.xlat_check(x, i, before, &land, status, touched);
         } else if n != 0 {
             self.cpu.land(&land);
-            self.cpu.land_status(masks, 0);
+            self.cpu.land_status(status.0, status.1);
             let v = self.fab.view.counters_mut();
             v.n_reads += touched.0;
             v.n_writes += touched.1;

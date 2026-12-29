@@ -502,8 +502,8 @@ mod tests {
         // the status forms are the TI915T's alone
         let blocks = [crosses::<Ti925t>(&arm, false), crosses::<Ti915t>(&arm, false)];
         assert_eq!(blocks, [2, 5]);
-        // with the caches' time, the status forms are translated and the cache operation is not
+        // ... and those of the guest with the caches' time
         assert!(crosses::<Cached>(&thumb, true) > 5);
-        assert_eq!(crosses::<Cached>(&arm, false), 4);
+        assert_eq!(crosses::<Cached>(&arm, false), 5);
     }
 }

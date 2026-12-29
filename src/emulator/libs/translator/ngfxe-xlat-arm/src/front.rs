@@ -256,6 +256,8 @@ pub(crate) struct Out {
     pub(crate) dyns: Vec<u16>,
     /// N and Z last set from a 32-bit result, in the TI915T's blocks ([`crate::ti925t::front`]).
     pub(crate) result: bool,
+    /// The instruction may have taken its line from the instruction cache ([`crate::ti925t::front`]).
+    pub(crate) refetch: bool,
 }
 
 /// One instruction's translation.

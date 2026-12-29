@@ -7,7 +7,7 @@
 //! already, as the blocks' TLB is filled from that. The words that map the code's pages are those the last look at the
 //! tables kept, and none has changed since: [`Tables`] answers with them.
 
-use ngfxe_cpu_arm::{Ack, ArmBus, Cost, Data, FetchRegion, Outside};
+use ngfxe_cpu_arm::{Ack, ArmBus, Cost, CpReg, Data, FetchRegion, Outside};
 use ngfxe_emu_bus::{Le, View};
 use ngfxe_emu_core::{Origin, StepCrossing};
 use ngfxe_xlat_arm::cached::{Ports, Ready, Use};
@@ -112,10 +112,26 @@ impl Ports for Port<'_> {
             Use::Load => ngfxe_cpu_arm::Use::Load,
             Use::Store => ngfxe_cpu_arm::Use::Store,
         };
+        let now = now.wrapping_sub(self.before);
+        let wait = self.cpu.waits_in_run(&mut self.bus, what, va, n, now);
+        self.moves(ready);
+        wait
+    }
+
+    fn orders(&mut self, (crm, opc2): (u8, u8), value: u32, now: u64, ready: &mut Ready) -> u32 {
+        let now = now.wrapping_sub(self.before);
+        let reg = CpReg::p15(0, 7, crm, opc2);
+        let wait = self.cpu.order_in_run(&mut self.bus, reg, value, now);
+        self.moves(ready);
+        wait
+    }
+}
+
+impl Port<'_> {
+    /// The core was asked: the words of what is ready that moved, into the frame's copy.
+    #[inline]
+    fn moves(&mut self, ready: &mut Ready) {
         self.asked += 1;
-        let wait = self
-            .cpu
-            .waits_in_run(&mut self.bus, what, va, n, now.wrapping_sub(self.before));
         let moved = &mut *self.moved;
         self.cpu.ready_changes(&mut |at, word| {
             if let Some(w) = ready.words.get_mut(at) {
@@ -123,6 +139,5 @@ impl Ports for Port<'_> {
             }
             moved.push(at as u16);
         });
-        wait
     }
 }

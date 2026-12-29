@@ -14,8 +14,9 @@
 //!
 //! **What a block asks for**: the line of its first instruction, of each that lies in another line than the one before
 //! it, and of each it goes on at after a branch it follows; then the instruction's data, a line at a time. An instruction
-//! that leaves the block at its side exit has asked for nothing. The operations on the caches and every other write of
-//! the coprocessor are the interpreter's.
+//! that leaves the block at its side exit has asked for nothing. An operation on the caches is a question of its own
+//! ([`order`], [`Ports::orders`]): what it sends outside waits, and the lines it takes are ready no more. Every other
+//! write of the coprocessor is the interpreter's.
 
 use alloc::boxed::Box;
 
@@ -90,6 +91,25 @@ impl Use {
     }
 }
 
+/// The questions of the cache operations, beside [`Use`]'s kinds.
+const ORDER: u32 = 3;
+
+/// The question of the cache operation `MCR p15, 0, Rd, c7, c<crm>, <opc2>`, as a block asks it ([`ordered`]).
+#[must_use]
+pub const fn order(crm: u32, opc2: u32) -> u32 {
+    ORDER | (opc2 & 7) << 2 | (crm & 0xF) << 5
+}
+
+/// The `crm` and `opc2` of the cache operation question `what` is for, `None` for an access's.
+#[must_use]
+pub const fn ordered(what: u32) -> Option<(u8, u8)> {
+    if what & 3 == ORDER {
+        Some(((what >> 5 & 0xF) as u8, (what >> 2 & 7) as u8))
+    } else {
+        None
+    }
+}
+
 /// The frame's copy of what is ready: the number of the one line a set whose access asks for nothing ([`NONE`]: none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[repr(C)]
@@ -114,6 +134,10 @@ pub trait Ports {
     /// The `n` accesses `what`, a word apart from virtual address `va` on, are made in the caches' model by an instruction
     /// that has come `now` eighths of a cycle into the run: the eighths they wait. `ready` is brought up to date.
     fn waits(&mut self, what: Use, va: u32, n: u32, now: u64, ready: &mut Ready) -> u32;
+
+    /// The cache operation `MCR p15, 0, Rd, c7, c<crm>, <opc2>` of `value` is made in the caches' model, as
+    /// [`Ports::waits`] makes an access: the eighths it waits.
+    fn orders(&mut self, op: (u8, u8), value: u32, now: u64, ready: &mut Ready) -> u32;
 }
 
 /// The TI925T guest with its caches' time.
@@ -166,8 +190,12 @@ impl Guest for Cached {
         fr.guest.words.get(i).copied().unwrap_or(NONE)
     }
 
-    /// The wait of the accesses `what` ([`Use::ask`]) from the address `a` on, `now` into the run ([`Ports::waits`]).
+    /// The wait of the accesses `what` ([`Use::ask`]) from the address `a` on, `now` into the run ([`Ports::waits`]), or
+    /// of the cache operation `what` ([`order`]) of the value `a` ([`Ports::orders`]).
     fn ask(fr: &mut Frame<Ready>, p: &mut (dyn Ports + '_), a: i64, now: i64, what: u32) -> i64 {
+        if let Some(op) = ordered(what) {
+            return i64::from(p.orders(op, a as u32, now as u64, &mut fr.guest));
+        }
         let (kind, n) = Use::asked(what);
         i64::from(p.waits(kind, a as u32, n, now as u64, &mut fr.guest))
     }
@@ -245,7 +273,11 @@ mod tests {
             );
             for n in [1, 4, 16] {
                 assert_eq!(Use::asked(ours.ask(n)), (ours, n));
+                assert_eq!(ordered(ours.ask(n)), None);
             }
+        }
+        for op in [(0, 0), (5, 1), (10, 4), (14, 2), (15, 7)] {
+            assert_eq!(ordered(order(u32::from(op.0), u32::from(op.1))), Some(op));
         }
     }
 }

@@ -34,8 +34,8 @@ use std::fmt::Write as _;
 use ngfxe_cpu_arm::arch::ArchRegs;
 use ngfxe_cpu_arm::arch::stretch::Landing;
 use ngfxe_cpu_arm::{
-    Ack, Arm, ArmBus, Caches, CoreVariant, Cost, Data, FetchRegion, Mmu, Outside, StepResult, Ti915tLe, Ti925tLe,
-    Ti925tPagesLe, WaitStates, mode, select_bank,
+    Ack, Arm, ArmBus, Caches, CoreVariant, Cost, CpReg, Data, FetchRegion, Mmu, Outside, StepResult, Ti915tLe,
+    Ti925tLe, Ti925tPagesLe, WaitStates, mode, select_bank,
 };
 use ngfxe_emu_core::Origin;
 use ngfxe_emu_state::{load, save};
@@ -187,6 +187,14 @@ impl cached::Ports for Twin<Cached> {
         };
         self.asked += 1;
         let wait = self.cpu.waits_in_run(&mut self.bus, what, va, n, now - self.before);
+        self.cpu.ready_changes(&mut |at, word| ready.words[at] = word);
+        wait
+    }
+
+    fn orders(&mut self, (crm, opc2): (u8, u8), value: u32, now: u64, ready: &mut Ready) -> u32 {
+        self.asked += 1;
+        let reg = CpReg::p15(0, 7, crm, opc2);
+        let wait = self.cpu.order_in_run(&mut self.bus, reg, value, now - self.before);
         self.cpu.ready_changes(&mut |at, word| ready.words[at] = word);
         wait
     }
@@ -1547,10 +1555,9 @@ fn random_code<D: Die>(seed: u64) {
         twin.asked
     ));
     if D::CACHED {
-        // the cache operations are the interpreter's
-        assert!([moved, both, kept_out].iter().all(|n| *n > 20) && caches == 0);
         assert!(twin.asked > 1000 && ready > 100);
-    } else if D::STATUS {
+    }
+    if D::STATUS {
         assert!([moved, both, caches, kept_out].iter().all(|n| *n > 20));
     } else {
         assert_eq!([moved, both, caches, kept_out], [0; 4]);

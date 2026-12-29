@@ -967,7 +967,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     }
 
     /// The coprocessor took a write to `reg`: the caches' part of it.
-    pub(crate) fn cache_order(&mut self, bus: &mut B, reg: CpReg, value: u32) {
+    pub(crate) fn cache_order<W: ArmBus>(&mut self, bus: &mut W, reg: CpReg, value: u32) {
         self.code_line = NO_LINE;
         // the lines go out one after the other, each waiting for room
         let (mut done, room) = (self.run.outside, u64::from(V::Caches::BUFFER));

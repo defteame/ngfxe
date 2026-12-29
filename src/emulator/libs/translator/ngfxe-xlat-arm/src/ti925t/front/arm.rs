@@ -13,7 +13,8 @@ use ngfxe_xlat::field::W;
 use ngfxe_xlat::frame::CYCLES;
 use ngfxe_xlat::ir::Val;
 
-use super::{CACHES, FC, FNZX, FV, Flow, HELD, Ix, M, PSR, READS, Translated, Use, WRITES, c32, no, wait_in};
+use super::{CACHES, FC, FNZX, FOLDS, FV, Flow, HELD, Ix, M, PSR, READS, Translated, Use, WRITES, c32, no, wait_in};
+use crate::cached::order;
 
 /// What an instruction's body did: its data reads and writes, the target r15 took (checked, [`Ix::jump`]), and its
 /// eighths of a cycle when it runs (a multiply's early termination apart: [`multiply`]).
@@ -139,10 +140,8 @@ pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u32) -> Translated<Flow> {
         return Err(no("the NV space"));
     }
     let class = ArmClass::of_opcode(op);
-    // a cache operation moves the lines a core with caches holds
-    let status = ix.at.core.status && !(ix.at.core.cached && class == ArmClass::Mcr);
     if let Some(why) = left(op, class)
-        && !(status && status_form(op, class, ix.at.pcv))
+        && !(ix.at.core.status && status_form(op, class, ix.at.pcv))
     {
         return Err(no(why));
     }
@@ -383,6 +382,9 @@ fn body_of(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Did> {
             let m = ix.b.and(p, Val::C(0x1F));
             let user = ix.b.eq(m, Val::C(0x10));
             ix.guard_bad(user)?;
+            if ix.at.core.cached {
+                ix.order(op);
+            }
             let n = ix.b.ld(CACHES);
             let n = ix.b.add(n, Val::C(1));
             ix.b.st(CACHES, n);
@@ -651,6 +653,18 @@ fn single_store(ix: &mut Ix<'_, '_>, op: u32, a: Address, w: W) -> Translated<Di
 
 /// What both instruction sets' transfers share.
 impl Ix<'_, '_> {
+    /// The cache operation `op`, past its guard: its line's wait, then its own.
+    fn order(&mut self, op: u32) {
+        self.waits();
+        let (crm, opc2) = (op & 0xF, (op >> 5) & 7);
+        let v = self.stored(reg_at(op, 12));
+        let now = self.b.cycles_now();
+        let stall = self.b.ask(order(crm, opc2), v, now);
+        self.b.count_val(CYCLES, stall);
+        self.b.count_val(FOLDS, stall);
+        self.out.refetch = matches!(crm, 5 | 7);
+    }
+
     /// `m` − `n` − `borrow`, 32 bits.
     pub(super) fn sub32(&mut self, m: Val, n: Val, borrow: Val) -> Val {
         let d = self.b.sub(m, n);
