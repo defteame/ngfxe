@@ -71,6 +71,9 @@ pub(super) enum In {
     ImageExported(String, Result<(PathBuf, Vec<PathBuf>), String>, Option<u32>),
     /// A memory card's file made for a phone, or why not.
     CardMade(Result<Vec<u8>, String>, Option<u32>),
+    /// A start's memory card could not be kept for the snapshots of its run (`super::inputs::media_from`): the file of its
+    /// copy, in the phone's folder.
+    CardNotKept(PathBuf),
     /// *Save card image…*'s file written, or why not.
     CardSaved(String, Result<PathBuf, String>, Option<u32>),
     /// The host's cameras and microphones, listed on a thread (or why not).
@@ -611,6 +614,13 @@ impl Core {
                 self.serving = req;
                 self.card_made(made);
                 self.serving = None;
+            }
+            In::CardNotKept(at) => {
+                let _ = self.with_phone(|p, host| {
+                    if at.starts_with(p.dir()) {
+                        p.card_not_kept(host);
+                    }
+                });
             }
             In::CardSaved(name, r, req) => {
                 self.serving = req;

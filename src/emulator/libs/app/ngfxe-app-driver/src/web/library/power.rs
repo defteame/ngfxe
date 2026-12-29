@@ -842,7 +842,13 @@ pub(in crate::web) async fn power_on(
         });
     }
     let own = snap.is_none().then_some(own_card.as_str());
-    let card_job = super::media::read_beside(&store, &so, &start_from, own, &newer, &mut inputs, &mut copies).await;
+    let mut card_job = super::media::read_beside(&store, &so, &start_from, own, &newer, &mut inputs, &mut copies).await;
+    // a phone that goes on from nothing its folder keeps has its files written whole as it opens, its card's too: the
+    // card as the start lays it is kept before that
+    let mut card_lost = false;
+    if !from_kept_die && let Some(job) = card_job.take() {
+        card_lost = !job.run(&store).await;
+    }
     // a medium that is not there is laid erased where the phone never had it; lost, the start is refused in plain words,
     // since the session would name files
     let from = match (&snap, from_kept_die) {
@@ -859,6 +865,7 @@ pub(in crate::web) async fn power_on(
         return;
     }
     sweep_cards(&store, &dir).await;
+    let cardless = crate::kept::without_its_card(&inputs);
     // the card in the phone's folder, where the snapshot has another
     let mut card = crate::kept::CardAtStart::default();
     if o.keep_state && snap.is_some() {
@@ -1139,6 +1146,9 @@ pub(in crate::web) async fn power_on(
                 crate::web::phone_command_named(w, c, name);
             }
             crate::web::phone_files::reopened(w);
+            if card_lost {
+                let _ = crate::web::with_phone(w, |p, host| p.card_not_kept(host));
+            }
             kick_keeper(w);
             schedule(w);
             // a card new to the replays kept once the machine runs, off the start's path
@@ -1148,11 +1158,13 @@ pub(in crate::web) async fn power_on(
                 wasm_bindgen_futures::spawn_local(async move {
                     // not after another tab took the phone over: a start there sweeps the cards no replay names
                     let files = owner::hold(&w2, &dir, owner::WAIT_MS).await;
-                    if files.is_none() || !runs(&w2, &dir) {
+                    if !runs(&w2, &dir) {
                         return;
                     }
-                    if let Err(why) = job.run(&store).await {
-                        web_sys::console::info_1(&format!("the replay's memory card not kept: {why}").into());
+                    // held elsewhere all that time: nothing is written, and the card is not kept
+                    let kept = files.is_some() && job.run(&store).await;
+                    if !kept && runs(&w2, &dir) {
+                        let _ = crate::web::with_phone(&w2, |p, host| p.card_not_kept(host));
                     }
                 });
             }
@@ -1182,6 +1194,7 @@ pub(in crate::web) async fn power_on(
                 None => None,
             };
             let key = phone_key(dir.slug());
+            let e = crate::kept::said_of_card(e, cardless);
             not_opened(w, crate::snapshot_memory::refused(e, &key, &file, memory));
         }
     }

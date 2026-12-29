@@ -1537,6 +1537,7 @@ function status0(o: PhoneOptions): PhoneStatus {
     internet: null,
     not_kept: "",
     files_gone: false,
+    card_not_kept: false,
     no_sound: "",
     links: {
       fbus: { state: { is: "off" }, web_requests: 0, tool_stopped: false },

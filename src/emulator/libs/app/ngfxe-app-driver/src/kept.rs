@@ -297,6 +297,33 @@ pub(crate) fn card_at_start(
     at_start(now, then, is_out)
 }
 
+/// Whether the snapshot in `inputs` was taken with a memory card in the phone, and the start it was taken in has no copy
+/// of that card: the session refuses it.
+pub(crate) fn without_its_card(inputs: &SessionInputs) -> bool {
+    let Some(Ok(snap)) = &inputs.restore else {
+        return false;
+    };
+    let laid = inputs
+        .media
+        .iter()
+        .find(|(slot, _)| is_card(&slot.0))
+        .and_then(|(_, m)| m.as_ref().ok());
+    ngfxe_emu_session::snapshot::card_of(snap).is_some()
+        && !ngfxe_emu_session::snapshot::card_fits(snap, laid.map(Vec::as_slice))
+}
+
+/// Why a phone did not open, `e`, in one sentence where its snapshot came without its memory card (`cardless`,
+/// [`without_its_card`]); a snapshot of another version of ngfxe's keeps what is said of that.
+pub(crate) fn said_of_card(e: crate::driver::NotOpened, cardless: bool) -> crate::driver::NotOpened {
+    if !cardless || e.taken_by.is_some() || e.camera {
+        return e;
+    }
+    crate::driver::NotOpened {
+        lines: vec![ngfxe_app_shell::startdie::SNAPSHOT_WITHOUT_CARD.to_owned()],
+        ..e
+    }
+}
+
 /// What a start from the snapshot `snap`, taken with the memory card in the file `laid`, is refused with where the card
 /// `now` is in the phone and another lies taken out already ([`card_at_start`]); `None` where it goes on.
 pub(crate) fn card_in_the_way(snap: &[u8], laid: Option<&[u8]>, now: &ngfxe_card::Image) -> Option<&'static str> {
@@ -719,7 +746,8 @@ mod tests {
     use ngfxe_emu_session::inputs::InputError;
 
     use super::{
-        Adding, Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing, whole_memory,
+        Adding, Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing, said_of_card,
+        whole_memory,
     };
 
     /// A start's inputs with the slot `name` as it was read.
@@ -841,6 +869,28 @@ mod tests {
                 .unwrap_err()
                 .contains("would be lost")
         );
+    }
+
+    /// A snapshot whose memory card was not kept with its start is refused in one sentence; one of another version of
+    /// ngfxe's keeps what is said of that, and any other refusal the session's words.
+    #[test]
+    fn a_snapshot_without_its_card_is_refused_in_one_sentence() {
+        use crate::driver::NotOpened;
+        use ngfxe_emu_session::TakenBy;
+        let session = NotOpened::from(vec![
+            "firmware  1.0".to_owned(),
+            "refusing snapshot: none is in now".to_owned(),
+        ]);
+        assert_eq!(said_of_card(session.clone(), false), session);
+        assert_eq!(
+            said_of_card(session.clone(), true).lines,
+            [ngfxe_app_shell::startdie::SNAPSHOT_WITHOUT_CARD]
+        );
+        let older = NotOpened {
+            taken_by: Some(TakenBy::Earlier),
+            ..session
+        };
+        assert_eq!(said_of_card(older.clone(), true), older);
     }
 
     /// A card's file is written whole the first time and after a write was lost, and is added to in between where the host does that.

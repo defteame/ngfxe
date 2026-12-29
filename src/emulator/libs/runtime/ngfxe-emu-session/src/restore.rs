@@ -15,7 +15,7 @@ use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_spec::TakenBy;
 use ngfxe_emu_state::SectionSource;
 
-use crate::identity::{identity_list, of_another_mode, taken_by, written_by};
+use crate::identity::{identity_list, numbered_by, of_another_mode, taken_by, written_by};
 use crate::made_before::{MadeBefore, taken};
 use crate::open::{card_refusal, dsp_mode_refusal};
 
@@ -42,13 +42,19 @@ pub(crate) fn restore(
     let (dsp, behaviour) = (&o.machine.dsp, a.behaviour());
     let taken = taken(o, a, file);
     let mode = taken.as_ref().map(|t| t.mode);
-    let refusal = dsp_mode_refusal(dsp, mode, label).or_else(|| card_refusal(a, file, label));
-    if let Some(why) = refusal {
+    let other_mode = dsp_mode_refusal(dsp, mode, label);
+    let over_card = other_mode.is_none();
+    if let Some(why) = other_mode.or_else(|| card_refusal(a, file, label)) {
         let error = LoadError::Refused(VisitError {
             code: ResultCode::ErrMismatch,
             why,
         });
-        let by = written_by(file, behaviour, a.machine.registry());
+        // a machine without its memory card has sections of another form than with it, which says nothing of a version
+        let by = if over_card {
+            numbered_by(file, behaviour)
+        } else {
+            written_by(file, behaviour, a.machine.registry())
+        };
         let by = by.or_else(|| of_another_mode(file, &a.id, mode?, dsp.name()));
         return Err(NotRestored { error, by });
     }

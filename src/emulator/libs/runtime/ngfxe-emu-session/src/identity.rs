@@ -127,18 +127,27 @@ pub(crate) fn behaviour_in(file: &[u8]) -> Option<u32> {
     u32::try_from(u64::from_le_bytes(*number)).ok()
 }
 
-/// Which other version of ngfxe wrote the snapshot `file`, by what it holds alone: its container, the behaviour number it
-/// was taken under (`behaviour` is the machine's), or the form of a section, whichever it is, that the machine
-/// (`registry`) has too and does not read so. `None` where nothing in it says so, and for bytes that are no snapshot.
+/// Which other version of ngfxe wrote the snapshot `file`, by its container and the behaviour number it was taken under
+/// (`behaviour` is the machine's) alone. `None` where neither says so, and for bytes that are no snapshot.
 #[must_use]
-pub(crate) fn written_by(file: &[u8], behaviour: u32, registry: &Registry) -> Option<TakenBy> {
+pub(crate) fn numbered_by(file: &[u8], behaviour: u32) -> Option<TakenBy> {
     if d4sn::version_of(file).is_some_and(|v| v > d4sn::VERSION_4) {
         return Some(TakenBy::Later);
     }
-    match behaviour_in(file) {
-        Some(n) if n > behaviour => return Some(TakenBy::Later),
-        Some(n) if n < behaviour => return Some(TakenBy::Earlier),
-        _ => {}
+    match behaviour_in(file)? {
+        n if n > behaviour => Some(TakenBy::Later),
+        n if n < behaviour => Some(TakenBy::Earlier),
+        _ => None,
+    }
+}
+
+/// Which other version of ngfxe wrote the snapshot `file`, by what it holds alone: its numbers ([`numbered_by`]), or the
+/// form of a section, whichever it is, that the machine (`registry`) has too and does not read so. `None` where nothing
+/// in it says so, and for bytes that are no snapshot.
+#[must_use]
+pub(crate) fn written_by(file: &[u8], behaviour: u32, registry: &Registry) -> Option<TakenBy> {
+    if let Some(by) = numbered_by(file, behaviour) {
+        return Some(by);
     }
     d4sn::File::parse(file, "").ok()?.sections.iter().find_map(|s| {
         let ours = registry.entries().iter().find(|e| e.name == s.name)?;

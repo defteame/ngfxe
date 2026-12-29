@@ -240,6 +240,8 @@ pub(super) struct Kept {
     wanted: Option<(String, String)>,
     /// Why the state is not kept now ([`Phone::keep_off`]): the status's `not_kept`, the bar's mark.
     not_kept: String,
+    /// The memory card of this start is not kept for the snapshots of the run ([`Phone::card_not_kept`]).
+    card_not_kept: bool,
     /// The die as last written: its changed blocks are found against it.
     shadow: Option<Vec<u8>>,
     /// The folder's die is another (the phone started from a snapshot), or a write of it was refused after it was given:
@@ -331,6 +333,7 @@ impl Kept {
             paths,
             wanted: None,
             not_kept: String::new(),
+            card_not_kept: false,
             shadow: None,
             changes: files::Changes::default(),
             at: now,
@@ -362,6 +365,11 @@ impl Kept {
     /// Whether the browser deleted the phone's files under it: the status's `files_gone`.
     pub(super) fn files_gone(&self) -> bool {
         self.unkept.as_ref().is_some_and(|u| u.gone && u.lasts())
+    }
+
+    /// Whether this start's memory card is not kept: the status's `card_not_kept`.
+    pub(super) const fn card_not_kept(&self) -> bool {
+        self.card_not_kept
     }
 
     /// Takes the copy the die's changed blocks are found against, where the state is kept: the die as the session `s`
@@ -598,6 +606,16 @@ impl<E: Opens> Phone<E> {
         self.kept.shadow = None;
         self.kept.unkept = None;
         why.clone_into(&mut self.kept.not_kept);
+    }
+
+    /// The host could not keep the memory card as it was at this start (`ngfxe_app_shell::startdie::SHARED_CARDS`): said
+    /// once, and in the status for as long as the phone runs, since no snapshot of this run opens without that card.
+    pub fn card_not_kept<H: Host>(&mut self, h: &mut H) {
+        if core::mem::replace(&mut self.kept.card_not_kept, true) {
+            return;
+        }
+        Self::notice(h, Notice::error(ngfxe_app_shell::startdie::CARD_NOT_KEPT));
+        self.publish_status(h, true);
     }
 
     /// Whether the phone's state is wanted kept but its keep is not open ([`Phone::keep_off`]).

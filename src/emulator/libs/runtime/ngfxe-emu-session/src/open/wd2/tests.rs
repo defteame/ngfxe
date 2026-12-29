@@ -520,6 +520,7 @@ fn check_card_snapshot(board: &'static Board) {
             Some("refusing snapshot: start.snap was taken with a memory card in the phone, and none is in now")
         )
     );
+    assert_eq!(e.taken_by, None, "no other version's: the card alone is missing");
     let mut bare = session_on(board, &die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
     let _ = lines_of(&mut bare);
     bare.command(Command::LoadSnapshot(snap));
@@ -530,4 +531,5 @@ fn check_card_snapshot(board: &'static Board) {
                 == "refusing snapshot: the snapshot was taken with a memory card in the phone, and none is in now"),
         "{said:#?}"
     );
+    assert_eq!(bare.load_taken_by(), None, "nor by the command");
 }

@@ -1138,6 +1138,15 @@ describe("the menus and dialogs", () => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, rewind: null } }));
     });
     expect(groups()).toEqual(["save", "saved", "rewind"]);
+    // the memory card of this start could not be kept: said over the list for as long as the phone runs
+    const lost = "a snapshot saved now won't open later";
+    expect(screen.queryByText(new RegExp(lost))).toBeNull();
+    act(() => {
+      h.store.setState((s) => ({
+        phone: s.phone && { ...s.phone, status: { ...s.phone.status, card_not_kept: true } },
+      }));
+    });
+    expect(screen.getByText(new RegExp(lost)).closest("[data-card-not-kept]")).not.toBeNull();
   });
 
   it("edit the key map: checked as typed, refused with its errors, saved", async () => {

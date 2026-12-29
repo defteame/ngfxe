@@ -20,6 +20,10 @@ import { SnapshotList } from "../../home";
 import { ActionButton } from "./ActionButton";
 import { Group } from "./Group";
 
+/** Over the list where the memory card of this start could not be kept (the status's `card_not_kept`). */
+const CARD_NOT_KEPT =
+  "The memory card as it was at this start could not be kept, so a snapshot saved now won't open later. Stop the phone and start it again before you save one.";
+
 /** The captures from before the phone's failures, each with *Start from it*; `capture`: the one this session left, with
  *  what a report needs of it under *Details*. */
 function BeforeFailure({ phone, capture }: { phone: string; capture: FailureCapture | null }) {
@@ -98,6 +102,11 @@ export function SnapshotsTab({ phone }: { phone: PhoneSession }) {
         </div>
       </Group>
       <Group title="Saved" name="saved">
+        {phone.status.card_not_kept ? (
+          <p className="text-body text-muted-foreground" data-card-not-kept="">
+            {CARD_NOT_KEPT}
+          </p>
+        ) : null}
         <SnapshotList phone={phone.key} running={true} only="saved" />
       </Group>
       {captures && !phone.rewind ? <BeforeFailure phone={phone.key} capture={null} /> : null}

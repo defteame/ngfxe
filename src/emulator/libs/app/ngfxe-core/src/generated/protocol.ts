@@ -5963,6 +5963,11 @@ not_kept: string,
  */
 files_gone: boolean,
 /**
+ * The phone's memory card as it was at this start could not be kept beside its replay: a snapshot saved in this run
+ * won't open later. The Snapshots section says so over its list.
+ */
+card_not_kept: boolean,
+/**
  * Why the phone's sound is heard nowhere now: this computer has no sound output, or none that opens. Empty while
  * it has one, and in a browser, which has its own say.
  */

@@ -43,6 +43,15 @@ pub const NO_START_DIE: &str = "the flash image the snapshot was taken on is no 
 pub const SNAPSHOT_WITHOUT_IMAGE: &str = "This snapshot can't start: the flash image it was taken on is no longer \
                                           here. The phone's memory and its other snapshots are as they were.";
 
+/// What a start from a snapshot is refused with where the memory card it was taken with was not kept with its start.
+pub const SNAPSHOT_WITHOUT_CARD: &str = "This snapshot can't start: the copy of the memory card it was taken with is \
+                                         not here. The phone, its memory card and its other snapshots are as they were.";
+
+/// What is said where a start's memory card could not be kept ([`SHARED_CARDS`]), while the phone runs: a snapshot of
+/// this run would be refused later ([`SNAPSHOT_WITHOUT_CARD`]).
+pub const CARD_NOT_KEPT: &str = "The memory card as it was at this start could not be kept, so a snapshot saved now \
+                                 won't open later. Stop the phone and start it again before you save one.";
+
 /// A whole die's hash as a session with snapshots computes it (its bytes as laid: a whole die is laid as it is).
 #[must_use]
 pub fn die_hash(bytes: &[u8]) -> u64 {
@@ -245,6 +254,15 @@ pub const CARD_NOTE: &str = ".digest";
 pub fn card_stamp(file: &[u8]) -> Option<(u64, u64)> {
     let tail = file.len().checked_sub(8).and_then(|at| file.get(at..))?;
     Some((file.len() as u64, u64::from_le_bytes(tail.try_into().ok()?)))
+}
+
+/// The memory card's file as it was when its stamp was `stamp`, in the file as it is now: a running phone adds to the
+/// file's end what it writes to its card, so what the file held at the start is its first part still. `None` where the
+/// file was written whole since.
+#[must_use]
+pub fn card_at(file: &[u8], stamp: (u64, u64)) -> Option<&[u8]> {
+    let then = file.get(..usize::try_from(stamp.0).ok()?)?;
+    (card_stamp(then) == Some(stamp)).then_some(then)
 }
 
 /// The note beside a phone's own card ([`CARD_NOTE`]): the stamp of the file it was written for ([`card_stamp`]) and the
@@ -513,6 +531,12 @@ mod tests {
         let stamp = card_stamp(&file).unwrap();
         assert_eq!(stamp, (19, 0x1122_3344_5566_7788));
         assert_eq!(card_stamp(&[1, 2, 3]), None);
+        // the file as it was, in the one that was added to since; not in one written whole again
+        let added = [file.as_slice(), &[9; 20]].concat();
+        assert_eq!(card_at(&file, stamp), Some(file.as_slice()));
+        assert_eq!(card_at(&added, stamp), Some(file.as_slice()));
+        assert_eq!(card_at(&added[1..], stamp), None);
+        assert_eq!(card_at(&file[..18], stamp), None);
         let note = card_note_text(stamp, (62_720, 0xabc));
         assert_eq!(card_noted(note.as_bytes(), stamp), Some((62_720, 0xabc)));
         // another state of the file: another length or another check

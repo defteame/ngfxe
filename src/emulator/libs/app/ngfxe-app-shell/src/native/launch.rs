@@ -274,19 +274,18 @@ pub fn link_card(at: &Path, card: (u32, u64)) -> bool {
 }
 
 /// Keeps a start's memory card for its replay folder, off the start path (a thread of its own, once the session runs):
-/// `src`, the card the start laid, read again and taken only where it is still the file of `stamp` (the phone may have
-/// written to its card since); its state worked out and named on the folder's `start.hash` first, then kept as the
-/// shared file where it is new, and linked at `at` (the folder's `start.mmc`); and for the phone's own card (`own`)
-/// noted beside it, so the next start with it writes nothing. The card's sectors and digest.
+/// `src`, the card the start laid, read again and taken as it was at the start, by its `stamp` (what the phone has
+/// written to its card since is behind it: [`startdie::card_at`]); its state worked out and named on the folder's
+/// `start.hash` first, then kept as the shared file where it is new, and linked at `at` (the folder's `start.mmc`); and
+/// for the phone's own card (`own`) noted beside it, so the next start with it writes nothing. The card's sectors and
+/// digest.
 ///
 /// # Errors
-/// Why the card is not kept, in words: it changed, does not read, or does not write.
+/// Why the card is not kept, in words: it was written whole since, does not read, or does not write.
 pub fn keep_card(at: &Path, src: &Path, stamp: (u64, u64), own: Option<&Path>) -> Result<(u32, u64), String> {
-    let bytes = read_from(src).map_err(|e| format!("{}: {e}", src.display()))?;
-    if startdie::card_stamp(&bytes) != Some(stamp) {
-        return Err(format!("{} changed since the start", src.display()));
-    }
-    let image = ngfxe_card::Image::open(&bytes).map_err(|e| format!("{}: {e}", src.display()))?;
+    let file = read_from(src).map_err(|e| format!("{}: {e}", src.display()))?;
+    let bytes = startdie::card_at(&file, stamp).ok_or_else(|| format!("{} changed since the start", src.display()))?;
+    let image = ngfxe_card::Image::open(bytes).map_err(|e| format!("{}: {e}", src.display()))?;
     let card = (image.sectors(), image.digest());
     let folder = at.parent().ok_or("a card copy in no folder")?;
     let replays = folder.parent().ok_or("a replay folder in no folder")?;
@@ -294,7 +293,7 @@ pub fn keep_card(at: &Path, src: &Path, stamp: (u64, u64), own: Option<&Path>) -
     name_card(folder, Some(card))?;
     let shared = shared_card(replays, card);
     if !shared.is_file() {
-        write_atomic(&shared, &bytes)?;
+        write_atomic(&shared, bytes)?;
     }
     let _ = std::fs::remove_file(at);
     let _ = std::fs::hard_link(&shared, at);
@@ -755,6 +754,42 @@ mod tests {
             own_card_noted(&dir.card(), &std::fs::read(dir.card()).unwrap()),
             Some((b.sectors(), b.digest()))
         );
+    }
+
+    /// The phone writes to its card before the start's copy of it is made: the copy is the card as the start laid it.
+    #[test]
+    fn a_card_written_to_since_the_start_is_kept_as_it_was() {
+        let t = TempDir::new("replays-card-written").unwrap();
+        let dir = PhoneDir::new(t.path().join("phone"));
+        let own = dir.card();
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        let (then, mut now) = (card(0xA5), card(0xA5));
+        let (mut written, file) = ngfxe_card::Written::whole(&then);
+        write_atomic(&own, &file).unwrap();
+        let stamp = startdie::card_stamp(&file).unwrap();
+        let copy = next_replay(&dir, &[]).join(START_DIE);
+        std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        keep_start(&copy, &die(1)).unwrap();
+        // two writes of the phone's, each added to the file's end
+        for (n, fill) in [(8, 1u8), (9, 2)] {
+            assert!(now.write(n, &[fill; ngfxe_card::SECTOR]));
+            let mut file = std::fs::read(&own).unwrap();
+            let add = written.add(&now).unwrap();
+            assert_eq!(add.at, file.len() as u64);
+            file.extend_from_slice(&add.bytes);
+            write_atomic(&own, &file).unwrap();
+        }
+        let laid = (then.sectors(), then.digest());
+        let at = copy.with_extension(ngfxe_desc::media::slot::MMC);
+        assert_eq!(keep_card(&at, &own, stamp, Some(&own)), Ok(laid));
+        assert_eq!(card_in(&dir, 1), laid);
+        // the phone's own card is as it wrote it, and the next start knows it for another one
+        let bytes = std::fs::read(&own).unwrap();
+        assert_eq!(ngfxe_card::Image::open(&bytes).unwrap().digest(), now.digest());
+        assert_eq!(own_card_noted(&own, &bytes), None);
+        // written whole since: nothing of the start is in it, and nothing is kept
+        write_atomic(&own, &now.to_file()).unwrap();
+        assert!(keep_card(&at, &own, stamp, Some(&own)).is_err());
     }
 
     #[test]

@@ -6,12 +6,14 @@
 //! on.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 
 use ngfxe_app_shell::native::folders::{PhoneDir, Roots, unix_now};
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_host::placement::Policy;
 
+use super::core_thread::In;
 use crate::driver;
 
 /// The placement policy the desktop's machine runs under (`ngfxe_host::placement`): `NGFXE_PLACEMENT` when set, else
@@ -52,9 +54,17 @@ pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionIn
 ///
 /// The memory card is kept once for every start that has it (`ngfxe_app_shell::startdie::SHARED_CARDS`), unpacked: one
 /// known already (by the note beside the phone's own card, or by the name a replay folder gives it) is linked in and
-/// nothing is written; a new one is kept on a thread of its own (`ngfxe_app_shell::native::launch::keep_card`), off the
-/// start's path.
-pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, from: &Path, card: Option<&Path>) {
+/// nothing is written; a new one is kept (`ngfxe_app_shell::native::launch::keep_card`), on a thread of its own, off the
+/// start's path, where the phone goes on from what its folder keeps (`goes_on`: what it writes to its card goes to the
+/// file's end), else at once, before its files are written whole. One that can't be kept is said (`said`).
+pub(crate) fn media_from(
+    inputs: &mut SessionInputs,
+    options: &SessionOptions,
+    from: &Path,
+    card: Option<&Path>,
+    goes_on: bool,
+    said: &Sender<In>,
+) {
     use ngfxe_emu_session::open::media::{MMC, beside, longest, media_beside};
     let copied = !matches!(&options.media.image, Some(ngfxe_emu_proto::options::ImageSource::Flash(p)) if Path::new(p.as_str()) == from);
     let from = from.display().to_string();
@@ -74,7 +84,7 @@ pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, f
             && copied
         {
             if own == MMC {
-                card_for(Path::new(&at), Path::new(&src), card, b);
+                card_for((Path::new(&at), Path::new(&src)), card, b, goes_on, said);
             } else {
                 let _ = ngfxe_app_shell::native::launch::keep_copy(Path::new(&at), b);
             }
@@ -86,9 +96,9 @@ pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, f
 }
 
 /// The memory card a start's replay folder has (`at`, its `start.mmc`), `src` the file it was read from (the phone's own
-/// card, `own`, or a replay's), `bytes` as read: known already, linked in and nothing written; else kept on a thread of
-/// its own once read again (`ngfxe_app_shell::native::launch::keep_card`).
-fn card_for(at: &Path, src: &Path, own: Option<&Path>, bytes: &[u8]) {
+/// card, `own`, or a replay's), `bytes` as read: known already, linked in and nothing written; else kept once read again
+/// (`ngfxe_app_shell::native::launch::keep_card`), on a thread of its own where the phone `goes_on` ([`media_from`]).
+fn card_for((at, src): (&Path, &Path), own: Option<&Path>, bytes: &[u8], goes_on: bool, said: &Sender<In>) {
     use ngfxe_app_shell::native::launch;
     let Some(stamp) = ngfxe_app_shell::startdie::card_stamp(bytes) else {
         return;
@@ -100,10 +110,27 @@ fn card_for(at: &Path, src: &Path, own: Option<&Path>, bytes: &[u8]) {
     if known.is_some_and(|c| launch::link_card(at, c)) {
         return;
     }
-    let (at, src, own) = (at.to_path_buf(), src.to_path_buf(), own.map(Path::to_path_buf));
-    let _ = std::thread::Builder::new()
+    let (at, src, own, said) = (
+        at.to_path_buf(),
+        src.to_path_buf(),
+        own.map(Path::to_path_buf),
+        said.clone(),
+    );
+    let (lost, copy) = (said.clone(), at.clone());
+    let keep = move || {
+        if launch::keep_card(&at, &src, stamp, own.as_deref()).is_err() {
+            let _ = said.send(In::CardNotKept(at));
+        }
+    };
+    if !goes_on {
+        keep();
+    } else if std::thread::Builder::new()
         .name(String::from("replay card"))
-        .spawn(move || launch::keep_card(&at, &src, stamp, own.as_deref()));
+        .spawn(keep)
+        .is_err()
+    {
+        let _ = lost.send(In::CardNotKept(copy));
+    }
 }
 
 /// This build of ngfxe's identity for its translators' stores (`ngfxe_app_shell::xlat_store`): its version and the

@@ -317,6 +317,8 @@ impl Core {
             &options,
             &l.from,
             snap.is_none().then(|| dir.card()).as_deref(),
+            l.from_kept_die,
+            &self.me,
         );
         // a medium that is not there is laid erased where the phone never had it; lost, the start is refused
         let from = match (&snap, l.from_kept_die) {
@@ -334,11 +336,13 @@ impl Core {
         }
         // the replays' cards no folder names any more, now that this start's names its own
         launch::sweep_cards(&dir);
+        let mut cardless = false;
         if let Some(s) = &snap {
             options.snapshots.restore = Some(HostPath(s.display().to_string()));
             inputs.restore = Some(
                 std::fs::read(s).map_err(|e| refused(BlobKind::Restore, &s.display().to_string(), &e.to_string())),
             );
+            cardless = crate::kept::without_its_card(&inputs);
         }
         // the card in the phone's folder, where the snapshot has another
         let mut card = crate::kept::CardAtStart::default();
@@ -473,6 +477,7 @@ impl Core {
                 let memory = file.and_then(|s| phones::memory_in(&dir, s, &img.path, o.sim).ok());
                 let file = file.map(slash).unwrap_or_default();
                 let key = cards::phone_key(&dir.slug());
+                let e = crate::kept::said_of_card(e, cardless);
                 self.not_opened(crate::snapshot_memory::refused(e, &key, &file, memory));
             }
         }

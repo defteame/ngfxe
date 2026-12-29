@@ -1976,6 +1976,7 @@ impl<E: Opens> Phone<E> {
         // the state not kept, while it is not: the bar's mark
         self.kept.why_not_kept().clone_into(&mut st.not_kept);
         st.files_gone = self.kept.files_gone();
+        st.card_not_kept = self.kept.card_not_kept();
         self.no_sound.clone_into(&mut st.no_sound);
         // the phone's use of its camera and microphone, where the page asks for them on demand
         let live = self.s.live_status();

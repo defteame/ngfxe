@@ -35,7 +35,7 @@ use ngfxe_app_shell::web::store::Store;
 ///
 /// The memory card is kept once for every start that has it (`startdie::SHARED_CARDS`): one known already (by the note
 /// beside the phone's own card, or by the name a replay folder gives it) is named on the copy's `start.hash` and nothing
-/// is written; a new one is kept by the [`CardJob`] this returns, run once the session runs.
+/// is written; a new one is kept by the [`CardJob`] this returns.
 pub(super) async fn read_beside(
     store: &Store,
     so: &SessionOptions,
@@ -121,10 +121,14 @@ fn folder_of(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(f, _)| f)
 }
 
-/// A start's memory card kept for its replay folder once the session runs, off the start's path: read again from `src`
-/// and taken only where it is still the file of `stamp` (the phone may have written to it since); its state worked out
-/// (`ngfxe_card::Image::digest`), named on the folder's `start.hash` first, kept as the shared file where it is new
-/// (`startdie::SHARED_CARDS`), and for the phone's own card (`own`) noted beside it, so the next start writes none.
+/// A start's memory card kept for its replay folder: read again from `src` and taken as it was at the start, by its
+/// `stamp` (`startdie::card_at`); its state worked out (`ngfxe_card::Image::digest`), named on the folder's `start.hash`
+/// first, kept as the shared file where it is new (`startdie::SHARED_CARDS`), and for the phone's own card (`own`) noted
+/// beside it, so the next start writes none.
+///
+/// Run once the session runs, off the start's path, where the phone goes on from what its folder keeps: what it writes to
+/// its card goes to the file's end. A phone that starts from anything else has its files written whole first, so there it
+/// is run before the session opens.
 pub(super) struct CardJob {
     at: String,
     src: String,
@@ -133,24 +137,35 @@ pub(super) struct CardJob {
 }
 
 impl CardJob {
-    /// Runs it: the card's sectors and digest, or why not in words (said nowhere: a replay without its card is what a
-    /// start that could not keep one leaves).
-    pub(super) async fn run(self, store: &Store) -> Result<(u32, u64), String> {
-        use ngfxe_app_shell::startdie;
-        let bytes = super::power::read_kept(store, &self.src)
-            .await?
-            .ok_or_else(|| format!("{} is gone", self.src))?;
-        if startdie::card_stamp(&bytes) != Some(self.stamp) {
-            return Err(format!("{} changed since the start", self.src));
+    /// Runs it: whether the card is kept. Why it is not goes to the browser's console; the person is told by the running
+    /// phone (`Phone::card_not_kept`).
+    pub(super) async fn run(self, store: &Store) -> bool {
+        let r = self.keep(store).await;
+        if let Err(why) = &r {
+            web_sys::console::info_1(&format!("the replay's memory card not kept: {why}").into());
         }
-        let image = ngfxe_card::Image::open(&bytes).map_err(|e| format!("{}: {e}", self.src))?;
+        r.is_ok()
+    }
+
+    /// The card's sectors and digest once it is kept, or why it is not, in words.
+    async fn keep(self, store: &Store) -> Result<(u32, u64), String> {
+        use ngfxe_app_shell::startdie;
+        let file = match read_again(store, &self.src).await? {
+            Some(b) => b,
+            None => super::power::read_kept(store, &self.src)
+                .await?
+                .ok_or_else(|| format!("{} is gone", self.src))?,
+        };
+        let bytes =
+            startdie::card_at(&file, self.stamp).ok_or_else(|| format!("{} changed since the start", self.src))?;
+        let image = ngfxe_card::Image::open(bytes).map_err(|e| format!("{}: {e}", self.src))?;
         let card = (image.sectors(), image.digest());
         let folder = folder_of(&self.at);
         // named before it is written: a start's sweep keeps what a folder names
         super::power::name_card(store, folder, Some(card)).await?;
         let shared = super::power::shared_card(folder_of(folder), card);
         if !store.exists(&shared).await {
-            store.write(&shared, &bytes).await?;
+            store.write(&shared, bytes).await?;
         }
         if let Some(own) = &self.own {
             let note = startdie::card_note_text(self.stamp, card);

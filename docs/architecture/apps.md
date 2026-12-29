@@ -188,6 +188,14 @@ three sessions, counting the one starting, and any older one whose start die a s
 hashes alone (`ngfxe_app_shell::launch::needed`): a snapshot restores only onto that die, and the folder holds at most
 one such copy per die, which goes at the first start after its last snapshot is deleted.
 
+The memory card a phone starts with is kept once for every start that had it, in `replays/cards/`
+(`ngfxe_app_shell::startdie::SHARED_CARDS`), and named on the second line of the start's `start.hash`. A phone that goes
+on from its kept die runs while a new card is copied: what it writes to its card goes to the end of the card's file, so
+the card as it was at the start is that file's first part (`startdie::card_at`). A phone that starts from anything else
+has its files written whole, so there the card is copied before it runs. Where the card can't be kept, the running phone
+says so, once and over its list of snapshots, because a snapshot of that run won't open later: a start from a snapshot
+without its card is refused in one sentence, and the phone's own card is left as it is.
+
 A phone's first session starts from the library's flash image itself and copies nothing, so a snapshot taken in it needs
 that image. Before another image takes its place (an update, a build, a file taken in) or it is deleted, both apps keep
 it, packed, in `replays/images/<die's hash>.nor.gz` with the media beside it, in the folder of each phone whose
