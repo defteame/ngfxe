@@ -263,10 +263,14 @@ describe("the ready-made images' rules, held to ngfxe-images by its cases", () =
 
   for (const c of cases.opens) {
     it(`opens what came down as the Rust does: ${c.name}`, async () => {
-      const r = await rules.openImage(rules.readImage(c.image), unbase64(c.got));
+      const r = await rules.openImage(
+        rules.readImage(c.image),
+        new rules.InMemory(unbase64(c.got)),
+        new rules.InMemory(),
+      );
       if ("die" in r) {
         expect(c.error).toBeNull();
-        expect(await rules.sha256Hex(r.die)).toBe(c.die);
+        expect(await r.die.sha256()).toBe(c.die);
       } else {
         expect(r.error).toBe(c.error);
       }
@@ -340,8 +344,9 @@ describe("the ready-made images' rules, held to ngfxe-images by its cases", () =
       }
     }
     for (const c of opens) {
-      const r = await rules.openMedium(c.medium as rules.Medium, unbase64(c.got));
-      expect("die" in r ? { is: await rules.sha256Hex(r.die), error: null } : { is: null, error: r.error }).toEqual({
+      const got = new rules.InMemory(unbase64(c.got));
+      const r = await rules.openMedium(c.medium as rules.Medium, got, new rules.InMemory());
+      expect("die" in r ? { is: await r.die.sha256(), error: null } : { is: null, error: r.error }).toEqual({
         is: c.is,
         error: c.error,
       });

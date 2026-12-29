@@ -746,12 +746,63 @@ export async function sha256Hex(b: Uint8Array): Promise<string> {
   return h;
 }
 
-/** `verify::check`: why `bytes` are not the file of `size` and `sha256`, or null. */
-export async function check(what: string, size: number, sha256: string, bytes: Uint8Array): Promise<string | null> {
-  if (bytes.length !== size) {
-    return `the ${what} is ${bytes.length} bytes; the manifest says ${size}`;
+/** A file these rules read a part at a time and never hold whole: what came down, what it unpacks to. */
+export interface Held {
+  /** Its size, bytes. */
+  size(): Promise<number>;
+  /** Its `n` bytes from `at` on, fewer where it ends before. */
+  read(at: number, n: number): Promise<Uint8Array>;
+  /** Its SHA-256, lower-case hex; throws, in `cannotHash`'s words, where nothing works one out. */
+  sha256(): Promise<string>;
+}
+
+/** A file filled from its start on. */
+export interface Filled extends Held {
+  /** Puts `bytes` at its end. */
+  add(bytes: Uint8Array): Promise<void>;
+}
+
+/** A small file in memory. */
+export class InMemory implements Filled {
+  private bytes: Uint8Array;
+
+  constructor(bytes: Uint8Array = new Uint8Array(0)) {
+    this.bytes = bytes;
   }
-  const got = await sha256Hex(bytes);
+
+  /** What it holds. */
+  all(): Uint8Array {
+    return this.bytes;
+  }
+
+  size(): Promise<number> {
+    return Promise.resolve(this.bytes.length);
+  }
+
+  read(at: number, n: number): Promise<Uint8Array> {
+    return Promise.resolve(this.bytes.subarray(at, at + n));
+  }
+
+  sha256(): Promise<string> {
+    return sha256Hex(this.bytes);
+  }
+
+  add(bytes: Uint8Array): Promise<void> {
+    const all = new Uint8Array(this.bytes.length + bytes.length);
+    all.set(this.bytes);
+    all.set(bytes, this.bytes.length);
+    this.bytes = all;
+    return Promise.resolve();
+  }
+}
+
+/** `verify::check`: why `file` is not the one of `size` and `sha256`, or null. */
+export async function check(what: string, size: number, sha256: string, file: Held): Promise<string | null> {
+  const n = await file.size();
+  if (n !== size) {
+    return `the ${what} is ${n} bytes; the manifest says ${size}`;
+  }
+  const got = await file.sha256();
   return got === sha256 ? null : `the ${what}'s SHA-256 is ${got}; the manifest says ${sha256}`;
 }
 
@@ -821,27 +872,33 @@ function bodyStart(gz: Uint8Array, end: number): number {
   return pos;
 }
 
-/** `gzip::gunzip`: the data of one gzip member, at most `limit` bytes. The header and the trailer's claim are read
- *  here, in the Rust's words; the DEFLATE stream is the browser's `DecompressionStream` (which checks the trailer's
- *  CRC-32 and length itself), its output bounded by the claim. */
-export async function gunzip(gz: Uint8Array, limit: number): Promise<Uint8Array> {
-  if (gz.length < 18) {
+/** How much of a member is read at a time. Its header ends within the first piece, though a name in it has no bound. */
+const PIECE = 256 * 1024;
+
+/** `gzip::gunzip`: the data of one gzip member, at most `limit` bytes, into `out`. The header and the trailer's claim are
+ *  read here, in the Rust's words; the DEFLATE stream is the browser's `DecompressionStream` (which checks the
+ *  trailer's CRC-32 and length itself), its output bounded by the claim. A piece is read only as the stream takes it, so
+ *  neither side is ever in memory whole. */
+export async function gunzip(gz: Held, limit: number, out: Filled): Promise<void> {
+  const size = await gz.size();
+  if (size < 18) {
     throw new GzipError("too short for a gzip member");
   }
-  if (gz[0] !== 0x1f || gz[1] !== 0x8b) {
+  const end = size - 8;
+  const head = await gz.read(0, PIECE);
+  if (head[0] !== 0x1f || head[1] !== 0x8b) {
     throw new GzipError("not a gzip member (no 1F 8B)");
   }
-  const method = gz[2] ?? 0;
-  const flg = gz[3] ?? 0;
+  const method = head[2] ?? 0;
+  const flg = head[3] ?? 0;
   if (method === 8 && flg & 0xe0) {
     throw new GzipError(`reserved flag bits set (FLG 0x${flg.toString(16).toUpperCase().padStart(2, "0")})`);
   }
   if (method !== 8) {
     throw new GzipError(`compression method ${method}, not DEFLATE`);
   }
-  const end = gz.length - 8;
-  bodyStart(gz, end);
-  const claimed = le32(gz, end + 4);
+  bodyStart(head, Math.min(end, head.length));
+  const claimed = le32(await gz.read(end, 8), 4);
   if (claimed > limit) {
     throw new GzipError(`it claims ${claimed} bytes; at most ${limit} are expected`);
   }
@@ -849,9 +906,27 @@ export async function gunzip(gz: Uint8Array, limit: number): Promise<Uint8Array>
   if (!Decompression) {
     throw new GzipError("this browser cannot inflate gzip (no DecompressionStream)");
   }
-  const out = new Uint8Array(claimed);
+  // what the two files' storage refuses is its own error, not the stream's
+  const refused: { why?: unknown } = {};
+  const kept = (why: unknown): never => {
+    refused.why = why;
+    throw why;
+  };
+  let at = 0;
+  const packed = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(c) {
+      const piece = await gz.read(at, PIECE).catch(kept);
+      at += piece.length;
+      if (piece.length > 0) {
+        c.enqueue(piece as Uint8Array<ArrayBuffer>);
+      }
+      if (at >= size || piece.length === 0) {
+        c.close();
+      }
+    },
+  });
   let got = 0;
-  const reader = new Blob([gz as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new Decompression("gzip")).getReader();
+  const reader = packed.pipeThrough(new Decompression("gzip")).getReader();
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -862,30 +937,40 @@ export async function gunzip(gz: Uint8Array, limit: number): Promise<Uint8Array>
         void reader.cancel();
         throw new GzipError(`it inflates to ${claimed + 1} bytes; its trailer says ${claimed}`);
       }
-      out.set(value, got);
+      await out.add(value).catch(kept);
       got += value.length;
     }
   } catch (e) {
-    throw e instanceof GzipError ? e : new GzipError(`the DEFLATE stream does not decode (${errorText(e)})`);
+    if ("why" in refused) {
+      void reader.cancel().catch(() => undefined);
+      throw refused.why;
+    }
+    if (e instanceof GzipError) {
+      throw e;
+    }
+    throw new GzipError(`the DEFLATE stream does not decode (${errorText(e)})`);
   }
   if (got !== claimed) {
     throw new GzipError(`it inflates to ${got} bytes; its trailer says ${claimed}`);
   }
-  return out;
 }
 
-/** `verify::open_image`: the die out of what came down, or why not. The die itself is taken only when it is exactly
- *  the manifest's (a server that sent the member with `Content-Encoding: gzip`, which `fetch` honours unasked). */
-export const openImage = (img: Image, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
-  openMember("image file", "die", img.image, img.file, got);
+/** A member opened: the file with its content (`got` itself, or `out` filled), or why there is none. */
+export type Opened = { die: Held } | { error: string };
+
+/** `verify::open_image`: the die out of what came down (`got`), unpacked into the empty `out`, or why not. The die itself
+ *  is taken only when it is exactly the manifest's (a server that sent the member with `Content-Encoding: gzip`, which
+ *  `fetch` honours unasked). */
+export const openImage = (img: Image, got: Held, out: Filled): Promise<Opened> =>
+  openMember("image file", "die", img.image, img.file, got, out);
 
 /** `verify::open_medium`: one of an image's other media out of what came down for it, checked as the die is. */
-export const openMedium = (m: Medium, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
-  openMember("other medium's file", "other medium", m.image, m.file, got);
+export const openMedium = (m: Medium, got: Held, out: Filled): Promise<Opened> =>
+  openMember("other medium's file", "other medium", m.image, m.file, got, out);
 
 /** `verify::open_profile`: the translator's profile out of what came down for it, checked as the die is. */
-export const openProfile = (p: Profile, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
-  openMember("profile's file", "profile", p.image, p.file, got);
+export const openProfile = (p: Profile, got: Held, out: Filled): Promise<Opened> =>
+  openMember("profile's file", "profile", p.image, p.file, got, out);
 
 /** A member's content, or why not; the file and what it holds by their names in the words. */
 async function openMember(
@@ -893,24 +978,27 @@ async function openMember(
   imageWords: string,
   image: Sized,
   file: Remote,
-  got: Uint8Array,
-): Promise<{ die: Uint8Array } | { error: string }> {
-  const n = got.length;
-  if (n === image.size && n !== file.size && (await sha256Hex(got)) === image.sha256) {
+  got: Held,
+  out: Filled,
+): Promise<Opened> {
+  const n = await got.size();
+  if (n === image.size && n !== file.size && (await got.sha256()) === image.sha256) {
     return { die: got };
   }
   const why = await check(fileWords, file.size, file.sha256, got);
   if (why !== null) {
     return { error: why };
   }
-  let die: Uint8Array;
   try {
-    die = await gunzip(got, image.size);
+    await gunzip(got, image.size, out);
   } catch (e) {
+    if (!(e instanceof GzipError)) {
+      throw e; // the storage's
+    }
     return { error: `the image file does not inflate: ${errorText(e)}` };
   }
-  const bad = await check(imageWords, image.size, image.sha256, die);
-  return bad === null ? { die } : { error: bad };
+  const bad = await check(imageWords, image.size, image.sha256, out);
+  return bad === null ? { die: out } : { error: bad };
 }
 
 /** `stamps_media`: whether a stamp's `die.media` (`named`) lists exactly the media `want`, each by its own name (the last
@@ -933,7 +1021,7 @@ function stampsMedia(named: unknown, want: readonly Medium[]): boolean {
 /** `verify::check_stamp`: why a factory stamp does not come with `img`, or null. */
 export async function checkStamp(img: Image, stamp: Uint8Array): Promise<string | null> {
   if (img.stamp !== null) {
-    const bad = await check("stamp", img.stamp.size, img.stamp.sha256, stamp);
+    const bad = await check("stamp", img.stamp.size, img.stamp.sha256, new InMemory(stamp));
     if (bad !== null) {
       return bad;
     }

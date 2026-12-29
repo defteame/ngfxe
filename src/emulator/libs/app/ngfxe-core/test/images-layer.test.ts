@@ -107,6 +107,8 @@ interface Quirks {
   memberFails?: boolean;
   /** A `HEAD` (the layer's probe after a failure) gets no answer: only an abort ends it. */
   probeHangs?: boolean;
+  /** The core's storage, where the layer's partial files are in it too (`sharedPartials`). */
+  store?: Map<string, Uint8Array>;
 }
 
 interface Request_ {
@@ -234,7 +236,10 @@ function fakeCore(store: Map<string, Uint8Array>, got: { type: string; [k: strin
         );
       } else if (c.type === "import") {
         const paths = c.paths as string[];
-        paths.forEach((p, i) => store.set(p, new Uint8Array(data.files?.[i] as Uint8Array)));
+        for (const [i, p] of paths.entries()) {
+          const f = data.files?.[i] as Uint8Array | Blob;
+          store.set(p, new Uint8Array(f instanceof Blob ? await f.arrayBuffer() : f));
+        }
         post({ type: "import_report", images: 1, phones: 0, left_out: [], notes: [] });
       }
     });
@@ -249,6 +254,42 @@ function fakeCore(store: Map<string, Uint8Array>, got: { type: string; [k: strin
   };
 }
 
+/** Partial files in the core's own storage `store`, as both keep them in the origin-private file system, with the
+ *  largest piece ever asked of one, and an error for a file asked while it is still open. */
+function sharedPartials(store: Map<string, Uint8Array>): { parts: Partials; largest: () => number } {
+  let largest = 0;
+  const open = new Set<string>();
+  const get = (path: string) => store.get(path) ?? new Uint8Array(0);
+  const parts: Partials = {
+    kind: "OPFS",
+    open(path) {
+      if (open.has(path)) return Promise.reject(new Error(`${path} is open already`));
+      open.add(path);
+      store.set(path, get(path));
+      return Promise.resolve({
+        size: () => get(path).length,
+        read(at, n) {
+          largest = Math.max(largest, n);
+          return get(path).slice(at, at + n);
+        },
+        write(at, bytes) {
+          largest = Math.max(largest, bytes.length);
+          const next = new Uint8Array(Math.max(get(path).length, at + bytes.length));
+          next.set(get(path));
+          next.set(bytes, at);
+          store.set(path, next);
+        },
+        truncate: (n) => void store.set(path, get(path).slice(0, n)),
+        close: () => Promise.resolve(void open.delete(path)),
+      });
+    },
+    file: (path) =>
+      open.has(path) ? Promise.reject(new Error(`${path} is open`)) : Promise.resolve(new Blob([get(path).slice()])),
+    remove: (path) => Promise.resolve(void store.delete(path)),
+  };
+  return { parts, largest: () => largest };
+}
+
 interface Rig {
   pub: Published;
   store: Map<string, Uint8Array>;
@@ -260,14 +301,14 @@ interface Rig {
   until<T extends Event>(pred: (e: Event) => e is T, from?: number): Promise<T>;
 }
 
-function rig(quirks: Quirks = {}, edit?: (p: Published) => void): Rig {
+function rig(quirks: Quirks = {}, edit?: (p: Published) => void, shared?: ReturnType<typeof sharedPartials>): Rig {
   const pub = publish();
   edit?.(pub);
-  const store = new Map<string, Uint8Array>();
+  const store = quirks.store ?? new Map<string, Uint8Array>();
   const core: Rig["core"] = [];
   const page: Event[] = [];
   const seen: Request_[] = [];
-  const parts = memoryPartials();
+  const parts = shared?.parts ?? memoryPartials();
   const port = {
     onmessage: null as ((ev: MessageEvent) => void) | null,
     postMessage(m: unknown) {
@@ -594,6 +635,32 @@ describe("the ready-made images in the worker", () => {
     await listed(r);
     expect(await fetched(r)).toEqual({ kind: "done", key: DIE_KEY });
     expect(r.seen.filter((s) => s.url.endsWith(".nor.gz")).map((s) => s.range)).toEqual([null, "bytes=150000-"]);
+  });
+
+  it("never holds a file whole where the core reads the same storage, and leaves nothing of it there", async () => {
+    const store = new Map<string, Uint8Array>();
+    const shared = sharedPartials(store);
+    r = rig({ store }, undefined, shared);
+    await listed(r);
+    expect(await fetched(r)).toEqual({ kind: "done", key: DIE_KEY });
+    expect(sha(store.get(DIE_KEY) ?? new Uint8Array())).toBe(sha(r.pub.die));
+    expect(
+      [...store.keys()].filter((k) => /partial|writing/.test(k)),
+      "its part and what it unpacked to",
+    ).toEqual([]);
+    // the member and the die, each by its path, before the die that was installed
+    const hashed = r.core.flatMap((c) => (c.type === "hash" ? [String(c.path)] : []));
+    expect(hashed.slice(-3)).toEqual([PART, expect.stringMatching(/^\.writing\/[0-9a-f]+-[0-9a-f]+-part$/), DIE_KEY]);
+    expect(r.pub.member.length).toBeGreaterThan(256 * 1024);
+    expect(shared.largest()).toBeLessThanOrEqual(256 * 1024);
+    // one that is not the manifest's goes the same way, and leaves nothing either
+    for (const k of [...store.keys()]) store.delete(k);
+    r.pub.files.set(
+      `${BASE}${ID}.nor.gz`,
+      r.pub.member.map((b, i) => (i === 99 ? b ^ 1 : b)),
+    );
+    expect(await fetched(r)).toMatchObject({ kind: "failed" });
+    expect([...store.keys()]).toEqual([]);
   });
 
   it("refuses a changed file, deletes it and installs nothing", async () => {

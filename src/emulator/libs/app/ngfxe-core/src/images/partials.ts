@@ -3,8 +3,8 @@
 // (`ngfxe/dies/.partial/<id>.nor.gz.part`, beside the dies the core keeps under its storage root `ngfxe/`), written
 // chunk by chunk through a synchronous access handle (a dedicated worker's), so a tab closed mid-download leaves what
 // came and the next download resumes it. Without such handles (Node, an engine without them, a page that is not a
-// secure context), memory: what came lasts as long as the worker. The dies themselves never pass here: they are
-// installed through the core's `import` (./layer.ts).
+// secure context), memory: what came lasts as long as the worker. A checked member is unpacked into a file of the core's
+// temporaries (`temporary`), which the core takes in through its `import` (./layer.ts), so neither is ever held whole.
 
 /** An open partial file. */
 export interface PartialFile {
@@ -14,8 +14,8 @@ export interface PartialFile {
   write(at: number, bytes: Uint8Array): void;
   /** Cuts it to `n` bytes. */
   truncate(n: number): void;
-  /** What it holds. */
-  readAll(): Uint8Array;
+  /** Its `n` bytes from `at` on, fewer where it ends before. */
+  read(at: number, n: number): Uint8Array;
   /** Lets it go (flushed first). */
   close(): Promise<void>;
 }
@@ -26,6 +26,8 @@ export interface Partials {
   readonly kind: string;
   /** A file by its path below the core's root (`dies/.partial/x.nor.gz.part`), made when missing. */
   open(path: string): Promise<PartialFile>;
+  /** A closed one as the browser hands it out: read as far as it is asked, for as long as the file stays as it is. */
+  file(path: string): Promise<Blob>;
   /** Removes a file (none: nothing). */
   remove(path: string): Promise<void>;
 }
@@ -42,7 +44,7 @@ interface SyncHandle {
 
 interface FileHandle {
   createSyncAccessHandle?(): Promise<SyncHandle>;
-  getFile(): Promise<unknown>;
+  getFile(): Promise<Blob>;
 }
 
 interface DirHandle {
@@ -59,6 +61,8 @@ const split = (path: string): string[] => path.split("/").filter((p) => p !== ""
 class OpfsPartials implements Partials {
   readonly kind = "OPFS";
   private readonly root: DirHandle;
+  /** The handles of the files handed out, by path, until each is removed. */
+  private readonly given = new Map<string, FileHandle>();
 
   constructor(root: DirHandle) {
     this.root = root;
@@ -97,15 +101,15 @@ class OpfsPartials implements Partials {
         }
       },
       truncate: (n) => h.truncate(n),
-      readAll: () => {
-        const out = new Uint8Array(h.getSize());
+      read: (at, n) => {
+        const out = new Uint8Array(Math.max(0, Math.min(n, h.getSize() - at)));
         let done = 0;
         while (done < out.length) {
-          const n = h.read(out.subarray(done), { at: done });
-          if (n <= 0) {
+          const got = h.read(out.subarray(done), { at: at + done });
+          if (got <= 0) {
             break;
           }
-          done += n;
+          done += got;
         }
         return out.subarray(0, done);
       },
@@ -122,10 +126,19 @@ class OpfsPartials implements Partials {
     };
   }
 
+  async file(path: string): Promise<Blob> {
+    const parts = split(path);
+    const name = parts.pop() ?? "";
+    const fh = await (await this.dir(parts, false)).getFileHandle(name);
+    this.given.set(split(path).join("/"), fh); // so it lives until the answer (`open`)
+    return fh.getFile();
+  }
+
   /** Empties the file through its own handle, then removes it. Chrome never counts the bytes a synchronous access
    *  handle writes in the usage it keeps, yet subtracts a file's size when it is removed: a part removed whole leaves
    *  that usage below zero, read back after a restart as nearly 4 GiB (the core's store, `store.rs`, does the same). */
   async remove(path: string): Promise<void> {
+    this.given.delete(split(path).join("/"));
     const parts = split(path);
     const name = parts.pop() ?? "";
     let dir: DirHandle;
@@ -152,17 +165,21 @@ class OpfsPartials implements Partials {
   }
 }
 
+/** A new file's path among the core's temporaries (`store.rs`'s `WRITING`), so one a closed page left goes at a later
+ *  start. It is this worker's own: under a name all tabs share, one tab removes the file another is opening. */
+export function temporary(): string {
+  return `.writing/${Date.now().toString(16)}-${Math.floor(Math.random() * 2 ** 32).toString(16)}-part`;
+}
+
 /** Whether a synchronous handle opens at `root` (a worker of a secure context), tried on a scratch file, as the core's
- *  storage tries. The file is this worker's own: under a name all tabs share, one tab removes the file another is
- *  opening. It is among the core's temporaries (`store.rs`'s `WRITING`), so one a closed page left goes at a later
- *  start. */
+ *  storage tries. */
 async function opensAt(root: DirHandle, p: OpfsPartials): Promise<boolean> {
-  const folder = ".writing";
-  const name = `${Date.now().toString(16)}-${Math.floor(Math.random() * 2 ** 32).toString(16)}-part`;
+  const at = temporary();
+  const [folder = "", name = ""] = split(at);
   try {
-    const f = await p.open(`${folder}/${name}`);
+    const f = await p.open(at);
     await f.close();
-    await p.remove(`${folder}/${name}`);
+    await p.remove(at);
     return true;
   } catch {
     // the file is made by then, and empty: removed as it is, since no handle opens to empty it through
@@ -196,9 +213,13 @@ class MemoryPartials implements Partials {
         put(next);
       },
       truncate: (n) => put(get().slice(0, n)),
-      readAll: () => get().slice(),
+      read: (at, n) => get().slice(at, at + n),
       close: () => Promise.resolve(),
     });
+  }
+
+  file(path: string): Promise<Blob> {
+    return Promise.resolve(new Blob([(this.files.get(split(path).join("/")) ?? new Uint8Array(0)) as BlobPart]));
   }
 
   remove(path: string): Promise<void> {
