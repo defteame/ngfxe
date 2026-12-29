@@ -7,7 +7,8 @@
 //! \[C:run: the folder trees of the 6220, 6610i, 7250i, 5140 and 3220 dies\], and the by-path file system of the Series
 //! 40 2nd Edition (the 3220's Gallery) names its folders by aliases (`predefgallery/predefphotos`). A Series 60 phone (the
 //! 7610, the 6600) has no Gallery folder: a person's files lie in `Nokia/Images` and its like, which its File manager shows
-//! by names of its own, on the memory card too ([`on_series60`]).
+//! by names of its own, on the memory card too ([`on_series60`]). On a communicator and on the 7710 they lie in *My files*,
+//! which the one names so on its drive and the other `Mydocs`.
 
 use ngfxe_app_proto::protocol::{AppKind, FileFrom};
 use ngfxe_media::names::display_name;
@@ -67,6 +68,8 @@ const SERIES60: [(&str, &str); 6] = [
 
 /// The folder the files at the top of a Series 60 phone's own memory are listed in.
 pub const PHONE_MEMORY: &str = "Phone memory";
+/// The folder the other Symbian OS phones keep a person's files in, as they show it, whatever its name on the drive.
+const MY_FILES: &str = "My files";
 /// The folder a Series 60 phone's installed Java apps are listed in.
 pub const JAVA_APPS: &str = "Java apps";
 
@@ -91,6 +94,9 @@ pub fn on_series60(folder: &[String]) -> Vec<String> {
         [top] if top.eq_ignore_ascii_case("Nokia") => vec![PHONE_MEMORY.to_owned()],
         [] => vec![PHONE_MEMORY.to_owned()],
         [top, rest @ ..] if top.eq_ignore_ascii_case("Nokia") => named(rest),
+        [top, rest @ ..] if top.eq_ignore_ascii_case("Mydocs") => std::iter::once(MY_FILES.to_owned())
+            .chain(rest.iter().map(|f| display_name(f)))
+            .collect(),
         _ if place(folder) == Place::Java => vec![JAVA_APPS.to_owned()],
         _ => folder.iter().map(|f| display_name(f)).collect(),
     }
@@ -197,7 +203,7 @@ pub fn own(folder: &[String]) -> bool {
             "images" | "photos" | "recordings" | "received files" | "received",
             ..
         ] | ["received files" | "received", ..]
-            | ["nokia", ..]
+            | ["nokia" | "my files" | "mydocs", ..]
             | ["system", "midlets", ..]
     )
 }
@@ -250,6 +256,8 @@ mod tests {
             ("Gallery/Video clips", false),
             ("java/games/Snake", false),
             ("Nokia/Images", true),
+            ("My files/Downloaded", true),
+            ("Mydocs", true),
             ("System/MIDlets/[1013f50e]", true),
             ("", false),
         ] {
@@ -273,10 +281,10 @@ mod tests {
         }
     }
 
-    /// The folders a Series 60 phone keeps for the kinds are the ones named here, and stay; what is in them, and beside
-    /// them in `Nokia`, is a person's. The card's folders are told by their own flag.
+    /// The folders a Symbian OS phone keeps for the kinds are the ones named here, and stay; what is in them, and beside
+    /// them in the person's own folder, is a person's. The card's folders are told by their own flag.
     #[test]
-    fn a_series_60_phone_s_own_folders_stay() {
+    fn a_symbian_phone_s_own_folders_stay() {
         use ngfxe_app_proto::protocol::series60::{KINDS, is_persons, stays};
         assert_eq!(SERIES60.map(|(raw, _)| raw), KINDS);
         for (path, theirs, stay) in [
@@ -292,6 +300,14 @@ mod tests {
             ("Memory card/Nokia/Images", false, false),
             ("Nokia/../System", false, false),
             ("Nokia/Images\\..\\..\\System", false, false),
+            ("My files", true, true),
+            ("My files/Sound clips", true, true),
+            ("My files/Sounds", true, false),
+            ("my files/Images/Trip", true, false),
+            ("Mydocs/downloaded", true, true),
+            ("Mydocs/Trip", true, false),
+            ("Mydocs/../System", false, false),
+            ("temp", false, false),
             ("", false, false),
         ] {
             assert_eq!((is_persons(&f(path)), stays(&f(path))), (theirs, stay), "{path}");
@@ -363,6 +379,9 @@ mod tests {
             ("Nokia/Others/Sounds", "Other/Sounds"),
             ("Nokia/Trip", "Trip"),
             ("Nokia", "Phone memory"),
+            ("My files/Images/Trip", "My files/Images/Trip"),
+            ("Mydocs", "My files"),
+            ("Mydocs/Sounds", "My files/Sounds"),
             ("", "Phone memory"),
             ("System/MIDlets/[1013f50e]", "Java apps"),
             ("Tools/Images", "Tools/Images"),

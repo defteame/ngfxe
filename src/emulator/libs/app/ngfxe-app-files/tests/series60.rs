@@ -968,7 +968,8 @@ fn a_drive_on_a_diskonchip_is_followed_as_it_grows() {
     r.flash(whole(true, 1_000_000), first.clone());
     let v = r.view();
     assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, None));
-    assert_eq!(listed(&v.files), ["Mydocs/Trip/a.jpg"]);
+    // as the phone shows it, by the name it gives the folder
+    assert_eq!(listed(&v.files), ["My files/Trip/a.jpg"]);
     assert_eq!(drives(&r), [DriveName::Phone]);
     let c = on(&r, DriveName::Phone);
     assert_eq!(
@@ -1024,5 +1025,5 @@ fn a_drive_that_the_first_start_makes_is_waited_for() {
     r.flash(whole(true, 1_000_000), on_a_chip(&[("Mydocs/a.jpg", jpeg(1))]));
     let v = r.view();
     assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, None));
-    assert_eq!(listed(&v.files), ["Mydocs/a.jpg"]);
+    assert_eq!(listed(&v.files), ["My files/a.jpg"]);
 }

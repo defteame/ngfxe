@@ -267,29 +267,38 @@ pub mod predefined {
     }
 }
 
-/// What a computer may change in the own memory of a Series 60 phone (its C:) while the phone runs, by the names of a folder
+/// What a computer may change in the own memory of a Symbian OS phone (its C:) while the phone runs, by the names of a folder
 /// from the drive's top. The page offers nothing else, and whatever carries a change out asks here again. A phone that does
 /// not run has its memory left alone.
 pub mod series60 {
     use super::plain;
 
-    /// The folder with all that is a person's.
-    const TOP: &str = "Nokia";
-    /// The folders in it that the phone keeps for each kind of file.
+    /// The folders a Series 60 phone keeps in [`TOPS`]' first for each kind of file.
     pub const KINDS: [&str; 6] = ["Images", "Sounds", "Videos", "Games", "Installs", "Others"];
+    /// The same of a phone whose own folder is called *My files*.
+    const MY_KINDS: [&str; 4] = ["Images", "Sound clips", "Video clips", "Downloaded"];
+    /// The folder with all that is a person's, by the names the phones have for it, and the ones in it for each kind
+    /// \[C:run: the 7610 and the 6600; the 9500; the 7710\].
+    pub const TOPS: [(&str, &[&str]); 3] = [("Nokia", &KINDS), ("My files", &MY_KINDS), ("Mydocs", &MY_KINDS)];
 
-    /// Whether files and folders may be put into `folder` and deleted from it: `Nokia` and all in it.
-    #[must_use]
-    pub fn is_persons(folder: &[String]) -> bool {
-        folder.first().is_some_and(|top| top.eq_ignore_ascii_case(TOP)) && folder.iter().all(|f| plain(f))
+    /// The folders for each kind in `top`, where that is a person's.
+    fn kinds(top: &str) -> Option<&'static [&'static str]> {
+        let (_, kinds) = TOPS.iter().find(|(t, _)| t.eq_ignore_ascii_case(top))?;
+        Some(kinds)
     }
 
-    /// Whether `folder` is one the phone counts on, which is not deleted: `Nokia`, and its folder for a kind.
+    /// Whether files and folders may be put into `folder` and deleted from it: the person's own folder and all in it.
+    #[must_use]
+    pub fn is_persons(folder: &[String]) -> bool {
+        folder.first().is_some_and(|top| kinds(top).is_some()) && folder.iter().all(|f| plain(f))
+    }
+
+    /// Whether `folder` is one the phone counts on, which is not deleted: the person's own, and its folder for a kind.
     #[must_use]
     pub fn stays(folder: &[String]) -> bool {
         match folder {
-            [top] => top.eq_ignore_ascii_case(TOP),
-            [top, kind] => top.eq_ignore_ascii_case(TOP) && KINDS.iter().any(|k| k.eq_ignore_ascii_case(kind)),
+            [top] => kinds(top).is_some(),
+            [top, kind] => kinds(top).is_some_and(|all| all.iter().any(|k| k.eq_ignore_ascii_case(kind))),
             _ => false,
         }
     }
