@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The page's own buttons beside a phone's case (`./EdgePills.tsx`): a sign in a grey that is read when it is looked for
    and is not in the way otherwise. How strong the sign is and how much of its ground is there are the whole of it: at
-   rest the sign alone; a step stronger while the mouse is on the phone; the button itself, its ground and its edge,
-   under the mouse and while its key is down. A screen without a mouse shows the sign at the second step, and the
-   button while a finger is on it. */
+   rest the sign alone, in one grey whatever else is pressed or pointed at; the button itself, its ground and its edge,
+   under the mouse and while its key is down. A screen without a mouse shows the sign a step stronger, and the button
+   while a finger is on it. */
 
 .buttons {
   position: absolute;
@@ -154,10 +154,6 @@
 }
 
 @media (hover: hover) {
-  :where([data-phone-keys]:hover, [data-phone-keys]:hover ~ [data-lid-edge]) .button {
-    --rest: var(--muted-foreground);
-  }
-
   .button:hover {
     --sign: var(--popover-foreground);
     --ground: 1;

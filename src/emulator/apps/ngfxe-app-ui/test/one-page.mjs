@@ -9,7 +9,8 @@
 // - `centred`: the phone stands in the middle of its room, within a pixel;
 // - `notes`: no note lies over a display or a key;
 // - `display`: nothing of the app is over a display at rest;
-// - `edge`: the lid's edge overlaps no key and no display.
+// - `edge`: the lid's edge overlaps no key and no display;
+// - `steady`: a sign beside the case changes for its own key and its own pointer alone.
 //
 // Over all of them, `rows`: View's rows and App's tabs have one order and one set of names, a phone without a use for
 // one leaves it out. And on the phone that opens, `lid`: its button has the same box open and closed; it and the word
@@ -32,6 +33,7 @@ import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
   click,
   closeView,
+  key,
   keyCentre,
   makePhone,
   menuAway,
@@ -334,6 +336,7 @@ export async function onePage({ page, url, opt }) {
             }
             const now = `${id} ${pose ?? ""} ${w}`;
             for (const x of await lights(p, { finger })) bad.push({ at: now, ...x });
+            for (const x of await steady(p, { finger })) bad.push({ at: now, ...x });
             if (!finger) continue;
             // the bar away: its tab alone is left, over nothing of the phone
             await tap(p, "[data-bar-toggle]");
@@ -507,7 +510,8 @@ async function lid({ page, at, phone, window, large }) {
     due("Enter closes, the keyboard stays", (await settled("open")).focused, true);
     await p.eval("window.__before = true");
     await p.reload();
-    await until(() => p.eval("window.__before === undefined || null"), 20000, "the page again");
+    // asked while the page goes, it does not answer
+    await until(() => p.eval("window.__before === undefined || null").catch(() => null), 20000, "the page again");
     await start(p, phone);
     await sleep(700);
     const later = await p.eval(LID);
@@ -834,6 +838,65 @@ async function lights(p, { finger }) {
     }
   }
   if (!finger) await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
+  return bad;
+}
+
+/** The signs beside the case as they are drawn: each one's ink, its ground and what else it shows. */
+const SIGNS = `Object.fromEntries([...document.querySelectorAll("[data-pill], [data-lid-handle]")]
+  .filter((e) => e.getClientRects().length > 0 && e.closest("[inert]") === null)
+  .map((e) => [e.dataset.pill ?? "lid", [...e.querySelectorAll("svg, span")]
+    .filter((x) => x.dataset.key === undefined && x.dataset.lidTold === undefined)
+    .map((x) => { const s = getComputedStyle(x); return [s.color, s.opacity, s.fill, s.stroke].join(" "); }).join("; ")]))`;
+
+/** A sign beside the case changes for its own key and its own pointer alone: read at rest, with the mouse over the phone,
+ *  and while a key, the display, a key of the computer's and a sign itself are pressed. */
+async function steady(p, { finger }) {
+  const rest = await p.eval(SIGNS);
+  if (Object.keys(rest).length === 0) return [];
+  const bad = [];
+  const { keys, displays } = await p.eval(READ);
+  const mid = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  const move = ({ x, y }) => p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  /** What differs from rest now, but for the sign of `own`. */
+  const look = async (what, own = null) => {
+    const now = await p.eval(SIGNS);
+    for (const [id, was] of Object.entries(rest))
+      if (now[id] !== was && !(own !== null && id.split(" ").includes(own)))
+        bad.push({ steady: id, while: what, is: now[id], was });
+    if (own !== null && Object.entries(rest).every(([id, was]) => !id.split(" ").includes(own) || now[id] === was))
+      bad.push({ steady: own, while: what, is: "not lit" });
+  };
+  const during = async (what, at, own = null) => {
+    const seen = held(p, { finger }, at, 500);
+    await sleep(350);
+    await look(what, own);
+    await seen;
+    if (!finger) await move({ x: 2, y: 2 });
+    await sleep(400);
+    await look(`${what}, let go`);
+  };
+  const plain = keys.filter((k) => !k.pill && k.place === null && k.id !== "power");
+  const some = [plain[0], plain[Math.floor(plain.length / 2)], plain.at(-1)].filter((k) => k !== undefined);
+  if (!finger)
+    for (const [what, at] of [
+      ["the mouse over a key", some[0]],
+      ["the mouse over the display", displays[0]],
+    ]) {
+      if (at === undefined) continue;
+      await move(mid(at));
+      await sleep(350);
+      await look(what);
+    }
+  for (const k of some) await during(`${k.id} pressed`, mid(k));
+  if (displays[0] !== undefined) await during("the display pressed", mid(displays[0]));
+  const five = { code: "Digit5", key: "5", text: "5", windowsVirtualKeyCode: 53 };
+  await key(p, five, true);
+  await sleep(350);
+  await look("5 on the computer's keyboard");
+  await key(p, five, false);
+  await sleep(400);
+  await look("5 on the computer's keyboard, let go");
+  for (const k of keys.filter((k) => k.pill && k.id !== "power")) await during(`${k.id}'s sign pressed`, mid(k), k.id);
   return bad;
 }
 
