@@ -21,6 +21,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.io.BufferedReader;
@@ -49,6 +50,9 @@ final class PageHost {
 
     /** The page wants Android's own bars away, or there. */
     void bars(boolean away);
+
+    /** The next Back is the page's ({@link #back}), or Android's own. */
+    void backIsThePages(boolean its);
   }
 
   final WebView web;
@@ -56,6 +60,9 @@ final class PageHost {
   private final Owner owner;
   private final Bridge bridge;
   private final Map<String, Map<String, String>> rules;
+
+  /** The way back over the shell's port, from the page's first word on. */
+  private JavaScriptReplyProxy shell;
 
   /** Why this device's web view cannot show the page, in the person's words; null where it can. */
   static String lacking(boolean nativeCore) {
@@ -87,7 +94,11 @@ final class PageHost {
     // over the native core the page has no business on the network: the core reaches it
     s.setBlockNetworkLoads(bridge != null);
     WebViewCompat.addWebMessageListener(
-        web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> said(mainFrame ? message.getData() : null));
+        web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> {
+          if (!mainFrame) return;
+          shell = proxy;
+          said(message.getData());
+        });
     if (bridge != null) WebViewCompat.addWebMessageListener(web, Bridge.NAME, OURS, bridge);
     web.setWebViewClient(new Client());
     // what a worker of the page's asks for comes this way, though the page has no service worker
@@ -108,8 +119,28 @@ final class PageHost {
 
   /** A word of the page's to the shell (`@ngfxe/host-web`'s android.ts, `ShellWord`). */
   private void said(String word) {
-    if ("!bars away".equals(word)) owner.bars(true);
-    else if ("!bars there".equals(word)) owner.bars(false);
+    if (word == null) return;
+    switch (word) {
+      case "!bars away":
+        owner.bars(true);
+        break;
+      case "!bars there":
+        owner.bars(false);
+        break;
+      case "!back page":
+        owner.backIsThePages(true);
+        break;
+      case "!back away":
+        owner.backIsThePages(false);
+        break;
+      default:
+        Log.w(NgfxeApp.TAG, "the page said a word the shell does not know");
+    }
+  }
+
+  /** Back was pressed, and it is the page's. */
+  void back() {
+    if (shell != null) shell.postMessage("!back");
   }
 
   private final class Client extends WebViewClient {

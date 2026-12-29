@@ -54,6 +54,11 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private PageHost page;
   private boolean inSight;
 
+  /** Back is the page's ({@link #backIsThePages}). */
+  private boolean pageTakesBack;
+
+  private final Runnable back = this::back;
+
   /** Android's bars are away, as from the start, unless the page says otherwise ({@link #bars}). */
   private boolean barsAway = true;
 
@@ -187,16 +192,35 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     page = null;
   }
 
-  /** Back puts the app away as the Home gesture does; from Android 12 on the system does this by itself. */
+  /**
+   * Whose the next Back is. From Android 13 on the system asks before the press, so that its Back gesture can show the
+   * Home screen while it is drawn: the shell takes Back only while the page has something to close. Left alone, Android
+   * puts the app away as its Home gesture does.
+   */
   @Override
+  public void backIsThePages(boolean its) {
+    if (its == pageTakesBack) return;
+    pageTakesBack = its;
+    if (Build.VERSION.SDK_INT >= 33) Since33.back(this, its ? back : null);
+  }
+
+  private void back() {
+    if (page != null) page.back();
+  }
+
+  /** Back up to Android 12, which does not ask before the press. */
+  @Override
+  @SuppressWarnings("deprecation")
   public void onBackPressed() {
-    moveTaskToBack(true);
+    if (pageTakesBack) back();
+    else moveTaskToBack(true);
   }
 
   @Override
   public void pageGone(boolean crashed) {
     Log.w(NgfxeApp.TAG, crashed ? "the page crashed" : "the system ended the page to free memory");
     page = null;
+    backIsThePages(false);
     long now = SystemClock.elapsedRealtime();
     deaths.add(now);
     while (now - deaths.peek() > DEATHS_WITHIN_MS) deaths.remove();
