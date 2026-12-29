@@ -131,8 +131,17 @@ fn the_picture_register_names_the_drivers_pictures() {
     }
     assert!(write(&mut s, reg::PICTURE, &[0x60]));
     assert_eq!(s.picture(), Some((FULL, Format::Jpeg)));
+    // the 7710's driver has bits 5 and 4 at 0 (its `0x502E0104` and `0x502E1154`)
     assert!(write(&mut s, reg::PICTURE, &[0x03]));
-    assert_eq!((s.picture(), s.frame().len()), (None, 0), "its output off");
+    assert_eq!(
+        (s.picture(), s.frame().len()),
+        (Some(((160, 120), Format::Yuv422)), 0x962C)
+    );
+    assert!(write(&mut s, reg::PICTURE, &[0x40]));
+    assert_eq!(s.picture(), Some((FULL, Format::Jpeg)));
+    s.enable(false);
+    s.enable(true);
+    assert_eq!((s.picture(), s.frame().len()), (None, 0), "none named after a start");
 }
 
 /// The header's count as the driver reads it (`0x503E375C`): bytes 3, 2 and 1, seven bits each.

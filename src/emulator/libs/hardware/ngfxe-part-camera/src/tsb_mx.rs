@@ -12,7 +12,11 @@
 //! - Register `0x01` is the part's identity, read once at power-up. The driver takes every value; it chooses its tables
 //!   by it, the first to `0x52` and the second above (`0x503E22DC`). [`IDENTITY`] is the model's.
 //! - Register `0x04` names the picture: bit 6 the JPEG coder, bits 2–0 the size ([`size`]). Every value the driver
-//!   writes there has bits 5–4 at 2 (its tables from `0x503E5574`); the model gives pictures while bit 5 is set \[S\].
+//!   writes there has bits 5–4 at 2 (its tables from `0x503E5574`). The 7710's driver leaves them at 0 for every size
+//!   and for one of its two JPEG formats, 2 for the other, and lets five pictures pass when it changes them \[C:fw:
+//!   4.10.0's `campdd.pdd`, the start values at `0x502E0104`, the formats at `0x502E1154`, `0x502DE5B8`\]; what they
+//!   choose is not known \[U\]. The register is 0 at the start, a value neither driver writes, and the model gives
+//!   pictures once it is another \[S\].
 //! - A picture is a header of [`HEADER`] bytes, then the pixels, two bytes each, or the JPEG coder's stream (`0x503E36BC`,
 //!   the lengths the driver wants: [`HEADER`] + width × height × 2). The header's bytes 1 to 3 count the pictures, seven
 //!   bits a byte, the lowest first (`0x503E375C`); the model's other header bytes are 0 \[S\].
@@ -101,8 +105,6 @@ pub mod reg {
 
 /// [`reg::PICTURE`]'s bit for the JPEG coder \[C:fw\].
 const JPEG: u8 = 0x40;
-/// [`reg::PICTURE`]'s bit the model gives pictures with \[S\].
-const OUTPUT_ON: u8 = 0x20;
 /// [`reg::TEST`]'s bit for the test picture \[S\].
 const TEST_PICTURE: u8 = 0x80;
 /// [`reg::STATE`]'s two bits: the stream whole (bit 7, clear after one too long for the buffer \[C:fw: the driver then
@@ -240,12 +242,12 @@ impl TsbMx {
         self.reg.get(usize::from(r)).copied().unwrap_or(0)
     }
 
-    /// The picture it is giving, its size and payload; `None` while it is off, its output off or its size one it has
-    /// not.
+    /// The picture it is giving, its size and payload; `None` while it is off, no picture is named or its size is one it
+    /// has not.
     #[must_use]
     pub const fn picture(&self) -> Option<((u32, u32), Format)> {
         let r = self.reg[reg::PICTURE];
-        if !self.on || r & OUTPUT_ON == 0 {
+        if !self.on || r == 0 {
             return None;
         }
         let format = if r & JPEG != 0 { Format::Jpeg } else { Format::Yuv422 };
