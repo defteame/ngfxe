@@ -66,7 +66,9 @@ use std::thread::JoinHandle;
 
 /// The desktop's binary messages, carried by the outlet beside the envelopes: the protocol's
 /// (`ngfxe_app_proto::protocol::envelope::desktop`), for the shell that reads them.
-pub use ngfxe_app_proto::protocol::envelope::desktop::{BLOB_TAG, blob_message, blob_parts, frame_message};
+pub use ngfxe_app_proto::protocol::envelope::desktop::{
+    BLOB_TAG, blob_message, blob_parts, frame_display, frame_message,
+};
 use ngfxe_app_proto::protocol::envelope::{drop_json, event_json};
 use ngfxe_app_proto::protocol::{Capability, Event};
 pub use ngfxe_app_shell::native::folders::Roots;

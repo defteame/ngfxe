@@ -109,7 +109,7 @@ pub mod desktop {
     /// A frame message's first byte.
     pub const FRAME_TAG: u8 = b'F';
     /// A frame message's header, bytes: the tag, whether the picture is whole (1: drawn at the canvas's own size; 0: at
-    /// 1 ×, for the page to enlarge), the width and the height (u16, little-endian), 0, 0.
+    /// 1 ×, for the page to enlarge), the width and the height (u16, little-endian), the display (0 the main one), 0.
     pub const FRAME_HEADER: usize = 8;
     /// A blob message's first byte.
     pub const BLOB_TAG: u8 = b'B';
@@ -157,11 +157,17 @@ pub mod desktop {
         m.extend_from_slice(rgba);
         m
     }
+
+    /// The display a frame message's picture is of ([`frame_message`]), or `None` where `m` is no frame message.
+    #[must_use]
+    pub fn frame_display(m: &[u8]) -> Option<u8> {
+        (m.len() >= FRAME_HEADER && m[0] == FRAME_TAG).then(|| m[6])
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::desktop::{BLOB_HEADER, FRAME_HEADER, blob_message, blob_parts, frame_message};
+    use super::desktop::{BLOB_HEADER, FRAME_HEADER, blob_message, blob_parts, frame_display, frame_message};
     use super::*;
 
     fn said(r: Result<impl core::fmt::Debug, String>) -> String {
@@ -251,6 +257,10 @@ mod tests {
         let m = frame_message(0, (2, 1), false, &[1, 2, 3, 4, 5, 6, 7, 8]);
         assert_eq!(&m[..FRAME_HEADER], &[b'F', 0, 2, 0, 1, 0, 0, 0]);
         assert_eq!(&m[FRAME_HEADER..], &[1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(frame_display(&m), Some(0));
+        assert_eq!(frame_display(&frame_message(1, (1, 1), true, &[0; 4])), Some(1));
+        assert_eq!(frame_display(&blob_message("{}", &[])), None);
+        assert_eq!(frame_display(b"F"), None);
         assert_eq!(frame_message(1, (128, 160), true, &[]), [b'F', 1, 128, 0, 160, 0, 1, 0]);
     }
 
