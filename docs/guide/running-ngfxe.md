@@ -794,6 +794,28 @@ So keep your phones:
 If the browser deletes the files of a phone while it runs, export it before you stop it. The export then holds the
 phone as it is at that moment, with its memory card, but without its snapshots, screenshots and captured sounds.
 
+### On a phone's Home Screen
+
+Added to the Home Screen of a phone or a tablet, the web app runs full screen, without the browser's bars. It opens
+offline once it has been opened with a connection. After you have run a phone, *All phones* offers it.
+
+| Browser | How to add it |
+|---|---|
+| Chrome on Android | *Install* on the card, or *Install and create shortcut › Install* in Chrome's menu |
+| Safari on an iPhone or iPad | *Share*, then *Add to Home Screen*, with *Open as Web App* left on. On iOS 26 and later *Share* may be in a menu beside the address |
+| Chrome or Firefox on an iPhone or iPad | *Share* beside the address, then *Add to Home Screen* |
+
+*Add to Home Screen* may be further down the list. If Safari's list lacks it, *Edit Actions* at its end adds it.
+
+On an iPhone or iPad the app on the Home Screen has storage of its own, so the phones you keep in the browser stay
+there. To take one along:
+
+1. In the browser, choose *Export phone instance…* in the phone's menu and save the zip to Files.
+2. In the app on the Home Screen, choose *Import phone instance…* beside *Phone instances*.
+
+Safari may delete what a site keeps after 7 days in which you did not use the site. The app on the Home Screen is
+exempt from this ([WebKit's text](https://webkit.org/tracking-prevention/)). Keep an export all the same.
+
 ### Storage
 
 *Settings › Storage…* shows what ngfxe keeps here, with sizes.

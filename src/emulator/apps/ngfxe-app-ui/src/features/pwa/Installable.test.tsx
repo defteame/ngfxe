@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// The installable page on screen: the banner on a phone's Chrome, iOS Safari's hint, neither on a computer or
-// once dismissed; and *A new version is ready* with *Reload*.
+// The installable page on screen: the banner on an Android phone's Chrome, the hint on iOS, neither on a
+// computer or once dismissed; and *A new version is ready* with *Reload*.
 
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "@ngfxe/ui-kit/components/sonner";
@@ -22,7 +22,7 @@ beforeEach(() => {
     question: null,
     installed: false,
     touch: true,
-    iosSafari: false,
+    ios: null,
     dismissed: false,
     ran: true,
     updateReady: false,
@@ -38,7 +38,7 @@ describe("the offer on screen", () => {
     renderIn(h, <InstallOffer />);
     const banner = screen.getByRole("complementary", { name: OFFER_WORDS.title });
     expect(banner.dataset.installOffer).toBe("banner");
-    expect(banner).toHaveTextContent(OFFER_WORDS.banner);
+    expect(banner).toHaveTextContent(OFFER_WORDS.why);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: OFFER_WORDS.install }));
       await Promise.resolve();
@@ -48,15 +48,21 @@ describe("the offer on screen", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("is iOS Safari's hint: the Share button, then Add to Home Screen; Not now dismisses it for good", async () => {
+  it("is the hint on iOS: why, then this browser's Share button; Not now dismisses it for good", async () => {
     const h = await started();
-    installStore.setState({ iosSafari: true });
+    installStore.setState({ ios: "address" });
     renderIn(h, <InstallOffer />);
     const hint = screen.getByRole("complementary", { name: OFFER_WORDS.iosTitle });
     // its words as read (the no-break space in "Home Screen" read as a space)
-    expect(hint).toHaveTextContent(`${OFFER_WORDS.iosBefore} ${OFFER_WORDS.iosAfter}`.replace(/\u00a0/g, " "));
+    const read = (words: string) => words.replace(/\u00a0/g, " ");
+    expect(hint).toHaveTextContent(OFFER_WORDS.why);
+    expect(hint).toHaveTextContent(read(`${OFFER_WORDS.iosBefore} ${OFFER_WORDS.iosAfter.address}`).replace("  ", " "));
     expect(hint.textContent).toContain("Home\u00a0Screen");
-    expect(screen.getByLabelText(OFFER_WORDS.iosShare)).toBeInTheDocument();
+    expect(within(hint).getByRole("img", { name: OFFER_WORDS.iosShare })).toBeInTheDocument();
+    act(() => {
+      installStore.setState({ ios: "bar" });
+    });
+    expect(hint).toHaveTextContent(read(OFFER_WORDS.iosAfter.bar).trim());
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: OFFER_WORDS.dismiss }));
     });

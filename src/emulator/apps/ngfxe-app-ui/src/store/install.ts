@@ -19,7 +19,7 @@ import { createStore } from "zustand/vanilla";
 import { displayMode, fingerOnly, onDisplayMode, type MediaHost } from "@ngfxe/ui-kit/env";
 import { storageOf } from "@ngfxe/ui-kit/storage";
 
-import { DISMISSED_KEY, RAN_KEY, isIosSafari } from "../model/pwa/offer";
+import { DISMISSED_KEY, RAN_KEY, iosShare, type IosShare } from "../model/pwa/offer";
 
 /** The browser's install question, as Chrome hands it to the page. */
 export interface InstallQuestion extends Event {
@@ -35,8 +35,8 @@ interface InstallState {
   installed: boolean;
   /** A finger alone (`fingerOnly`): a phone, or a tablet without a mouse or trackpad. */
   touch: boolean;
-  /** iOS's or iPadOS's Safari. */
-  iosSafari: boolean;
+  /** On iOS or iPadOS, where Share stands in a browser that can add the page to the Home Screen; null elsewhere. */
+  ios: IosShare | null;
   /** The offer was dismissed in this browser. */
   dismissed: boolean;
   /** A phone has run in this browser. */
@@ -50,7 +50,7 @@ export const installStore = createStore<InstallState>(() => ({
   question: null,
   installed: false,
   touch: false,
-  iosSafari: false,
+  ios: null,
   dismissed: false,
   ran: false,
   updateReady: false,
@@ -238,7 +238,7 @@ export function startInstall(host: InstallHost, start: InstallStart): void {
   installStore.setState({
     installed: installedNow(host),
     touch,
-    iosSafari: isIosSafari(host.navigator.userAgent, host.navigator.maxTouchPoints),
+    ios: iosShare(host.navigator.userAgent, host.navigator.maxTouchPoints),
     dismissed: stored(host, DISMISSED_KEY),
     ran: stored(host, RAN_KEY),
   });

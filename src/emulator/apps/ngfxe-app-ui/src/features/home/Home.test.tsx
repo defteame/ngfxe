@@ -840,8 +840,8 @@ describe("Home", () => {
   });
 
   it("has the offer to install the page among its notes, over nothing of its own", async () => {
-    // iOS Safari on a phone, a phone run here before: the offer's hint
-    installStore.setState({ touch: true, ran: true, iosSafari: true, dismissed: false, installed: false });
+    // an iPhone's Safari, a phone run here before: the offer's hint
+    installStore.setState({ touch: true, ran: true, ios: "bar", dismissed: false });
     try {
       await home();
       const offer = await screen.findByRole("complementary", { name: OFFER_WORDS.iosTitle });
@@ -850,7 +850,7 @@ describe("Home", () => {
       await userEvent.setup().click(within(offer).getByRole("button", { name: OFFER_WORDS.dismiss }));
       expect(screen.queryByRole("complementary", { name: OFFER_WORDS.iosTitle })).toBeNull();
     } finally {
-      installStore.setState({ touch: false, ran: false, iosSafari: false, dismissed: false });
+      installStore.setState({ touch: false, ran: false, ios: null, dismissed: false });
     }
   });
 });

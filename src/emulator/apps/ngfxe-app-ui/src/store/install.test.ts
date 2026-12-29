@@ -97,7 +97,7 @@ beforeEach(() => {
     question: null,
     installed: false,
     touch: false,
-    iosSafari: false,
+    ios: null,
     dismissed: false,
     ran: false,
     updateReady: false,
