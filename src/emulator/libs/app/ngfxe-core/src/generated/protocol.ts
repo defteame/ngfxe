@@ -402,11 +402,6 @@ files: Array<PackageFile>,
  */
 no_content?: boolean,
 /**
- * A phone made from its image asks for the time and the date at its first start (omitted otherwise): its clock is
- * new.
- */
-asks_time?: boolean,
-/**
  * The name of the NAI file its package lays beside each language pack (omitted where it lays none), `?` in the
  * place of the pack's letters (`rh640_nai7.02?`): a variant given as loose files needs its own.
  */

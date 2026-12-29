@@ -11,13 +11,16 @@
 //! Then "Auto time update" is switched on, which a new 9500 has off: Desk, Tools, Control panel, General, Date and time.
 //! The phone says that it takes effect after a restart, which is the die's next start \[C:run\].
 //!
-//! The clock this start sets is the power chip's, which is no part of the die: a phone made from it has a new one, so it
-//! asks its person for the time and the date, and nothing else, and goes on to its desk \[C:run\].
+//! The clock this start sets is the power chip's, which is no part of the die. With a new chip a phone made from it
+//! asks its person for the time and the date, and nothing else, and goes on to its desk. What tells it a new chip is
+//! the alarm's hour: 31 in one that has never run, 30 once the phone has. With the 30 it asks nothing, though the
+//! counter stands at 0, and its network sets the clock; without one it counts on from 1 January 2005, 00:00, and says
+//! nothing \[C:run\].
 //!
 //! The times leave room: the languages stand from 60 s after the start, the list of cities 1.5 s after its key, each
 //! other page within half a second, the card's form within two \[C:run\].
 
-use ngfxe_desc::{FirstKey, FirstStartRule};
+use ngfxe_desc::{ClockLeft, FirstKey, FirstStartRule};
 
 const fn key(after_ms: u32, name: &'static str) -> FirstKey {
     FirstKey::key(after_ms, name)
@@ -61,10 +64,14 @@ static RA2: [FirstKey; 25] = [
     key(4_000, "cba4"),
 ];
 
-/// The 9500's first start: its keys; the clock they set does not stay.
+/// The 9500's first start: its keys, and what it leaves in the clock's registers.
 pub(super) const RA2_RULE: FirstStartRule = FirstStartRule {
     keys: &RA2,
-    asks_time: true,
+    clock: Some(ClockLeft {
+        alarm_minute: 0,
+        alarm_hour: 30,
+        calibration: 0xC0,
+    }),
     switches_off: false,
 };
 

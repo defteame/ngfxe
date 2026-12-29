@@ -3,8 +3,7 @@
 // the DSP, the operator's network, Java apps, keeping your work and the keys, then where to read more. The one source
 // of them; each sentence true of the code it names:
 // - the phones and those with the DSP's stand-in from the factory's table (`Support`: a model whose revisions run, a
-//   build whose DSP offer has `hle`), so a new phone joins the guide with its row; those that ask for the time at their
-//   first start from the same table (`BuildSupport.asks_time`);
+//   build whose DSP offer has `hle`), so a new phone joins the guide with its row;
 // - the controls by their own words where the page keeps them (the network's options and settings commands,
 //   `../options/internet.ts`; *From the phone*, `../messages/services.ts`; the offer over the air,
 //   `../messages/ota.ts`);
@@ -59,8 +58,6 @@ export interface GuideFacts {
   phones: readonly string[];
   /** Those of them whose builds offer the DSP's stand-in. */
   standIn: readonly string[];
-  /** Those of them that ask for the time and the date at their first start. */
-  askTime: readonly string[];
   /** The desktop app (its phones in its folder), else a browser. */
   desktop: boolean;
   /** The keyboard map's shortcut, none where it has none of its own (or shares the palette's). */
@@ -84,7 +81,6 @@ export function guideFacts(
   return {
     phones: running.map((m) => m.model),
     standIn: running.filter((m) => m.builds.some((b) => b.dsp.includes("hle"))).map((m) => m.model),
-    askTime: running.filter((m) => m.builds.some((b) => b.asks_time === true)).map((m) => m.model),
     desktop,
     keymapKey: key === paletteKey ? null : key,
     paletteKey,
@@ -92,10 +88,10 @@ export function guideFacts(
   };
 }
 
-/** Names in a line: `a`, `a and b`, `a, b and c`; `or` in place of `and` where any one of them is meant. */
-export function inLine(names: readonly string[], word: "and" | "or" = "and"): string {
+/** Names in a line: `a`, `a and b`, `a, b and c`. */
+export function inLine(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1) ?? ""}`;
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
 }
 
 const ui = (name: string): Run => ({ ui: name });
@@ -143,14 +139,6 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           ui("Phone instances"),
           ".",
         ],
-        ...(f.askTime.length === 0
-          ? []
-          : [
-              [
-                `At its first start a new ${inLine(f.askTime, "or")} asks for the time and the date: set them, or ` +
-                  "press OK.",
-              ],
-            ]),
       ],
     },
     {

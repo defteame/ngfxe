@@ -128,9 +128,11 @@ impl Session {
     }
 
     /// Opens a phone for the app, including the assembled nodes' application speed defaults.
-    /// Explicit [`SessionInputs::speed`] settings take precedence. An instruction the
-    /// application engine's DSP does not know the effect of is left out and logged ([`Switch::DspLeavesOut`]); every
-    /// other opening ends the run there. A snapshot carries none of these settings, only how often one was left out.
+    /// Explicit [`SessionInputs::speed`] settings take precedence. A phone whose clock was not kept has the one its
+    /// first start in the factory left (`ngfxe_desc::FirstStartRule::clock`) where its network gives the time, as the
+    /// replay's header says. An instruction the application engine's DSP does not know the effect of is left out and
+    /// logged ([`Switch::DspLeavesOut`]); every other opening ends the run there. A snapshot carries none of these
+    /// settings, only how often one was left out.
     ///
     /// # Errors
     ///
@@ -140,7 +142,10 @@ impl Session {
     }
 
     fn open_with_defaults(o: Box<SessionOptions>, mut inputs: SessionInputs, app: bool) -> Result<Session, OpenError> {
-        let mut b = build(&o, &mut inputs)?;
+        let mut b = build(&o, &mut inputs, app)?;
+        if b.l.clock.is_some() {
+            inputs.rtc = Some(Ok(b.l.clock));
+        }
         if app {
             for n in b.assembled.machine.nodes_mut() {
                 let _ = n.set_switch(Switch::DspLeavesOut(true));

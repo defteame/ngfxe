@@ -60,9 +60,14 @@ fn machine(
     assemble(req).map(Box::new)
 }
 
-/// The image, the board, `--keys`, the late options judged, the machine assembled.
+/// The image, the board, `--keys`, the late options judged, the machine assembled; with `app`, a new phone may
+/// have the clock its first start left ([`clock_left`]).
 #[inline(never)]
-pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &mut SessionInputs) -> Result<Box<Built<'o>>, OpenError> {
+pub(super) fn build<'o>(
+    o: &'o SessionOptions,
+    inputs: &mut SessionInputs,
+    app: bool,
+) -> Result<Box<Built<'o>>, OpenError> {
     let mut h = Header {
         quiet: o.outputs.quiet,
         lines: Vec::new(),
@@ -121,6 +126,7 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &mut SessionInputs) -> Re
     l.cover = cover;
     l.cover_suite = suite;
     l.accessory = fits.accessory;
+    l.clock = clock_left(&res.resolved, o, inputs).filter(|_| app);
     let fbus_script = o.links.fbus_script.as_ref();
     // screenshots need a panel and a path; `--shot-every` starts the saved countdown either way
     let shots = o.outputs.screenshot.is_some() && !res.card.panels.is_empty();

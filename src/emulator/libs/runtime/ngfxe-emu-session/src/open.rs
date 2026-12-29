@@ -40,7 +40,7 @@ use build::build;
 use header::{header, refused};
 pub use late::handset;
 pub use late::program_asks;
-use late::{cover_suite, dsp_setup, fit, late, session_asks, upp_options, world_options};
+use late::{clock_left, cover_suite, dsp_setup, fit, late, session_asks, upp_options, world_options};
 pub(crate) use start::apply_speed;
 
 use alloc::boxed::Box;
@@ -69,7 +69,7 @@ use ngfxe_emu_instruments::landmarks::LandmarkSource;
 use ngfxe_emu_machine::Cadences;
 use ngfxe_emu_proto::api::{BlobKind, Event, ReplayHeader, Report};
 use ngfxe_emu_proto::common::Stream;
-use ngfxe_emu_proto::common::{LinkId, MediaSlot};
+use ngfxe_emu_proto::common::{LinkId, MediaSlot, RtcState};
 use ngfxe_emu_proto::options::{
     AirOptions, CellOptions, DspChoice, FbusScript, Fitted, ImageSource, JedecId, MicOptions, SessionOptions, Watchdog,
 };
@@ -201,6 +201,8 @@ struct Late {
     /// The identified accessory `--fit` fits at the Pop-Port, judged against the build's own table of identities
     /// ([`late::fit`]).
     accessory: Option<AccessoryFit>,
+    /// What an app's new phone has in its power chip's clock ([`late::clock_left`]).
+    clock: Option<RtcState>,
 }
 
 /// What the build's DSP program asks of the machine's memories ([`program_asks`]): its mailbox layout, as the build

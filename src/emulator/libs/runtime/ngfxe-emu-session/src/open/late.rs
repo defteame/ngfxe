@@ -104,7 +104,26 @@ pub(super) fn late(
         cover: None,
         cover_suite: None,
         accessory: None,
+        clock: None,
     }
+}
+
+/// What a new phone made of `r`'s build has in its power chip's clock: what its first start in the factory left there
+/// (`ngfxe_desc::FirstStartRule::clock`), the counter at 0. `None` for a phone whose clock was kept, for a build that
+/// asks nothing with a new chip either, and where no network gives the time: such a phone has a new chip and asks its
+/// person, or it would show a wrong date and say nothing.
+pub(super) fn clock_left(r: &Resolved, o: &SessionOptions, inputs: &SessionInputs) -> Option<RtcState> {
+    let told = o.net.cell.on && o.net.cell.time.on;
+    if !told || !matches!(inputs.rtc, None | Some(Ok(None))) {
+        return None;
+    }
+    let left = r.package()?.clock_left()?;
+    Some(RtcState {
+        seconds: 0,
+        mar: left.alarm_minute,
+        har: left.alarm_hour,
+        cal: left.calibration,
+    })
 }
 
 /// What `--fit` fits ([`fit`]): the functional cover's shell and the Pop-Port's identified accessory, where given.
@@ -354,9 +373,10 @@ pub(super) fn upp_options(
         battery_permille: l.battery.clone().unwrap_or(None),
         flash_id: o.board.flash_id.map(|j| nor_jedec(j.mfr, j.dev, j.ext)),
         rtc: match &inputs.rtc {
-            Some(Ok(Some(r))) => Some(rtc_state(r.seconds, r.mar, r.har, r.cal)),
-            _ => None,
-        },
+            Some(Ok(Some(r))) => Some(r),
+            _ => l.clock.as_ref(),
+        }
+        .map(|r| rtc_state(r.seconds, r.mar, r.har, r.cal)),
         // no `--mic`: the built-in sample, asked of the host the first time the phone listens
         mic_sample: o.mic.is_none(),
         mic: match &inputs.mic {

@@ -94,6 +94,15 @@ impl Resolved {
         fnv1a64_of(self.machine_config_id().as_bytes())
     }
 
+    /// How a package of the build is read: its own rule, or its pairing's for a build nobody registered.
+    #[must_use]
+    pub fn package(&self) -> Option<&'static ngfxe_desc::PackageRule> {
+        match (self.product, self.build) {
+            (Some(p), Some(b)) => p.package_of(b).map(|(_, rule)| rule),
+            _ => self.pairing?.package,
+        }
+    }
+
     /// Why the phone's own Sync program is not used over the network: its build's fact
     /// ([`ngfxe_desc::content::ContentCaps::sync_off`]). A build nobody measured counts as the one of its product's that
     /// has such a fact: what it does after a session cut off isn't known.

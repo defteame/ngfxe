@@ -55,7 +55,7 @@ static RM12: [FirstKey; 11] = [
 /// The 7710's first start. The clock it leaves is not the die's, but the network sets a new one.
 pub(super) const RM12_RULE: FirstStartRule = FirstStartRule {
     keys: &RM12,
-    asks_time: false,
+    clock: None,
     switches_off: true,
 };
 

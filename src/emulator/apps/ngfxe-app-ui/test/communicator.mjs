@@ -46,8 +46,8 @@ const TITLE = "hello1";
 const LAST = "found-again";
 /** The longest a wait on the machine takes on the wall, ms: its two processors run far slower than the phone's here. */
 const WALL_MS = 90 * 60_000;
-/** By when the start-up assistant's first page stands, or the desk or its question for the time where that is behind the
- *  phone, ms after the first start, and how long a later start is given to the desk or its question for the time. */
+/** By when the start-up assistant's first page stands, or the desk where that is behind the phone, ms after the first
+ *  start, and how long a later start is given to the desk. */
 const FIRST_START_MS = 100_000;
 const LATER_START_MS = 100_000;
 /** A page of the phone's has come when its picture stands still this long, a text cursor's blinking aside, and is waited
@@ -354,14 +354,14 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       });
       return await reached();
     });
-    let [city, asked] = [false, false];
+    let city = false;
     await step("first-page", async () => {
       let first = null;
-      while (first === null && !asked && (await guest()) < FIRST_START_MS) {
+      while (first === null && (await guest()) < FIRST_START_MS) {
         await ran(1000);
         const now = await display(p);
         first = titled(now);
-        asked = asksTime(now);
+        if (asksTime(now)) throw new Error("a new phone asks for the time and the date");
       }
       const stands = await reached();
       await settled();
@@ -373,11 +373,10 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       }
       if (city) await type("london");
       await settled();
-      return { first, city, asked, ...stands };
+      return { first, city, ...stands };
     });
     await step("assistant", async () => {
-      // a phone made with its first start behind it has none, and asks for the time and the date alone: as they stand
-      if (asked) await turned("cba1");
+      // a phone made with its first start behind it has none
       if (!city) return;
       await press("cba1");
       await comes("Time and date");
@@ -500,10 +499,8 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       await move("open", true);
       const stands = await watched(LATER_START_MS);
       const now = await settled();
-      const asked = asksTime(now);
-      // the time and the date asked again: as they stand
-      if (asked) await turned("cba1");
-      return { asked, ...stands };
+      if (asksTime(now)) throw new Error("a phone whose clock was kept asks for the time and the date");
+      return stands;
     });
     await step(LAST, async () => {
       await press("kb-documents");

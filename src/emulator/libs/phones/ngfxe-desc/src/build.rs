@@ -499,14 +499,29 @@ impl FirstKey {
 pub struct FirstStartRule {
     /// The presses, in their order.
     pub keys: &'static [FirstKey],
-    /// Whether a phone made from the die asks its person for the time and the date all the same: the clock the factory's
-    /// start set is the power chip's, no part of the die, and a new phone's is new.
-    pub asks_time: bool,
+    /// What this start leaves in the power chip's clock, on a phone that asks its person for the time and the date
+    /// where that chip is new: it is no part of the die, so an app gives it to a phone made from one, which then takes
+    /// the time from its network. `None` on a phone that asks nothing with a new chip either.
+    pub clock: Option<ClockLeft>,
     /// Whether the last press switches the phone off, so that its display shows nothing at the end.
     pub switches_off: bool,
 }
 
 impl FactValue for FirstStartRule {}
+
+/// What a phone that has run leaves in the clock of its power chip ([`FirstStartRule::clock`]), the counter apart: a
+/// new phone's counts from 0.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClockLeft {
+    /// `RTCMAR`, the alarm's minute.
+    pub alarm_minute: u8,
+    /// `RTCHAR`, the alarm's hour.
+    pub alarm_hour: u8,
+    /// `RTCCALR`, the calibration.
+    pub calibration: u8,
+}
+
+impl FactValue for ClockLeft {}
 
 impl FactValue for MadePayload {}
 
@@ -641,13 +656,11 @@ impl PackageRule {
             .is_some_and(|f| f.switches_off)
     }
 
-    /// Whether a phone the factory makes asks its person for the time and the date ([`FirstStartRule::asks_time`]).
+    /// What the first start leaves in the power chip's clock, where a phone with a new one asks for the time and the
+    /// date ([`FirstStartRule::clock`]).
     #[must_use]
-    pub fn asks_time(&self) -> bool {
-        self.first_start
-            .as_ref()
-            .and_then(Fact::value)
-            .is_some_and(|f| f.asks_time)
+    pub fn clock_left(&self) -> Option<ClockLeft> {
+        self.first_start.as_ref().and_then(Fact::value)?.clock
     }
 
     /// Whether a die may be laid from `source`. An unknown fact allows a product file only.

@@ -11,7 +11,7 @@ use ngfxe_catalogue::corrections::digests_before;
 use ngfxe_emu_core::Node as _;
 use ngfxe_emu_core::surface::{PhoneIo, ReportAsk};
 use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
-use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId};
+use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId, RtcState};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::Scene;
 use ngfxe_emu_session::dsp::{self, DspRequest};
@@ -191,6 +191,43 @@ fn the_app_turns_the_application_engine_s_translator_on() {
     assert!(translated(app(Vec::new())));
     assert!(!translated(app(vec![(String::from("mpu-xlat"), false)])));
     assert!(!translated(open(None)));
+}
+
+/// An app's new phone has the clock its first start in the factory left, with which it asks for no time; the replay's
+/// header tells it. Where no network gives the time it has a new chip and asks, as a phone outside the app does. A
+/// clock that was kept stays as it was.
+#[test]
+fn the_app_gives_a_new_phone_the_clock_its_first_start_left() {
+    let with = |rtc, cell, time| {
+        let more = SessionInputs {
+            rtc,
+            ..SessionInputs::default()
+        };
+        let (mut o, inputs) = asked(None, more);
+        (o.net.cell.on, o.net.cell.time.on) = (cell, time);
+        Session::open_app(o, inputs).unwrap_or_else(|e| panic!("{:?}", e.lines))
+    };
+    let left = RtcState {
+        seconds: 0,
+        mar: 0,
+        har: 30,
+        cal: 0xC0,
+    };
+    let app = |rtc| with(rtc, true, true);
+    for new in [None, Some(Ok(None))] {
+        let s = app(new);
+        assert_eq!(s.rtc(), left);
+        assert_eq!(s.replay_header().rtc, Some(left));
+    }
+    let kept = RtcState {
+        seconds: 86_400,
+        ..left
+    };
+    assert_eq!(app(Some(Ok(Some(kept)))).rtc(), kept);
+    for s in [with(None, false, true), with(None, true, false), open(None)] {
+        assert_eq!(s.rtc(), RtcState { har: 31, ..left });
+        assert_eq!(s.replay_header().rtc, None);
+    }
 }
 
 /// Both nodes' translators go from one session to the next as one value, and their records as one store; another

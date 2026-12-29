@@ -21,13 +21,14 @@
 //!
 //! The die is the modem's NOR (`final.nor`) and the engine's DiskOnChip beside it (`final.nand`, the chip's file,
 //! `docs/formats/diskonchip.md`), both as the first start left them. The clock it set is no part of the die: the phone
-//! made from it has a new clock chip and opens at its desk, the 9500 after asking for the time and the date, the 7710
-//! with the network's (`FirstStartRule::asks_time`). The 9500 has no off: it starts when its battery is put in, and its
-//! power key only chooses the operating mode and switches the radio \[C:doc: the service manual's baseband chapter
-//! p. 30\]. The 7710's "Switch off!" is a standby, its modem's power chip left on \[C:doc: its service manual's system
-//! chapter p. 11\]; the rule's last presses choose it, and its display is dark at the end. So either run ends as a
-//! battery taken out of a phone at rest: nothing written on the DiskOnChip for [`AT_REST`]. Where the rule names no
-//! presses, or the phone went another way than they mean, the die is the laid one and its first start its person's.
+//! made from it has a new clock chip and opens at its desk, with the network's time. The 9500 would ask for the time
+//! and the date first, so an app gives its chip what this start left there (`FirstStartRule::clock`). The 9500 has no
+//! off: it starts when its battery is put in, and its power key only chooses the operating mode and switches the radio
+//! \[C:doc: the service manual's baseband chapter p. 30\]. The 7710's "Switch off!" is a standby, its modem's power
+//! chip left on \[C:doc: its service manual's system chapter p. 11\]; the rule's last presses choose it, and its
+//! display is dark at the end. So either run ends as a battery taken out of a phone at rest: nothing written on the
+//! DiskOnChip for [`AT_REST`]. Where the rule names no presses, or the phone went another way than they mean, the die
+//! is the laid one and its first start its person's.
 
 use ngfxe_desc::{Build, FirstKey, FirstPress, ImageRole, ProcedureId, Product};
 use ngfxe_digest::fnv::fnv1a64_of;

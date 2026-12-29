@@ -138,8 +138,9 @@ What is missing:
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
 
-It asks for the time and the date at its first start, and again after it was off for 63 days or longer: its own
-software takes no clock that has counted so many days. It then shows 09:00 and 1 January 2005, so set both.
+With the operator's network off, a new one asks for the time and the date. So does any that was off for 63 days or
+longer: its own software takes no clock that has counted so many days. It then shows 09:00 and 1 January 2005, so set
+both. A run of `ngfxe run` without `--rtc` asks the same.
 
 ### The Nokia 7710
 
@@ -149,6 +150,8 @@ build runs it, from the same two files.
 - Without a memory card it takes about 14 seconds longer to start. Nothing in the phone tells its software whether a
   card is in the slot, so it asks hundreds of times and waits for an answer each time. Whether a real 7710 starts as
   slowly without a card is not known.
+- With the operator's network off, a new one says "Date and time incorrect. Update settings?": *Update* opens the page
+  where both are set.
 - Sounds, music and films play through its loudspeaker, and *Voice recorder* records from the microphone. How loud they
   are has not been compared with a real phone.
 - Its camera takes photos and records video clips, and RealPlayer plays them. A clip is recorded and played much slower
