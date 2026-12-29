@@ -9,7 +9,9 @@
 //! - The loader it enters, image 1 of the packages \[C:fw: 17.0.0, its accesses in full\]: it runs from the SDRAM,
 //!   takes the clocks as they stand and gives UART2 the 48 MHz clock. The clocks, the SDRAM's set-up and the chip
 //!   select's are here those the operating system's own start writes a moment later \[C:fw: its cold set-up run in an
-//!   interpreter, `0x50000348`-`0x500005D0`\].
+//!   interpreter, `0x50000348`-`0x500005D0`\]. The 7710's loader prints on UART3 before it sets any clock, so it finds
+//!   the peripherals' 12 MHz on: neither it nor the system's own start ever turns that on \[C:fw: 4.10.0, all their
+//!   accesses to `ARM_IDLECT2`\].
 //! - The modem \[C:fw: its driver of the inter-processor UART\]: a status of 1 starts its boot-message timer, at whose
 //!   end it sends the boot command, a frame of type `0xF0` whose second byte is 2 and whose third is the mode. It waits
 //!   for no answer to it.
@@ -38,7 +40,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{Fidelity, Rung};
-use ngfxe_ip_omap::omap1::clocks::{CKCTL, CLKM_BASE, DPLL1_BASE, PER_EN, RSTCT2, SYSST, status};
+use ngfxe_ip_omap::omap1::clocks::{CKCTL, CLKM_BASE, DPLL1_BASE, IDLECT2, PER_EN, RSTCT2, SYSST, enable, status};
 use ngfxe_ip_omap::omap1::latches::{self, COMP_MODE_CTRL_0, MOD_CONF_CTRL_0, NATIVE};
 use ngfxe_ip_omap::omap1::uart::{BASES, IER, IIR, LCR, MCR, MDR1, OSC_12M_SEL, RHR};
 use ngfxe_ip_omap::omap1::watchdog;
@@ -184,9 +186,11 @@ const WAITS: [u32; 3] = [
 const UART2: u32 = BASES[1];
 
 /// What the loader needs beside [`CLOCKS`].
-static UART: [Put; 14] = [
-    // the peripherals out of reset, the registers of the OMAP1510's own mode, UART2 on the 48 MHz clock
+static UART: [Put; 15] = [
+    // the peripherals out of reset and their 12 MHz on beside what a reset leaves on, the registers of the OMAP1510's own
+    // mode, UART2 on the 48 MHz clock
     (CLKM_BASE + RSTCT2, 2, PER_EN as u32),
+    (CLKM_BASE + IDLECT2, 2, 0x0100 | enable::XORPCK as u32),
     (latches::CONFIG.base + COMP_MODE_CTRL_0, 4, NATIVE),
     (latches::CONFIG.base + MOD_CONF_CTRL_0, 4, 1 << 30),
     // UART2 as the loader sets it: 1 Mbit/s, eight bits, no parity, one stop bit

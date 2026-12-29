@@ -71,6 +71,11 @@ fn the_boot_command_starts_the_loader() {
     };
     assert_eq!((mhz(n.fab().tree.mpu), mhz(n.fab().tree.traffic)), (150, 75));
     assert_ne!(n.fab().d.clkm.sysst & POR, 0, "the loader reads why the chip started");
+    assert_eq!(
+        n.fab().tree.uarts[2].map(mhz),
+        Some(12),
+        "the loader prints before it sets a clock"
+    );
     // the acknowledgement, then the command: normal start
     for b in [0x30, 0xF0, 0x00, 0x00, 0xF0, 0x02, 0x03, 0x00] {
         assert!(!started(&n));
