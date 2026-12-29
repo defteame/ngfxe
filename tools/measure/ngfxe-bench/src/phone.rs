@@ -138,6 +138,33 @@ impl Timed {
         }
     }
 
+    /// The engine.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn engine(&self) -> Option<&ngfxe_node_omap1::Omap1Node> {
+        match self.a.machine.nodes().get(1) {
+            Some(AnyNode::Omap1(e)) => Some(e),
+            _ => None,
+        }
+    }
+
+    /// The second that ends at step `to`, looked at every quarter of a millisecond, then the engine's map at its end.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn paged(&mut self, to: u64) -> Result<(), String> {
+        let mut seen = crate::pages::Seen::default();
+        while self.steps() < to {
+            if let Some(e) = self.engine() {
+                seen.look(e);
+            }
+            // a little more than the quarter: in step with none of the phone's own ticks
+            self.run((self.steps() + MS / 4 + 107).min(to))?;
+        }
+        if let Some(e) = self.engine() {
+            seen.tell(e, to / (1000 * MS));
+            crate::pages::map(e);
+        }
+        Ok(())
+    }
+
     /// The machine's step count.
     pub(crate) fn steps(&self) -> u64 {
         self.a.machine.steps()
@@ -248,10 +275,12 @@ fn clock() -> String {
     }
 }
 
-/// `phone NOR NAND --to SECONDS [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]`: each second of
+/// `phone NOR NAND --to SECONDS [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
+/// [--pages SECONDS,...]`: each second of
 /// the phone's time with the host's clock at its end, the machine's thread's and the whole process's processor time, and
 /// the counts. The pictures are kept and the copies of the machine timed between the seconds, three at each of
 /// `--copies`, with the sum of its whole state. `--every-access` lets no access go on without a device phase.
+/// `--pages` shows how the engine's software maps its memory and where its MPU runs ([`crate::pages`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let value = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -284,10 +313,13 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let shots = value("--shots");
     let copies = value("--copies").unwrap_or_default();
     let copies: Vec<u64> = copies.split(',').filter_map(|s| s.parse().ok()).collect();
+    let pages = value("--pages").unwrap_or_default();
+    let pages: Vec<u64> = pages.split(',').filter_map(|s| s.parse().ok()).collect();
     println!("SECOND\tclock\twall ms\tthread ms\tprocess ms\t{}", COLUMNS.join("\t"));
     for s in 1..=to {
         let (wall, c) = (std::time::Instant::now(), cpu());
-        let ran = t.run(s * 1000 * MS);
+        let to = s * 1000 * MS;
+        let ran = if pages.contains(&s) { t.paged(to) } else { t.run(to) };
         let (w, d) = (wall.elapsed().as_secs_f64() * 1e3, cpu());
         println!(
             "SECOND {s}\t{}\t{w:.1}\t{:.1}\t{:.1}{}",
