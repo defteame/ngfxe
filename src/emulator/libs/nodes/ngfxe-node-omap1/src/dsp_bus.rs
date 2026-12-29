@@ -201,6 +201,14 @@ impl Fab {
         Ok((b.store, offset))
     }
 
+    /// Whether the DSP's word at `word` outside the subsystem is a memory's that answers at once: no fault, no hole.
+    /// Nothing is done.
+    #[cfg(mpu_xlat)]
+    pub(crate) fn dsp_plain(&mut self, word: u32, write: bool) -> bool {
+        let b = word << 1;
+        b >= RAM && !self.dsp_rom(b) && self.dsp_outside(b, write).is_ok()
+    }
+
     /// Where the DSP's word at byte `b` lies, and what exchanges its bytes.
     fn dsp_word(&mut self, b: u32, write: bool) -> Result<(StoreId, u32, u32), BusFault> {
         if b < RAM {

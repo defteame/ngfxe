@@ -3826,6 +3826,7 @@ dependencies = [
  "ngfxe-usb",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",
+ "ngfxe-xlat-c55x",
  "ngfxe-xlat-native",
  "ngfxe-xlat-wasm",
 ]

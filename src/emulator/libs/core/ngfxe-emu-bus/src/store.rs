@@ -483,6 +483,25 @@ impl Stores {
         }
     }
 
+    /// Takes the whole box of `owner`'s arena out until [`Stores::arena_back`], as [`Stores::lend`] takes a store's
+    /// bytes: the arena's stores read as empty meanwhile. Empty for a store that owns none.
+    pub fn lend_arena(&mut self, owner: StoreId) -> Box<[u8]> {
+        self.stores
+            .get_mut(usize::from(owner.0))
+            .filter(|s| s.home == Home::Owner)
+            .map(|s| core::mem::take(&mut s.bytes))
+            .unwrap_or_default()
+    }
+
+    /// Returns the box [`Stores::lend_arena`] took from `owner`. A store that owns no arena takes nothing back.
+    pub fn arena_back(&mut self, owner: StoreId, bytes: Box<[u8]>) {
+        if let Some(s) = self.stores.get_mut(usize::from(owner.0))
+            && s.home == Home::Owner
+        {
+            s.bytes = bytes;
+        }
+    }
+
     /// Store `id`'s bytes, mutably, beside a shared view of every other store (two ports of one call that must not
     /// alias). `None` for an unknown id and a store in an arena.
     pub fn split_mut(&mut self, id: StoreId) -> Option<(&mut [u8], StoresExcept<'_>)> {

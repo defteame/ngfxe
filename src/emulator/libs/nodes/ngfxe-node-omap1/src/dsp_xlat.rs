@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The DSP's code translated (`ngfxe-xlat-c55x`, `docs/architecture/processors-and-dsp.md#the-code-translator`), in the
+//! core's own runs ([`crate::dsp_run`]). A run-time switch ([`Omap1Node::set_dsp_xlat`]), never state.
+//!
+//! **Memory.** A block has the subsystem's RAM whole, the DSP's words big-endian in it whatever the MPU's port does
+//! ([`crate::dsp_bus`]). What lies behind the DSP's memory management unit is reached by the interpreter's own calls
+//! ([`FabPorts`]); an access the unit has no entry for, and one with no memory behind it, is left to the interpreter with
+//! nothing done.
+//!
+//! **Ports.** A block reaches one in its first bundle only. The fabric is told when that bundle starts, as it is of each
+//! interpreted one, and the core returns after it ([`crate::fabric`]).
+//!
+//! **Code** the MPU loads reaches the blocks as it reaches the core's decoded bundles: by the words of the subsystem's RAM
+//! it wrote, by the unit's changed entries, by the program's own clear of the cache (`Fab::dsp_sees`).
+
+use alloc::boxed::Box;
+use alloc::string::String;
+
+use ngfxe_cpu_c55x::xlat::Blocks;
+use ngfxe_cpu_c55x::{C55xBus, Config, ICacheModel};
+use ngfxe_emu_core::StepCrossing;
+use ngfxe_xlat::exec::{Access, Executor};
+use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
+use ngfxe_xlat_c55x::frame::{Geometry, Ram80K};
+use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
+use ngfxe_xlat_c55x::{C55x, Ports, READ_BESIDE, origin};
+
+use crate::fabric::Fab;
+use crate::node::Omap1Node;
+
+/// The RAM the blocks reach themselves: the subsystem's 160 KiB, in a window of 256.
+pub(crate) type DspRam = Ram80K;
+const _: () = assert!(DspRam::RAM_WORDS * 2 == crate::dsp_bus::RAM);
+
+/// The translator as the fabric holds it: `Send` where the machine may go to another thread; the browser's holds the
+/// engine's handles in its one thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type DspXlat = Box<dyn Blocks<Fab> + Send>;
+/// The translator as the fabric holds it.
+#[cfg(target_arch = "wasm32")]
+pub(crate) type DspXlat = Box<dyn Blocks<Fab>>;
+
+/// The meetings of an address before its block is made: the other phones' DSPs'.
+const HOT: u32 = 128;
+
+/// The desktop's executor, compiling on `spawn`'s threads when given, else on the machine's.
+#[cfg(not(target_arch = "wasm32"))]
+fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
+    let opts = ngfxe_xlat_native::NativeOptions::default();
+    match spawn {
+        Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
+        None => ngfxe_xlat_native::Native::new(opts),
+    }
+}
+
+/// The browser's executor: the run-time wasm executor, its blocks compiled in the core's worker.
+#[cfg(target_arch = "wasm32")]
+fn executor(
+    spawn: Option<&ngfxe_emu_core::build::Spawner>,
+) -> Result<ngfxe_xlat_wasm::exec::WasmExec<C55x<DspRam>, ngfxe_xlat_wasm::js::JsHost<C55x<DspRam>>>, String> {
+    let _ = spawn;
+    let host = ngfxe_xlat_wasm::js::JsHost::<C55x<DspRam>>::new().map_err(|_| String::from("no WebAssembly here"))?;
+    Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
+        host,
+        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+    ))
+}
+
+/// A translator over `exec` for a core of knobs `cfg`: the run's budget in cycles, a port in a block's first bundle, the
+/// words outside through [`FabPorts`].
+fn translator<E: Executor<C55x<DspRam>>>(exec: E, cfg: &Config) -> Dispatcher<E, DspRam> {
+    Dispatcher::of(
+        exec,
+        DispatchOptions {
+            front: FrontOptions {
+                cost: cfg.cost,
+                unit: Unit::Cycles,
+                icache: cfg.icache == ICacheModel::Lead3,
+                io: IoMode::FirstBundle,
+                link_rechecks: true,
+                bus: BusRules::ALL
+                    .with(BusRules::PORT_BESIDE_READ)
+                    .with(BusRules::WORD_BESIDE_READ),
+                ..FrontOptions::default()
+            },
+            hot: HOT,
+            ..DispatchOptions::default()
+        },
+    )
+}
+
+/// Lays the subsystem's RAM at the start of a box of the blocks' window, unless it lies in one: once a machine, and for
+/// one that translates only. The machine is the same with it.
+fn window(f: &mut Fab) {
+    let id = f.dsp_ram;
+    if f.stores.arena_of(id).is_none() && f.stores.make_arena_spanning(id, &[], DspRam::WINDOW_BYTES).is_ok() {
+        f.memories_moved();
+    }
+}
+
+impl Omap1Node {
+    /// Turns the DSP's translator on or off.
+    ///
+    /// # Errors
+    ///
+    /// No executor for this host: the DSP's code is interpreted.
+    pub fn set_dsp_xlat(&mut self, on: bool) -> Result<(), String> {
+        if !on {
+            self.fab.dsp_xlat = None;
+        } else if self.fab.dsp_xlat.is_none()
+            && let Some(core) = self.fab.dsp.as_deref()
+        {
+            let x = translator(executor(self.spawn.as_ref())?, core.config());
+            window(&mut self.fab);
+            self.fab.dsp_xlat = Some(Box::new(x));
+        }
+        Ok(())
+    }
+
+    /// The DSP's translator's counts as lines, when there is one.
+    #[must_use]
+    pub fn dsp_xlat_report(&self) -> Option<String> {
+        let x = self.fab.dsp_xlat.as_deref()?;
+        let mut s = String::new();
+        // writing to a string does not fail
+        let _ = x.report(&mut s);
+        Some(s)
+    }
+}
+
+/// The subsystem's RAM lent to a block with the window it lies in; no block reaches past the RAM.
+impl Ram for Fab {
+    fn with_parts(&mut self, f: &mut dyn FnMut(&mut [u8], &mut dyn Ports)) {
+        let id = self.dsp_ram;
+        let mut ram = self.stores.lend_arena(id);
+        if ram.len() == DspRam::WINDOW_BYTES {
+            f(&mut ram, &mut FabPorts { fab: self });
+        }
+        self.stores.arena_back(id, ram);
+    }
+}
+
+/// A block's accesses outside the RAM: the interpreter's own calls on the fabric. A read counts nothing and waits for
+/// nothing here, so a write refused beside one has nothing to take back.
+struct FabPorts<'a> {
+    fab: &'a mut Fab,
+}
+
+impl FabPorts<'_> {
+    /// An access the bus completed: `Waited` where it wants the core back, so the block leaves after this bundle.
+    fn done(&mut self) -> Access {
+        if StepCrossing::yield_after_step(self.fab) {
+            Access::Waited
+        } else {
+            Access::Done
+        }
+    }
+
+    /// The word at `word`, `None` with nothing done where the interpreter is to read it.
+    fn word(&mut self, word: u32, at: u32) -> Option<u16> {
+        if !self.fab.dsp_plain(word, false) {
+            return None;
+        }
+        C55xBus::read(self.fab, word, origin(at)).ok()
+    }
+}
+
+impl Ports for FabPorts<'_> {
+    fn read(&mut self, port: u16, at: u32) -> (u16, Access) {
+        match C55xBus::io_read(self.fab, port, origin(at)) {
+            Ok(v) => (v, self.done()),
+            Err(_) => (0, Access::Refused),
+        }
+    }
+
+    fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
+        match C55xBus::io_write(self.fab, port, value, origin(at & !READ_BESIDE)) {
+            Ok(()) => self.done(),
+            Err(_) => Access::Refused,
+        }
+    }
+
+    fn data_read(&mut self, word: u32, at: u32) -> (u16, Access) {
+        self.word(word, at).map_or((0, Access::Refused), |v| (v, Access::Done))
+    }
+
+    fn data_read2(&mut self, word: u32, at: u32) -> (u32, Access) {
+        match (self.word(word, at), self.word(word ^ 1, at)) {
+            (Some(hi), Some(lo)) => (u32::from(hi) << 16 | u32::from(lo), Access::Done),
+            _ => (0, Access::Refused),
+        }
+    }
+
+    fn data_write(&mut self, word: u32, value: u16, at: u32) -> Access {
+        if self.fab.dsp_plain(word, true) && C55xBus::write(self.fab, word, value, origin(at)).is_ok() {
+            Access::Done
+        } else {
+            Access::Refused
+        }
+    }
+
+    fn yield_after_step(&mut self) -> bool {
+        StepCrossing::yield_after_step(self.fab)
+    }
+
+    fn cross_step(&mut self, local: u64) -> Option<u64> {
+        StepCrossing::cross_step(self.fab, local)
+    }
+}

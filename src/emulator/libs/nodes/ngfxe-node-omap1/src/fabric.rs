@@ -38,6 +38,7 @@ use crate::console::Console;
 use crate::devs::{Devs, Sink};
 use crate::dsp_bus::Pages;
 use crate::dsp_run::{self, Core, Turn};
+use crate::dsp_xlat::DspXlat;
 use crate::images;
 use crate::infrared;
 use crate::keys::pulled_down;
@@ -101,6 +102,8 @@ pub struct Fab {
     pub(crate) dsp_moved: bool,
     /// Whose steps [`StepCrossing`] is asked about.
     pub(crate) dsp_turn: Turn,
+    /// The DSP's translator, where it is on ([`crate::dsp_xlat`]). Not state.
+    pub(crate) dsp_xlat: Option<DspXlat>,
     /// The clocks the models have.
     pub tree: Tree,
     /// What the SDRAM takes, by those clocks.
@@ -167,6 +170,7 @@ impl Fab {
             devs_due: Time::ZERO,
             dsp_moved: false,
             dsp_turn: Turn::None,
+            dsp_xlat: None,
             mpu_clock: None,
             woken: false,
             boot,

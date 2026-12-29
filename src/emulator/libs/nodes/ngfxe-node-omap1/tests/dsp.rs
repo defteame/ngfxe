@@ -91,6 +91,19 @@ const UNKNOWN: &[u8] = &[
     0x46, 0x52, // BCLR C54CM
     0x06, 0xFF, 0xF1, // B to the start
 ];
+/// A program that counts in the subsystem's RAM past its first 128 KiB, which a data page's pointers do not reach: at
+/// three words by a pointer, at the last, at the first behind the core's registers, and at [`TICKS`].
+const PAST_THE_PAGE: &[u8] = &[
+    0x46, 0x52, // BCLR C54CM
+    0xEC, 0x31, 0x9E, 0x01, 0x20, 0x00, // AMAR *(#012000h), XAR1
+    0xF7, 0x23, 0x00, 0x01, // ADD #1, *AR1+
+    0xF7, 0x23, 0x00, 0x01, // ADD #1, *AR1+
+    0xF7, 0x23, 0x00, 0x01, // ADD #1, *AR1+
+    0xF7, 0x31, 0x00, 0x01, 0x01, 0x3F, 0xFF, // ADD #1, *(#013FFFh)
+    0xF7, 0x31, 0x00, 0x01, 0x01, 0x00, 0x60, // ADD #1, *(#010060h)
+    0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x00, // ADD #1, *(#000200h)
+    0x06, 0xFF, 0xD6, // B to the AMAR
+];
 /// Where the three bytes are, as the DSP has it.
 const UNKNOWN_AT: u32 = 0x1_0007;
 /// A program that reads a word of the boot ROM's, the first start value of the AMR coder's spectral pairs, into
@@ -696,12 +709,13 @@ fn a_word_of_the_boot_rom_that_is_not_known_is_no_value() {
     assert_eq!(log(&mut n, "boot ROM at word 0x7FEFDE, which is not known").len(), 1);
 }
 
-/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, a motion search, and
-/// the one that leaves an instruction out.
-const STARTS: [fn(Mpu) -> Omap1Node; 4] = [
+/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, a motion search, the
+/// one that counts past the first page, and the one that leaves an instruction out.
+const STARTS: [fn(Mpu) -> Omap1Node; 5] = [
     |mpu| node_beside(mpu, START, 8, true),
     |mpu| node_beside(mpu, &copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
     |mpu| node_beside(mpu, &searches(SEARCHES[0].0, SEARCHES[0].1), 8, true),
+    |mpu| node_beside(mpu, PAST_THE_PAGE, 8, true),
     leaving,
 ];
 
@@ -779,6 +793,49 @@ fn the_cuts_of_a_run_do_not_change_the_two() {
         }
         same(&mut whole, &mut cut);
     }
+}
+
+/// The words of [`PAST_THE_PAGE`] are the RAM's, for the interpreter and for the translated blocks, which reach them
+/// themselves.
+#[test]
+fn the_ram_past_the_first_page_is_reached() {
+    for on in [false, true] {
+        let mut n = node_beside(Mpu::Sleeps, PAST_THE_PAGE, 8, true);
+        n.set_dsp_xlat(on).unwrap();
+        run(&mut n, ms(3));
+        let word = |at: u32| {
+            let b = n.fab().peek(RAM + 2 * at, 2).unwrap();
+            u16::from_be_bytes([b[0], b[1]])
+        };
+        let ticks = word(0x200);
+        assert!(ticks > 1_000, "{ticks} rounds in 3 ms");
+        for at in [0x1_2000, 0x1_2001, 0x1_2002, 0x1_3FFF, 0x1_0060] {
+            assert!(
+                matches!(word(at) - ticks, 0 | 1),
+                "{at:#x}: {} after {ticks} rounds",
+                word(at)
+            );
+        }
+    }
+}
+
+#[test]
+fn the_dsp_s_translator_changes_nothing() {
+    let mut ran = Vec::new();
+    for start in starts() {
+        let (mut plain, mut with) = (start(), start());
+        with.set_dsp_xlat(true).unwrap();
+        // long enough for the program that sleeps most to meet an address as often as a block needs
+        for t in [ms(1), ms(6)] {
+            run(&mut plain, t);
+            run(&mut with, t);
+            same(&mut plain, &mut with);
+        }
+        let report = with.dsp_xlat_report().unwrap();
+        let entries = report.split_whitespace().nth(1).and_then(|n| n.parse().ok());
+        ran.push(entries.unwrap_or(0u64));
+    }
+    assert!(ran.iter().all(|n| *n > 0), "blocks entered by program: {ran:?}");
 }
 
 /// A node saved while the DSP's RAM lay as the MPU's port gave it: the DSP's section has version 1, and where the port

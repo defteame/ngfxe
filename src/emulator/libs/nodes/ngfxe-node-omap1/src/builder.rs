@@ -141,24 +141,7 @@ impl Omap1Builder {
             }),
         };
         let mut fab = Fab::boxed(view, stores, cx, devs, boot, !knobs.run.quiet);
-        let start = match (&fab.boot, &knobs.start) {
-            (_, Some(s)) | (Boot::Known(s), None) => s.clone(),
-            (Boot::Chip | Boot::Unknown, None) => fab.chip_start(),
-        };
-
-        let mut cpu: Box<Mpu> = Box::new(Arm::new());
-        cpu.set_clock(fab.tree.mpu);
-        cpu.set_reset_entry(start.entry);
-        cpu.reset(start.entry);
-        for (at, bytes) in &start.pieces {
-            if !fab.lay(*at, bytes) {
-                return Err(err(format!(
-                    "no memory of the chip holds the {} bytes at 0x{at:08X} the start lays",
-                    bytes.len()
-                )));
-            }
-        }
-        enter(&mut cpu, &start).map_err(|n| err(format!("the start gives r{n}, which is no register of its own")))?;
+        let cpu = started(&mut fab, knobs)?;
 
         let mpu = AgentInfo {
             id: AgentId(0),
@@ -174,6 +157,28 @@ impl Omap1Builder {
         dsp.domain.gate.hold(GateReasons::HOLD);
         Omap1Node::of(cpu, fab, [mpu, dsp], keys, accel.spawn.clone())
     }
+}
+
+/// The MPU at the start `knobs` or the chip gives, its pieces laid in `fab`'s memories.
+fn started(fab: &mut Fab, knobs: &Omap1Options) -> Result<Box<Mpu>, NodeRefusal> {
+    let start = match (&fab.boot, &knobs.start) {
+        (_, Some(s)) | (Boot::Known(s), None) => s.clone(),
+        (Boot::Chip | Boot::Unknown, None) => fab.chip_start(),
+    };
+    let mut cpu: Box<Mpu> = Box::new(Arm::new());
+    cpu.set_clock(fab.tree.mpu);
+    cpu.set_reset_entry(start.entry);
+    cpu.reset(start.entry);
+    for (at, bytes) in &start.pieces {
+        if !fab.lay(*at, bytes) {
+            return Err(err(format!(
+                "no memory of the chip holds the {} bytes at 0x{at:08X} the start lays",
+                bytes.len()
+            )));
+        }
+    }
+    enter(&mut cpu, &start).map_err(|n| err(format!("the start gives r{n}, which is no register of its own")))?;
+    Ok(cpu)
 }
 
 /// The view's regions: the SDRAM, the chip's memories and its blocks.

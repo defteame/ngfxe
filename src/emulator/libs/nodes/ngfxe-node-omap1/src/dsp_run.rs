@@ -270,8 +270,7 @@ impl Fab {
         let lines = self.d.side.lines(self.d.mailbox.flags);
         core.set_irq_inputs(lines);
         let exit = if self.d.side.s.istr & CPU_DOMAIN == 0 {
-            // each bundle is told to the fabric as it starts (`Fab::dsp_starts`), by the crossing of a step of one tick
-            core.run_ahead(self, limit, core.local())
+            self.dsp_run_ahead(core, limit)
         } else {
             // the core's own domain idles: the interrupt it takes ends the core's idle and no other domain's
             self.dsp_starts(core.local().0);
@@ -304,6 +303,21 @@ impl Fab {
                 }
             }
         }
+    }
+
+    /// The core's bundles that start before `limit`, translated where they can be, each told to the fabric as it starts
+    /// ([`Fab::dsp_starts`], by the crossing of a step of one tick).
+    fn dsp_run_ahead(&mut self, core: &mut Core, limit: Time) -> RunExit {
+        let mut x = self.dsp_xlat.take();
+        let here = core.local();
+        let exit = match x.as_deref_mut() {
+            Some(x) => core.run_ahead_with(self, limit, here, Some(x)),
+            None => core.run_ahead(self, limit, here),
+        };
+        if x.is_some() {
+            self.dsp_xlat = x;
+        }
+        exit
     }
 
     /// A core that waits goes on at `t`, if a line has moved since it went to wait.

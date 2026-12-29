@@ -52,6 +52,11 @@ pub mod devs;
 pub mod dsp;
 pub mod dsp_bus;
 pub mod dsp_run;
+#[cfg(mpu_xlat)]
+mod dsp_xlat;
+#[cfg(not(mpu_xlat))]
+#[path = "dsp_xlat_none.rs"]
+mod dsp_xlat;
 pub mod fabric;
 pub mod flash_host;
 pub mod images;

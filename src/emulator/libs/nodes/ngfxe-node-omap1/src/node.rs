@@ -199,6 +199,8 @@ pub struct Omap1Node {
     pub(crate) mpu_ahead: crate::mpu_xlat::Ahead,
     /// Why the switch that was to turn it on made none ([`crate::levers::MPU_XLAT`]).
     pub(crate) mpu_refused: Option<String>,
+    /// Why the DSP's code is interpreted though its translator was switched on.
+    pub(crate) dsp_refused: Option<String>,
     /// The host's way to start a thread, for the translator's makings.
     #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
     pub(crate) spawn: Option<Spawner>,
@@ -271,6 +273,7 @@ impl Omap1Node {
             #[cfg(mpu_xlat)]
             mpu_ahead: Default::default(),
             mpu_refused: None,
+            dsp_refused: None,
             spawn,
             came: [false; LATER.len()],
             keys,
@@ -453,6 +456,9 @@ impl Omap1Node {
             ));
         }
         dsp::lines(&f.d, f.dsp.as_deref(), &mut lines);
+        if let Some(why) = &self.dsp_refused {
+            lines.push(format!("dsp       its code is interpreted: {why}"));
+        }
         if let Some(doc) = &f.d.doc {
             lines.push(format!(
                 "mdoc      {} page read(s), {} program(s), {} erase(s), {} command(s) not modelled",
@@ -831,7 +837,7 @@ impl Node for Omap1Node {
             }
             Sec::Sdram => f.rows.visit(v),
             Sec::Cpu => Processor::visit(&mut *self.cpu, v),
-            Sec::Side => d.side.s.visit(v),
+            Sec::Side => d.side.s.read(v),
             Sec::DspMmu => d.side.mmu.visit(v),
             Sec::DspLevel2 => d.side.level2.handler.visit(v),
             Sec::DspTimer(n) => d.side.timers[usize::from(n) % 3].visit(v),

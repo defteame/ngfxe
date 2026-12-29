@@ -1,27 +1,40 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The MPU's blocks made on a second browser worker (`mcu-xlat-wasm`): the module, instantiated again in a worker
-//! beside the core's, makes the blocks the core's executors hand it as jobs. Its unit test builds it natively too.
+//! The MPU's and the DSP's blocks made on a second browser worker (`mcu-xlat-wasm`): the module, instantiated again in a
+//! worker beside the core's, makes the blocks the core's executors hand it as jobs. Without a guest's maker here every
+//! making of its blocks would come back lost, and its code stay the interpreter's. Its unit tests build it natively too.
 
 use alloc::vec::Vec;
 
 use ngfxe_xlat::guest::Guest;
 use ngfxe_xlat_arm::cached::Cached;
+use ngfxe_xlat_c55x::C55x;
 
-/// The maker of the MPU's blocks. It touches no machine.
+use crate::dsp_xlat::DspRam;
+use crate::fabric::Fab;
+
+/// The maker of the MPU's and the DSP's blocks, each job to its guest's by its tag
+/// (`ngfxe_xlat_wasm::maker::guest_of`). It touches no machine.
 #[derive(Default)]
-pub struct XlatMaker(ngfxe_xlat_wasm::maker::Maker<Cached, ngfxe_xlat_arm::wire::Maker>);
+pub struct XlatMaker {
+    mpu: ngfxe_xlat_wasm::maker::Maker<Cached, ngfxe_xlat_arm::wire::Maker>,
+    dsp: ngfxe_xlat_wasm::maker::Maker<C55x<DspRam>, ngfxe_xlat_c55x::wire::Maker<Fab>>,
+}
 
 impl XlatMaker {
-    /// Whether `job` is one of this node's guest's, by its tag.
+    /// Whether `job` is one of this node's guests', by its tag.
     #[must_use]
     pub fn takes(job: &[u8]) -> bool {
-        ngfxe_xlat_wasm::maker::guest_of(job) == Some(Cached::TAG.id)
+        let tag = ngfxe_xlat_wasm::maker::guest_of(job);
+        tag == Some(Cached::TAG.id) || tag == Some(C55x::<DspRam>::TAG.id)
     }
 
     /// The answer to `job` (`ngfxe_xlat_wasm::maker::Maker::make`).
     pub fn make(&mut self, job: &[u8]) -> Vec<u8> {
-        self.0.make(job)
+        if ngfxe_xlat_wasm::maker::guest_of(job) == Some(Cached::TAG.id) {
+            return self.mpu.make(job);
+        }
+        self.dsp.make(job)
     }
 }
 
@@ -29,12 +42,15 @@ impl XlatMaker {
 mod tests {
     use alloc::vec;
 
+    use ngfxe_cpu_c55x::{PageModel, Regs};
     use ngfxe_xlat::exec::Made;
     use ngfxe_xlat::wire::Reasons;
     use ngfxe_xlat_arm::copies::{CODE_PAGE, CodePage, Copied, Copier, Copies, page_as};
     use ngfxe_xlat_arm::front::{FrontOptions, Src, Window};
     use ngfxe_xlat_arm::guests::ArmGuest;
     use ngfxe_xlat_arm::ti925t::guest::Ti925t;
+    use ngfxe_xlat_c55x::frame::Geometry;
+    use ngfxe_xlat_c55x::wire::BundleCopy;
     use ngfxe_xlat_wasm::lower::Lowering;
     use ngfxe_xlat_wasm::maker::{answer, job};
 
@@ -116,5 +132,42 @@ mod tests {
         }
         assert!(!XlatMaker::takes(&job_of::<Ti925t>()));
         assert!(!XlatMaker::takes(&[]));
+    }
+
+    /// The job of the DSP's block at 0x2000 for a DSP of internal RAM `R`: four `NOP`s as the machine's decode copies them.
+    fn dsp_job<R: Geometry>() -> Vec<u8> {
+        let mut snap = Regs::zero();
+        snap.pc = 0x2000;
+        let c = ngfxe_xlat_c55x::wire::Copied {
+            page: PageModel::Rev2,
+            opts: ngfxe_xlat_c55x::front::FrontOptions::default(),
+            snap,
+            bundles: (0..4)
+                .map(|k| BundleCopy {
+                    pc: 0x2000 + k,
+                    bytes: vec![0x20; 8],
+                    fetch_wait: 0,
+                    cacheable: false,
+                })
+                .collect(),
+            copies: vec![(0x2000, vec![0x20; 12])],
+            last: true,
+        };
+        let mut out = Vec::new();
+        job::<C55x<R>>(Lowering::default(), &c, &mut out);
+        out
+    }
+
+    /// The same for the DSP's blocks; those of a DSP with less internal RAM, as the phone part's, are not this node's.
+    #[test]
+    fn a_job_of_the_dsp_s_is_answered_with_its_block() {
+        let j = dsp_job::<DspRam>();
+        assert!(XlatMaker::takes(&j));
+        let a = XlatMaker::default().make(&j);
+        assert!(matches!(
+            answer::<C55x<DspRam>>(&a, &mut Reasons::default()),
+            Ok((Made::Block(..), Some(_)))
+        ));
+        assert!(!XlatMaker::takes(&dsp_job::<ngfxe_xlat_c55x::frame::Ram64K>()));
     }
 }

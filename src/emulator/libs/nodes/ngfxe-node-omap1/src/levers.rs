@@ -14,6 +14,9 @@ pub const MPU_XLAT: &str = "mpu-xlat";
 /// The same with each translated run compared with the interpreter's, for the tests.
 pub const MPU_XLAT_CHECK: &str = "mpu-xlat.check";
 
+/// The DSP's code runs translated ([`Omap1Node::set_dsp_xlat`]), in a build with an executor. Off as built.
+pub const DSP_XLAT: &str = "app-dsp-xlat";
+
 /// The switches that are on as built.
 pub const ALL: [&str; 1] = [QUIET_ACCESS];
 
@@ -27,6 +30,7 @@ impl Omap1Node {
             QUIET_ACCESS => self.fab.quiet = on,
             MPU_XLAT => self.switch_mpu_xlat(MpuXlatMode::On, on),
             MPU_XLAT_CHECK => self.switch_mpu_xlat(MpuXlatMode::Check, on),
+            DSP_XLAT => self.dsp_refused = self.set_dsp_xlat(on).err(),
             _ => return false,
         }
         true

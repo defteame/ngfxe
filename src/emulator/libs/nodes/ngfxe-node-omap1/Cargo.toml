@@ -53,12 +53,15 @@ ngfxe-part-wireless = { workspace = true }
 # the translator of the MPU's code: the engine, the ARM front ends and their dispatcher (src/mpu_xlat.rs)
 ngfxe-xlat = { workspace = true, optional = true }
 ngfxe-xlat-arm = { workspace = true, optional = true }
+# the translator of the DSP's code (src/dsp_xlat.rs)
+ngfxe-xlat-c55x = { workspace = true, optional = true }
 
 [features]
-# The MPU's translator, native (`src/mpu_xlat.rs`), through the assembly's `xlat-native`. Nothing on wasm32.
-xlat-native = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-native"]
-# The MPU's translator in the browser: the run-time wasm executor, through the assembly's `mcu-xlat-wasm`.
-mcu-xlat-wasm = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-wasm"]
+# The translators, native (`src/mpu_xlat.rs`, `src/dsp_xlat.rs`), through the assembly's `xlat-native`. Nothing on
+# wasm32.
+xlat-native = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-c55x", "dep:ngfxe-xlat-native"]
+# The translators in the browser: the run-time wasm executor, through the assembly's `mcu-xlat-wasm`.
+mcu-xlat-wasm = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-c55x", "dep:ngfxe-xlat-wasm"]
 
 # `build.rs` names the translator's builds (`cfg(mpu_xlat)`) by the same conditions as these two tables
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
