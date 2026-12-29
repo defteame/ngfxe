@@ -628,8 +628,8 @@ impl UppNode {
         f.drain();
         f.dsp_reset();
         f.obs.poll.reset();
-        let entry = f.power.entry;
-        self.cpu.reset(f, entry);
+        let start = f.rom.start().unwrap_or(f.power.entry);
+        self.cpu.reset(f, start);
     }
 
     /// PURX released (the order: `docs/architecture/machine.md#the-step`).

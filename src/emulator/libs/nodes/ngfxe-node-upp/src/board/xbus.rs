@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The inter-processor UART of a two-node board at the node ([`xbus`]): the port it is wired to and the GenIO pins its
-//! flow and wake lines use.
+//! The inter-processor UART of a two-node board at the node ([`xbus`]): the port it is wired to, the GenIO pins its
+//! flow and wake lines use, and how long the far end waits for the node's first byte after a reset ([`start_ms`]).
 
 use super::*;
 
@@ -10,6 +10,20 @@ const PORT: &str = "LPRF UART";
 
 /// The power chip's reset line, the only one that holds a far end in reset.
 const PURX: &str = "PURX";
+
+/// How long `node` is silent after each of its resets, its boot ROM at work, in ms (`LinkKind::Xbus::start_ms`); 0 where
+/// its first instruction comes at once.
+///
+/// # Errors
+///
+/// A time the board does not know.
+pub(super) fn start_ms(board: &Board, node: &Node) -> Result<u16, Missing> {
+    let time = board.links.iter().find_map(|l| match (l.kind, l.a) {
+        (LinkKind::Xbus { start_ms, .. }, Endpoint::Node(n, _)) if n.id == node.id => start_ms,
+        _ => None,
+    });
+    Ok(stated(time.as_ref(), "how long the node is silent after a reset")?.unwrap_or(0))
+}
 
 /// The inter-processor UART wired to `node`, with its four lines; `None` where the board has none there.
 ///

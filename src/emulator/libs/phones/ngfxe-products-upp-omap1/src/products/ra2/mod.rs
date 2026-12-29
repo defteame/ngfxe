@@ -493,6 +493,7 @@ static BOARD_LINKS: [Link; 7] = [
                 "survey:9500 (both drivers' divisors: the modem's 1.625 of 26 MHz over 16 (xbus_drv.c, V 4.55.01), the \
                  application engine's 3 of 48 MHz over 16 (XbusDma.pdd, 05.22)) [C:fw]",
             ),
+            start_ms: Some(crate::MODEM_START_MS),
         },
         a: Endpoint::Node(&CMT, "LPRF UART"),
         b: Endpoint::Node(&APE, "UART2"),

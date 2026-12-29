@@ -10,15 +10,19 @@
 //! The services are code, not hooks: the jump table at the ROM base (`0x0084_0000..0x0084_001F`, two bytes a slot)
 //! branches to Thumb bodies laid at [`BODY_BASE`], which run on the guest CPU and survive snapshots.
 //!
+//! On a board that knows the ROM's time after a reset (`BoardFacts::start_ms`), every reset starts in code that counts it
+//! down and enters the firmware ([`BootRom::add_start`]); on the others the firmware's first instruction comes at once.
+//!
 //! On every reset the ROM lays the exception vectors ([`VECTORS`]), the first boot checkpoint of
 //! `tests/tests/assembled_firmware.rs`.
 //!
 //! State: the `upp.bootrom` section: the image and the declared entries as facts, each entry's call count, the
-//! undeclared entries reached and the trap count.
+//! undeclared entries reached and the trap count. The code a reset starts in is not in it: the board's digest has the
+//! time, and a state from before the board knew it loads.
 
 use alloc::format;
 
-use ngfxe_emu_core::{Diag, Effects, ResultCode, Stream};
+use ngfxe_emu_core::{Diag, Effects, Fidelity, ResultCode, Rung, Stream};
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 
 /// The ROM's base address.
@@ -31,6 +35,8 @@ pub const MAX_ENTRY: usize = 16;
 pub const BODY_BASE: u32 = 0x0000_0100;
 /// Where the body area ends (a Thumb `B` reaches ±2 KiB).
 pub const BODY_END: u32 = 0x0000_0800;
+/// The length of the code every reset starts in ([`BootRom::add_start`]), at the end of the body area.
+const START_LEN: u32 = 24;
 /// The `upp.bootrom` section's version.
 pub const STATE_VERSION: u32 = 1;
 /// The section's leaf (`upp.bootrom` on a one-node board).
@@ -40,6 +46,17 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("bootrom", STATE
 /// builds of 2003.06–2005.05 store this constant in place of the ROM call \[C\]; the silicon's value is \[U\]. A die whose
 /// firmware shows more of it states its own (`UppRevFacts::boot_rom_status`).
 pub const STATUS_NOKIA_HLE: u32 = 0x0090;
+
+/// The known-limitations row of the ROM's time after a reset.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // a board's own number of milliseconds, or none; what the ROM does meanwhile is not modelled
+    Fidelity {
+        device: "rom.start",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
 
 /// The eight exception vectors the ROM lays at `0x00–0x1F`: `LDR PC,[PC,#0x18]`, big-endian. Vector `n` takes its
 /// target from `0x20 + 4n`, the handler table the firmware copies to RAM `0x20`.
@@ -131,6 +148,8 @@ pub struct BootRom {
     entry: [Entry; MAX_ENTRY],
     nentry: u32,
     body_next: u32,
+    /// The code every reset starts in ([`BootRom::add_start`]), as an image offset; 0: none.
+    start: u32,
     undeclared: [u32; MAX_ENTRY],
     n_undeclared: u32,
     n_trap: u64,
@@ -185,6 +204,7 @@ impl BootRom {
             entry: [NO_ENTRY; MAX_ENTRY],
             nentry: 0,
             body_next: 0,
+            start: 0,
             undeclared: [0; MAX_ENTRY],
             n_undeclared: 0,
             n_trap: 0,
@@ -315,7 +335,7 @@ impl BootRom {
             }
             Service::RetR0 => return Err(AddError::Invalid),
         };
-        if b + len > BODY_END {
+        if b + len > if self.start == 0 { BODY_END } else { self.start } {
             return Err(AddError::Full);
         }
         self.body_next = b + len;
@@ -333,6 +353,40 @@ impl BootRom {
         };
         self.nentry += 1;
         Ok(())
+    }
+
+    /// Lays the code every reset starts in, at the end of the body area: `steps` instructions of the processor, the ROM's
+    /// own time, then the firmware at `entry` in ARM state with r0 zero, as the reset leaves it.
+    ///
+    /// # Errors
+    ///
+    /// [`AddError::Full`]: a service's body lies there; [`AddError::Invalid`]: more steps than its counter holds.
+    pub fn add_start(&mut self, steps: u64, entry: u32) -> Result<(), AddError> {
+        let at = BODY_END - START_LEN;
+        if self.body_next > at {
+            return Err(AddError::Full);
+        }
+        // the two loads around the loop are steps too
+        let turns = u32::try_from(steps.saturating_sub(2) / 2).map_err(|_| AddError::Invalid)?;
+        let code: [u32; START_LEN as usize / 4] = [
+            0xE59F_0008,  // ldr r0, turns
+            0xE250_0001,  // subs r0, r0, #1
+            0x1AFF_FFFD,  // bne the subs
+            0xE59F_F000,  // ldr pc, entry
+            turns.max(1), // turns
+            entry,        // entry
+        ];
+        for (off, w) in (at..).step_by(4).zip(code) {
+            self.emit32(off, w);
+        }
+        self.start = at;
+        Ok(())
+    }
+
+    /// Where every reset starts, on a board that knows the ROM's time ([`BootRom::add_start`]); `None`: in the firmware.
+    #[must_use]
+    pub fn start(&self) -> Option<u32> {
+        (self.start != 0).then_some(BASE + self.start)
     }
 
     /// The measured UPP8M service table; returns how many were declared.
@@ -375,7 +429,16 @@ impl BootRom {
         self.n_trap
     }
 
-    /// Whether `pc` is a declared entry or inside a declared service body.
+    /// Whether `pc` is in the loop that counts the time after a reset: nothing there is for [`BootRom::observe`], so a
+    /// batch may run or pass over it.
+    #[inline]
+    #[must_use]
+    pub const fn counting(&self, pc: u32) -> bool {
+        let head = BASE + self.start + 4;
+        self.start != 0 && (pc == head || pc == head + 4)
+    }
+
+    /// Whether `pc` is a declared entry, inside a declared service body or in the code a reset starts in.
     #[must_use]
     pub fn is_declared(&self, pc: u32) -> bool {
         let even = pc & !1;
@@ -383,6 +446,9 @@ impl BootRom {
             return false;
         }
         let off = even - BASE;
+        if self.start != 0 && (self.start..self.start + START_LEN).contains(&off) {
+            return true;
+        }
         self.entries()
             .iter()
             .any(|e| e.addr & !1 == even || (e.body_len != 0 && off >= e.body_off && off < e.body_off + e.body_len))
@@ -449,6 +515,9 @@ impl BootRom {
                 if e.calls != 0 { "" } else { "   (never called)" }
             )?;
         }
+        if let Some(at) = self.start() {
+            writeln!(f, "  {:<14} 0x{at:08X}  (every reset starts here)", "brom_start")?;
+        }
         for u in self.undeclared() {
             writeln!(f, "  UNDECLARED     0x{u:08X}")?;
         }
@@ -475,7 +544,16 @@ impl Visit for BootRomState<'_> {
     fn visit(&mut self, v: &mut dyn Visitor) {
         let rom = &mut *self.rom;
         v.field("rom->image");
-        v.fact_bytes(self.image, "the boot ROM image");
+        if rom.start == 0 {
+            v.fact_bytes(self.image, "the boot ROM image");
+        } else {
+            // as it is without the code a reset starts in
+            let mut image = self.image.to_vec();
+            for pair in image[rom.start as usize..][..START_LEN as usize].chunks_exact_mut(2) {
+                pair.copy_from_slice(&TRAP);
+            }
+            v.fact_bytes(&image, "the boot ROM image");
+        }
         v.field("rom->nentry");
         v.fact(u64::from(rom.nentry), "the number of declared ROM entries");
         v.field("rom->body_next");
@@ -674,6 +752,78 @@ mod tests {
         assert!(s.starts_with("bootrom: 9 declared entries, 1 undeclared reached, 2 trap(s)\n"));
         assert!(s.contains("  brom_memmove   0x00840001  memmove   calls=1\n"));
         assert!(s.ends_with("  UNDECLARED     0x00840002\n"));
+    }
+
+    /// The reset's code: its loop of two instructions and the two loads around it are the time asked for; it enters the
+    /// firmware, is no undeclared entry, and leaves the services as they were. No service's body reaches it.
+    #[test]
+    fn the_reset_starts_in_the_roms_own_code() {
+        let plain = BootRom::for_node(false, false);
+        let mut rom = BootRom::for_node(false, false);
+        rom.add_start(15_600_000, 0x0100_00F8).unwrap();
+        let at = rom.start().unwrap();
+        let off = (at - BASE) as usize;
+        assert_eq!((at % 4, plain.start()), (0, None));
+        assert_eq!(rom.entries(), plain.entries());
+        assert_eq!(rom.image()[..off], plain.image()[..off]);
+        assert_eq!(rom.image()[off + 24..], plain.image()[off + 24..]);
+        let word = |i: usize| u32::from_be_bytes(rom.image()[off + 4 * i..][..4].try_into().unwrap());
+        assert_eq!((2 + 2 * u64::from(word(4)), word(5)), (15_600_000, 0x0100_00F8));
+        let mut fx = Effects::default();
+        for pc in [at, at + 4, at + 8, at + 4, at + 8, at + 12] {
+            assert!(rom.observe(pc, &mut fx));
+        }
+        assert_eq!((rom.entries(), rom.traps()), (plain.entries(), 0));
+        let mut s = String::new();
+        rom.write_report(&mut s).unwrap();
+        assert!(
+            s.ends_with("  brom_start     0x008407E8  (every reset starts here)\n"),
+            "{s}"
+        );
+        let counting = |rom: &BootRom| {
+            (BASE..BASE + SIZE)
+                .step_by(4)
+                .filter(|&pc| rom.counting(pc))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            (counting(&rom), counting(&plain)),
+            (alloc::vec![at + 4, at + 8], Vec::new())
+        );
+        assert_eq!(rom.add_start(u64::MAX, 0), Err(AddError::Invalid));
+        for r in [&mut rom, &mut BootRom::for_node(false, false)] {
+            r.body_next = BODY_END - START_LEN;
+            let last = r.add_service(BASE + 0x0B, "one more", Service::RetConst, 1);
+            assert_eq!(last.is_ok(), r.start().is_none());
+        }
+        assert_eq!(rom.add_start(4, 0), Ok(()));
+        rom.body_next += 2;
+        assert_eq!(rom.add_start(4, 0), Err(AddError::Full));
+    }
+
+    /// The code a reset starts in is not in the section: it is that of a ROM without one, and each loads the other's.
+    #[test]
+    fn the_section_says_nothing_of_the_resets_code() {
+        let mut plain = BootRom::for_node(false, false);
+        let mut timed = plain.clone();
+        timed.add_start(15_600_000, 0x0100_00F8).unwrap();
+        let images = [&plain.image, &timed.image].map(|i| i.to_vec());
+        for rom in [&mut plain, &mut timed] {
+            assert!(rom.observe(0x0084_0002, &mut Effects::default()));
+        }
+        let save = |rom: &mut BootRom, image: &[u8]| {
+            ngfxe_emu_state::save(SECTION.name, &mut BootRomState { rom, image }).unwrap()
+        };
+        let (old, new) = (save(&mut plain, &images[0]), save(&mut timed, &images[1]));
+        assert!(old == new);
+        let mut fresh = BootRom::for_node(false, false);
+        fresh.add_start(15_600_000, 0x0100_00F8).unwrap();
+        let mut state = BootRomState {
+            rom: &mut fresh,
+            image: &images[1],
+        };
+        ngfxe_emu_state::load(SECTION.name, &mut state, &old).unwrap();
+        assert_eq!((fresh.traps(), fresh.start()), (1, timed.start()));
     }
 
     #[test]

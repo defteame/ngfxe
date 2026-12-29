@@ -16,11 +16,20 @@
 #![no_std]
 
 use ngfxe_desc::{
-    Band, Capabilities, CompanionLineage, CoreKind, DspKind, Endian, Ev, Family, FamilyStatus, MegacellKind, ModelKey,
-    ProcedureId, Product, SocKind,
+    Band, Capabilities, CompanionLineage, CoreKind, DspKind, Endian, Ev, Fact, Family, FamilyStatus, MegacellKind,
+    ModelKey, ProcedureId, Product, SocKind,
 };
 
 pub mod content;
+
+/// How long the modem of this family's phones is silent after each of its resets, in ms: its boot ROM's work. No document
+/// gives the ROM's time and none is measured. The application engine tells a restart of its modem by the silence, and
+/// this is that time and a fifth more.
+pub(crate) const MODEM_START_MS: Fact<u16> = Fact::d(
+    600,
+    "survey:9500 (the application engine's XbusDma.pdd, 05.22: at the rise of the modem's wake line it waits 500 ms for \
+     a byte, and only a modem that sent none has restarted) [C:fw]",
+);
 
 // @generated begin products: `cargo xtask gen products` writes this block from src/products/; do not edit.
 pub mod products {

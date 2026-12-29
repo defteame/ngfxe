@@ -1723,7 +1723,12 @@ impl Walker {
         let Link { kind, a, b, ev } = l;
         match kind {
             LinkKind::NetDelay { ns } => self.fact(&format!("{what}.link.delay"), ns),
-            LinkKind::Xbus { baud } => self.fact(&format!("{what}.link.baud"), baud),
+            LinkKind::Xbus { baud, start_ms } => {
+                self.fact(&format!("{what}.link.baud"), baud);
+                if let Some(f) = start_ms {
+                    self.fact(&format!("{what}.link.start_ms"), f);
+                }
+            }
             _ => {}
         }
         for e in [a, b] {

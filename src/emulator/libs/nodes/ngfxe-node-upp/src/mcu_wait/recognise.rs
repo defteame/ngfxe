@@ -297,7 +297,7 @@ impl McuWait {
         let own = window_of(cpu, f).is_some_and(|w| w.0 != kind::MMIO && !w.1);
         // the I-bit observer is up to date (the loop keeps the I bit)
         let seen = !f.sw.irq_deliver || f.run.i_prev == i32::from(cpu.cpsr() & ngfxe_cpu_arm::psr::I != 0);
-        if !own || !seen || in_rom(l.head) || l.max_insns() == 0 {
+        if !own || !seen || f.rom_due(l.head) || l.max_insns() == 0 {
             return false;
         }
         let w: u32 = if cpu.is_thumb() { 2 } else { 4 };

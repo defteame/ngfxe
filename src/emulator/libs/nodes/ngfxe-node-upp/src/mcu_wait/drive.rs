@@ -207,7 +207,8 @@ impl UppNode {
             self.mcu_wait.virt = Some(v + crossed + 1);
             self.mcu_wait.stats.joint += 1;
         }
-        // the step's end as in `crate::plain`; the MCU's pc is in its loop, never the boot ROM
+        // the step's end as in `crate::plain`; the MCU's pc is in its loop, in the boot ROM only
+        // where it counts its time after a reset (`Fab::rom_due`)
         let f = &mut *self.fab;
         f.cx.now = f.cx.now.wrapping_add(1);
         let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;

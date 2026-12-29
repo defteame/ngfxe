@@ -420,6 +420,7 @@ static BOARD_LINKS: [Link; 7] = [
                 "survey:7710 (both drivers' divisors: the modem's 1.625 of 26 MHz over 16 (V2.300), the application \
                  engine's 3 of 48 MHz over 16 (4.10.0)) [C:fw]",
             ),
+            start_ms: Some(crate::MODEM_START_MS),
         },
         a: Endpoint::Node(&CMT, "LPRF UART"),
         b: Endpoint::Node(&APE, "UART2"),

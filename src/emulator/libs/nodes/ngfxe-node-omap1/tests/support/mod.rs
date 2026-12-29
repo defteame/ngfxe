@@ -411,7 +411,7 @@ fn joined_board_of(ape: &'static Node, purx: bool) -> &'static Board {
     };
     let baud = Fact::s(1_000_000, "a test's rate");
     let mut links = vec![
-        link(LinkKind::Xbus { baud }, (far, "UART"), (ape, "UART2")),
+        link(LinkKind::Xbus { baud, start_ms: None }, (far, "UART"), (ape, "UART2")),
         link(LinkKind::Rts, (far, "RTS"), (ape, "UART2.CTS")),
         link(LinkKind::Rts, (ape, "UART2.RTS"), (far, "CTS")),
         link(LinkKind::Wake, (far, "OUT"), (ape, "MPUIO3")),

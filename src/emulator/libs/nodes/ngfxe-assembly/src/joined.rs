@@ -221,7 +221,7 @@ mod links {
         // the shortest time anything takes on the lines beside the UART: a character of it
         let mut character = None;
         for l in board.links {
-            if let LinkKind::Xbus { baud } = l.kind {
+            if let LinkKind::Xbus { baud, .. } = l.kind {
                 let baud = baud.value().filter(|b| *b != 0);
                 let baud = baud.ok_or_else(|| String::from("the rate of its inter-processor UART is not known"))?;
                 character = Some(master_hz * BITS / u64::from(baud));

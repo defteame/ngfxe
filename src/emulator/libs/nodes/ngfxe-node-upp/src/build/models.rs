@@ -41,6 +41,12 @@ pub(super) fn fabric(
     if let Some(status) = bf.boot_rom_status {
         rom.set_status(status);
     }
+    // the ROM's own time before the firmware's first instruction, where the board gives one: every reset starts there
+    let time = bf.machine_hz * u64::from(bf.start_ms) / 1000;
+    if time != 0 {
+        rom.add_start(time, entry)
+            .map_err(|e| err(format!("the boot ROM's time after a reset: {e:?}")))?;
+    }
     let rom_store = stores.add("bootrom", Box::from(&rom.image()[..]));
     // one arena for the MCU's memories, owned by the NOR: the translator's soft TLB reaches each as an offset from one
     // base, and each store still saves on its own. PDRAM and the optional SRAM are zeroed, so nothing is copied (the

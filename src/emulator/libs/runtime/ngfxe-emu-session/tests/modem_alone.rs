@@ -3,9 +3,11 @@
 //! A two-node phone through the session, on the synthetic test program (no firmware byte in git) under the identity
 //! block the 9500's modem image has. Told nothing but the image, the session makes the phone's machine with both nodes;
 //! the application engine, whose DiskOnChip the image is not, finds nothing to start from and stays in reset. Its
-//! snapshot is taken up by another session of the same image. As a die, the image needs the DiskOnChip's file beside it.
-//! Where no build records an image, its mailbox is laid out as its own MCU's descriptor names it. (Feature `upp-omap1`.)
+//! snapshot is taken up by another session of the same image, and so is one from before its board gained a fact. As a
+//! die, the image needs the DiskOnChip's file beside it. Where no build records an image, its mailbox is laid out as its
+//! own MCU's descriptor names it. (Feature `upp-omap1`.)
 
+use ngfxe_catalogue::corrections::digests_before;
 use ngfxe_emu_core::surface::{PhoneIo, ReportAsk};
 use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId};
@@ -248,6 +250,43 @@ fn its_snapshot_is_taken_up_by_another_session() {
         again.schema().expect("a snapshot").0,
     );
     assert!(a == b, "the run taken up ends elsewhere");
+}
+
+/// The snapshot `bytes` with the configuration hash `config` wherever it has today's.
+fn kept_under(bytes: &[u8], config: u64) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    let today: [u8; 8] = out[8..16].try_into().unwrap();
+    let mut at = 0;
+    while let Some(n) = out[at..].windows(8).position(|w| w == today) {
+        out[at + n..at + n + 8].copy_from_slice(&config.to_le_bytes());
+        at += n + 8;
+    }
+    out
+}
+
+/// A phone kept under each digest its board had before it gained a fact goes on from where it stood; under another
+/// configuration's hash it is refused.
+#[test]
+fn a_phone_kept_before_its_board_gained_a_fact_is_taken_up() {
+    let board = ngfxe_catalogue::CATALOGUE.board("ra2-r1").expect("registered");
+    let mut today = open(None);
+    let _ = today.run(GuestDuration::Steps(50_000));
+    let (at, _) = today.schema().expect("a snapshot");
+    let _ = today.run(GuestDuration::Steps(50_000));
+    let (later, _) = today.schema().expect("a snapshot");
+    let hashes: Vec<u64> = digests_before(board.id).map(|d| d.config_hash_before(board)).collect();
+    assert!(!hashes.is_empty());
+    for hash in hashes {
+        let mut then = open(Some(kept_under(&at, hash)));
+        assert_eq!(then.steps() + 50_000, today.steps());
+        let _ = then.run(GuestDuration::Steps(50_000));
+        let (ours, _) = then.schema().expect("a snapshot");
+        assert!(ours == later, "the run taken up ends elsewhere");
+        assert!(
+            open_with(Some(kept_under(&at, hash ^ 1)), SessionInputs::default()).is_err(),
+            "another configuration's"
+        );
+    }
 }
 
 /// The phone starts with its lid open. Brought in another position, the lid moves at the next step and the replay log

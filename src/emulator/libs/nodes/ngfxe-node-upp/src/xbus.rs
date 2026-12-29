@@ -15,9 +15,17 @@
 //! - The far end's reset: the power chip's own (PURX), low while the phone has no power \[C:doc\].
 //!
 //! What the node sends is what differs from what it last told the links (`Xbus`): the lines' levels, the time a
-//! received byte must take, the byte that started. A line the chip does not drive reads as its idle level: the request
-//! high, the wake line low \[S\]. Until the far end says otherwise its request is high too (not ready) and its wake
-//! line high \[S\], as with a far end in reset or absent.
+//! received byte must take, the byte that started. A request to send the chip does not drive is high \[S\]. Until the
+//! far end says otherwise its request is high too (not ready) and its wake line high \[S\], as with a far end in reset
+//! or absent.
+//!
+//! A wake line the chip does not drive is high while its own pull-up is on (UIFP1PUCR), and low while the power chip
+//! holds the reset. The pull-up is on from the reset until the software has set the pin up: the software's only write
+//! to that register switches the pull-up off, right after it has driven the line high \[C:fw: `0x011B0940` to
+//! `0x011B0966`; the 7710's does the same at `0x011B2984`\], and Nokia's simulator of the chip resets the register with
+//! every bit set \[R\]. The 9500's application engine keeps its pull-down on at that line \[C:fw: `0x10600500`\], so
+//! both pull. That the line is high then is derived \[D\] from the engine's driver (`XbusDma.pdd`, 05.22): it takes a
+//! wake line that rises and stays high for 500 ms, with no character, for the modem's reset \[C:fw\].
 //!
 //! State: the `xbus` section, on such a board only, with what the modem told of its telephone.
 
@@ -126,7 +134,9 @@ fn levels(d: &Devs, pins: &XbusPins) -> (bool, bool, u32, bool) {
     let (port, bit) = pins.wake_out;
     (
         d.pup.driven(u32::from(pins.rts)) != Some(false),
-        d.uif.driven(u32::from(port), u32::from(bit)) == Some(true),
+        d.uif
+            .driven(u32::from(port), u32::from(bit))
+            .unwrap_or_else(|| !d.uem.purx() && d.uif.pulled_up(u32::from(port), u32::from(bit))),
         master(d.accif.l_rx_ticks()),
         pins.purx && !d.uem.purx(),
     )

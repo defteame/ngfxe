@@ -28,7 +28,6 @@
 use ngfxe_cpu_arm::StepResult;
 use ngfxe_emu_core::{AgentId, Plain, RunExit, StepNode};
 
-use crate::fabric::in_rom;
 use crate::mcu_lead::Lead;
 use crate::mcu_wait::Virt;
 use crate::node::{UppNode, nor_tripwire, report_cpu_abort, step_deliver, step_ibit};
@@ -206,7 +205,7 @@ impl UppNode {
                 seen = Seen::STALE;
             }
             n += 1;
-            if f.tail_due(moved, wd0, true) || in_rom(cpu.exec_pc()) {
+            if f.tail_due(moved, wd0, true) || f.rom_due(cpu.exec_pc()) {
                 tail = true;
                 break;
             }

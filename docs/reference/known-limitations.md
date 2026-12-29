@@ -128,8 +128,6 @@ What is missing:
 - WLAN: a search finds no network, so there is none to connect to.
 - A picture on a web page can be missing the first time you open the page: only its box with a few words is there. Open
   the page again and it is drawn.
-- After the phone has restarted by itself, as for another language, its display now and then stays black. Stop it and
-  start it again.
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
 
@@ -361,6 +359,7 @@ How to read it:
 | `ngfxe-ip-upp::LEAD3MMI` | L1 | L1 | The DSP memory interface's settings are latched, not applied. | Nothing the firmware reads. | yes |
 | `ngfxe-ip-upp::DSPMIF` | L1 | L1 | DSP start and bank hand-overs are latched; bank ownership is not enforced. | Firmware that stops the DSP. | yes |
 | `ngfxe-node-upp::scratch (8 blocks)` | L0 | L1 | A block with no model stores what is written and announces its first access. | A `SCRATCH` line on stderr; golden runs have none. | yes |
+| `ngfxe-node-upp::rom.start` | L1 | L2 | The boot ROM's work between a reset and the firmware's first instruction is not modelled, and no document gives its time. On the phones with an application processor beside the cellular one it takes 600 ms: the other processor waits 500 ms for a silent modem to tell its restart. On every other phone it takes no time. | A measurement of the time on a phone; software that times a restart. | yes |
 | `ngfxe-node-upp::rhea latch` | L0 | L1 | Own code: an undeclared DSP I/O port stores what is written. | A DSP waiting for a hardware-set bit. | yes |
 | `ngfxe-ip-upp::uif` | L1 | L2 | The LCD link has no timing: its status always reads ready. | LCD words written faster than the link. | yes |
 | `ngfxe-ip-upp::TESTIF` | L1 | L1 | Some pairings of the power-up self-test wiring are guessed. WD2's revision (the 7610's) reads zero from reset, and its pin functions' selects store and route nothing. | A self-test that depends on one; a driver that reads a select before writing it. | yes |

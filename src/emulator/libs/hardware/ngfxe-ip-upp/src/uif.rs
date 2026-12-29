@@ -1024,6 +1024,13 @@ impl Uif {
         }
     }
 
+    /// Whether the chip's own pull-up is on at line `bit` of port `port` (PUCR), which holds the line high while nothing
+    /// drives it; false past the ports.
+    #[must_use]
+    pub const fn pulled_up(&self, port: u32, bit: u32) -> bool {
+        port <= 1 && bit <= 7 && (self.port[port as usize].pucr >> bit) & 1 != 0
+    }
+
     /// Press or release the key that grounds line `bit` of port `port`: the pins are re-evaluated, so a press can raise
     /// 0x40D. Called outside any device callback (the runner). Does nothing on a block without the lines
     /// ([`Uif::attach_lines`]) or past the ports.

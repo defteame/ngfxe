@@ -402,7 +402,7 @@ request that waited for a site is answered with the gateway's page that the netw
 relay is reset, and push-to-talk's state is let go. A network with no internet at all (`internet=off`) is another one and
 refuses.
 
-Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
+Some facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
 once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,
 `ngfxe-emu-session`'s `die_ids`). A board whose digest moved more than once has an entry for each digest from before,
 and the snapshot's header names the one it was saved with:
@@ -415,6 +415,8 @@ and the snapshot's header names the one it was saved with:
   the whole glass. The view is in the machine digest, so a snapshot of the 3220, the 5140 or the 7250i carries another
   configuration hash, and the second try takes it under that one. The phone keeps today's view. The 6220's and the
   6610i's configuration ids carry no digest, so the view changes nothing for their snapshots.
+- What the 9500's board gained after its phones could be kept. Its modem's boot ROM takes 600 ms after a reset, and the
+  time is in the machine digest. A phone kept before goes on as it was, and its modem's next reset takes that time.
 
 #### The behaviour number
 

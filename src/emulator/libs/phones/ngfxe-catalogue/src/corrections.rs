@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The UPP8M v3 dies' ids as the boards had them before their correction ([`DIE_IDS`]), and the configuration hashes of
-//! the boards whose view became the whole glass ([`VIEWS`]) or whose RF part gained its receive delay ([`RX_DELAYS`]), so
-//! that snapshots saved by earlier versions keep restoring.
+//! the boards whose view became the whole glass ([`VIEWS`]), whose RF part gained its receive delay ([`RX_DELAYS`]) or that
+//! gained facts after their phones were first kept ([`KEPT`]), so that snapshots saved by earlier versions keep restoring.
 //!
 //! Up to 0.4.3 the v3.01B2 die answered 0x1130 and the v3.5 dies 0x1131. The releases' accepted-id lists give the pair
 //! the other way round, and the descriptors now do. A snapshot carries the id its die answered (the DSPMIF's build
@@ -18,6 +18,9 @@
 //! Up to 0.4.5 the 8310's HAGAR 5 named no receive delay; it now does, so its board has another configuration hash
 //! since, and a 0.4.5 snapshot restores under the one from before by the same second try. The delay line's section is
 //! optional (`ngfxe-node-upp`), so a snapshot without it restores with the line empty.
+//!
+//! The 9500's board gains facts while its phones are kept already: each digest a phone of it may carry has a line, and
+//! what it gains loads in such a phone as after a reset.
 //!
 //! A board's hash may move more than once, and its phones may have been kept before each move: [`digests_before`] gives
 //! every digest the tables have of it. Nothing here enters a descriptor, a digest or a key.
@@ -155,11 +158,19 @@ pub fn rx_delay_before(board_id: &str) -> Option<&'static DigestBefore> {
     RX_DELAYS.iter().find(|v| v.board == board_id)
 }
 
+/// Each digest a board was used with before it gained facts, the oldest first. The 9500's: before its modem's boot ROM
+/// had a time of its own after a reset.
+pub const KEPT: [DigestBefore; 1] = [DigestBefore {
+    board: "ra2-r1",
+    digest_before: 0x405b_62e6_3760_20c6,
+}];
+
 /// The tables of the corrections above that keep the die as it is.
-const DIGESTS: [&[DigestBefore]; 2] = [&VIEWS, &RX_DELAYS];
+const DIGESTS: [&[DigestBefore]; 3] = [&VIEWS, &RX_DELAYS, &KEPT];
 
 /// The digests `board_id` had before, one for each time such a correction moved its configuration hash: its view
-/// ([`VIEWS`]) or its RF part's receive delay ([`RX_DELAYS`]). None for a board whose hash never moved.
+/// ([`VIEWS`]), its RF part's receive delay ([`RX_DELAYS`]) or the facts it gained ([`KEPT`]). None for a board whose
+/// hash never moved.
 pub fn digests_before(board_id: &str) -> impl Iterator<Item = &'static DigestBefore> {
     DIGESTS.into_iter().flatten().filter(move |v| v.board == board_id)
 }

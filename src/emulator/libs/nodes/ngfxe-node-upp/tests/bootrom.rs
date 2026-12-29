@@ -5,11 +5,14 @@
 
 mod support;
 
+use ngfxe_emu_core::StepNode as _;
 use ngfxe_node_upp::UppNode;
-use ngfxe_node_upp::bootrom::{BASE, BODY_BASE};
+use ngfxe_node_upp::board::BoardFacts;
+use ngfxe_node_upp::bootrom::{BASE, BODY_BASE, covers};
+use ngfxe_node_upp::config::UppOptions;
 use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
-use support::{halves, lay, node, ram, reset_cpu, step, words};
+use support::{carry, facts, halves, lay, node, node_from, ram, reset_cpu, step, words};
 
 /// Where the programs are laid.
 const ENTRY: u32 = 0x0000_1000;
@@ -51,6 +54,63 @@ fn call_rom(n: &mut UppNode, entry: u32, r0: u32, r1: u32, r2: u32) {
         }
         step(n);
     }
+}
+
+/// A board that knows the ROM's time: the firmware's first instruction comes that long after the start and after a
+/// software reset, with the registers a reset leaves, and a copy made in between goes on where the node was.
+#[test]
+fn the_firmware_starts_after_the_roms_own_time() {
+    let bf = BoardFacts {
+        start_ms: 2,
+        ..facts("rh20-0901")
+    };
+    let time = bf.machine_hz * 2 / 1000;
+    let mut n = node_from(&bf, &UppOptions::default(), ENTRY);
+    lay(&mut n, ENTRY, &words(&[0xEAFF_FFFE])); // b .
+    let runs = |n: &mut UppNode, from: u64| {
+        let mut steps = from;
+        while n.cpu().exec_pc() != ENTRY {
+            assert!(covers(n.cpu().exec_pc()) && steps < time, "{steps} steps");
+            step(n);
+            steps += 1;
+        }
+        steps
+    };
+    for _ in 0..100 {
+        step(&mut n);
+    }
+    let mut twin = node_from(&bf, &UppOptions::default(), ENTRY);
+    lay(&mut twin, ENTRY, &words(&[0xEAFF_FFFE]));
+    carry(&mut n, &mut twin);
+    assert_eq!((runs(&mut n, 100), runs(&mut twin, 100)), (time, time));
+    assert!((0..13).all(|i| gpr(&n, i) == 0));
+    n.fab_mut().write(By::Cpu(ENTRY), 2, ngfxe_ip_upp::ctsi::BASE, 4);
+    assert!(n.sw_reset().is_some());
+    assert_eq!(runs(&mut n, 0), time);
+    assert_eq!(n.fab().rom().traps(), 0, "the ROM's own code is no undeclared entry");
+}
+
+/// A state from before the board knew the ROM's time: it goes on where it was, and the next reset takes the time.
+#[test]
+fn a_state_from_before_the_roms_time_loads() {
+    let bf = facts("rh20-0901");
+    let mut old = node_from(&bf, &UppOptions::default(), ENTRY);
+    lay(&mut old, ENTRY, &words(&[0xE280_0001, 0xEAFF_FFFD])); // add r0, r0, #1; b .-4
+    reset_cpu(&mut old, ENTRY);
+    for _ in 0..100 {
+        step(&mut old);
+    }
+    let timed = BoardFacts { start_ms: 2, ..bf };
+    let mut n = node_from(&timed, &UppOptions::default(), ENTRY);
+    lay(&mut n, ENTRY, &words(&[0xE280_0001, 0xEAFF_FFFD]));
+    assert!(covers(n.cpu().exec_pc()));
+    carry(&mut old, &mut n);
+    assert_eq!((n.cpu().exec_pc(), gpr(&n, 0)), (old.cpu().exec_pc(), gpr(&old, 0)));
+    step(&mut n);
+    assert_eq!(gpr(&n, 0), 51);
+    n.fab_mut().write(By::Cpu(ENTRY), 2, ngfxe_ip_upp::ctsi::BASE, 4);
+    assert!(n.sw_reset().is_some());
+    assert_eq!(Some(n.cpu().exec_pc()), n.fab().rom().start());
 }
 
 /// A real `bx` into a declared entry comes back, counted, no trap.

@@ -581,7 +581,31 @@ fn keys_on_pins_and_lines_are_built_and_past_the_die_refused() {
 
 const XBUS: LinkKind = LinkKind::Xbus {
     baud: Fact::s(1_000_000, "a test"),
+    start_ms: None,
 };
+
+/// The boot ROM's time is that of the link's near end alone; a link without one gives none.
+#[test]
+fn the_boot_roms_time_is_the_near_ends() {
+    let (b, n, s, c) = base();
+    let far: &'static Node = leak(Node { id: "far", ..*n });
+    let time = |links: Vec<Link>| {
+        let board = leak(Board {
+            links: Box::leak(links.into_boxed_slice()),
+            ..*b
+        });
+        super::xbus::start_ms(board, n)
+    };
+    let timed = LinkKind::Xbus {
+        baud: Fact::s(1_000_000, "a test"),
+        start_ms: Some(Fact::s(600, "a test")),
+    };
+    assert_eq!(time(Vec::new()), Ok(0));
+    assert_eq!(time(alloc::vec![link(XBUS, (n, "A"), (far, "B"))]), Ok(0));
+    assert_eq!(time(alloc::vec![link(timed, (n, "A"), (far, "B"))]), Ok(600));
+    assert_eq!(time(alloc::vec![link(timed, (far, "B"), (n, "A"))]), Ok(0));
+    assert_eq!(board_facts(b, n, s, c).map(|f| f.start_ms), Ok(0));
+}
 
 /// One link of a two-node board, from pin `a` to pin `b`.
 fn link(kind: LinkKind, a: (&'static Node, &'static str), b: (&'static Node, &'static str)) -> Link {

@@ -22,7 +22,7 @@ use dsp::dsp_map;
 use keys::keys;
 use parts::{camera, compass, fm, gauge, headset_amp, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
 use wiring::wiring;
-use xbus::xbus;
+use xbus::{start_ms, xbus};
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -446,6 +446,8 @@ pub struct BoardFacts {
     pub radio: Box<[level::RadioRef]>,
     /// The inter-processor UART on the accessory block's third port, on a two-node board that wires it here.
     pub xbus: Option<XbusPins>,
+    /// How long the boot ROM takes from each reset to the firmware's first instruction, in ms; 0: no time.
+    pub start_ms: u16,
     /// The power-up self-tests' wiring; `None` when the node has no self-test nets, and TESTIF stays scratch.
     pub wiring: Option<PinWiring>,
     /// The FM tuner, if fitted.
@@ -718,8 +720,7 @@ pub fn board_facts(
         hook_down,
     ] = levels(setup)?;
     let backup = need(&setup.backup, "the backup cell's status bits")?;
-    let battery = board.battery.map(pack).transpose()?;
-    let draw_ma = need(&board.draw_ma, "the phone's draw while on")?;
+    let (battery, draw_ma) = supply(board)?;
 
     let (panels, lcd) = panels(node)?;
     let camera = camera(node)?;
@@ -728,14 +729,11 @@ pub fn board_facts(
     let pop_port = pop_port(board, node)?;
     let routing = need(&setup.lights, "the light routing")?;
     let (lights_display, lights_keypad) = outputs(&routing)?;
-    let fm_by_mic3 = setup
-        .fm_input
-        .map(|f| need(&f, "where the FM receiver's sound enters the companion"))
-        .transpose()?
-        == Some(ngfxe_desc::companion::uem::FmInput::Mic3);
+    let fm_by_mic3 = fm_by_mic3(setup)?;
     let wiring = wiring(node, u, companion, backup)?;
     let fm = fm(node)?;
     let xbus = xbus(board, node)?;
+    let start_ms = start_ms(board, node)?;
     let keys = keys(board, node)?;
 
     Ok(BoardFacts {
@@ -816,12 +814,28 @@ pub fn board_facts(
         volume,
         radio,
         xbus,
+        start_ms,
         wiring,
         fm,
         rf: rf(node).map_err(Box::new),
         dsp: dsp_map(silicon).map(Box::new).map_err(Box::new),
         keys,
     })
+}
+
+/// The board's battery and what the phone draws from it, mA.
+fn supply(board: &Board) -> Result<(Option<PackFacts>, u32), Missing> {
+    let battery = board.battery.map(pack).transpose()?;
+    Ok((battery, need(&board.draw_ma, "the phone's draw while on")?))
+}
+
+/// Whether the FM receiver's sound enters the companion by MIC3 (`UemSetup::fm_input`).
+fn fm_by_mic3(setup: &UemSetup) -> Result<bool, Missing> {
+    let input = stated(
+        setup.fm_input.as_ref(),
+        "where the FM receiver's sound enters the companion",
+    )?;
+    Ok(input == Some(ngfxe_desc::companion::uem::FmInput::Mic3))
 }
 
 /// The charger's and the headset's levels on the power chip's A/D: VCHAR in and out, ICHAR on and off, the detect

@@ -102,7 +102,7 @@ fn the_links_hear_each_change_once() {
         sends(&mut n),
         [
             level(port::RTS, true),
-            level(port::WAKE_OUT, false),
+            level(port::WAKE_OUT, true),
             time(0),
             level(port::PURX, true)
         ]
@@ -120,9 +120,15 @@ fn the_links_hear_each_change_once() {
     wr(&mut n, 2, pup::BASE + pup::PSR2, 1 << 5);
     assert_eq!(sends(&mut n), [level(port::RTS, true)]);
 
-    // the wake pulse (`0x011B0924`); the port's set and clear bytes are written together, as the driver writes them
+    // the wake line: pulled up until its pull-up is off or the chip drives it
+    wr(&mut n, 2, uif::BASE + uif::P1PUCR, 0x0200);
+    assert_eq!(sends(&mut n), [level(port::WAKE_OUT, false)]);
+    wr(&mut n, 2, uif::BASE + uif::P1PUCR, 0x0002);
+    assert_eq!(sends(&mut n), [level(port::WAKE_OUT, true)]);
     wr(&mut n, 2, uif::BASE + uif::P1DDR, 0x0802);
-    assert_eq!(sends(&mut n), []);
+    assert_eq!(sends(&mut n), [level(port::WAKE_OUT, false)]);
+
+    // the wake pulse (`0x011B0924`); the port's set and clear bytes are written together, as the driver writes them
     wr(&mut n, 2, uif::BASE + uif::P1DR, 0x0002);
     assert_eq!(sends(&mut n), [level(port::WAKE_OUT, true)]);
     wr(&mut n, 2, uif::BASE + uif::P1DR, 0x0000);

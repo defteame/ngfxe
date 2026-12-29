@@ -30,6 +30,10 @@ pub enum LinkKind {
     Xbus {
         /// The fastest rate either end's software sets, in bits per second.
         baud: Fact<u32>,
+        /// How long the node at `a` says nothing after each of its resets, its boot ROM at work, in ms: the far end
+        /// tells a restart of `a` by it. `None`: its first instruction comes at once. In the machine digest only where
+        /// it is set.
+        start_ms: Option<Fact<u16>>,
     },
     /// The inter-processor PCM link of a two-node board.
     Xabus,
@@ -98,9 +102,10 @@ impl DigestRecord for LinkKind {
                 role.entries(w);
             }
             LinkKind::GenIo => w.variant("genio"),
-            LinkKind::Xbus { baud } => {
+            LinkKind::Xbus { baud, start_ms } => {
                 w.variant("xbus");
                 w.field("baud", baud);
+                w.field("start_ms", start_ms);
             }
             LinkKind::Xabus => w.variant("xabus"),
             LinkKind::Rts => w.variant("rts"),

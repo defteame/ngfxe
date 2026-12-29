@@ -66,7 +66,7 @@ fn xbus(far: &'static str) -> &'static [Link] {
     let baud = Fact::s(1_000_000, "a test's rate");
     let (n, f) = (|pin| Endpoint::Node(near, pin), |pin| Endpoint::Node(far, pin));
     Box::leak(Box::new([
-        link(LinkKind::Xbus { baud }, n("LPRF UART"), f("UART2")),
+        link(LinkKind::Xbus { baud, start_ms: None }, n("LPRF UART"), f("UART2")),
         link(LinkKind::Rts, n("GENIO21"), f("UART2.CTS")),
         link(LinkKind::Rts, f("UART2.RTS"), n("GENIO18")),
         link(LinkKind::Wake, n("GENIO41"), f("MPUIO3")),
@@ -214,8 +214,8 @@ fn the_step_node_s_link_ports_answer_through_the_assembled_node() {
     assert_eq!(ports, [port::RTS, port::WAKE_OUT, port::DATA], "{sent:?}");
     assert_eq!(
         (sent[0].1, sent[1].1),
-        (LinkItem::Level(true), LinkItem::Level(false)),
-        "idle"
+        (LinkItem::Level(true), LinkItem::Level(true)),
+        "idle, the wake line by its pull-up"
     );
     let before = sections(&mut a.machine);
     a.machine.node_mut(0).deliver(port::CTS, LinkItem::Level(false));

@@ -165,8 +165,9 @@ impl UppNode {
         // --- the CPU at the entry (the trace, opened last, records nothing before the assembly's flash check)
         let mut cpu = Arm7tdmi::<Arm7tdmiBe32, Fab>::new();
         cpu.set_step_ticks(TPS);
-        cpu.set_reset_entry(entry);
-        cpu.reset(&mut fab, entry);
+        let start = fab.rom.start().unwrap_or(entry);
+        cpu.set_reset_entry(start);
+        cpu.reset(&mut fab, start);
         cpu.set_steps(fab.cx.steps);
 
         let domain = TIME_BASE

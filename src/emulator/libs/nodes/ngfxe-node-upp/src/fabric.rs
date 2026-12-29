@@ -797,6 +797,13 @@ impl Fab {
                     || crate::xbus::pending(&self.d)))
     }
 
+    /// Whether a step that leaves the MCU at `pc` is the boot ROM's to observe ([`bootrom::BootRom::observe`]): in the
+    /// ROM, but not in the loop that counts its time after a reset.
+    #[inline]
+    pub(crate) fn rom_due(&self, pc: u32) -> bool {
+        in_rom(pc) && !self.rom.counting(pc)
+    }
+
     /// Whether the plain steps may run (`docs/architecture/machine.md#the-fast-variants`): no per-step instrument is
     /// armed. The MMIO and register probes do not count.
     #[inline]

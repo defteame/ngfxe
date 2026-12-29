@@ -9,10 +9,11 @@
 //! taken then carries it; a fresh start answers the board's own.
 //!
 //! Snapshots saved before the colour phones showed the whole glass (`ngfxe_catalogue::corrections::VIEWS`), and before
-//! the 8310's HAGAR 5 named its receive delay (`ngfxe_catalogue::corrections::RX_DELAYS`): on the boards outside the
-//! reference set the header names the configuration hash from before. Where no die-id try applies, such a snapshot is
-//! tried once more under the identity its header names, the die as it is ([`named_before`]). A board may have several
-//! hashes from before, one for each time its digest moved; the header names the one the snapshot was saved with.
+//! the 8310's HAGAR 5 named its receive delay (`ngfxe_catalogue::corrections::RX_DELAYS`) or the 9500's board gained
+//! facts (`ngfxe_catalogue::corrections::KEPT`): on the boards outside the reference set the header names the
+//! configuration hash from before. Where no die-id try applies, such a snapshot is tried once more under the identity
+//! its header names, the die as it is ([`named_before`]). A board may have several hashes from before, one for each time
+//! its digest moved; the header names the one the snapshot was saved with.
 
 use alloc::format;
 use alloc::string::String;
