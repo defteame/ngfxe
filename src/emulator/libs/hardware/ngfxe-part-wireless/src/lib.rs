@@ -25,7 +25,7 @@ pub mod tnetw;
 
 pub use bluecore2::BlueCore2;
 pub use cim50m5a::Cim50m5a;
-pub use controller::{Controller, ControllerConfig};
+pub use controller::{Controller, ControllerConfig, Ring};
 pub use lrb5::Lrb5;
 pub use tea5767::{Air, Tea5767, TunerConfig};
 pub use tnetw::Tnetw;

@@ -28,7 +28,7 @@ use ngfxe_bluetooth::hci::{INQUIRY_UNIT_US, NAME_LEN, SCAN_INQUIRY, SCAN_PAGE, S
 use ngfxe_emu_state::Visit;
 
 use links::Link;
-use ring::Ring;
+pub use ring::Ring;
 
 /// The links it keeps at once: a piconet's \[C:doc: part B, 1\].
 pub const LINKS: usize = 7;
@@ -316,7 +316,7 @@ impl Controller {
     /// that nobody has heard yet. Before that nobody else can know of it.
     #[must_use]
     pub fn on_air(&self) -> bool {
-        self.scan_enable() != 0 || self.to_air.len() != 0 || self.active()
+        self.scan_enable() != 0 || !self.to_air.is_empty() || self.active()
     }
 
     /// Whether a voice link is up: the module's voice pins carry its sound both ways.

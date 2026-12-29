@@ -38,6 +38,7 @@ use ngfxe_emu_core::{
 use ngfxe_emu_core::{XlatCaches, xlat::store::Key};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_omap::omap1;
+use ngfxe_ip_omap::omap1::uart::sir::Sir;
 use ngfxe_part_audio::{AUDIO_RATE, aic23b, lm4855, mixer, resample};
 use ngfxe_part_display::{register, rgb, state as panel};
 use ngfxe_part_input::{cop8, tsc2046};
@@ -51,6 +52,7 @@ use crate::config::Start;
 use crate::devs::Devs;
 use crate::dsp;
 use crate::fabric::Fab;
+use crate::infrared::{self, Infrared};
 use crate::keys::{self, KeyLine};
 use crate::levers;
 use crate::links::{self, Purx, port};
@@ -78,6 +80,8 @@ enum Sec {
     Gpio,
     Mpuio,
     Uart(u8),
+    /// The infrared's mode of the UART that has it.
+    Sir,
     Dma,
     Uwire,
     I2c,
@@ -130,6 +134,8 @@ enum Sec {
     Bluetooth,
     /// The characters between it and its UART.
     BluetoothLine,
+    /// The infrared's light, where the board has a transceiver.
+    Infrared,
     /// The wireless network's controller, where the board has one.
     Wlan,
     /// The links to the board's other node, where it has one.
@@ -141,7 +147,7 @@ enum Sec {
 
 /// The sections of the parts that came after the first snapshots: one without them loads with each part at its reset, as
 /// a phone has it that never used it.
-const LATER: [Sec; 2] = [Sec::Bluetooth, Sec::BluetoothLine];
+const LATER: [Sec; 4] = [Sec::Sir, Sec::Infrared, Sec::Bluetooth, Sec::BluetoothLine];
 
 /// The kept blocks' section places, in [`KEPT`]'s order.
 const KEPT_PLACES: [&str; KEPT.len()] = [
@@ -265,6 +271,12 @@ impl Omap1Node {
     fn renew(&mut self, s: Sec) {
         let d = &mut *self.fab.d;
         match s {
+            Sec::Sir => d.uarts[infrared::UART].sir = Sir::new(),
+            Sec::Infrared => {
+                if let Some(i) = d.infrared.as_deref_mut() {
+                    *i = Infrared::new();
+                }
+            }
             Sec::Bluetooth | Sec::BluetoothLine => {
                 if let Some(b) = d.bluetooth.as_deref_mut() {
                     b.renew();
@@ -510,6 +522,7 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     only(Sec::Ulpd, &omap1::ulpd::SECTION);
     only(Sec::Gpio, &omap1::gpio::SECTION);
     only(Sec::Mpuio, &omap1::mpuio::SECTION);
+    only(Sec::Sir, &omap1::uart::sir::SECTION);
     only(Sec::Dma, &omap1::dma::SECTION);
     only(Sec::Uwire, &omap1::uwire::SECTION);
     only(Sec::I2c, &omap1::i2c::SECTION);
@@ -569,6 +582,9 @@ fn sections(d: &Devs) -> SectionTable<Sec> {
     if d.bluetooth.is_some() {
         t.add_at(Sec::Bluetooth, Place::ONLY, &bluecore2::SECTION);
         t.add_at(Sec::BluetoothLine, Place::ONLY, &bluetooth::SECTION);
+    }
+    if d.infrared.is_some() {
+        t.add_at(Sec::Infrared, Place::ONLY, &infrared::SECTION);
     }
     if d.wlan.is_some() {
         t.add_at(Sec::Wlan, Place::ONLY, &tnetw::SECTION);
@@ -663,6 +679,7 @@ impl Node for Omap1Node {
             Sec::Gpio => d.gpio.visit(v),
             Sec::Mpuio => d.mpuio.visit(v),
             Sec::Uart(n) => d.uarts[usize::from(n) % 3].visit(v),
+            Sec::Sir => d.uarts[infrared::UART].sir.visit(v),
             Sec::Dma => d.dma.visit(v),
             Sec::Uwire => d.uwire.visit(v),
             Sec::I2c => d.i2c.visit(v),
@@ -756,6 +773,11 @@ impl Node for Omap1Node {
             Sec::BluetoothLine => {
                 if let Some(b) = d.bluetooth.as_deref_mut() {
                     b.visit(v);
+                }
+            }
+            Sec::Infrared => {
+                if let Some(i) = d.infrared.as_deref_mut() {
+                    i.visit(v);
                 }
             }
             Sec::Wlan => {
@@ -862,16 +884,30 @@ impl NodeRun for Omap1Node {
 }
 
 impl Omap1Node {
-    /// The Bluetooth controller whose air host port `port` is.
-    fn air(&self, port: usize) -> Option<&Controller> {
-        let b = self.fab.d.bluetooth.as_deref().filter(|_| port == 0)?;
-        Some(&b.chip.controller)
+    /// The names of the host ports the board has, in their order.
+    fn port_names(&self) -> impl Iterator<Item = &'static str> {
+        let d = &self.fab.d;
+        let ports = [
+            d.infrared.is_some().then_some(crate::IR_PORT),
+            d.bluetooth.is_some().then_some(crate::BT_PORT),
+        ];
+        ports.into_iter().flatten()
     }
 
-    /// [`Omap1Node::air`], to hand it what the air brings.
-    fn air_mut(&mut self, port: usize) -> Option<&mut Controller> {
-        let b = self.fab.d.bluetooth.as_deref_mut().filter(|_| port == 0)?;
-        Some(&mut b.chip.controller)
+    /// The light, if it is what the host port `port` is.
+    fn light(&mut self, port: usize) -> Option<&mut Infrared> {
+        if self.port_names().nth(port) != Some(crate::IR_PORT) {
+            return None;
+        }
+        self.fab.d.infrared.as_deref_mut()
+    }
+
+    /// The Bluetooth controller whose air the host port `port` is.
+    fn air(&mut self, port: usize) -> Option<&mut Controller> {
+        if self.port_names().nth(port) != Some(crate::BT_PORT) {
+            return None;
+        }
+        self.fab.d.bluetooth.as_deref_mut().map(|b| &mut b.chip.controller)
     }
 }
 
@@ -958,40 +994,55 @@ impl PhoneIo for Omap1Node {
         self.fab.d.doc.as_ref().map(|d| d.array.disk().clone())
     }
 
-    /// The air of the Bluetooth chip, where the board fits one ([`crate::BT_PORT`]): the frames of
-    /// `ngfxe_bluetooth::air`.
+    /// The infrared's light, where the board fits a transceiver ([`crate::IR_PORT`]): the characters of its frames.
+    /// Then the air of the Bluetooth chip, where it fits one ([`crate::BT_PORT`]): the frames of `ngfxe_bluetooth::air`.
     fn host_ports(&self, out: &mut Vec<HostPort>) {
-        if self.fab.d.bluetooth.is_some() {
-            out.push(HostPort {
-                name: crate::BT_PORT,
-                kind: PortKind::Uart,
-            });
-        }
+        out.extend(self.port_names().map(|name| HostPort {
+            name,
+            kind: PortKind::Uart,
+        }));
     }
 
     fn port_send(&mut self, port: usize, bytes: &[u8]) -> usize {
-        let Some(c) = self.air_mut(port) else { return 0 };
-        let n = c.air_in(bytes);
+        let n = if let Some(light) = self.light(port) {
+            light.send(bytes)
+        } else if let Some(air) = self.air(port) {
+            air.air_in(bytes)
+        } else {
+            return 0;
+        };
         self.settle();
         n
     }
 
     fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
-        self.air_mut(port).map_or(0, |c| c.air_out(out))
-    }
-
-    /// `AIR_WAITS` while a frame waits for the chip's time, before which it takes no other.
-    fn port_pending(&self, port: usize) -> u32 {
-        if self.air(port).is_some_and(Controller::air_waits) {
-            AIR_WAITS
+        if let Some(light) = self.light(port) {
+            light.recv(out)
         } else {
-            0
+            self.air(port).map_or(0, |air| air.air_out(out))
         }
     }
 
-    /// Once the phone has switched its Bluetooth on ([`Controller::on_air`]).
+    /// The characters the phone has yet to see; for the air `AIR_WAITS` while a frame waits for the chip's time, before
+    /// which it takes no other.
+    fn port_pending(&self, port: usize) -> u32 {
+        let d = &self.fab.d;
+        match (self.port_names().nth(port), &d.infrared, &d.bluetooth) {
+            (Some(crate::IR_PORT), Some(light), _) => light.pending(),
+            (Some(crate::BT_PORT), _, Some(b)) if b.chip.controller.air_waits() => AIR_WAITS,
+            _ => 0,
+        }
+    }
+
+    /// The light while the phone listens to it, the air once the phone has switched its Bluetooth on
+    /// ([`Controller::on_air`]).
     fn port_live(&self, port: usize) -> bool {
-        self.air(port).is_none_or(Controller::on_air)
+        let d = &self.fab.d;
+        match (self.port_names().nth(port), &d.bluetooth) {
+            (Some(crate::IR_PORT), _) => infrared::hears(&d.uarts[infrared::UART]),
+            (Some(crate::BT_PORT), Some(b)) => b.chip.controller.on_air(),
+            _ => true,
+        }
     }
 
     /// The camera module, where one is fitted ([`mod@crate::camera`]).

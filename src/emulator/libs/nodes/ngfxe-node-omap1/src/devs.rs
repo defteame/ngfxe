@@ -38,6 +38,7 @@ use crate::card::Slot;
 use crate::catchall::CatchAll;
 use crate::clocks::Tree;
 use crate::dsp::Side;
+use crate::infrared::Infrared;
 use crate::keys::Matrix;
 use crate::links::Links;
 use crate::map::{Answer, BLOCKS, CONFIG, KEPT};
@@ -196,6 +197,8 @@ pub struct Devs {
     pub(crate) keyboard_lines: Option<KeyboardFacts>,
     /// The board's Bluetooth chip, on UART1.
     pub bluetooth: Option<Box<Bluetooth>>,
+    /// The board's infrared transceiver, on UART3.
+    pub infrared: Option<Box<Infrared>>,
     /// The board's wireless network controller, on chip select 2.
     pub wlan: Option<Box<Wlan>>,
     /// The MPUIO line the battery door's switch is on, where the board has one.
@@ -295,7 +298,7 @@ impl Devs {
             uarts: [
                 uart(0, level2(l2::UART[0])),
                 uart(1, level2(l2::UART[1])),
-                uart(2, level1(l1::UART3)),
+                uart(2, level1(l1::UART3)).with_infrared(),
             ],
             dma: Dma::new(l1::DMA.map(|n| Some(level1(n)))),
             uwire: Uwire::new(pair(l2::UWIRE, level2), Some(request(dma::UWIRE_TX))),
@@ -328,6 +331,7 @@ impl Devs {
             keyboard: None,
             keyboard_lines: None,
             bluetooth: None,
+            infrared: None,
             wlan: None,
             door: None,
             pulled_up: 0,
@@ -356,6 +360,9 @@ impl Devs {
         each_timed!(self, [&], m => due = due.min(m.next_due()));
         if let Some(b) = self.bluetooth.as_deref() {
             due = due.min(b.next_due(&self.uarts[bluetooth::UART]));
+        }
+        if let Some(i) = self.infrared.as_deref() {
+            due = due.min(i.next_due());
         }
         self.camera.as_deref().map_or(due, |c| due.min(c.due()))
     }
@@ -505,6 +512,9 @@ impl Devs {
         // what its supply does
         if let Some(b) = &mut self.bluetooth {
             b.reset();
+        }
+        if let Some(i) = &mut self.infrared {
+            i.reset();
         }
         if let (None, Some(w)) = (warm, &mut self.wlan) {
             w.chip.reset(kind, cx);

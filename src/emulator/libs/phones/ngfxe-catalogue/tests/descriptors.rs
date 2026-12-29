@@ -1370,6 +1370,7 @@ impl Walker {
                 self.fact(&format!("{what}.bluetooth.wake_gpio"), wake_gpio);
                 self.fact(&format!("{what}.bluetooth.host_wake_mpuio"), host_wake_mpuio);
             }
+            Omap1Point::Infrared { uart } => self.fact(&format!("{what}.infrared.uart"), uart),
             Omap1Point::Wlan {
                 cs,
                 irq_mpuio,

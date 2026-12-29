@@ -363,6 +363,10 @@ mod tests {
                 if [uart, reset_gpio, wake_gpio, host_wake_mpuio].map(|f| f.value())
                     == [Some(1), Some(2), Some(1), Some(11)]
         ));
+        assert!(matches!(
+            ra2::APE.parts[11].attach[0],
+            Attach::Omap1(Omap1Point::Infrared { uart }) if uart.value() == Some(3)
+        ));
         let modem = ra2::RA2_R1.keys.keys.iter().filter(|k| k.wires[0].0 == "cmt");
         let keys: Vec<(&str, KeyFunction)> = modem.map(|k| (k.name, k.functions[0])).collect();
         assert_eq!(

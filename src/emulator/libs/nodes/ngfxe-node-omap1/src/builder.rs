@@ -22,6 +22,7 @@ use crate::camera::CameraPins;
 use crate::config::{Omap1Options, Start};
 use crate::devs::{Devs, Touch};
 use crate::fabric::Fab;
+use crate::infrared::Infrared;
 use crate::keys::{KeyLine, Matrix, keys};
 use crate::links::Links;
 use crate::map::{BLOCKS, MEMORIES};
@@ -110,6 +111,7 @@ impl Omap1Builder {
         });
         devs.keyboard_lines = facts.keyboard;
         devs.bluetooth = facts.bluetooth.map(Bluetooth::boxed);
+        devs.infrared = facts.infrared.then(Infrared::boxed);
         devs.wlan = facts.wlan.map(|lines| Box::new(Wlan::new(lines)));
         devs.door = facts.door.map(u32::from);
         // closed

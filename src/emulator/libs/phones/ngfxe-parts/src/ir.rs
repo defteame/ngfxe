@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! IrDA transceivers (L6). The IR controller is inside the UPP (ACCIF); the transceiver is the optical front end,
-//! powered down through its SD input.
+//! IrDA transceivers (L6). The IR controller is inside the UPP (ACCIF) or an application engine's UART; the transceiver
+//! is the optical front end, powered down through its SD input.
 
 use ngfxe_desc::{Fact, IrPart};
 
@@ -10,6 +10,15 @@ use ngfxe_desc::{Fact, IrPart};
 pub static RPM960_H7E3A: IrPart = IrPart {
     name: "RPM960-H7E3A",
     nokia_code: Fact::c(4_860_121, "survey:boards (N350)"),
+};
+
+/// ROHM RPM960-H14E3A, Nokia code 4865403 ("IRDA 1.15MBPS 2.2MM"), on the 9500's application engine.
+pub static RPM960_H14E3A: IrPart = IrPart {
+    name: "RPM960-H14E3A",
+    nokia_code: Fact::c(
+        4_865_403,
+        "doc:ra2 (the parts list: N4490, RPM960-H14E3A, Nokia 4865403)",
+    ),
 };
 
 /// Vishay's TFDU5102 infrared transceiver.

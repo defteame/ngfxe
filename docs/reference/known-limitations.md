@@ -123,7 +123,7 @@ software, 0516733, goes with the British keyboard, which has some signs on other
 
 What is missing:
 
-- Infrared and USB.
+- USB.
 - Bluetooth: a headset's voice.
 - Recording a sound: the time of Record stays at 0:00, and nothing is kept.
 - WLAN: a search finds no network, so there is none to connect to.

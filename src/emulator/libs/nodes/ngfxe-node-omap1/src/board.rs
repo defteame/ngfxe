@@ -53,6 +53,8 @@ pub struct BoardFacts {
     pub touch: Option<TouchFacts>,
     /// The Bluetooth chip on UART1; `None` when the board has none.
     pub bluetooth: Option<BluetoothFacts>,
+    /// Whether an infrared transceiver is on UART3.
+    pub infrared: bool,
     /// The wireless network's controller on chip select 2; `None` when the board has none.
     pub wlan: Option<WlanFacts>,
     /// The links to the board's other node, where the board has one.
@@ -172,6 +174,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut serial = None;
     let mut film = None;
     let mut bluetooth = None;
+    let mut infrared = false;
     let mut wlan = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
@@ -251,6 +254,13 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                     }
                     continue;
                 }
+                Omap1Point::Infrared { uart } => {
+                    transceiver(part, uart)?;
+                    if core::mem::replace(&mut infrared, true) {
+                        return Err(err("two infrared transceivers on the board"));
+                    }
+                    continue;
+                }
                 Omap1Point::Wlan {
                     cs,
                     irq_mpuio,
@@ -320,6 +330,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         serial,
         touch: film.map(|(p, at)| touch(p, at, scanned, serial)).transpose()?,
         bluetooth,
+        infrared,
         wlan,
         links: link_pins(n)?,
     })
@@ -600,6 +611,23 @@ fn bluetooth_chip(part: &Part, uart: &Fact<u8>, lines: [&Fact<u8>; 3]) -> Result
         return Err(err(format!("{}: no line {line} on the chip", chip.name)));
     }
     Ok(facts)
+}
+
+/// The infrared transceiver `part` on UART `uart`.
+fn transceiver(part: &Part, uart: &Fact<u8>) -> Result<(), NodeRefusal> {
+    let Some(PartRef::Ir(ir)) = part.fit.default_part() else {
+        return Err(err("the part at the infrared transceiver's point is none"));
+    };
+    let uart = uart
+        .require("the infrared transceiver's UART")
+        .map_err(|m| err(m.to_string()))?;
+    if uart != 3 {
+        return Err(err(format!(
+            "{}: not on UART3, the one with the infrared's mode",
+            ir.name
+        )));
+    }
+    Ok(())
 }
 
 /// The wireless network's controller `part` at chip select `cs`, its lines the interrupt's, the supply's and the

@@ -17,7 +17,7 @@ use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{NODE, Omap1Builder, Omap1Node, Omap1Options, TIME_BASE};
 use ngfxe_part_camera::Scene;
-use ngfxe_parts::{audio, camera, omap1, power, wireless};
+use ngfxe_parts::{audio, camera, ir, omap1, power, wireless};
 
 const UNREAD: &str = "a test's board";
 
@@ -260,6 +260,15 @@ pub(crate) fn bluetooth_node_of(start: Start, uart: u8, lines: [u8; 3]) -> Resul
         host_wake_mpuio: Fact::c(host_wake, PART),
     };
     let node = ape_with(PartRef::Bluetooth(&wireless::BC213143A_17_4370975), point);
+    built(board_of(node), start, LaidMedia::default())
+}
+
+/// The same node on a board with the 9500's infrared transceiver on UART `uart`.
+pub(crate) fn infrared_node_of(start: Start, uart: u8) -> Result<Omap1Node, NodeRefusal> {
+    let point = Omap1Point::Infrared {
+        uart: Fact::c(uart, "ngfxe:a test's part"),
+    };
+    let node = ape_with(PartRef::Ir(&ir::RPM960_H14E3A), point);
     built(board_of(node), start, LaidMedia::default())
 }
 

@@ -42,7 +42,7 @@ use ngfxe_desc::{
     Part, PartRef, PointAt, Product, RadioSystem,
 };
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
-use ngfxe_parts::{audio, camera, nor, omap1, power, rf, uem, wireless};
+use ngfxe_parts::{audio, camera, ir, nor, omap1, power, rf, uem, wireless};
 
 /// The matrix row every board fact below was read from.
 const ROW: &str = "survey:boards (the hardware matrix's 9500 RA-2 row: the parts list pp.6-7, 27, 28, 31, \
@@ -446,6 +446,22 @@ static N6030: Part = Part {
     )),
 };
 
+/// N4490, the infrared transceiver, on the engine's UART3, whose SD_MODE output shuts it down.
+static N4490: Part = Part {
+    refdes: Fact::c("N4490", ROW),
+    fit: Fitment::One(PartRef::Ir(&ir::RPM960_H14E3A)),
+    attach: &[Attach::Omap1(Omap1Point::Infrared {
+        uart: Fact::c(
+            3,
+            "survey:9500 (the software, 05.22: its Euart3.pdd drives UART3 in its SIR mode, the transceiver's shutdown \
+             by ACREG) [C:fw]; the baseband chapter: IrDA on OMAP UART3",
+        ),
+    })],
+    ev: Ev::c(folder!(
+        "parts.irda: 'on the APE: N4490 RPM960 module (Nokia 4865403), used to 115.2 kbit/s on OMAP UART3'"
+    )),
+};
+
 /// Why the wireless network's controller is on these lines.
 const WLAN_DRIVER: &str = "survey:9500 (the software, 05.22: its WlanPdd.pdd raises GPIO 7, waits, raises GPIO 6 and \
                            sets up EMIFS chip select 2; its interrupt is MPUIO1's fall, 'Armio_Bit1') [C:fw]";
@@ -480,7 +496,7 @@ pub static APE: Node = Node {
     silicon: &omap1::HELEN1_OMAP1510,
     companions: &[],
     parts: &[
-        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300, &N6030,
+        &D5000, &D5080, &I013, &I006, &N4100, &D1010, &N5200, &I210, &N2100, &D6300, &N6030, &N4490,
     ],
     links: &[],
     lights: &[],

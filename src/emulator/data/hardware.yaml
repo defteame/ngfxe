@@ -1255,10 +1255,11 @@ items:
     lands_in: "ngfxe-part-wireless: an FM transmitter module on a transaction-level I2C target (design:architecture; survey:tiku-wd2's pattern)"
   - id: "ir-rpm960"
     status: "modelled"
-    model: "IrPart RPM960_H7E3A in ngfxe-parts"
+    model: "IrPart RPM960_H7E3A and RPM960_H14E3A in ngfxe-parts"
     lands_in: "an IrPart literal in ngfxe-parts is the whole of it while no software drives the transceiver; a module of ngfxe-part-wireless where one does (design:architecture)"
     code:
       - "ngfxe-parts::ir::RPM960_H7E3A"
+      - "ngfxe-parts::ir::RPM960_H14E3A"
   - id: "ir-other"
     status: "reusable"
     model: null

@@ -384,8 +384,8 @@ until the phone next sets it, so a radio playing in the snapshot is heard in mon
 subscriber's services (`net.services`), of the position requests beside them (`net.position`), of cell broadcast
 (`net.broadcast`), of the mail service (`net.mail`) and of the Sync service (`net.sync`): the network then keeps them as
 a new one does, nothing diverted or barred, the mailbox empty and nothing kept for the phone's next synchronisation.
-And so may those of an OMAP1 node's Bluetooth chip: a snapshot from before the chip had a model loads with it at its
-reset.
+And so may those of an OMAP1 node's Bluetooth chip and its infrared: a snapshot from before a part had a model loads
+with it at its reset.
 
 A landmark (the address of a routine the emulator watches, found by the software's
 [signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0
@@ -422,7 +422,7 @@ and the snapshot's header names the one it was saved with:
   6610i's configuration ids carry no digest, so the view changes nothing for their snapshots.
 - What the 9500's board gained after its phones could be kept. Its modem's boot ROM takes 600 ms after a reset, and the
   time is in the machine digest. A phone kept before goes on as it was, and its modem's next reset takes that time. Its
-  Bluetooth chip is in the digest too; the phone goes on with it at its reset.
+  Bluetooth chip and its infrared transceiver are in the digest too; the phone goes on with each at its reset.
 
 #### The behaviour number
 

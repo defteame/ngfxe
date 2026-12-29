@@ -6,7 +6,7 @@ use ngfxe_emu_state::Visit;
 
 /// A ring of `N` bytes.
 #[derive(Visit, Clone, PartialEq, Eq, Hash, Debug)]
-pub(super) struct Ring<const N: usize> {
+pub struct Ring<const N: usize> {
     /// The bytes.
     #[state]
     b: [u8; N],
@@ -18,9 +18,16 @@ pub(super) struct Ring<const N: usize> {
     n: u16,
 }
 
+impl<const N: usize> Default for Ring<N> {
+    fn default() -> Self {
+        Ring::new()
+    }
+}
+
 impl<const N: usize> Ring<N> {
     /// An empty one.
-    pub(super) const fn new() -> Ring<N> {
+    #[must_use]
+    pub const fn new() -> Ring<N> {
         Ring {
             b: [0; N],
             head: 0,
@@ -29,17 +36,25 @@ impl<const N: usize> Ring<N> {
     }
 
     /// The bytes that still fit.
-    pub(super) const fn room(&self) -> usize {
+    #[must_use]
+    pub const fn room(&self) -> usize {
         N - self.n as usize
     }
 
     /// The bytes in it.
-    pub(super) const fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.n as usize
     }
 
+    /// Whether it holds none.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.n == 0
+    }
+
     /// Everything in it gone.
-    pub(super) const fn clear(&mut self) {
+    pub const fn clear(&mut self) {
         self.head = 0;
         self.n = 0;
     }
@@ -50,7 +65,7 @@ impl<const N: usize> Ring<N> {
     }
 
     /// `bytes` behind the last, whole or not at all.
-    pub(super) fn put(&mut self, bytes: &[u8]) -> bool {
+    pub fn put(&mut self, bytes: &[u8]) -> bool {
         if bytes.len() > self.room() {
             return false;
         }
@@ -62,7 +77,7 @@ impl<const N: usize> Ring<N> {
     }
 
     /// The oldest bytes into `out`; how many.
-    pub(super) fn take(&mut self, out: &mut [u8]) -> usize {
+    pub fn take(&mut self, out: &mut [u8]) -> usize {
         let n = out.len().min(usize::from(self.n));
         for o in out.iter_mut().take(n) {
             *o = self.b[usize::from(self.head)];

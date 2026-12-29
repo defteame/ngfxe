@@ -20,7 +20,8 @@
 //! slot ([`card`]) and, on I²C, the audio codec, the keyboard's controller and the camera module answer. The codec is on
 //! the serial port McBSP1 too, and what it plays is the node's sound ([`mod@sound`]); the camera's pictures come in at
 //! the camera interface ([`mod@camera`]). The Bluetooth chip is on UART1 ([`mod@bluetooth`]), the controller of a
-//! wireless network on the external bus ([`mod@wlan`]). What software writes to UART3, the boards' debug port, is the run's lines ([`console`]).
+//! wireless network on the external bus ([`mod@wlan`]), the infrared's transceiver on UART3 ([`mod@infrared`]). What
+//! software writes to UART3 outside the infrared's mode, as the boards' debug port, is the run's lines ([`console`]).
 //!
 //! **Start.** The MPU enters at [`ENTRY`], where a boot device's first bytes decode, or where the build's
 //! [`Start`](config::Start) says, with memory laid as a loader would leave it. The first code of the boards'
@@ -53,6 +54,7 @@ pub mod dsp_run;
 pub mod fabric;
 pub mod flash_host;
 pub mod images;
+pub mod infrared;
 pub mod keys;
 pub mod levers;
 pub mod links;
@@ -118,6 +120,8 @@ pub const ENTRY: u32 = 0;
 /// The medium of the board's DiskOnChip: its cells one after another, data and spare bytes.
 pub const DOC_SLOT: &str = ngfxe_desc::media::slot::NAND;
 
+/// The host port of the infrared's light, where the board fits a transceiver, by the name the other nodes give theirs.
+pub const IR_PORT: &str = "ir";
 /// The host port of the Bluetooth chip's air, where the board fits one, by the name the other nodes give theirs.
 pub const BT_PORT: &str = "bt";
 /// A memory card in the board's slot ([`card`]).

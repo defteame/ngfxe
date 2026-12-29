@@ -39,6 +39,7 @@ use crate::devs::{Devs, Sink};
 use crate::dsp_bus::Pages;
 use crate::dsp_run::{self, Core};
 use crate::images;
+use crate::infrared;
 use crate::keys::pulled_down;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI};
@@ -542,16 +543,19 @@ impl Fab {
     /// anything was sent.
     #[inline(never)]
     fn board_side(&mut self) -> bool {
-        let mut sent = false;
+        let mut sent = self.infrared_side();
         for n in 0..self.d.uarts.len() {
             if n == links::UART && self.d.links.is_some() || n == bluetooth::UART && self.d.bluetooth.is_some() {
                 // its characters are the link's, or the Bluetooth chip's
                 continue;
             }
+            let light = self.d.uarts[n].in_sir();
             while let Some(item) = self.d.uarts[n].take_out() {
                 sent = true;
+                // in the infrared's mode nobody sees them: a transceiver took its own before
                 if let ngfxe_emu_core::LinkItem::Char { data, .. } = item
-                    && n == 2
+                    && n == infrared::UART
+                    && !light
                 {
                     self.debug_port(data as u8);
                 }
@@ -625,6 +629,16 @@ impl Fab {
                 now,
                 &mut self.cx.fx,
             ),
+            None => false,
+        }
+    }
+
+    /// The infrared transceiver and its UART ([`mod@crate::infrared`]). Whether anything passed.
+    fn infrared_side(&mut self) -> bool {
+        let now = self.now();
+        let d = &mut *self.d;
+        match d.infrared.as_deref_mut() {
+            Some(i) => i.turn(&mut d.uarts[infrared::UART], now, &mut self.cx.fx),
             None => false,
         }
     }

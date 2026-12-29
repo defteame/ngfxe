@@ -110,6 +110,11 @@ pub enum Omap1Point {
         /// The MPUIO line it wakes the processor by, high while it is awake.
         host_wake_mpuio: Fact<u8>,
     },
+    /// An infrared transceiver on a UART's two pins, its shutdown on the output that UART has for it.
+    Infrared {
+        /// Which UART, `1` to `3`.
+        uart: Fact<u8>,
+    },
     /// A wireless network's controller on EMIFS.
     Wlan {
         /// Which chip select.
@@ -172,6 +177,7 @@ impl Omap1Point {
             Omap1Point::Touch { .. } => Role::Touch,
             Omap1Point::Camera { .. } => Role::CameraSensor,
             Omap1Point::Bluetooth { .. } => Role::Bluetooth,
+            Omap1Point::Infrared { .. } => Role::Ir,
             Omap1Point::Wlan { .. } => Role::Wlan,
             Omap1Point::Mmc { .. } => Role::Card,
             Omap1Point::CardSupply { .. } => Role::MmcInterface,
@@ -253,6 +259,10 @@ impl DigestRecord for Omap1Point {
                 w.field("reset-gpio", reset_gpio);
                 w.field("wake-gpio", wake_gpio);
                 w.field("host-wake-mpuio", host_wake_mpuio);
+            }
+            Omap1Point::Infrared { uart } => {
+                w.variant("infrared");
+                w.field("uart", uart);
             }
             Omap1Point::Wlan {
                 cs,
