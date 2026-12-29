@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The names of what turns the page under a phone on its side, one each, the same in the page's note (`./TurnHint.tsx`)
-// and in the View menu (`../registry/commands.ts`).
+// The names of what turns the page under a phone on its side, one each, in the View menu (`../registry/commands.ts`).
 
 /** The page turns by itself, as the device does. */
 export const FOLLOW = "Turn with my phone";

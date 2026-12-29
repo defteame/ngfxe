@@ -178,9 +178,6 @@ export function precisePensOf(kept: string | null | undefined): ReadonlySet<stri
   }
 }
 
-/** The key that the turned page was explained is kept under, per browser. */
-export const TURN_KEY = "ngfxe.close-up.turn";
-
 /** The key the controls a person has used are kept under, per browser: JSON, a control's id to `true`. */
 export const USED_KEY = "ngfxe.used";
 
@@ -303,8 +300,6 @@ export interface UiState {
   /** The phones, by their keys, on whose display a finger aims before the pen touches (`../model/input/aim.ts`), kept
    *  in this browser; none unless chosen. */
   precisePens: ReadonlySet<string>;
-  /** The person was told, in this browser, that the page lies turned with a phone held sideways. */
-  turnSeen: boolean;
   /** The controls the person has used in this browser, of those a bar points at until then
    *  (`../features/phone/registry/stage.tsx`'s `told`). */
   used: Readonly<Record<string, true>>;
@@ -390,7 +385,6 @@ export interface UiSlice extends UiState {
   setPageTurn(part: Partial<PageTurn>): void;
   /** On this phone a finger aims first from now on, or touches at once, kept in this browser. */
   setPrecisePen(key: string, on: boolean): void;
-  noteTurnSeen(): void;
   /** The control `id` was used, by whatever way, kept in this browser. */
   noteUsed(id: string): void;
   /** Sliding on the navigation key on or off, kept in this browser. */
@@ -471,7 +465,6 @@ export function uiSlice(
     commandWords: saidOf(prefs.get(COMMAND_WORDS_KEY)),
     pageTurn: pageTurnOf(prefs.get(PAGE_TURN_KEY)),
     precisePens: precisePensOf(prefs.get(PRECISE_PEN_KEY)),
-    turnSeen: prefs.get(TURN_KEY) !== null,
     used: saidOf(prefs.get(USED_KEY)),
     navSlide: prefs.get(NAV_SLIDE_KEY) !== "off",
     fastStart: prefs.get(FAST_START_KEY) === "on",
@@ -599,11 +592,6 @@ export function uiSlice(
       else precisePens.delete(key);
       prefs.set(PRECISE_PEN_KEY, JSON.stringify([...precisePens]));
       set({ precisePens });
-    },
-
-    noteTurnSeen() {
-      prefs.set(TURN_KEY, "seen");
-      set({ turnSeen: true });
     },
 
     noteUsed(id) {

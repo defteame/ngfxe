@@ -14,7 +14,7 @@ import type { Harness } from "../../../test/harness";
 import { emptyStatus } from "../../../model/status/status";
 import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
-import { BAR_KEY, COMMAND_WORDS_KEY, SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui";
+import { BAR_KEY, COMMAND_WORDS_KEY, SHOWN_AS_KEY, UPRIGHT_KEY } from "../../../store/ui";
 import { untouchedWords } from "./untouchedWords";
 import { page, resized } from "../../../test/page";
 import { markLines } from "../../../model/skin/marks";
@@ -664,16 +664,16 @@ describe("a phone's screen that is turned", () => {
 describe("a phone held sideways in a window that stands", () => {
   /** How the phone lies, and whether the page itself is turned with it. */
   const lies = () => [laidNow().turn, pageTurned()];
-  const standing = async (phone: string, kept: Record<string, string> = {}) => {
+  const standing = async (phone: string) => {
     page(390, 760, true);
     unkept = keepFrame();
-    return running(phone, { [TURN_KEY]: "1", ...kept });
+    return running(phone);
   };
 
   it("lies on its side once it is open, the page as it stood", async () => {
     page(390, 760, true);
     unkept = keepFrame();
-    const h = await runningPhone(LID, { mock: { tickMs: 20, skins: "communicator" }, kept: { [TURN_KEY]: "1" } });
+    const h = await runningPhone(LID, { mock: { tickMs: 20, skins: "communicator" } });
     expect(h.store.getState().phone?.status.pose).toBe(0);
     expect([lies(), document.querySelector("[data-laid]")]).toEqual([[0, false], null]);
     await pose(h, 1);

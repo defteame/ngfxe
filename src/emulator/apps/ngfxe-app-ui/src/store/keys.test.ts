@@ -39,7 +39,6 @@ import {
   shownAsOf,
   SKIN_PANEL_KEYS,
   SKIN_PANEL_SIZE_KEYS,
-  TURN_KEY,
   UPRIGHT_KEY,
   USED_KEY,
 } from "./ui";
@@ -80,7 +79,6 @@ describe("the kept settings' keys", () => {
       SHOWN_AS_KEY,
       STAGE_KEY,
       STRENGTH_KEY,
-      TURN_KEY,
       UI_THEME_KEY,
       UPRIGHT_KEY,
       USED_KEY,
@@ -120,7 +118,6 @@ describe("the kept settings' keys", () => {
       SHOWN_AS_KEY: "ngfxe.shown-as",
       STAGE_KEY: "ngfxe.stage",
       STRENGTH_KEY: "ngfxe.stage.strength",
-      TURN_KEY: "ngfxe.close-up.turn",
       UI_THEME_KEY: "ngfxe.ui-theme",
       UPRIGHT_KEY: "ngfxe.upright",
       USED_KEY: "ngfxe.used",

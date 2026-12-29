@@ -818,14 +818,14 @@ alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`).
 What the page says of the phone has one place, the same for every phone: a strip at the stage's foot, over the bar on a
 phone's window and over the status bar on a larger one (`stage/NoteStrip.tsx`). It never lies over the bar. One message
 is seen at a time: the phone's state (off, its battery empty, its card being changed, its files not coming), then what it
-asks for, then a restart its changes wait for, then its sound held back, then how it is held.
+asks for, then a restart its changes wait for, then its sound held back. Nothing is said of how a phone is held: the
+page turns by itself, and *View* has the rest.
 
 - *The phone is off*, with *Switch it on*, is said on every phone, whatever switched it off (`stage/OffNote.tsx`). The
   button goes with its press, so a second press can't switch the phone off again. It is back where the phone has stayed
   off for five seconds of its time.
 - *Tap anywhere for sound* (*Click for sound* with a mouse) goes with that tap or after four seconds
   (`stage/SoundNote.tsx`). The bar's sound sign shows for as long as the sound is held.
-- *Hold it sideways* goes when it is answered or after ten seconds, not at a press of the phone.
 - What the phone wants of this device's camera or microphone (*Microphone access is blocked*, `stage/MediaNote.tsx`)
   comes from its own keys. It is said for eight seconds, one kind at a time, what the browser asks about first. Then it
   folds into a sign of the phone's bar: the sound's for the microphone, one of its own for the camera
@@ -840,10 +840,7 @@ where the strip would lie on a key, a display, or the case of a phone sized to i
 `stage/docks.ts`). For what the phone wants, room is made on both only where the strip would lie on a key or a display,
 and for a message that goes by itself in a moment nothing moves (`NoteRoom`, `stage/NoteStrip.tsx`).
 
-*This display takes no touch* answers a press of such a display, once for each phone. It stands on the display, as that
-reads, along its lower edge and beside the words at its side (`closeup/UntouchedNote.tsx`). It goes after 4.5 seconds
-or at the next press anywhere, and has no press of its own. A display lower than 120 px on the page says *No touch
-here*.
+A press of a display that takes no touch does nothing, as on the phone itself, and nothing is said of it.
 
 Only the place that is pressed lights up. A key of the phone may be there twice, on its case and at the page's button
 beside it. A pointer lights the one it presses, a key of the computer's both (`isShownDown`).

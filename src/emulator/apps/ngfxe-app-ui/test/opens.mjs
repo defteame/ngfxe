@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep } from "../../../../../tools/browser/cdp.mjs";
-import { keyCentre, menuAway, menuSection, settledCentre, state, stateWhen, turnNoteGone } from "./drive.mjs";
+import { keyCentre, menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
 
 const WINDOWS = {
   "390x844": { width: 390, height: 844, deviceScaleFactor: 3, mobile: true },
@@ -22,9 +22,9 @@ const WINDOWS = {
   "1440x900": { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
 };
 const SWITCH = "[data-pose-switch]";
-/** What the page says first of a phone that lies on its side in it, a moment after it does. */
-const LIES = '[data-hint="turn"]';
-/** The window that stands, where it does. */
+/** What the page says at the stage's foot. */
+const SAID = `document.querySelector("[data-note-strip]")?.textContent ?? ""`;
+/** The window that stands. */
 const UPRIGHT = "390x844";
 /** A key of the open phone. */
 const SHIFT = "kb-lshift";
@@ -223,25 +223,20 @@ export async function opensScene({ page, url, tap, shots }) {
       await shot("start");
       // it starts closed, and nothing is said of it: its picture shows it
       const quiet = !Object.values(POSES).some((o) => first.said.includes(o.said));
-      const upright = await p.eval(`document.querySelector(${JSON.stringify(LIES)}) === null`);
-      steps.push({ name: "starts closed", ok: stands(first, "closed") && quiet && upright, after: brief(first) });
+      steps.push({ name: "starts closed", ok: stands(first, "closed") && quiet, after: brief(first) });
       await move("Open first", "open", byHand, "phone", true);
-      // the phone lies on its side in a window that stands: said once, a key moves nothing meanwhile, and gone by itself
-      await sleep(400);
-      const lies = await p.eval(
-        `document.querySelector(${JSON.stringify(LIES)})?.checkVisibility({ visibilityProperty: true }) ?? false`,
-      );
-      const said = await seen(p);
-      if (lies) await tap(p, await keyCentre(p, SHIFT));
+      // the phone lies on its side in a window that stands: nothing is said of it, and a key moves nothing
+      await sleep(900);
+      const said = await p.eval(SAID);
+      const lies = await seen(p);
+      if (viewport.mobile) await tap(p, await keyCentre(p, SHIFT));
       await sleep(400);
       const used = await seen(p);
-      const stays = await p.eval(`document.querySelector(${JSON.stringify(LIES)}) !== null`);
-      await turnNoteGone(p);
       steps.push({
-        name: "the phone on its side, said once",
-        ok: lies === (w === UPRIGHT) && stays === lies && used.phone.join() === said.phone.join(),
-        lies,
-        phone: [said.phone, used.phone],
+        name: "the phone open, nothing said of how it is held",
+        ok: said === "" && used.phone.join() === lies.phone.join(),
+        said,
+        phone: [lies.phone, used.phone],
       });
       await move("Close", "closed", byHand, "phone");
       await move("Open", "open", byHand, "phone");

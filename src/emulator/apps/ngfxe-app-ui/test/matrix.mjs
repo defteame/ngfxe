@@ -58,7 +58,7 @@ import { Absent, Lost, stateRunner } from "./matrix-state.mjs";
 import { VISUAL_CHECKS, VISUAL_RULES } from "./visual-checks.mjs";
 import { EDITOR_RULES, editorChecks } from "./editor-checks.mjs";
 import { skinEditing, skinEditingPoses, skinEditingSvg, skinsPage, skinStructure } from "./matrix-editor.mjs";
-import { spreadAt, turnNoteGone } from "./drive.mjs";
+import { spreadAt } from "./drive.mjs";
 import { filesScreens } from "./matrix-files.mjs";
 import { cardScreens } from "./matrix-card.mjs";
 import { kitStates, stripFor, walkState, WALK } from "./matrix-states.mjs";
@@ -2770,14 +2770,7 @@ const SCREENS = {
     await d.press('button[aria-label="Start Communicator"]');
     await d.wait("[data-phone-keys]", 20000);
     await d.press('[data-pose-switch="open"]');
-    // held sideways on a phone's window that stands: the page lies turned and says so once
-    await d.state("phone-turn-hint", async () => {
-      await d.wait('[data-pose-switch="closed"]', 5000);
-      if (!(await d.has('[data-hint="turn"]'))) d.absent("the page doesn't lie turned in this window");
-      await d.shot("phone-turn-hint");
-      // once for good, and gone by itself
-      await turnNoteGone(d.ctx.page);
-    });
+    await d.wait('[data-pose-switch="closed"]', 5000);
     await d.state("phone-open", async () => {
       await d.shot("phone-open");
     });

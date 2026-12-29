@@ -59,7 +59,6 @@ import styles from "./CloseUp.module.css";
 import { KeyPrint, printSize, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
 import { SignLines } from "./SignLines";
-import { TurnHint } from "./TurnHint";
 import { UntouchedNote } from "./UntouchedNote";
 import { useFullScreen } from "./useFullScreen";
 import { useUntouched } from "./useUntouched";
@@ -340,7 +339,6 @@ export function CloseUp({
           <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
           <RestartNote covered={sheetOver} onPressed={ui.focusStage} />
           <SoundNote quiet={immersive.on} />
-          <TurnHint />
           <HeldBox turn={lies} room={free}>
             <div
               ref={box}

@@ -646,17 +646,6 @@ export const QUARTERS = `(() => {
   return n;
 })()`;
 
-/** What the page says of a phone that lies on its side in a window that stands, read to its end: it goes by itself, and
- *  its room is the phone's again. */
-export async function turnNoteGone(p) {
-  await until(
-    async () => !(await p.eval(`document.querySelector('[data-hint="turn"]') !== null`)),
-    14000,
-    "the words about the phone on its side gone",
-  );
-  await sleep(500);
-}
-
 /** The centre of phone key `name` as the scene lays it out (client pixels; the middle of the first box that places it
  *  off the displays, else of the first: a key may stand twice, on the case and as its word on a display) and its box's
  *  size: where a finger is aimed (the touch areas are the scene's, `model/skin/touch.ts`; the mouse's the keys' own

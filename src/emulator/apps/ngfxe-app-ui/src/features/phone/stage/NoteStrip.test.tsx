@@ -26,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const ROUND = { words: "Turn the menus", act: () => undefined };
+const ON = { words: "Switch it on", act: () => undefined };
 
 describe("the strip's room", () => {
   type Note = Pick<ComponentProps<typeof StageNote>, "acts" | "rank" | "room">;
@@ -37,7 +37,7 @@ describe("the strip's room", () => {
         <NoteStripContext value={place}>
           {notes.map((note, i) => (
             <StageNote key={i} {...note}>
-              Hold it sideways
+              The phone is off
             </StageNote>
           ))}
         </NoteStripContext>
@@ -47,11 +47,11 @@ describe("the strip's room", () => {
   }
   it.each([
     ["words alone", [{}], 44],
-    ["words and a button", [{ acts: [ROUND] }], 44],
-    ["words and two buttons", [{ acts: [ROUND, { ...ROUND, words: "Turn with my phone" }] }], 44],
-    ["two notes in one place", [{}, { rank: "turn", acts: [ROUND] }], 44],
+    ["words and a button", [{ acts: [ON] }], 44],
+    ["words and two buttons", [{ acts: [ON, { ...ON, words: "Later" }] }], 44],
+    ["two notes in one place", [{ acts: [ON] }, { rank: "sound" }], 44],
     ["words that pass", [{ rank: "sound", room: "none" }], 0],
-    ["words that pass before words that stay", [{ rank: "sound", room: "none" }, { rank: "turn" }], 44],
+    ["words that pass before words that stay", [{ rank: "sound", room: "none" }, {}], 44],
   ] satisfies [string, Note[], number][])("is right with %s, and gone with them", async (_, notes, high) => {
     const { rerender } = render(<Stage notes={[]} />);
     const roomWith = async (of: ComponentProps<typeof Stage>["notes"]) => {
@@ -68,9 +68,9 @@ describe("the strip's room", () => {
 
 describe("a phone that lies on its side in a page that stands", () => {
   const LID = "phone:communicator";
-  const hint = () => document.querySelector("[data-hint=turn]:not([style*=hidden])");
+  const said = () => document.querySelector("[data-note-strip]")?.textContent;
   const room = () => document.querySelector<HTMLElement>("[data-phone-room]")?.style.bottom;
-  it("is told of once, a press of the phone leaves that as it is, and the phone has all of the room after it", async () => {
+  it("has all of the room, and nothing is said of how it is held", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     page(390, 760, true);
     const unkept = keepFrame();
@@ -79,23 +79,17 @@ describe("a phone that lies on its side in a page that stands", () => {
         mock: { tickMs: 20, skins: "communicator" },
         kept: { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "whole" } }) },
       });
-      expect(room()).toBe("0px");
+      expect([said(), room()]).toEqual(["", "0px"]);
       act(() => {
         h.store.getState().setPose(1);
       });
       await waitFor(() => {
-        expect(hint()).not.toBeNull();
+        expect(laidNow().turn).toBe(90);
       });
-      expect([laidNow().turn, room()]).toEqual([90, "44px"]);
-      const phone = document.querySelector("[data-phone-keys]") ?? document.body;
-      act(() => {
-        phone.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
-        phone.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
-      });
-      await act(() => vi.advanceTimersByTimeAsync(3000));
-      expect([hint() !== null, room()]).toEqual([true, "44px"]);
-      await act(() => vi.advanceTimersByTimeAsync(8000));
-      expect([hint(), h.store.getState().turnSeen, room()]).toEqual([null, true, "0px"]);
+      for (let passed = 0; passed < 12_000; passed += 400) {
+        expect([said(), room()]).toEqual(["", "0px"]);
+        await act(() => vi.advanceTimersByTimeAsync(400));
+      }
     } finally {
       unkept();
       askFrame(UPRIGHT);

@@ -86,7 +86,6 @@ import styles from "../face/Face.module.css";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
 import { EdgePills } from "../closeup/EdgePills";
-import { TurnHint } from "../closeup/TurnHint";
 import { UntouchedWhole } from "../closeup/UntouchedWhole";
 import { useFullScreen } from "../closeup/useFullScreen";
 import { WayOut } from "../closeup/WayOut";
@@ -653,7 +652,6 @@ export function StageArea({
         <MediaNote covered={sheetOver} onPressed={phoneUi.focusStage} />
         <RestartNote covered={sheetOver} onPressed={phoneUi.focusStage} />
         <SoundNote quiet={immersive.on} />
-        <TurnHint />
         <div
           className="absolute top-0 left-0"
           style={{

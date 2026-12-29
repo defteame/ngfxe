@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// What a person says of how they hold the device with a phone on its side in it (`./usePageTurn.ts`), the same from the
-// page's note about it (`./TurnHint.tsx`), the View menu and the palette (`../registry/commands.ts`).
+// What a person says of how they hold the device with a phone on its side in it (`./usePageTurn.ts`), from the View menu
+// and the palette (`../registry/commands.ts`).
 
 import { askGravity } from "@ngfxe/ui-kit/gravity";
 import type { UiSlice } from "../../../store/ui";

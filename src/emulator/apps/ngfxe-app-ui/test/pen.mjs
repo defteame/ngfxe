@@ -12,17 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import {
-  closeView,
-  keyCentre,
-  openView,
-  QUARTERS,
-  settledCentre,
-  sizeStep,
-  state,
-  stateWhen,
-  turnNoteGone,
-} from "./drive.mjs";
+import { closeView, keyCentre, openView, QUARTERS, settledCentre, sizeStep, state, stateWhen } from "./drive.mjs";
 import { fingerAt } from "./haptics.mjs";
 
 const WINDOWS = {
@@ -133,8 +123,6 @@ export async function penScene({ page, url, tap, shots }) {
       else await p.click(start.x, start.y);
       await stateWhen(p, (s) => s.phone?.open && s.phone.state === "running", 20000, "the phone running");
       await sleep(600);
-      const says = () => p.eval(`document.querySelector('[data-hint="turn"]') !== null`);
-      const told = await says();
       const draw = pointer(p, !viewport.mobile);
       let box = await display(p);
       const quarters = await p.eval(QUARTERS);
@@ -161,15 +149,13 @@ export async function penScene({ page, url, tap, shots }) {
         steps.push({ name, ok: right && (await facts(p)) === was, dots });
       };
       const sideways = box.h > box.w;
-      const ok =
-        !(await closeUp()) && sideways === (w === TURNED) && quarters === (sideways ? 1 : 0) && told === sideways;
-      steps.push({ name: "the window's view", ok, box, quarters, told });
+      const ok = !(await closeUp()) && sideways === (w === TURNED) && quarters === (sideways ? 1 : 0);
+      steps.push({ name: "the window's view", ok, box, quarters });
       await taps("a tap at each corner", TARGETS);
       await shot("taps");
       const now = await display(p);
       const still = ["x", "y", "w", "h"].every((k) => Math.abs(now[k] - box[k]) < 0.1);
-      steps.push({ name: "nothing moved by them", ok: still && (await says()) === told, box: now });
-      await turnNoteGone(p);
+      steps.push({ name: "nothing moved by them", ok: still, box: now });
       const whole = box;
       const view = async (item) => {
         const sheet = await openView(p);

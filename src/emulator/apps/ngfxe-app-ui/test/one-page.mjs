@@ -42,7 +42,6 @@ import {
   powerOn,
   settledCentre,
   state,
-  turnNoteGone,
 } from "./drive.mjs";
 
 const MOUSE = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
@@ -561,7 +560,6 @@ async function touched({ page, at, phone, window, way }) {
     )
       await toPose(p, "open");
     if (way !== null) await choose(p, way);
-    await turnNoteGone(p);
     const says = way === "as-large" && (await p.eval(`document.querySelector("[data-pose-switch]") !== null`));
     const before = await boxes();
     const { displays } = await p.eval(READ);
@@ -659,7 +657,6 @@ async function said({ page, at, phone, window, picture }) {
       if ((await state(p)).sound.held) bad.push({ said: "a tap on it gives no sound" });
       still(after, held, "the phone moved for the sound's note");
     } else await start(p, phone);
-    await turnNoteGone(p);
     const before = await p.eval(STRIP);
     // by its own key, where one is in sight, and by the menu
     const power = await keyCentre(p, "power");
