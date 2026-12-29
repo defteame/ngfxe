@@ -28,7 +28,7 @@ import { dimFactor } from "../../../model/status/status";
 import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { boxOf, frameNow, laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
+import { boxOf, frameNow, useLaid } from "@ngfxe/ui-kit/frame";
 import { noteTabWide, TAB_REACH, useFloaters, useFloatProfile } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import { bars, safeInsets, useStageRoom } from "../../../shared/layout/room";
@@ -59,9 +59,7 @@ import styles from "./CloseUp.module.css";
 import { KeyPrint, printSize, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
 import { SignLines } from "./SignLines";
-import { UntouchedNote } from "./UntouchedNote";
 import { useFullScreen } from "./useFullScreen";
-import { useUntouched } from "./useUntouched";
 import { WayOut } from "./WayOut";
 import { WordCopy } from "./WordCopy";
 
@@ -280,7 +278,6 @@ export function CloseUp({
       clearTimeout(timer);
     };
   }, [programs, pressed]);
-  const untouched = useUntouched(face, pressed);
   const wayOut = useFullScreen(choice.bare, immersive.show);
   // what the page has to say: on a phone's page on its side over the keys under the display, on one that stands over the
   // bar, else in the band the bars keep for it (`../stage/toastBands.ts`)
@@ -344,7 +341,6 @@ export function CloseUp({
               ref={box}
               className={`${styles.board ?? ""} ${cardOff === null ? "" : cardOffScreens}`}
               data-phone-keys=""
-              data-lit={untouched.lit ? "" : undefined}
               role="application"
               aria-roledescription="phone"
               aria-label={
@@ -355,18 +351,7 @@ export function CloseUp({
                 ui.focusStage();
               }}
             >
-              <div
-                className={styles.window}
-                style={placed(display)}
-                {...(facts.display.touch
-                  ? {}
-                  : {
-                      onPointerDown: (e) => {
-                        const { x, y } = laidPointOf(e);
-                        if (ui.keyAt(x, y, 0, e.target) === null) untouched.tapped();
-                      },
-                    })}
-              >
+              <div className={styles.window} style={placed(display)}>
                 <Lcd
                   widthPx={facts.display.w * scale}
                   heightPx={facts.display.h * scale}
@@ -388,9 +373,6 @@ export function CloseUp({
                 />
               ) : null}
               {layout.keys.filter((k) => k.look !== "arm" && k.look !== "centre").map(cap)}
-              {untouched.words ? (
-                <UntouchedNote at={display} display={facts.display} by={facts.words.length > 0 ? "words" : null} />
-              ) : null}
             </div>
             {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
             {layout.swap === null ? null : (

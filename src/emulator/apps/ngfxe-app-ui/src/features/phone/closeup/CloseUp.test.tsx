@@ -15,7 +15,6 @@ import { emptyStatus } from "../../../model/status/status";
 import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
 import { BAR_KEY, COMMAND_WORDS_KEY, SHOWN_AS_KEY, UPRIGHT_KEY } from "../../../store/ui";
-import { untouchedWords } from "./untouchedWords";
 import { page, resized } from "../../../test/page";
 import { markLines } from "../../../model/skin/marks";
 import { phoneState } from "../shell/phoneState";
@@ -77,8 +76,6 @@ const click = (name: string) => {
   fireEvent.pointerUp(key(name), { button: 0, buttons: 0, pointerId: 1, pointerType: "mouse" });
 };
 
-/** What the page says of a press of a display that takes no touch. */
-const untouched = () => document.querySelector<HTMLElement>("[data-hint=untouched]");
 /** A click on the display, between the words at its edge. */
 const pressDisplay = () => {
   const lcd = one("[data-phone-keys] [data-lcd]");
@@ -359,59 +356,21 @@ describe("a key that stands at two places of the page", () => {
 });
 
 describe("a press of a display that takes no touch", () => {
-  it.each([
-    ["whole", "Use the four buttons beside the display."],
-    ["large", "Press the words at the display's edge."],
-  ])("says on it what to press instead, beside the words at its edge, and moves nothing: %s", async (as, instead) => {
+  it.each(["whole", "large"])("does nothing, however often: %s", async (as) => {
     page(1440, 900);
-    await running(LID, { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: as } }) });
+    const h = await running(LID, { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: as } }) });
+    const command = vi.spyOn(h.core, "command");
+    const keys = sent(h);
     const phone = one("[data-phone-keys]");
-    const before = phone.getAttribute("style");
-    pressDisplay();
-    const said = untouched();
-    expect(said).toHaveTextContent(`This display takes no touch. ${instead}`);
-    // it turns with the phone, and ends where the words begin: 85 of the display's 640 columns are theirs
-    expect(phone).toContainElement(said);
-    const { width, height } = said?.style ?? { width: "", height: "" };
-    expect(parseFloat(width) / parseFloat(height)).toBeCloseTo((640 - 85) / 200, 2);
-    expect(phone.getAttribute("style")).toBe(before);
-  });
-
-  it("goes at the next press, wherever it is", async () => {
-    page(1440, 900);
-    await running(LID, LARGE);
-    pressDisplay();
-    expect(untouched()).not.toBeNull();
-    fireEvent.pointerDown(one("[data-status-bar-end]"), { pointerId: 2 });
-    expect(untouched()).toBeNull();
-  });
-
-  it.each([
-    [119, "No touch here"],
-    [120, "This display takes no touch. Use the arrows."],
-  ])("has short words on a display %i px high: %s", (high, words) => {
-    expect(untouchedWords(null, high).join(" ")).toBe(words);
-  });
-
-  it("is told once for a phone, whichever way it is shown", async () => {
-    page(1440, 900);
-    const h = await running(LID, { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "whole" } }) });
-    pressDisplay();
-    expect(untouched()).not.toBeNull();
-    click("cba2");
-    await waitFor(() => {
-      expect(untouched()).toBeNull();
-    });
-    pressDisplay();
-    expect(untouched()).toBeNull();
-    act(() => {
-      h.store.getState().showAs("large");
-    });
-    await waitFor(() => {
-      expect(shown()).not.toBeNull();
-    });
-    pressDisplay();
-    expect(untouched()).toBeNull();
+    phone.focus();
+    const drawn = () => one("[data-stage-area]").outerHTML;
+    const before = drawn();
+    for (let press = 0; press < 3; press++) {
+      pressDisplay();
+      expect(drawn()).toBe(before);
+    }
+    expect(keys()).toEqual([]);
+    expect(command).not.toHaveBeenCalled();
   });
 });
 

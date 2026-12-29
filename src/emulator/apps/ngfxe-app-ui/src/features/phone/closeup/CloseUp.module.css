@@ -91,21 +91,6 @@
   z-index: var(--z-raised);
 }
 
-.board[data-lit] .cap {
-  stroke: var(--held-line);
-  stroke-width: 2px;
-}
-
-.board[data-lit]
-  .key[data-key^="kb-"]:is(
-    [data-key="kb-left"],
-    [data-key="kb-up"],
-    [data-key="kb-down"],
-    [data-key="kb-right"]
-  )::after {
-  opacity: 0.75;
-}
-
 @media (hover: hover) {
   .key:hover:not([data-down], [data-look="word"]) {
     background: color-mix(in oklab, var(--foreground) 14%, var(--cap));

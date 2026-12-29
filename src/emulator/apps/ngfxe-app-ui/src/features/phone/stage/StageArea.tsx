@@ -86,7 +86,6 @@ import styles from "../face/Face.module.css";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
 import { EdgePills } from "../closeup/EdgePills";
-import { UntouchedWhole } from "../closeup/UntouchedWhole";
 import { useFullScreen } from "../closeup/useFullScreen";
 import { WayOut } from "../closeup/WayOut";
 import { WholeWords } from "../closeup/WholeWords";
@@ -721,14 +720,6 @@ export function StageArea({
                       <WholeWords phone={phone} facts={facts} keys={words} box={box} />
                     ) : null}
                     <StartLine at={scene.items[scene.anchor]?.screens[0]?.box} />
-                    {facts !== null && facts.pose === pose && !facts.display.touch ? (
-                      <UntouchedWhole
-                        face={phone.face}
-                        display={facts.display}
-                        box={box}
-                        at={scene.items[scene.anchor]?.screens[0]?.box}
-                      />
-                    ) : null}
                   </div>
                   {/* beside the phone's keys, not among them: a finger on one of these presses no key */}
                   <LidEdge phone={phone} presenter={presenter} scene={scene} free={(room.width - scene.w) / 2} />

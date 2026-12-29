@@ -184,7 +184,6 @@
   }
 }
 
-.button[data-lit],
 .button[data-down] {
   --sign: var(--popover-foreground);
   --ground: 1;
@@ -216,7 +215,7 @@
 @media (forced-colors: active) {
   .button,
   .button:hover,
-  .button:is([data-lit], [data-down], [data-told]) {
+  .button:is([data-down], [data-told]) {
     --sign: ButtonText;
   }
 

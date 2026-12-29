@@ -15,11 +15,11 @@
 // Over all of them, `rows`: View's rows and App's tabs have one order and one set of names, a phone without a use for
 // one leaves it out. And on the phone that opens, `lid`: its button has the same box open and closed; it and the word
 // beside the edge stand out until the first use, also after a reload; a double click opens it and presses no key; Enter
-// opens and closes it. `lights`: a key shown twice lights once, where it is pressed. `touched`: the first tap on a
-// display that takes no touch says so on that display, over no key and in no press's way, and moves nothing of the
-// phone, nor does the end of those words. And `said`: what the app has to say of a phone stands in one place, one line
-// at a time, over the bar and as wide as the stage, on no display and no key; that the sound waits for a tap moves
-// nothing and goes with that tap; a phone switched off, by its own key or the menu, says so and comes back by the button there, as
+// opens and closes it. `lights`: a key shown twice lights once, where it is pressed. `touched`: a tap on a
+// display brings nothing of the app's own, whether it takes touch or not, and moves nothing of the phone. And `said`:
+// what the app has to say of a phone stands in one place, one line at a time, over the bar and as wide as the stage, on
+// no display and no key; that the sound waits for a tap moves nothing and goes with a tap anywhere, also one on a
+// display that takes no touch; a phone switched off, by its own key or the menu, says so and comes back by the button there, as
 // large as it was.
 //
 // `--phones`, `--windows`, `--parts`: some of them, by commas (the parts: `pages`, which `lid` and `touched` follow, and
@@ -81,8 +81,7 @@ const ITEMS = {
 };
 
 /** What the page has of the app beside the phone, over the stage. */
-const OVER = `:is([data-pill], [data-lid-edge], [data-note-strip], [data-hint]:not([data-hint="untouched"]),
-  [data-hint="untouched"] > p, [data-telephone-note], [data-start-line],
+const OVER = `:is([data-pill], [data-lid-edge], [data-note-strip], [data-hint], [data-telephone-note], [data-start-line],
   [data-bars-handle], [data-bar-tab], [data-stage-corner] button)`;
 
 /** The page as it stands: boxes in the glass's CSS pixels, however the page lies. */
@@ -534,8 +533,16 @@ async function lid({ page, at, phone, window, large }) {
   return bad;
 }
 
-/** The first tap on the display of a phone that takes no touch, in a browser of its own: what is said of it stands on
- *  that display, and the phone and its display stay where they are, then and as the note goes. */
+/** A press of the page at a point: a finger's, or the mouse's. */
+async function press(p, window, x, y) {
+  if (window.finger) {
+    await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] });
+    await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else await p.click(x, y);
+}
+
+/** Taps on a phone's display, in a browser of its own: the page shows nothing of its own for them and nothing of the
+ *  phone moves, whether that display takes touch or not. */
 async function touched({ page, at, phone, window, way }) {
   const bad = [];
   const { b, p } = await page({ at, extra: window.finger ? [] : [MOUSE] });
@@ -543,11 +550,14 @@ async function touched({ page, at, phone, window, way }) {
     p.eval(`(() => {
       const of = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(" "); };
       const seen = (e) => e.getClientRects().length > 0 && e.closest("[inert]") === null;
-      const note = document.querySelector('[data-hint="untouched"]');
       return {
         phone: of(document.querySelector("[data-phone-keys]")),
         displays: [...document.querySelectorAll("[data-lcd], [data-sub-display]")].filter(seen).map(of),
-        note: note !== null,
+        // the words of the app's on the stage and over the page, without the phone's own and what the sound waits for
+        words: [...document.querySelectorAll('[data-note-strip] > :not([data-hint="sound"]), [data-hint]:not([data-hint="sound"]), [data-sonner-toast]')]
+          .filter(seen)
+          .map((e) => e.textContent.replace(/\\s+/g, " ").trim()),
+        lit: document.querySelectorAll("[data-phone-keys] [data-down], [data-phone-keys][data-lit]").length,
       };
     })()`);
   try {
@@ -560,29 +570,16 @@ async function touched({ page, at, phone, window, way }) {
     )
       await toPose(p, "open");
     if (way !== null) await choose(p, way);
-    const says = way === "as-large" && (await p.eval(`document.querySelector("[data-pose-switch]") !== null`));
     const before = await boxes();
     const { displays } = await p.eval(READ);
     const [d] = displays;
     const [x, y] = [d.x + d.w / 2, d.y + d.h / 2];
-    if (window.finger) {
-      await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] });
-      await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    } else await p.click(x, y);
-    // the note is there, stands, and has gone
-    for (const [n, ms] of [300, 1700, 3500].entries()) {
+    for (const [n, ms] of [60, 300, 1700].entries()) {
+      await press(p, window, x, y);
       await sleep(ms);
       const now = await boxes();
-      if (now.phone !== before.phone || now.displays.join() !== before.displays.join())
-        bad.push({ touched: `the phone moved, look ${String(n + 1)}`, before, now });
-      if (n < 2 && says && !now.note) bad.push({ touched: "nothing is said" });
-      if (n === 2 && now.note) bad.push({ touched: "the note stays" });
-      if (n === 0 && now.note)
-        for (const o of (await p.eval(READ)).over.filter((o) => o.id === "P")) {
-          if (!within(o, d, 0.5)) bad.push({ touched: "the note is not on the display", is: say(o), display: say(d) });
-          if (o.keys.length > 0) bad.push({ touched: "the note is over keys", is: say(o), over: o.keys.slice(0, 6) });
-          if (o.pressed) bad.push({ touched: "the note takes a press", is: say(o) });
-        }
+      if (JSON.stringify(now) !== JSON.stringify(before))
+        bad.push({ touched: `something came of tap ${String(n + 1)}`, before, now });
     }
   } catch (e) {
     bad.push({ touched: "it did not go through", why: String(e.message ?? e) });
@@ -649,12 +646,14 @@ async function said({ page, at, phone, window, picture }) {
       const held = await p.eval(STRIP);
       await shot("sound");
       stands(held, "the sound held back", window.finger ? "Tap anywhere for sound" : "Click for sound");
-      await tap(p, '[data-hint="sound"]');
+      // anywhere: on the phone's display, whether it takes touch or not
+      const [d] = (await p.eval(READ)).displays;
+      await press(p, window, d.x + d.w / 2, d.y + d.h / 2);
       await sleep(900);
       const after = await p.eval(STRIP);
       if (after.notes.some((n) => n.includes("for sound")))
         bad.push({ said: "the sound's note stays", notes: after.notes });
-      if ((await state(p)).sound.held) bad.push({ said: "a tap on it gives no sound" });
+      if ((await state(p)).sound.held) bad.push({ said: "a tap on the display gives no sound" });
       still(after, held, "the phone moved for the sound's note");
     } else await start(p, phone);
     const before = await p.eval(STRIP);
