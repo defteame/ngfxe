@@ -991,6 +991,128 @@ fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
     assert!(ran > 500 && differ == 0, "{ran} runs, {differ} differ\n{report}");
 }
 
+/// A program of the privileged mode with the MMU on that resets the DiskOnChip's flash and waits for it, reads and writes
+/// its registers and its data port, and reads the 32 kHz timer's count, again and again.
+fn reaches_devices() -> Omap1Node {
+    const DOC: u32 = 0x2000_0000;
+    const TIMER32K: u32 = 0xFFFB_9000;
+    let mut a = Asm::default();
+    a.load(0, TABLE)
+        .op(0xEE02_0F10) // MCR p15, 0, r0, c2, c0
+        .load(0, 0x5555_5555)
+        .op(0xEE03_0F10) // MCR p15, 0, r0, c3, c0
+        .op(0xEE11_0F10) // MRC p15, 0, r0, c1, c0
+        .op(0xE380_0005) // ORR r0, r0, #5
+        .op(0xE380_0A01) // ORR r0, r0, #0x1000
+        .op(0xEE01_0F10) // MCR p15, 0, r0, c1, c0
+        .op(0xE1A0_0000)
+        .op(0xE1A0_0000)
+        .load(15, TEXT);
+
+    let mut p = Asm::default();
+    let put = |p: &mut Asm, puts: &[(u32, u32)]| {
+        for &(r, v) in puts {
+            p.mov(3, v).strb(3, 0, r);
+        }
+    };
+    p.load(0, DOC + docg3::REG_BASE)
+        .load(1, TIMER32K)
+        .load(2, RESULT)
+        .load(9, DOC + docg3::DATA);
+    p.mov(3, 40).str(3, 1, 0).mov(3, 3).str(3, 1, 8).mov(7, 0).mov(6, 0);
+    put(&mut p, &[(reg::MODE, 0x05), (reg::MODE_CONFIRM, 0xFA), (reg::NOP, 0)]);
+    let outer = p.here();
+    put(
+        &mut p,
+        &[(reg::CONTROL, 0x10), (reg::SEQUENCE, 0), (reg::COMMAND, 0xFF)],
+    );
+    let busy = p.here();
+    p.op(0xE5D0_3000 | reg::CONTROL) // LDRB r3, [r0, #CONTROL]
+        .add(6, 1)
+        .op(0xE313_0001) // TST r3, #1
+        .branch(0, busy)
+        .mov(5, 60);
+    let inner = p.here();
+    p.strb(5, 0, reg::TEST)
+        .op(0xE5D0_3000 | reg::TEST) // LDRB r3, [r0, #TEST]
+        .op(0xE086_6003) // ADD r6, r6, r3
+        .strb(5, 0, reg::ADDRESS)
+        .ldrh(3, 0, reg::CHIP_ID)
+        .op(0xE026_61E3) // EOR r6, r6, r3, ROR #3
+        .ldrh(4, 9, 0)
+        .op(0xE086_6004) // ADD r6, r6, r4
+        .op(0xE591_3004) // LDR r3, [r1, #4]
+        .op(0xE086_6003) // ADD r6, r6, r3
+        .op(0xE782_3105) // STR r3, [r2, r5, LSL #2]
+        .op(0xE255_5001) // SUBS r5, r5, #1
+        .branch(1, inner)
+        .add(7, 1)
+        .str(7, 2, 0)
+        .str(6, 2, 0x100)
+        .branch(14, outer);
+
+    let mut table = vec![0u32; 4096];
+    let section = |pa: u32| pa & 0xFFF0_0000 | 0xC12;
+    table[0x100] = section(SDRAM_BASE);
+    table[0x101] = section(TEXT_AT);
+    table[0x200] = section(0);
+    table[0x500] = TEXT_AT | 0x812 | 1 << 5 | 0xC;
+    table[0xFFF] = section(0xFFF0_0000);
+    let start = Start {
+        pieces: vec![
+            (CODE, bytes(&a.done())),
+            (TABLE, bytes(&table)),
+            (TEXT_AT, bytes(&p.done())),
+        ],
+        entry: CODE,
+        ..Start::default()
+    };
+    support::doc_node_of(start, LaidMedia::default()).unwrap()
+}
+
+/// The devices' registers that the blocks reach themselves leave the state of the interpreted machine, those that move
+/// something among them; a run that is undone to be checked reaches none.
+#[test]
+fn the_registers_a_block_reaches_leave_the_state_of_the_interpreted_machine() {
+    let setup = MpuXlatSetup {
+        hot: 2,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    let mut plain = reaches_devices();
+    let mut others = [MpuXlatMode::On, MpuXlatMode::Check].map(|mode| {
+        let mut n = reaches_devices();
+        n.set_mpu_xlat(mode, setup).unwrap();
+        (mode, n)
+    });
+    let names: Vec<String> = plain.sections().iter().map(|s| s.name.to_string()).collect();
+    let mut t = 0;
+    for step in (0u64..).map(|k| 1 + (k * 7_919_011) % 1_000_003).take(60) {
+        t += step;
+        run(&mut plain, Time(t));
+        let want = saved(&mut plain);
+        for (mode, n) in &mut others {
+            run(n, Time(t));
+            for ((name, a), b) in names.iter().zip(&want).zip(saved(n)) {
+                assert!(
+                    *a == b,
+                    "{mode:?}: {name} differs at {t}\n{}",
+                    n.mpu_xlat_report().unwrap()
+                );
+            }
+        }
+    }
+    let rounds = word(&plain, RESULT);
+    assert!(rounds > 32, "{rounds} rounds");
+    let reached = others.each_ref().map(|(_, n)| {
+        let report = n.mpu_xlat_report().unwrap();
+        let (before, _) = report.split_once(" register(s) of devices").unwrap();
+        before.rsplit(' ').next().unwrap().parse::<u64>().unwrap()
+    });
+    assert!(reached[0] > 1000 && reached[1] == 0, "{reached:?} registers reached");
+    assert_eq!(others[1].1.mpu_xlat_checks().unwrap().1, 0);
+}
+
 /// The memories lie in the translator's arena from its first start on, not before, and stay there; a machine whose
 /// translator comes and goes while it runs is the interpreted one.
 #[test]

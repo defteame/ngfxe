@@ -154,6 +154,12 @@ struct XStats {
     /// The waits asked of the core's caches by a run, and the table words asked for that no look had read.
     waits: u64,
     lost: u64,
+    /// The registers of devices a run's blocks reached themselves, and the tries refused; the places of code that ask
+    /// for them, and those given up again.
+    reached: u64,
+    unreached: u64,
+    places: u64,
+    given_up: u64,
 }
 
 /// What the checks before a run ([`Omap1Node::xlat_try`]) rest on that a run or the interpreter can move, by counts that
@@ -213,6 +219,8 @@ struct Side {
     at: usize,
     /// The next context to replace.
     next: usize,
+    /// The transfers that left its runs, by place.
+    places: port::Places,
 }
 
 /// The MMU's control, table base and process id.
@@ -260,6 +268,8 @@ pub(crate) struct MpuXlat {
     unready: bool,
     /// The words a side's run changed, for the other side's frame.
     moved: Vec<u16>,
+    /// The page of the last device's register a run reached.
+    reachable: port::Reachable,
     /// Blocks came from another machine or a store: each may lie in pages no look has found yet.
     brought: bool,
     stats: XStats,
@@ -315,6 +325,7 @@ impl Side {
             contexts: Vec::new(),
             at: 0,
             next: 0,
+            places: port::Places::default(),
         }
     }
 
@@ -435,6 +446,7 @@ impl MpuXlat {
             passed: Default::default(),
             unready: true,
             moved: Vec::new(),
+            reachable: port::Reachable::NONE,
             brought: false,
             stats: XStats::default(),
             checks: (0, 0),
@@ -499,7 +511,8 @@ impl MpuXlat {
              instruction, {} run(s) on the last checks' word; TLB {} fill(s) ({} taken up at once), {} refused; {} \
              context(s) taken up, {} emptied; {} wait(s) asked for, {} table word(s) not known; {} code write(s), {} \
              table write(s), {} remap(s), {} look(s) ({} page(s) of domains {:#06x}, those open {:#06x}), {} page(s) \
-             of code gone, {} code epoch(s); {} page(s) code by the core's runs, {} worn\nmpuxlat   not tried:",
+             of code gone, {} code epoch(s); {} page(s) code by the core's runs, {} worn; {} register(s) of devices \
+             reached, {} refused, {} place(s) that ask for them, {} given up\nmpuxlat   not tried:",
             x.cold,
             x.refused,
             x.outside,
@@ -523,6 +536,10 @@ impl MpuXlat {
             x.revalidations,
             self.ran.len(),
             self.worn.len(),
+            x.reached,
+            x.unreached,
+            x.places,
+            x.given_up,
         ));
         for (why, n) in NO.iter().zip(x.no).filter(|w| w.1 != 0) {
             out.push_str(&format!(" {why} {n};"));

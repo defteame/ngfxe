@@ -17,6 +17,11 @@
 //! that leaves the block at its side exit has asked for nothing. An operation on the caches is a question of its own
 //! ([`order`], [`Ports::orders`]): what it sends outside waits, and the lines it takes are ready no more. Every other
 //! write of the coprocessor is the interpreter's.
+//!
+//! **A device's register.** A single transfer at a place the source names ([`Src::far`]) is asked of the run's devices
+//! whole ([`Transfer`], [`Ports::reach`]): the line's wait, the access, its own wait. They may refuse it with nothing
+//! done, and the run leaves before it; and where it moved what the machine looks at between two runs, the run ends
+//! behind it.
 
 use alloc::boxed::Box;
 
@@ -91,22 +96,75 @@ impl Use {
     }
 }
 
-/// The questions of the cache operations, beside [`Use`]'s kinds.
+/// The questions that are no access's of [`Use`]'s kinds: a cache operation's, and a transfer's ([`REACH`]).
 const ORDER: u32 = 3;
+/// The bit of a transfer's.
+const REACH: u32 = 4;
 
 /// The question of the cache operation `MCR p15, 0, Rd, c7, c<crm>, <opc2>`, as a block asks it ([`ordered`]).
 #[must_use]
 pub const fn order(crm: u32, opc2: u32) -> u32 {
-    ORDER | (opc2 & 7) << 2 | (crm & 0xF) << 5
+    ORDER | (opc2 & 7) << 3 | (crm & 0xF) << 6
 }
 
-/// The `crm` and `opc2` of the cache operation question `what` is for, `None` for an access's.
+/// The `crm` and `opc2` of the cache operation question `what` is for, `None` for another.
 #[must_use]
 pub const fn ordered(what: u32) -> Option<(u8, u8)> {
-    if what & 3 == ORDER {
-        Some(((what >> 5 & 0xF) as u8, (what >> 2 & 7) as u8))
+    if what & (REACH | 3) == ORDER {
+        Some(((what >> 6 & 0xF) as u8, (what >> 3 & 7) as u8))
     } else {
         None
+    }
+}
+
+/// A single transfer asked of the run's devices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Transfer {
+    /// A store.
+    pub write: bool,
+    /// Its bytes: 1, 2 or 4.
+    pub bytes: u8,
+    /// The instruction comes from another line than the one before it, and waits for that too.
+    pub line: bool,
+}
+
+impl Transfer {
+    /// The transfer's question, as a block asks it.
+    #[must_use]
+    pub const fn ask(self) -> u32 {
+        ORDER | REACH | (self.write as u32) << 3 | (self.line as u32) << 4 | (self.bytes as u32) << 5
+    }
+
+    /// The transfer question `what` is for, `None` for another.
+    #[must_use]
+    pub const fn asked(what: u32) -> Option<Transfer> {
+        if what & (REACH | 3) == ORDER | REACH {
+            Some(Transfer {
+                write: what >> 3 & 1 != 0,
+                line: what >> 4 & 1 != 0,
+                bytes: (what >> 5) as u8,
+            })
+        } else {
+            None
+        }
+    }
+}
+
+/// What a transfer the devices took came to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reached {
+    /// The value read, the bytes above its width 0.
+    pub value: u32,
+    /// The eighths the instruction waited, its line's among them: less than 2^28.
+    pub wait: u32,
+    /// The run ends behind the instruction.
+    pub ends: bool,
+}
+
+impl Reached {
+    /// The answer as a block takes it: the value, the wait from bit 32 on, then 1, or 2 where the run ends; 0 refused.
+    const fn answer(self) -> i64 {
+        self.value as i64 | (self.wait as i64) << 32 | (1 + self.ends as i64) << 60
     }
 }
 
@@ -138,6 +196,13 @@ pub trait Ports {
     /// The cache operation `MCR p15, 0, Rd, c7, c<crm>, <opc2>` of `value` is made in the caches' model, as
     /// [`Ports::waits`] makes an access: the eighths it waits.
     fn orders(&mut self, op: (u8, u8), value: u32, now: u64, ready: &mut Ready) -> u32;
+
+    /// The transfer `t` at virtual address `va` of `value` by the instruction at `pc`, which begins `now` eighths of a
+    /// cycle into the run, made as the interpreter makes it, with its waits. `None`: nothing was done.
+    fn reach(&mut self, t: Transfer, va: u32, value: u32, pc: u32, now: u64, ready: &mut Ready) -> Option<Reached> {
+        let _ = (t, va, value, pc, now, ready);
+        None
+    }
 }
 
 /// The TI925T guest with its caches' time.
@@ -191,8 +256,14 @@ impl Guest for Cached {
     }
 
     /// The wait of the accesses `what` ([`Use::ask`]) from the address `a` on, `now` into the run ([`Ports::waits`]), or
-    /// of the cache operation `what` ([`order`]) of the value `a` ([`Ports::orders`]).
+    /// of the cache operation `what` ([`order`]) of the value `a` ([`Ports::orders`]). A transfer ([`Transfer::ask`])
+    /// has its address and the time in `a`, low and high, and its value and its place in `now` ([`Ports::reach`]).
     fn ask(fr: &mut Frame<Ready>, p: &mut (dyn Ports + '_), a: i64, now: i64, what: u32) -> i64 {
+        if let Some(t) = Transfer::asked(what) {
+            let (at, value, pc) = (a as u64 >> 32, now as u32, (now as u64 >> 32) as u32);
+            let r = p.reach(t, a as u32, value, pc, at, &mut fr.guest);
+            return r.map_or(0, Reached::answer);
+        }
         if let Some(op) = ordered(what) {
             return i64::from(p.orders(op, a as u32, now as u64, &mut fr.guest));
         }
@@ -277,7 +348,12 @@ mod tests {
             }
         }
         for op in [(0, 0), (5, 1), (10, 4), (14, 2), (15, 7)] {
-            assert_eq!(ordered(order(u32::from(op.0), u32::from(op.1))), Some(op));
+            let what = order(u32::from(op.0), u32::from(op.1));
+            assert_eq!((ordered(what), Transfer::asked(what)), (Some(op), None));
+        }
+        for (write, bytes, line) in [(false, 1, true), (true, 2, false), (false, 4, false), (true, 4, true)] {
+            let t = Transfer { write, bytes, line };
+            assert_eq!((ordered(t.ask()), Transfer::asked(t.ask())), (None, Some(t)));
         }
     }
 }

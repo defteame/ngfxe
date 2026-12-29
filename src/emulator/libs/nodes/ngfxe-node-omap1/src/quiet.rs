@@ -13,10 +13,14 @@
 //! instrument that wants to see each access has every phase. The state is the same byte for byte
 //! (`tests/programs.rs`).
 
+#[cfg(mpu_xlat)]
+use ngfxe_emu_core::Width;
 use ngfxe_emu_core::{Effects, EffectsMark, Time, Timed};
 use ngfxe_ip_omap::omap1::uart;
 
 use crate::devs::Devs;
+#[cfg(mpu_xlat)]
+use crate::devs::answer;
 use crate::fabric::Fab;
 use crate::map::Answer;
 
@@ -67,6 +71,18 @@ impl Fab {
         if core::mem::take(&mut self.d.rested) && self.clear() {
             let _ = self.cx.fx.take_touched();
         }
+    }
+
+    /// Whether a translated run may make the access at `pa` itself: the bus refuses nothing of it, and it is one that may
+    /// end nothing ([`Devs::rest`]).
+    #[cfg(mpu_xlat)]
+    pub(crate) fn may_reach(&self, pa: u32, w: Width, write: bool) -> bool {
+        let Some(r) = self.view.region_at(pa).and_then(|i| self.view.region(i)) else {
+            return false;
+        };
+        let off = pa.wrapping_sub(r.base);
+        let rests = |dev| self.d.rest(answer(dev).1, off, write, &self.cx.fx).is_some();
+        r.accepts(w) && r.dev.is_some_and(rests)
     }
 
     /// Whether nothing waits for a phase and no instrument looks on.

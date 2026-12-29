@@ -4,7 +4,7 @@
 
 use ngfxe_cpu_arm::arch::stretch::{Landing, Stretch};
 use ngfxe_cpu_arm::{Caches as _, FIQ_LINE, IRQ_LINE, PageMmu, mode, psr};
-use ngfxe_emu_core::{RunExit, RunOn, Time};
+use ngfxe_emu_core::{RunExit, RunOn, StepCrossing as _, Time};
 use ngfxe_xlat::blocks::Ref;
 use ngfxe_xlat::frame::{CYCLES, STEPS};
 use ngfxe_xlat_arm::dispatch::Probe;
@@ -75,9 +75,15 @@ impl Omap1Node {
                 Tried::No => (last, true, None),
                 Tried::Side => (one, false, None),
                 Tried::Miss(va, ask) => (one, false, ask.then_some(va)),
+                // a transfer of the run's may have moved what a device phase looks at
+                Tried::Ran if self.fab.yield_after_step() => break RunExit::Yield,
                 Tried::Ran => continue,
             };
+            let from = (self.cpu.pc(), self.xlat_side());
             let how = self.cpu.run_stretch(&mut *self.fab, to, heads);
+            if let Tried::Miss(va, ask) = tried {
+                self.xlat_left(&mut x, from, va, !ask && how != Stretch::Yield);
+            }
             if let Some(va) = miss {
                 self.xlat_fill(&mut x, va);
             }
@@ -88,6 +94,28 @@ impl Omap1Node {
         };
         self.mpu_xlat = Some(x);
         exit
+    }
+
+    /// The transfer at `pc` of side `i` left a run at `va`, and the interpreter made it: `quiet`, on a page of devices with
+    /// nothing left to do for a phase. The blocks that hold it are made again where that settles how it is to be made
+    /// ([`Places`]).
+    fn xlat_left(&mut self, x: &mut MpuXlat, (pc, i): (u32, usize), va: u32, quiet: bool) {
+        if x.mode == MpuXlatMode::Check {
+            return;
+        }
+        let side = &mut x.sides[i];
+        let d = &mut side.dispatcher;
+        let far = d.is_far(pc);
+        let speaks = if far {
+            d.regs.tlb[tlb_index(va)].read == u64::from(va & !(SIZE - 1))
+        } else {
+            quiet
+        };
+        if speaks && side.places.left(pc, far) {
+            d.set_far(pc, !far);
+            x.stats.places += u64::from(!far);
+            x.stats.given_up += u64::from(far);
+        }
     }
 
     /// Which side's code runs now: User's (0) or the privileged modes' (1).
@@ -364,24 +392,28 @@ impl Omap1Node {
             g.jidx = 0;
             g.lead = 0;
         }
-        let f = &mut *self.fab;
+        // the memories are the blocks' for the run
+        let mut stores = core::mem::take(&mut self.fab.stores);
         let mut port = Port {
             cpu: &mut self.cpu,
             bus: Tables {
-                sdram: f.sdram,
-                rows: &mut f.rows,
-                view: &f.view,
-                code: &f.code,
+                fab: &mut self.fab,
                 words: &x.words,
                 lost: 0,
             },
             before: 0,
             moved: &mut x.moved,
             asked: 0,
+            devices: x.mode == MpuXlatMode::On,
+            page: &mut x.reachable,
+            reached: (0, 0),
         };
-        let ran = d.run_with(r, entry, f.stores.arena_mut(x.owner), &mut port, k);
+        let ran = d.run_with(r, entry, stores.arena_mut(x.owner), &mut port, k);
         x.stats.waits += port.asked;
         x.stats.lost += port.bus.lost;
+        x.stats.reached += port.reached.0;
+        x.stats.unreached += port.reached.1;
+        self.fab.stores = stores;
         x.shared(i);
         let d = &x.sides[i].dispatcher;
         let n = ran.counters[STEPS];

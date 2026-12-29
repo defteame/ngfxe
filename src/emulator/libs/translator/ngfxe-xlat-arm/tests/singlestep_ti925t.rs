@@ -397,6 +397,8 @@ struct Code<'a> {
     only: Option<u32>,
     stops: &'a [u32],
     entries: &'a [u32],
+    /// The places whose single transfers ask the run's devices, which refuse them here.
+    far: &'a [u32],
 }
 
 impl Src for Code<'_> {
@@ -430,6 +432,10 @@ impl Src for Code<'_> {
 
     fn literal(&self, a: u32) -> Option<u32> {
         Some(self.mem.get(a, 4))
+    }
+
+    fn far(&self, pc: u32) -> bool {
+        self.far.contains(&pc)
     }
 }
 
@@ -869,6 +875,7 @@ fn vector<D: Die>(
         only: Some(t.base),
         stops: &[],
         entries: &[],
+        far: &[],
     };
     let status = D::STATUS && !thumb && status_taken(t.opcode, t.base);
     let kept = if thumb {
@@ -1271,6 +1278,41 @@ fn elsewhere(g: &mut Rng) -> (ngfxe_cpu_arm::Use, u32, u32) {
     (what, base + (g.below(0x8000) as u32 & !3), g.range(1, 9) as u32)
 }
 
+/// A block at `pc` of the code in `mem`, made with options at random; its stops, its entries and the places whose
+/// transfers ask the devices are at random too.
+fn any_block<D: Die>(
+    g: &mut Rng,
+    mem: &Memory,
+    win: Window,
+    (pc, thumb): (u32, bool),
+) -> Option<(Block, FrontOptions, Option<ResumeSite>)> {
+    let o = FrontOptions {
+        journal: g.chance(30),
+        clean: g.chance(70),
+        widths: g.chance(50),
+        follow: g.below(3) as u8,
+        split: g.chance(30),
+        resumes: g.chance(40),
+    };
+    let mut spots = [0u32; 36];
+    for s in &mut spots {
+        *s = CODE + (g.below(u64::from(PAGE_BYTES)) as u32 & !3);
+    }
+    let mut far = [0u32; 24];
+    for f in far.iter_mut().filter(|_| D::CACHED) {
+        *f = CODE + (g.below(u64::from(PAGE_BYTES)) as u32 & !3);
+    }
+    let code = Code {
+        mem,
+        win,
+        only: None,
+        stops: &spots[..12],
+        entries: &spots[12..],
+        far: &far,
+    };
+    D::make(&code, pc, thumb, &o).ok().map(|b| (b, o, None))
+}
+
 /// Runs of random code, block by block: each block made with options at random (the window's fold at random too), run
 /// from the interpreter's state within a budget of eighths and held to as many of its steps, each of which started
 /// below the budget; an instruction no block takes is the interpreter's. The TI915T's have its status forms too, some of
@@ -1408,26 +1450,7 @@ fn random_code<D: Die>(seed: u64) {
             } else if resume.is_some() {
                 resume
             } else {
-                let o = FrontOptions {
-                    journal: g.chance(30),
-                    clean: g.chance(70),
-                    widths: g.chance(50),
-                    follow: g.below(3) as u8,
-                    split: g.chance(30),
-                    resumes: g.chance(40),
-                };
-                let mut spots = [0u32; 36];
-                for s in &mut spots {
-                    *s = CODE + (g.below(u64::from(PAGE_BYTES)) as u32 & !3);
-                }
-                let code = Code {
-                    mem: &bus.mem,
-                    win,
-                    only: None,
-                    stops: &spots[..12],
-                    entries: &spots[12..],
-                };
-                D::make(&code, before.r[15], in_thumb, &o).ok().map(|b| (b, o, None))
+                any_block::<D>(g, &bus.mem, win, (before.r[15], in_thumb))
             };
             let Some((b, o, from)) = made else {
                 cpu.run_step(&mut bus);

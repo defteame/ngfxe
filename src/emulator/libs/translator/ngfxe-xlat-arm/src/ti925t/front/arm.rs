@@ -9,12 +9,13 @@ use alloc::vec::Vec;
 
 use ngfxe_isa_arm::arm::{AluOp, ArmClass, BlockDir, HalfOp, MulOp, Operand2, WordOffset, WordOp};
 use ngfxe_isa_arm::{arm9, b_offset};
+use ngfxe_xlat::build::ExitKind;
 use ngfxe_xlat::field::W;
 use ngfxe_xlat::frame::CYCLES;
 use ngfxe_xlat::ir::Val;
 
 use super::{CACHES, FC, FNZX, FOLDS, FV, Flow, HELD, Ix, M, PSR, READS, Translated, Use, WRITES, c32, no, wait_in};
-use crate::cached::order;
+use crate::cached::{Transfer, order};
 
 /// What an instruction's body did: its data reads and writes, the target r15 took (checked, [`Ix::jump`]), and its
 /// eighths of a cycle when it runs (a multiply's early termination apart: [`multiply`]).
@@ -183,6 +184,9 @@ fn always(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Flow> {
             Ok(Flow::Ended)
         }
         _ => {
+            if let Some((write, w)) = reaches(ix, op, class) {
+                return reach(ix, op, class, write, w);
+            }
             if let Some(m) = multiply(ix, op, class) {
                 ix.b.count_val(CYCLES, m);
             }
@@ -195,6 +199,68 @@ fn always(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Flow> {
             Ok(Flow::Next)
         }
     }
+}
+
+/// Whether `op` stores, and its width, where a core with caches asks the run's devices for it ([`crate::front::Src::far`]):
+/// a single transfer whose value is as wide as the register or its low part, none of r15.
+fn reaches(ix: &Ix<'_, '_>, op: u32, class: ArmClass) -> Option<(bool, W)> {
+    let pc = ix.at.pcv.wrapping_sub(8);
+    if !ix.at.core.cached || reg_at(op, 12) == 15 || reg_at(op, 16) == 15 || !ix.at.src.far(pc) {
+        return None;
+    }
+    match class {
+        ArmClass::Word { op: WordOp::Str, .. } => Some((true, W::B32)),
+        ArmClass::Word { op: WordOp::Strb, .. } => Some((true, W::B8)),
+        ArmClass::Word { op: WordOp::Ldr, .. } => Some((false, W::B32)),
+        ArmClass::Word { op: WordOp::Ldrb, .. } => Some((false, W::B8)),
+        ArmClass::Half { op: HalfOp::Strh, .. } => Some((true, W::B16)),
+        ArmClass::Half { op: HalfOp::Ldrh, .. } => Some((false, W::B16)),
+        _ => None,
+    }
+}
+
+/// The transfer `op` asked of the run's devices ([`crate::cached::Ports::reach`]): refused, the side exit; else the
+/// block goes on, or ends behind it where they say so.
+fn reach(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass, write: bool, w: W) -> Translated<Flow> {
+    let il = ix.interlock(arm9::arm_load(op, class))?;
+    let units = ix.units(arm9::arm_cycles(op, class) + il);
+    let a = transfer(ix, op, class)?;
+    ix.touch(a.at, w)?;
+    let (rd, pc) = (reg_at(op, 12), ix.at.pcv.wrapping_sub(8));
+    let v = if write { ix.reg(rd) } else { Val::C(0) };
+    let now = ix.b.cycles_now();
+    let now = ix.b.shl(now, 32);
+    let at = ix.b.or(now, a.at);
+    let with = ix.b.or(v, Val::C((u64::from(pc) << 32) as i64));
+    let t = Transfer {
+        write,
+        bytes: w.bytes() as u8,
+        line: ix.due.line.take().is_some(),
+    };
+    let r = ix.b.ask(t.ask(), at, with);
+    let how = ix.b.shru(r, 60);
+    let refused = ix.b.eqz(how);
+    ix.guard_bad(refused)?;
+    let wait = ix.b.shru(r, 32);
+    let wait = ix.b.and(wait, Val::C(0x0FFF_FFFF));
+    ix.b.count_val(CYCLES, wait);
+    ix.b.count_val(FOLDS, wait);
+    if let Some(moved) = a.moved {
+        ix.set(reg_at(op, 16), moved);
+    }
+    if !write {
+        ix.set(rd, r);
+    }
+    ix.count(u32::from(!write), u32::from(write), units);
+    let ends = ix.b.shru(how, 1);
+    ix.b.if_(
+        ends,
+        |b| {
+            b.exit_with(ExitKind::Recheck, c32(pc.wrapping_add(4)), |_| {});
+        },
+        |_| {},
+    );
+    Ok(Flow::Next)
 }
 
 /// A multiply's early termination (its eighths, from its operand as the instruction finds it); `None` for another
@@ -300,39 +366,21 @@ fn body_of(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Did> {
             mul(ix, op, m, s);
             Ok(Did::default())
         }
-        ArmClass::Word {
-            op: wop,
-            offset,
-            p,
-            u,
-            w,
-        } => {
-            let off = match offset {
-                WordOffset::Imm => c32(op & 0xFFF),
-                WordOffset::Reg(sh) => {
-                    let v = ix.reg(reg_at(op, 0));
-                    ix.shift_imm(sh, v, (op >> 7) & 0x1F).0
-                }
-            };
+        ArmClass::Word { op: wop, .. } => {
             let width = if matches!(wop, WordOp::Strb | WordOp::Ldrb) {
                 W::B8
             } else {
                 W::B32
             };
-            let a = address(ix, op, off, (p, u, w));
+            let a = transfer(ix, op, class)?;
             if wop.is_load() {
                 word_load(ix, op, a, width)
             } else {
                 single_store(ix, op, a, width)
             }
         }
-        ArmClass::Half { op: hop, imm, p, u, w } => {
-            let off = if imm {
-                c32(((op >> 4) & 0xF0) | (op & 0xF))
-            } else {
-                ix.reg(reg_at(op, 0))
-            };
-            let a = address(ix, op, off, (p, u, w));
+        ArmClass::Half { op: hop, .. } => {
+            let a = transfer(ix, op, class)?;
             if hop == HalfOp::Strh {
                 single_store(ix, op, a, W::B16)
             } else {
@@ -579,6 +627,32 @@ pub(super) fn product(ix: &mut Ix<'_, '_>, rd: usize, p: Val, s: bool) {
 struct Address {
     at: Val,
     moved: Option<Val>,
+}
+
+/// The address of the single transfer `op`.
+fn transfer(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Address> {
+    let (off, by) = match class {
+        ArmClass::Word { offset, p, u, w, .. } => {
+            let off = match offset {
+                WordOffset::Imm => c32(op & 0xFFF),
+                WordOffset::Reg(sh) => {
+                    let v = ix.reg(reg_at(op, 0));
+                    ix.shift_imm(sh, v, (op >> 7) & 0x1F).0
+                }
+            };
+            (off, (p, u, w))
+        }
+        ArmClass::Half { imm, p, u, w, .. } => {
+            let off = if imm {
+                c32(((op >> 4) & 0xF0) | (op & 0xF))
+            } else {
+                ix.reg(reg_at(op, 0))
+            };
+            (off, (p, u, w))
+        }
+        _ => return Err(no("no single transfer")),
+    };
+    Ok(address(ix, op, off, by))
 }
 
 /// The address of a transfer by `off`, 32 bits.

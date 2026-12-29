@@ -684,7 +684,7 @@ impl EffectSink for Sink<'_> {
 }
 
 /// The block row `dev` names, and what answers it.
-fn answer(dev: DevId) -> (usize, Answer) {
+pub(crate) fn answer(dev: DevId) -> (usize, Answer) {
     let row = usize::from(dev.0);
     (row, BLOCKS.get(row).map_or(Answer::CatchAll, |b| b.answer))
 }
