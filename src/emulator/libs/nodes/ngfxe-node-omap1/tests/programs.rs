@@ -1268,7 +1268,11 @@ fn the_speed_switches_are_set_by_name() {
         assert!(n.set_speed(name, false) && n.set_speed(name, true), "{name}");
     }
     assert_eq!(n.mpu_xlat_mode(), MpuXlatMode::Off, "off as built");
-    assert_eq!(n.app_speed_switches(), [levers::MPU_XLAT], "on in the apps");
+    assert_eq!(
+        n.app_speed_switches(),
+        [levers::MPU_XLAT, levers::DSP_XLAT],
+        "on in the apps"
+    );
     for (name, on, mode) in [
         (levers::MPU_XLAT, true, MpuXlatMode::On),
         (levers::MPU_XLAT_CHECK, true, MpuXlatMode::Check),
