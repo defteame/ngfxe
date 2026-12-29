@@ -19,6 +19,7 @@ import {
   targetOf,
   WEB_CAPABILITIES,
   WEB_DEFAULT_KEYS,
+  withPhoneCtrl,
 } from "@ngfxe/core";
 import type {
   QueueCmd,
@@ -3125,15 +3126,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     attachMic: (_stream, name) => attach("mic", name),
     keyboard(k: KeyInput): KeyVerdict {
       heldMods.edge(k.code, k.down);
-      if (k.down && k.repeat !== true) {
+      const p = phone;
+      const text = k.textFocus === true;
+      const reached = p?.state === "running" ? reachedOn(p.face, p.status.pose) : null;
+      // the window's shortcut first, but for a key held with the phone's own Ctrl (the core's rule)
+      const phones = reached !== null && !text && withPhoneCtrl(WEB_DEFAULT_KEYS, heldMods, k.code, reached);
+      if (k.down && k.repeat !== true && !phones) {
         const shortcut = shortcutOf(WEB_DEFAULT_KEYS, k.code, heldMods.mods());
         if (shortcut !== null) return { prevent: true, shortcut };
       }
-      const p = phone;
-      if (p?.state !== "running") return NO;
-      const text = k.textFocus === true;
+      if (p?.state !== "running" || reached === null) return NO;
       // a modifier key the map gives to the phone is held there and changes no other key's line (the core's rule)
-      const reached = reachedOn(p.face, p.status.pose);
       const own = (code: string) => targetOf(WEB_DEFAULT_KEYS, code, 0, reached) !== null;
       const target = targetOf(WEB_DEFAULT_KEYS, k.code, heldMods.modsBut(own), reached);
       if (!k.down) {

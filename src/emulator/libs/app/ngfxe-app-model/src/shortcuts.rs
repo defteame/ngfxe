@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The app's own shortcuts, fixed and listed once here: used by the menus, the key-map help, the key map's refusal of a
-//! line that takes one, and the key tap, which asks this table before the key map so a key never does two things. On
-//! macOS a shortcut's Ctrl is the Command key; a key-map line's `Ctrl` is always the Control key.
+//! line that takes one, and the key tap, which asks this table before the key map so a key never does two things (while
+//! a phone's keyboard has the Ctrl key for itself, the map goes first: [`crate::tap`]). On macOS a shortcut's Ctrl is
+//! the Command key; a key-map line's `Ctrl` is always the Control key.
 //!
 //! A page uses this table with some commands moved to other keys by the key map's `[shortcuts.web]` section
 //! ([`Table::with`]): a page never sees Ctrl+T, Ctrl+N, Ctrl+W or Alt+F4 (the browser's tabs and windows), should not

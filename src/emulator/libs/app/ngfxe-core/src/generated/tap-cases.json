@@ -3409,7 +3409,7 @@
       ]
     },
     {
-      "name": "the window's shortcuts still come first",
+      "name": "Ctrl with a key the phone has is the phone's, not the window's; with one it lacks, the window's still",
       "macos": false,
       "phone": true,
       "keyboard": true,
@@ -3440,6 +3440,112 @@
           "text_focus": false,
           "expect": {
             "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyS",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyS",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyS",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "Minus",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": "zoom-out",
+            "send": []
+          }
+        },
+        {
+          "code": "Minus",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "Minus",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ControlLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ControlLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a control has the keyboard: Ctrl with a key is the window's shortcut",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "ControlLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": true,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": []
+          }
+        },
+        {
+          "code": "KeyS",
+          "down": true,
+          "repeat": false,
+          "text_focus": true,
+          "expect": {
+            "prevent": true,
             "shortcut": "save",
             "send": []
           }
@@ -3451,6 +3557,275 @@
           "text_focus": false,
           "expect": {
             "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyS",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ControlLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ControlLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the window's shortcuts without Ctrl still come first",
+      "macos": false,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "AltLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 4,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyP",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": "pause",
+            "send": []
+          }
+        },
+        {
+          "code": "KeyP",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyP",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "ShiftLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ShiftLeft",
+                "mods": 4,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "AltLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "AltLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "macOS: the Command key is the window's, and Control the phone's",
+      "macos": true,
+      "phone": true,
+      "keyboard": true,
+      "steps": [
+        {
+          "code": "MetaLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "MetaLeft",
+                "mods": 8,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyS",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": "save",
+            "send": []
+          }
+        },
+        {
+          "code": "KeyS",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyS",
+                "mods": 8,
+                "down": false,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "MetaLeft",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": false,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "MetaLeft",
+                "mods": 0,
+                "down": false,
+                "repeat": false
+              },
+              {
+                "cmd": "focus_lost"
+              }
+            ]
+          }
+        },
+        {
+          "code": "ControlLeft",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "ControlLeft",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyS",
+          "down": true,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
+            "shortcut": null,
+            "send": [
+              {
+                "cmd": "key",
+                "code": "KeyS",
+                "mods": 0,
+                "down": true,
+                "repeat": false
+              }
+            ]
+          }
+        },
+        {
+          "code": "KeyS",
+          "down": false,
+          "repeat": false,
+          "text_focus": false,
+          "expect": {
+            "prevent": true,
             "shortcut": null,
             "send": [
               {

@@ -265,6 +265,32 @@ describe("the page's keys", () => {
       key(document.body, "AltLeft", false);
     });
 
+    it("take Ctrl with a key while it is open, and leave it to the window closed", () => {
+      const action = () => c.store.getState().keyLog.at(-1)?.action;
+      const paused = () => c.store.getState().phone?.status.paused;
+      key(document.body, "ControlLeft", true);
+      expect(key(document.body, "Space", true).defaultPrevented).toBe(true);
+      expect([action(), paused(), downs()?.sort()]).toEqual(["phone", false, ["kb-ctrl", "kb-space"]]);
+      key(document.body, "Space", false);
+      // a key it lacks is the window's still, and not the browser's
+      expect(key(document.body, "Minus", true).defaultPrevented).toBe(true);
+      expect(action()).toBe("shortcut zoom-out");
+      key(document.body, "Minus", false);
+      // the page's commands open from there, and the phone's keys are let go
+      expect(key(document.body, "KeyK", true, { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect([c.store.getState().palette, downs()]).toEqual([true, []]);
+      key(document.body, "KeyK", false);
+      c.store.getState().setPalette(false);
+      key(document.body, "ControlLeft", false);
+      expect(downs()).toEqual([]);
+      c.core.command({ cmd: "pose", pose: 1 });
+      key(document.body, "ControlLeft", true);
+      expect(key(document.body, "Space", true).defaultPrevented).toBe(true);
+      expect([action(), paused(), downs()]).toEqual(["shortcut pause", true, []]);
+      key(document.body, "Space", false);
+      key(document.body, "ControlLeft", false);
+    });
+
     it("let go of the Ctrl that Windows presses with AltGr", () => {
       on("Win32");
       keys();

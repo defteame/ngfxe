@@ -34,7 +34,7 @@ import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { inDesktop, monitorDpi } from "../../../core/env";
 import type { Core, WindowCommand } from "../../../core/types";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
-import { shortcutOf } from "../../../model/input/shortcuts";
+import { phoneHasCtrl, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
@@ -221,7 +221,13 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const store = useAppStore();
   const ui = usePhoneUi();
   const shortcuts = useApp((s) => s.shortcuts);
-  const sc = (c: WindowCommand) => shortcutOf(shortcuts, c);
+  const phoneCtrl = useApp(phoneHasCtrl);
+  const sc = (c: WindowCommand) => shortcutOf(shortcutsShown(shortcuts, phoneCtrl), c);
+  /** A menu's row's shortcut, where the command has one. */
+  const hint = (c: WindowCommand) => {
+    const key = sc(c);
+    return key === undefined ? null : <MenuShortcut>{key}</MenuShortcut>;
+  };
   const real = phone.measure?.real ?? null;
   // the real size measured: the desktop app's monitor gave its DPI
   const exact = useApp((s) => s.monitorDpi !== null);
@@ -289,7 +295,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
               >
                 <PlusIcon aria-hidden="true" />
                 Larger screen
-                <MenuShortcut>{sc("zoom-in")}</MenuShortcut>
+                {hint("zoom-in")}
               </MenuItem>
               <MenuItem
                 disabled={phone.scale <= 1}
@@ -299,7 +305,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
               >
                 <MinusIcon aria-hidden="true" />
                 Smaller screen
-                <MenuShortcut>{sc("zoom-out")}</MenuShortcut>
+                {hint("zoom-out")}
               </MenuItem>
               <MenuSeparator />
             </>
@@ -318,7 +324,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
                   <span className="text-muted-foreground tabular-nums"> {`${String(fitTimes(phone.measure))}×`}</span>
                 ) : null}
               </span>
-              {sc("zoom-fit") === undefined ? null : <MenuShortcut>{sc("zoom-fit")}</MenuShortcut>}
+              {hint("zoom-fit")}
             </MenuRadioItem>
             <MenuRadioItem value="real" disabled={real === null}>
               {real === null ? (

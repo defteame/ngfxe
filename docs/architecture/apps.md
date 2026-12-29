@@ -492,8 +492,11 @@ The key map (`ngfxe-app-model`'s `keymaps/keymap.ini`) gives a key of the comput
 phone's own keyboard has lines apart, under `[keys.keyboard]`. They go before the others while the phone's position
 gives a person the key they name, so an open communicator types, and a closed one has its cover's keys.
 
-- The keyboard's Shift, Ctrl and Chr are held on the phone as any key is, and change no other key's line. The window's
-  shortcuts still count them and come first.
+- The keyboard's Shift, Ctrl and Chr are held on the phone as any key is, and change no other key's line.
+- The window's shortcuts come first, but for those with Ctrl while the phone's own Ctrl is in reach. A key the phone has
+  goes to it with Ctrl then, as its programs have commands there, and the menus and the *Keyboard* section leave those
+  shortcuts out. The window's commands are in its menus. A key the phone lacks stays the window's, so that the browser
+  does not take it.
 - A key map without that section, as one written for another phone, has the built-in one's lines.
 - An open phone takes Tab too. Ctrl+K (⌘K) opens the page's commands from there.
 

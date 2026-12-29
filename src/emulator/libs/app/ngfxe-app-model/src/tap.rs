@@ -10,11 +10,16 @@
 //!
 //! A phone with a keyboard has Shift, Ctrl and Chr keys of its own. A modifier key that the key map gives to the phone
 //! ([`TapKeys::bound`]) is held there as any key is: it changes no other key's line, and its key-up releases itself
-//! alone. A window shortcut still counts it.
+//! alone. A window shortcut still counts it, but for the phone's own Ctrl ([`TapKeys::ctrl`]): held with a key the
+//! phone has, both are the phone's, whose programs have commands on them, and the window's are in its menus. A key the
+//! phone lacks stays the window's with it, so that it is not the browser's.
 
 use crate::command::PhoneCmd;
 use crate::keycode::{Code, KeySpec, Mods};
 use crate::shortcuts::{ShortcutCmd, Table};
+
+/// The Ctrl key of a phone's keyboard, by its name among the phones' keys.
+pub const PHONE_CTRL: &str = "kb-ctrl";
 
 /// The modifier a key is, if it is one.
 #[must_use]
@@ -69,6 +74,14 @@ impl Held {
             .fold(Mods::NONE, Mods::with)
     }
 
+    /// Whether a Control key held now is the phone's own Ctrl (`ctrl`: [`TapKeys::ctrl`]).
+    #[must_use]
+    pub fn phone_ctrl(&self, ctrl: impl Fn(Code) -> bool) -> bool {
+        self.down
+            .iter()
+            .any(|c| modifier_of(*c) == Some(Mods::CTRL) && ctrl(*c))
+    }
+
     /// A key whose press the page kept from the browser for the phone (a key the map binds, pressed while the phone
     /// had the keyboard).
     pub fn keep(&mut self, code: Code) {
@@ -98,6 +111,8 @@ pub struct TapKeys<'a> {
     pub shortcuts: &'a Table,
     /// Whether the key map gives a key, held with nothing, to the phone.
     pub bound: &'a dyn Fn(Code) -> bool,
+    /// Whether the key map gives a key to the phone's own Ctrl ([`PHONE_CTRL`]), where a person reaches it.
+    pub ctrl: &'a dyn Fn(Code) -> bool,
 }
 
 /// What the tap does with one key edge.
@@ -123,8 +138,10 @@ pub fn tap_key_in(
     text_focus: bool,
 ) -> TapAction {
     held.edge(code, down);
+    let phones = phone_shows && !text_focus && held.phone_ctrl(keys.ctrl) && (keys.bound)(code);
     if down
         && !repeat
+        && !phones
         && let Some(cmd) = keys.shortcuts.command(KeySpec::new(code, held.mods()))
     {
         return TapAction::Shortcut(cmd);
@@ -166,6 +183,7 @@ mod tests {
         TapKeys {
             shortcuts,
             bound: &|_| false,
+            ctrl: &|_| false,
         }
     }
 
@@ -254,14 +272,17 @@ mod tests {
     }
 
     /// The keyboard's Shift, Ctrl and Chr keys, which the map gives to the phone, are held there and change no other
-    /// key's line; a shortcut of the window's still counts them, and a modifier the map does not give is one.
+    /// key's line; a shortcut of the window's still counts them, but for the phone's own Ctrl with a key the phone has,
+    /// and a modifier the map does not give is one.
     #[test]
     fn a_modifier_the_phone_has_is_a_key_of_its_own() {
         let native = Table::builtin(false);
-        let own = |c: Code| matches!(c, Code::ShiftLeft | Code::ControlLeft | Code::AltRight);
+        // the phone has every key but Minus, and neither the right Control nor the left Alt is one of its own
+        let own = |c: Code| !matches!(c, Code::Minus | Code::ControlRight | Code::AltLeft);
         let keys = TapKeys {
             shortcuts: &native,
             bound: &own,
+            ctrl: &|c| c == Code::ControlLeft,
         };
         let mut h = Held::default();
         let mut edge = |code, down| tap_key_in(keys, &mut h, code, down, false, true, false);
@@ -280,10 +301,29 @@ mod tests {
             assert_eq!(edge(own, false), key(own, Mods::NONE, false), "{own} alone comes up");
         }
         let _ = edge(Code::ControlLeft, true);
-        assert_eq!(edge(Code::KeyS, true), TapAction::Shortcut(ShortcutCmd::SnapSave));
+        assert_eq!(
+            edge(Code::KeyS, true),
+            key(Code::KeyS, Mods::NONE, true),
+            "the phone's Ctrl"
+        );
         let _ = edge(Code::KeyS, false);
+        assert_eq!(edge(Code::Minus, true), TapAction::Shortcut(ShortcutCmd::ZoomOut));
         let _ = edge(Code::ControlLeft, false);
+        let _ = edge(Code::ControlRight, true);
+        assert_eq!(
+            edge(Code::KeyS, true),
+            TapAction::Shortcut(ShortcutCmd::SnapSave),
+            "a Control key that is not the phone's"
+        );
+        let _ = edge(Code::KeyS, false);
+        let _ = edge(Code::ControlRight, false);
         let _ = edge(Code::AltLeft, true);
         assert_eq!(edge(Code::Digit1, true), key(Code::Digit1, Mods::ALT, true));
+        let _ = edge(Code::AltLeft, false);
+        // a text field has the keyboard: the phone is not typed on, and the window's shortcut is its own
+        assert_eq!(
+            [Code::ControlLeft, Code::KeyS].map(|c| tap_key_in(keys, &mut h, c, true, false, true, true)),
+            [TapAction::None, TapAction::Shortcut(ShortcutCmd::SnapSave)]
+        );
     }
 }

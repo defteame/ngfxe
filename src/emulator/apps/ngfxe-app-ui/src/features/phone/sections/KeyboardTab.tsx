@@ -5,6 +5,7 @@
 import { PencilIcon, RefreshCwIcon } from "lucide-react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { phoneHasCtrl } from "../../../model/input/shortcuts";
 import { useApp, useAppStore } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
 import { KeymapSummary } from "../menu/KeymapSummary";
@@ -16,6 +17,7 @@ export function KeyboardTab({ phone }: { phone: PhoneSession }) {
   const ui = usePhoneUi();
   const keymap = useApp((s) => s.keymap);
   const shortcuts = useApp((s) => s.shortcuts);
+  const phoneCtrl = useApp(phoneHasCtrl);
   return (
     <KeymapSummary
       face={phone.face}
@@ -23,6 +25,7 @@ export function KeyboardTab({ phone }: { phone: PhoneSession }) {
       keysDown={phone.status.keys_down}
       held={ui.held}
       shortcuts={shortcuts}
+      phoneCtrl={phoneCtrl}
       actions={
         <>
           <Button

@@ -300,6 +300,27 @@ describe("the Keyboard section", () => {
     expect(glance.querySelector("dl button, dl input")).toBeNull();
   });
 
+  it("leaves the window's shortcuts with Ctrl out while Ctrl is the phone's own, and says where they are", async () => {
+    const h = await runningPhone("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    act(() => {
+      h.store.getState().setMenu(true, "keyboard");
+    });
+    const section = await screen.findByRole("region", { name: "Window shortcuts" });
+    const caps = () => [...section.querySelectorAll("kbd")].map((k) => k.textContent);
+    // open, with its keyboard: every line has a key, and none is with Ctrl
+    expect(caps()).toContain("Alt+Shift+P");
+    expect(caps().filter((c) => c.startsWith("Ctrl+"))).toEqual([]);
+    expect(caps()).toHaveLength(within(section).getAllByRole("term").length);
+    expect(section).toHaveTextContent("Ctrl is the phone's own key now.");
+    act(() => {
+      h.store.getState().setPose(1);
+    });
+    await waitFor(() => {
+      expect(caps()).toContain("Ctrl+S");
+    });
+    expect(section).not.toHaveTextContent("Ctrl is the phone's own key now.");
+  });
+
   it("shows a key's caps pressed while the phone's key is down: held on the keyboard, or pressed on the phone", async () => {
     const h = await phone();
     const glance = await screen.findByRole("region", { name: "Phone keys" });

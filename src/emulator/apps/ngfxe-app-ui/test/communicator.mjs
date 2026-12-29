@@ -2,9 +2,10 @@
 // e2e.mjs's `communicator` scene (`--die`: a 9500's modem image, its DiskOnChip beside it as `final.nand`): a phone that
 // opens, as a person first uses it, in a desktop's window. Its two files are picked, a new phone is made and started,
 // its start-up assistant answered to the desk; Documents opened by its key, a line typed with the computer's keyboard
-// and saved under a name by the phone's own menu (its Ctrl+S is the window's shortcut); the phone closed and opened by the page's button, the document still there; a
-// snapshot saved, more typed and the snapshot loaded, which has the line alone; the program left, the phone stopped and
-// started again, and the document opened from the program's recent ones, the line as it was typed.
+// and saved under a name with Ctrl+S, which is the phone's while it is open and saves no snapshot; the phone closed and
+// opened by the page's button, the document still there; a snapshot saved, more typed and the snapshot loaded, which has
+// the line alone; the program left, the phone stopped and started again, and the document opened from the program's
+// recent ones, the line as it was typed.
 //
 // The log of both starts is read to its end: a line that a signal processor fell (it met an instruction the model does not
 // have, and the phone went on without it) fails the scene, though nothing of it may show.
@@ -59,6 +60,7 @@ const FELL = /^dsp +falls: /;
 
 /** The computer's keys, by the phone's key each presses (the key map's lines under `[keys.keyboard]`). */
 const ALT = { code: "AltLeft", key: "Alt", windowsVirtualKeyCode: 18, location: 1 };
+const CTRL = { code: "ControlLeft", key: "Control", windowsVirtualKeyCode: 17, location: 1 };
 const PC = {
   "kb-space": { code: "Space", key: " ", windowsVirtualKeyCode: 32 },
   "kb-menu": { code: "F10", key: "F10", windowsVirtualKeyCode: 121 },
@@ -159,19 +161,29 @@ export async function communicatorScene({ page, die, at }, { shots }) {
   const { b, p, errors } = await page({ dsp: null, at, extra: ["--window-size=1440,900"] });
   const seen = { steps: [], fell: [] };
   const guest = async () => (await state(p))?.phone.guest_ms ?? 0;
-  /** The phone's key `name` pressed, held 120 ms of the phone's time and let go, then `after` ms of it. */
-  const press = async (name, after = 400) => {
+  /** The phone's key `name` pressed, held 120 ms of the phone's time and let go, then `after` ms of it; `mods`: held with
+   *  it already. */
+  const press = async (name, after = 400, mods = 0) => {
     const k = PC[name];
     await runFor(p, 0);
     if (k.alt) await key(p, ALT, true, 1);
-    await key(p, k, true, k.alt ? 1 : 0);
+    await key(p, k, true, k.alt ? 1 : mods);
     await untilMachine(p, (s) => (isDown(s, name) ? true : null), `${name} down in the phone`, { guest: 20_000 });
     await runFor(p, 120);
-    await key(p, k, false, k.alt ? 1 : 0);
+    await key(p, k, false, k.alt ? 1 : mods);
     if (k.alt) await key(p, ALT, false);
     await untilMachine(p, (s) => (isDown(s, name) ? null : true), `${name} up in the phone`, { guest: 20_000 });
     await runFor(p, after);
     await p.eval("window.__ngfxe.resume()");
+  };
+  /** The phone's key `name` pressed with its Ctrl, by the computer's. */
+  const pressWithCtrl = async (name) => {
+    const ctrl = (down) => (s) => (isDown(s, "kb-ctrl") === down ? true : null);
+    await key(p, CTRL, true, 2);
+    await untilMachine(p, ctrl(true), "Ctrl down in the phone", { guest: 20_000 });
+    await press(name, 120, 2);
+    await key(p, CTRL, false);
+    await untilMachine(p, ctrl(false), "Ctrl up in the phone", { guest: 20_000 });
   };
   const type = async (text) => {
     for (const c of text) await press(c === " " ? "kb-space" : `kb-${c}`, 80);
@@ -208,10 +220,10 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       if (t - since >= QUIET_MS || t - from >= PAGE_MS) return now;
     }
   };
-  /** The phone's answer to its key `name`: a picture another than before, then still. */
-  const turned = async (name) => {
+  /** The phone's answer to its key `name`, pressed `by`: a picture another than before, then still. */
+  const turned = async (name, by = press) => {
     const before = await display(p);
-    await press(name);
+    await by(name);
     const from = await guest();
     while (differs(before, await display(p)) < SAME) {
       if ((await guest()) - from > PAGE_MS) throw new Error(`${name} opened nothing`);
@@ -354,8 +366,10 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       return { ink };
     });
     await step("name-asked", async () => {
-      // Save, "Save document"
-      await chosen(3);
+      // "Save document"
+      await turned("kb-s", pressWithCtrl);
+      const saved = (await state(p))?.downloads ?? [];
+      if (saved.length > 0) throw new Error(`Ctrl+S was the window's too: ${saved.map((d) => d.name).join(", ")}`);
       await type(TITLE);
       await settled();
     });

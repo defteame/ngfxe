@@ -358,6 +358,17 @@ describe("the commands' registry", () => {
     expect(speed?.items[0]?.shortcut).toBeUndefined();
   });
 
+  it("shows no shortcut with Ctrl while that is a key of the phone's own", async () => {
+    const s = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    h = s;
+    const keys = () => itemsFor("menubar", ctx(s)).flatMap((g) => g.items.flatMap((i) => i.shortcut ?? []));
+    // open, with its keyboard
+    expect(keys()).toContain("Alt+Shift+P");
+    expect(keys().filter((k) => k.startsWith("Ctrl+"))).toEqual([]);
+    s.store.getState().setPose(1);
+    expect(keys()).toEqual(expect.arrayContaining(["Alt+Shift+P", "Ctrl+S"]));
+  });
+
   it("offers the operator's settings by what they carry: push-to-talk's on a phone with the key, with the service", async () => {
     const s = await phone();
     const state = s.store.getState();

@@ -102,7 +102,7 @@ import { BLUETOOTH_HEADSET, POP_PORT_NONE, headsetWords, popPortChoices } from "
 import { buttonIn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
-import { shortcutOf } from "../../../model/input/shortcuts";
+import { phoneHasCtrl, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import { powerKeyOf } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
@@ -182,8 +182,8 @@ function onPhone(r: PhoneRegistration): Registration {
   return { ...r, items: (ctx) => (ctx.s.phone === null ? [] : r.items(ctx, ctx.s.phone)) };
 }
 
-/** A window command's first shortcut, for people. */
-const sc = (ctx: Ctx, c: WindowCommand) => shortcutOf(ctx.s.shortcuts, c);
+/** A window command's first shortcut, for people (none with Ctrl while that is the phone's). */
+const sc = (ctx: Ctx, c: WindowCommand) => shortcutOf(shortcutsShown(ctx.s.shortcuts, phoneHasCtrl(ctx.s)), c);
 const run = (ctx: Ctx, c: WindowCommand) => () => {
   ctx.s.runCommand(c);
 };

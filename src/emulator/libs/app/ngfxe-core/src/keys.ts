@@ -13,6 +13,9 @@ import type { Face, KeyBindings, KeyVerdict, PhoneCommand, ShortcutName } from "
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
 
+/** The Ctrl key of a phone's keyboard, by its name among the phones' keys (`tap::PHONE_CTRL`). */
+export const PHONE_CTRL = "kb-ctrl";
+
 /** The modifier bit a key is, or 0 (`tap::modifier_of`). */
 export function modifierOf(code: string): number {
   switch (code) {
@@ -60,6 +63,11 @@ export class Held {
   /** The modifiers held now, but for the keys that are the phone's own (`tap::Held::mods_but`). */
   modsBut(own: (code: string) => boolean): number {
     return this.down.reduce((m, c) => (own(c) ? m : m | modifierOf(c)), 0);
+  }
+
+  /** Whether a Control key held now is the phone's own Ctrl (`tap::Held::phone_ctrl`). */
+  phoneCtrl(ctrl: (code: string) => boolean): boolean {
+    return this.down.some((c) => modifierOf(c) === MODS.ctrl && ctrl(c));
   }
 
   /** A key whose press was kept from the browser for the phone (a key the map binds, pressed while the phone had the
@@ -126,6 +134,12 @@ export function targetOf(b: KeyBindings, code: string, mods: number, reached: Re
   return typed !== null && reached(typed) ? typed : line(false);
 }
 
+/** Whether a key pressed now is the phone's with the phone's own Ctrl, held with it: no shortcut of the window's then,
+ *  whose commands are in its menus. A key the phone lacks is not, so that it stays the window's, never the browser's. */
+export function withPhoneCtrl(b: KeyBindings, held: Held, code: string, phone: Reached): boolean {
+  return held.phoneCtrl((c) => targetOf(b, c, 0, phone) === PHONE_CTRL) && targetOf(b, code, 0, phone) !== null;
+}
+
 const NOTHING: KeyVerdict = { prevent: false, shortcut: null, send: [] };
 
 /** What one key edge does (module head): `held` is updated. `phone`: the running phone, by the keys a person reaches on
@@ -143,7 +157,8 @@ export function verdict(
     return { ...NOTHING, send: [] };
   }
   held.edge(code, down);
-  if (down && !repeat) {
+  const phones = phone !== null && !textFocus && withPhoneCtrl(b, held, code, phone);
+  if (down && !repeat && !phones) {
     const s = shortcutOf(b, code, held.mods());
     if (s !== null) {
       return { prevent: true, shortcut: s, send: [] };

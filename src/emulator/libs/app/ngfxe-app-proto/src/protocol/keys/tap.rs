@@ -11,6 +11,7 @@ use crate::protocol::PhoneCommand;
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::shortcuts::Table;
+use ngfxe_app_model::tap::PHONE_CTRL;
 
 /// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys
 /// alone.
@@ -60,9 +61,11 @@ pub fn verdict(
     let table = table_of(b);
     let presses = |code: &str, mods: Mods| phone.is_some_and(|reached| b.target(code, mods.bits(), reached).is_some());
     let own = |c: Code| presses(&c.to_string(), Mods::NONE);
+    let ctrl = |c: Code| phone.is_some_and(|reached| b.target(&c.to_string(), 0, reached) == Some(PHONE_CTRL));
     let keys = ngfxe_app_model::tap::TapKeys {
         shortcuts: &table,
         bound: &own,
+        ctrl: &ctrl,
     };
     let action = ngfxe_app_model::tap::tap_key_in(keys, held, c, down, repeat, phone.is_some(), text_focus);
     let bound = !text_focus && presses(code, held.mods_but(own));

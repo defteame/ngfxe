@@ -4,16 +4,19 @@
 // key caps at the right (arrows as glyphs, digits as runs), an alternate joined by "or"; families split by a hairline.
 // The phone keys' head carries the map's actions; under the list, the map's errors and notes, how many keys it binds
 // and where it is kept. Read only. A phone key that is down (held on the keyboard, or pressed on the phone) shows its
-// caps pressed; a change of the map shows at once.
+// caps pressed; a change of the map shows at once. While Ctrl is the phone's own (an open communicator), the window's
+// shortcuts with it are left out, and a line says where their commands are.
 
 import { Kbd } from "@ngfxe/ui-kit/components/form";
 import { KeyValue, KeyValueGrid, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
+import { paletteKeys } from "@ngfxe/ui-kit/components/palette-hint";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { TriangleAlertIcon } from "lucide-react";
 import { Fragment, useId, type ReactNode } from "react";
 
 import type { Face, KeymapInfo, ShortcutInfo } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { shortcutsShown } from "../../../model/input/shortcuts";
 import { capOf, keySummary, type Cap, type SummaryItem } from "../../../model/skin/keycaps";
 
 /** A key cap: a small rounded key, its legend in the mono face, the key map's word its tooltip; `down`: pressed. */
@@ -84,12 +87,14 @@ interface KeymapSummaryProps {
   held: ReadonlySet<number>;
   /** The window's shortcuts, as the menus show them. */
   shortcuts: readonly ShortcutInfo[];
+  /** Ctrl is the phone's now. */
+  phoneCtrl: boolean;
   /** The phone keys' head actions: the map's editor and reload. */
   actions: ReactNode;
 }
 
 /** The Keyboard section's lists. */
-export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, actions }: KeymapSummaryProps) {
+export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, phoneCtrl, actions }: KeymapSummaryProps) {
   const id = useId();
   const lines = keySummary(face.names, keymap?.bindings ?? {}, face);
   const down = (name: string) => {
@@ -99,6 +104,7 @@ export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, actions
   const errors = keymap?.errors ?? [];
   const notes = keymap?.notes ?? [];
   const bound = keymap?.bound ?? 0;
+  const shown = shortcutsShown(shortcuts, phoneCtrl);
   return (
     // the names' column as wide as the widest name up to half the panel (a long shortcut's words wrap); the caps the
     // rest
@@ -153,7 +159,7 @@ export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, actions
       <section className="grid grid-cols-subgrid gap-y-1 *:col-span-full" aria-labelledby={`${id}-window`}>
         <SectionHead titleId={`${id}-window`}>Window shortcuts</SectionHead>
         <KeyValueList layout="shared" data-shortcuts-list="">
-          {shortcuts.map((s) => (
+          {(phoneCtrl ? shown.filter((s) => s.keys.length > 0) : shown).map((s) => (
             <KeyValue key={s.command} label={s.what} caps data-command={s.command}>
               {s.keys.map((k, i) => {
                 const cap = <KeyCap cap={capOf(k)} />;
@@ -162,6 +168,12 @@ export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, actions
             </KeyValue>
           ))}
         </KeyValueList>
+        {phoneCtrl ? (
+          <p className="mt-1 text-note text-muted-foreground" data-phone-ctrl="">
+            Ctrl is the phone&apos;s own key now. The window&apos;s other commands are in its menus and under{" "}
+            {paletteKeys()}.
+          </p>
+        ) : null}
       </section>
     </KeyValueGrid>
   );
