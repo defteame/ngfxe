@@ -392,8 +392,14 @@ fn a_phone_kept_before_the_engine_s_later_parts_is_taken_up() {
     assert!(a == b, "the run taken up ends elsewhere");
 }
 
-/// The phone starts with its lid open. Brought in another position, the lid moves at the next step and the replay log
-/// has it there; a snapshot brings the lid back as it stood; a position the phone does not have changes nothing.
+/// The id of the position the phone is in.
+fn lid(s: &Session) -> Option<&'static str> {
+    s.poses().get(s.pose()?).map(|p| p.id)
+}
+
+/// The phone is made with its lid open. Brought in another position, the lid moves at the next step and the replay log
+/// has it there by its name; a snapshot brings the lid back as it stood, open or closed, whatever place in the list its
+/// position has; a position the phone does not have changes nothing.
 #[test]
 fn its_lid_is_opened_and_closed() {
     let to = |id: &str| Command::Pose(PoseId(String::from(id)));
@@ -416,22 +422,22 @@ fn its_lid_is_opened_and_closed() {
     };
     let mut s = open(None);
     let ids: Vec<&str> = s.poses().iter().map(|p| p.id).collect();
-    assert_eq!((ids, s.pose()), (vec!["open", "closed"], Some(0)));
+    assert_eq!((ids, lid(&s)), (vec!["closed", "open"], Some("open")));
     assert_eq!(s.light_seen(), Some(0), "no software lights a display");
     let _ = s.run(GuestDuration::Steps(1_000));
     let _ = heard(&mut s);
 
     let at = s.steps() + 1;
     s.command(to("closed"));
-    assert_eq!(s.pose(), Some(0), "nothing moves before the next step");
+    assert_eq!(lid(&s), Some("open"), "nothing moves before the next step");
     let _ = s.run(GuestDuration::Steps(10));
-    assert_eq!(s.pose(), Some(1));
+    assert_eq!(lid(&s), Some("closed"));
     assert_eq!(heard(&mut s), (vec![(at, to("closed"))], vec![]));
 
     s.command(to("folded"));
     let _ = s.run(GuestDuration::Steps(10));
     let (log, refused) = heard(&mut s);
-    assert_eq!((log, s.pose()), (vec![], Some(1)));
+    assert_eq!((log, lid(&s)), (vec![], Some("closed")));
     assert!(
         matches!(&refused[..], [line] if line.contains("a position the phone does not have")),
         "{refused:?}"
@@ -453,10 +459,14 @@ fn its_lid_is_opened_and_closed() {
 
     let (at, _) = s.schema().expect("a snapshot");
     let mut again = open(Some(at));
-    assert_eq!(again.pose(), Some(1), "closed when it was saved");
+    assert_eq!(lid(&again), Some("closed"), "closed when it was saved");
     again.command(to("open"));
     let _ = again.run(GuestDuration::Steps(10));
-    assert_eq!((again.pose(), shot(&mut again)), (Some(0), vec![(0, 640, 200)]));
+    assert_eq!((lid(&again), shot(&mut again)), (Some("open"), vec![(0, 640, 200)]));
+    let (at, _) = again.schema().expect("a snapshot");
+    let mut again = open(Some(at));
+    assert_eq!(lid(&again), Some("open"), "open when it was saved");
+    assert_eq!(shot(&mut again), [(0, 640, 200)]);
 }
 
 /// The session hands out a picture of each display: the wide inner one first, then the cover's, both dark before any

@@ -610,8 +610,8 @@ impl Look {
         }
     }
 
-    /// Its front view: its first of side front (on a phone of several poses, its first pose's); none for a look without
-    /// pictures.
+    /// Its front view, whose picture stands for the phone: its first of side front, on a phone of several poses that of
+    /// the pose a person starts the phone in, as a built-in package lists them; none for a look without pictures.
     #[must_use]
     pub fn front(&self) -> Option<&View> {
         self.views().iter().find(|v| v.side == Side::Front)

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 9500's two positions: open, with the inner display, the command buttons beside it and the keyboard; closed, with
-//! the cover's display and keypad. The lid is the keyboard controller's to tell, the application engine's switch 0.
+//! The 9500's two positions: closed, with the cover's display and keypad, as a person has it before them first; open,
+//! with the inner display, the command buttons beside it and the keyboard. The lid is the keyboard controller's to tell,
+//! the application engine's switch 0.
 
 use ngfxe_desc::light::LightKind;
 use ngfxe_desc::{Ev, Fact, Hold, KeyWire, Pose, PoseLight, SwitchAt};
@@ -59,17 +60,6 @@ static INSIDE: [&str; 4 + 71] = inside();
 /// (Nokia's pictures of the phone) \[C:doc\].
 pub(super) static POSES: [Pose; 2] = [
     Pose {
-        id: "open",
-        title: "Open",
-        at: lid(true),
-        hold: Hold::Right,
-        displays: &[0],
-        light: lit(LightKind::Display, 46),
-        keys: &INSIDE,
-        unanswered: &["power"],
-        ev: Ev::c(LID),
-    },
-    Pose {
         id: "closed",
         title: "Closed",
         at: lid(false),
@@ -81,6 +71,17 @@ pub(super) static POSES: [Pose; 2] = [
             "6", "7", "8", "9", "*", "0", "#",
         ],
         unanswered: &[],
+        ev: Ev::c(LID),
+    },
+    Pose {
+        id: "open",
+        title: "Open",
+        at: lid(true),
+        hold: Hold::Right,
+        displays: &[0],
+        light: lit(LightKind::Display, 46),
+        keys: &INSIDE,
+        unanswered: &["power"],
         ev: Ev::c(LID),
     },
 ];

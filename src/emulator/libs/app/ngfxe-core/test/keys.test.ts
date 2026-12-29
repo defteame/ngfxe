@@ -179,7 +179,8 @@ describe("every phone's keys", () => {
     const own = new Set(
       phone.typing.keys.flatMap((k) => [k.alone, k.shift, ...Array.from(k.third ?? ""), ...Array.from(k.both ?? "")]),
     );
-    const [open, closed] = [0, 1].map((pose) => (code: string, mods: number, character: string) => {
+    const [open, closed] = ["open", "closed"].map((id) => (code: string, mods: number, character: string) => {
+      const pose = phone.poses.findIndex((p) => p.id === id);
       const typed = typedOn(phone, pose, character);
       const held = new Held();
       if ((mods & MODS.shift) !== 0) held.edge("ShiftLeft", true);

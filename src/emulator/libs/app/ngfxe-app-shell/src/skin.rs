@@ -667,6 +667,13 @@ mod tests {
             let l = built_in.iter().find(|l| l.id() == package).unwrap();
             let face = face_of(&board_card(b.id).unwrap(), None, "synthetic");
             assert_eq!(face.skins, skins, "{}: the face lists them", b.id);
+            // its card has a small copy of the look's front view, and shows the phone in its first pose
+            assert_eq!(
+                front(&skins[0], 0).map(|v| v.id.clone()),
+                l.package.looks[0].front().map(|v| v.name().to_string()),
+                "{}: the picture of its first pose stands for the phone",
+                b.id
+            );
             for pose in 0..face.poses.len().max(1) {
                 let front = front(&skins[0], pose).expect("a front view in each pose");
                 let outlined = l.package.looks[0]

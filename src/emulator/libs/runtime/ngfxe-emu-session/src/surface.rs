@@ -56,7 +56,7 @@ impl Session {
         attached_on(self.connectors(), &self.panel())
     }
 
-    /// The positions a person brings the phone in (`Board::poses`), the one it is made in first.
+    /// The positions a person brings the phone in (`Board::poses`), the one a person starts it in first.
     #[must_use]
     pub fn poses(&self) -> &'static [Pose] {
         self.assembled.resolved.board.poses

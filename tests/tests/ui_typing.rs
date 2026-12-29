@@ -16,8 +16,8 @@ use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
 use ngfxe_app_model::typing::{ACCENT, KeySigns, Typing};
 
 /// The positions of the one phone with a keyboard.
-const OPEN: usize = 0;
-const CLOSED: usize = 1;
+const CLOSED: usize = 0;
+const OPEN: usize = 1;
 
 /// The phone repeats a key held this long, ms.
 const REPEATS_AFTER_MS: u64 = 812;

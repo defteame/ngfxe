@@ -248,8 +248,8 @@ fn the_board_at_the_readers() {
     assert_eq!(
         poses,
         [
-            ("open", true, Hold::Right, &[0][..], 4 + 71, &[1][..]),
-            ("closed", true, Hold::Upright, &[1][..], 22, &[0][..]),
+            ("closed", true, Hold::Upright, &[1][..], 22, &[1][..]),
+            ("open", true, Hold::Right, &[0][..], 4 + 71, &[0][..]),
         ]
     );
     for (p, of) in face.poses.iter().zip(ra2::RA2_R1.poses) {
@@ -310,13 +310,13 @@ fn its_connectors_keep_the_rules() {
     assert_eq!(power.wires[0].0, "cmt");
 }
 
-/// Its two positions, the lid's: open, as it is made, the inner display with its four command buttons and the keyboard;
-/// closed, the cover's display and keypad with the power key. No key is in both; of those a finger presses, only the
+/// Its two positions, the lid's: closed, as a person starts it, the cover's display and keypad with the power key; open,
+/// the inner display with its four command buttons and the keyboard. No key is in both; of those a finger presses, only the
 /// headset's button and `special`, which no picture shows, are in neither.
 #[test]
 fn its_lid_has_two_positions() {
     let b = &ra2::RA2_R1;
-    let [open, closed] = b.poses else {
+    let [closed, open] = b.poses else {
         panic!("{:?}", b.poses);
     };
     let lid = |p: &Pose| p.at.map(|s| (s.node, s.switch, s.position));
@@ -356,7 +356,7 @@ fn its_lid_has_two_positions() {
 fn its_power_key_switches_the_telephone_with_the_lid_closed() {
     let face = board_face(&CATALOGUE, &ra2::RA2_R1).expect("a face");
     assert_eq!(face.power, PowerKey::Telephone);
-    let [open, closed] = &face.poses[..] else {
+    let [closed, open] = &face.poses[..] else {
         panic!("{:?}", face.poses);
     };
     let names = |of: &[usize]| of.iter().map(|&i| face.keys[i]).collect::<Vec<_>>();

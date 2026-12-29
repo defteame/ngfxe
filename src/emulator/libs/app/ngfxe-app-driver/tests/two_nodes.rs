@@ -260,6 +260,11 @@ fn a_card_is_in_its_slot() {
     }
 }
 
+/// The place of the position `id` in the list the phone's face has.
+fn place(p: &Phone<TcpEndpoint>, id: &str) -> usize {
+    p.session().poses().iter().position(|p| p.id == id).expect(id)
+}
+
 /// The phone starts open. Closed and opened again, its status tells the position the machine has.
 #[test]
 fn the_driver_closes_and_opens_it() {
@@ -267,9 +272,9 @@ fn the_driver_closes_and_opens_it() {
     let mut h = Watching::default();
     let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
-    let ids: Vec<&str> = p.session().poses().iter().map(|p| p.id).collect();
-    assert_eq!((ids, h.pose), (vec!["open", "closed"], Some(0)));
-    for to in [1, 0] {
+    let [closed, open] = ["closed", "open"].map(|id| place(&p, id));
+    assert_eq!((closed, h.pose), (0, u32::try_from(open).ok()));
+    for to in [closed, open] {
         p.command(PhoneCmd::Pose(to), &mut h);
         for _ in 0..50 {
             slice(&mut p, &mut h);
@@ -286,13 +291,16 @@ fn its_telephone_is_switched_apart() {
     let mut h = Watching::default();
     let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
     assert_eq!(launch.face.power_key, PowerKey::Telephone);
-    let unanswered: Vec<Vec<&str>> = launch
+    let unanswered: Vec<(&str, Vec<&str>)> = launch
         .face
         .poses
         .iter()
-        .map(|p| p.unanswered.iter().map(|&k| launch.face.names[k].as_str()).collect())
+        .map(|p| {
+            let keys = p.unanswered.iter().map(|&k| launch.face.names[k].as_str());
+            (p.id.as_str(), keys.collect())
+        })
         .collect();
-    assert_eq!(unanswered, [vec!["power"], vec![]]);
+    assert_eq!(unanswered, [("closed", vec![]), ("open", vec!["power"])]);
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
     for _ in 0..50 {
         slice(&mut p, &mut h);
@@ -345,8 +353,10 @@ fn the_computer_s_keys_press_the_keys_a_person_reaches() {
     let dir = TempDir::new("two-nodes-typed").expect("a scratch directory");
     let mut h = Watching::default();
     let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
-    let of = ["kb-5", "5"].map(|n| launch.face.names.iter().position(|k| k == n).expect(n));
+    let key = |n: &str| launch.face.names.iter().position(|k| k == n).expect(n);
+    let of = [("open", key("kb-5")), ("closed", key("5"))];
     let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+    let of = of.map(|(id, key)| (place(&p, id), key));
     let mut give = |c: PhoneCmd| {
         p.command(c, &mut h);
         for _ in 0..50 {
@@ -354,7 +364,7 @@ fn the_computer_s_keys_press_the_keys_a_person_reaches() {
         }
         h.keys.clone()
     };
-    for (pose, key) in of.into_iter().enumerate() {
+    for (pose, key) in of {
         give(PhoneCmd::Pose(pose));
         for down in [true, false] {
             let keys = give(PhoneCmd::Key {
@@ -471,7 +481,7 @@ fn the_driver_runs_the_9500_from_its_two_files() {
     eprintln!("up: power, display light, keypad light {:?}", h.light);
     let rests = p.session().mcu_asleep_share();
     eprintln!("the busier processor slept {rests:?} per mille of the last second");
-    for (to, drawn) in [(1, false), (0, true)] {
+    for (to, drawn) in [(place(&p, "closed"), false), (place(&p, "open"), true)] {
         p.command(PhoneCmd::Pose(to), &mut h);
         let until = h.now + LID_S * 1_000_000;
         while h.drawn(INNER) != drawn && h.now < until {

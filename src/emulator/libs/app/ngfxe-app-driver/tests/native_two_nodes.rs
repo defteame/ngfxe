@@ -105,7 +105,8 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
     std::fs::write(die.with_extension("nand"), disk.to_file()).unwrap();
     let mut image = PhoneImage::at(&die);
     identify_file(&mut image, &bytes);
-    let names = image.machine.expect("its machine").face.names;
+    let face = image.machine.expect("its machine").face;
+    let names = face.names;
     let roots = Roots::under(&scratch.path().join("app"));
     std::fs::create_dir_all(&roots.config).unwrap();
     std::fs::create_dir_all(&roots.caches[0]).unwrap();
@@ -147,7 +148,8 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
     }
 
     // the lid, by the positions of the phone's face: it starts open
-    for to in [1, 0] {
+    for id in ["closed", "open"] {
+        let to = face.poses.iter().position(|p| p.id == id).expect(id);
         app.send(json!({ "type": "phone", "cmd": "pose", "pose": to }));
         app.next("the position in the status", |e| {
             e["type"] == "status" && e["pose"] == json!(to)

@@ -100,8 +100,8 @@ pub struct Board {
     /// The connectors a person plugs accessories into, in frontend order ([`crate::connector`]); empty where not
     /// described.
     pub connectors: &'static [Connector],
-    /// The positions a person brings the phone in ([`crate::pose`]), the one it is made in first; empty for a phone of one
-    /// shape that is held upright.
+    /// The positions a person brings the phone in ([`crate::pose`]), the one a person starts it in first; empty for a
+    /// phone of one shape that is held upright.
     pub poses: &'static [Pose],
 }
 

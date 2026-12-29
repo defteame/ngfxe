@@ -3,12 +3,16 @@
 //! The positions a person brings a phone in (L7): a lid open or closed, as a switch of a node tells the phone's
 //! software, with how the phone is held in each and what a person sees and reaches.
 //!
-//! **The board lists them** ([`Board::poses`](crate::board::Board::poses)), the one it is made in first. A phone that
-//! opens and closes lists one for each position of its switch; the machine keeps the position, and the phone's own
-//! software lights its displays and lets its keys through by it. A phone of one shape lists none, or a single one
-//! without a switch if a person holds it sideways. So how it is held, the displays and the keys here change nothing in
-//! the machine: they tell a frontend how to show the phone, what to draw and which keys a finger finds. They are not in
-//! the board's digest (`crate::digest`), like its connectors.
+//! **The board lists them** ([`Board::poses`](crate::board::Board::poses)), the one a person starts the phone in
+//! first: the order alone says it. A phone that opens and closes lists one for each position of its switch; the machine
+//! keeps the position, and the phone's own software lights its displays and lets its keys through by it. A phone of one
+//! shape lists none, or a single one without a switch if a person holds it sideways. So how it is held, the displays and
+//! the keys here change nothing in the machine: they tell a frontend how to show the phone, what to draw and which keys
+//! a finger finds. They are not in the board's digest (`crate::digest`), like its connectors.
+//!
+//! **What is kept names a position by its id** ([`Pose::id`]) or has the switch as it stood: a replay log, a skin's
+//! view, a page's sizes; a snapshot. A place in the list is told by a running program to another and is not kept, so
+//! the order may change.
 
 use crate::fact::{Ev, Fact, FactValue};
 use crate::light::LightKind;
