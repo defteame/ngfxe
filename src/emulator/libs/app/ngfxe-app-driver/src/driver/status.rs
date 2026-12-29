@@ -15,13 +15,13 @@
 //! own: read from the first sound model inspector that lists one ([`names::SOUND_PITCH`]: the UPP's mixer,
 //! `upp.audio`); 0 when none is named, which the page shows as "playing".
 
-use ngfxe_emu_proto::payload::PowerState;
+use ngfxe_emu_proto::payload::{PowerState, RunEnd};
 use ngfxe_emu_session::surface::{
     Call, Inspection, Light, LightKind, Network, Panel, PositionRequest, SimHolder, names,
 };
 use ngfxe_emu_session::{Session, Status};
 
-use ngfxe_app_model::command::Notice;
+use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_proto::status::{CallView, CompassView, NetView, PhoneStatus, SimHolder as SimView};
 
 /// What is said when the network gave a call up (`Network::calls_lost`, `before` and `now`): it counts from 0 again in
@@ -31,6 +31,18 @@ pub(super) fn call_lost(before: u32, now: u32) -> Option<Notice> {
         Notice::error(
             "The call did not reach the phone, which may be busy with a message or a page. Call again in a few seconds.",
         )
+    })
+}
+
+/// What a run's end leaves the phone in, in words. `sound`: the processor that makes its sounds stopped, which ended it
+/// ([`Session::sound_stopped`]); the page has its own words for that, whatever the model reports.
+pub(super) fn ended_state(why: RunEnd, sound: bool) -> PhoneState {
+    PhoneState::Ended(match why {
+        RunEnd::ModelStop(w) if sound => return PhoneState::SoundStopped(w),
+        RunEnd::ModelStop(w) | RunEnd::Halted(w) => w,
+        RunEnd::NothingWakes => "the phone is off and nothing can switch it on".to_owned(),
+        RunEnd::Scenario { passed } => format!("the scenario ended ({})", if passed { "pass" } else { "fail" }),
+        RunEnd::FbusScript => "the FBUS script is done".to_owned(),
     })
 }
 
@@ -253,6 +265,23 @@ mod tests {
     use super::*;
     use ngfxe_emu_proto::payload::Plugs;
     use ngfxe_emu_session::surface::{Headset, Supply, Tone, Vibra};
+
+    #[test]
+    fn a_run_a_stopped_sound_processor_ended_is_told_from_the_others() {
+        let report = || String::from("the application processor's DSP: stop at 010000h");
+        let stopped = ended_state(RunEnd::ModelStop(report()), true);
+        assert_eq!(stopped, PhoneState::SoundStopped(report()));
+        assert!(stopped.failed(), "the window with the log and the ways to go on");
+        assert_eq!(
+            ended_state(RunEnd::ModelStop(report()), false),
+            PhoneState::Ended(report())
+        );
+        let off = ended_state(RunEnd::NothingWakes, false);
+        assert_eq!(
+            off,
+            PhoneState::Ended("the phone is off and nothing can switch it on".into())
+        );
+    }
 
     /// A running phone as the session's status has it: on, a charger, a headset and a USB cable in.
     fn running() -> Status {

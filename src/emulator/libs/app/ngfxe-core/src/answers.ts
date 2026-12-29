@@ -20,6 +20,9 @@ export function failure(s: PhoneState): string | null {
   if ("ended" in s) {
     return `the run ended: ${s.ended}`;
   }
+  if ("sound_stopped" in s) {
+    return `the sound processor stopped: ${s.sound_stopped}`;
+  }
   if ("broken" in s) {
     return `the machine is broken: ${s.broken}`;
   }

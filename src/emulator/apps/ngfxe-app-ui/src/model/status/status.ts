@@ -381,6 +381,12 @@ export function failureText(state: PhoneState, back = false): { title: string; w
   if ("old_snapshot" in state)
     return { title: "This snapshot can't be continued", why: oldSnapshotWords(state.old_snapshot, back) };
   if ("ended" in state) return { title: "Run ended", why: state.ended };
+  // the report is in the log under the text
+  if ("sound_stopped" in state)
+    return {
+      title: "The phone has stopped",
+      why: "Its sound processor stopped at something ngfxe can't run yet. Start the phone again to go on.",
+    };
   if ("broken" in state) return { title: "The phone stopped working", why: state.broken };
   return { title: "The emulator failed", why: state.panicked };
 }

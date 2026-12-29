@@ -8,6 +8,7 @@ import {
   clockText,
   dimFactor,
   emptyStatus,
+  failed,
   failureText,
   keyDown,
   plugState,
@@ -250,5 +251,11 @@ describe("a failed session", () => {
     expect(failureText({ ended: "z" })?.title).toBe("Run ended");
     expect(stateName("running")).toBe("running");
     expect(stateName({ ended: "z" })).toBe("failed: Run ended: z");
+    // the model's report is for the log: the words name the part, and no address
+    const sound = failureText({ sound_stopped: "stop at 006103h" });
+    expect(sound?.title).toBe("The phone has stopped");
+    expect(sound?.why).toMatch(/^Its sound processor stopped /);
+    expect(sound?.why).not.toContain("006103h");
+    expect(failed({ sound_stopped: "" })).toBe(true);
   });
 });

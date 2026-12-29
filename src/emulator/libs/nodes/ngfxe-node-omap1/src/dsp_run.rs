@@ -279,6 +279,7 @@ impl Fab {
         }
         let _ = core.take_stop();
         if self.stop.is_none() {
+            self.dsp_ended = true;
             self.stop = Some(format!("the application processor's DSP: {report}, bytes{bytes}"));
         }
     }

@@ -908,6 +908,10 @@ impl PhoneIo for Omap1Node {
         Some(self.fab.d.side.s.left_out)
     }
 
+    fn sound_stopped(&self) -> bool {
+        self.fab.dsp_ended
+    }
+
     fn set_switch(&mut self, switch: Switch) -> bool {
         let Switch::DspLeavesOut(on) = switch else {
             return false;

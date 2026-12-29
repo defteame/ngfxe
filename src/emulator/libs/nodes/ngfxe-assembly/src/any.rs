@@ -270,6 +270,9 @@ impl PhoneIo for AnyNode {
     fn left_out(&self) -> Option<u64> {
         each!(self, n => PhoneIo::left_out(&**n))
     }
+    fn sound_stopped(&self) -> bool {
+        each!(self, n => PhoneIo::sound_stopped(&**n))
+    }
     fn port_live(&self, port: usize) -> bool {
         each!(self, n => PhoneIo::port_live(&**n, port))
     }

@@ -237,6 +237,9 @@ pub enum PhoneState {
     OldSnapshot(OldSnapshot),
     /// The run is over (a model stopped it): why.
     Ended(String),
+    /// The run is over because the processor that makes the phone's sounds stopped for good, in a phone that has one of
+    /// its own for them: the model's report, as the log has it. A page says it in its own words.
+    SoundStopped(String),
     /// The firmware reset the phone by itself: its memory is kept, and the page starts it again.
     Reset {
         /// A PC had just told it something (a tool, or ngfxe's own PC).
@@ -259,6 +262,7 @@ impl PhoneState {
             PhoneState::Refused(_)
                 | PhoneState::OldSnapshot(_)
                 | PhoneState::Ended(_)
+                | PhoneState::SoundStopped(_)
                 | PhoneState::Broken(_)
                 | PhoneState::Panicked(_)
         )

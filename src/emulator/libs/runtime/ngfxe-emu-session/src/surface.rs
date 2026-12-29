@@ -128,6 +128,13 @@ impl Session {
         sum_left_out(self.assembled.machine.nodes().iter().map(AnyNode::left_out))
     }
 
+    /// Whether the run ended because the DSP that makes the phone's sounds stopped for good
+    /// ([`PhoneIo::sound_stopped`]): `RunEnd::ModelStop` has its report.
+    #[must_use]
+    pub fn sound_stopped(&self) -> bool {
+        self.assembled.machine.nodes().iter().any(AnyNode::sound_stopped)
+    }
+
     /// The phone's own connections that the host carries (`Event::RelayAsk`), by id, as the machine has them now. After a
     /// load, or a start from a snapshot, the host has none of them: a frontend answers each with
     /// `RelayFailure::Gone`, or the phone waits for it until its idle limit.

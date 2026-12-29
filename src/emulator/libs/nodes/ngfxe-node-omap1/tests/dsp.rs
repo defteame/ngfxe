@@ -557,9 +557,10 @@ fn or_is_left_out_with_a_line_and_a_count() {
 fn bytes_that_are_no_instruction_end_the_run_all_the_same() {
     let mut n = node_with(&[0x0B, 0x00], 8, true);
     assert!(n.set_switch(Switch::DspLeavesOut(true)));
+    assert!(!n.sound_stopped());
     let why = ends(&mut n);
     assert!(why.contains("stop at 010000h") && why.contains("head 0Bh"), "{why}");
-    assert_eq!(n.left_out(), Some(0));
+    assert_eq!((n.left_out(), n.sound_stopped()), (Some(0), true));
 }
 
 #[test]

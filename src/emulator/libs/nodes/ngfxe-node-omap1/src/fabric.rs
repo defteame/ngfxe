@@ -123,6 +123,8 @@ pub struct Fab {
     /// Whether the DSP leaves out an instruction whose effect its core does not know, and goes on: no state, while the
     /// count of them is ([`State::left_out`](crate::dsp::State::left_out)).
     pub(crate) dsp_leaves_out: bool,
+    /// The DSP stopped for good, which is why the run stops ([`Fab::stop`]): never saved, as the run is over.
+    pub(crate) dsp_ended: bool,
     /// Where the DSP's pages lie.
     pub(crate) places: Pages,
     /// Whether the models' own lines are printed.
@@ -163,6 +165,7 @@ impl Fab {
             dsp_has_rom: true,
             dsp_missed: None,
             dsp_leaves_out: false,
+            dsp_ended: false,
             places: Pages::default(),
             prints,
             quiet: true,

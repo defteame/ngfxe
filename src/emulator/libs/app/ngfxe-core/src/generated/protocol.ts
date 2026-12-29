@@ -5647,7 +5647,7 @@ buzzer: BuzzerChoice, };
 /**
  * Where a phone's session stands.
  */
-export type PhoneState = "opening" | "running" | { "refused": Array<string> } | { "old_snapshot": OldSnapshot } | { "ended": string } | { "reset": {
+export type PhoneState = "opening" | "running" | { "refused": Array<string> } | { "old_snapshot": OldSnapshot } | { "ended": string } | { "sound_stopped": string } | { "reset": {
 /**
  * A PC had just told it something (a tool, or ngfxe's own PC).
  */

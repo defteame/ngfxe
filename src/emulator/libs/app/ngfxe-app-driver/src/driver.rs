@@ -100,7 +100,7 @@ use self::keep::Kept;
 use self::live::LiveState;
 use self::snapshots::SnapshotBook;
 use self::start::{FastStart, Moment, Said, Tail, Turn};
-use self::status::phone_status;
+use self::status::{ended_state, phone_status};
 use self::takes::Takes;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
@@ -115,7 +115,7 @@ use ngfxe_app_proto::status::{CallView, InternetView, PhoneStatus};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{DisplayId, PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
-use ngfxe_emu_proto::payload::{Mailbox, RunEnd};
+use ngfxe_emu_proto::payload::Mailbox;
 use ngfxe_emu_proto::position::Notice as PositionNotice;
 use ngfxe_emu_session::surface::{BuzzerTone, PositionRequest};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs, TakenBy, snapshot};
@@ -1721,18 +1721,10 @@ impl<E: Opens> Phone<E> {
             RunStop::Ended(why) => {
                 self.s.end();
                 self.drain(h);
-                let text = match why {
-                    RunEnd::NothingWakes => "the phone is off and nothing can switch it on".to_owned(),
-                    RunEnd::Scenario { passed } => {
-                        format!("the scenario ended ({})", if passed { "pass" } else { "fail" })
-                    }
-                    RunEnd::FbusScript => "the FBUS script is done".to_owned(),
-                    RunEnd::ModelStop(w) | RunEnd::Halted(w) => w,
-                };
                 self.close_take(h);
                 self.ended = true;
                 self.persist(h, "power-off");
-                self.set_state(h, PhoneState::Ended(text));
+                self.set_state(h, ended_state(why, self.s.sound_stopped()));
             }
             RunStop::Broken(why) => {
                 self.set_state(h, PhoneState::Broken(why));

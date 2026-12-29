@@ -625,6 +625,12 @@ pub trait PhoneIo {
         None
     }
 
+    /// Whether this node ended the run because the DSP that makes the phone's sounds stopped for good: what a host says
+    /// in words, beside the report. No state: a run that has ended is not saved.
+    fn sound_stopped(&self) -> bool {
+        false
+    }
+
     // --- the outputs' cadence and the sound (item 17) ----------------------------------------------------------------
 
     /// Brings the outputs (lights, vibra, tone) up to now: item 17's outputs, and every iteration while the phone is
