@@ -672,6 +672,30 @@ impl Ota {
         }
     }
 
+    /// The settings held whole are signed for the subscriber `was`: they are signed anew for `imsi`.
+    pub(crate) fn sign_anew(&mut self, was: &[u8], imsi: &[u8]) {
+        let mut held = &mut self.q[..(self.q_n as usize).min(OTA_Q)];
+        while let Some(first) = held.first() {
+            let (whole, left) = (first.seq == 1, usize::from(first.of.saturating_sub(first.seq)) + 1);
+            let (parts, rest) = held.split_at_mut(left.min(held.len()));
+            held = rest;
+            if !whole {
+                continue; // the phone has its first part, signed as it is
+            }
+            // the push, without each part's header
+            let of = |p: &OtaPart| (1 + usize::from(p.ud[0])).min(p.len.into())..p.len.into();
+            let mut pdu: Vec<u8> = parts.iter().flat_map(|p| p.ud[of(p)].iter().copied()).collect();
+            prov::sign_anew(&mut pdu, was, imsi);
+            let mut signed = &pdu[..];
+            for p in parts {
+                let at = of(p);
+                let (own, next) = signed.split_at(at.len());
+                p.ud[at].copy_from_slice(own);
+                signed = next;
+            }
+        }
+    }
+
     /// Whether a part of a settings message is held.
     fn holds_settings(&self) -> bool {
         self.q[..(self.q_n as usize).min(OTA_Q)]

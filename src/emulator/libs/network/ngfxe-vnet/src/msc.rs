@@ -103,7 +103,11 @@ impl Vnet {
             self.mms_registered();
         }
         if self.ded[di].has_imsi {
-            self.sub.imsi = self.ded[di].imsi;
+            let was = core::mem::replace(&mut self.sub.imsi, self.ded[di].imsi);
+            // settings asked for before the phone first told its number are signed for none
+            if let Some(o) = self.ota.as_deref_mut().filter(|_| was != self.sub.imsi) {
+                o.sign_anew(cstr(&was), cstr(&self.sub.imsi));
+            }
         }
         inc(&mut self.sub.lu_count);
         inc(&mut self.n_lu_accept);

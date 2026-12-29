@@ -270,6 +270,41 @@ fn apps(d: &[u8]) -> (bool, bool, bool) {
     (names_app(d, b"w2"), names_app(d, b"w4"), names_app(d, b"w9002"))
 }
 
+/// Settings asked for before the phone first registers are signed for its number once it has told it: they are, octet for
+/// octet, those asked for afterwards. Whatever else is held stays as it is, and so do settings signed by the user's PIN.
+#[test]
+fn settings_asked_for_before_the_phone_registers_are_signed_for_it() {
+    use ngfxe_vnet::ota::{Carry, Handset, SettingsFormat, Takes, prov::Sec};
+    let cell = VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        settings: false,
+        ..VnetCell::default()
+    };
+    let cp = Handset {
+        takes: Some(Takes::Cp),
+        ..Handset::default()
+    };
+    let asked = |before: bool| {
+        let mut t = network(cell, cp);
+        if !before {
+            t.register_ms(false, true);
+        }
+        assert!(t.n.carry_to_ms(&mut t.fx, Carry::Internet));
+        assert!(t.n.service_to_ms(&mut t.fx, false, "http://wap.operator/", "News"));
+        assert!(t.n.settings_to_ms(&mut t.fx, Some(SettingsFormat::Cp(Sec::UserPin))));
+        let unsigned = held(&t.n);
+        if before {
+            t.register_ms(false, true);
+        }
+        (unsigned, held(&t.n))
+    };
+    let ((early, signed), (_, after)) = (asked(true), asked(false));
+    assert_eq!((signed.len(), &signed), (3, &after));
+    let same: Vec<bool> = early.iter().zip(&signed).map(|(a, b)| a == b).collect();
+    assert_eq!(same, [false, true, true]);
+}
+
 /// Settings named by what they carry go in the phone's form: client provisioning as one document to the push port
 /// naming the browser (`w2`) and, as the set carries them, the MMS client (`w4`) and the push-to-talk client
 /// (`w9002`); the OTA settings format as a message each to 49999 (browser, then MMS). `all` with the client, the

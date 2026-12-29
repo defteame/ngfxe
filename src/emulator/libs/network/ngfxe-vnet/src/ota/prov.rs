@@ -614,6 +614,21 @@ pub fn content_type(sec: Sec, doc: &[u8], imsi: &[u8]) -> Vec<u8> {
     }
 }
 
+/// Signs `pdu`, a push of these signed by the network PIN of the subscriber `was`, by that of `imsi` instead. The new
+/// `MAC` takes the old one's place, and nothing else changes; nor does any other push.
+pub(crate) fn sign_anew(pdu: &mut [u8], was: &[u8], imsi: &[u8]) {
+    let &[_, wsp::PDU_PUSH, headers @ 0..=0x7F, ..] = &*pdu else {
+        return;
+    };
+    let Some((head, doc)) = pdu.split_at_mut_checked(3 + usize::from(headers)) else {
+        return;
+    };
+    let mac = |of: &[u8]| ngfxe_digest::HexDigits::<40>::upper(&hmac_sha1(&key(Sec::NetwPin, of), doc));
+    if let Some(at) = head.windows(40).position(|w| w == mac(was).as_bytes()) {
+        head[at..at + 40].copy_from_slice(mac(imsi).as_bytes());
+    }
+}
+
 /// The connectionless push of `doc` with transaction id `tid`, authenticated by `sec` (`imsi`: the subscriber's
 /// digits, for the network PIN).
 fn push_of(doc: &[u8], sec: Sec, tid: u8, imsi: &[u8]) -> Vec<u8> {
