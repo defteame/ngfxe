@@ -356,6 +356,28 @@ describe("the page's keys", () => {
     });
   });
 
+  it("say once that a phone written on with a pen has no letter keys", () => {
+    vi.spyOn(h.core, "keyboard").mockReturnValue({ prevent: false, shortcut: null });
+    const show = vi.spyOn(h.store.getState(), "showNotice");
+    const press = (code: string, init: KeyboardEventInit) => {
+      key(document.body, code, true, init);
+      key(document.body, code, false, init);
+      return show.mock.lastCall?.[0].text;
+    };
+    // a phone with number keys has its letters on them
+    expect(press("KeyF", { key: "f" })).toBeUndefined();
+    const { phone } = h.store.getState();
+    if (!phone) throw new Error("no phone");
+    const displays = phone.face.displays.map((d) => ({ ...d, touch: true }));
+    h.store.setState({ phone: { ...phone, face: { ...phone.face, names: ["up", "select", "power"], displays } } });
+    expect(press("Digit5", { key: "5" })).toBeUndefined();
+    expect(press("Enter", { key: "Enter" })).toBeUndefined();
+    expect(press("KeyC", { key: "c", ctrlKey: true })).toBeUndefined();
+    expect(press("KeyP", { key: "p" })).toBe("This phone has no letter keys: write on its display");
+    press("KeyA", { key: "a" });
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it("let every held key go on blur, and write the kept state when hidden — never at pagehide", () => {
     const lost = vi.spyOn(h.core, "focusLost");
     const cmd = vi.spyOn(h.core, "command");

@@ -510,7 +510,8 @@ gives a person the key they name, so an open communicator types, and a closed on
 - An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there. In full screen the browser
   keeps Escape, and the key left of 1 is the phone's Esc as well.
 - On a phone without number keys (the Nokia 7710) the letters under `[keys]` count with Alt held, and none presses the
-  power key or a plug, which the menus have: a word typed by mistake presses nothing.
+  power key or a plug, which the menus have: a word typed by mistake presses nothing. Where the display takes a pen, the
+  hint line says once that the phone has no letter keys.
 
 The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts` and `typing.ts`), and the
 driver again as it presses it (`ngfxe_app_model::input`), by one rule.
