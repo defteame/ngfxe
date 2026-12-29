@@ -259,8 +259,8 @@ fn find_later_in(order: Order, data: &[u8]) -> Option<PmDirectory> {
 
 /// The directory right behind a page-address table, for a list too short to be told by its length: at least 8 page
 /// addresses in a row (`page_window`, 8 KiB-aligned), then an id list of at least 16 (a leading `0`, distinct ids in
-/// `1..=400`, the `0x0000` terminator), then at the next multiple of 4 a descriptor per id, of categories 0 to 2. The
-/// longest list wins (the first on a tie). `None` when there is none.
+/// `1..=400`, with or without the `0x0000` terminator), then at the next multiple of 4 a descriptor per id, of
+/// categories 0 to 2. The longest list wins (the first on a tie). `None` when there is none.
 #[must_use]
 pub fn find_behind_pages(data: &[u8]) -> Option<PmDirectory> {
     let window = page_window(Order::Big);
@@ -285,8 +285,10 @@ pub fn find_behind_pages(data: &[u8]) -> Option<PmDirectory> {
     directory(Order::Big, data, best?)
 }
 
-/// The terminated id list that starts at `ids_at`, with its descriptors at the next multiple of 4: `(descriptors_at,
-/// count)`.
+/// The id list that starts at `ids_at`, with its descriptors at the next multiple of 4: `(descriptors_at, count)`. The
+/// `0` its ids end at is the halfword that fills up to that multiple, or a terminator, or, where the list ends on a
+/// multiple of 4, the first descriptor's quota: the 7710's modem keeps 34 types with nothing between the list and the
+/// descriptors, the 9500's 33 with a halfword \[C:fw\].
 fn list_at(data: &[u8], ids_at: usize) -> Option<(usize, usize)> {
     if be_u16(data, ids_at)? != 0 {
         return None;
@@ -301,8 +303,14 @@ fn list_at(data: &[u8], ids_at: usize) -> Option<(usize, usize)> {
         }
     }
     let count = seen.len().checked_add(1)?;
-    let descriptors_at = at.checked_add(2)?.checked_next_multiple_of(4)?;
-    (count >= MIN_BEHIND_PAGES && desc_run(data, descriptors_at, 2) >= count).then_some((descriptors_at, count))
+    if count < MIN_BEHIND_PAGES {
+        return None;
+    }
+    let descriptors_at = [at, at.checked_add(2)?]
+        .into_iter()
+        .filter_map(|end| end.checked_next_multiple_of(4))
+        .find(|&d| desc_run(data, d, 2) >= count)?;
+    Some((descriptors_at, count))
 }
 
 /// The directory of an image: the reference's reading ([`find`]), else the later images' ([`find_later`]), else a short
@@ -804,20 +812,20 @@ mod tests {
     }
 
     /// The list of a modem that keeps few records: too short for the two readings by length, and found behind its page
-    /// table, with the halfword that keeps the descriptors on a multiple of 4 where the list needs one.
+    /// table, with the halfword that keeps the descriptors on a multiple of 4 where the list needs one, and with a
+    /// terminator.
     #[test]
     fn a_short_directory_is_found_behind_its_page_table() {
-        // `ids` after the leading 0 behind `pages` page addresses at 0x1000, the descriptors at the next multiple of 4
-        let laid = |pages: u32, ids: &[u16]| {
+        // `ids` after the leading 0 behind `pages` page addresses at 0x1000, a terminator where `ended`, the
+        // descriptors at the next multiple of 4
+        let laid = |pages: u32, ids: &[u16], ended: bool| {
             let mut b = alloc::vec![0x5Au8; 0x4000];
             for k in 0..pages {
                 let at = 0x1000 + 4 * k as usize;
                 b[at..at + 4].copy_from_slice(&(0x013A_0000 + 0x1_0000 * k).to_be_bytes());
             }
             let ids_at = 0x1000 + 4 * pages as usize;
-            let list = core::iter::once(0)
-                .chain(ids.iter().copied())
-                .chain(core::iter::once(0));
+            let list = core::iter::once(0).chain(ids.iter().copied()).chain(ended.then_some(0));
             let mut p = ids_at;
             for id in list {
                 b[p..p + 2].copy_from_slice(&id.to_be_bytes());
@@ -837,12 +845,12 @@ mod tests {
             }
             (b, ids_at)
         };
-        for n in [32u16, 33] {
+        for (n, ended) in [(32u16, false), (33, false), (32, true), (33, true)] {
             let ids: Vec<u16> = (1..=n).map(|k| k * 7).collect();
-            let (b, ids_at) = laid(9, &ids);
+            let (b, ids_at) = laid(9, &ids, ended);
             assert_eq!((find(&b), find_later(&b)), (None, None), "{n}: too short by length");
             let d = find_behind_pages(&b).expect("behind the table");
-            let list = 2 * (usize::from(n) + 2);
+            let list = 2 * (usize::from(n) + 1 + usize::from(ended));
             assert_eq!(
                 (d.ids_at, d.descriptors_at, d.len()),
                 (ids_at, ids_at + list.next_multiple_of(4), usize::from(n) + 1)
@@ -851,13 +859,17 @@ mod tests {
             assert_eq!(locate(&b), Some(d));
         }
         let ids: Vec<u16> = (1..=32).collect();
-        assert_eq!(locate(&laid(7, &ids).0), None, "seven addresses are no table");
+        assert_eq!(locate(&laid(7, &ids, false).0), None, "seven addresses are no table");
         let short = MIN_BEHIND_PAGES as u16 - 2;
-        assert_eq!(locate(&laid(9, &ids[..usize::from(short)]).0), None, "one id short");
+        assert_eq!(
+            locate(&laid(9, &ids[..usize::from(short)], false).0),
+            None,
+            "one id short"
+        );
         let mut dup = ids.clone();
         dup[7] = 3;
-        assert_eq!(locate(&laid(9, &dup).0), None, "an id twice");
-        let (mut b, ids_at) = laid(9, &ids);
+        assert_eq!(locate(&laid(9, &dup, false).0), None, "an id twice");
+        let (mut b, ids_at) = laid(9, &ids, false);
         b[ids_at + 2 * 34 + 12 * 20 + 8] = 3;
         assert_eq!(locate(&b), None, "a descriptor of no such category");
     }
