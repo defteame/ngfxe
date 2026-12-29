@@ -13,8 +13,8 @@ use ngfxe_assembly::{
 };
 use ngfxe_catalogue::{CATALOGUE, Resolved};
 use ngfxe_emu_core::build::LaidMedia;
-use ngfxe_emu_core::surface::{PhoneIo as _, Switch};
-use ngfxe_emu_machine::{Machine, RunStop};
+use ngfxe_emu_core::surface::{PhoneIo as _, SoundSum, Switch};
+use ngfxe_emu_machine::{Cadence, Fire, Flow, Machine, RunStop, Runner};
 use ngfxe_emu_state::diff;
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{Omap1Options, SDRAM_BASE};
@@ -405,4 +405,123 @@ fn a_request_that_lays_the_wrong_nodes_is_refused_in_words() {
         );
     }
     assert!(machine(vec![], &["ape"]).is_ok(), "the modem alone");
+}
+
+/// What a person hears of a phone: its nodes' streams as one, as the session has them, left and right.
+#[derive(Default)]
+struct Ears {
+    sum: SoundSum,
+    heard: Vec<[i16; 2]>,
+}
+
+impl Runner<AnyNode> for Ears {
+    fn fire(&mut self, nodes: &mut [AnyNode], f: &mut Fire<'_>) -> Flow {
+        if f.cadence == Cadence::Outputs {
+            self.sum.render(nodes, &mut |b, channels| {
+                assert_eq!(channels, 2);
+                self.heard.extend(b.chunks_exact(2).map(|p| [p[0], p[1]]));
+            });
+        }
+        Flow::Go
+    }
+}
+
+/// A phone has one loudspeaker, and what it plays is on both sides of the phone's sound, as loud on the one as on the
+/// other: on either board, with the codec as its software leaves it, the left headphone output up and the right one
+/// muted. A headset's two sides stay apart.
+#[test]
+fn a_loudspeaker_is_heard_on_both_sides() {
+    use ngfxe_cpu_arm::ArmBus as _;
+    use ngfxe_emu_core::pins::i2c::I2cTarget as _;
+    use ngfxe_emu_core::{Effects, FaultPolicy, Origin};
+
+    /// The codec's address and its words: on, its converter heard, the left headphone output 6 dB down, the right one
+    /// muted, the port's master at 8 kHz, one word of 32 bits a frame.
+    const CODEC: u8 = 0x1A;
+    const WORDS: [(u16, u16); 8] = [
+        (6, 0x007),
+        (4, 0x012),
+        (5, 0),
+        (2, 0x073),
+        (3, 0x030),
+        (7, 0x053),
+        (8, 0x00D),
+        (9, 1),
+    ];
+    /// The DSP's peripherals' clock (`DSP_IDLECT2`) and the MPU's (`ARM_IDLECT2`); McBSP3, whose generator is the
+    /// codec's master clock; McBSP1, which has its data; McBSP2, which has the amplifier's words.
+    const PORTS: [(u32, u16); 14] = [
+        (0xE100_8008, 1 << 1),
+        (0xFFFE_CE08, 1 << 1 | 1 << 2),
+        (0xE101_7000 + 0x24, 1 << 9),
+        (0xE101_7000 + 0x16, 0),
+        (0xE101_7000 + 0x08, 1 << 6),
+        (DATA + 0x24, 3),
+        (DATA + 0x12, 0x00A0),
+        (DATA + 0x10, 0x0041),
+        (DATA + 0x08, 1),
+        (WORD + 0x24, 1 << 9),
+        (WORD + 0x12, 0),
+        (WORD + 0x16, 0),
+        (WORD + 0x08, 1 << 6 | 1),
+        (WORD + 0x06, 0),
+    ];
+    const DATA: u32 = 0xE101_1800;
+    const WORD: u32 = 0xFFFB_1000;
+    /// Machine steps of a frame at 8 kHz.
+    const FRAME: u64 = MS / 8;
+    /// The amplifier's words, their lowest bit first on the line: the loudspeaker; the headset's pair at 0 dB.
+    const LOUDSPEAKER: u16 = 0x80;
+    const HEADSET: u16 = 0x3D;
+
+    let engine = |m: &mut Machine<AnyNode>, f: &mut dyn FnMut(&mut ngfxe_node_omap1::Omap1Node)| {
+        let AnyNode::Omap1(n) = &mut m.nodes_mut()[1] else {
+            panic!("the application engine")
+        };
+        f(n);
+    };
+    for id in [BOARD, RADIO_BOARD] {
+        for (word, want) in [(LOUDSPEAKER, [8_019, 8_019]), (HEADSET, [16_000, -3_000])] {
+            let made = machine_on(id, UppOptions::default(), vec![ape()], &[]);
+            let mut m = made.unwrap_or_else(|e| panic!("{e}")).machine;
+            run(&mut m, 131, MS);
+            let poke = |m: &mut Machine<AnyNode>, pa: u32, v: u16| {
+                engine(m, &mut |n| {
+                    let bus = n.fab_mut();
+                    let at = bus.now();
+                    bus.instruction_ends(|| at);
+                    let _ = bus.write16(pa, v, &Origin::default());
+                });
+            };
+            engine(&mut m, &mut |n| {
+                let codec = n.fab_mut().d.codec.as_mut().expect("a codec");
+                let mut fx = Effects::new(FaultPolicy::Zero);
+                for (number, bits) in WORDS {
+                    assert!(codec.addressed(CODEC, false, &mut fx));
+                    for byte in (number << 9 | bits).to_be_bytes() {
+                        assert!(codec.written(byte, &mut fx));
+                    }
+                }
+            });
+            let mut ears = Ears::default();
+            for (pa, v) in PORTS {
+                // the ports have their clocks a while after the software's word
+                let to = m.steps() + 100;
+                assert_eq!(m.run(&mut ears, to), RunStop::Reached);
+                poke(&mut m, pa, if pa == WORD + 0x06 { word } else { v });
+            }
+            for _ in 0..800 {
+                poke(&mut m, DATA + 0x04, 16_000);
+                poke(&mut m, DATA + 0x06, (-3_000i16).cast_unsigned());
+                let to = m.steps() + FRAME;
+                assert_eq!(m.run(&mut ears, to), RunStop::Reached);
+            }
+            let sounds: Vec<[i16; 2]> = ears.heard.into_iter().filter(|p| p[0].max(-p[1]) > 2_000).collect();
+            assert!(sounds.len() > 1_000, "{id}: {} samples sound", sounds.len());
+            let [left, right] = sounds[sounds.len() / 2];
+            for (at, want) in [(left, want[0]), (right, want[1])] {
+                assert!((at - want).abs() <= 45, "{id}, {word:#04X}: left {left}, right {right}");
+            }
+        }
+    }
 }
