@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The camera module ([`TsbMx`] or [`Tcm8100`]) has its registers on two GenIO lines the driver works by hand
-//! (I²C). A PDA GPIO line enables the module. Pictures come in at the camera port ([`ngfxe_ip_wd2::ccp`]) and out to
-//! memory through a DMA channel on the port's request.
+//! The camera module (a [`Sensor`]) has its registers on two GenIO lines the driver works by hand (I²C). A PDA GPIO line
+//! enables the module. Pictures come in at the camera port ([`ngfxe_ip_wd2::ccp`]) and out to memory through a DMA
+//! channel on the port's request.
 //!
 //! The pins \[C:fw: 4.0421.4's `camxpdd.pdd`; C: the schematics\]: SCL on GenIO 23 and SDA on GenIO 24 (PUP's second
 //! port, bits 7 and 8, `0x503E3EC0`–`0x503E42E0`; the schematics' test points 15 and 16 at R424, "SCLK", and R425,
@@ -24,15 +24,15 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{Bus, DeviceSet, Fidelity, Rung};
-use ngfxe_emu_core::pins::i2c::{I2c, I2cTarget, Lines};
-use ngfxe_emu_core::surface::{Camera, CameraScene};
+use ngfxe_emu_core::pins::i2c::{I2c, Lines};
+use ngfxe_emu_core::surface::Camera;
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Effects, Origin, Time};
 use ngfxe_emu_state::Visit;
 use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_wd2::ccp::{self, Ccp};
 use ngfxe_ip_wd2::gpio::Gpio;
 use ngfxe_ip_wd2::sdma::{self, Sdma, reg};
-use ngfxe_part_camera::{ImageScene, Scene, Tcm8100, TsbMx, tcm8100, tsb_mx};
+use ngfxe_part_camera::Sensor;
 
 use crate::fabric::{Fab, ticks};
 use crate::wiring;
@@ -62,10 +62,6 @@ const GAP_PARTS: u64 = 10;
 /// No picture due.
 const NEVER: u64 = u64::MAX;
 
-/// The smallest photo either phone's Camera takes \[C:run: the 7610's pictures are 1152 × 864 and the 6600's 640 × 480,
-/// both viewfinders' 160 × 120\].
-const PHOTO: (u32, u32) = (640, 480);
-
 /// When the next picture starts or ends.
 #[derive(Clone, PartialEq, Eq, Debug, Visit)]
 pub(crate) struct Turn {
@@ -75,79 +71,6 @@ pub(crate) struct Turn {
     /// Pictures a channel took.
     #[state]
     taken: u64,
-}
-
-/// The two sensors have different register files and output formats. The bus, enable and DMA path are shared.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) enum Sensor {
-    Mx(TsbMx),
-    Vga(Tcm8100),
-}
-
-impl Sensor {
-    pub(crate) const fn section(&self) -> ngfxe_emu_core::Leaf {
-        match self {
-            Self::Mx(_) => tsb_mx::SECTION,
-            Self::Vga(_) => tcm8100::SECTION,
-        }
-    }
-
-    fn on(&self) -> bool {
-        match self {
-            Self::Mx(s) => s.on(),
-            Self::Vga(s) => s.on(),
-        }
-    }
-
-    fn enable(&mut self, on: bool) {
-        match self {
-            Self::Mx(s) => s.enable(on),
-            Self::Vga(s) => s.shutdown(on),
-        }
-    }
-
-    fn target(&mut self) -> &mut dyn I2cTarget {
-        match self {
-            Self::Mx(s) => s,
-            Self::Vga(s) => s,
-        }
-    }
-
-    /// The output size and format used to detect whether a bus write can change the next picture edge.
-    fn picture(&self) -> Option<((u32, u32), u8)> {
-        match self {
-            Self::Mx(s) => s.picture().map(|(size, format)| (size, format as u8)),
-            Self::Vga(s) => s.picture().map(|(size, format)| (size, format as u8)),
-        }
-    }
-
-    /// Whether it gives pictures of [`PHOTO`]'s size or larger.
-    pub(crate) fn large(&self) -> bool {
-        self.picture().is_some_and(|((w, h), _)| w >= PHOTO.0 && h >= PHOTO.1)
-    }
-
-    pub(crate) fn scene_reads(&self) -> u64 {
-        match self {
-            Self::Mx(s) => s.scene_reads(),
-            Self::Vga(s) => s.scene_reads(),
-        }
-    }
-
-    pub(crate) fn preview(&self, w: u32, h: u32, rgb: &mut [u8]) {
-        match self {
-            Self::Mx(s) => s.preview(w, h, rgb),
-            Self::Vga(s) => s.preview(w, h, rgb),
-        }
-    }
-}
-
-impl Visit for Sensor {
-    fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
-        match self {
-            Self::Mx(s) => s.visit(v),
-            Self::Vga(s) => s.visit(v),
-        }
-    }
 }
 
 /// The camera on its pins.
@@ -242,10 +165,7 @@ impl CameraPins {
             port.lost();
             return (Edge::None, false);
         }
-        let (rate, exposure) = match &self.sensor {
-            Sensor::Mx(s) => (s.frames_per_second(), s.exposure()),
-            Sensor::Vga(s) => (s.frames_per_second(), s.exposure()),
-        };
+        let (rate, exposure) = (self.sensor.frames_per_second(), self.sensor.exposure());
         // a picture comes in as fast after a longer exposure, which makes the time before it longer
         let turn = hz / u64::from(rate);
         let coming = turn - turn / GAP_PARTS;
@@ -271,47 +191,21 @@ impl CameraPins {
     /// The picture that just came in as the port's words, its first byte the top one; counted as taken.
     pub(crate) fn words(&mut self) -> Vec<u32> {
         self.turn.taken = self.turn.taken.wrapping_add(1);
-        match &mut self.sensor {
-            Sensor::Mx(s) => s.frame(),
-            Sensor::Vga(s) => s.frame(),
-        }
-        .chunks_exact(4)
-        .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
-        .collect()
+        self.sensor
+            .frame()
+            .chunks_exact(4)
+            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()
     }
 
     /// The camera as a frontend sees it.
     pub(crate) const fn surface(&self) -> Camera {
-        let (width, height) = match &self.sensor {
-            Sensor::Mx(_) => tsb_mx::FULL,
-            Sensor::Vga(_) => tcm8100::FULL,
-        };
+        let (width, height) = self.sensor.full();
         Camera {
             name: NAME,
             width: width as u16,
             height: height as u16,
         }
-    }
-
-    /// Puts `scene` in front of the lens; `false` for a picture whose pixels do not fill it.
-    pub(crate) fn show(&mut self, scene: CameraScene) -> bool {
-        let scene = match scene {
-            CameraScene::Pattern => Scene::Pattern,
-            CameraScene::Picture {
-                name,
-                width,
-                height,
-                rgb,
-            } => match ImageScene::new(&name, width, height, rgb.into_boxed_slice()) {
-                Some(im) => Scene::Image(im),
-                None => return false,
-            },
-        };
-        match &mut self.sensor {
-            Sensor::Mx(s) => s.set_scene(scene),
-            Sensor::Vga(s) => s.set_scene(scene),
-        }
-        true
     }
 
     /// The report's lines.
@@ -320,10 +214,7 @@ impl CameraPins {
     ///
     /// The writer's.
     pub(crate) fn report(&self, port: &Ccp, f: &mut dyn core::fmt::Write) -> core::fmt::Result {
-        match &self.sensor {
-            Sensor::Mx(s) => s.report(f)?,
-            Sensor::Vga(s) => s.report(f)?,
-        }
+        self.sensor.report(f)?;
         writeln!(
             f,
             "camera    {} picture(s) came in, {} taken by a channel; the bus: {} transfer(s), {} unanswered",
@@ -348,10 +239,7 @@ impl Fab {
                 self.camera_copy();
                 let d = &mut *self.d;
                 if let Some(c) = d.camera.as_deref_mut() {
-                    match &mut c.sensor {
-                        Sensor::Mx(s) => s.pass_frame(),
-                        Sensor::Vga(s) => s.pass_frame(),
-                    }
+                    c.sensor.pass_frame();
                 }
                 d.ccp.frame_end();
             }
@@ -420,6 +308,7 @@ impl Fab {
 #[cfg(test)]
 mod tests {
     use ngfxe_part_camera::tsb_mx::{ADDRESS, HEADER, reg};
+    use ngfxe_part_camera::{Scene, Tcm8100, TsbMx, tcm8100, tsb_mx};
 
     use super::*;
 

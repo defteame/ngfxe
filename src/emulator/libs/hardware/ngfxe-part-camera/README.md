@@ -13,6 +13,7 @@ encoder. Layer `models-part`, `no_std`; the UPP node wires it to the UIF's camer
   pictures go to the chip's camera port, with no accelerator between.
 - `TsbMx` (`tsb_mx`): the 7610's camera module, Toshiba's, whose registers are on an I²C bus and whose pictures, its
   own JPEG stream among them, go to the chip's camera port, with no accelerator between.
+- `Sensor`: either of the two behind one face, for a node whose boards have one or the other.
 - `Scene`: what the sensor sees, the built-in test card or a picture the host supplies; the part of it a zoom leaves.
 - `Exposure`: how long the two modules expose a picture: a longer one takes several pictures' times and brightens a dark
   scene.

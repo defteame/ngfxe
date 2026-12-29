@@ -1372,7 +1372,7 @@ impl PhoneIo for Wd2Node {
 
     fn set_camera_scene(&mut self, camera: usize, scene: CameraScene) -> bool {
         match self.fab.d.camera.as_deref_mut() {
-            Some(c) if camera == 0 => c.show(scene),
+            Some(c) if camera == 0 => c.sensor.show(scene),
             _ => false,
         }
     }

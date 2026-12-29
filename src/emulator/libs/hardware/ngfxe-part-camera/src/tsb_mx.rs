@@ -301,6 +301,23 @@ impl TsbMx {
         out
     }
 
+    /// What its registers say of the last stream: its length, the highest byte first, and its state.
+    #[must_use]
+    pub const fn told(&self) -> [u8; 4] {
+        let r = &self.reg;
+        [r[reg::LENGTH], r[reg::LENGTH + 1], r[reg::LENGTH + 2], r[reg::STATE]]
+    }
+
+    /// Makes its registers say `told` of the last stream, for a port that takes a picture while it is sent.
+    pub const fn tell(&mut self, told: [u8; 4]) {
+        [
+            self.reg[reg::LENGTH],
+            self.reg[reg::LENGTH + 1],
+            self.reg[reg::LENGTH + 2],
+            self.reg[reg::STATE],
+        ] = told;
+    }
+
     /// The JPEG coder: the stream of `rgb` (`w` × `h`) after the header in `out`, its length and state told.
     fn jpeg(&mut self, rgb: &[u8], w: u32, h: u32, out: &mut Vec<u8>) {
         let mut stream = vec![0u8; LONGEST];

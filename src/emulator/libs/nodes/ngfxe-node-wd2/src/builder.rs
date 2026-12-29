@@ -47,6 +47,7 @@ use ngfxe_ip_wd2::mmc::Mmc;
 use ngfxe_ip_wd2::sysctl::SysCtl;
 use ngfxe_ip_wd2::sysicv::SysIcv;
 use ngfxe_ip_wd2::systimer::{SysTimerConfig, SysTimers};
+use ngfxe_part_camera::Sensor;
 use ngfxe_part_mem::nor::geometry::NOR_MAX_REGIONS;
 use ngfxe_part_mem::nor::{
     CellOrder, NorAttach, NorAttachConfig, NorConfig, NorGeometry, NorJedec, NorRegion, NorTiming,
@@ -62,7 +63,6 @@ use ngfxe_subsys_radio::RxDelay;
 use crate::answer::{Answer, answer};
 use crate::bluetooth::uart::{Pins, UartBluetooth};
 use crate::board::{BoardFacts, RamWindow, board_facts, package};
-use crate::camera::Sensor;
 use crate::catchall::CatchAll;
 use crate::codec::Sound;
 use crate::config::Wd2Options;
