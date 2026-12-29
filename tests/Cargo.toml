@@ -277,6 +277,11 @@ name = "omap1_factory"            # the lay of a phone with an application engin
 required-features = ["upp-omap1"]
 
 [[test]]
+name = "omap1_desk"               # the 9500 and the 7710 to their desk and the network, and off and on again
+harness = false
+required-features = ["upp-omap1"]
+
+[[test]]
 name = "wd2_identify"       # the WD2 opener: synthesised cores in each form, and --ignored the 7610's packages
 required-features = ["wd2"]
 

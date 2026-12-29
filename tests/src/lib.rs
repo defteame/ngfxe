@@ -27,6 +27,8 @@ pub mod lle;
 pub mod loose;
 pub mod near;
 pub mod offers;
+#[cfg(feature = "upp-omap1")]
+pub mod omap1;
 pub mod pc_sync;
 #[cfg(any(feature = "wd2", feature = "upp-omap1"))]
 pub mod phone;

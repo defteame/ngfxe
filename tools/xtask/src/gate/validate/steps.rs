@@ -1444,6 +1444,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("upp-omap1"),
+    // the upp-omap1 family's phones started from their finished dies to the desk and the network, and switched off and on
+    // again (needs both dies, each with its DiskOnChip beside it, in NGFXE_CACHE; it skips a phone, and says so, without
+    // them)
+    Row::new(
+        "features-upp-omap1-phones",
+        "the upp-omap1 family's phones come to their desk and the network, and off and on again (omap1_desk)",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "upp-omap1",
+                "--test",
+                "omap1_desk",
+                "--locked",
+            ],
+            "a phone of the upp-omap1 family no longer comes to its desk or to the network, falls on the way, goes on \
+             otherwise from its saved machine, or does not come back once it is switched off",
+        ),
+    )
+    .of("upp-omap1"),
     // the wd2 family's opener trial with the 7610's legs: its first build's installer, its core alone and the die the
     // factory lays, each named by its ROM (RH-51 and 4.0421.4, the boot map's 17 rows, the files over both dies, every
     // SoC row with its evidence), and two later packages known by their cores (needs NGFXE_FIRMWARES; each leg skips,

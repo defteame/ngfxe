@@ -1407,6 +1407,7 @@ features-wd2-alone default wd2
 features-upp-omap1-alone default upp-omap1
 features-wd2-factory default wd2
 features-upp-omap1-factory default upp-omap1
+features-upp-omap1-phones default upp-omap1
 features-wd2-identify default wd2
 features-tiku-variants default tiku
 features-wd2-variants default wd2
@@ -1861,7 +1862,7 @@ parity-tier-ab parity
         assert!(covers("ngfxe-tests", "wd2_boot", None));
         assert!(covers("ngfxe-tests", "wd2_internet", None));
         assert!(covers("ngfxe-tests", "wd2_restart", None));
-        // the long tier's rows run their trials unignored: none asks for ignored tests
+        // these rows run their trials unignored: none asks for ignored tests
         for t in [
             "wd2_liveness",
             "wd2_network",
@@ -1884,6 +1885,7 @@ parity-tier-ab parity
             "tiku_usb",
             "wd2_modem",
             "tiku_sync",
+            "omap1_desk",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),
