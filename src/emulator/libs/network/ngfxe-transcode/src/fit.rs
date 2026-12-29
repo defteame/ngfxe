@@ -74,7 +74,7 @@ fn fit_inline(i: Inline, m: Markup, n: usize) -> Vec<Inline> {
             let rest = String::from(&t[lead.len()..]);
             alloc::vec![Inline::Link(href, lead), Inline::Text(rest)]
         }
-        Inline::Image(src, alt) => alloc::vec![Inline::Image(src, first_of(&alt, LABEL_MAX))],
+        Inline::Image(src, alt, size) => alloc::vec![Inline::Image(src, first_of(&alt, LABEL_MAX), size)],
         i => alloc::vec![i],
     }
 }

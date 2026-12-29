@@ -57,11 +57,14 @@ fn xhtml_inlines(o: &mut String, v: &[Inline]) {
                 escape(o, t);
                 o.push_str("</a>");
             }
-            Inline::Image(s, a) => {
+            Inline::Image(s, a, size) => {
                 o.push_str("<img src=\"");
                 escape(o, s);
                 o.push_str("\" alt=\"");
                 escape(o, a);
+                if let Some((w, h)) = size {
+                    o.push_str(&format!("\" width=\"{w}\" height=\"{h}"));
+                }
                 o.push_str("\"/>");
             }
             Inline::Break => o.push_str("<br/>"),
@@ -204,7 +207,7 @@ fn wml_inlines(p: &mut El, v: &[Inline]) {
             Inline::Text(t) => p.push_text(&d(t)),
             Inline::Bold(t) => p.push(El::new("b").text(&d(t))),
             Inline::Link(h, t) => p.push(El::new("a").attr("href", &d(h)).text(&d(t))),
-            Inline::Image(s, a) => p.push(El::new("img").attr("src", &d(s)).attr("alt", &d(a))),
+            Inline::Image(s, a, _) => p.push(El::new("img").attr("src", &d(s)).attr("alt", &d(a))),
             Inline::Break => p.push(El::new("br")),
         }
     }
@@ -347,7 +350,7 @@ mod tests {
                 Inline::Text(String::from("See ")),
                 Inline::Link(String::from("http://x/a?b=1&c=2"), String::from("this")),
                 Inline::Break,
-                Inline::Image(String::from("http://x/i.gif"), String::from("[pic]")),
+                Inline::Image(String::from("http://x/i.gif"), String::from("[pic]"), None),
             ]),
             Block::Form(Form {
                 action: String::from("http://x/s"),

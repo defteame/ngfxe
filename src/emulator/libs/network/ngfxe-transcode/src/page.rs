@@ -195,7 +195,7 @@ mod tests {
             Block::Para(v) | Block::Heading(v) => {
                 for i in v {
                     match i {
-                        Inline::Text(t) | Inline::Bold(t) | Inline::Link(_, t) | Inline::Image(_, t) => {
+                        Inline::Text(t) | Inline::Bold(t) | Inline::Link(_, t) | Inline::Image(_, t, _) => {
                             s.push_str(t);
                         }
                         Inline::Break => s.push('\n'),

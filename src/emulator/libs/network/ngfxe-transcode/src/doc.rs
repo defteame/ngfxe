@@ -36,8 +36,9 @@ pub enum Inline {
     Bold(String),
     /// A link: its target (for the phone) and its text.
     Link(String, String),
-    /// An image: its source (for the phone) and its alt text.
-    Image(String, String),
+    /// An image: its source (for the phone), its alt text and, for a page as HTML, the size it is shown at (width,
+    /// height) when its site gives one.
+    Image(String, String, Option<(u32, u32)>),
     /// A line break.
     Break,
 }

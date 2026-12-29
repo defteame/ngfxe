@@ -215,6 +215,8 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
     }
     let m = media(up.content_type);
     let cs = charset::of_content_type(up.content_type);
+    // a browser of HTML is told the size a site gives its pictures: it keeps their place from the start
+    let sizes = p.shows_html().then_some(&p.pictures);
     match m.as_str() {
         "text/vnd.wap.wml" => {
             if p.markup == Markup::Wml || (p.markup.is_xhtml() && accepts(&p.accept, "text/vnd.wap.wml")) {
@@ -234,7 +236,7 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
             }
             // too large or not WML: rebuilt like HTML
             let text = charset::decode(&body, cs.as_deref());
-            paged(p, build::build(&text, up.url), up.url, n, up.status)
+            paged(p, build::build(&text, up.url, sizes), up.url, n, up.status)
         }
         "application/vnd.wap.wmlc" => {
             let reads = p.markup == Markup::Wmlc;
@@ -260,7 +262,7 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
                 let body = charset::utf8_xml(&text).into_bytes();
                 return Answer::new(up.status, &ct, body, String::from("passed"));
             }
-            paged(p, build::build(&text, up.url), up.url, n, up.status)
+            paged(p, build::build(&text, up.url, sizes), up.url, n, up.status)
         }
         "text/plain" => {
             let text = charset::decode(&body, cs.as_deref());
@@ -396,6 +398,32 @@ mod tests {
                 (a.what.as_str(), a.content_type.as_str()),
                 (what, "text/html; charset=utf-8")
             );
+        }
+    }
+
+    #[test]
+    fn a_browser_of_html_is_told_the_pictures_size() {
+        // (the site's attributes, what the 9500's page gets): fitted to the width and height a picture gets
+        for (given, told) in [
+            ("width=\"640\" height=\"360\"", " width=\"120\" height=\"68\""),
+            ("width=\"64px\" height=\"48px\"", " width=\"64\" height=\"48\""),
+            ("width=\"100\" height=\"4000\"", " width=\"12\" height=\"480\""),
+            ("width=\"640\"", ""),
+            ("width=\"100%\" height=\"auto\"", ""),
+            ("", ""),
+        ] {
+            let page = format!("<p>a</p><img src=\"/p.jpg\" alt=\"b\" {given}>");
+            let page = up("text/html", page.as_bytes());
+            let shown = |accept| {
+                let a = for_phone(&page, 0, &Profile::of(false, accept));
+                String::from_utf8(a.body).unwrap()
+            };
+            let img = |size| format!("<img src=\"http://ex.org/p.jpg\" alt=\"b\"{size}/>");
+            assert!(shown(RA2_ACCEPT).contains(&img(told)), "{given}");
+            // a browser of XHTML gets no size, nor does an app that asks for HTML alone
+            for other in [XHTML_ACCEPT, "text/html"] {
+                assert!(shown(other).contains(&img("")), "{given} {other}");
+            }
         }
     }
 

@@ -189,6 +189,13 @@ impl Profile {
         self.accept == APP_ACCEPT
     }
 
+    /// Whether it is a browser of HTML that shows pictures: its `Accept` names HTML, neither XHTML type, and a type of
+    /// picture (the 9500's \[C:run\]). An app that asks for HTML names no picture.
+    #[must_use]
+    pub fn shows_html(&self) -> bool {
+        self.markup == Markup::Html && self.accept.split(',').any(|t| t.trim_start().starts_with("image/"))
+    }
+
     /// The profile of a browser that sent `accept`, over WSP when `wsp` (markup by [`Markup::of`]).
     #[must_use]
     pub fn of(wsp: bool, accept: &str) -> Profile {

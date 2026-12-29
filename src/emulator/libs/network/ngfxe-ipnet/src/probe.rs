@@ -400,7 +400,7 @@ pub fn serve(r: &Req, m: Markup, path: &str) -> Resp {
                 let s = format!("{f}/{w}x{h}/{q}");
                 let blocks = [
                     para(alloc::vec![text(&s)]),
-                    para(alloc::vec![Inline::Image(format!("/t/p/{s}"), format!("[{s}]"))]),
+                    para(alloc::vec![Inline::Image(format!("/t/p/{s}"), format!("[{s}]"), None)]),
                     para(alloc::vec![text("after"), Inline::Break, lk("/t/i", "Pictures")]),
                 ];
                 return page(m, &s, &blocks);

@@ -6,7 +6,8 @@
 //! items with a bullet or number; table rows, cells joined by ` | `; bold; line breaks; links, resolved against the
 //! page or its `<base>` and rewritten for the phone; images, at most [`IMAGES_MAX`] (a lazy loader's `data-src` when
 //! `src` is a placeholder, else the first of `srcset`; never a `data:` URI, an SVG, or one 2 pixels wide or high or
-//! less); forms ([`crate::doc::Field`]); a `<meta refresh>` target as a first link; `noscript` content (the phone runs
+//! less), for a page as HTML with the size the site gives them, scaled as the pictures are ([`image::fit`]); forms
+//! ([`crate::doc::Field`]); a `<meta refresh>` target as a first link; `noscript` content (the phone runs
 //! no script). Dropped: the elements in [`SKIP`], a button outside a form, and every element marked hidden (`hidden`,
 //! `aria-hidden="true"`, inline `display:none` or `visibility:hidden`). The title is `<title>`, else the first
 //! heading, else the host.
@@ -20,7 +21,7 @@ use alloc::vec::Vec;
 
 use crate::doc::{Block, Doc, Field, Form, FormPart, Inline};
 use crate::html::{self, Tok};
-use crate::url;
+use crate::{image, url};
 
 /// The most images a document keeps \[S\]: each is another request over a slow link.
 pub(crate) const IMAGES_MAX: usize = 16;
@@ -112,8 +113,10 @@ fn finish_option(opts: &mut Options, cur: &mut Option<(String, String)>) {
 }
 
 #[derive(Default)]
-struct Builder {
+struct Builder<'a> {
     base: String,
+    /// The browser's pictures, when its pages name their size.
+    sizes: Option<&'a image::Policy>,
     doc: Doc,
     cur: Vec<Inline>,
     heading: bool,
@@ -155,7 +158,7 @@ fn hidden(attrs: &[(String, String)]) -> bool {
     })
 }
 
-impl Builder {
+impl Builder<'_> {
     fn resolve(&self, href: &str) -> Option<String> {
         url::resolve(&self.base, href).and_then(|u| url::for_phone(&u))
     }
@@ -320,7 +323,7 @@ impl Builder {
                 if trail {
                     self.cur.push(Inline::Text(String::from(" ")));
                 }
-            } else if let Some(Inline::Image(_, alt)) = self.cur.last() {
+            } else if let Some(Inline::Image(_, alt, _)) = self.cur.last() {
                 // an image link: the image, then a link with its alt text below
                 let alt = if alt.is_empty() {
                     String::from("[link]")
@@ -352,14 +355,14 @@ impl Builder {
     }
 
     fn image(&mut self, attrs: &[(String, String)]) {
-        let small = |k: &str| {
-            html::attr(attrs, k)
-                .and_then(|v| v.trim_end_matches("px").parse::<u32>().ok())
-                .is_some_and(|v| v <= 2)
-        };
-        if small("width") || small("height") {
+        let given = |k: &str| html::attr(attrs, k).and_then(|v| v.trim_end_matches("px").parse::<u32>().ok());
+        let (width, height) = (given("width"), given("height"));
+        if [width, height].into_iter().flatten().any(|v| v <= 2) {
             return;
         }
+        let size = self
+            .sizes
+            .and_then(|p| Some(image::fit(width?, height?, p.max_w, p.max_h)));
         let pick = |k: &str| html::attr(attrs, k).filter(|v| !v.trim().is_empty() && !v.trim().starts_with("data:"));
         let src = pick("src")
             .filter(|s| !s.contains("placeholder") && !s.contains("blank.gif") && !s.contains("spacer"))
@@ -389,7 +392,7 @@ impl Builder {
                     l.2 = true;
                 }
                 if self.form.is_none() {
-                    self.cur.push(Inline::Image(u, alt));
+                    self.cur.push(Inline::Image(u, alt, size));
                 }
             }
             _ => {
@@ -739,11 +742,13 @@ impl Builder {
     }
 }
 
-/// The document built from the page text `src`, found at the URL `base`.
+/// The document built from the page text `src`, found at the URL `base`; its images keep the size their site gives, as
+/// `sizes` scales them (`None`: no size).
 #[must_use]
-pub(crate) fn build(src: &str, base: &str) -> Doc {
+pub(crate) fn build(src: &str, base: &str, sizes: Option<&image::Policy>) -> Doc {
     let mut b = Builder {
         base: String::from(base),
+        sizes,
         ..Builder::default()
     };
     for t in html::tokenize(src, TOKENS_MAX) {
@@ -831,7 +836,7 @@ mod tests {
             <noscript>Turn on scripts</noscript><svg><text>no</text></svg>
             <button onclick="x()">Menu</button><template><p>no</p></template>
             </article></main></body></html>"#;
-        let d = build(page, "https://ex.org/news/today");
+        let d = build(page, "https://ex.org/news/today", None);
         assert_eq!(d.title, "The News");
         let want = [
             Block::Heading(alloc::vec![Inline::Text(s("Big story"))]),
@@ -850,7 +855,7 @@ mod tests {
             Block::Para(alloc::vec![Inline::Text(s("2. second"))]),
             Block::Para(alloc::vec![Inline::Text(s("a | b"))]),
             Block::Para(alloc::vec![
-                Inline::Image(s("http://ex.org/pics/a.jpg"), s("A picture")),
+                Inline::Image(s("http://ex.org/pics/a.jpg"), s("A picture"), None),
                 Inline::Text(s(" [Logo]")),
             ]),
             Block::Para(alloc::vec![Inline::Text(s("Turn on scripts"))]),
@@ -872,7 +877,7 @@ mod tests {
             <input type="radio" name="r" value="a"><input type="radio" name="r" value="b" checked>
             <select name="s"><option>One<option value="2" selected>Two</select>
             <textarea name="m">hi</textarea><button type="submit">Go</button></form>"#;
-        let d = build(page, "http://ex.org/");
+        let d = build(page, "http://ex.org/", None);
         let Block::Form(f) = &d.blocks[0] else {
             panic!("{:?}", d.blocks)
         };
@@ -923,6 +928,7 @@ mod tests {
             r#"<head><base href="http://cdn.ex.org/x/"><meta http-equiv="refresh" content="0; URL='next.html'"></head>
                <body><a href="a">A</a></body>"#,
             "http://ex.org/",
+            None,
         );
         assert_eq!(
             d.blocks[0],
