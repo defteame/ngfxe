@@ -5,7 +5,7 @@
 How to run ngfxe and what you can do with a phone in it. This page is for people who use the apps, and for people who
 build ngfxe themselves.
 
-ngfxe runs as a desktop app, a web app and a command line. They are three front ends over one emulator core
+ngfxe runs as a desktop app, a web app, an Android app and a command line. They are front ends over one emulator core
 ([the apps](../architecture/apps.md)). No firmware is included in the repository: you provide your own
 ([the firmware you bring](#the-firmware-you-bring)).
 
@@ -19,6 +19,7 @@ On this page:
 - [Building from source](#building-from-source)
 - [The desktop app](#the-desktop-app), [the web app](#the-web-app) and [the command line](#the-command-line): how to
   build and start each
+- [The Android app](#the-android-app): how to install it, and what is different in it
 - [Where things are kept](#where-things-are-kept)
 - [Common problems](#common-problems)
 
@@ -156,9 +157,9 @@ Which registry is asked depends on the program:
 - The web app asks the registry its `env.json` names. ngfxe's own registry, `https://files.ngfxe.com/registry.json`,
   answers ngfxe's own sites only. A web app you run yourself lists the flash images of a registry of yours, and those
   you build or import.
-- The desktop app asks none until you turn one on. The banner above a model's list offers ngfxe's registry.
-  *Settings › Registries…* adds others by address (with their signing key, if you have it), orders them and turns
-  them on or off. `NGFXE_IMAGE_SERVER` names one registry to ask instead.
+- The desktop app and the Android app ask none until you turn one on. The banner above a model's list offers ngfxe's
+  registry. *Settings › Registries…* adds others by address (with their signing key, if you have it), orders them and
+  turns them on or off. `NGFXE_IMAGE_SERVER` names one registry to ask instead.
 - The command line asks the one you name: `ngfxe images list --server ngfxe` for ngfxe's, or `--server URL|DIR`.
 
 `ngfxe factory publish --out DIR` makes a registry of your own flash images, in a folder outside any git work tree
@@ -946,6 +947,43 @@ A copy you build never asks.
 `cargo xtask desktop --bundle` makes the portable zips under `desktop-packages/` in Cargo's target folder:
 `ngfxe-windows-x64-portable.zip` and the firmware studio's. The first also holds the command line, `ngfxe.exe`.
 `--installers` adds unsigned per-user installers, without the command line.
+
+## The Android app
+
+ngfxe for Android is an early version. On a mid-range device ringing and calls run at 40 to 80 % of full speed,
+depending on the phone, and their sound breaks up. Idle runs at full speed. On the 6220 and the 6610i the DSP's stand-in
+(HLE) keeps up in calls too: choose it under *DSP* in the phone's configuration.
+
+You need Android 10 or later, a 64-bit ARM processor, and Android System WebView 116 or later, which your app store keeps
+up to date.
+
+1. On the device, download `ngfxe-android.apk` from [the release](https://github.com/defteame/ngfxe/releases).
+2. Open the file. Android asks whether the app you opened it with may install apps: allow it, and take it back in
+   Android's settings afterwards if you like.
+3. In ngfxe, choose a phone. The banner above the model's list offers ngfxe's registry of ready-made flash images: turn
+   it on and pick one.
+
+It runs the 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310. The other phones need more than it
+can give them yet.
+
+Android updates an app only with a file signed by the same key. To compare the key yourself, run
+`apksigner verify --print-certs ngfxe-android.apk` (it comes with Android's build tools). The certificate is
+[`release.pem`](../../deploy/android/release.pem), `CN=ngfxe`, and its SHA-256 is
+
+```text
+CE:4B:13:05:24:A3:D6:30:EF:08:DA:70:DF:A6:53:B3:92:E3:6E:C1:D8:DA:59:D9:B1:C8:41:9C:27:9F:DF:1F
+```
+
+- Updates: the app doesn't look for them. Download the newer file and open it. Your phones stay.
+- Full screen: Android's bars are away. Swipe from an edge to see them for a moment, or turn *Full screen* off in the
+  *View* menu.
+- Back closes what is open in ngfxe, then puts the app away. The phone stops there and goes on when you come back.
+- A call or an alarm of the device's own, its silent mode and pulled headphones hush the phone.
+- Your phones are kept in the app. Uninstalling it deletes them, and Android's own backup doesn't have them: use
+  *Export everything…* first ([keeping your phones](#keeping-your-phones)).
+- A phone starts from a ready-made flash image, from a registry or a file you have. The app doesn't build one from
+  Nokia's firmware files yet.
+- Not in the app yet: PC tools, the phone's content, and the device's own camera and microphone for the phone's.
 
 ## The web app
 
