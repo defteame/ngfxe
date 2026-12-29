@@ -63,6 +63,34 @@ describe("the immersive view", () => {
     expect(requestFullscreen).toHaveBeenCalledOnce();
   });
 
+  it("asks for the keys that a browser keeps, for a phone with a Ctrl key alone", async () => {
+    const requestFullscreen = vi.fn((_: unknown) => Promise.resolve());
+    const lock = vi.fn(() => Promise.resolve());
+    const unlock = vi.fn();
+    const doc = {
+      fullscreenEnabled: true,
+      fullscreenElement: null as Element | null,
+      documentElement: { requestFullscreen },
+      exitFullscreen: () => Promise.resolve(),
+      defaultView: { navigator: { keyboard: { lock, unlock } } },
+    };
+    const turn = async (on: boolean, ctrl?: number) => {
+      const typing = { shift: [], third: 0, third_apart_ms: 0, keys: [], ...(ctrl !== undefined && { ctrl }) };
+      setImmersiveFrom({ setImmersive: vi.fn(), phone: { face: { typing } } }, on, doc as unknown as Document);
+      await Promise.resolve();
+      doc.fullscreenElement = on ? document.body : null;
+    };
+    await turn(true);
+    expect([requestFullscreen.mock.lastCall, lock.mock.calls]).toEqual([[undefined], []]);
+    await turn(false);
+    await turn(true, 1);
+    expect(requestFullscreen).toHaveBeenLastCalledWith({ keyboardLock: "browser" });
+    expect(lock).toHaveBeenCalledExactlyOnceWith(["Escape", "KeyN", "KeyT", "KeyW"]);
+    unlock.mockClear();
+    await turn(false, 1);
+    expect(unlock).toHaveBeenCalledOnce();
+  });
+
   it("is off on a desktop's window unless turned on, and kept in this browser", async () => {
     const h = await phone(1440, null);
     expect(view()).toBeNull();

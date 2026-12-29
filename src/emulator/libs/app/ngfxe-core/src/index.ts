@@ -90,7 +90,7 @@ export {
 export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files.ts";
 export { reportOf } from "./report.ts";
 export { Held, modifierOf, onMac, reachedOn, targetOf, verdict } from "./keys.ts";
-export { ACCENT, bringsCtrl, characterOf, keyboardOn } from "./typing.ts";
+export { ACCENT, NumberBlock, bringsCtrl, characterOf, keyboardOn } from "./typing.ts";
 export { dimFactor, exactSize } from "./display.ts";
 export { glassOf, pictureSize } from "./glass.ts";
 export { noBroadcast, noService, smsCount, smsNoSender, smsSender } from "./sms.ts";

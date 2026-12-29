@@ -356,6 +356,43 @@ describe("the page's keys", () => {
       expect(typed("MacIntel", "KeyL", { key: "@", altKey: true })).toBe("@");
     });
 
+    it("take the number block without NumLock for the keys named on it, a release as its press", () => {
+      const kb = vi.spyOn(c.core, "keyboard");
+      const code = () => kb.mock.lastCall?.[0].code;
+      key(document.body, "Numpad7", true, { key: "Home" });
+      expect(code()).toBe("Home");
+      key(document.body, "Numpad7", false, { key: "7" });
+      expect(code()).toBe("Home");
+      key(document.body, "Numpad7", true, { key: "7" });
+      expect(code()).toBe("Numpad7");
+      key(document.body, "Numpad7", false, { key: "7" });
+      // closed it is a phone with number keys: its figures
+      c.core.command({ cmd: "pose", pose: 0 });
+      key(document.body, "Numpad4", true, { key: "ArrowLeft" });
+      expect([code(), downs()]).toEqual(["Numpad4", ["4"]]);
+      key(document.body, "Numpad4", false, { key: "ArrowLeft" });
+    });
+
+    it("keep the browser's menu closed for a Menu key that the phone took", () => {
+      const menu = () => {
+        const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        document.body.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      expect(menu()).toBe(false);
+      key(document.body, "ContextMenu", true);
+      expect(downs()).toEqual(["kb-menu"]);
+      key(document.body, "ContextMenu", false);
+      expect(menu()).toBe(true);
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(menu()).toBe(false);
+      key(document.body, "ContextMenu", true);
+      key(document.body, "ContextMenu", false);
+      key(document.body, "KeyA", true);
+      key(document.body, "KeyA", false);
+      expect(menu()).toBe(false);
+    });
+
     it("say that the phone lacks a sign, not at every key in a row, and once that its letters are Latin", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const show = vi.spyOn(c.store.getState(), "showNotice");

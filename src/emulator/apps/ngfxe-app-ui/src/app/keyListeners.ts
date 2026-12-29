@@ -10,15 +10,17 @@
 //
 // A key that types a character goes by it, whatever the computer's layout. Where the phone lacks the character, the app's
 // line says so (`../model/input/keyHints.ts`), since nothing on the phone shows why. The key that moves a phone's lid is
-// the page's, wherever the phone's key map leaves it.
+// the page's, wherever the phone's key map leaves it. A browser may open its own menu for the computer's Menu key and for
+// Shift+F10 though the phone took the press (Firefox does): that menu is kept closed.
 
-import { SHORTCUT_NAMES, bringsCtrl, characterOf, onMac } from "@ngfxe/core";
+import { NumberBlock, SHORTCUT_NAMES, bringsCtrl, characterOf, keyboardOn, onMac } from "@ngfxe/core";
 
 import { boundTo } from "@ngfxe/ui-kit/registry";
 import type { Core, WindowCommand } from "../core/types";
 import type { AppStore } from "../store/store";
 import { hinter, hintOfLacks } from "../model/input/keyHints";
 import { isModifier, routeFor } from "../model/input/keyRoute";
+import { shownPose } from "../model/skin/views";
 import { APP_COMMANDS, contextNow } from "./commands";
 import { PAGE_KEYS, PHONE_PAGE_KEYS } from "./paletteCommands";
 
@@ -38,7 +40,12 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     store.getState().showNotice({ text, error: false });
   });
 
+  const block = new NumberBlock();
+  // the last key pressed opens a menu in a browser, and the phone took it
+  let menuKey = false;
+
   const onKey = (e: KeyboardEvent, down: boolean) => {
+    if (down) menuKey = false;
     const s = store.getState();
     const p = s.phone;
     if (!p || e.code === "" || e.code === "Unidentified" || e.isComposing) return;
@@ -49,7 +56,8 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
       return;
     }
     const typed = down ? characterOf(e, mac) : undefined;
-    const v = core.keyboard({ code: e.code, down, repeat: e.repeat, textFocus: route !== "phone", typed });
+    const code = block.codeOf(e, down, keyboardOn(p.face, shownPose(p)) !== null);
+    const v = core.keyboard({ code, down, repeat: e.repeat, textFocus: route !== "phone", typed });
     let action = "-";
     const command = v.shortcut === null ? undefined : windowCommand(v.shortcut);
     if (command !== undefined && down) {
@@ -59,6 +67,7 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
     } else if (v.prevent && route === "phone") {
       e.preventDefault();
       action = "phone";
+      menuKey ||= down && (e.code === "ContextMenu" || (e.code === "F10" && e.shiftKey));
       if (down && bringsCtrl(e, platform)) {
         core.keyboard({ code: "ControlLeft", down: false, repeat: false, textFocus: false });
       }
@@ -95,6 +104,12 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
   const blur = () => {
     lost("blur");
   };
+  const pointer = () => {
+    menuKey = false;
+  };
+  const menu = (e: Event) => {
+    if (menuKey) e.preventDefault();
+  };
   const visibility = () => {
     if (!doc.hidden) return;
     lost("hidden");
@@ -103,11 +118,15 @@ export function installKeys(store: AppStore, core: Core, win: Window = window): 
 
   win.addEventListener("keydown", keydown, true);
   win.addEventListener("keyup", keyup, true);
+  win.addEventListener("pointerdown", pointer, true);
+  win.addEventListener("contextmenu", menu, true);
   win.addEventListener("blur", blur);
   doc.addEventListener("visibilitychange", visibility);
   return () => {
     win.removeEventListener("keydown", keydown, true);
     win.removeEventListener("keyup", keyup, true);
+    win.removeEventListener("pointerdown", pointer, true);
+    win.removeEventListener("contextmenu", menu, true);
     win.removeEventListener("blur", blur);
     doc.removeEventListener("visibilitychange", visibility);
   };

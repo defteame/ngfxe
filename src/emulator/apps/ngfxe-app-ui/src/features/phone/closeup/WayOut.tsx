@@ -6,13 +6,14 @@ import { Minimize2Icon } from "lucide-react";
 
 import { ClusterButton, ControlCluster } from "@ngfxe/ui-kit/components/control-cluster";
 import { Kbd } from "@ngfxe/ui-kit/components/form";
-import { Tip } from "@ngfxe/ui-kit/components/tooltip";
+import { inDesktop } from "../../../core/env";
 import { useAppStore } from "../../../store/context";
 import { setImmersiveFrom } from "../immersive";
 
-/** `esc`: the phone has an Esc key, which the computer's is outside full screen. */
+/** `esc`: the phone has an Esc key, which the computer's is: held, that leaves a browser's full screen. */
 export function WayOut({ esc }: { esc: boolean }) {
   const store = useAppStore();
+  const key = !esc ? "Esc" : inDesktop() ? null : "Hold Esc";
   return (
     <ControlCluster
       className="absolute top-(--chrome-inset) right-(--chrome-inset) z-(--z-chrome)"
@@ -21,17 +22,15 @@ export function WayOut({ esc }: { esc: boolean }) {
         e.stopPropagation();
       }}
     >
-      <Tip tip="The phone's own Esc is its key left of 1" off={!esc}>
-        <ClusterButton
-          onClick={() => {
-            setImmersiveFrom(store.getState(), false);
-          }}
-        >
-          <Minimize2Icon aria-hidden="true" />
-          Leave full screen
-          <Kbd>Esc</Kbd>
-        </ClusterButton>
-      </Tip>
+      <ClusterButton
+        onClick={() => {
+          setImmersiveFrom(store.getState(), false);
+        }}
+      >
+        <Minimize2Icon aria-hidden="true" />
+        Leave full screen
+        {key === null ? null : <Kbd>{key}</Kbd>}
+      </ClusterButton>
     </ControlCluster>
   );
 }

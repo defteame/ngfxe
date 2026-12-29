@@ -11,7 +11,16 @@
 import type { KeyboardOptions, NgfxeCore } from "./api.ts";
 import { KEY_CODES, MODS } from "./generated/protocol.ts";
 import type { Face, KeyBindings, KeyChord, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
-import { aimOf, bringsCtrl, characterOf, strokeOfSign, typesSign, withCommand } from "./typing.ts";
+import {
+  NumberBlock,
+  aimOf,
+  bringsCtrl,
+  characterOf,
+  keyboardOn,
+  strokeOfSign,
+  typesSign,
+  withCommand,
+} from "./typing.ts";
 import type { Keyboard } from "./typing.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
@@ -400,10 +409,12 @@ export function attachKeys(core: NgfxeCore, target: EventTarget, options: Keyboa
   const persist = options.persistOnHide ?? true;
   const mac = onMac();
   const { platform = "" } = (globalThis as { navigator?: { platform?: string } }).navigator ?? {};
+  const block = new NumberBlock();
   const key = (down: boolean) => (ev: Event) => {
     const k = ev as KeyboardEvent;
+    const keyboard = core.face !== null && keyboardOn(core.face, core.status?.pose) !== null;
     const v = core.keyboard({
-      code: k.code,
+      code: block.codeOf(k, down, keyboard),
       down,
       repeat: k.repeat,
       textFocus: options.textFocus?.() ?? false,

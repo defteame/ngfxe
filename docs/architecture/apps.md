@@ -544,6 +544,10 @@ line presses the phone's key of its own name, so the map has no line for a figur
   it with them, and is laid over today's map (`ngfxe_app_model::keymap::kept`). When that is saved, the earlier file
   stays beside it as `keymap-before.ini`.
 - An open phone takes Tab and Escape too. Ctrl+K (⌘K) opens the page's commands from there.
+- Without NumLock the number block's keys are Home, End and the arrows on a phone's keyboard, as their names say. On
+  number keys they stay the figures.
+- A browser's full screen gives the phone the keys that a browser keeps otherwise, Escape and Ctrl with N, T and W,
+  where the phone has a Ctrl key and the browser can (`src/features/phone/immersive.ts`). Escape held leaves it.
 - No key has the power key, a charger, a headset, a cable or the SIM card: the menus have them, and a person may give
   each a line. The hint line says once where a phone without letter keys is written on: with its number keys, or on its
   display.

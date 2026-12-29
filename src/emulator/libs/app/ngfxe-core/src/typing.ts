@@ -41,6 +41,36 @@ export function characterOf(e: KeyboardEvent, mac: boolean): string | undefined 
   return Array.from(e.key).length === 1 ? e.key.replace(/\p{Zs}/u, " ") : undefined;
 }
 
+/** The names that the number block's keys have beside their figures (`KeyboardEvent.key`, as `code` too). */
+const ON_THE_BLOCK: ReadonlySet<string> = new Set([
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Insert",
+  "Delete",
+]);
+
+/** The number block on a phone's keyboard: without NumLock its keys are the ones whose names they have, Home and the
+ *  arrows, and a key's release goes where its press did. On a phone with number keys they stay its figures. */
+export class NumberBlock {
+  private readonly pressed = new Map<string, string>();
+
+  /** The key an edge counts for; `keyboard`: a person reaches a phone's keyboard. */
+  codeOf(e: KeyboardEvent, down: boolean, keyboard: boolean): string {
+    const before = this.pressed.get(e.code);
+    this.pressed.delete(e.code);
+    if (!down) return before ?? e.code;
+    if (!keyboard || !e.code.startsWith("Numpad") || !ON_THE_BLOCK.has(e.key)) return e.code;
+    this.pressed.set(e.code, e.key);
+    return e.key;
+  }
+}
+
 /** Whether a key-down is the right Alt of a layout with AltGr on Windows, which presses a left Ctrl before it that no
  *  finger did: a phone that has both keys keeps the Alt's alone. */
 export function bringsCtrl(e: KeyboardEvent, platform: string): boolean {

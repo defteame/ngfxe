@@ -13,6 +13,10 @@
 // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html),
 // a manifest's `fullscreen` is taken as standalone (https://bugs.webkit.org/show_bug.cgi?id=264218,
 // https://bugs.webkit.org/show_bug.cgi?id=280181), and an iPhone gives a page no Fullscreen API.
+//
+// A full screen may have keys that a browser keeps otherwise (`KEPT_ELSEWHERE`), and asks for them for a phone with a Ctrl
+// key: Chrome by its Keyboard Lock (https://wicg.github.io/keyboard-lock/), Safari and Firefox by an option of the
+// request, which another browser leaves unread. Held, Esc leaves such a full screen all the same.
 
 import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
@@ -22,6 +26,7 @@ import { overlayOpen } from "@ngfxe/ui-kit/overlay";
 import { inDesktop } from "../../core/env";
 import { useApp, useAppStore } from "../../store/context";
 import { installStore } from "../../store/install";
+import type { Face } from "../../core/types";
 import type { AppState } from "../../store/store";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 
@@ -50,24 +55,52 @@ export function barLift(bar: number, safeBottom: number): number {
   return Math.max(0, Math.ceil(bar - safeBottom));
 }
 
+/** The keys that a browser keeps from a page outside such a full screen: Esc, and with Ctrl a new window, a new tab and
+ *  the tab's end. */
+const KEPT_ELSEWHERE = ["Escape", "KeyN", "KeyT", "KeyW"];
+
+/** What browsers have for it that TypeScript's own types don't. */
+interface KeyboardLock {
+  keyboard?: { lock?: (codes: string[]) => Promise<void>; unlock?: () => void };
+}
+
+/** The keyboard lock of the browser that shows `doc`, where it has one. */
+const keyboardOf = (doc: Document) => (doc.defaultView?.navigator as KeyboardLock | undefined)?.keyboard;
+
 /** Whether the page asked for full screen with the immersive view (and so leaves it with it). */
 let askedFullscreen = false;
 
 /** The immersive view turned on or off by the person (a menu item, the palette): kept, and the browser's full screen
  *  asked for or left with it where there is one (never in the desktop app, nor on an iPhone). */
-export function setImmersiveFrom(app: Pick<AppState, "setImmersive">, on: boolean, doc: Document = document): void {
+export function setImmersiveFrom(
+  app: Pick<AppState, "setImmersive"> & { phone?: { face: Pick<Face, "typing"> } | null },
+  on: boolean,
+  doc: Document = document,
+): void {
   app.setImmersive(on);
   if (inDesktop()) return;
   if (on) {
     const root = doc.documentElement;
     if (doc.fullscreenEnabled && doc.fullscreenElement === null && typeof root.requestFullscreen === "function") {
       askedFullscreen = true;
-      root.requestFullscreen().catch(() => {
-        askedFullscreen = false;
-      });
+      const ctrl = app.phone?.face.typing?.ctrl !== undefined;
+      const asked = ctrl ? { keyboardLock: "browser" } : undefined;
+      root
+        .requestFullscreen(asked as FullscreenOptions | undefined)
+        .then(() =>
+          ctrl
+            ? keyboardOf(doc)
+                ?.lock?.(KEPT_ELSEWHERE)
+                .catch(() => undefined)
+            : undefined,
+        )
+        .catch(() => {
+          askedFullscreen = false;
+        });
     }
   } else if (doc.fullscreenElement !== null && askedFullscreen) {
     askedFullscreen = false;
+    keyboardOf(doc)?.unlock?.();
     doc.exitFullscreen().catch(() => undefined);
   }
 }
@@ -83,6 +116,7 @@ export function useFullscreenLeft(doc: Document = document): void {
     const left = () => {
       if (doc.fullscreenElement !== null || !askedFullscreen) return;
       askedFullscreen = false;
+      keyboardOf(doc)?.unlock?.();
       latest.current.getState().setImmersive(false);
     };
     doc.addEventListener("fullscreenchange", left);
