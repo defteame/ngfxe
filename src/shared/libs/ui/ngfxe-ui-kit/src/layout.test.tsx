@@ -60,6 +60,7 @@ describe("a page turned in an upright phone's window", () => {
     root.getBoundingClientRect = () => new DOMRect(0, 0, 390, 844);
     for (const [name, value] of [["clientWidth", 390] as const, ["clientHeight", 844] as const])
       Object.defineProperty(root, name, { configurable: true, value });
+    vi.stubGlobal("screen", { width: 390, height: 844 });
     vi.stubGlobal("matchMedia", (q: string) => ({
       matches: upright.matchMedia(q).matches,
       addEventListener: () => undefined,
@@ -78,7 +79,10 @@ describe("a page turned in an upright phone's window", () => {
 
   it("is on its side and still a phone's", () => {
     expect(readLayout(upright).orientation).toBe("portrait");
+    // the phone alone lies: the page stands
     askFrame({ hold: "right" });
+    expect(readLayout(upright).orientation).toBe("portrait");
+    askFrame({ hold: "right", turned: true });
     expect(readLayout(upright)).toMatchObject({ viewport: "phone", orientation: "landscape" });
   });
 
@@ -87,7 +91,7 @@ describe("a page turned in an upright phone's window", () => {
     render(<Show out={out} />);
     expect(out.at(-1)?.orientation).toBe("portrait");
     act(() => {
-      askFrame({ hold: "right" });
+      askFrame({ hold: "right", turned: true });
     });
     expect(out.at(-1)?.orientation).toBe("landscape");
     act(() => {

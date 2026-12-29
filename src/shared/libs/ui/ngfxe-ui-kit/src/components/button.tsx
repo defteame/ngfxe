@@ -6,10 +6,10 @@
 // - One state model: hover a fill, pressed a stronger one (set on pointerdown, so a tap shows at once); disabled dimmed
 //   with the pointer kept, so its reason still shows; one focus ring. `destructive-soft` is the destructive colour on
 //   its own tint; `destructive-ghost` the colour alone, the ghost's steps under the pointer and while held (a quiet
-//   Stop).
+//   Stop); `primary-ghost` the same in the accent colour, for a ghost that is to be found now.
 // - The secondary button is the quiet tint with no line (`--tint`, the same step on every surface); `outline` is its
 //   other name, the same button. A ghost or secondary toggle that is on (`aria-pressed`) takes the selection's tint and
-//   line, the one line a button draws (a state's); a link to the page shown (`aria-current="page"`) a neutral fill and no
+//   line, the one line a button draws (a state's), but in a bar the pressed step alone; a link to the page shown (`aria-current="page"`) a neutral fill and no
 //   line (`--nav-current`); a menu's trigger keeps its hover fill while its menu is open.
 // - `pull` draws a ghost back by its padding so its words line up with the text beside it; `flush` keeps a line of
 //   text its height round a button in it; `loading` shows a spinner in the icon's place.
@@ -103,6 +103,8 @@ const buttonVariants = cva(
           "text-destructive not-disabled:hover:overlay-hover not-disabled:pressed:overlay-pressed demo-hover:overlay-hover",
           "not-disabled:pressed:text-destructive-text-hover",
         ],
+        "primary-ghost":
+          "text-primary not-disabled:hover:overlay-hover not-disabled:pressed:overlay-pressed demo-hover:overlay-hover",
         outline: SECONDARY,
         secondary: SECONDARY,
         ghost: [
@@ -134,6 +136,8 @@ const buttonVariants = cva(
         bar: [
           BAR_ITEM,
           "gap-1.5 px-2 text-note has-[>svg]:px-1.5 aria-[haspopup=menu]:aria-expanded:bg-hover data-popup-open:bg-hover data-[state=open]:bg-hover",
+          // pressed and not yet done, it looks as it does while it is held: nothing in a bar is filled with a hue
+          "aria-pressed:bg-transparent aria-pressed:overlay-pressed aria-pressed:shadow-none",
         ],
         "icon-bar": [BAR_ITEM, "px-0"],
         /* a row of actions' small button whose words may take two lines (its height grows with them) */

@@ -50,15 +50,19 @@ export function motionEase(token: string, el: Element = document.documentElement
 
 /**
  * Lays a box whose layout changed over its old box (`first`) and eases it into its own: one transform from its top
- * left, on `duration` and `easing`; nothing where it did not move, under reduced motion, or without animations.
+ * left, on `duration` and `easing`; nothing where it did not move, under reduced motion, or without animations. `last`:
+ * its own box, in the directions `first` is in.
  * Returns the animation, to cancel; its end leaves no style behind.
  */
 export function flip(
   el: HTMLElement,
   first: DOMRect,
-  { duration = "--dur-size", easing = "--ease-out" }: { duration?: string; easing?: string } = {},
+  {
+    duration = "--dur-size",
+    easing = "--ease-out",
+    last = boxOf(el),
+  }: { duration?: string; easing?: string; last?: DOMRect } = {},
 ): Animation | null {
-  const last = boxOf(el);
   const ms = motionMs(duration);
   if (ms <= 0 || typeof el.animate !== "function" || last.width <= 0 || first.width <= 0) return null;
   const k = first.width / last.width;
@@ -298,7 +302,7 @@ export function Stow({
   ...props
 }: Omit<ComponentProps<"div">, "children"> & {
   shown: boolean;
-  edge?: "bottom" | "right";
+  edge?: "bottom" | "right" | "left";
   away?: "slide" | "fade";
   children: ReactNode;
 }) {
@@ -318,10 +322,8 @@ export function Stow({
           slide ? "size-full" : "flex flex-col items-end",
           !shown &&
             (slide
-              ? edge === "bottom"
-                ? "translate-y-full"
-                : "translate-x-full"
-              : cn("opacity-0", edge === "bottom" ? "translate-y-2" : "translate-x-2")),
+              ? { bottom: "translate-y-full", right: "translate-x-full", left: "-translate-x-full" }[edge]
+              : cn("opacity-0", { bottom: "translate-y-2", right: "translate-x-2", left: "-translate-x-2" }[edge])),
         )}
       >
         {children}

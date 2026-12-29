@@ -34,7 +34,8 @@ export interface Item<P extends string = string> {
   shortcut?: string | undefined;
   keywords?: readonly string[];
   disabled?: boolean;
-  /** What a hover says: why it is greyed, or what its short words leave out. */
+  /** Why it is greyed, said on its row where there is room (`reasonOf`), else on a hover; of one that can act, what
+   *  its short words leave out, on a hover. */
   hint?: string | undefined;
   /** A tick's state, or whether a choice is the one in force (an item of ticks with none is an action among them). */
   on?: boolean;
@@ -50,8 +51,9 @@ export interface Item<P extends string = string> {
 type Kind = "actions" | "ticks" | "choice";
 
 /** How a sheet draws a registration where room is short (`components/commands.tsx`'s `SheetBlocks`): a stepper, a
- *  segmented control, a native select, a switch, a row of ticks. */
-export type Compact = "stepper" | "segments" | "select" | "switch" | "chips";
+ *  segmented control, a native select, a switch, a row of ticks, each on a row beside its name; or its items as rows of
+ *  their own: a choice's with a tick at the end of the one in force, an action's with its icon there. */
+export type Compact = "stepper" | "segments" | "select" | "switch" | "chips" | "rows";
 
 /** A registration of commands. */
 export interface Registration<C, P extends string = string, M extends string = string> {
@@ -108,6 +110,13 @@ export function itemsFor<C, P extends string, M extends string>(
     });
   }
   return out;
+}
+
+/** Why none of a registration's items can act now, where they all say the same: its row says it once, in place of the
+ *  control. */
+export function reasonOf(g: { readonly items: readonly Pick<Item, "disabled" | "hint">[] }): string | undefined {
+  const hint = g.items[0]?.hint;
+  return hint !== undefined && g.items.every((i) => i.disabled === true && i.hint === hint) ? hint : undefined;
 }
 
 /** An item's words standing alone (a palette's): its own `title`, else a choice's label before its words. */

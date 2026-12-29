@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // An app's frame: the page as a shell lays it out, in slots: a bar over the stage (`top`), what stands at the stage's
-// start (`start`: a rail and its panel), the stage (`stage`), a bar under it (`bottom`) with what stands at its end
+// start (`start`: a rail and its panel), the stage (`stage`), a bar along its side (`side`) or under it (`bottom`) with what stands at its end
 // whatever it holds (`bottomEnd`: a toggle, or the stage's controls joining the bar), and what floats over the page
 // (`overlays`: sheets, dialogs). It never scrolls (`overflow-clip`; its parts scroll themselves) and is the container
 // for its parts' container queries (`@container/page`). It paints no background: the page's shows in the safe areas
@@ -24,6 +24,8 @@ export interface AppFrameProps {
   stage: ReactNode;
   bottom?: ReactNode;
   bottomEnd?: ReactNode;
+  /** A bar along one side of the stage in place of one under it: at the right edge of the page or at its left. */
+  side?: { at: "left" | "right"; bar: ReactNode } | null;
   overlays?: ReactNode;
   /** The bars in their rows, or over the stage. */
   bars?: "in" | "over";
@@ -41,6 +43,7 @@ export function AppFrame({
   stage,
   bottom,
   bottomEnd,
+  side = null,
   overlays,
   bars = "in",
   away = false,
@@ -51,6 +54,19 @@ export function AppFrame({
   const over = bars === "over";
   const gone = over && away;
   const hasTop = top !== undefined && top !== null;
+  const beside =
+    side === null ? null : (
+      <div
+        className={cn(
+          over ? cn("absolute inset-y-0 z-(--z-chrome)", side.at === "left" ? "left-0" : "right-0", SLIDE) : "contents",
+          gone && (side.at === "left" ? "-translate-x-full" : "translate-x-full"),
+        )}
+        inert={gone}
+        data-bars="side"
+      >
+        {side.bar}
+      </div>
+    );
   return (
     <div
       {...data}
@@ -78,14 +94,18 @@ export function AppFrame({
       </div>
       <div
         className={cn(
-          "flex min-h-0 min-w-0 pr-(--safe-right)",
-          (start === undefined || start === null) && "pl-(--safe-left)",
+          "flex min-h-0 min-w-0",
+          // the safe area at a bar's side is the bar's
+          (over || side?.at !== "right") && "pr-(--safe-right)",
+          (start === undefined || start === null) && (over || side?.at !== "left") && "pl-(--safe-left)",
           over && "pt-(--safe-top) pb-(--safe-bottom)",
         )}
         data-slot="app-frame-middle"
       >
         {start}
+        {side?.at === "left" ? beside : null}
         {stage}
+        {side?.at === "right" ? beside : null}
       </div>
       <div
         ref={bottomRef}

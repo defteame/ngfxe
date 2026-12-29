@@ -39,6 +39,21 @@ describe("the bottom sheet", () => {
     expect(css).not.toMatch(/overflow(-[xy])?: (hidden|auto|scroll);/);
   });
 
+  it("has no handle where told so: its content has another way to close it", async () => {
+    render(
+      <BottomSheet open onOpenChange={() => undefined}>
+        <BottomSheetContent title="View" handle={false}>
+          <button type="button">Close</button>
+        </BottomSheetContent>
+      </BottomSheet>,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="drawer"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-slot="drawer-handle"]')).toBeNull();
+    expect(screen.getByText("View")).toBeTruthy();
+  });
+
   it("stands at once when drawn already open, and moves on the panels' spring after that and whenever it opens", async () => {
     const still = () => document.querySelector('[data-slot="drawer"]')?.classList.contains("transition-none");
     const sheet = (open: boolean) => (

@@ -54,7 +54,7 @@ const tabsListVariants = cva("group/tabs-list inline-flex w-fit items-center tex
     variant: {
       default: "h-control-sm justify-center rounded-md bg-tint p-0.5",
       /* a sheet's tab strip: every tab in sight, sharing the width, its hairline drawn inside it */
-      strip: "@container/strip h-auto w-full shrink-0 justify-stretch bg-transparent hairline-b",
+      strip: "h-auto w-full shrink-0 justify-stretch bg-transparent hairline-b",
       /* a panel's or sheet's row: its hairline drawn inside it, so a wide row scrolls across (its bar hidden) and the
          chosen tab's line stands whole over the hairline */
       line: "h-control w-full shrink-0 scroll-fade-x [scrollbar-width:none] justify-start gap-1 scroll-across bg-transparent hairline-b [&::-webkit-scrollbar]:hidden",
@@ -159,15 +159,15 @@ function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitiv
   );
 }
 
-/** A tab's words in a strip (`TabsList variant="strip"`): `short` where the strip is narrow, the whole name (its
- *  children) where there is room; the whole name is always its accessible name. */
+/** A tab's words in a strip (`TabsList variant="strip"`): `short`, the same however wide the strip is; its accessible
+ *  name is the whole one (its children). */
 function TabLabel({ short, children }: { short: string; children: string }) {
   return (
     <>
-      <span aria-hidden="true" className="max-w-full truncate @3xl/strip:hidden">
+      <span aria-hidden="true" className="max-w-full truncate">
         {short}
       </span>
-      <span className="sr-only @3xl/strip:not-sr-only @3xl/strip:max-w-full @3xl/strip:truncate">{children}</span>
+      <span className="sr-only">{children}</span>
     </>
   );
 }

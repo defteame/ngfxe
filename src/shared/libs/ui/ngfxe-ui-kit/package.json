@@ -12,6 +12,7 @@
     "./components/*": "./src/components/*.tsx",
     "./patterns/*": "./src/patterns/*.tsx",
     "./frame": "./src/frame.ts",
+    "./gravity": "./src/gravity.ts",
     "./frame/*": "./src/frame/*.tsx",
     "./utils": "./src/utils.ts",
     "./format": "./src/format.ts",

@@ -122,6 +122,10 @@
   --hl-width-focus: 2px;
   --hl-fade: 120ms;
   --hl-fade-press: 40ms;
+  --display-point: rgb(110 110 110 / 24%);
+  --display-press: rgb(90 90 90 / 42%);
+  --display-words: rgb(255 255 255 / 78%);
+  --display-track: rgb(255 255 255 / 18%);
   --vibra-rise: 32ms;
   --vibra-fall: 45ms;
   --vibra-beat: 160ms;

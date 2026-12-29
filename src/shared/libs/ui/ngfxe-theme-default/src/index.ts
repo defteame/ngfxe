@@ -551,6 +551,11 @@ export default defineTheme({
     "hl-width-focus": "2px",
     "hl-fade": "120ms",
     "hl-fade-press": "40ms",
+    // on a phone's display: a grey over whatever colour stands there, and the page's own words where it is dark
+    "display-point": "rgb(110 110 110 / 24%)",
+    "display-press": "rgb(90 90 90 / 42%)",
+    "display-words": "rgb(255 255 255 / 78%)",
+    "display-track": "rgb(255 255 255 / 18%)",
     // the vibra's look (the phone's edges buzzing while its motor runs): up as the motor starts, down a little slower as
     // it stops — a transition of its strength, at once under reduced motion —, and its buzz's beat, four steps of 40 ms
     // (each side whole in turn: about 6 Hz, a buzz the eye follows, not a flicker)

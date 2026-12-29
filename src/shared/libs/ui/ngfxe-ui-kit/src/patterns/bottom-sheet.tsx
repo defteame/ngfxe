@@ -133,7 +133,7 @@ function BottomSheetTitle({ className, children }: { className?: string; childre
 }
 
 /** The sheet's surface: `title` (its accessible name) and `description` for assistive technology, `children` drawn.
- *  `surface`: a panel (its own surface and handle; `tall`, as tall as the window allows with the detents showing its
+ *  `surface`: a panel (its own surface and, unless told `handle={false}`, the handle a finger drags it by; `tall`, as tall as the window allows with the detents showing its
  *  top, else as tall as its content) or an action sheet (no surface: its content's cards, which draw its title). Focus
  *  on open and close: `initialFocus`, `finalFocus` (Base UI's). `slots`: its surface's and scrim's `data-slot` names,
  *  for tests and scenes. */
@@ -142,6 +142,7 @@ function BottomSheetContent({
   description,
   surface = "panel",
   tall = false,
+  handle = true,
   initialFocus,
   finalFocus,
   slots,
@@ -153,6 +154,7 @@ function BottomSheetContent({
   description?: string;
   surface?: "panel" | "actions";
   tall?: boolean;
+  handle?: boolean;
   initialFocus?: RefObject<HTMLElement | null> | boolean;
   finalFocus?: RefObject<HTMLElement | null> | boolean | (() => HTMLElement | null | boolean);
   slots?: { surface?: string; scrim?: string };
@@ -210,7 +212,7 @@ function BottomSheetContent({
         >
           {panel ? (
             <>
-              <SheetHandle slot="drawer-handle" />
+              {handle ? <SheetHandle slot="drawer-handle" /> : null}
               <DrawerPrimitive.Title className="sr-only">{title}</DrawerPrimitive.Title>
             </>
           ) : null}

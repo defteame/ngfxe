@@ -202,20 +202,30 @@
     --pan-across: pan-x;
   }
 
-  /* a page turned a quarter to the left: its head at the window's left edge, its left end at the window's foot. The
-     window keeps its size and scrolls nothing */
+  /* a page turned a quarter in its window, which keeps its size and scrolls nothing */
   :root[data-turned] {
     --app-w: var(--turned-w);
     --app-h: var(--turned-h);
     --view-w: var(--turned-w);
     --view-h: var(--turned-h);
+    --pan-down: pan-x;
+    --pan-across: pan-y;
+    overflow: hidden;
+  }
+
+  /* its head at the window's right edge, its left end at the window's top; or at the left edge and the foot */
+  :root[data-turned="right"] {
+    --safe-top: env(safe-area-inset-right, 0px);
+    --safe-right: env(safe-area-inset-bottom, 0px);
+    --safe-bottom: env(safe-area-inset-left, 0px);
+    --safe-left: env(safe-area-inset-top, 0px);
+  }
+
+  :root[data-turned="left"] {
     --safe-top: env(safe-area-inset-left, 0px);
     --safe-right: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-right, 0px);
     --safe-left: env(safe-area-inset-bottom, 0px);
-    --pan-down: pan-x;
-    --pan-across: pan-y;
-    overflow: hidden;
   }
 
   :root[data-turned] > body {

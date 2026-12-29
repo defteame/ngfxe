@@ -16,6 +16,7 @@ import {
   CloudDownloadIcon,
   CpuIcon,
   EllipsisIcon,
+  EyeIcon,
   FlipHorizontal2Icon,
   GaugeIcon,
   HeadphonesIcon,
@@ -250,6 +251,7 @@ const BUTTON_VARIANTS = [
   "destructive",
   "destructive-soft",
   "destructive-ghost",
+  "primary-ghost",
   "link",
 ] as const;
 
@@ -655,15 +657,6 @@ function Board({ density }: { density: Density }) {
               <PlusIcon />
             </ClusterButton>
           </ControlCluster>
-          <ControlCluster size="bar" aria-label="The phone's controls">
-            <ClusterButton>View</ClusterButton>
-            <ClusterButton>
-              <MenuIcon /> Menu
-            </ClusterButton>
-            <ClusterButton aria-label="Hide the controls">
-              <ChevronDownIcon />
-            </ClusterButton>
-          </ControlCluster>
         </Row>
         <Row>
           <ControlCluster lift="flat">
@@ -753,7 +746,7 @@ function Board({ density }: { density: Density }) {
             </MenuTrigger>
             <MenuContent title="View">
               <MenuCheckboxItem checked={false} onSelect={() => undefined}>
-                Immersive view
+                Full screen
               </MenuCheckboxItem>
               <MenuSeparator />
               <MenuLabel>Screen size</MenuLabel>
@@ -1344,40 +1337,39 @@ function DesktopChrome() {
         <Button variant="ghost" size="bar">
           View <ChevronDownIcon />
         </Button>
-        <ZoomCluster
-          size="bar"
-          lift="flat"
-          out={{ label: "Smaller", onClick: () => undefined }}
-          in={{ label: "Larger", onClick: () => undefined }}
-        >
-          <ClusterButton shape="figure">
-            Fit <ChevronDownIcon />
-          </ClusterButton>
-        </ZoomCluster>
+        <Button variant="ghost" size="icon-bar" aria-label="Smaller">
+          <MinusIcon />
+        </Button>
+        <Button variant="ghost" size="bar">
+          Fit <ChevronDownIcon />
+        </Button>
+        <Button variant="ghost" size="icon-bar" aria-label="Larger">
+          <PlusIcon />
+        </Button>
       </div>
     </div>
   );
 }
 
-/** The phone shell's chrome: its stage's controls, its status line and its menu's sheet. */
+/** The phone shell's chrome: its stage, its bar and its app's sheet. */
 function PhoneChrome() {
   return (
     <div className="flex w-full flex-col overflow-hidden rounded-xl border border-border" data-chrome="phone">
-      <div className="flex h-56 items-end justify-center bg-(--stage,var(--muted)) p-3" data-surface="stage">
-        <ControlCluster size="bar" aria-label="The phone's controls">
-          <ClusterButton>View</ClusterButton>
-          <ClusterButton>
-            <MenuIcon /> Menu
-          </ClusterButton>
-          <ClusterButton aria-label="Hide the controls">
-            <ChevronDownIcon />
-          </ClusterButton>
-        </ControlCluster>
-      </div>
-      <div className="flex items-center justify-center gap-1 bg-background py-1 hairline-t">
+      <div className="h-56 bg-(--stage,var(--muted))" data-surface="stage" />
+      <div className="flex items-center gap-1 bg-background px-2 py-1 hairline-t">
         <Meter icon={<GaugeIcon />}>100 %</Meter>
         <Meter icon={<SignalIcon />}>Demo Test Net</Meter>
-        <Meter icon={<ClockIcon />}>00:03:29</Meter>
+        <span className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="bar">
+            <EyeIcon /> View
+          </Button>
+          <Button variant="ghost" size="bar">
+            <MenuIcon /> App
+          </Button>
+          <Button variant="ghost" size="icon-bar" aria-label="Hide bar">
+            <ChevronDownIcon />
+          </Button>
+        </span>
       </div>
       <Well className="flex flex-col rounded-t-xl shadow-overlay">
         <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-edge-hover" aria-hidden="true" />

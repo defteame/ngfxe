@@ -1,29 +1,48 @@
 // SPDX-License-Identifier: MPL-2.0
 // The page's frame: the box the page lays itself out in, and the one place that knows how that box lies in the window.
 //
-// It is the window itself, except for a phone held turned to the right (a communicator open, a phone with a wide
-// display) on a phone's screen that stands upright: there it is the window with its sides swapped, lying a quarter turn
-// to the left in it, so that the page is upright for a person who turns the screen as they would turn the phone. Once
-// the system has turned the page itself the window is wider than tall and the frame is the window again: never twice.
+// It is the window itself. A phone held turned to the right (a communicator open, a phone with a wide display) lies a
+// quarter turn in a phone's screen that stands upright, and it alone (`laid`): the page's words, bars and menus stand,
+// as the hand does. Once the device is known to be on its side (its sensor says so, `./turn.ts` the rule, `./gravity.ts`
+// the sensor, or the person does) the whole page lies there with it (`turn`): the frame is then the window with its
+// sides swapped, and what is held lies in it as it is. Which quarter goes by the side the device is on, or was on last,
+// at first the usual one, its top to the left. Once the system has turned the page itself the window is wider than tall
+// and nothing is turned: never twice.
 //
-// The turn is on `body`, so every overlay put into it (a dialog, a menu, a toast) comes along; `html` stays the window.
-// Nothing else knows of it. A component asks here instead of the browser:
+// The page's turn is on `body`, so every overlay put into it (a dialog, a menu, a toast) comes along; `html` stays the
+// window. Nothing else knows of it. What is laid on a standing page is one box of the page's (`laidStyle`). A component
+// asks here instead of the browser:
 //
 // - how large: `--app-w`, `--app-h` (the page), `--view-w`, `--view-h` (what an overlay may fill) and `--safe-top`,
 //   `--safe-right`, `--safe-bottom`, `--safe-left` in CSS (`./styles.css`), `frameNow` or `useFrame` in code;
 // - where: `boxOf` for an element, `pointOf` for a pointer, `elementAt` for what lies at a point, all in the page's own
-//   directions. Unturned they are the browser's own numbers, untouched.
+//   directions. Unturned they are the browser's own numbers, untouched;
+// - the same for what is held, in its own directions, whichever of the two is turned: `useLaid`, `laidBoxOf`,
+//   `laidPointOf`. A component asks for the one or the other, never for both.
 //
 // The lint rule `ngfxe/frame-home` (`../lint/homes.mjs`) keeps the browser's own questions in this file.
 
 import { useSyncExternalStore } from "react";
 
-/** How the page lies in the window, degrees: as the window does, or a quarter turn to the left. */
-export type Turn = 0 | -90;
+import { followGravity } from "./gravity";
+import { holdOn, turnStep, USUAL, type Hold, type Side, type Way } from "./turn";
 
-/** The page's size in its own directions, CSS pixels, and how it lies in the window. */
+export { USUAL, type Side };
+
+/** How the page lies in the window, degrees as in CSS: as the window does, or a quarter turn, its head at the window's
+ *  right edge (90) or its left edge (-90). */
+export type Turn = 0 | Side;
+
+/** The edge of the page at the device's own foot, where a phone's page has its bar however it lies: its lower edge, or
+ *  the right or the left one of a page on its side. */
+export type Foot = "bottom" | "right" | "left";
+
+/** The page's size in its own directions, CSS pixels, how it lies in the window, and where the device's foot is. */
 export interface Frame {
   turn: Turn;
+  /** How what is held lies on the page: a quarter turn on a page that stands, 0 on one that lies with it. */
+  laid: Turn;
+  foot: Foot;
   width: number;
   height: number;
 }
@@ -33,30 +52,54 @@ export interface FrameAsk {
   /** How the phone on the page is held in the position it is in (`Face.poses`' `hold`): `right`, turned a quarter to
    *  the right. */
   hold: "upright" | "right";
-  /** The person wants the page upright all the same. */
+  /** The person wants it upright all the same. */
   upright: boolean;
+  /** The person holds the device on its side: the page lies there, whatever a sensor says. */
+  turned: boolean;
   /** A text field has the system's on-screen keyboard, which no page can turn. */
   typing: boolean;
+  /** The page goes by how the device is held, where its sensor says it. */
+  follow: boolean;
 }
 
 /** A page with no phone on it, or one that is held upright. */
-export const UPRIGHT: FrameAsk = { hold: "upright", upright: false, typing: false };
+export const UPRIGHT: FrameAsk = { hold: "upright", upright: false, turned: false, typing: false, follow: true };
 
-/** The page is turned only in a window narrower than this, CSS pixels: turned, that width is the page's height, and
+/** Anything is turned only in a window narrower than this, CSS pixels: turned, that width is the page's height, and
  *  below this height a window under a finger is phone-shaped (`./layout.ts`'s `QUERIES.phone`), so the page keeps the
- *  class of window its style sheets read. */
+ *  class of window its style sheets read. The glass's own shorter side is under it too: a narrow window beside another
+ *  one on a tablet is not turned, as nobody turns the tablet for it. */
 export const TURN_BELOW = 500;
 
-/** How the page lies in a window of this size, CSS pixels, whose primary pointer is a finger's or not. */
-export function pageTurn(win: { width: number; height: number; finger: boolean }, ask: FrameAsk): Turn {
-  const turned =
+/** How what is held lies in a window of this size, CSS pixels, whose primary pointer is a finger's or not, on a device
+ *  that is on that side, or was last. `glass`: the shorter side of the device's whole screen; 0 where the browser does
+ *  not say. */
+export function heldTurn(
+  win: { width: number; height: number; finger: boolean; glass: number },
+  ask: FrameAsk,
+  side: Side,
+): Turn {
+  const lies =
     ask.hold === "right" &&
     !ask.upright &&
-    !ask.typing &&
     win.finger &&
     win.width < TURN_BELOW &&
+    win.glass < TURN_BELOW &&
     win.height > win.width;
-  return turned ? -90 : 0;
+  return lies ? side : 0;
+}
+
+/** How the page lies where what is held lies so (`heldTurn`): with it, once the device is known to be on its side. The
+ *  system's own keyboard stands, and the page with it. */
+export const pageTurn = (lies: Turn, ask: FrameAsk, way: Way): Turn =>
+  !ask.typing && (ask.turned || (ask.follow && way !== 0)) ? lies : 0;
+
+/** Where the device's foot is on a page that lies so. `angle`: how far the system has turned the window, degrees
+ *  (`screen.orientation`): 90 with the device's top to the left. A window that is wide by itself has it at the right. */
+export function footOf(turn: Turn, win: { width: number; height: number }, angle: number): Foot {
+  if (turn !== 0) return turn === 90 ? "right" : "left";
+  if (win.width <= win.height) return "bottom";
+  return angle === 270 ? "left" : "right";
 }
 
 /** A length as whole device pixels, CSS pixels: a page moved by a part of one is drawn blurred. */
@@ -65,18 +108,36 @@ export function wholePixels(length: number, ratio: number): number {
   return Math.round(length * r) / r;
 }
 
-/** A box or a point in the window's directions, in those of a page turned a quarter to the left in a window `tall`
- *  pixels high: the page's head is the window's left edge, its left end the window's foot. */
+/** The window a page is turned in: which quarter, and the window's size, CSS pixels. */
+export interface TurnedIn {
+  turn: Side;
+  width: number;
+  height: number;
+}
+
+/** A point of the window in the directions of the page turned in it: the page's head is the window's right edge and its
+ *  left end the window's top (90), or its left edge and its foot (-90). */
+export const turnedPoint = (x: number, y: number, win: TurnedIn): { x: number; y: number } =>
+  win.turn === 90 ? { x: y, y: win.width - x } : { x: win.height - y, y: x };
+
+/** A point of the turned page in the window's own directions. */
+export const windowPoint = (x: number, y: number, win: TurnedIn): { x: number; y: number } =>
+  win.turn === 90 ? { x: win.width - y, y: x } : { x: y, y: win.height - x };
+
+/** A box of the window in the directions of the page turned in it. */
 export const turnedBox = (
   r: { left: number; right: number; top: number; bottom: number },
-  tall: number,
+  win: TurnedIn,
 ): { x: number; y: number; width: number; height: number } => ({
-  x: tall - r.bottom,
-  y: r.left,
+  // the corner that is the page's upper left
+  ...(win.turn === 90 ? turnedPoint(r.right, r.top, win) : turnedPoint(r.left, r.bottom, win)),
   width: r.bottom - r.top,
   height: r.right - r.left,
 });
-export const turnedPoint = (x: number, y: number, tall: number): { x: number; y: number } => ({ x: tall - y, y: x });
+
+/** The transform that lays a page of the swapped size so in its window, its origin the upper left corner. */
+export const turnedBy = (win: TurnedIn): string =>
+  win.turn === 90 ? `matrix(0, 1, -1, 0, ${win.width}, 0)` : `matrix(0, -1, 1, 0, 0, ${win.height})`;
 
 // ---- the height of the window ----
 
@@ -109,10 +170,15 @@ export function windowHeight(at: {
 
 /** What the frame is asked for now. */
 let asked: FrameAsk = UPRIGHT;
-/** The frame as last told, and the height of the window the page is turned in (whole device pixels, as in the page's
- *  transform). */
-let told: Frame = { turn: 0, width: 0, height: 0 };
-let tall = 0;
+/** The side the page lies on, and what the rule of its turn keeps. An ask leaves it as it is: the next phone lies as
+ *  the last one did. */
+let held: Hold = holdOn(USUAL);
+/** The frame as last told, and the window the page is turned in, its size as in the page's transform; null while it is
+ *  not turned. */
+let told: Frame = { turn: 0, laid: 0, foot: "bottom", width: 0, height: 0 };
+let turnedIn: TurnedIn | null = null;
+/** The window what is held lies in, on a page turned with it or not; null while it does not lie. */
+let laidIn: TurnedIn | null = null;
 /** Reads the window and lays the page out again; null while no page is kept (`keepFrame`). */
 let lay: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -136,23 +202,53 @@ const FINGER = "(pointer: coarse)";
 
 /** `now`, as the frame `old` where the two say the same (a follower compares frames by identity). */
 const same = (old: Frame, now: Frame): Frame =>
-  old.turn === now.turn && old.width === now.width && old.height === now.height ? old : now;
+  (["turn", "laid", "foot", "width", "height"] as const).every((k) => old[k] === now[k]) ? old : now;
+
+/** The page unturned in a window, what is held lying so on it. */
+const unturned = (win: Window, laid: Turn): Frame => {
+  const size = windowSize(win);
+  // not in every browser, nor in a test's
+  const { orientation } = win.screen as { orientation?: ScreenOrientation };
+  return { turn: 0, laid, foot: footOf(0, size, orientation?.angle ?? 0), ...size };
+};
 
 /** The page's frame now. */
 export function frameNow(): Frame {
-  if (told.turn === 0) told = same(told, { turn: 0, ...windowSize(window) });
+  if (told.turn === 0) told = same(told, unturned(window, told.laid));
   return told;
 }
 
 /** Whether the page lies turned in the window now: then it is wider than tall. */
 export const pageTurned = (): boolean => told.turn !== 0;
 
+/** Whether what is held lies on its side in the window now, the page with it or not. */
+export const heldLies = (): boolean => laidIn !== null;
+
 /** Tells the frame what is on the page: the parts named, the others as they were. The page is laid out by it at once. */
 export function askFrame(part: Partial<FrameAsk>): void {
   const next = { ...asked, ...part };
-  if (next.hold === asked.hold && next.upright === asked.upright && next.typing === asked.typing) return;
+  if ((Object.keys(next) as (keyof FrameAsk)[]).every((k) => next[k] === asked[k])) return;
   asked = next;
   lay?.();
+}
+
+/** The side what is held lies on. */
+export const sideNow = (): Side => held.side;
+
+/** Lays it on that side: the person's word, or the side it was on last time. */
+export function layOn(side: Side): void {
+  if (side === held.side) return;
+  held = { ...held, side, way: held.way === 0 ? 0 : side, other: null };
+  lay?.();
+}
+
+/** How far from the window's left or right edge a swipe begins that iOS's browsers take for the way back, CSS pixels. */
+const SWIPE = 24;
+
+/** Whether a touch begins where a browser's swipe back does: at the window's own left or right edge, whichever way the
+ *  page lies in it. */
+export function atSwipeEdge(touch: { readonly clientX: number }, win: Window = window): boolean {
+  return touch.clientX < SWIPE || touch.clientX > windowSize(win).width - SWIPE;
 }
 
 /** Calls `f` at each change of the frame; returns its removal. */
@@ -169,9 +265,10 @@ export function useFrame(): Frame {
 }
 
 /** Keeps the page in its frame, from before its first picture on: the window's height on the root (`--window-h`), and
- *  while the page is turned `data-turned` with the page's size and its transform (`./styles.css` lays `body` out by
- *  them). It follows the window by the root's own box, which says every change of it: at a page's start a browser can
- *  give another `innerHeight` first and send no resize. Returns its removal. */
+ *  while the page is turned `data-turned`, where its head is (`right`, `left`), with the page's size and its transform
+ *  (`./styles.css` lays `body` out by them). The sensor is followed only while the page is turned and seen. It follows the
+ *  window by the root's own box, which says every change of it: at a page's start a browser can give another
+ *  `innerHeight` first and send no resize. Returns its removal. */
 export function keepFrame(win: Window = window): () => void {
   const root = win.document.documentElement;
   const set = (name: string, value: string | null) => {
@@ -180,6 +277,34 @@ export function keepFrame(win: Window = window): () => void {
   };
   /** The frame its followers were last told (`frameNow` may have read a newer one since). */
   let said: Frame | null = null;
+  let unfollow: (() => void) | null = null;
+  /** When a finger was on the glass last, ms; on it now: none has left yet. */
+  let touched = -Infinity;
+  const fingers = (e: TouchEvent) => {
+    touched = e.touches.length > 0 ? Infinity : e.timeStamp;
+  };
+  /** Follows the sensor, or no longer. */
+  const follow = (on: boolean) => {
+    if (on === (unfollow !== null)) return;
+    unfollow?.();
+    unfollow = null;
+    // what was read before a pause is not followed on
+    held = { ...held, down: null, other: null };
+    if (!on) return;
+    unfollow = followGravity((down, at) => {
+      const was = held.way;
+      held = turnStep(held, down, at, Math.min(touched, at));
+      if (held.way !== was) place();
+    }, win);
+  };
+  /** The window that something is turned so in: the root's box to the part of a pixel, which its client size rounds off;
+   *  the side it is moved by, in whole device pixels. */
+  const quarter = (turn: Side, size: { width: number; height: number }): TurnedIn => {
+    const box = root.getBoundingClientRect();
+    const whole = (length: number) => wholePixels(length, win.devicePixelRatio);
+    const [wide, tall] = [box.width > 0 ? box.width : size.width, box.height > 0 ? box.height : size.height];
+    return turn === 90 ? { turn, width: whole(wide), height: tall } : { turn, width: wide, height: whole(tall) };
+  };
   const place = () => {
     set(
       "--window-h",
@@ -190,22 +315,26 @@ export function keepFrame(win: Window = window): () => void {
       }),
     );
     const size = windowSize(win);
-    const turn = pageTurn({ ...size, finger: matches(win, FINGER) ?? false }, asked);
-    if (turn === 0) {
+    const glass = Math.min(win.screen.width, win.screen.height);
+    const lies = heldTurn({ ...size, finger: matches(win, FINGER) ?? false, glass }, asked, held.side);
+    const turn = pageTurn(lies, asked, held.way);
+    const heeded = lies !== 0 && asked.follow;
+    // not known any more once nothing lies: the device may be stood up meanwhile, unheard
+    if (!heeded) held = { ...held, way: 0, fresh: true };
+    follow(heeded && win.document.visibilityState !== "hidden");
+    laidIn = lies === 0 ? null : quarter(lies, size);
+    turnedIn = turn === 0 ? null : laidIn;
+    if (turnedIn === null) {
       delete root.dataset.turned;
       for (const name of ["--turned-w", "--turned-h", "--turned"]) set(name, null);
-      tall = 0;
-      told = same(told, { turn, ...size });
+      told = same(told, unturned(win, lies));
     } else {
-      // the root's box to the part of a pixel, which its client size rounds off
-      const box = root.getBoundingClientRect();
-      tall = wholePixels(box.height > 0 ? box.height : size.height, win.devicePixelRatio);
-      const wide = box.width > 0 ? box.width : size.width;
-      set("--turned-w", `${tall}px`);
-      set("--turned-h", `${wide}px`);
-      set("--turned", `matrix(0, -1, 1, 0, 0, ${tall})`);
-      root.dataset.turned = "";
-      told = same(told, { turn, width: tall, height: wide });
+      set("--turned-w", `${turnedIn.height}px`);
+      set("--turned-h", `${turnedIn.width}px`);
+      set("--turned", turnedBy(turnedIn));
+      root.dataset.turned = turn === 90 ? "right" : "left";
+      const [w, h] = [turnedIn.height, turnedIn.width];
+      told = same(told, { turn, laid: 0, foot: footOf(turn, size, 0), width: w, height: h });
     }
     if (said !== null && same(said, told) === said) return;
     const first = said === null;
@@ -216,6 +345,9 @@ export function keepFrame(win: Window = window): () => void {
   place();
   win.addEventListener("resize", place);
   win.addEventListener("orientationchange", place);
+  win.document.addEventListener("visibilitychange", place);
+  const touches = ["touchstart", "touchend", "touchcancel"] as const;
+  for (const t of touches) win.document.addEventListener(t, fingers, { passive: true, capture: true });
   const finger = typeof win.matchMedia === "function" ? win.matchMedia(FINGER) : undefined;
   finger?.addEventListener("change", place);
   const box = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
@@ -223,8 +355,11 @@ export function keepFrame(win: Window = window): () => void {
   return () => {
     win.removeEventListener("resize", place);
     win.removeEventListener("orientationchange", place);
+    win.document.removeEventListener("visibilitychange", place);
+    for (const t of touches) win.document.removeEventListener(t, fingers, { capture: true });
     finger?.removeEventListener("change", place);
     box?.disconnect();
+    follow(false);
     if (lay === place) lay = null;
   };
 }
@@ -240,18 +375,79 @@ export function boxOf(el: Boxed): DOMRect;
 export function boxOf(el: Boxed | null | undefined): DOMRect | undefined;
 export function boxOf(el: Boxed | null | undefined): DOMRect | undefined {
   if (el === null || el === undefined) return undefined;
-  const r = el.getBoundingClientRect();
-  if (told.turn === 0) return r;
-  const b = turnedBox(r, tall);
+  return boxIn(el.getBoundingClientRect(), turnedIn);
+}
+
+/** A box the browser gives, in the directions of what is turned so in the window. */
+function boxIn(r: DOMRect, win: TurnedIn | null): DOMRect {
+  if (win === null) return r;
+  const b = turnedBox(r, win);
   return new DOMRect(b.x, b.y, b.width, b.height);
 }
 
+const pointIn = (e: At, win: TurnedIn | null) =>
+  win === null ? { x: e.clientX, y: e.clientY } : turnedPoint(e.clientX, e.clientY, win);
+
+/** Where an event is in the window. */
+type At = { readonly clientX: number; readonly clientY: number };
+
 /** Where a pointer is on the page, CSS pixels: the event's `clientX` and `clientY`, in the page's own directions. */
-export function pointOf(e: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } {
-  return told.turn === 0 ? { x: e.clientX, y: e.clientY } : turnedPoint(e.clientX, e.clientY, tall);
+export function pointOf(e: At): { x: number; y: number } {
+  return pointIn(e, turnedIn);
 }
 
 /** What lies at a point of the page (`pointOf`'s, `boxOf`'s). */
 export function elementAt(x: number, y: number, doc: Document = document): Element | null {
-  return told.turn === 0 ? doc.elementFromPoint(x, y) : doc.elementFromPoint(y, tall - x);
+  const at = turnedIn === null ? { x, y } : windowPoint(x, y, turnedIn);
+  return doc.elementFromPoint(at.x, at.y);
+}
+
+// ---- what is held, on a page that stands ----
+
+/** How what is held lies on the page, the window's size in its own directions, CSS pixels, and where the device's foot
+ *  is for it. */
+export interface Laid {
+  turn: Turn;
+  foot: Foot;
+  width: number;
+  height: number;
+}
+
+/** What is held, now. */
+export function laidNow(): Laid {
+  const { laid: turn, foot, width, height } = frameNow();
+  if (turn === 0) return { turn, foot, width, height };
+  return { turn, foot: footOf(turn, { width, height }, 0), width: height, height: width };
+}
+
+/** How what is held lies, followed. */
+export function useLaid(): Laid {
+  useFrame();
+  return laidNow();
+}
+
+/** `boxOf` in the directions of what is held. */
+export function laidBoxOf(el: Boxed): DOMRect;
+export function laidBoxOf(el: Boxed | null | undefined): DOMRect | undefined;
+export function laidBoxOf(el: Boxed | null | undefined): DOMRect | undefined {
+  return el === null || el === undefined ? undefined : boxIn(el.getBoundingClientRect(), laidIn);
+}
+
+/** `pointOf` in the directions of what is held. */
+export function laidPointOf(e: At): { x: number; y: number } {
+  return pointIn(e, laidIn);
+}
+
+/** The place of what is held in a room of the page's of this size, CSS pixels: its box there, whose own directions are
+ *  its. Unturned it fills the room. */
+export function laidStyle(turn: Turn, room: { width: number; height: number }): Record<string, string> {
+  if (turn === 0) return { inset: "0" };
+  return {
+    left: "0",
+    top: "0",
+    width: `${room.height}px`,
+    height: `${room.width}px`,
+    transformOrigin: "0 0",
+    transform: turnedBy({ turn, ...room }),
+  };
 }

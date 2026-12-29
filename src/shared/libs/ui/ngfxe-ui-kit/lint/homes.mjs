@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The workspace's own ESLint rules that point to a helper's one home: the page's storage through the kit
 // (`storageOf`, `pageStorage` in ./src/storage.ts), a thrown value's words through `errorText`
-// (`@ngfxe/host-web/text`), a Node script's command line through `node:util`'s `parseArgs`, and where things are on the
+// (`@ngfxe/host-web/text`), a Node script's command line through `node:util`'s `parseArgs`, where things are on the
 // page and how large it is through its frame (`boxOf`, `pointOf`, … in ./src/frame.ts, `--view-h`, `--safe-top`, … in
-// ./src/styles.css), which alone knows how the page lies in the window. The root's
+// ./src/styles.css), which alone knows how the page lies in the window, how the device is held through ./src/gravity.ts,
+// the emulator's controls for a phone through its one bar, the same for every phone, and a phone's keys by the one list
+// of them. The root's
 // eslint.config.js applies them and names the files each leaves out, and why.
 
 /** A member `x.localStorage` or `x.sessionStorage` read outside a call to `storageOf`. */
@@ -133,9 +135,113 @@ const frameHome = {
   },
 };
 
+/** What a browser tells of how the device is held. */
+const SENSOR = /^(?:on)?device(?:motion|orientation(?:absolute)?)$|^Device(?:Motion|Orientation)Event$/;
+
+/** The device's sensors asked by hand: a system asks its person once, and only on a press. */
+const gravityHome = {
+  meta: {
+    type: "problem",
+    messages: { home: "how the device is held comes from `followGravity` (@ngfxe/ui-kit/gravity)" },
+    schema: [],
+  },
+  create(context) {
+    const name = (node, text) => {
+      if (SENSOR.test(text)) context.report({ node, messageId: "home" });
+    };
+    return {
+      Identifier: (node) => name(node, node.name),
+      Literal(node) {
+        if (typeof node.value === "string") name(node, node.value);
+      },
+    };
+  },
+};
+
+/** The marks of the emulator's own buttons in the bar of a running phone. */
+const BAR_BUTTONS = new Set(["data-stage-view", "data-menu-toggle", "data-pose-switch"]);
+
+/** One of them drawn: beside a phone's keys or on its stage it would be a second bar, of that phone alone. */
+const barHome = {
+  meta: {
+    type: "problem",
+    messages: { home: "the emulator's buttons for a phone stand in its bar, in the order of `barItems`" },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        if (BAR_BUTTONS.has(node.name.name)) context.report({ node, messageId: "home" });
+      },
+    };
+  },
+};
+
+/** A type code or a phone's name in a text (`RA-2`, `Nokia 7710`). */
+const ONE_PHONE = /\b(?:NEM|NHL|NPL|NSB|RA|RB|RH|RM)-\d+\b|\bnokia[ -]?\d/i;
+
+/** A phone asked for by its name, or by its shape as a whole, where the bar and the menus are read. */
+const everyPhone = {
+  meta: {
+    type: "problem",
+    messages: {
+      home: "the bar and the menus are one for every phone: a row asks for the one fact it needs (`hasWays`, `nextMove`, …)",
+    },
+    schema: [],
+  },
+  create(context) {
+    const text = (node, words) => {
+      if (ONE_PHONE.test(words)) context.report({ node, messageId: "home" });
+    };
+    return {
+      ImportSpecifier(node) {
+        if (node.imported.name === "opensWide") context.report({ node, messageId: "home" });
+      },
+      Literal(node) {
+        if (typeof node.value === "string") text(node, node.value);
+      },
+      TemplateElement: (node) => text(node, node.value.cooked ?? ""),
+    };
+  },
+};
+
+/** A board's name for a key of a keyboard, a command button or a program's key (`kb-func`, `cba1`, `app1`). */
+const KEY_NAME = /^(?:kb-[\w-]*|cba\d?|app\d)$/;
+
+/** Such a key asked for by its name: the next phone's would be another. */
+const keyHome = {
+  meta: {
+    type: "problem",
+    messages: {
+      home: "a key is known by its row in `model/skin/keys.ts` (`BOARD`, `keyInfo`) or by what its phone says of it (`Face.typing`)",
+    },
+    schema: [],
+  },
+  create(context) {
+    const name = (node, text) => {
+      if (KEY_NAME.test(text)) context.report({ node, messageId: "home" });
+    };
+    return {
+      Literal(node) {
+        if (typeof node.value === "string") name(node, node.value);
+      },
+      TemplateElement: (node) => name(node, node.value.cooked ?? ""),
+    };
+  },
+};
+
 /** The rules as an ESLint plugin. */
 export const homesPlugin = {
-  rules: { "storage-home": storageHome, "error-text": errorText, "parse-args": parseArgs, "frame-home": frameHome },
+  rules: {
+    "storage-home": storageHome,
+    "error-text": errorText,
+    "parse-args": parseArgs,
+    "frame-home": frameHome,
+    "gravity-home": gravityHome,
+    "bar-home": barHome,
+    "every-phone": everyPhone,
+    "key-home": keyHome,
+  },
 };
 
 /** The bare globals the storage rule's member form cannot see, for `no-restricted-globals`. */

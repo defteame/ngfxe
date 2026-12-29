@@ -10,12 +10,21 @@ import { homesPlugin, storageGlobals } from "../lint/homes.mjs";
 const config = [
   {
     plugins: { ngfxe: homesPlugin },
-    languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { window: "readonly", process: "readonly" } },
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: "module",
+      globals: { window: "readonly", process: "readonly" },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
     rules: {
       "ngfxe/storage-home": "error",
       "ngfxe/error-text": "error",
       "ngfxe/parse-args": "error",
       "ngfxe/frame-home": "error",
+      "ngfxe/gravity-home": "error",
+      "ngfxe/bar-home": "error",
+      "ngfxe/every-phone": "error",
+      "ngfxe/key-home": "error",
       "no-restricted-globals": ["error", ...storageGlobals],
     },
   },
@@ -62,4 +71,33 @@ test("boxes, points, safe areas and the window's lengths through the page's fram
   assert.deepEqual(broken("fire(new PointerEvent('pointerdown', { clientX: 4, clientY: 5 }));"), []);
   assert.deepEqual(broken("const w = el.clientWidth;"), []);
   assert.deepEqual(broken("const c = 'max-h-[calc(var(--view-h)-2rem)] text-sm v2vh';"), []);
+});
+
+test("how the device is held through the kit's gravity", () => {
+  assert.deepEqual(broken("window.addEventListener('devicemotion', f);"), ["ngfxe/gravity-home"]);
+  assert.deepEqual(broken("window.ondeviceorientation = f;"), ["ngfxe/gravity-home"]);
+  assert.deepEqual(broken("const asks = typeof window.DeviceMotionEvent?.requestPermission;"), ["ngfxe/gravity-home"]);
+  assert.deepEqual(broken("const stop = followGravity(f); const device = 'motion';"), []);
+});
+
+test("the emulator's buttons for a phone in its one bar", () => {
+  assert.deepEqual(broken('const b = <button data-stage-view="">View</button>;'), ["ngfxe/bar-home"]);
+  assert.deepEqual(broken("const b = <Button data-menu-toggle={at} {...rest} />;"), ["ngfxe/bar-home"]);
+  // one looked for, not drawn; a phone's own key
+  assert.deepEqual(broken("document.querySelector('[data-stage-view]');"), []);
+  assert.deepEqual(broken('const b = <button data-key="menu" />;'), []);
+});
+
+test("no phone by its name where the bar and the menus are read", () => {
+  assert.deepEqual(broken("const lies = code === 'RA-2';"), ["ngfxe/every-phone"]);
+  assert.deepEqual(broken("const words = `the Nokia 7710's pen`;"), ["ngfxe/every-phone"]);
+  assert.deepEqual(broken("import { opensWide } from './closeUp';"), ["ngfxe/every-phone"]);
+  assert.deepEqual(broken("import { hasWays } from './shownAs'; const w = 'Whole phone';"), []);
+});
+
+test("a phone's key by its row in the one list", () => {
+  assert.deepEqual(broken("const chr = names.indexOf('kb-func');"), ["ngfxe/key-home"]);
+  assert.deepEqual(broken("const k = names.find((n) => n === `kb-${letter}`);"), ["ngfxe/key-home"]);
+  assert.deepEqual(broken("const worded = names.includes('cba1');"), ["ngfxe/key-home"]);
+  assert.deepEqual(broken("const chr = names.indexOf(BOARD.chr); const w = 'apple', b = 'kb';"), []);
 });

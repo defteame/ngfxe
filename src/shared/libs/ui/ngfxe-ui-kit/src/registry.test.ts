@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { boundTo, createCommandService, samePlaced, type Registration } from "./registry";
+import { boundTo, createCommandService, reasonOf, samePlaced, type Registration } from "./registry";
 
 interface Ctx {
   running: boolean;
@@ -147,5 +147,16 @@ describe("a key's binding", () => {
     expect(boundTo(press("KeyK", { ctrlKey: true, shiftKey: true }), BINDINGS)).toBeNull();
     expect(boundTo(press("F1"), BINDINGS)).toBe("help");
     expect(boundTo(press("F1", { ctrlKey: true }), BINDINGS)).toBeNull();
+  });
+});
+
+describe("why a registration is grey", () => {
+  const item = (disabled: boolean, hint?: string) => ({ disabled, hint });
+  it("is what all of its items say, where none can act", () => {
+    expect(reasonOf({ items: [item(true, "Open lid first"), item(true, "Open lid first")] })).toBe("Open lid first");
+    expect(reasonOf({ items: [item(true, "Open lid first"), item(false, "Open lid first")] })).toBeUndefined();
+    expect(reasonOf({ items: [item(true, "Open lid first"), item(true, "None sent yet")] })).toBeUndefined();
+    expect(reasonOf({ items: [item(true)] })).toBeUndefined();
+    expect(reasonOf({ items: [] })).toBeUndefined();
   });
 });
