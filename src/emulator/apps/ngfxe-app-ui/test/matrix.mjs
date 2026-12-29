@@ -2770,10 +2770,10 @@ const SCREENS = {
     await d.press('button[aria-label="Start Communicator"]');
     await d.wait("[data-phone-keys]", 20000);
     // held sideways on a phone's window that stands: the page lies turned and says so once
-    await d.state("phone-turned", async () => {
+    await d.state("phone-turn-hint", async () => {
       await d.wait('[data-pose-switch="closed"]', 5000);
       if (!(await d.has('[data-hint="turn"]'))) d.absent("the page doesn't lie turned in this window");
-      await d.shot("phone-turned");
+      await d.shot("phone-turn-hint");
     });
     await d.state("phone-open", async () => {
       if (await d.has('[data-hint="turn"]')) await d.press('[data-hint="turn"] button', "OK");
