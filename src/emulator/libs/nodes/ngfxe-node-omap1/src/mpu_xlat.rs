@@ -483,6 +483,8 @@ impl MpuXlat {
                 s.carried,
                 s.loaded,
             ));
+            // a string takes every write
+            let _ = side.dispatcher.exec.report(&mut out);
         }
         out.push_str(&format!(
             "mpuxlat   {} cold, {} at a refused instruction, {} outside the code's pages, {} left at a run's first \
@@ -587,7 +589,17 @@ impl Omap1Node {
     /// The translator's counts as lines, when there is one.
     #[must_use]
     pub fn mpu_xlat_report(&self) -> Option<String> {
-        self.mpu_xlat.as_deref().map(MpuXlat::report)
+        let c = self.cpu.mmu().counts();
+        self.mpu_xlat.as_deref().map(|x| {
+            format!(
+                "{}\nmpuxlat   the core's TLB: {} walk(s), {} time(s) emptied whole, {} entry(s) dropped, {} replaced",
+                x.report(),
+                c.first,
+                c.flushes,
+                c.invalidations,
+                c.replaced
+            )
+        })
     }
 
     /// The instructions its runs made, when there is one.
