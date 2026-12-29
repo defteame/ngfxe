@@ -1221,6 +1221,14 @@ impl Flow {
             }
             Next::Later => {
                 cur.again = Some(self.now + LOOK);
+                if cur.install.queues() {
+                    let stage = Stage::WaitingPhone {
+                        words: String::from("its installer asks"),
+                        ask: Some(PhoneAsk::Install),
+                    };
+                    self.stays(k, stage);
+                    return;
+                }
                 let e = &self.items[k];
                 self.lines.push(format!(
                     "{} {}: the phone does not take it yet: asked again",

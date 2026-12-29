@@ -332,6 +332,13 @@ impl Install {
         self.drive.as_ref().is_some_and(DrivePut::starts)
     }
 
+    /// Whether the phone's installer is still up with another program and waits for its person: the phone opens this one only
+    /// then.
+    #[must_use]
+    pub fn queues(&self) -> bool {
+        self.drive.as_ref().is_some_and(DrivePut::queues)
+    }
+
     /// The job that deletes the file its installer was given and did not install; `None` where nothing is known to be left.
     #[must_use]
     pub fn leftover(&self) -> Option<Job> {

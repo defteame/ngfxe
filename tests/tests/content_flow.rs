@@ -1273,6 +1273,42 @@ fn a_program_whose_file_stays_is_sent_once_the_installer_lets_go() {
     assert_eq!(drives.files.keys().collect::<Vec<_>>(), ["C:\\Nokia\\Two.jar"]);
 }
 
+/// The installer may be done with one program's file and still ask its person about it. The next program says that the phone
+/// asks, and goes on by itself once they have answered.
+#[test]
+fn the_next_program_waits_for_an_installer_that_still_asks() {
+    let mut flow = over_usb(drives_of(true));
+    let app = |n: &str| file(&format!("{n}.jar"), synth::jar(n, 0x00FF00, ""));
+    flow.add(vec![app("One"), app("Two")]);
+    let (mut port, mut drives) = (Port::default(), Drives::default());
+    let at = Duration::from_secs;
+    let stage = |flow: &Flow, k: usize| flow.view().items[k].stage.clone();
+    let asks = Stage::WaitingPhone {
+        words: String::from("its installer asks"),
+        ask: Some(PhoneAsk::Install),
+    };
+    pass(&mut flow, &mut port, &mut drives, at(1));
+    // it is asked for the first file's delete after half a minute, and lets go of it
+    for s in 32..80 {
+        pass(&mut flow, &mut port, &mut drives, at(s));
+    }
+    let sent = Stage::Sent { ask: None, late: false };
+    assert_eq!((stage(&flow, 0), stage(&flow, 1)), (sent.clone(), asks.clone()));
+    assert_eq!(drives.asks.as_deref(), Some("C:\\Nokia\\One.jar"));
+    drives.asks = None;
+    for s in 80..83 {
+        pass(&mut flow, &mut port, &mut drives, at(s));
+    }
+    assert_eq!(drives.asks.as_deref(), Some("C:\\Nokia\\Two.jar"));
+    assert_eq!(stage(&flow, 1), asks);
+    drives.asks = None;
+    for s in 83..115 {
+        pass(&mut flow, &mut port, &mut drives, at(s));
+    }
+    assert_eq!(stage(&flow, 1), sent);
+    assert!(drives.files.is_empty() && !flow.busy());
+}
+
 /// A program put into a folder its person chose is a file there: the phone is asked to open nothing, its list isn't waited
 /// for, and the view says that it is only kept.
 #[test]
@@ -1360,7 +1396,11 @@ fn a_program_its_person_did_not_install_leaves_no_file() {
     flow.add(vec![file("Two.jar", synth::jar("Two", 0x00FF00, ""))]);
     pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
     assert_eq!(drives.files.len(), 1, "it may be closing");
-    for s in 2..20 {
+    for s in 2..290 {
+        pass(&mut flow, &mut port, &mut drives, Duration::from_secs(s));
+    }
+    assert_eq!(drives.files.len(), 1, "its person may be at it");
+    for s in 290..310 {
         pass(&mut flow, &mut port, &mut drives, Duration::from_secs(s));
     }
     assert!(matches!(

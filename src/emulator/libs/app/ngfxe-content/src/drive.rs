@@ -13,7 +13,8 @@
 //! 3. The file, its folder made where it is missing.
 //! 4. The file opened, as the phone's own list of files does: its installer comes up and asks its person. An installer
 //!    that is up takes no other file, and after one program it closes for some seconds (\[C:run\] on the 7610, where a
-//!    second program came at once), so the file is opened again a few times before that is an answer (`Then::Later`).
+//!    second program came at once), so the file is opened again (`Then::Later`). One that is still up after some tries has
+//!    its person at it: a 9500's asks where on its Desk a program goes when it is done with the file already \[C:run\].
 //! 5. The folder's entries now and then (`Then::Person`): the phone deletes the file by itself once it is installed
 //!    (\[C:run\] on the 7610, `.jar` and `.sis`). While its person answers, and after a No, the file is there.
 //!    A phone that leaves the file there is asked to delete it instead, and refuses while its installer has it
@@ -41,7 +42,9 @@ const CARD: &str = "E:";
 const OWN: &str = "C:";
 
 /// How often a file is opened, a pause between, before the installer that is up is the person's and not one that closes.
-const OPENS: u8 = 8;
+const CLOSES: u8 = 8;
+/// How often before the person is taken to have left it open: five minutes, at a pause of two seconds.
+const OPENS: u8 = 150;
 
 /// Where a file goes.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -185,6 +188,11 @@ impl DrivePut {
     /// Whether the phone was only just told to open it, and may still delete it before its installer has it.
     pub(crate) fn starts(&self) -> bool {
         self.stays && self.at == At::Look && !self.looked
+    }
+
+    /// Whether it waits for an installer that has its person at it.
+    pub(crate) fn queues(&self) -> bool {
+        self.at == At::Open && self.opened >= CLOSES
     }
 
     /// Where the file is, or goes.
@@ -536,13 +544,14 @@ mod tests {
         let path = String::from("E:\\Images\\Lake (2).jpg");
         let open = [FileStep::Open { path }];
         assert_eq!(p.steps(b""), open);
-        // the installer closes after another program: asked again, and not for ever
+        // the installer closes after another program, or its person is at it: asked again, and not for ever
         let busy = [FileAnswer::Refused {
             what: String::new(),
             code: 0xC9,
         }];
-        for _ in 1..OPENS {
+        for n in 1..OPENS {
             assert_eq!(p.take(&busy), Ok(Then::Later));
+            assert_eq!(p.queues(), n >= CLOSES);
             assert_eq!(p.steps(b""), open);
             assert!(!p.given() && p.undo().is_some(), "the file is the install's still");
         }

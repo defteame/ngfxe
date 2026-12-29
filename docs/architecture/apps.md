@@ -701,6 +701,11 @@ as long as its installer has the file open, and once it does delete it the insta
 without it. An installer that is only starting does not have it yet: a file deleted then is lost, and the phone says that
 it can't find it. Neither phone tells a PC which programs it has, so such an item ends as `sent`.
 
+An installer that is up opens no other file. The next program is opened again every two seconds: after another one the
+installer may only be closing. After eight tries it has its person at it, as the 9500's does while it asks where on the
+Desk a program goes. The item then says that the phone asks, and goes on by itself once that is answered; after five
+minutes it ends as `refused` (`installer_open`), and the file is deleted.
+
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,
 the browser in the `ngfxe-web-pc` module, the command line with `ngfxe run --install`. What the page
