@@ -45,11 +45,11 @@
           ],
           "no_content": true,
           "asks_time": true,
-          "die": "",
+          "die": "b2bd73dc92c44246d7e35360b2b1e2bb2ffcdaa85e1f9ace75f2cbd896a24a4f",
           "dies": [
             {
               "id": "ra2-v4.55.01",
-              "sha256": "",
+              "sha256": "b2bd73dc92c44246d7e35360b2b1e2bb2ffcdaa85e1f9ace75f2cbd896a24a4f",
               "product_file": false,
               "runs_fully_with": null
             }

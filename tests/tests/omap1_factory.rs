@@ -7,7 +7,8 @@
 //! build, `ra2-v4.55.01`, made by name from the 44.0 EMEA package and the 9300's package its flash loader is in. The
 //! modem's plaintext is the image its pins key. The modem's flash and the engine's DiskOnChip, written by the chip
 //! maker's own loader, are the ones recorded. Then the phone's first start: each key answered by another page, the phone
-//! at rest at the end. A second make gives the same die. A few minutes each natively.
+//! at rest at the end and its modem's flash the die its build pins, to which a published image is held. A second make
+//! gives the same die. A few minutes each natively.
 //!
 //! No firmware byte is kept.
 
@@ -103,5 +104,6 @@ fn the_9500s_first_build_is_laid_as_recorded_and_twice_the_same() {
         dies.push(die);
     }
     assert_eq!(dies[0], dies[1], "{test}: two makes give the same die");
+    assert_eq!(Some(dies[0].2.as_str()), r.die(), "{test}: the die its build pins");
     say(&format!("{test}: PASS"));
 }
