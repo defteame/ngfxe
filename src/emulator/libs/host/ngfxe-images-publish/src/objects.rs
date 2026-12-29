@@ -90,7 +90,8 @@ pub struct Published {
     pub id: String,
     /// Its member's key and fate.
     pub member: (String, Fate),
-    /// Its other members, in the order of the entry.
+    /// Its other media by their names beside the die (`final.nand`), in the order of the entry: this is printed, and a
+    /// file's key is its address, which is for the index alone to give.
     pub media: Vec<(String, Fate)>,
     /// Its stamp's, if it has one.
     pub stamp: Option<(String, Fate)>,
@@ -265,7 +266,7 @@ pub fn publish_set(
     let member = put(&entry.file, members[0])?;
     let mut media = Vec::new();
     for (m, gz) in entry.media.iter().zip(&members[1..]) {
-        media.push(put(&m.file, gz)?);
+        media.push((m.name.clone(), put(&m.file, gz)?.1));
     }
     let stamp = match (stamp, &entry.stamp) {
         (Some(bytes), Some(r)) => Some((r.url.clone(), file(files, &r.url, bytes, "application/json", dry_run)?)),
