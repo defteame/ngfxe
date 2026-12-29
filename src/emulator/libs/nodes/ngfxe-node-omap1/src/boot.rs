@@ -14,13 +14,20 @@
 //!   end it sends the boot command, a frame of type `0xF0` whose second byte is 2 and whose third is the mode. It waits
 //!   for no answer to it.
 //!
+//! - The same loader, once it runs \[C:fw: 17.0.0, `0x13B045F0`-`0x13B04998`\]: it tells the modem the versions of the
+//!   phone's software, which it takes from a table at [`VERSIONS`] and nobody but the code before it can have laid
+//!   there. The images' texts are in their headers ([`crate::images::versions`]). The 7710's loader sends no such list
+//!   and reads nothing there.
+//!
 //! The program writes those registers, waits for the DPLL's lock, sends the status, takes frames until the boot command
 //! comes and enters the loader. Without the command for 200 ms it sends the status again, four times in all, as the
 //! loader does with its own frames \[S\], and then enters the loader all the same.
 //!
 //! **What is not known.** The real code's other statuses (its memory and flash checks), what it does in the modes other
 //! than the normal start, of which one starts the maker's test image, the value it leaves in `r0`, which the loader
-//! does not use, and the pins it gives UART2, which no model here asks. The loader comes from the images in the
+//! does not use, the pins it gives UART2, which no model here asks, and its own version, the first line of the loader's
+//! list: 00.00 here. That the table has a row for each image of the directory is inferred: the loader asks for each by
+//! its id and leaves the line of one it doesn't find empty. The loader comes from the images in the
 //! DiskOnChip ([`crate::images`]), at power-on and again at each reset of the chip, and its way into the SDRAM takes no
 //! time.
 //!
@@ -37,7 +44,7 @@ use ngfxe_ip_omap::omap1::uart::{BASES, IER, IIR, LCR, MCR, MDR1, OSC_12M_SEL, R
 use ngfxe_ip_omap::omap1::watchdog;
 
 use crate::config::Start;
-use crate::images::Image;
+use crate::images::{Image, Version};
 
 /// The stand-in's known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -52,6 +59,11 @@ const DEBT: &[Fidelity] = &[
 
 /// Where the program lies: the internal SRAM's last 4 KiB, which the loader's page tables leave.
 pub const AT: u32 = 0x2002_F000;
+
+/// Where the loader takes the versions from: a word of the boot code's own, the number of rows, and the rows.
+pub const VERSIONS: u32 = 0x1380_0000;
+/// The bytes of a row there: an image's id and its version's text, zeros behind it.
+pub const VERSION_ROW: usize = 32;
 
 /// Writes a table's registers and goes on after itself: the table's distance is in its first word.
 const STORES: [u32; 12] = [
@@ -225,10 +237,28 @@ pub(crate) enum Boot {
     Chip,
 }
 
-/// The start with the loader `found` in the DiskOnChip, or with none.
-pub(crate) fn from_chip(found: Option<Image>) -> Start {
+/// The table at [`VERSIONS`] of the images' `versions`.
+fn table(versions: &[Version]) -> Box<[u8]> {
+    // the boot code's own word: its version in the second byte and the third, not known
+    let mut out = alloc::vec![0; 4];
+    out.extend((versions.len() as u32).to_le_bytes());
+    for (id, text) in versions {
+        let end = out.len() + VERSION_ROW;
+        out.extend(id.to_le_bytes());
+        out.extend(text);
+        out.resize(end, 0);
+    }
+    out.into()
+}
+
+/// The start with the loader `found` in the DiskOnChip and the images' `versions`, or with none.
+pub(crate) fn from_chip(found: Option<Image>, versions: &[Version]) -> Start {
     match found {
-        Some(i) => start(i.bytes, i.load, i.entry),
+        Some(i) => {
+            let mut start = start(i.bytes, i.load, i.entry);
+            start.pieces.push((VERSIONS, table(versions)));
+            start
+        }
         None => Start {
             pieces: alloc::vec![(AT, program(&WAITS, NO_WATCHDOG.iter()))],
             entry: AT,

@@ -291,6 +291,15 @@ fn printed(n: &mut Omap1Node) -> Vec<String> {
     diags.iter().map(ToString::to_string).collect()
 }
 
+/// `chip` as the medium of the board's slot.
+fn medium(chip: &Array) -> LaidMedia {
+    let mut medium = vec![0; chip.pages() * CELL];
+    for (page, cell) in medium.chunks_exact_mut(CELL).enumerate() {
+        chip.read(page, cell);
+    }
+    LaidMedia::one(DOC_SLOT, medium.into())
+}
+
 /// Whether `i` lies in the memory, the start in the boot code's place about to run.
 fn starts(n: &Omap1Node, i: &Image) -> bool {
     n.core().regs().r[15] == boot::AT && n.fab().peek(i.load, i.bytes.len() as u32) == Some(&*i.bytes)
@@ -327,12 +336,33 @@ fn a_reset_starts_the_loader_the_disk_on_chip_then_holds() {
 /// The build starts the loader of the medium it lays.
 #[test]
 fn a_laid_disk_on_chip_starts_its_loader() {
-    let chip = laid(2, &loader(0));
-    let mut medium = vec![0; chip.pages() * CELL];
-    for (page, cell) in medium.chunks_exact_mut(CELL).enumerate() {
-        chip.read(page, cell);
-    }
-    let mut n = chip_node(LaidMedia::one(DOC_SLOT, medium.into()));
+    let mut n = chip_node(medium(&laid(2, &loader(0))));
     assert!(starts(&n, &loader(0)));
     assert_eq!(printed(&mut n), [""; 0]);
+}
+
+/// The loader finds the versions of the images, each under its id and in the directory's order; an image without a
+/// header has none.
+#[test]
+fn the_start_leaves_the_loader_the_images_versions() {
+    let mut chip = laid(2, &loader(0));
+    let table = |chip: &Array, rows: &[(u32, &[u8])]| {
+        let mut out = vec![0; 8 + boot::VERSION_ROW * rows.len()];
+        lay(&mut out, 4, &[rows.len() as u32]);
+        for (to, (id, text)) in out[8..].chunks_exact_mut(boot::VERSION_ROW).zip(rows) {
+            lay(to, 0, &[*id]);
+            to[4..][..text.len()].copy_from_slice(text);
+        }
+        let n = chip_node(medium(chip));
+        assert_eq!(n.fab().peek(boot::VERSIONS, out.len() as u32), Some(&*out));
+    };
+    table(&chip, &[(images::LOADER, b"002L")]);
+
+    // the directory's other image, at sector 64 of the volume's first unit
+    let text = b"001C01020304.05(06)";
+    let mut other = image(&loader(0))[..images::HEADER].to_vec();
+    other[images::VERSION..][..text.len()].copy_from_slice(text);
+    sign(&mut other);
+    put(&mut chip, VOLUME.0 + 3, 64, &other, &[64, images::IN_USE]);
+    table(&chip, &[(2, text), (images::LOADER, b"002L")]);
 }

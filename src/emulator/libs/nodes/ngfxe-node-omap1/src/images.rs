@@ -20,9 +20,9 @@
 //!
 //! **An image** starts with a header of 56 bytes: its words are [`IMAGE`], the header's sum with this word 0, the sum
 //! and the bytes of the image as it runs, how it lies in the chip ([`STORED`] or [`PACKED`]), the sum and the bytes of
-//! what lies there, and where it is loaded and entered. The sums are the Adler-32s zlib gives. \[C:run: all of it holds
-//! for 176 images in the packages of the 7710, the 9500 and their relatives; C:fw: the texts of the 7710's loader name
-//! the words\]
+//! what lies there, where it is loaded and entered, and its version's text. The sums are the Adler-32s zlib gives.
+//! \[C:run: all of it holds for 176 images in the packages of the 7710, the 9500 and their relatives; C:fw: the texts
+//! of the 7710's loader name the words\]
 //!
 //! The 9500's loader lies there as it runs, the 7710's packed: raw DEFLATE, by the zlib 1.1.4 its own code names, to
 //! exactly the bytes the header says.
@@ -57,6 +57,8 @@ pub const ROWS: (usize, usize) = (0x34, 0x28);
 pub const IMAGE: u32 = 0x9912_3456;
 /// The bytes of an image's header.
 pub const HEADER: usize = 56;
+/// Where in it the text of the image's version starts; it goes to the header's end, with zeros behind it.
+pub const VERSION: usize = 0x24;
 /// The header's word for an image that lies in the chip as it runs.
 pub const STORED: u32 = 0;
 /// The header's word for one that lies there as raw DEFLATE.
@@ -80,27 +82,17 @@ pub struct Image {
     pub bytes: Box<[u8]>,
 }
 
+/// An image's id and the text of its version.
+pub type Version = (u32, [u8; HEADER - VERSION]);
+
 /// The loader a phone starts with, out of the DiskOnChip `chip`.
 ///
 /// # Errors
 ///
 /// Why there is none, in words: nothing was laid in the chip, or what lies there fails a sum.
 pub fn loader(chip: &Array) -> Result<Image, &'static str> {
-    let volumes = volumes(chip);
-    if volumes.is_empty() {
-        return Err("it is not formatted");
-    }
-    let (volume, directory) = volumes
-        .into_iter()
-        .find_map(|(first, last)| {
-            let v = Volume::of(chip, first, last);
-            let d = v.directory()?;
-            Some((v, d))
-        })
-        .ok_or("it holds no directory of images")?;
-    let rows = directory.get(ROWS.0..).unwrap_or_default().chunks_exact(ROWS.1);
-    let row = rows
-        .take(word(&directory, 0x28))
+    let (volume, directory) = directory(chip)?;
+    let row = rows(&directory)
         .find(|r| le_u32(r, 0) == Some(LOADER))
         .ok_or("its directory names no loader")?;
     let stored = volume.read(word(row, 4), word(row, 12));
@@ -110,16 +102,57 @@ pub fn loader(chip: &Array) -> Result<Image, &'static str> {
     image(&stored).ok_or("its loader has no header to start it by")
 }
 
-/// The image `stored`, its header first, unpacked where it lies there packed; `None`: no header, one whose sums or bytes
-/// are wrong, or one that lies there in another way.
+/// The versions of the images in the DiskOnChip `chip`, in the directory's order; an image without a whole header has
+/// none.
+#[must_use]
+pub fn versions(chip: &Array) -> Vec<Version> {
+    let Ok((volume, directory)) = directory(chip) else {
+        return Vec::new();
+    };
+    let version = |row: &[u8]| {
+        let h = header(&volume.read(word(row, 4), HEADER))?;
+        Some((le_u32(row, 0)?, h[VERSION..].try_into().ok()?))
+    };
+    rows(&directory).filter_map(version).collect()
+}
+
+/// The directory of images and the volume it is of.
+fn directory(chip: &Array) -> Result<(Volume<'_>, Vec<u8>), &'static str> {
+    let volumes = volumes(chip);
+    if volumes.is_empty() {
+        return Err("it is not formatted");
+    }
+    volumes
+        .into_iter()
+        .find_map(|(first, last)| {
+            let v = Volume::of(chip, first, last);
+            let d = v.directory()?;
+            Some((v, d))
+        })
+        .ok_or("it holds no directory of images")
+}
+
+/// A directory's rows, one an image.
+fn rows(directory: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let rows = directory.get(ROWS.0..).unwrap_or_default().chunks_exact(ROWS.1);
+    rows.take(word(directory, 0x28))
+}
+
+/// The header `stored` starts with; `None`: none, or one whose own sum is wrong.
+fn header(stored: &[u8]) -> Option<[u8; HEADER]> {
+    let header: [u8; HEADER] = stored.get(..HEADER)?.try_into().ok()?;
+    let mut summed = header;
+    summed[4..8].fill(0);
+    let whole = le_u32(&header, 0) == Some(IMAGE) && le_u32(&header, 4) == Some(adler32(&summed));
+    whole.then_some(header)
+}
+
+/// The image `stored`, its header first, unpacked where it lies there packed; `None`: no header, one whose sums or
+/// bytes are wrong, or one that lies there in another way.
 fn image(stored: &[u8]) -> Option<Image> {
-    let mut header: [u8; HEADER] = stored.get(..HEADER)?.try_into().ok()?;
-    let own = le_u32(&header, 4)?;
-    header[4..8].fill(0);
+    let header = header(stored)?;
     let laid = stored.get(HEADER..)?.get(..word(&header, 0x18))?;
-    let whole =
-        le_u32(&header, 0) == Some(IMAGE) && own == adler32(&header) && le_u32(&header, 0x14) == Some(adler32(laid));
-    if !whole {
+    if le_u32(&header, 0x14) != Some(adler32(laid)) {
         return None;
     }
     let len = word(&header, 0x0C);

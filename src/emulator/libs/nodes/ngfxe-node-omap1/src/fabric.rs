@@ -406,7 +406,8 @@ impl Fab {
 
     /// The start with what the DiskOnChip holds now; a line says why where that is no loader.
     pub(crate) fn chip_start(&mut self) -> Start {
-        let found = self.d.doc.as_ref().map(|d| images::loader(&d.array));
+        let chip = self.d.doc.as_ref().map(|d| &d.array);
+        let (found, versions) = (chip.map(images::loader), chip.map(images::versions));
         if self.prints
             && let Some(Err(why)) = found
         {
@@ -415,7 +416,7 @@ impl Fab {
                 format_args!("the DiskOnChip starts nothing: {why}; the application processor waits"),
             );
         }
-        boot::from_chip(found.and_then(Result::ok))
+        boot::from_chip(found.and_then(Result::ok), &versions.unwrap_or_default())
     }
 
     /// The clocks the registers give now, to every block and the core, where they differ.
