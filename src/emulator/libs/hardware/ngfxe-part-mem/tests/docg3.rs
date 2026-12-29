@@ -482,6 +482,20 @@ fn the_boot_block_is_there_in_every_mode_from_both_ends() {
 }
 
 #[test]
+fn the_reset_mode_leaves_what_the_flash_holds() {
+    let mut t = Doc::new(1);
+    let (a, b) = (data(1), data(0x5A));
+    t.program(0, [10, 13], 5, [&a, &b], &[0; 7]);
+    let held = t.d.array.clone();
+    t.mode(0);
+    t.mode(1);
+    assert!(t.d.array == held);
+    let [x, y] = t.whole(0, [10, 13], 5);
+    assert_eq!((&x[..512], &y[..512]), (&a[..], &b[..]));
+    assert_eq!(t.d.n_programs, 1, "and the counts");
+}
+
+#[test]
 fn it_saves_in_the_middle_of_a_program() {
     let mut t = Doc::new(1);
     t.begin(0);

@@ -31,8 +31,9 @@ pub const STATE_VERSION: u32 = 1;
 /// The section the node saves the array in.
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("docg3-array", STATE_VERSION);
 
-/// The array of one chip: its floors' blocks one after another.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The array of one chip: its floors' blocks one after another. The default is no chip's: what stands where one is
+/// taken out.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Array {
     blocks: Vec<Option<Box<[u8]>>>,
     /// How often each block was erased.

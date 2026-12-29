@@ -515,10 +515,16 @@ impl DocG3 {
     /// A new chip at its power-on, in the reset mode, its flash as the maker leaves it and its boot blocks blank.
     #[must_use]
     pub fn new(cfg: DocG3Config) -> DocG3 {
+        let boot = vec![ERASED; usize::from(cfg.floors) * BOOT].into_boxed_slice();
+        DocG3::around(cfg, shipped(cfg.floors), boot)
+    }
+
+    /// The registers at their power-on around a flash.
+    fn around(cfg: DocG3Config, array: Array, boot: Box<[u8]>) -> DocG3 {
         DocG3 {
             cfg,
-            array: shipped(cfg.floors),
-            boot: vec![ERASED; usize::from(cfg.floors) * BOOT].into_boxed_slice(),
+            array,
+            boot,
             mode: MODE_BY_INPUT,
             asked: 0,
             wakes: 0,
@@ -598,20 +604,16 @@ impl DocG3 {
 
     /// The registers as an entry to the reset mode leaves them; the output control and the configuration stand.
     fn clear(&mut self) {
-        let bare = DocG3Config { floors: 0, ..self.cfg };
-        let was = core::mem::replace(self, DocG3::new(bare));
+        let flash = (core::mem::take(&mut self.array), core::mem::take(&mut self.boot));
         *self = DocG3 {
-            cfg: was.cfg,
-            array: was.array,
-            boot: was.boot,
-            mode: was.mode,
-            config: was.config,
-            output: was.output,
-            n_reads: was.n_reads,
-            n_programs: was.n_programs,
-            n_erases: was.n_erases,
-            n_unmodelled: was.n_unmodelled,
-            ..DocG3::new(bare)
+            mode: self.mode,
+            config: self.config,
+            output: self.output,
+            n_reads: self.n_reads,
+            n_programs: self.n_programs,
+            n_erases: self.n_erases,
+            n_unmodelled: self.n_unmodelled,
+            ..DocG3::around(self.cfg, flash.0, flash.1)
         };
     }
 
