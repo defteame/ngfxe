@@ -138,27 +138,37 @@ describe("a finger alone", () => {
 });
 
 describe("the bars", () => {
-  it("stand in their rows, over the stage in the immersive view and away but while they are back", () => {
-    expect(barsOf("desktop", { immersive: false, peek: false, collapsed: false })).toEqual({
-      at: "in",
-      away: false,
-      stowed: false,
-    });
-    expect(barsOf("desktop", { immersive: true, peek: false, collapsed: false })).toMatchObject({
-      at: "over",
-      away: true,
-    });
-    expect(barsOf("phone", { immersive: true, peek: true, collapsed: true })).toEqual({
-      at: "over",
-      away: false,
-      stowed: false,
-    });
+  const ALL = [false, true] as const;
+  const SAID = [null, false, true] as const;
+
+  it("by one rule: as they were left on a page of its own, else hidden until the arrow brings them", () => {
+    for (const shell of ["desktop", "tablet", "phone"] as const)
+      for (const full of ALL)
+        for (const lying of shell === "phone" ? ALL : [false])
+          for (const collapsed of ALL)
+            for (const said of SAID) {
+              const phone = shell === "phone";
+              const { shown, arrow, kept, quiet } = barsOf(shell, { full, lying, said, collapsed });
+              const ask = JSON.stringify({ shell, full, lying, said, collapsed });
+              const alone = full || lying;
+              expect(shown, ask).toBe(alone ? said === true : !phone || !collapsed);
+              // the arrow wherever bars can be hidden, and what it says kept where the page is as it always is
+              expect(arrow, ask).toBe(phone || full);
+              expect(kept, ask).toBe(!alone);
+              // a notice waits only while the phone has the screen to itself
+              expect(quiet, ask).toBe(alone && !shown);
+            }
   });
 
-  it("have the phone's own bar hidden to its toggle in the phone's shell alone, outside the immersive view", () => {
-    expect(barsOf("phone", { immersive: false, peek: false, collapsed: true }).stowed).toBe(true);
-    expect(barsOf("tablet", { immersive: false, peek: false, collapsed: true }).stowed).toBe(false);
-    expect(barsOf("phone", { immersive: true, peek: false, collapsed: true }).stowed).toBe(false);
+  it("never leave a page without them and without the arrow", () => {
+    for (const shell of ["desktop", "tablet", "phone"] as const)
+      for (const full of ALL)
+        for (const lying of ALL)
+          for (const collapsed of ALL)
+            for (const said of SAID) {
+              const { shown, arrow } = barsOf(shell, { full, lying: lying && shell === "phone", said, collapsed });
+              expect(shown || arrow).toBe(true);
+            }
   });
 });
 

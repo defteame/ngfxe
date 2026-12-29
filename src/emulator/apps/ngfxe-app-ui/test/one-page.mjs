@@ -31,6 +31,7 @@ import { basename, dirname, join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
+  barBack,
   click,
   closeView,
   key,
@@ -82,7 +83,7 @@ const ITEMS = {
 
 /** What the page has of the app beside the phone, over the stage. */
 const OVER = `:is([data-pill], [data-lid-edge], [data-note-strip], [data-hint], [data-telephone-note], [data-start-line],
-  [data-bars-handle], [data-bar-tab], [data-stage-corner] button)`;
+  [data-bar-corner], [data-stage-corner] button)`;
 
 /** The page as it stands: boxes in the glass's CSS pixels, however the page lies. */
 const READ = `(() => {
@@ -125,8 +126,10 @@ const READ = `(() => {
   // a computer's bar has the phone's status and, at its end, the controls
   const bars = all("[data-status-line], [data-status-bar], [data-status-bar-end]");
   const bar = bars[0];
+  // the arrow stands over the bar's end
+  const ends = all("[data-bar-corner]:not([data-away])");
   const items = Object.entries(${JSON.stringify(ITEMS)}).flatMap(([id, mark]) =>
-    bars.flatMap((b) => all(mark, b)).slice(0, 1).map((e) => {
+    [...bars, ...ends].flatMap((b) => all(mark, b)).slice(0, 1).map((e) => {
       const ground = e.closest("button") ?? e;
       return { id, ...box(e), words: words(e), ground: clear(getComputedStyle(ground).backgroundColor) ? null : getComputedStyle(ground).backgroundColor };
     }));
@@ -154,7 +157,7 @@ const READ = `(() => {
   const phone = all("[data-phone-keys]")[0];
   const area = all("[data-stage-area]")[0];
   return {
-    bar: bar === undefined ? null : { rail: bar.dataset.rail ?? null, stowed: bar.hasAttribute("data-stowed"), boxes: bars.map(box) },
+    bar: bar === undefined ? null : { rail: bar.dataset.rail ?? null, stowed: bar.closest("[inert]") !== null, boxes: bars.map(box) },
     items,
     turned: [...bars.flatMap((b) => all("button, [data-slot]", b)), ...over.flatMap((e) => (e.dataset.pill === undefined ? [e, ...all("button, svg, span", e)] : all("svg", e)))]
       .map((e) => ({ what: (e.getAttribute("aria-label") ?? e.innerText ?? e.tagName).slice(0, 24), deg: turn(e) }))
@@ -352,7 +355,7 @@ export async function onePage({ page, url, opt }) {
             all.push({ label: `${now} away`, read: away });
             await shot(`${now} away`);
             looks++;
-            const tab = away.over.find((o) => o.id === "barTab");
+            const tab = away.over.find((o) => o.id === "barCorner");
             const under =
               tab === undefined ? [] : [...away.displays.filter((k) => meet(tab, k)).map((k) => k.id), ...tab.keys];
             if (tab === undefined || under.length > 0)
@@ -449,13 +452,10 @@ async function sized(p, { width, height, finger }) {
   await barred(p);
 }
 
-/** The page with its bar: a phone held on its side goes to full screen by itself in a phone's window on its side, which
- *  is `./bars.mjs`'s; it is left by View's row, as a person does. */
+/** The page with its bar: beside a phone held on its side it begins hidden in a phone's window on its side, which is
+ *  `./bars.mjs`'s. */
 async function barred(p) {
-  if (!(await p.eval(`document.querySelector("[data-immersive]") !== null`))) return;
-  const at = await openView(p);
-  await p.eval(`document.querySelector('${at} [data-sheet-row="immersive"] [role="switch"]').click()`);
-  await closeView(p);
+  await barBack(p);
   await sleep(900);
 }
 
@@ -652,6 +652,16 @@ async function said({ page, at, phone, window, picture }) {
     const made = (await state(p)).phones.some((x) => x.name === phone.name);
     if (made) {
       await p.eval(`document.querySelector(${JSON.stringify(`button[aria-label="Start ${phone.name}"]`)}).click()`);
+      // beside a phone on its side the bar begins hidden, and a note waits for it: had back by no press either
+      if (window.finger) {
+        await until(
+          () => p.eval(`document.querySelector("[data-bar-toggle]") !== null || null`),
+          20000,
+          "the bar's arrow",
+        );
+        await sleep(500);
+        await p.eval(`document.querySelector("[data-away] > [data-bar-toggle]")?.click()`);
+      }
       await until(() => p.eval(`!!document.querySelector('[data-hint="sound"]') || null`), 20000, "the sound's note");
       await sleep(500);
       const held = await p.eval(STRIP);

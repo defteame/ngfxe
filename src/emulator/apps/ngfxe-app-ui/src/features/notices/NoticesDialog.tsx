@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Recent notices: the last notices the page said (the kit's `useRecentNotices`, every toast and every notice an
-// immersive view held), newest first, each with its whole words, its kind and when, so one that went before it was
+// full screen held), newest first, each with its whole words, its kind and when, so one that went before it was
 // read can be read again. From the palette, and named in the quick guide's keys (`../../model/guide/quickGuide.ts`).
 
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from "lucide-react";

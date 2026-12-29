@@ -95,7 +95,7 @@ function placed(
   const phone = { ...s.phone, face, pose };
   const ctx: Ctx = {
     s: { ...s, phone, shownNow: shown, upright: upright ? { [phone.key]: true } : {}, ...more },
-    immersive: false,
+    full: false,
     narrow,
     finger: narrow,
     links: { site: null },
@@ -125,7 +125,7 @@ describe("View", () => {
     s.store.setState({ phone: { ...phone, face: { ...phone.face, skins } } });
     const views = (pose: number) => {
       s.store.getState().setPose(pose);
-      return itemsFor("view", { s: s.store.getState(), immersive: false, narrow: true, links: null }).find(
+      return itemsFor("view", { s: s.store.getState(), full: false, narrow: true, links: null }).find(
         (g) => g.id === "views",
       );
     };

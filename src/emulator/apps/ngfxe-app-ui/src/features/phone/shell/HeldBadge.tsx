@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// How many notices wait (the immersive view's, the kit's `useHeldNotices`): a small count on what opens the menu.
+// How many notices wait (the full screen's, the kit's `useHeldNotices`): a small count on what opens the menu.
 
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 import { cn } from "@ngfxe/ui-kit/utils";

@@ -130,7 +130,7 @@ import { shownViews, ticked } from "../../model/skin/views";
 import type { SteadyStatus } from "../../model/status/pulse";
 import { wordsOf } from "../../model/status/sensorWords";
 import { whoseDevices } from "../../model/status/whoseWords";
-import { chromeInset, toastLaneSizes, useFloaters, useFloatProfile, useStageKeep } from "../../shared/layout/occluders";
+import { toastLaneSizes, useStageKeep } from "../../shared/layout/occluders";
 import { useStageRoom } from "../../shared/layout/room";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { baseName } from "../../shared/lib/text";
@@ -515,7 +515,6 @@ export function ConfigForm({
   const { shell } = useShellLayout();
   const phoneShell = shell === "phone";
   // what floats on the stage as last measured (none before a phone has run on this page)
-  const floaters = useFloaters(useFloatProfile());
   const id = useId();
   const f = (n: string) => `${id}-${n}`;
   const cams = useApp((s) => s.live.camera);
@@ -599,11 +598,9 @@ export function ConfigForm({
         shownBy.kind === "generic" ? { ...room, keep } : room,
         (scale) => shownBy.layout({ pose: 0, views: shownViews(shownBy, 0, o.views), scale, dpr: room.dpr }),
         floatingSets(room, {
-          phone: phoneShell,
-          turned: room.width > room.height,
-          immersive: false,
-          inset: chromeInset(),
-          sizes: { ...floaters, lane: toastLaneSizes() },
+          upright: phoneShell && room.width <= room.height,
+          tab: false,
+          sizes: { tab: null, lane: toastLaneSizes() },
         }),
       )
     : null;

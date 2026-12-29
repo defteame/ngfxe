@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The window a test's page is in: its size, whether its pointer is a finger alone, and the glass it fills.
+// The window a test's page is in: its size, whether its pointer is a finger alone, the glass it fills, and its browser's
+// full screen.
 
 import { vi } from "vitest";
 
@@ -36,4 +37,32 @@ export function turnPage(width: number, height: number, angle: 0 | 90 | 270): vo
     window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }
   ).happyDOM.setViewport({ width, height });
   window.dispatchEvent(new Event("resize"));
+}
+
+/** A browser that has a full screen, as Android's: given inside a press alone, and refused where it does not `give`.
+ *  `end` takes it off the page again. */
+export function fullScreenBrowser(gives = true) {
+  let on: Element | null = null;
+  const say = () => document.dispatchEvent(new Event("fullscreenchange"));
+  const request = vi.fn(() => {
+    if (!gives) return Promise.reject(new TypeError("not now"));
+    on = document.documentElement;
+    say();
+    return Promise.resolve();
+  });
+  const exit = vi.fn(() => {
+    on = null;
+    say();
+    return Promise.resolve();
+  });
+  Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+  Object.defineProperty(document, "fullscreenElement", { get: () => on, configurable: true });
+  Object.defineProperty(document, "exitFullscreen", { value: exit, configurable: true });
+  Object.defineProperty(document.documentElement, "requestFullscreen", { value: request, configurable: true });
+  const end = () => {
+    for (const own of ["fullscreenEnabled", "fullscreenElement", "exitFullscreen"])
+      Reflect.deleteProperty(document, own);
+    Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+  };
+  return { request, exit, end };
 }

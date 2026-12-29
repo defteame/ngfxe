@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The immersive view's quiet notices: on a quiet page (the kit's room, `quiet`) a notice that is no error is held and
+// Full screen's quiet notices: on a quiet page (the kit's room, `quiet`) a notice that is no error is held and
 // counted unseen, not toasted; the menu lists, sees and clears them.
 
 import { act, fireEvent, render, screen } from "@testing-library/react";

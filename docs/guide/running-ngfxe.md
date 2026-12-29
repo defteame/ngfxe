@@ -203,10 +203,11 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
 - If the telephone is off, you can switch it on with the lid open. ngfxe closes the lid for a few seconds, holds the
   power key and opens the lid again. The page says so as long as it takes, at most a minute. Move the lid yourself
   meanwhile and it stays where you put it, with the telephone off.
+- The arrow in the corner hides the bar and brings it back. On a computer you see it in full screen, on a phone always.
 - *Full screen* hides the bars, and Esc leaves it again. On the open 9500 Esc is the phone's key there, and holding it
   leaves. In a browser that can't give it to the phone, Esc leaves at once.
-- On a phone, a 7710 or an open 9500 takes the whole screen by itself once you turn your phone on its side. The arrow in
-  the corner brings the bar back.
+- On a phone, a 7710 or an open 9500 takes the whole screen by itself once you turn your phone on its side, and the bar
+  goes until you tap the arrow.
 - A finger or the mouse is the 7710's pen. For small things turn on *View › Precise pen*: a glass over your finger shows
   the display under it larger, and the pen taps where you lift. Keep the finger still until a ring comes, and the pen is
   down: now it draws.

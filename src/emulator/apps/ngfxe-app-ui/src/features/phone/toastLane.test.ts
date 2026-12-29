@@ -2,9 +2,9 @@
 // The toasts' lane on the running phone's page (the kit's `toastLane`, the room `./PhoneView.tsx` gives it), on every
 // look of every registered board (`@ngfxe/core/skin-cases`: each picture look, and Generic) at "as large as fits",
 // on a desktop's, a tablet's and a phone's windows: no key or screen stands under the lane's whole box, and the lane is
-// in one place per kind of window (a larger window's at the stage's top right, a phone's just above its bar). In the
-// immersive view a lane over the phone keeps every key clear, else it is the bars' band, with the bars back over the
-// stage while a toast shows. On an upright phone's window "as large as fits" keeps the lane clear (`floatingSets`).
+// in one place per kind of window (a larger window's at the stage's top right, a phone's just above its bar). In full
+// screen a lane over the phone keeps every key clear, else it is where the bars' band is when they are back. On an
+// upright phone's window "as large as fits" keeps the lane clear (`floatingSets`).
 
 import { describe, expect, it } from "vitest";
 
@@ -58,7 +58,7 @@ describe.each(SUITE)("the toasts' lane — $title", ({ p }) => {
     }
   });
 
-  it("keeps every key clear in the immersive view, else stands in the bars' band, the bars back for it", () => {
+  it("keeps every key clear in full screen, else stands where the bars' band is", () => {
     for (const w of WINDOWS.filter((x) => x.immersive)) {
       const { toasts, scene, room, inStage, phone } = roomOn(p, w);
       const lane = laneOf(toasts, phone);
@@ -145,6 +145,22 @@ describe("the toasts' lane", () => {
       [card],
     );
     expect(lane.left + lane.width).toBeLessThanOrEqual(card.left);
+  });
+
+  it("ends short of the hidden bars' arrow where nothing is clear, in every corner it has", () => {
+    const L = TOAST_LANE;
+    const none = () => false;
+    // under a phone's stage, across the whole bar
+    const stage = { left: 0, top: 0, width: 390, height: 844 };
+    const bar = { left: 10, top: 800, width: 216, height: 44 };
+    const foot = { left: 390 - 44, top: 844 - 34 - 24, width: 44, height: 58 };
+    const low = laneOf({ stage, clear: none, bar }, true, [foot], () => 110);
+    expect([low.left, low.left + low.width]).toEqual([8, foot.left - 4]);
+    // along the side of a page on its side, at its head
+    const side = { left: 0, top: 0, width: 844, height: 390 };
+    const head = { left: 844 - 24, top: 0, width: 24, height: 44 };
+    const high = laneOf({ stage: side, clear: none, bar: null }, true, [head], () => 60);
+    expect([high.left + high.width, high.width]).toEqual([head.left - 4, L.width]);
   });
 
   it("keeps a toast that stays as wide as is clear, and on a phone never in the bar's band nor over its controls", () => {

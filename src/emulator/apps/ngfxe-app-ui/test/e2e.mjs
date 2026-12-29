@@ -5757,7 +5757,7 @@ const all = {
   "photo-held": photoHeld.test_photo_held,
   "browser-needs": needs.test_browser_needs,
   "key-highlight": keyHighlight.test_key_highlight,
-  immersive: () => immersive({ page, sized, sizedWhen, tap }),
+  immersive: () => immersive({ page, url }),
   "touch-app": () =>
     touchApp({ page, url, devices: opt("--devices", "iphone,android").split(","), shots: opt("--shots", null) }),
   discard: test_discard,

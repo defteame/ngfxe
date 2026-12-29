@@ -29,22 +29,21 @@ import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, frameNow, useLaid } from "@ngfxe/ui-kit/frame";
-import { noteTabWide, TAB_REACH, useFloaters, useFloatProfile } from "../../../shared/layout/occluders";
+import { noteTabWide, TAB_REACH, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
-import { bars, safeInsets, useStageRoom } from "../../../shared/layout/room";
+import { bars as pageBars, safeInsets, useStageRoom } from "../../../shared/layout/room";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { Lcd } from "../face/Lcd";
 import { holdHandlers, isShownDown, letGoAll, usePhoneUi, type PhoneActs, type useStageTouch } from "../PhoneUi";
-import { useBarStowed } from "../shell/BarToggle";
-import { BarsHandle } from "../stage/BarsHandle";
 import { StartLine } from "../stage/StartLine";
 import { CardOff, cardOffScreens, useCardOff } from "../stage/CardOff";
 import { EmptyBattery } from "../stage/EmptyBattery";
 import { sayShown } from "../stage/SceneView";
 import { useDensity } from "../stage/SizeControl";
-import { useTyping, type StageImmersive } from "../stage/StageArea";
+import { useTyping, type StageBars } from "../stage/StageArea";
+import type { StageTransition } from "../stage/StageTransition";
 import { BandsContext, useBandsVersion } from "../stage/toastBands";
 import { lineOnPhone, useWhenQuiet } from "../stage/docks";
 import { HeldBox, heldBox, heldRoom } from "../stage/held";
@@ -82,14 +81,13 @@ interface CloseUpProps {
   /** A phone's window. */
   own: boolean;
   fingers: ReturnType<typeof useStageTouch>;
+  transition: StageTransition;
   area: RefObject<HTMLDivElement | null>;
   box: RefObject<HTMLDivElement | null>;
   onTouchAt: (at: { scene: Scene; reach: Reach }) => void;
-  immersive: StageImmersive;
+  bars: StageBars;
 }
 
-/** The widest a notice is on a phone's window held sideways, CSS pixels. */
-const TOAST = 300;
 /** The least height a notice has at the foot of such a window, CSS pixels. */
 const FOOT = 56;
 /** The corners of a key, CSS pixels (`.key`). */
@@ -109,21 +107,21 @@ export function CloseUp({
   choice,
   own,
   fingers,
+  transition,
   area,
   box,
   onTouchAt,
-  immersive,
+  bars,
 }: CloseUpProps) {
   const store = useAppStore();
   const ui = usePhoneUi();
   const { face, status } = phone;
   const panelOpen = useApp((s) => s.menu.panelOpen);
   const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
-  const whole = useStageRoom(panelOpen, area);
+  const whole = useStageRoom(panelOpen, area, transition.roomWillChange);
   // what is said of the phone has its strip at the stage's foot, the phone the rest, as it lies in it (`../stage/held.tsx`)
   const { turn: lies, foot } = useLaid();
-  const stowed = useBarStowed();
-  const notes = useNoteStrip(own && (stowed || immersive.away));
+  const notes = useNoteStrip(bars);
   // a note that needs none but where it would lie on a key or a display, and does: until it goes
   const [meets, setMeets] = useState(false);
   const gives = notes.gives === "all" || (notes.gives === "clear" && meets);
@@ -137,13 +135,13 @@ export function CloseUp({
   const silent = useStorageSilent();
   const rail = useRail();
   // beside the bar the display goes up to it; with the bar hidden its tab has that end of the page, or the strip of its
-  // height at the page's foot; in full screen also while the bar is back over the stage, so no key moves as it goes
-  const { tab, handle } = useFloaters(useFloatProfile());
-  const stowedTab = !own ? null : stowed ? tab : immersive.on ? handle : null;
-  const atFoot = foot === "bottom" ? (stowedTab?.h ?? 0) : 0;
+  // height at the page's foot
+  const tab = useTabSize(useFloatProfile());
+  const stowedTab = bars.shown ? null : tab;
   const corner = useMemo(
-    () => (stowedTab === null || foot === "bottom" ? null : heldBox(lies, free, cornerBox(free, stowedTab, rail))),
-    [stowedTab, foot, lies, free, rail],
+    () =>
+      !own || stowedTab === null || foot === "bottom" ? null : heldBox(lies, free, cornerBox(free, stowedTab, rail)),
+    [own, stowedTab, foot, lies, free, rail],
   );
   const ends = useMemo<CloseUpAsk["ends"]>(() => {
     if (!own || foot === "bottom") return [END, END];
@@ -159,8 +157,8 @@ export function CloseUp({
     const past = foot === 0 || at === undefined ? 0 : frameNow().height - at.top - at.height;
     setKept({ foot: Math.max(0, foot - Math.max(0, past - foot)), under: Math.max(0, Math.min(foot, past)) });
   }, [area, whole, rail, lies]);
-  const layout = useMemo(
-    () =>
+  const layout = useMemo(() => {
+    const lay = (atFoot: number) =>
       closeUpLayout(face, facts, {
         ...choice,
         w: room.width,
@@ -172,10 +170,15 @@ export function CloseUp({
         ends,
         corner,
         foot: kept.foot,
-        away: atFoot > 0 ? Math.max(0, bars().line - atFoot) : 0,
-      }),
-    [face, facts, choice, room, atFoot, letters, programs, copied, ends, corner, kept],
-  );
+        away: atFoot > 0 ? Math.max(0, pageBars().line - atFoot) : 0,
+      });
+    if (foot !== "bottom" || stowedTab === null) return lay(0);
+    if (own) return lay(stowedTab.h);
+    // on a computer's full screen only where the tab would lie on it
+    const whole = lay(0);
+    const clear = keysClear(closeUpScene(facts, whole, 1, room.dpr), room, cornerBox(room, stowedTab));
+    return clear ? whole : lay(stowedTab.h);
+  }, [face, facts, choice, room, own, foot, stowedTab, letters, programs, copied, ends, corner, kept]);
 
   // the canvas a whole number of times the display's own pixels, at least as large as it is shown: drawn smaller than
   // that it is filtered (`../face/Lcd.tsx`)
@@ -203,6 +206,17 @@ export function CloseUp({
   useEffect(() => {
     noteTabWide(tabClear);
   }, [tabClear]);
+
+  // the bar come or gone: what stands on the stage moves into its new room with it
+  useLayoutEffect(() => {
+    transition.motion.attach(box.current);
+    return () => {
+      transition.motion.attach(null);
+    };
+  }, [transition, box]);
+  useLayoutEffect(() => {
+    transition.after();
+  }, [transition, layout]);
 
   // the keys leave with what holds them: no key stays down in the phone
   const latest = useRef(ui);
@@ -278,7 +292,7 @@ export function CloseUp({
       clearTimeout(timer);
     };
   }, [programs, pressed]);
-  const wayOut = useFullScreen(choice.bare, immersive.show);
+  const wayOut = useFullScreen(choice.bare);
   // what the page has to say: on a phone's page on its side over the keys under the display, on one that stands over the
   // bar, else in the band the bars keep for it (`../stage/toastBands.ts`)
   const bands = useContext(BandsContext);
@@ -292,18 +306,24 @@ export function CloseUp({
     setToasts(
       rail !== null
         ? {
-            stage: { left: at.left, top: at.top + under, width: Math.min(TOAST, at.width), height: at.height - under },
-            clear: () => true,
+            stage: { left: at.left, top: at.top + under, width: at.width, height: at.height - under },
+            clear: (b) =>
+              keysClear(
+                scene,
+                room,
+                heldBox(lies, free, { x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height }),
+              ),
             bar: null,
+            quiet: bars.quiet,
           }
         : {
             stage: { left: at.left, top: at.top, width: at.width, height: at.height },
             clear: () => own,
-            bar: bands?.at("top")?.(choice.bare) ?? bands?.at("bottom")?.(choice.bare) ?? null,
-            quiet: choice.bare,
+            bar: bands?.at("top")?.(!bars.shown) ?? bands?.at("bottom")?.(!bars.shown) ?? null,
+            quiet: bars.quiet,
           },
     );
-  }, [area, layout, rail, own, bands, bandsAt, choice.bare]);
+  }, [area, layout, scene, room, free, lies, rail, own, bands, bandsAt, bars.shown, bars.quiet]);
   useToastRoom(toasts);
   return (
     <>
@@ -322,7 +342,6 @@ export function CloseUp({
       <TapArea
         lift={ui.lift}
         ref={area}
-        // never clipped: the tab that brings the bars back stands at the glass's edge, past the stage
         className="relative min-w-0 flex-1 bg-stage"
         data-stage-area=""
         data-surface="stage"
@@ -335,8 +354,8 @@ export function CloseUp({
           <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
           <OffNote covered={sheetOver} onPressed={ui.focusStage} />
           <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
-          <RestartNote covered={sheetOver} onPressed={ui.focusStage} />
-          <SoundNote quiet={immersive.on} />
+          <RestartNote covered={sheetOver || bars.quiet} onPressed={ui.focusStage} />
+          <SoundNote quiet={bars.quiet} />
           <HeldBox turn={lies} room={free}>
             <div
               ref={box}
@@ -402,13 +421,7 @@ export function CloseUp({
           </HeldBox>
         </NoteStripContext>
         {notes.strip}
-        {choice.bare && immersive.away && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}
-        {immersive.away || (own && immersive.on) ? (
-          // there while the bar is back over it too, unseen: its place is measured before the keys need it
-          <span className={cn("contents", !immersive.away && "invisible")} inert={!immersive.away}>
-            <BarsHandle at={own ? "corner" : "middle"} unseen={immersive.unseen} show={immersive.show} />
-          </span>
-        ) : null}
+        {choice.bare && !bars.shown && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}
         <MediaAccessDialog />
       </TapArea>
     </>

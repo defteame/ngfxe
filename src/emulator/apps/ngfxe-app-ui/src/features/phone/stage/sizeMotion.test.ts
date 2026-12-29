@@ -228,7 +228,7 @@ describe("the phone box's motion", () => {
     const b = box(100, 200, 300);
     const m = new SizeMotion(() => false);
     m.attach(b.el, b.host);
-    // the immersive view turned on: its room's change laid out and eased in
+    // full screen turned on: its room's change laid out and eased in
     m.expect(500);
     m.before();
     b.layout(new DOMRect(60, 100, 300, 600));

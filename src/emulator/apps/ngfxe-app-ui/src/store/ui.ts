@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The store's UI slice, spread into `./store.ts` beside the domain's: the page's chrome as the person left it (the
-// running phone's menu, the command palette, the open dialog, the immersive view, the phone's bar hidden, the developer
+// running phone's menu, the command palette, the open dialog, the full screen, the phone's bar hidden, the developer
 // options and what they set, the dynamic stage's light, the skin editor's side panels), each kept in this browser where
 // said. It reads of the rest only what it names (`UiNeeds`).
 //
@@ -118,7 +118,7 @@ export function menuShown(m: Pick<MenuState, "at" | "panelOpen" | "sheetOpen">):
   return m.at === "panel" ? m.panelOpen : m.sheetOpen;
 }
 
-/** The key the immersive view is kept under, per browser: `on` or `off` (none: the device's default). */
+/** The key *Full screen* is kept under, per browser: `on` or `off`. */
 export const IMMERSIVE_KEY = "ngfxe.immersive";
 
 /** The key the navigation key's sliding is kept under, per browser: `off`, else on. */
@@ -276,15 +276,15 @@ export interface UiState {
   /** The command palette is open (Ctrl K, ⌘K). */
   palette: boolean;
   dialog: DialogName | null;
-  /** The running phone's immersive view (the bars away, the phone on the whole screen:
-   *  `../features/phone/immersive.ts`) as the person set it in this browser; null: the device's default (on in an
-   *  installed app on a phone, off elsewhere: `isImmersive`). */
-  immersive: boolean | null;
-  /** The same for as long as a phone held on its side lies so with the page on a phone's window: on as it comes to lie
-   *  so, then as the person says, whatever `immersive` is; null: nothing lies so. Never kept. */
-  lyingImmersive: boolean | null;
-  /** The phone's bar on a phone's window hidden to its handle (`../features/phone/shell/BarToggle.tsx`), kept
-   *  in this browser. The immersive view hides it too, in its own way. */
+  /** *Full screen* as the person set it on a window that is no phone's, kept in this browser
+   *  (`../features/phone/immersive.ts`). */
+  immersive: boolean;
+  /** The side of the page that is the device's foot while a phone held on its side lies so with the page on a phone's
+   *  window; null: nothing lies so. Never kept. */
+  lying: "left" | "right" | null;
+  /** What the bars' arrow said in the full screen, or since the device was turned; null: nothing yet. Never kept. */
+  barsSaid: boolean | null;
+  /** The bar of a phone's window hidden to its arrow (`../features/phone/shell/BarCorner.tsx`), kept in this browser. */
   barCollapsed: boolean;
   /** How each phone is shown in each of its poses where the person has chosen (`../model/skin/shownAs.ts`), kept in
    *  this browser. */
@@ -372,12 +372,13 @@ export interface UiSlice extends UiState {
   setPalette(open: boolean): void;
   openDialog(d: DialogName): void;
   closeDialog(): void;
-  /** The immersive view on or off: for as long as a phone lies on its side with the page, else kept in this browser. */
+  /** Full screen on or off, kept in this browser; it begins with the bars hidden. */
   setImmersive(on: boolean): void;
-  /** A phone held on its side lies so with the page on a phone's window, or no longer. */
-  setLying(lies: boolean): void;
-  /** The phone's bar hidden to its handle, or shown, kept in this browser. */
-  setBarCollapsed(on: boolean): void;
+  /** A phone held on its side lies so with the page, the device's foot at that side, or no longer (null). The bars are
+   *  hidden anew at each turn. */
+  setLying(side: "left" | "right" | null): void;
+  /** The bars shown or hidden by their arrow: kept in this browser, or for as long as the page is as it is. */
+  sayBars(shown: boolean, kept: boolean): void;
   /** The phone on the page shown this way in its pose from now on, as the page lies now (else `on`), kept in this
    *  browser. */
   showAs(shown: ShownAs, on?: PageLies): void;
@@ -461,8 +462,9 @@ export function uiSlice(
     },
     palette: false,
     dialog: null,
-    immersive: ({ on: true, off: false } as Record<string, boolean>)[prefs.get(IMMERSIVE_KEY) ?? ""] ?? null,
-    lyingImmersive: null,
+    immersive: prefs.get(IMMERSIVE_KEY) === "on",
+    lying: null,
+    barsSaid: null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
     shownAs: shownAsOf(prefs.get(SHOWN_AS_KEY)),
     shownNow: null,
@@ -547,23 +549,22 @@ export function uiSlice(
     },
 
     setImmersive(on) {
-      if (get().lyingImmersive !== null) {
-        set({ lyingImmersive: on });
+      prefs.set(IMMERSIVE_KEY, on ? "on" : "off");
+      // the browser leaving its full screen under a phone held on its side leaves the bars as they are
+      set(on || get().lying === null ? { immersive: on, barsSaid: null } : { immersive: on });
+    },
+
+    setLying(side) {
+      if (side !== get().lying) set({ lying: side, barsSaid: null });
+    },
+
+    sayBars(shown, kept) {
+      if (!kept) {
+        set({ barsSaid: shown });
         return;
       }
-      prefs.set(IMMERSIVE_KEY, on ? "on" : "off");
-      set({ immersive: on });
-    },
-
-    setLying(lies) {
-      const { lyingImmersive: was } = get();
-      const now = lies ? (was ?? true) : null;
-      if (now !== was) set({ lyingImmersive: now });
-    },
-
-    setBarCollapsed(on) {
-      prefs.set(BAR_KEY, on ? "collapsed" : "shown");
-      set({ barCollapsed: on });
+      prefs.set(BAR_KEY, shown ? "shown" : "collapsed");
+      set({ barCollapsed: !shown });
     },
 
     showAs(shown, on = get().shownOn) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The stage's one hit test: what a page point (client pixels) finds on the phone, a key or a move its presenter places
-// there, or nothing (the stage's ground). Everything asking whether a point is a key's reads it here (the immersive
-// view's tap on the ground, the test drivers' `window.__ngfxe.hit`), so what a key takes is never anyone else's; where
+// there, or nothing (the stage's ground). Everything asking whether a point is a key's reads it here (the test
+// drivers' `window.__ngfxe.hit`), so what a key takes is never anyone else's; where
 // a touch area grows past its outline, this is what grows.
 
 import { laidBoxOf } from "@ngfxe/ui-kit/frame";

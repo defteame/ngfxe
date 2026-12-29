@@ -29,7 +29,7 @@
 //   starts again or stops;
 // - a skin draft kept on the editor's way back (the Skins page shows the draft, not that nothing was lost). The lines
 //   stay the app's record (the tests read them); a toast repeats one. Shown through the kit's `notify`: in the
-//   immersive view a notice that is no error waits for the menu's badge instead.
+//   full screen a notice that is no error waits for the menu's badge instead.
 //
 // A warning or an error stays until it is dismissed, so its recovery ends it: the gateway's *back* replaces its warning,
 // a live camera's or microphone's notice of working again takes away the error that said it could not

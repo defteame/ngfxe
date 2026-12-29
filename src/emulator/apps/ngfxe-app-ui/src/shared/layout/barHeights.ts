@@ -2,8 +2,8 @@
 // The app shell's bars as drawn, one source for each bar and for the room they leave the stage (`./room.ts`'s `bars`,
 // which "as large as fits" quotes before a stage is laid out): the top bar 48 px (`features/chrome/TopBar.tsx`); the
 // status bar the small control's height, at least 32 px, the comfortable density's 40
-// (`features/chrome/StatusBar.tsx`); a phone's bar a control's height (`features/phone/shell/PhoneStatusLine.tsx`), and
-// when hidden only the safe area; each with the safe area at the window's edge beside it. Each bar takes its height's
+// (`features/chrome/StatusBar.tsx`); a phone's bar a control's height (`features/phone/shell/PhoneStatusLine.tsx`); each
+// with the safe area at the window's edge beside it. Each bar takes its height's
 // class from here (Tailwind reads the class as spelt here), and the room takes its pixels from the same lengths, never
 // from the theme's `--chrome-top-bar`, `--chrome-status-bar` or `--chrome-phone-bar`, which no bar draws.
 
@@ -25,18 +25,11 @@ export const BAR_HEIGHT = {
    *  lines of the bar's type fit the room a page keeps for it (`STATUS_ROOM`). */
   statusGrows: "h-auto min-h-[calc(max(var(--spacing)*8,var(--spacing-control-sm))+var(--safe-bottom))]",
   line: "h-[calc(var(--spacing-control)+var(--safe-bottom))]",
-  /** A phone's bar hidden: its row the home indicator's safe area alone, the stage taking the rest (a padding, the
-   *  bar's face and tab standing absolute in it). */
-  lineStowed: "pb-(--safe-bottom)",
 } as const;
 
 /** The phone's bar as a rail along the side of a page on its side: as wide as it is high under the stage, with the
- *  safe area at the glass's foot (`--rail-safe`, `../../features/phone/shell/PhoneBar.module.css`); hidden, all of the
- *  safe area at that side (`--rail-at`). */
-export const BAR_LENGTHWISE = {
-  room: "w-[calc(var(--spacing-control)+var(--rail-safe))]",
-  stowed: "w-(--rail-at)",
-} as const;
+ *  safe area at the glass's foot (`--rail-safe`, `../../features/phone/shell/PhoneBar.module.css`). */
+export const BAR_LENGTHWISE = "w-[calc(var(--spacing-control)+var(--rail-safe))]";
 
 /** The room a page keeps for a status bar that comes and goes over its foot (`StatusBar`'s `over`), there whether or
  *  not the bar is: `end` under its content, the bar's height and a gap, so its last row stands clear of it; `into`

@@ -7,7 +7,7 @@
 // map, About, credits, Privacy, palette, links), `bar` controls (44 px hit area under a finger), ← All phones a ghost
 // with its words, ⋯ a ghost icon standing as far from the right as the name from the left. Below, the sections as a tab
 // strip (`../registry/sections.ts`, menu order, icon over a short word; five at most, `sheetTabs`, the rest under the
-// ⋯, each a sub-page with a way back) and the section shown, scrolling inside the sheet; the notices the immersive view
+// ⋯, each a sub-page with a way back) and the section shown, scrolling inside the sheet; the notices the full screen
 // held at its top. One overlay at a time: a head action's dialog or sheet opens as this closes.
 
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";

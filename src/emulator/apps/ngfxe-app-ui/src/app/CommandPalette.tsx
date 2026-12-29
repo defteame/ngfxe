@@ -12,7 +12,7 @@ import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { samePlaced, type Placed } from "@ngfxe/ui-kit/registry";
 import { useApp, useAppSame, useAppStore } from "../store/context";
 import { shownSection } from "../features/phone/menu/menuFocus";
-import { useImmersive } from "../features/phone/immersive";
+import { useFullOffered } from "../features/phone/immersive";
 import type { AppState } from "../store/store";
 import { APP_COMMANDS, PALETTE_HEADINGS } from "./commands";
 
@@ -23,8 +23,8 @@ export function CommandPalette() {
   const store = useAppStore();
   const open = useApp((s) => s.palette);
   // the palette is not a menu: never in a narrow window's form (each size its own row), and no project link in it
-  const immersive = useImmersive();
-  const ctx = (s: AppState) => ({ s, immersive, narrow: false, links: null });
+  const full = useFullOffered();
+  const ctx = (s: AppState) => ({ s, full, narrow: false, links: null });
   // the commands are made while the palette is open, and drawn again only when what it shows changes
   const placed = useAppSame((s) => (s.palette ? APP_COMMANDS.placed("palette", ctx(s)) : NONE), samePlaced);
   // the menu's section requests when the palette opened: one more means this palette's command asked for a section

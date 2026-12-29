@@ -103,7 +103,7 @@ export class SizeMotion {
   }
 
   /** The box's place at each frame while a change is expected: a layout the window forces meanwhile (a resize,
-   *  immersive view's full screen) moves the box before the stage is told, so `before` takes its place as last drawn.
+   *  browser's full screen) moves the box before the stage is told, so `before` takes its place as last drawn.
    */
   #follow(): void {
     if (this.#frame !== 0 || typeof requestAnimationFrame !== "function") return;

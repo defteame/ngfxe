@@ -347,8 +347,8 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
   - 4 px, `rounded-md`: a box a control tall or less (a button, a field, a track, a cluster);
   - 6 px, `rounded-lg`: a card, a container, a menu, a popover, a tooltip, a toast;
   - 10 px, `rounded-xl`: a dialog or a sheet.
-- Shadows: none on a card, and one on a control: `--shadow-thumb`, under a chosen thumb, a switch's knob and the pill
-  that brings the bars back in full screen. What floats takes the menu's shadow where it is anchored
+- Shadows: none on a card, and one on a control: `--shadow-thumb`, under a chosen thumb and a switch's knob. What
+  floats takes the menu's shadow where it is anchored
   (`--shadow-menu`) and the overlay's where it is modal (`--shadow-overlay`). `--shadow-float` and `--shadow-sheet`
   hold the same two.
 - A sheet, the bottom sheet too, is one recipe: the popover's fill, `--edge` on its open sides, the overlay's shadow.
@@ -760,8 +760,8 @@ as soon as the phone runs. Until then *Lid* and the handle on the case look pres
 (`PhoneSession.poseWaits`).
 
 The bar on a phone's window is the same for every phone: the speed, the network's bars and the sound, a rule, then
-*Lid* where the phone opens, *View*, the app's button and the bar's toggle, each control its sign and its word
-(`barItems`, read from the two registries). On a page that lies on its side it is a rail along that side, in the same
+*Lid* where the phone opens, *View* and the app's button, each control its sign and its word (`barItems`, read from the
+two registries), and at its end the place of the bars' arrow. On a page that lies on its side it is a rail along that side, in the same
 order. From 320 px up nothing of it is left out. How long each item is comes from one table (`shared/layout/line.ts`):
 where the edge is short every item gives the same share of its room, down to its least length, and where that is not
 enough the gauge beside the speed's figure goes. A wide window has the machine's time too, then the cell's name. Only
@@ -769,16 +769,21 @@ what is live or wrong (the camera and the microphone in use, *Not saved*, a gate
 network's bars where there is no room beside them, then of the sound and of the speed. A sound the browser holds back
 always stays.
 
-The control in the bar's corner sends the bar away and brings it back, and is in the same corner either way. In full
-screen the bar comes back over the stage for a while (`PEEK_MS`, or as long as a menu is open), as long as the edge it
-stands along, and the same control sends it away again at once. What the person chose for the bar outside full screen
-stays as it was.
+One arrow hides the bars and brings them back, on every page and for every phone (`shell/BarCorner.tsx`): *Hide bar* and
+*Show bar*. It stands in the page's corner, at the end of the phone's bar or of the status bar, and stays there when the
+bar goes. Nothing else brings a bar back: no time that passes, no tap on the stage. A bar that shows has its own row, so
+it never covers a key or a display. One rule says when it shows (`barsOf` in `shared/layout/shell.ts`):
 
-A phone held on its side has the whole of a phone's screen while the page lies on its side with it
-(`features/phone/immersive.ts`). Full screen comes on by itself as the page turns and is over as it stands up. Who
-leaves it meanwhile has the bar until then, and *Full screen* as set for a page that stands is neither read nor changed.
-The browser's own full screen, where there is one, is asked for by the first touch after the turn, as a browser gives it
-to a press alone.
+- on a phone's window as the person last left it, one choice for all phones, kept in the browser;
+- beside a phone held on its side, hidden each time the page turns with it (`useLying`), so that the phone has the whole
+  screen. The arrow's word holds until the next turn, and the kept choice is neither read nor changed;
+- in *Full screen*, hidden as it comes on. On a computer and a tablet it hides the page's own bars, and the browser's
+  full screen goes with it. On a phone's window it is the browser's alone, and isn't offered where a browser has none or
+  the page is installed.
+
+While the bars are hidden in either of the last two, a notice that is no error waits and is counted on the arrow. The
+browser's own full screen, where there is one, is also asked for by the first touch after such a turn, as a browser gives
+it to a press alone.
 
 *View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
 shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
@@ -874,8 +879,7 @@ No key stays down under a question of the browser's. Every held key is let go of
 browser may ask, because the finger's lift may go to its question and never reach the page. Where the browser has kept
 an answer, a held key stays held (`store/live.ts`'s `question`).
 
-A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every bar stands by one rule (`barsOf`).
-Every change of the phone's room or size a person makes eases from where the phone stood (`StageTransition`). A change
+A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every change of the phone's room or size a person makes eases from where the phone stood (`StageTransition`). A change
 of shell waits while a menu, a drawer or a popover is open or a field has the keyboard. A modal dialog does not hold it.
 
 ### Home, a model's page and the Skins page
@@ -937,7 +941,8 @@ The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) a
 7. Toasts cover no primary action, and never the running phone's keys or screens.
 
    - The running phone's view gives the kit its room (`useToastRoom`), and the kit's `toastLane` places each toast
-     where it covers nothing. In full screen a notice that is no error is held and counted instead.
+     where it covers nothing, short of the hidden bars' arrow. A notice that is no error is held while the phone has the
+     whole screen.
    - A menu or a popover that opens over a toast has it step aside, once, as it opens. The toast then stays where it
      stepped, so nothing moves under the pointer as the menu closes.
    - On a phone's window, words no clear lane holds stand across the whole bar, rising from its foot. They stand over

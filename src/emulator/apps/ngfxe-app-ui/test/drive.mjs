@@ -961,13 +961,20 @@ export function changedShape(a, b) {
 /** The sections a phone's sheet may keep under its ⋯ rather than as tabs, by the ⋯'s item. */
 const UNDER_MORE = { keyboard: "Keyboard map", logs: "Logs", developer: "Developer" };
 
-/** The running phone's bar back where full screen has it away, as a person has it: by its corner's control. A phone held
- *  on its side is in full screen by itself in a phone's window on its side. */
+/** The bars brought where they are hidden, as a person has them: by their arrow. A phone held on its side has the whole
+ *  of a phone's window on its side, where they begin hidden. */
 export async function barBack(p) {
-  const away = () => p.eval(`document.querySelector('[data-shell="phone"][data-immersive="on"]') !== null`);
-  if (!(await away())) return;
-  await click(p, "[data-bars-handle]", "");
-  await until(async () => ((await away()) ? null : true), 5000, "the bar back");
+  const hidden = () => p.eval(`document.querySelector("[data-bar-corner]")?.hasAttribute("data-away") ?? false`);
+  if (!(await hidden())) return;
+  const { x, y } = await settledCentre(p, "[data-bar-toggle]");
+  await p.click(x, y);
+  await until(async () => !(await hidden()) || null, 5000, "the bar back");
+  // slid into its place, where a press is for
+  const still = `(() => {
+    const bars = [...document.querySelectorAll("header, footer")];
+    return document.getAnimations().every((a) => !bars.some((b) => a.effect?.target?.contains(b))) || null;
+  })()`;
+  await until(() => p.eval(still), 5000, "the bar in its place");
 }
 
 /** The running phone's menu at its section `id` (`actions`, `files`, `config`, `keyboard`, `snapshots`, `status`, `logs`),

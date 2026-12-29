@@ -15,7 +15,7 @@
 //   (`./line.ts`'s `lineShape`), by the length of the edge it lies on.
 // - **phoneShaped**: the kit layout's `viewport === "phone"` (under 640 px wide, or under 500 px tall under a finger),
 //   in any host. The phone shell uses it in a browser, and the skin editor is read-only there.
-// - **The phone's own window** (the phone's shell; an installed app there is immersive by default), **turned** (wider
+// - **The phone's own window** (the phone's shell), **turned** (wider
 //   than tall: its bar along the side), **a finger's pointer** (the stage's controls 44 px) and **a finger's alone** (no
 //   hovering or fine pointer: the phone's sheet holds the key map under its ⋯). No query reveals a keyboard, so a phone
 //   with a keyboard but no fine pointer counts as a finger's alone.
@@ -221,20 +221,41 @@ export function shellLayout(layout: Layout, size: Area, host: Host, shell: Shell
   };
 }
 
-/** How the shell's bars stand: over the stage while the immersive view is on (`immersive`; away unless back for a
- *  while, `peek`), else in their rows. The phone's own bar can be hidden to its toggle (`collapsed`: its face
- *  slides out at the glass's foot and its room goes to the stage but for the safe area), in the phone's shell only and
- *  never in the immersive view. Every bar moves the same way: a transform, with the toggle where it stands. */
+/** How the page has its bars, and what their one arrow does (`../../features/phone/shell/BarCorner.tsx`). */
 export interface Bars {
-  at: "in" | "over";
-  away: boolean;
-  stowed: boolean;
+  /** In their rows, the stage between them; hidden, the stage has the whole window. */
+  shown: boolean;
+  /** The arrow stands in the corner: always on a phone's window, on a larger one in full screen. */
+  arrow: boolean;
+  /** What the arrow says is kept in this browser; else it holds until the full screen ends or the device turns. */
+  kept: boolean;
+  /** The phone has the screen to itself: a notice that is no error waits (`ToastRoom.quiet`). */
+  quiet: boolean;
 }
 
-export function barsOf(shell: Shell, s: { immersive: boolean; peek: boolean; collapsed: boolean }): Bars {
+/** What decides it. */
+export interface BarsAsk {
+  /** The person's full screen: on a phone's window the browser's own. */
+  full: boolean;
+  /** A phone held on its side lies so with the page, on a phone's window. */
+  lying: boolean;
+  /** What the arrow said in the full screen, or since the device was turned; null: nothing yet. */
+  said: boolean | null;
+  /** The bar of a phone's window hidden, the choice that is kept. */
+  collapsed: boolean;
+}
+
+/** The one rule for every bar. Full screen, and a phone held on its side, begin with the bars hidden; any other page has
+ *  them, on a phone's window as the person last left them. A bar that comes takes its row whatever the page is, so it
+ *  never covers anything of the phone. */
+export function barsOf(shell: Shell, { full, lying, said, collapsed }: BarsAsk): Bars {
+  const phone = shell === "phone";
+  const alone = full || lying;
+  const shown = alone ? (said ?? false) : !(phone && collapsed);
   return {
-    at: s.immersive ? "over" : "in",
-    away: s.immersive && !s.peek,
-    stowed: shell === "phone" && s.collapsed && !s.immersive,
+    shown,
+    arrow: phone || full,
+    kept: !alone,
+    quiet: alone && !shown,
   };
 }

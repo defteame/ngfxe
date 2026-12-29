@@ -2,8 +2,8 @@
 // The bands a toast may stand in, as the bars reserve them (the kit's lane, `@ngfxe/ui-kit/components/sonner`'s
 // `ToastRoom`): each bar says where its band is (the desktop's top bar between its leading and trailing controls, a
 // status bar along its row, the phone's bar along its meters), and the stage reads what is reserved, never another
-// part's elements. A band is asked where it stands now, or where it stands when back (`rest`: the immersive view's
-// bars).
+// part's elements. A band is asked where it stands now, or where it stands when back (`rest`: bars that are
+// hidden over the stage).
 
 import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
@@ -88,9 +88,8 @@ export function bandOf(e: Element | null | undefined): ToastBox | null {
   return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
 }
 
-/** A bar's band along `band` (an element in the bar's row `row`): across, `band`'s place; down, the row's, whether the
- *  bar's face shows or has slid away. Where the bar stands when back (`rest`: slid off the window's foot), its place at
- *  the foot of the holder's positioned parent. */
+/** A bar's band along `band` (an element in the bar's row `row`): across, `band`'s place; down, the row's. Where the bar
+ *  stands when back (`rest`: slid off the window's foot), its place at the foot of the holder's positioned parent. */
 export function rowBand(band: HTMLElement | null, row: HTMLElement | null, rest: boolean): ToastBox | null {
   if (!band || band.offsetHeight === 0) return null;
   const b = bandOf(band);

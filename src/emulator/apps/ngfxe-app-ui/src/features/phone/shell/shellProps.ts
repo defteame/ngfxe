@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // What a shell of the running phone is drawn from (`./DesktopShell.tsx`, `./TabletShell.tsx`, `./PhoneShell.tsx`): the
 // phone, its stage and dialogs as the view made them, the menu's focus memory, the key under the pointer (the status
-// bar says it), and how the bars stand (`barsOf`) with their holders.
+// bar says it), and how the bars stand (`barsOf`).
 
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 
 import type { Bars } from "../../../shared/layout/shell";
 import type { PhoneSession } from "../../../store/store";
@@ -17,8 +17,7 @@ export interface ShellProps {
   focusStage: () => void;
   hover: number | null;
   bars: Bars;
-  /** The immersive view as the page's root has it: on, its bars back for a while (`peek`), or off. */
-  immersive: "on" | "peek" | undefined;
-  barsTop: RefObject<HTMLDivElement | null>;
-  barsBottom: RefObject<HTMLDivElement | null>;
+  /** Full screen, or a phone lying on its side with the page, as the page's root says it: the bars hidden (`on`) or
+   *  shown (`barred`). */
+  immersive: "on" | "barred" | undefined;
 }

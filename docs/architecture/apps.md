@@ -367,7 +367,8 @@ schema to the Rust reader.
   touched where it lifts, or where it rests. The core gives the pen's places to the phone at the pace the phone's
   software reads them, a fact of its board, so a quick tap or a fast stroke is not lost on a slow machine. A key's press,
   the phone's vibra and its lights are felt and shown where the device can. *Full screen* gives every phone the whole
-  screen: the bars go, and on a computer the menu with them, back as it was afterwards.
+  screen: the bars go until their arrow brings them back ([how they stand](ui.md#the-shells)), and on a computer the menu with
+  them, back as it was afterwards.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
   screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit*
   stands between two scales where that is a tenth larger, and names what it comes to (1.7×). A closed communicator

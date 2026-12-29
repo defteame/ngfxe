@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The menu's panel beside its rail at the stage's left on the desktop (`./MenuRail.tsx`; `docs/architecture/ui.md`, the
 // shells): the section the rail marks, under the kit's panel head, and its body. Only the section shown renders, so a
-// hidden panel or another section costs nothing per status report. The notices the immersive view held stand at its
+// hidden panel or another section costs nothing per status report. The notices the full screen held stand at its
 // top. A newly chosen section's body comes in with a short fade (the kit's `Reveal`), at its top, and fills the panel's
 // height.
 //
@@ -57,7 +57,7 @@ export const MenuPanel = memo(function MenuPanel({
       data-menu-open={section}
     >
       <PanelHeader title={words} actions={actions} />
-      {/* the notices the immersive view held, at the top */}
+      {/* the notices the full screen held, at the top */}
       <HeldNotices />
       <div
         role="region"

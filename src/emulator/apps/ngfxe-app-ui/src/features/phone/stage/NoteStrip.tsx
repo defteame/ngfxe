@@ -9,6 +9,7 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, 
 import { cn } from "@ngfxe/ui-kit/utils";
 import { useRail } from "../../../shared/layout/rail";
 import { useDrawnHeight } from "./drawnHeight";
+import type { StageBars } from "./StageArea";
 import styles from "./NoteStrip.module.css";
 
 /** The strip as drawn; null before that, and where a view keeps what it says out of it. */
@@ -32,7 +33,7 @@ export interface NoteStrip {
   strip: ReactNode;
 }
 
-/** The side a hidden bar's tab lies on in the strip's corner (`../shell/BarTab.tsx`), and the room it is left there. */
+/** The room the strip leaves in its corner for the hidden bars' tab (`../shell/BarCorner.tsx`), by where they stand. */
 const BESIDE_TAB = { foot: "pr-11", left: "pl-6", right: "" } as const;
 
 /** The most that any note in `place` is given (`data-gives`; without it all of its room). */
@@ -74,14 +75,14 @@ export function useOutranked(rank: NoteRank): boolean {
   return under;
 }
 
-/** The stage's strip. `tab`: the phone's bar is hidden to its tab. */
-export function useNoteStrip(tab: boolean): NoteStrip {
+/** The stage's strip, clear of the bars as they stand. */
+export function useNoteStrip({ shown }: StageBars): NoteStrip {
   const box = useRef<HTMLDivElement | null>(null);
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const rail = useRail();
   const height = useDrawnHeight(box, true, place);
   const gives = useGives(place);
-  const beside = tab ? BESIDE_TAB[rail ?? "foot"] : "";
+  const beside = shown ? "" : BESIDE_TAB[rail ?? "foot"];
   const strip = useMemo(
     () => (
       <div

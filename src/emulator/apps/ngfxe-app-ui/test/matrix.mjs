@@ -1944,7 +1944,7 @@ const SCREENS = {
         await d.escape();
       });
     await d.state("phone-bar-collapsed", async () => {
-      // the bar a person hides is a phone's window's alone (`BarToggle`): the desktop's and the tablet's keep theirs
+      // the bar a person hides is a phone's window's alone (`BarCorner`): the desktop's and the tablet's keep theirs
       const shell = await d.shell();
       if (shell !== "phone") throw new Error(`no bar to hide in this shell (${shell})`);
       if (!(await d.has('button[aria-label="Hide bar"], button[aria-label="Hide controls"]')))
@@ -1971,7 +1971,6 @@ const SCREENS = {
     });
     await d.state("phone-immersive", async () => {
       await d.command("Full screen");
-      // its bars may stay over the stage a few seconds (`PEEK_MS`, longer while anything is open): shot once away
       await d.wait('[data-immersive="on"]', 15000);
       await d.shot("phone-immersive");
       await d.escape();
@@ -2482,7 +2481,7 @@ const SCREENS = {
     });
   },
 
-  // the notices the full screen holds, shown in the menu its handle opens: one said through the page's own notices
+  // the notices the full screen holds, shown in the menu: one said through the page's own notices
   // (a screenshot's file, a download, makes a browser with no window leave the full screen, and the view with it)
   async "phone-notices"(d) {
     await d.go();
@@ -2492,10 +2491,11 @@ const SCREENS = {
       await d.wait('[data-immersive="on"]', 15000);
       if (!(await d.ctx.page.eval(NOTIFY("Text message from +15550100 on its way"))))
         d.absent("no page module to say a notice through: a build");
-      // a menu docked beside the stage lists it at once; else the handle counts it and opens the menu on it
+      // a menu docked beside the stage lists it at once; else the bars' arrow counts it, and then what opens the menu
       if (!(await d.has('[data-menu="expanded"]'))) {
-        await d.wait("[data-bars-handle] [data-held-notices]", 5000);
-        await d.press("[data-bars-handle]");
+        await d.wait("[data-bar-toggle] [data-held-notices]", 5000);
+        await d.press("[data-bar-toggle]");
+        await d.press("[data-menu-toggle]");
       }
       await d.wait("[data-held-list]", 5000);
       await d.shot("phone-held-notices");

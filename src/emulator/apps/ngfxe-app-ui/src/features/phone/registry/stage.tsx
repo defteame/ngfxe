@@ -5,14 +5,14 @@
 // (`../shell/`); a control added here is in every place it names. The order is this list's in every place and for every
 // phone: a phone has no place of its own for any of them, and only the lid is not on all, where it doesn't open. How a
 // phone is shown is no control here: View begins with it (`./commands.ts`), for a phone with more than one way. How long
-// each is in the phone's bar is `../../../shared/layout/line.ts`'s.
+// each is in the phone's bar is `../../../shared/layout/line.ts`'s. What hides the bar is no control of the phone's
+// (`../shell/BarCorner.tsx`).
 
 import { slotsIn, type Slot } from "@ngfxe/ui-kit/registry";
 
 import { nextMove } from "../../../model/skin/views";
 import type { AppState, PhoneSession } from "../../../store/store";
 import { AppButton } from "../shell/AppButton";
-import { BarToggle } from "../shell/BarToggle";
 import { lidTold } from "../shell/lid";
 import { PoseSwitch } from "../shell/PoseSwitch";
 import { StageView } from "../shell/StageView";
@@ -37,12 +37,11 @@ export interface StageNow {
   readonly phone: Parameters<typeof nextMove>[0];
 }
 
-/** A stage control's registration: the kit's slot, whether it shows now (none: always), whether it stays where its bar
- *  is hidden, and whether it stands out now, in whatever place it is (none: never; `../shell/StageItem.tsx`): one nobody
- *  would look for, until it was used once in this browser (`UiSlice.used`). */
+/** A stage control's registration: the kit's slot, whether it shows now (none: always), and whether it stands out
+ *  now, in whatever place it is (none: never; `../shell/StageItem.tsx`): one nobody would look for, until it was used
+ *  once in this browser (`UiSlice.used`). */
 export type StageControl = Slot<StagePlace, StageProps> & {
   shows?: (now: StageNow) => boolean;
-  stays?: true;
   told?: (s: AppState) => boolean;
 };
 
@@ -66,7 +65,6 @@ export const STAGE: readonly StageControl[] = [
   { id: "view", at: ["end", "bar"], View },
   { id: "size", at: ["end"], View: Size },
   { id: "app", at: ["bar"], View: AppButton },
-  { id: "hide", at: ["bar"], View: BarToggle, stays: true },
 ];
 
 /** The stage controls that stand in a place now, in order. */

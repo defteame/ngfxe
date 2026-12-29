@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's View sheet (a phone's window): the registry's `view` placement in a bottom sheet (the kit's
 // `BottomSheet`, as tall as its rows), drawn compactly by the kit's `SheetBlocks` (the ways the phone is shown rows of
-// their own, the immersive view a switch, the size a stepper `[− │ Fit │ Real │ +]`, the look the system's list, the
+// their own, full screen a switch, the size a stepper `[− │ Fit │ Real │ +]`, the look the system's list, the
 // views a row of ticks), then its Appearance group (a phone's window has no Settings menu): the theme, accent and stage.
 // Every control one height; it fits a 375 × 667 window. On a page on its side it is a panel at that side
 // (`./sheetSide.ts`), with a cross in place of its handle (`./SheetClose.tsx`).

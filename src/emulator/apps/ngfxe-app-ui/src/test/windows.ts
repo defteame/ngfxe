@@ -101,22 +101,17 @@ export function roomOn(p: Presenter, w: Win) {
   const phone = phoneWindow(w);
   const turned = phone && w.width > w.height;
   // a larger window: the top bar over the stage, the status bar under it; a phone's: its bar under the stage (none
-  // turned on its side); the immersive view: the stage the whole window
+  // turned on its side); the bars hidden in full screen: the stage the whole window
   const top = w.immersive || phone ? 0 : BARS_TOP;
   const bottom = w.immersive || turned ? 0 : phone ? PHONE_BAR : BARS_BOTTOM;
   const stage: ToastBox = { left: w.menu, top, width: w.width - w.menu, height: w.height - top - bottom };
   const room = { width: stage.width, height: stage.height, dpr: w.dpr };
   const sceneAt = (scale: number) => p.layout({ pose: 0, views: p.shown(0), scale, dpr: w.dpr });
-  // what floats, as a shell would measure it: a turned phone's status over its controls, the immersive handle
+  // what floats, as a shell would measure it: the hidden bars' tab
   const corners = floatingSets(room, {
-    phone,
-    turned,
-    immersive: w.immersive,
-    inset: 16,
-    sizes: {
-      handle: w.finger ? { w: 80, h: 44 } : { w: 64, h: 24 },
-      lane: { one: TOAST_LANE.band, two: TOAST_LANE.two },
-    },
+    upright: phone && !turned,
+    tab: w.immersive,
+    sizes: { tab: { w: 44, h: 24 }, lane: { one: TOAST_LANE.band, two: TOAST_LANE.two } },
   });
   // what the drawn phone keeps from the bars and the menu, as the stage has it
   const keep = stageKeep(phone ? "phone" : w.finger ? "tablet" : "desktop", menuMode(w.width, w.height), w.immersive);
@@ -124,7 +119,7 @@ export function roomOn(p: Presenter, w: Win) {
   const scene = sceneAt(fit);
   const inStage = (b: ToastBox): Box => ({ x: b.left - stage.left, y: b.top - stage.top, w: b.width, h: b.height });
   // the bars' band: a larger window's top bar; a phone's meters beside its controls (where its bar stands when back,
-  // over the stage, in the immersive view); none for a phone turned on its side
+  // over the stage, in full screen); none for a phone turned on its side
   const bar: ToastBox | null = !phone
     ? { left: 0, top: 0, width: w.width, height: BARS_TOP }
     : turned

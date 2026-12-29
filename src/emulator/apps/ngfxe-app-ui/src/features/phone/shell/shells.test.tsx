@@ -114,7 +114,7 @@ describe("the desktop's shell", () => {
     expect(document.querySelector("[data-status-bar-end] [data-size-control]")).not.toBeNull();
     expect(document.querySelector("[data-stage-corner] button")).toBeNull();
     expect(document.querySelector("[data-phone-controls]")).toBeNull();
-    // the immersive view: in the top bar's View menu, which holds view things alone (the appearance is Settings')
+    // full screen: in the top bar's View menu, which holds view things alone (the appearance is Settings')
     await user.click(screen.getByRole("menuitem", { name: "View" }));
     expect(await screen.findByRole("menuitemcheckbox", { name: "Full screen" })).toBeInTheDocument();
     const topView = screen.getByRole("menu");
@@ -345,8 +345,9 @@ describe("the phone's shell", () => {
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label") ?? b.textContent),
     ).toEqual(["View", APP_WORD]);
-    // the bar's toggle at its end, over the bar's own tab
-    expect(within(line).getByRole("button", { name: "Hide bar" })).toHaveAttribute("aria-expanded", "true");
+    // what hides it is over its end, the page's own
+    expect(screen.getByRole("button", { name: "Hide bar" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(line).queryByRole("button", { name: "Hide bar" })).toBeNull();
     // the meters in the toasts' band, before the controls: the speed, the network's bars and the sound at every
     // width; the time and the cell's name where all the rest has its room (`line.test.ts`)
     const band = must(line.querySelector<HTMLElement>("[data-toast-band]"));
@@ -404,8 +405,8 @@ describe("the phone's shell", () => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
     });
     expect(band.querySelector("[data-not-kept]")).toBeNull();
-    // the View sheet: the registry's view placement drawn compactly — the immersive view a switch, the size a
-    // stepper, the theme a segmented control —, the same commands
+    // the View sheet: the registry's view placement drawn compactly — the size a stepper, the theme a segmented
+    // control —, the same commands
     await user.click(within(controls).getByRole("button", { name: "View" }));
     const view = await screen.findByRole("dialog", { name: "View" });
     expect(view).toHaveAttribute("data-view-sheet");
@@ -414,13 +415,8 @@ describe("the phone's shell", () => {
     expect(within(view).getByRole("radiogroup", { name: "Theme" })).toBeInTheDocument();
     // every control of the sheet a name of its own
     expect(twice(controlNames(view))).toEqual([]);
-    await user.click(within(view).getByRole("switch", { name: "Full screen" }));
-    expect(h.store.getState().immersive).toBe(true);
-    // a phone's screen has no Escape: nothing says so there
-    expect(document.querySelector("[data-way-out]")).toBeNull();
-    act(() => {
-      h.store.getState().setImmersive(false);
-    });
+    // a browser without a full screen of its own offers none (`../immersive.test.tsx`)
+    expect(within(view).queryByRole("switch", { name: "Full screen" })).toBeNull();
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "View" })).toBeNull();
@@ -746,52 +742,47 @@ describe("the appearance on a phone's window", () => {
 });
 
 describe("the phone's bar hidden", () => {
-  it("hides at its toggle, its row given to the stage but for the safe area (its face's box taking no press there), the toggle's tab where it stands, its chevron turned; never the immersive view; kept", async () => {
+  it("hides at its toggle, its row given to the stage, the arrow in the same corner, turned; never full screen; kept", async () => {
     mediaLists();
     viewport(390, 844);
     const h = await phone();
     const user = userEvent.setup();
     const line = must(document.querySelector<HTMLElement>("[data-status-line]"));
-    const toggle = within(line).getByRole("button", { name: "Hide bar" });
-    const tab = must(line.querySelector<HTMLElement>("[data-bar-tab]"));
-    // shown: the row the bar's height, the tab its end
+    const toggle = screen.getByRole("button", { name: "Hide bar" });
+    const tab = must(document.querySelector<HTMLElement>("[data-bar-corner]"));
+    // shown: the row the bar's height, its end the arrow's place
     expect(line.className).toContain(BAR_HEIGHT.line);
+    expect(must(line.querySelector("[data-bar-end]"))).toBeInTheDocument();
     expect(tab).toHaveAttribute("data-at", "foot");
     expect(tab).not.toHaveAttribute("data-away");
     await user.click(toggle);
-    // the same control, named for what it does now, its chevron turned; the bar's row given to the stage but for the
-    // safe area, the tab in the same corner over the stage's foot, its face inert while away
+    // the same control, named for what it does now, its chevron turned; the bar without a row, slid off the page's foot,
+    // inert while away
     expect(toggle).toHaveAccessibleName("Show bar");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(must(toggle.querySelector('[data-slot="turn"]'))).toHaveAttribute("data-turned");
     expect(document.querySelector("[data-status-line]")).toBe(line);
-    expect(line).toHaveAttribute("data-stowed");
-    expect(must(line.querySelector("[data-toast-band]")).closest("[inert]")).not.toBeNull();
-    expect(line.className).toContain(BAR_HEIGHT.lineStowed);
-    expect(line.className).not.toContain(BAR_HEIGHT.line);
-    expect(line.querySelector("[data-bar-tab]")).toBe(tab);
+    expect(document.querySelector("[data-bars-away]")).not.toBeNull();
+    const holder = must(line.closest("[inert]"));
+    expect(holder.className.split(" ")).toEqual(expect.arrayContaining(["absolute", "translate-y-full"]));
+    expect(document.querySelector("[data-bar-corner]")).toBe(tab);
     expect(tab).toHaveAttribute("data-at", "foot");
     expect(tab).toHaveAttribute("data-away");
-    // the face's box, its size kept over the stage's foot, takes no press while away (a press there is the stage's);
-    // the tab, beside it, still does
-    const face = must(line.querySelector<HTMLElement>('[data-slot="stow"]'));
-    expect(face.className).toContain("pointer-events-none");
-    expect(tab.closest('[data-slot="stow"]')).toBeNull();
-    expect(tab.closest(".pointer-events-none")).toBeNull();
-    // nothing of it anywhere else: no handle on the stage
-    expect(document.querySelector("[data-stage-controls]")).toBeNull();
+    // nothing of it anywhere else
     expect(screen.getAllByRole("button", { name: /^Show bar/ })).toEqual([toggle]);
-    // not the immersive view, and kept in this browser
-    expect(h.store.getState().immersive).not.toBe(true);
+    // not full screen, and kept in this browser
+    expect(h.store.getState().immersive).toBe(false);
     expect(document.querySelector("[data-immersive]")).toBeNull();
     expect(h.deps.stored.get(BAR_KEY)).toBe("collapsed");
-    await user.click(toggle);
+    // pressed, the phone has the keyboard; by the keyboard, the arrow keeps it
+    expect(screen.getByRole("application")).toHaveFocus();
+    toggle.focus();
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveFocus();
     expect(toggle).toHaveAccessibleName("Hide bar");
-    expect(line).not.toHaveAttribute("data-stowed");
-    expect(line.className).toContain(BAR_HEIGHT.line);
-    expect(must(line.querySelector("[data-toast-band]")).closest("[inert]")).toBeNull();
-    // shown, its face takes presses again
-    expect(face.className).not.toContain("pointer-events-none");
+    expect(document.querySelector("[data-bars-away]")).toBeNull();
+    expect(line.closest("[inert]")).toBeNull();
+    expect(holder.className).not.toMatch(/absolute|translate-y-full/);
     expect(h.deps.stored.get(BAR_KEY)).toBe("shown");
   });
 
@@ -800,11 +791,11 @@ describe("the phone's bar hidden", () => {
     viewport(390, 844);
     await phone({ [BAR_KEY]: "collapsed" });
     const line = must(document.querySelector<HTMLElement>("[data-status-line]"));
-    expect(line).toHaveAttribute("data-stowed");
-    expect(within(line).getByRole("button", { name: "Show bar" })).toBeInTheDocument();
+    expect(line.closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Show bar" })).toBeInTheDocument();
   });
 
-  it("on a window turned on its side: the same bar along the glass's foot, hidden to the same tab", async () => {
+  it("on a window turned on its side: the same bar along the glass's foot, hidden to the same arrow", async () => {
     // a phone turned on its side: a finger alone, a window too short for a tablet's
     mediaLists({
       "(hover: hover)": false,
@@ -815,21 +806,20 @@ describe("the phone's bar hidden", () => {
     const user = userEvent.setup();
     const line = must(document.querySelector<HTMLElement>("[data-status-line]"));
     expect(line).toHaveAttribute("data-rail", "right");
-    expect(line.className).toContain(BAR_LENGTHWISE.room);
+    expect(line.className).toContain(BAR_LENGTHWISE);
     // the order of the one under the stage
     const names = within(line)
       .getAllByRole("button")
       .map((b) => (b.getAttribute("aria-label") ?? b.textContent).replace(/:.*$/, ""));
-    expect(names).toEqual(["Speed", "Network", "Sound", "View", APP_WORD, "Hide bar"]);
-    const tab = must(line.querySelector<HTMLElement>("[data-bar-tab]"));
+    expect(names).toEqual(["Speed", "Network", "Sound", "View", APP_WORD]);
+    const tab = must(document.querySelector<HTMLElement>("[data-bar-corner]"));
     expect(tab).toHaveAttribute("data-at", "right");
-    const toggle = within(line).getByRole("button", { name: "Hide bar" });
+    const toggle = screen.getByRole("button", { name: "Hide bar" });
     await user.click(toggle);
     expect(toggle).toHaveAccessibleName("Show bar");
-    expect(line.className).toContain(BAR_LENGTHWISE.stowed);
-    expect(line.className).not.toContain(BAR_LENGTHWISE.room);
-    expect(must(line.querySelector("[data-phone-controls]")).closest("[inert]")).not.toBeNull();
-    expect(line.querySelector("[data-bar-tab]")).toBe(tab);
+    const holder = must(line.closest("[inert]"));
+    expect(holder.className.split(" ")).toEqual(expect.arrayContaining(["absolute", "translate-x-full"]));
+    expect(document.querySelector("[data-bar-corner]")).toBe(tab);
     expect(h.deps.stored.get(BAR_KEY)).toBe("collapsed");
   });
 });
@@ -1105,7 +1095,7 @@ describe("a phone that opens", () => {
     expect(button()).toHaveAccessibleName("Open lid");
     const view = must(document.querySelector("[data-stage-view]"));
     expect(button().compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const c = { s: h.store.getState(), immersive: false, narrow: false, links: { site: null } };
+    const c = { s: h.store.getState(), full: false, narrow: false, links: { site: null } };
     for (const p of ["menubar", "palette"] as const) {
       const g = itemsFor(p, c).find((x) => x.id === "move");
       expect(g?.menu).toBe("Phone");

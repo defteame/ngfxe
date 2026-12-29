@@ -153,11 +153,6 @@
     pointer-events: none !important;
   }
 
-  /* the control that brings the bar back answers all the same */
-  [data-calm] [data-stage-area] :is([data-bar-tab], [data-bar-tab] *) {
-    pointer-events: auto !important;
-  }
-
   /* a developer's dither: its two tiles in the default's two places (the one taken away over the one added), both from
      the tile's corner (what moves each pixel is their difference); the coarse grain a tile pixel to two device pixels;
      none, none */

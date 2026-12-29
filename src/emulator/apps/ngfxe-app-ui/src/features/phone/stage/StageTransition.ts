@@ -4,8 +4,8 @@
 // (`./sizeMotion.ts`: the kit's `flip`, on the motion tokens):
 // - a size chosen (size control, View sheet and menu, palette, keys, wheel, a pinch's step): the phone's scale changes,
 //   the room's does not;
-// - the docked menu panel shown or hidden, the phone's bar hidden or shown, the immersive view on or off: the room
-//   changes, then "as large as fits" with it, eased once over both from where the phone stood.
+// - the docked menu panel shown or hidden, the bars hidden or shown, full screen on or off: the room changes, then "as
+//   large as fits" with it, eased once over both from where the phone stood.
 //
 // A change the window alone makes (a resize, a turn, another monitor) is laid out at once. A part that changes the room
 // says so through the store; the stage says when a new room is given (`roomWillChange`) and when the layout is done
@@ -24,8 +24,6 @@ export class StageTransition {
   readonly motion: SizeMotion;
   /** Whether the menu is docked beside the stage (its panel's change is then the room's). */
   #docked = false;
-  /** Whether the phone's bar stands under the stage or beside it (hiding it is then the room's change). */
-  #lined = false;
 
   constructor(setScale: (n: number) => void, still: () => boolean = reducedMotion) {
     this.motion = new SizeMotion(still, setScale);
@@ -34,11 +32,6 @@ export class StageTransition {
   /** The menu docked beside the stage, or not (the stage says so as it lays itself out). */
   dock(on: boolean): void {
     this.#docked = on;
-  }
-
-  /** The phone's bar under the stage or beside it, or not (the stage says so as it lays itself out). */
-  line(on: boolean): void {
-    this.#lined = on;
   }
 
   /** Called just before the stage is given a new room: a person's change takes the phone's place then. */
@@ -50,10 +43,9 @@ export class StageTransition {
   changed(now: AppState, was: AppState): void {
     const roomBy =
       (this.#docked && now.menu.panelOpen !== was.menu.panelOpen) ||
-      (this.#lined && now.barCollapsed !== was.barCollapsed) ||
-      now.immersive !== was.immersive ||
-      // not as the page turns, which moves all of it
-      (now.lyingImmersive !== was.lyingImmersive && now.lyingImmersive !== null && was.lyingImmersive !== null);
+      (now.lying === was.lying && (now.barCollapsed !== was.barCollapsed || now.barsSaid !== was.barsSaid)) ||
+      // on a phone's window only the browser's own full screen changes the room
+      now.immersive !== was.immersive;
     if (roomBy) {
       this.motion.expect();
       this.motion.before();

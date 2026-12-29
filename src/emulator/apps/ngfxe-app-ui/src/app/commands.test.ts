@@ -28,7 +28,7 @@ afterEach(() => {
 
 const ctx = (s: Harness, more: Partial<Ctx> = {}): Ctx => ({
   s: s.store.getState(),
-  immersive: false,
+  full: false,
   narrow: false,
   links: { site: null },
   ...more,
@@ -69,8 +69,8 @@ describe("the app's command service", () => {
     expect(APP_COMMANDS.clashes(ctx(home), PLACEMENTS)).toEqual([]);
     const p = await phone();
     for (const narrow of [false, true])
-      for (const immersive of [false, true])
-        expect(APP_COMMANDS.clashes(ctx(p, { narrow, immersive }), PLACEMENTS)).toEqual([]);
+      for (const full of [null, false, true])
+        expect(APP_COMMANDS.clashes(ctx(p, { narrow, full }), PLACEMENTS)).toEqual([]);
   });
 
   it("has every window command under its key map name, run by its id as the store runs it", async () => {

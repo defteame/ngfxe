@@ -6,29 +6,30 @@
 
 import { useMemo } from "react";
 
+import { readLayout } from "@ngfxe/ui-kit/layout";
 import { samePlaced } from "@ngfxe/ui-kit/registry";
 import { inDesktop, siteOf } from "../../../core/env";
 import { pageEnv } from "../../../core/flags";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
-import { menuMode } from "../../../shared/layout/shell";
+import { menuMode, shellOf } from "../../../shared/layout/shell";
 import { layoutWindow } from "../../../shared/layout/window";
 import { useAppSame, useAppStore } from "../../../store/context";
 import { installStore } from "../../../store/install";
 import type { AppState } from "../../../store/store";
-import { isImmersive, useImmersive } from "../immersive";
+import { fullNow, fullOffered, useFullOffered } from "../immersive";
 import { PHONE_COMMANDS, type Ctx, type Placed, type Placement } from "./commands";
 
-/** What the commands read besides the state: the immersive view, the menus' shape, the project's links and the app
+/** What the commands read besides the state: the full screen, the menus' shape, the project's links and the app
  *  style (the theme provider's themes and choice). */
 export function useAround(): Omit<Ctx, "s"> {
-  const immersive = useImmersive();
+  const full = useFullOffered();
   const { menu, coarse: finger } = useShellLayout();
   const narrow = menu === "sheet";
   const desktop = inDesktop();
   const site = desktop ? null : siteOf(pageEnv());
   return useMemo(
-    () => ({ immersive, narrow, finger, links: desktop ? null : { site } }),
-    [immersive, narrow, finger, desktop, site],
+    () => ({ full, narrow, finger, links: desktop ? null : { site } }),
+    [full, narrow, finger, desktop, site],
   );
 }
 
@@ -37,10 +38,11 @@ export function useAround(): Omit<Ctx, "s"> {
 export function aroundNow(s: AppState): Omit<Ctx, "s"> {
   const w = layoutWindow();
   const narrow = menuMode(w.width, w.height) === "sheet";
-  const { installed, touch } = installStore.getState();
+  const { touch } = installStore.getState();
   const desktop = inDesktop();
+  const phoneWindow = shellOf(readLayout(), desktop ? "desktop" : "web") === "phone";
   return {
-    immersive: isImmersive(s, { installed, touch, phoneWindow: narrow }),
+    full: fullOffered(phoneWindow) ? fullNow(s, phoneWindow) : null,
     narrow,
     finger: touch,
     links: desktop ? null : { site: siteOf(pageEnv()) },

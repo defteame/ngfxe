@@ -29,7 +29,7 @@
     "features/phone/sections/StatusTab.tsx": 1,
     "features/phone/stage/EdgeLights.tsx": 1,
     "features/phone/stage/KeypadLight.tsx": 3,
-    "features/phone/stage/StageArea.tsx": 2,
+    "features/phone/stage/StageArea.tsx": 1,
     "features/phone/stage/TouchAreas.tsx": 2,
     "features/phone/stage/ViewLights.tsx": 1,
     "features/privacy/PhonePrivacyCard.tsx": 1,

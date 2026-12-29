@@ -35,7 +35,7 @@ const NONE: ReadonlySet<number> = new Set();
 export function useCloseUp(
   core: Core,
   phone: PhoneSession,
-  immersive: boolean,
+  full: boolean,
 ): { close: CloseUpShown | null; facts: CloseUpFacts | null; hands: Hands; upright: boolean } {
   const store = useAppStore();
   const { face } = phone;
@@ -114,9 +114,9 @@ export function useCloseUp(
         : {
             arrangement,
             mouse: !phoneWindow && !coarse,
-            bare: immersive && !phoneWindow,
+            bare: full && !phoneWindow,
           },
-    [arrangement, phoneWindow, coarse, immersive],
+    [arrangement, phoneWindow, coarse, full],
   );
   return useMemo(
     () => ({

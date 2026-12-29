@@ -49,7 +49,7 @@ describe("the app's bar", () => {
             const shape = lineShape(form, width - (form === "rail" ? 14 : 0), { lid: opens, told: opens && told });
             const all = items("bar", phone, shape);
             expect(all.status.slice(0, 3)).toEqual(["speed", "network", "sound"]);
-            expect(all.controls).toEqual([...move, "view", "app", "hide"]);
+            expect(all.controls).toEqual([...move, "view", "app"]);
             // each has a length of its own; the speed's and the lid's by the form they have
             const { number, told: whole, ...long } = shape.long;
             expect(Object.keys({ ...long, ...(number && { speed: number }), ...(whole && { move: whole }) })).toEqual(

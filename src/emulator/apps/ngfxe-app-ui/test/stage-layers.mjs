@@ -240,7 +240,7 @@ async function measure(b, p, key, skin, answer) {
     // the bar hidden and shown at the fit
     for (const what of ["bar hidden", "bar shown"]) {
       const tab = await p.eval(
-        `(() => { const e = document.querySelector("[data-bar-tab]"); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+        `(() => { const e = document.querySelector("[data-bar-toggle]"); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
       );
       if (!tab) break;
       const before = (await c.now()).mpx;

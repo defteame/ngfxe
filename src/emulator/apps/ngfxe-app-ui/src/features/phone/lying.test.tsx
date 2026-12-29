@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 // Full screen by itself (`./immersive.ts`): a phone held on its side has the whole of a phone's screen as the page lies
-// on its side with it, and what it had before as the page stands; who leaves it is not put back into it before the next
-// turn. Every other phone and every other window is as it was. The browser's own full screen follows at the first touch.
+// on its side with it, the bar hidden anew at every turn, and what it had before as the page stands. Every other phone
+// and every other window is as it was. The browser's own full screen follows at the first touch.
 
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { askFrame, frameNow, keepFrame, pageTurned, UPRIGHT } from "@ngfxe/ui-kit/frame";
 import type { MockOptions } from "../../core/mock";
-import { IMMERSIVE_KEY } from "../../store/ui";
+import { BAR_KEY, IMMERSIVE_KEY } from "../../store/ui";
 import { runningPhone } from "../../test/app";
-import type { Harness } from "../../test/harness";
-import { page, turnPage } from "../../test/page";
+import { fullScreenBrowser, page, turnPage } from "../../test/page";
 import { turnRound } from "./closeup/turnActs";
-import { setImmersiveFrom } from "./immersive";
 
 let unkept: (() => void) | null = null;
+let ended: (() => void) | null = null;
 
 afterEach(() => {
   cleanup();
@@ -25,8 +24,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   page(1024, 768);
   vi.restoreAllMocks();
-  for (const own of ["fullscreenEnabled", "fullscreenElement", "exitFullscreen"]) Reflect.deleteProperty(document, own);
-  Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+  ended?.();
+  ended = null;
 });
 
 const full = () => document.querySelector("[data-immersive]") !== null;
@@ -41,11 +40,11 @@ const turn = (to: readonly [number, number, 0 | 90 | 270]) => {
   });
   return full();
 };
-const say = (h: Harness, on: boolean) => {
-  act(() => {
-    setImmersiveFrom(h.store.getState(), on);
-  });
-  return full();
+/** The bar as the page's root says it: hidden (`on`) or shown (`barred`) beside a phone with the whole screen. */
+const bar = () => document.querySelector<HTMLElement>("[data-immersive]")?.dataset.immersive;
+const press = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^(Show|Hide) bar$/ }));
+  return bar();
 };
 
 /** A phone running in a phone's browser, held upright. */
@@ -63,24 +62,31 @@ describe("a phone held on its side, with the page on its side", () => {
     expect(full()).toBe(false);
     expect([turn(left), turn(stand), turn(right), turn(left), turn(stand)]).toEqual([true, false, true, true, false]);
     // nothing of it is the person's setting
-    expect([h.store.getState().immersive, h.deps.prefs.get(IMMERSIVE_KEY)]).toEqual([null, null]);
+    expect([h.store.getState().immersive, h.deps.prefs.get(IMMERSIVE_KEY)]).toEqual([false, null]);
+  });
+
+  it("has the bar for as long as the device lies so, and hidden anew at its next turn", async () => {
+    await wide();
+    turn(left);
+    expect([bar(), press(), press(), press()]).toEqual(["on", "barred", "on", "barred"]);
+    turn(right);
+    expect([bar(), press()]).toEqual(["on", "barred"]);
+    turn(stand);
+    turn(right);
+    expect(bar()).toBe("on");
   });
 
   it.each([
-    ["on", true],
-    ["off", false],
-  ])("goes back to the person's setting, %s, as the page stands", async (kept, on) => {
-    const h = await wide({ [IMMERSIVE_KEY]: kept });
-    expect([full(), turn(left), say(h, false), turn(stand), turn(left)]).toEqual([on, true, false, on, true]);
-    expect(h.deps.stored.get(IMMERSIVE_KEY)).toBe(kept);
-  });
-
-  it("is left by the person until the page has stood again, and back at their word", async () => {
-    const h = await wide();
+    ["shown", true],
+    ["collapsed", false],
+  ])("leaves the bar of the page that stands as it was kept: %s", async (kept, shown) => {
+    const h = await wide({ [BAR_KEY]: kept });
+    const stands = () => document.querySelector("[data-status-line]")?.closest("[inert]") === null;
+    const was = stands();
     turn(left);
-    expect([say(h, false), turn(right), turn(left)]).toEqual([false, false, false]);
-    expect([turn(stand), turn(left)]).toEqual([false, true]);
-    expect([say(h, false), say(h, true), turn(stand)]).toEqual([false, true, false]);
+    press();
+    turn(stand);
+    expect([was, stands(), h.deps.stored.get(BAR_KEY)]).toEqual([shown, shown, kept]);
   });
 
   it("has it as its lid opens, and not while it is closed", async () => {
@@ -105,7 +111,7 @@ describe("a phone held on its side, with the page on its side", () => {
     act(() => {
       turnRound(h.store.getState());
     });
-    expect([pageTurned(), full()]).toEqual([true, true]);
+    expect([pageTurned(), bar(), press()]).toEqual([true, "on", "barred"]);
     act(() => {
       h.store.getState().openDialog("sms");
     });
@@ -114,12 +120,12 @@ describe("a phone held on its side, with the page on its side", () => {
     act(() => {
       field.focus();
     });
-    expect([pageTurned(), frameNow().raised, full()]).toEqual([false, true, true]);
+    expect([pageTurned(), frameNow().raised, bar()]).toEqual([false, true, "barred"]);
     act(() => {
       h.store.getState().closeDialog();
     });
     await waitFor(() => {
-      expect([pageTurned(), frameNow().raised, full()]).toEqual([true, undefined, true]);
+      expect([pageTurned(), frameNow().raised, bar()]).toEqual([true, undefined, "barred"]);
     });
   });
 
@@ -130,7 +136,7 @@ describe("a phone held on its side, with the page on its side", () => {
       h.store.getState().closePhone();
     });
     await waitFor(() => {
-      expect(h.store.getState().lyingImmersive).toBeNull();
+      expect(h.store.getState().lying).toBeNull();
     });
   });
 });
@@ -153,26 +159,10 @@ describe("every other phone and window", () => {
 });
 
 describe("the browser's own full screen", () => {
-  /** A browser that has one, as Android's: given inside a press alone. */
   const browser = (gives = true) => {
-    let on: Element | null = null;
-    const say = () => document.dispatchEvent(new Event("fullscreenchange"));
-    const request = vi.fn(() => {
-      if (!gives) return Promise.reject(new TypeError("not now"));
-      on = document.documentElement;
-      say();
-      return Promise.resolve();
-    });
-    const exit = vi.fn(() => {
-      on = null;
-      say();
-      return Promise.resolve();
-    });
-    Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
-    Object.defineProperty(document, "fullscreenElement", { get: () => on, configurable: true });
-    Object.defineProperty(document, "exitFullscreen", { value: exit, configurable: true });
-    Object.defineProperty(document.documentElement, "requestFullscreen", { value: request, configurable: true });
-    return { request, exit, swipedAway: exit };
+    const b = fullScreenBrowser(gives);
+    ended = b.end;
+    return b;
   };
   const touch = () => {
     fireEvent.pointerUp(document.body, { pointerId: 1, pointerType: "touch" });
@@ -197,18 +187,30 @@ describe("the browser's own full screen", () => {
     expect(calls(b)).toEqual([1, 1]);
   });
 
-  it("swiped away is left by the person: the bars are back, and stay until the next turn", async () => {
+  it("swiped away is not asked for again before the next turn, and the bar is as it was", async () => {
     const b = browser();
     await wide();
     turn(left);
     touch();
-    act(() => {
-      void b.swipedAway();
-    });
-    expect(full()).toBe(false);
+    for (const due of ["on", "barred"]) {
+      if (due === "barred") press();
+      act(() => {
+        void b.exit();
+      });
+      touch();
+      expect([bar(), b.request.mock.calls.length]).toEqual([due, 1]);
+    }
+    turn(right);
     touch();
-    expect(b.request).toHaveBeenCalledOnce();
-    expect([turn(stand), turn(right)]).toEqual([false, true]);
+    expect(calls(b)[0]).toBe(2);
+  });
+
+  it("comes with the bar where the first touch is its arrow's", async () => {
+    const b = browser();
+    await wide();
+    turn(left);
+    touch();
+    expect([press(), b.request.mock.calls.length]).toEqual(["barred", 1]);
   });
 
   it("refused leaves the page's own, without a word and without asking again", async () => {

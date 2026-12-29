@@ -14,7 +14,7 @@
 //   bar, so they rise the least and never up a narrow band over the keys). Over the bar's row a press outside the
 //   toast's own buttons is the bar's, so View and Menu answer while it shows, and a toast on a lane's foot comes and
 //   goes where it stands, never sliding over the bar (`../styles.css`). A lane also avoids what the page marks
-//   `data-toast-clear`. A toast that stays until it is dismissed narrows a step at a time, as wide as is clear; on a
+//   `data-toast-clear`, and where none is clear the toast ends short of it. A toast that stays until it is dismissed narrows a step at a time, as wide as is clear; on a
 //   phone-shaped window it never stands in the bar's band nor over its controls, but where no lane across the stage
 //   is clear in the page's own place at the top, as while a sheet is open.
 // - Never over an open dialog, sheet, menu or popover (`../toast-clear.ts`), nor over a menu's title: in a lane clear of
@@ -22,9 +22,9 @@
 //   already shown steps out of sight meanwhile, never over its head or its close. A toast that stepped aside moves once:
 //   it stays there as the menu closes, never back under the pointer that chose in it (`Standing`). A phone turned on its
 //   side keeps a larger window's toast, never one across its whole width.
-// - On a quiet page (`ToastRoom.quiet`: the immersive view), a non-error notice is held (`useHeldNotices`), the page
-//   showing a count badge and the notices on request; an error is a toast in its lane as above, the page bringing its
-//   bars back for it (`useToastsShown`).
+// - On a quiet page (`ToastRoom.quiet`: a phone with the screen to itself), a non-error notice is held
+//   (`useHeldNotices`), the page showing a count badge and the notices on request; an error is a toast in its lane as
+//   above.
 //
 // Pages post notices through `notify` (beside sonner's `toast`), which makes that choice. A toast's action is the kit's
 // outline button; every toast has its close, the kit's ghost × at its top end (*Close*), in a room kept for it beside
@@ -86,7 +86,7 @@ export interface ToastRoom {
   stage: ToastBox;
   clear: (box: ToastBox) => boolean;
   bar: ToastBox | null;
-  /** A notice that is no error held, not drawn (the immersive view). */
+  /** A notice that is no error held, not drawn. */
   quiet?: boolean;
   /** Narrower than a notice: its words take the lane's whole width, under its close, with no icon. */
   slim?: boolean;
@@ -157,7 +157,7 @@ export function toastLane(
   // the sizes read once for the whole search
   const L = { ...TOAST_LANE };
   const ok = (b: ToastBox) => room.clear(b) && !avoid.some((a) => overlaps(a, b));
-  // the bar at the stage's foot: under it, or over its foot where the immersive view's bars come back
+  // the bar at the stage's foot: under it, or over its foot where hidden bars come back
   const under = bar !== null && bar.top + bar.height / 2 > stage.top + stage.height / 2;
   // a toast's height at a width with the padding it has there (16 px a side; 6 in a narrow band's lane)
   const tall = (w: number, least: number, pad = 32) => Math.max(least, need(w) + pad);
@@ -182,6 +182,12 @@ export function toastLane(
     }
     return null;
   };
+  // where no lane is clear: how far a toast goes to the right, short of what the page marks there
+  const end = (b: ToastBox) =>
+    avoid.reduce(
+      (to, a) => (overlaps(a, b) && a.left - 4 - b.left >= L.narrow ? Math.min(to, a.left - 4) : to),
+      b.left + b.width,
+    );
   // across the bar's band, 4 px above the bar's own 48 px at its foot (a bar under the safe area reaches above them);
   // words a band's one line cannot hold: the toast stands in the band and grows out of it, over the stage (up from a
   // bar at the stage's foot)
@@ -228,8 +234,11 @@ export function toastLane(
       // words the band's line cannot hold: not up the band's narrow width over the phone's keys, but across the whole
       // bar (over its own controls while it shows), where they take the fewest lines
       if (under && !b.compact) {
-        const h = tall(w, L.two, 12);
-        return { left: stage.left + 8, top: foot - h, width: w, height: h, compact: false, two: true, foot };
+        const at = (wide: number) => {
+          const h = tall(wide, L.two, 12);
+          return { left: stage.left + 8, top: foot - h, width: wide, height: h };
+        };
+        return { ...at(end(at(w)) - stage.left - 8), compact: false, two: true, foot };
       }
       return b;
     }
@@ -244,7 +253,9 @@ export function toastLane(
   const w = Math.min(L.width, stage.width - 2 * L.inset);
   const compact = phone && need(w) <= L.band;
   const height = compact ? L.band : tall(w, L.height);
-  return { left: stage.left + stage.width - L.inset - w, top: stage.top + L.inset, width: w, height, compact };
+  const top = stage.top + L.inset;
+  const right = end({ left: stage.left + stage.width - L.inset - w, top, width: w, height });
+  return { left: Math.max(stage.left + L.inset, right - w), top, width: w, height, compact };
 }
 
 /** Where the front toast stands, kept until something opens over it: in a room its lane, with what the lane was found
@@ -556,11 +567,6 @@ export function useHeldNotices(): { notices: HeldNotice[]; unseen: number } {
 export function seeHeldNotices(clear = false): void {
   if (clear) setHeld({ notices: [], unseen: 0 });
   else if (held.unseen > 0) setHeld({ notices: held.notices, unseen: 0 });
-}
-
-/** Whether a toast is shown now (a page with its bars away brings them back for it). */
-export function useToastsShown(): boolean {
-  return useSonner().toasts.length > 0;
 }
 
 /** The boxes the page marks for toasts to keep clear of (`data-toast-clear`), as they stand now. */

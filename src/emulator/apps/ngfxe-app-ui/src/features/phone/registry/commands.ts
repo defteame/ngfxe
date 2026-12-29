@@ -8,7 +8,7 @@
 //   shown);
 // - `palette`: the command palette (`../../../app/CommandPalette.tsx`), under its menu's name, each item's words
 //   standing alone (`title`, else label and words);
-// - `view`: the phone's View sheet (the ways it is shown, immersive view, size, look and views);
+// - `view`: the phone's View sheet (the ways it is shown, full screen, size, look and views);
 // - `appearance`: the View sheet's Appearance group (a phone's window has no Settings menu): the theme, accent and stage
 //   (`../../theme`'s `appearanceIn`);
 // - `stage`: the desktop stage cluster's View menu (`view` without the size, plus the stage and its light);
@@ -154,13 +154,13 @@ export const MENUS = ["Phone", "Emulator", "View", "Help"] as const;
 
 export type Menu = (typeof MENUS)[number];
 
-/** What the commands read: the app's state and actions, the immersive view, whether the menus are a narrow window's (no
- *  submenu), whether they are drawn flat otherwise (`flat`: a tablet's menus, the kit's menu, no submenu either), and
- *  where the project's links go (null: the desktop app, which has neither the site nor the source; the vote and the
- *  roadmap it has). */
+/** What the commands read: the app's state and actions, whether the full screen is on (null: there is none to have),
+ *  whether the menus are a narrow window's (no submenu), whether they are drawn flat otherwise (`flat`: a tablet's
+ *  menus, the kit's menu, no submenu either), and where the project's links go (null: the desktop app, which has neither
+ *  the site nor the source; the vote and the roadmap it has). */
 export interface Ctx {
   s: AppState;
-  immersive: boolean;
+  full: boolean | null;
   narrow: boolean;
   /** The page's own pointer is a finger. */
   finger?: boolean;
@@ -216,7 +216,7 @@ const SETTINGS_ICONS: Record<SettingsKind, NonNullable<KitItem["icon"]>> = {
   all: LayersIcon,
 };
 
-/** The immersive view's words, one for every phone. */
+/** The full screen's words, one for every phone. */
 export const FULL_SCREEN = { words: "Full screen", leave: "Leave full screen" } as const;
 
 /** An item greyed for a reason, where there is one. */
@@ -944,26 +944,28 @@ const PHONE: readonly PhoneRegistration[] = [
       })),
   },
   {
-    // the immersive view: the bars away, the phone on the whole screen (`../immersive.ts`), also where the browser has
-    // no full screen of its own
+    // the bars away, the phone on the whole screen (`../immersive.ts`)
     id: "immersive",
     menu: "View",
     kind: "ticks",
     compact: "switch",
     at: ["menubar", "palette", "view", "stage"],
-    items: (ctx) => [
-      {
-        id: "immersive",
-        words: FULL_SCREEN.words,
-        title: ctx.immersive ? FULL_SCREEN.leave : FULL_SCREEN.words,
-        keywords: ["fullscreen", "hide the bars", "immersive"],
-        icon: ctx.immersive ? Minimize2Icon : Maximize2Icon,
-        on: ctx.immersive,
-        run: () => {
-          setImmersiveFrom(ctx.s, !ctx.immersive);
-        },
-      },
-    ],
+    items: ({ s, full }) =>
+      full === null
+        ? []
+        : [
+            {
+              id: "immersive",
+              words: FULL_SCREEN.words,
+              title: full ? FULL_SCREEN.leave : FULL_SCREEN.words,
+              keywords: ["fullscreen", "hide the bars", "immersive"],
+              icon: full ? Minimize2Icon : Maximize2Icon,
+              on: full,
+              run: () => {
+                setImmersiveFrom(s, !full);
+              },
+            },
+          ],
   },
   {
     id: "zoom",

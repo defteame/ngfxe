@@ -8,17 +8,17 @@
 // owner (`./stage/StageTransition.ts`). Also the dialogs (none holds the machine) and the failure view.
 //
 // The view holds the session's own state: the screen's canvas (the core's to draw on), the skin shown and its views,
-// the keys each pointer holds, a finger's touch, the immersive view (`./immersive.ts`; `barsOf` rules every bar), and
+// the keys each pointer holds, a finger's touch, how the bars stand (`./immersive.ts`; `barsOf` rules every bar), and
 // where the menu stands.
 //
 // Where typing goes: the stage carries `data-typing` while a key would go to the phone (`keyRoute.ts`'s rule, asked as
 // the focus moves), and the face shows it as a glow round its outline (`./face/Face.module.css`).
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { seeHeldNotices, useHeldNotices, useToastsShown } from "@ngfxe/ui-kit/components/sonner";
+import { seeHeldNotices } from "@ngfxe/ui-kit/components/sonner";
 import { askFrame, laidBoxOf, UPRIGHT } from "@ngfxe/ui-kit/frame";
-import { fieldHasKeyboard, onOverlays, openOverlays, overlayOpen, type OpenOverlay } from "@ngfxe/ui-kit/overlay";
+import { fieldHasKeyboard, onOverlays, openOverlays, type OpenOverlay } from "@ngfxe/ui-kit/overlay";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
 import { glassMargin } from "../../model/skin/layout";
@@ -27,7 +27,6 @@ import { PHONE, type Scene } from "../../model/skin/scene";
 import { shownSkin } from "../../model/skin/shown";
 import { touchHit, type Reach } from "../../model/skin/touch";
 import { shownPose, shownViews } from "../../model/skin/views";
-import { barsOf } from "../../shared/layout/shell";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { Pen, penAt } from "../../model/input/pen";
@@ -49,7 +48,7 @@ import { SmsDialog } from "./dialogs/SmsDialog";
 import { SoundsDialog } from "./dialogs/SoundsDialog";
 import { WaveDialog } from "./dialogs/WaveDialog";
 import styles from "./face/Face.module.css";
-import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive, useLying } from "./immersive";
+import { useBars, useEscapeLeaves, useFull, useFullscreenLeft, useLying } from "./immersive";
 import { focusBack as backFrom } from "./focusBack";
 import { menuFocus } from "./menu/menuFocus";
 import { Loupe } from "./Loupe";
@@ -106,86 +105,6 @@ const Overlays = memo(function Overlays({ focusBack }: { focusBack: () => void }
     </>
   );
 });
-
-/** Whether an element shows keyboard focus (`:focus-visible`: a keyboard's, not what a menu gives back to its title
- *  after a finger or mouse choice). */
-function focusShown(el: Element | null): boolean {
-  try {
-    return el?.matches(":focus-visible") === true;
-  } catch {
-    return false;
-  }
-}
-
-/** The immersive view's bars (`on`): away, and back over the stage for PEEK_MS at `showBars`, kept while an overlay is
- *  open, a toast shows (`toastShown`) or a bar has keyboard focus, or until `hideBars`. */
-function useBarsPeek(on: boolean, toastShown: boolean) {
-  const [peek, setPeek] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const later = useRef<() => void>(() => undefined);
-  useEffect(() => {
-    later.current = () => {
-      const open = overlayOpen() || toastShown;
-      const active = document.activeElement;
-      // whichever edge the bar stands along
-      const held = focusShown(active) && active?.closest("[data-bars]") !== null;
-      if (open || held) {
-        timer.current = setTimeout(later.current, PEEK_MS);
-        return;
-      }
-      timer.current = null;
-      setPeek(false);
-    };
-  });
-  const showBars = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    setPeek(true);
-    timer.current = setTimeout(() => {
-      later.current();
-    }, PEEK_MS);
-  }, []);
-  const hideBars = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    setPeek(false);
-  }, []);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    },
-    [],
-  );
-  return { peek: on && peek, showBars, hideBars };
-}
-
-/** How far the immersive view's status bar (`bar`'s holder) reaches into the stage (`area`, in a box padding the bottom
- *  safe area) while it is back (`barLift`); 0 outside the immersive view. Measured when the bar resizes (sliding is a
- *  transform, so its height holds), and again in another shell. */
-function useBarLift(
-  on: boolean,
-  shell: string,
-  bar: RefObject<HTMLElement | null>,
-  area: RefObject<HTMLElement | null>,
-) {
-  const [lift, setLift] = useState(0);
-  useLayoutEffect(() => {
-    const b = bar.current;
-    const box = area.current?.parentElement ?? null;
-    if (!on || b === null || box === null) return;
-    const measure = () => {
-      setLift(barLift(b.offsetHeight, parseFloat(getComputedStyle(box).paddingBottom) || 0));
-    };
-    measure();
-    if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(b);
-    watch.observe(box);
-    return () => {
-      watch.disconnect();
-    };
-  }, [on, shell, bar, area]);
-  return on ? lift : 0;
-}
 
 /** How long a tap's key shows down, milliseconds: long enough to see, over before a finger comes down again. */
 const FLASH_MS = 120;
@@ -288,18 +207,12 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   // of one that lies with it
   const sideways = phone.face.poses[pose]?.hold === "right";
   useLying(sideways);
-  // the immersive view (`./immersive.ts`): the bars away, their handle at the stage's top edge
-  const immersive = useImmersive();
+  // how the bars stand: one rule for every bar (`../../shared/layout/shell.ts`), read where the full screen is
+  // (`./immersive.ts`)
+  const bars = useBars();
+  const full = useFull();
   useFullscreenLeft();
-  useEscapeLeaves(immersive);
-  // a toast in the immersive view brings the bars back and stands in their band (the stage has no room the phone does
-  // not fill)
-  const toastShown = useToastsShown();
-  // the immersive view's bars: back over the stage for a while at the handle or a tap on the ground, the corners'
-  // controls rising with the status bar
-  const { peek, showBars, hideBars } = useBarsPeek(immersive, toastShown);
-  const barsTop = useRef<HTMLDivElement>(null);
-  const barsBottom = useRef<HTMLDivElement>(null);
+  useEscapeLeaves(full);
   // the notices held while the phone was on the whole screen, let go with the view
   useEffect(
     () => () => {
@@ -307,14 +220,6 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     },
     [],
   );
-  const { unseen } = useHeldNotices();
-  useEffect(() => {
-    if (immersive && toastShown) showBars();
-  }, [immersive, toastShown, showBars]);
-  // how the bars stand: one rule for every bar (`../../shared/layout/shell.ts`)
-  const collapsed = useApp((s) => s.barCollapsed);
-  const bars = barsOf(shell, { immersive, peek, collapsed });
-  const lift = useBarLift(immersive, shell, barsBottom, area);
 
   const focusStage = useCallback(() => {
     box.current?.focus({ preventScroll: true });
@@ -364,7 +269,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const { key } = phone;
   const { displays, kinds, names, nav, places } = phone.face;
   const down = useMemo(() => (flashed.size === 0 ? held : new Set([...held, ...flashed])), [held, flashed]);
-  const { close, facts, hands, upright } = useCloseUp(core, phone, immersive);
+  const { close, facts, hands, upright } = useCloseUp(core, phone, full);
   const computer = facts !== null && shell !== "phone";
   const acts = useMemo<PhoneActs>(() => {
     /** A page point in the scene shown, the box as shown (scaled while a size change eases in), its scale taken off. */
@@ -394,7 +299,6 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       focusStage,
       stageCame,
       focusBack,
-      hideBars,
       hover: setHover,
       holding: (pointer) => heldRef.current.get(pointer) ?? null,
       pointers: () => heldRef.current,
@@ -443,7 +347,6 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     focusStage,
     stageCame,
     focusBack,
-    hideBars,
     flash,
     hands,
     key,
@@ -474,7 +377,10 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     };
   }, []);
   useWheelKeys(area, box, computer ? facts : null, hands);
-  useF6(facts !== null && facts.cells.length > 0, box, immersive ? showBars : null, focusStage);
+  const showBars = useCallback(() => {
+    store.getState().sayBars(true, bars.kept);
+  }, [store, bars.kept]);
+  useF6(facts !== null && facts.cells.length > 0, box, bars.shown ? null : showBars, focusStage);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(hands, acts);
   useNoSwipeBack(sideways && shell === "phone");
@@ -508,7 +414,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     },
     [],
   );
-  // where the menu stands, for what opens it (a command, a meter, the handle): its panel while docked, else its sheet;
+  // where the menu stands, for what opens it (a command, a meter, the rail): its panel while docked, else its sheet;
   // set before the frame is drawn
   useLayoutEffect(() => {
     store.getState().setMenuAt(docked ? "panel" : "sheet");
@@ -516,7 +422,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   // the bands the bars keep for toasts (`./stage/toastBands.ts`)
   const [bands] = useState(makeBands);
 
-  const stageImmersive = { on: immersive, peek, away: bars.away, show: showBars, unseen, lift };
+  const stageBars = { shown: bars.shown, quiet: bars.quiet, full };
   const stage =
     close !== null ? (
       <CloseUp
@@ -529,10 +435,11 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         choice={close.choice}
         own={close.own}
         fingers={fingers}
+        transition={transition}
         area={area}
         box={box}
         onTouchAt={onTouchAt}
-        immersive={stageImmersive}
+        bars={stageBars}
       />
     ) : (
       <>
@@ -548,7 +455,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
           area={area}
           box={box}
           onTouchAt={onTouchAt}
-          immersive={stageImmersive}
+          bars={stageBars}
         />
       </>
     );
@@ -580,9 +487,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
             focusStage={focusStage}
             hover={hover}
             bars={bars}
-            immersive={immersive ? (peek ? "peek" : "on") : undefined}
-            barsTop={barsTop}
-            barsBottom={barsBottom}
+            immersive={bars.kept ? undefined : bars.shown ? "barred" : "on"}
           />
         </div>
       </PhoneUiContext>

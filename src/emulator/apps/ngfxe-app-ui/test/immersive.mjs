@@ -1,123 +1,132 @@
 // SPDX-License-Identifier: MPL-2.0
-// e2e.mjs's `immersive` scene: on a phone's window (the phone's shell: no top bar, one bar under the stage with its
-// meters and controls), the full screen set on before the app starts. The bar goes and the stage fills the window;
-// the handle brings the bar back over it (the phone keeps its size, nothing on the stage under the controls) and away
-// again; a finger still presses a key; no key lies under a control. The page and the phone's size are the harness's
-// (`h`: e2e.mjs's `page`, `sized`, `sizedWhen`, `tap`); the driving is drive.mjs's.
-import { until } from "../../../../../tools/browser/cdp.mjs";
-import { centre, isDown, powerOn, state } from "./drive.mjs";
+// e2e.mjs's `immersive` scene: the app's own full screen, on a tablet under a finger and on a computer, set on before the
+// app starts (a phone's window has the browser's: `./bars.mjs`). The bars are away and the stage has the whole window;
+// the arrow at the status bar's end brings them back into their rows and takes them away again, at one place, and nothing
+// else does: they stay as they were left. A press still reaches a key, no key lies under a bar or a control, and Escape
+// leaves the full screen with the bars back. On the demo core; the page is the harness's (e2e.mjs's `page`), the driving
+// drive.mjs's.
+import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
+import { centre, isDown, state } from "./drive.mjs";
 
-export async function immersive({ page, sized, sizedWhen, tap }) {
-  const portrait = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
-  // the full screen on in this browser before the app starts (as an installed app on a phone has it)
-  const { b, p, errors } = await page({
-    viewport: portrait,
-    preload: `try { localStorage.setItem("ngfxe.immersive", "on"); } catch {}`,
+const WINDOWS = {
+  tablet: { width: 1024, height: 768, deviceScaleFactor: 2, mobile: true },
+  computer: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+};
+
+/** The bars, the stage, the arrow and what lies over a key or display of the phone. */
+const FACTS = `(() => {
+  const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom }; };
+  const [bar, foot] = ["header", "footer"].map((e) => document.querySelector(e)).map((e) => e && box(e));
+  const stage = box(document.querySelector("[data-stage-area]"));
+  const arrow = document.querySelector("[data-bar-toggle]");
+  const at = arrow && box(arrow);
+  const mid = at && [(at.x + at.r) / 2, (at.y + at.b) / 2].map(Math.round);
+  const over = [...document.querySelectorAll("header, footer, [data-bar-corner], [data-stage-corner] button")].map(box);
+  const covered = [...document.querySelectorAll("[data-phone-keys] :is([data-key], [data-lcd], [data-sub-display])")].filter((k) => {
+    const r = box(k);
+    return r.r > r.x && over.some((o) => r.x < o.r - 0.5 && r.r > o.x + 0.5 && r.y < o.b - 0.5 && r.b > o.y + 0.5);
   });
-  try {
-    await powerOn(p);
-    await sizedWhen(p, (z) => z.fit !== null, "the stage measured");
-    const facts = () =>
-      p.eval(`(() => {
-        const root = document.querySelector("[data-immersive]");
-        // the top bar (none in the phone's shell) and the status line
-        const bar = document.querySelector("header")?.getBoundingClientRect() ?? null;
-        const foot = document.querySelector("footer")?.getBoundingClientRect() ?? null;
-        const area = document.querySelector("[data-stage-area]").getBoundingClientRect();
-        // the controls: the phone's in its bar (the desktop's at its bar's end where its shell is the desktop's)
-        const els = [...document.querySelectorAll("[data-phone-controls], [data-size-control], [data-status-bar-end] [data-stage-view]")]
-          .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-        const controls = els.map((e) => e.getBoundingClientRect());
-        return {
-          mode: root?.dataset.immersive ?? null,
-          bar_away: bar === null || bar.bottom <= 0.5,
-          foot_away: foot === null || foot.top >= innerHeight - 0.5,
-          stage: [Math.round(area.width), Math.round(area.height)],
-          window: [innerWidth, innerHeight],
-          handle: !!document.querySelector("[data-bars-handle]"),
-          controls: controls.length,
-          // the controls in the bar or above it, and their bottom (none: away with it)
-          corner_clear: foot === null || els.every((e) => e.closest("[data-bars=bottom]") !== null || e.getBoundingClientRect().bottom <= foot.top + 0.5),
-          corner_bottom: controls.length === 0 ? null : Math.round(Math.max(...controls.map((r) => r.bottom))),
-        };
-      })()`);
-    const away = await facts();
-    const z = await sized(p);
-    // the bars brought back by the handle, over the stage (the phone keeps its size), then away again
-    await tap(p, await centre(p, "[data-bars-handle]"));
-    const back = await until(
-      async () => {
-        const f = await facts();
-        return f.mode === "peek" && !f.foot_away && f.controls > 0 && f.corner_clear ? f : null;
-      },
-      5000,
-      "the bars back",
-    );
-    const scaleAtPeek = (await sized(p)).scale;
-    const gone = await until(
-      async () => {
-        const f = await facts();
-        return f.mode === "on" && f.bar_away && f.foot_away && f.corner_bottom === away.corner_bottom ? f : null;
-      },
-      10000,
-      "the bars away again",
-    );
-    // a key still pressed by a finger in the full screen, and no key under a control
-    const five = await centre(p, '[data-key="5"]');
-    await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: five.x, y: five.y }] });
-    const pressed = await until(
-      async () => {
-        const s = await state(p);
-        return s && isDown(s, "5") ? s : null;
-      },
-      10000,
-      "the 5 down",
-    );
-    await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    const afterKey = await facts();
-    const under = await p.eval(`(() => {
-      const sc = window.__ngfxe.scene();
-      const boxes = [...document.querySelectorAll("[data-phone-controls], [data-size-control], [data-status-bar-end] [data-stage-view], [data-bars-handle]")]
-        .map((e) => e.getBoundingClientRect());
-      const a = sc.scene.items[sc.scene.anchor];
-      const box = (sh) => sh.rect ?? sh.ellipse ?? (() => {
-        const xs = sh.polygon.map((q) => q[0]), ys = sh.polygon.map((q) => q[1]);
-        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-      })();
-      return a.places.filter((pl) => "key" in pl).filter((pl) => {
-        const k = box(pl.shape);
-        const x = sc.origin[0] + k.x, y = sc.origin[1] + k.y;
-        return boxes.some((r) => x < r.right && x + k.w > r.left && y < r.bottom && y + k.h > r.top);
-      }).length;
-    })()`);
-    return {
-      ok:
-        away.mode === "on" &&
-        away.bar_away &&
-        away.foot_away &&
-        away.handle &&
-        // the stage the whole window (no safe areas emulated here)
-        away.stage[1] >= portrait.height - 2 &&
-        back.mode === "peek" &&
-        !back.foot_away &&
-        back.corner_clear &&
-        // the controls back with the bar and away with it
-        (away.corner_bottom === null ? back.controls > 0 : back.corner_bottom < away.corner_bottom) &&
-        scaleAtPeek === z.scale &&
-        gone.mode === "on" &&
-        gone.corner_bottom === away.corner_bottom &&
-        !!pressed &&
-        afterKey.mode === "on" &&
-        under === 0 &&
-        errors.length === 0,
-      fit: z.fit,
-      away,
-      back,
-      gone,
-      keys_under: under,
-      errors,
+  return {
+    mode: document.querySelector("[data-immersive]")?.dataset.immersive ?? null,
+    top: bar === null || bar.b <= 0.5 ? "away" : Math.round(bar.y),
+    foot: foot === null || foot.y >= innerHeight - 0.5 ? "away" : Math.round(innerHeight - foot.b),
+    // how far the stage is from the window's edges
+    stage: [stage.x, stage.y, innerWidth - stage.r, innerHeight - stage.b].map(Math.round),
+    arrow: mid,
+    reached: mid !== null && arrow.contains(document.elementFromPoint(...mid)),
+    covered: covered.map((k) => k.dataset.key ?? "the display"),
+    // whatever says that it has the bars, or is marked so
+    controls: [...document.querySelectorAll("button, [role=button]")].filter((e) =>
+      e.matches("[data-bar-toggle]") || /\\bbars?\\b/i.test(e.getAttribute("aria-label") ?? e.textContent)).length,
+  };
+})()`;
+
+export async function immersive({ page, url }) {
+  const at = new URL(url);
+  at.search = "?core=demo&still=1";
+  const out = {};
+  for (const [id, viewport] of Object.entries(WINDOWS)) {
+    const { b, p, errors } = await page({
+      at: at.href,
+      viewport,
+      preload: `try { localStorage.setItem("ngfxe.immersive", "on"); } catch {}`,
+    });
+    const press = async ({ x, y }, down) => {
+      if (viewport.mobile)
+        await p.send("Input.dispatchTouchEvent", {
+          type: down ? "touchStart" : "touchEnd",
+          touchPoints: down ? [{ x, y }] : [],
+        });
+      else
+        await p.send("Input.dispatchMouseEvent", {
+          type: down ? "mousePressed" : "mouseReleased",
+          x,
+          y,
+          button: "left",
+          clickCount: 1,
+        });
     };
-  } finally {
-    await b.close();
+    const arrow = async () => {
+      const [x, y] = (await p.eval(FACTS)).arrow;
+      await press({ x, y }, true);
+      await press({ x, y }, false);
+      await sleep(700);
+      return p.eval(FACTS);
+    };
+    try {
+      await until(async () => (await state(p))?.phase === "ready" || null, 60000, "the app's Home");
+      await p.eval(`document.querySelector('button[aria-label="Start Demo phone"]').click()`);
+      await until(async () => (await state(p)).phone?.state === "running" || null, 20000, "the phone running");
+      await sleep(1500);
+      const away = await p.eval(FACTS);
+      const back = await arrow();
+      await sleep(6000);
+      const later = await p.eval(FACTS);
+      const five = await centre(p, '[data-key="5"]');
+      await press(five, true);
+      const pressed = await until(async () => isDown(await state(p), "5") || null, 10000, "the 5 down");
+      await press(five, false);
+      const gone = await arrow();
+      await p.eval(`document.activeElement?.blur()`);
+      const escape = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
+      await p.key(escape, true);
+      await p.key(escape, false);
+      await sleep(700);
+      const left = await p.eval(FACTS);
+      const near = (a, c, by = 1) => a.every((v, i) => Math.abs(v - c[i]) <= by);
+      out[id] = {
+        ok:
+          away.mode === "on" &&
+          away.top === "away" &&
+          away.foot === "away" &&
+          near(away.stage, [0, 0, 0, 0]) &&
+          back.mode === "barred" &&
+          back.top === 0 &&
+          back.foot === 0 &&
+          back.stage[1] > 0 &&
+          back.stage[3] > 0 &&
+          // the arrow keeps its place along the edge
+          back.arrow[0] === away.arrow[0] &&
+          near(back.arrow, away.arrow, 12) &&
+          JSON.stringify(later) === JSON.stringify(back) &&
+          pressed === true &&
+          JSON.stringify(gone) === JSON.stringify(away) &&
+          left.mode === null &&
+          left.controls === 0 &&
+          left.top === 0 &&
+          left.foot === 0 &&
+          [away, back].every((f) => f.reached && f.covered.length === 0 && f.controls === 1) &&
+          errors.length === 0,
+        away,
+        back,
+        later: JSON.stringify(later) === JSON.stringify(back) ? "as it was" : later,
+        gone: JSON.stringify(gone) === JSON.stringify(away) ? "as it was" : gone,
+        left,
+        errors,
+      };
+    } finally {
+      await b.close();
+    }
   }
+  return { ok: Object.values(out).every((w) => w.ok), ...out };
 }

@@ -4,20 +4,25 @@
 // whatever it holds (`bottomEnd`: a toggle, or the stage's controls joining the bar), and what floats over the page
 // (`overlays`: sheets, dialogs). It never scrolls (`overflow-clip`; its parts scroll themselves) and is the container
 // for its parts' container queries (`@container/page`). It paints no background: the page's shows in the safe areas
-// (a notch, a home indicator), which the middle keeps clear of at its end always, at its start where nothing stands,
-// at top and foot while the bars stand over the stage, and at the foot beside a bar along its side.
+// (a notch, a home indicator), which the middle keeps clear of at its end always, at its start and its top where nothing
+// stands, at top and foot while the bars are away, and at the foot beside a bar along its side.
 //
-// The bars stand in their own rows (`bars="in"`), or over the stage, which then has the whole window (`"over"`: an
-// immersive view); there they slide off the window's edges while `away` (a transform, inert, the stage never moving)
-// and back. Either way a bar has the whole of the edge it stands along. The frame knows nothing of what its slots hold;
-// a shell fills them.
+// The bars stand in their own rows, each along the whole of its edge, and cover nothing. `away`, the stage has the whole
+// window at once and they slide off its edges (a transform, inert); back, the stage gives the rows at once and they
+// slide in. The frame knows nothing of what its slots hold; a shell fills them. One thing stands over both the bars and
+// the stage and moves with neither: the control that hides the bars and brings them back (`corner`), the same element
+// whichever they are.
 
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 
 import { cn } from "../utils";
 
-/** How a bar slides while the bars stand over the stage: the panels' motion. */
-const SLIDE = "transition-transform duration-(--dur-panel) ease-(--ease-out)";
+/** How a bar comes and goes: the motion of a size (`../components/motion.tsx`'s `flip`), so that what stands on the stage
+ *  and takes its new room with it moves as one with the bar. */
+const SLIDE = "transition-transform duration-(--dur-size) ease-(--ease-out)";
+
+/** One that is away has no row, and leaves over the stage. */
+const AWAY = "absolute z-(--z-chrome)";
 
 export interface AppFrameProps {
   top?: ReactNode;
@@ -27,14 +32,11 @@ export interface AppFrameProps {
   bottomEnd?: ReactNode;
   /** A bar along one side of the stage in place of one under it: at the right edge of the page or at its left. */
   side?: { at: "left" | "right"; bar: ReactNode } | null;
+  /** What hides the bars and brings them back, placed by itself in the whole of the frame. */
+  corner?: ReactNode;
   overlays?: ReactNode;
-  /** The bars in their rows, or over the stage. */
-  bars?: "in" | "over";
-  /** The bars over the stage slid away (inert). */
+  /** The bars slid away (inert), the stage on the whole window. */
   away?: boolean;
-  /** The bars' holders (what a shell measures: how far a bar reaches into the stage while it is back). */
-  topRef?: Ref<HTMLDivElement>;
-  bottomRef?: Ref<HTMLDivElement>;
   [data: `data-${string}`]: string | undefined;
 }
 
@@ -45,28 +47,24 @@ export function AppFrame({
   bottom,
   bottomEnd,
   side = null,
+  corner,
   overlays,
-  bars = "in",
   away = false,
-  topRef,
-  bottomRef,
   ...data
 }: AppFrameProps) {
-  const over = bars === "over";
-  const gone = over && away;
   const hasTop = top !== undefined && top !== null;
   const beside =
     side === null ? null : (
       <div
         className={cn(
           "flex",
-          over
-            ? cn("absolute inset-y-0 z-(--z-chrome)", side.at === "left" ? "left-0" : "right-0", SLIDE)
+          SLIDE,
+          away
+            ? cn(AWAY, "inset-y-0", side.at === "left" ? "left-0 -translate-x-full" : "right-0 translate-x-full")
             : // past the middle's room at the foot, to the page's end
               "-mb-(--safe-bottom) shrink-0",
-          gone && (side.at === "left" ? "-translate-x-full" : "translate-x-full"),
         )}
-        inert={gone}
+        inert={away}
         data-bars="side"
       >
         {side.bar}
@@ -76,35 +74,29 @@ export function AppFrame({
     <div
       {...data}
       data-slot="app-frame"
-      data-bars-at={bars}
+      data-bars-away={away ? "" : undefined}
       className={cn(
         "@container/page relative grid h-full grid-cols-[minmax(0,1fr)] overflow-clip",
-        over
+        away
           ? "grid-rows-[minmax(0,1fr)]"
           : hasTop
             ? "grid-rows-[auto_minmax(0,1fr)_auto]"
             : "grid-rows-[minmax(0,1fr)_auto]",
       )}
     >
-      <div
-        ref={topRef}
-        className={cn(
-          over ? cn("absolute inset-x-0 top-0 z-(--z-chrome)", SLIDE) : "contents",
-          gone && "-translate-y-full",
-        )}
-        inert={gone}
-        data-bars="top"
-      >
-        {top}
-      </div>
+      {hasTop ? (
+        <div className={cn(SLIDE, away && [AWAY, "inset-x-0 top-0 -translate-y-full"])} inert={away} data-bars="top">
+          {top}
+        </div>
+      ) : null}
       <div
         className={cn(
           "flex min-h-0 min-w-0",
           // the safe area at a bar's side is the bar's
-          (over || side?.at !== "right") && "pr-(--safe-right)",
-          (start === undefined || start === null) && (over || side?.at !== "left") && "pl-(--safe-left)",
-          over && "pt-(--safe-top)",
-          (over || side !== null) && "pb-(--safe-bottom)",
+          (away || side?.at !== "right") && "pr-(--safe-right)",
+          (start === undefined || start === null) && (away || side?.at !== "left") && "pl-(--safe-left)",
+          (away || !hasTop) && "pt-(--safe-top)",
+          (away || side !== null) && "pb-(--safe-bottom)",
         )}
         data-slot="app-frame-middle"
       >
@@ -113,15 +105,7 @@ export function AppFrame({
         {stage}
         {side?.at === "right" ? beside : null}
       </div>
-      <div
-        ref={bottomRef}
-        className={cn(
-          over ? cn("absolute inset-x-0 bottom-0 z-(--z-chrome)", SLIDE) : "contents",
-          gone && "translate-y-full",
-        )}
-        inert={gone}
-        data-bars="bottom"
-      >
+      <div className={cn(SLIDE, away && [AWAY, "inset-x-0 bottom-0 translate-y-full"])} inert={away} data-bars="bottom">
         {bottomEnd === undefined ? (
           bottom
         ) : (
@@ -131,6 +115,7 @@ export function AppFrame({
           </div>
         )}
       </div>
+      {corner}
       {overlays}
     </div>
   );

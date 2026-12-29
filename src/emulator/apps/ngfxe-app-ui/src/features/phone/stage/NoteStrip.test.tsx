@@ -31,7 +31,7 @@ const ON = { words: "Switch it on", act: () => undefined };
 describe("the strip's room", () => {
   type Note = Pick<ComponentProps<typeof StageNote>, "acts" | "rank" | "room">;
   function Stage({ notes }: { notes: readonly Note[] }) {
-    const { place, height, gives, strip } = useNoteStrip(false);
+    const { place, height, gives, strip } = useNoteStrip({ shown: true, quiet: false, full: false });
     return (
       <main data-room={gives === "none" ? 0 : height} data-most={gives}>
         <NoteStripContext value={place}>

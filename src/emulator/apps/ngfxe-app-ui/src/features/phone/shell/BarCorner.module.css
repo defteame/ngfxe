@@ -1,0 +1,142 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The bars' one arrow (`./BarCorner.tsx`), in the corner of the glass: the bar's own end while it shows, and what is left
+   of it while it is hidden, a tab along the same edge. The tab is slim, so that the phone has the room up to it, and
+   fills the safe area there; its button answers a finger's breadth deep where nothing of the phone lies above it
+   (`data-wide`). */
+.corner {
+  --deep: 1.5rem;
+  /* the bar's own height, or width along a side (`../../../shared/layout/barHeights.ts`) */
+  --row: var(--spacing-control);
+
+  position: absolute;
+  z-index: var(--z-chrome);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.corner[data-row="status"] {
+  --row: max(calc(var(--spacing) * 8), var(--spacing-control-sm));
+}
+
+.corner[data-at="foot"] {
+  right: 0;
+  bottom: 0;
+  width: calc(var(--spacing-target) + var(--safe-right));
+  height: calc(var(--row) + var(--safe-bottom));
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+  box-shadow: inset 0 1px 0 var(--border);
+}
+
+.corner[data-at="foot"][data-away] {
+  height: calc(var(--deep) + var(--safe-bottom));
+  border-top-left-radius: var(--radius-sm);
+  box-shadow:
+    inset 1px 0 0 var(--border),
+    inset 0 1px 0 var(--border);
+}
+
+/* on a page on its side: the safe area beside it is the notch's, which the bar and the tab take, or, where the page
+   turned itself, the home indicator's, which stays under them */
+.corner:is([data-at="right"], [data-at="left"]) {
+  --slim: max(var(--deep), var(--at));
+
+  width: max(var(--row), var(--at));
+}
+
+:global(:root[data-turned]) .corner:is([data-at="right"], [data-at="left"]) {
+  --slim: calc(var(--deep) + var(--at));
+
+  width: calc(var(--row) + var(--at));
+}
+
+.corner[data-at="right"] {
+  --at: var(--safe-right);
+
+  top: 0;
+  right: 0;
+  height: calc(var(--spacing-target) + var(--safe-top));
+  padding-top: var(--safe-top);
+  box-shadow: inset 1px 0 0 var(--border);
+}
+
+.corner[data-at="left"] {
+  --at: var(--safe-left);
+
+  bottom: 0;
+  left: 0;
+  height: calc(var(--spacing-target) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+:global(:root[data-turned]) .corner[data-at="right"] {
+  padding-right: var(--at);
+}
+
+:global(:root[data-turned]) .corner[data-at="left"] {
+  padding-left: var(--at);
+}
+
+.corner:is([data-at="right"], [data-at="left"])[data-away] {
+  width: var(--slim);
+}
+
+.corner[data-at="right"][data-away] {
+  border-bottom-left-radius: var(--radius-sm);
+  box-shadow:
+    inset 1px 0 0 var(--border),
+    inset 0 -1px 0 var(--border);
+}
+
+.corner[data-at="left"][data-away] {
+  border-top-right-radius: var(--radius-sm);
+  box-shadow:
+    inset -1px 0 0 var(--border),
+    inset 0 1px 0 var(--border);
+}
+
+/* its button: an item of the bar while the bar shows, all of the tab while it is hidden */
+.corner:not([data-away]) > button {
+  width: 100%;
+  min-width: 0;
+}
+
+.corner:not([data-away], [data-at="foot"]) > button {
+  width: 2.25rem;
+  height: 100%;
+}
+
+.corner[data-away] > button {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.corner > button::after {
+  inset: 0;
+}
+
+.corner:not([data-away], [data-at="foot"]) > button::after {
+  inset: 0 -0.25rem;
+}
+
+.corner[data-at="foot"]:not([data-away]) > button::after {
+  inset: -0.25rem 0;
+}
+
+.corner[data-at="foot"][data-wide] > button::after {
+  inset: calc(var(--deep) - var(--spacing-target)) 0 0;
+}
+
+.corner[data-at="right"][data-wide] > button::after {
+  inset: 0 0 0 min(0px, var(--slim) - var(--spacing-target));
+}
+
+.corner[data-at="left"][data-wide] > button::after {
+  inset: 0 min(0px, var(--slim) - var(--spacing-target)) 0 0;
+}

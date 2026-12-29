@@ -76,7 +76,7 @@ const WayHome = memo(function WayHome({ worded }: { worded: boolean }) {
   );
 });
 
-/** The menu's toggle where the menu is a sheet over the page (with the count of notices the immersive view held). */
+/** The menu's toggle where the menu is a sheet over the page (with the count of notices the full screen held). */
 const MenuToggle = memo(function MenuToggle({ shown }: { shown: boolean }) {
   const store = useAppStore();
   const { unseen } = useHeldNotices();

@@ -302,7 +302,6 @@ export function testPhoneUi(
     focusStage: () => undefined,
     stageCame: () => undefined,
     focusBack: () => undefined,
-    hideBars: () => undefined,
     hover: () => undefined,
     get held() {
       return new Set(pointers.values());

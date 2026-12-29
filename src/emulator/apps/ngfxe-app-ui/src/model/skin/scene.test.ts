@@ -18,8 +18,6 @@ import {
   cornerBox,
   fitScale,
   floatingSets,
-  floatingShape,
-  handleBox,
   keysClear,
   overhang,
   posesFit,
@@ -30,15 +28,12 @@ import {
   type FloatingAt,
   type SceneItem,
   type Shape,
-  type Size,
 } from "./scene";
 
 const KEYS = [
   ..."1 2 3 4 5 6 7 8 9 * 0 #".split(" "),
   ..."lsk rsk up down left right send end volup voldown power hook charger headset simout".split(" "),
 ];
-/** The corner's inset from the stage's edges the tests lay boxes at (the chrome's, as the theme has it). */
-const INSET = 16;
 const face = (w = 128, h = 128) => barFace(w, h, [], KEYS);
 const at = (p: Presenter, dpr: number) => (scale: number) => p.layout({ pose: 0, views: p.shown(0), scale, dpr });
 const drawn = (dpr = 1) => at(genericPresenter(face(), null), dpr);
@@ -96,35 +91,6 @@ describe("as large as fits", () => {
     expect(fitScale(short, at(p, 3))).toBe(3);
     expect(standsIn(four, short).y).toBe(false);
     expect(overhang(four, short)).toEqual({ x: 0, y: 0 });
-  });
-
-  it("moves the immersive view's handle to the top left corner where in the middle it would stand over a key", () => {
-    // a phone turned on its side: its height the stage's, a key on its top in the middle (a power key)
-    const room: Room = { width: 800, height: 330, dpr: 1 };
-    const at = (scale: number) => {
-      const w = 100 * scale;
-      const h = 150 * scale;
-      const item: SceneItem = {
-        device: "phone",
-        view: "front",
-        side: "front",
-        box: { x: 0, y: 0, w, h },
-        body: { x: 0, y: 0, w, h },
-        floor: h,
-        screens: [],
-        places: [{ key: 0, shape: { rect: { x: w / 2 - 10, y: 0, w: 20, h: 8 } } }],
-        picture: null,
-      };
-      return { w, h, items: [item] };
-    };
-    const middle = handleBox(room, { w: 80, h: 44 }, INSET);
-    const aside = handleBox(room, { w: 80, h: 44 }, INSET, true);
-    expect(middle).toEqual({ x: (800 - 80) / 2, y: 0, w: 80, h: 44 });
-    expect(aside).toEqual({ x: 16, y: 0, w: 80, h: 44 });
-    expect(keysClear(at(2), room, middle)).toBe(false);
-    expect(keysClear(at(2), room, aside)).toBe(true);
-    expect(fitScale(room, at, [[middle]])).toBe(1);
-    expect(fitScale(room, at, [[middle], [aside]])).toBe(2);
   });
 
   it("keeps a screen clear of what floats as it keeps a key", () => {
@@ -189,41 +155,25 @@ describe("as large as fits", () => {
     expect(cornerBox({ width: 200, height: 400 }, { w: 240, h: 142 }).w).toBe(200);
   });
 
-  it("builds what floats in the shapes it may take: nothing on the desktop; the handle in the middle, then aside, or a phone's in its corner; the hidden bar's tab", () => {
+  it("builds what floats in the shapes it may take: the hidden bars' tab in its corner, else an upright phone's toasts", () => {
     const room: Room = { width: 800, height: 600, dpr: 1 };
-    const sizes = { handle: { w: 64, h: 24 }, tab: { w: 44, h: 44 }, lane: { one: 32, two: 52 } };
-    const sets = (at: Partial<FloatingAt>) =>
-      floatingSets(room, { phone: false, turned: false, immersive: false, inset: INSET, sizes, ...at });
-    // the desktop's and the tablet's stage controls are their bar's: nothing floats on the stage
+    const tab = { w: 44, h: 24 };
+    const sizes = { tab, lane: { one: 32, two: 52 } };
+    const sets = (at: Partial<FloatingAt>) => floatingSets(room, { upright: false, tab: false, sizes, ...at });
+    // every control is a bar's: nothing floats beside bars that show, on a larger window or a phone's on its side
     expect(sets({})).toEqual([[]]);
-    expect(sets({ stowed: true })).toEqual([[]]);
-    expect(floatingShape(0, { immersive: false })).toEqual({ handleAside: false });
-    // the immersive view: the handle in the middle, then aside
-    expect(sets({ immersive: true })).toEqual([
-      [handleBox(room, sizes.handle, INSET)],
-      [handleBox(room, sizes.handle, INSET, true)],
-    ]);
-    expect(floatingShape(1, { immersive: true })).toEqual({ handleAside: true });
-    // the toasts' lane on an upright phone's window: one line just above the bar, else two along the stage's top; none
-    // on a page on its side, in the immersive view or with the bar hidden
-    expect(sets({ phone: true })).toEqual([
+    expect(sets({ rail: "right" })).toEqual([[]]);
+    // the toasts' lane on an upright phone's window: one line just above the bar, else two along the stage's top
+    expect(sets({ upright: true })).toEqual([
       [{ x: 8, y: 600 - 4 - 32, w: 800 - 16, h: 32 }],
       [{ x: 8, y: 8, w: 800 - 16, h: 52 }],
     ]);
-    expect(sets({ phone: true, turned: true, rail: "right" })).toEqual([[]]);
-    // in the glass's corner where the bar comes back, flush with it: the handle, or the hidden bar's tab
-    for (const at of [{}, { turned: true, rail: "right" }, { turned: true, rail: "left" }] as const) {
-      const corner = (size: Size) => cornerBox(room, size, "rail" in at ? at.rail : null);
-      expect(sets({ phone: true, immersive: true, ...at })).toEqual([[corner(sizes.handle)]]);
-      expect(sets({ phone: true, stowed: true, ...at })).toEqual([[corner(sizes.tab)]]);
-      expect(sets({ phone: true, stowed: true, immersive: true, ...at })).toEqual([[corner(sizes.handle)]]);
-    }
-    // nothing measured yet: nothing kept clear of, the shapes the same in number
-    const none = { handle: null };
-    expect(floatingSets(room, { phone: false, turned: false, immersive: true, inset: INSET, sizes: none })).toEqual([
-      [],
-      [],
-    ]);
+    // flush with the glass's corner, on every window alike, and nothing else then
+    for (const rail of [null, "right", "left"] as const)
+      for (const upright of [true, false])
+        expect(sets({ tab: true, upright, rail })).toEqual([[cornerBox(room, tab, rail)]]);
+    // nothing measured yet: nothing kept clear of
+    expect(floatingSets(room, { upright: true, tab: true, sizes: { tab: null } })).toEqual([[]]);
   });
 
   it("is 1 when nothing fits, and at most 8", () => {

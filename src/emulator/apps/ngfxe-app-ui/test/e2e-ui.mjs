@@ -11,9 +11,9 @@
 // - `jank`: the phone's window under a 4× slower CPU (Home scrolled, a model's page, the menu's sheet, a dialog): no
 //   layout shift, frames over 20 ms counted;
 // - `toasts`: a toast over the running phone at Fit, on desktop and phone windows, never over a key or a screen; in the
-//   full screen a notice is held (the handle counts it) and only an error brings the bars back, its toast just
-//   above the phone's bar or along the top, or, where neither is clear at its height, at the page's top, never over
-//   the bar; a toast that stays, with *Settings* opened over it, steps aside once and stands over none of its rows;
+//   full screen, and beside a phone on its side, a notice is held (the bars' arrow counts it) and only an error is
+//   drawn, the bars away still and their arrow free; a toast that stays, with *Settings* opened over it, steps aside
+//   once and stands over none of its rows;
 // - `motion`: what moves keeps its continuity at every frame: the phone's bar hidden and shown (its arrow and the tab
 //   at one place, the stage taking the bar's room, the phone easing, never jumping), the desktop's panel (the dock's
 //   room changed at the first frame, the panel moving in one piece within two frames of the press), the Privacy
@@ -27,7 +27,7 @@ import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
-import { centre, LIST, LIST_ITEM, settledCentre, state } from "./drive.mjs";
+import { barBack, centre, closeView, LIST, LIST_ITEM, openView, settledCentre, state } from "./drive.mjs";
 import { auditProblems, UI_AUDIT } from "./ui-audit.mjs";
 
 /** A desktop's window (a mouse) and a phone's (a finger). Headless Chrome reports no pointer and no hover of its own:
@@ -105,6 +105,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
   /** Asks for Stop by the way Home (it asks as Stop asks): the desktop's top bar's, or on a phone's window the menu
    *  sheet's (opened first). */
   const stopPhone = async (p, finger) => {
+    await barBack(p);
     const shown = await p.eval(`(() => {
       const b = document.querySelector('[data-top-bar] [data-way-home]');
       return !!b && b.getBoundingClientRect().width > 0;
@@ -540,8 +541,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
   };
 
   async function toasts() {
-    // the desktop's windows (a mouse; the menu docked and as its rail), a phone's upright and turned (a finger), and
-    // the full screen on a phone's; the demo's drawn phone and photo, at Fit
+    // the desktop's windows (a mouse; the menu docked and as its rail) and its full screen, a phone's upright and turned
+    // (a finger); the demo's drawn phone and photo, at Fit
     const WINDOWS = [
       { tag: "desktop-1440", view: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } },
       { tag: "desktop-1024", view: { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false } },
@@ -549,7 +550,11 @@ export function uiScenes({ page, opt, url, withQuery }) {
       { tag: "phone-390", view: PHONE, finger: true },
       { tag: "phone-375", view: { ...PHONE, width: 375, height: 667 }, finger: true },
       { tag: "phone-844-turned", view: { ...PHONE, width: 844, height: 390 }, finger: true },
-      { tag: "phone-390-immersive", view: PHONE, finger: true, immersive: true },
+      {
+        tag: "desktop-1440-immersive",
+        view: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+        immersive: true,
+      },
     ];
     const out = [];
     for (const w of WINDOWS) {
@@ -569,6 +574,9 @@ export function uiScenes({ page, opt, url, withQuery }) {
           await until(() => running(p), 30000, "the running phone");
           await sleep(1800);
           if (w.immersive) {
+            // the bars that the phone before was stopped with stay as the arrow has them
+            if (await p.eval(`document.querySelector("[data-immersive]")?.dataset.immersive === "barred"`))
+              await press(p, w.finger, "[data-bar-toggle]");
             await until(
               () => p.eval(`document.querySelector("[data-immersive]")?.dataset.immersive === "on" || null`),
               10000,
@@ -586,16 +594,16 @@ export function uiScenes({ page, opt, url, withQuery }) {
               f !== null && f.toasts.length > 0 && f.size === "fit" && f.under.length === 0 && f.view_reached !== false;
             out.push({ window: w.tag, phone: name, ok, ...f });
           } else {
-            // the phone full screen: a notice (two screenshots') held, nothing drawn, the bars away, the handle's badge
-            // counting it; then an error (a snapshot the demo fails to save) brings the bars back with its toast in its
-            // lane
+            // the phone full screen: a notice (two screenshots') held, nothing drawn, the bar away, its arrow's badge
+            // counting it; then an error (a snapshot the demo fails to save) is a toast in its lane, the bar still away
+            // and its arrow free to press
             const badge = () =>
-              p.eval(`document.querySelector("[data-bars-handle] [data-held-notices]")?.dataset.heldNotices ?? "0"`);
+              p.eval(`document.querySelector("[data-bar-corner] [data-held-notices]")?.dataset.heldNotices ?? "0"`);
             const counts = [];
             const drawn = [];
             for (let i = 0; i < 2; i++) {
               await ctrl(p, "p", "KeyP", 80);
-              await until(async () => ((await badge()) === String(i + 1) ? true : null), 10000, "the handle's badge");
+              await until(async () => ((await badge()) === String(i + 1) ? true : null), 10000, "the arrow's badge");
               await sleep(900);
               counts.push(await badge());
               drawn.push(await p.eval(`document.querySelectorAll("[data-sonner-toast]").length`));
@@ -607,23 +615,12 @@ export function uiScenes({ page, opt, url, withQuery }) {
             await sleep(900);
             const f = await toastFacts(p);
             await keep(p, `toast-${w.tag}-${name.split(" ")[0].toLowerCase()}-error`);
-            // where a phone's window has its toasts (the kit's `toastLane`): on the bar that came back, its foot a few
-            // pixels above the bar's top; or, where the words' height there would cover a key (a photo's keys reach
-            // low), along the stage's top; over no key or screen either way. An error stays until it is dismissed, so
-            // it never stands in the bar's band or over its controls: where neither lane is clear at its height, it
-            // takes the page's own place at the top, over the phone, clear of the bar
-            const onBar = (f?.toasts ?? []).every(
-              ([, top, , h]) =>
-                f.bar !== null &&
-                top >= 0 &&
-                ((top + h <= f.bar[0] + 0.5 && top + h >= f.bar[0] - 8.5) || (top <= 8.5 && top + h < f.bar[0])),
-            );
-            const atPageTop =
-              f !== null &&
-              f.lanes !== null &&
-              !f.lanes.foot &&
-              !f.lanes.top &&
-              f.toasts.every(([, top, , h]) => Math.abs(top - f.page_top) <= 1 && top + h <= f.bar[0] + 0.5);
+            const arrow = await p.eval(`(() => {
+              const e = document.querySelector("[data-bar-toggle]");
+              const r = e.getBoundingClientRect();
+              return { away: e.closest("[data-bar-corner]").hasAttribute("data-away"),
+                free: e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+            })()`);
             const ok =
               quiet !== null &&
               quiet.toasts.length === 0 &&
@@ -633,9 +630,10 @@ export function uiScenes({ page, opt, url, withQuery }) {
               f !== null &&
               f.toasts.length === 1 &&
               f.size === "fit" &&
-              f.immersive === "peek" &&
-              f.bar[0] >= -0.5 &&
-              ((f.under.length === 0 && onBar) || atPageTop);
+              f.immersive === "on" &&
+              arrow.away &&
+              arrow.free &&
+              f.under.length === 0;
             out.push({ window: w.tag, phone: name, ok, held: { counts, drawn, bars: quiet?.immersive }, ...f });
           }
           // its toasts gone in their own time (removing a toast's node from under the page's tree breaks it when its
@@ -673,14 +671,17 @@ export function uiScenes({ page, opt, url, withQuery }) {
     }
     const rows = out.filter((r) => r.phone);
     const menu = await toastAndMenu();
+    const side = await toastOnSide();
     return {
       ok:
         rows.length === 2 * WINDOWS.length &&
         rows.every((r) => r.ok) &&
         menu.ok &&
+        side.every((s) => s.ok) &&
         out.every((r) => (r.errors ?? []).length === 0),
       rows,
       menu,
+      side,
     };
   }
 
@@ -753,6 +754,90 @@ export function uiScenes({ page, opt, url, withQuery }) {
     }
   }
 
+  /** Beside a phone on its side, in each way it is shown: two notices held and counted on the arrow, none drawn; then an
+   *  error's toast, over no key, no display and not the arrow, which brings the bar back at its press; the toast clear
+   *  of all still. */
+  async function toastOnSide() {
+    const rows = [];
+    for (const way of ["as-large", "as-whole"]) {
+      const { b, p, errors } = await page({
+        at: demo({ skins: "wide", fail: "snapshot" }),
+        viewport: { ...PHONE, width: 844, height: 390 },
+      });
+      const facts = () =>
+        p.eval(`(() => {
+          const box = (e) => e.getBoundingClientRect();
+          const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          const toasts = [...document.querySelectorAll("[data-sonner-toast]")].filter((t) => t.dataset.visible !== "false").map(box);
+          const corner = document.querySelector("[data-bar-corner]");
+          const toggle = corner.querySelector("[data-bar-toggle]");
+          const r = box(toggle);
+          const bar = document.querySelector("footer[data-status-line]");
+          return {
+            toasts: toasts.map((t) => [t.left, t.top, t.width, t.height].map(Math.round)),
+            held: corner.querySelector("[data-held-notices]")?.dataset.heldNotices ?? "0",
+            away: corner.hasAttribute("data-away"),
+            free: toggle.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+            under: toasts.flatMap((t) => [
+              ...[...document.querySelectorAll("[data-phone-keys] :is([data-key], [data-lcd], [data-sub-display])")]
+                .filter((k) => box(k).width > 0 && over(t, box(k))).map((k) => k.dataset.key ?? "the display"),
+              ...(over(t, r) ? ["the arrow"] : []),
+              ...(bar.closest("[inert]") === null && over(t, box(bar)) ? ["the bar"] : []),
+            ]),
+          };
+        })()`);
+      try {
+        await press(p, true, 'button[aria-label="Start Wide phone"]');
+        await until(() => has(p, '[data-immersive="on"]'), 30000, "the phone with the whole window");
+        const at = await openView(p);
+        await p.eval(`document.querySelector(${JSON.stringify(`${at} [data-item="${way}"]`)}).click()`);
+        await closeView(p);
+        // the bar was had back for View
+        await press(p, true, "[data-bar-toggle]");
+        await until(async () => (await facts()).away || null, 5000, "the bar away");
+        await sleep(900);
+        for (const n of ["1", "2"]) {
+          await ctrl(p, "p", "KeyP", 80);
+          await until(async () => ((await facts()).held === n ? true : null), 10000, "the notice counted");
+          await sleep(700);
+        }
+        const quiet = await facts();
+        await ctrl(p, "s", "KeyS", 83);
+        await until(() => has(p, "[data-sonner-toast][data-type='error']"), 10000, "the error's toast");
+        await sleep(900);
+        const error = await facts();
+        await keep(p, `toast-side-${way}-error`);
+        await press(p, true, "[data-bar-toggle]");
+        await sleep(600);
+        const back = await facts();
+        await keep(p, `toast-side-${way}-bar`);
+        rows.push({
+          way,
+          ok:
+            quiet.toasts.length === 0 &&
+            quiet.away &&
+            quiet.free &&
+            error.toasts.length === 1 &&
+            error.away &&
+            error.free &&
+            error.under.length === 0 &&
+            !back.away &&
+            back.free &&
+            back.toasts.length >= 1 &&
+            back.under.length === 0 &&
+            errors.length === 0,
+          quiet,
+          error,
+          back,
+          errors,
+        });
+      } finally {
+        await b.close();
+      }
+    }
+    return rows;
+  }
+
   /** The boxes of what a frame shows, read at every frame the page draws for `ms` after `act()` (in the page). */
   const frames = (p, act, ms = 700) =>
     p.eval(`(async () => {
@@ -823,14 +908,14 @@ export function uiScenes({ page, opt, url, withQuery }) {
       const stage = r(document.querySelector("[data-stage-area]"));
       const phone = r(document.querySelector("[data-phone-keys]"));
       const shown = stage && phone ? Math.max(0, Math.min(stage.y + stage.h, phone.y + phone.h) - Math.max(stage.y, phone.y)) : 0;
-      return { window: document.documentElement.clientHeight, width: document.documentElement.clientWidth, safe, stage, row: r(document.querySelector("[data-status-line]")), tab: r(document.querySelector("[data-bar-tab]")), phone, shown };
+      return { window: document.documentElement.clientHeight, width: document.documentElement.clientWidth, safe, stage, row: r(document.querySelector("[data-status-line]")), tab: r(document.querySelector("[data-bar-corner]")), phone, shown };
     })()`);
   /** What stands at each of `points` (client pixels): `stage` where the stage's area holds it, `tab` the bar's tab,
    *  `bar` the rest of the bar's row, or the element's own mark. */
   const standing = (p, points) =>
     p.eval(`${JSON.stringify(points)}.map(([x, y]) => {
       const e = document.elementFromPoint(x, y);
-      return !e ? null : e.closest("[data-bar-tab]") ? "tab" : e.closest("[data-stage-area]") ? "stage" : e.closest("[data-status-line]") ? "bar" : e.tagName;
+      return !e ? null : e.closest("[data-bar-corner]") ? "tab" : e.closest("[data-stage-area]") ? "stage" : e.closest("[data-status-line]") ? "bar" : e.tagName;
     })`);
 
   async function motion() {

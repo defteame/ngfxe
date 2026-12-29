@@ -53,8 +53,6 @@ export interface PhoneUi {
   /** Where the keyboard goes as a window over the phone closes: to the phone; where the menu's sheet stands open over the
    *  phone, to its row that opened the window. */
   focusBack: () => void;
-  /** The full screen's bars, back for a while, away again at once. */
-  hideBars: () => void;
   hover: (key: number | null) => void;
   /** The keys the pointers hold, as last drawn. */
   held: ReadonlySet<number>;

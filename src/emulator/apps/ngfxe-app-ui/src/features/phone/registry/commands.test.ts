@@ -31,7 +31,7 @@ afterEach(() => {
 
 const ctx = (s: Harness, more: Partial<Ctx> = {}): Ctx => ({
   s: s.store.getState(),
-  immersive: false,
+  full: false,
   narrow: false,
   links: { site: null },
   ...more,
@@ -129,7 +129,7 @@ describe("the commands' registry", () => {
   it("feeds each placement it names from one registration: the same words, the same action", async () => {
     const s = await phone();
     const c = ctx(s);
-    // the immersive view: in the desktop's menus, the palette, the desktop's stage View menu and the phone's View sheet
+    // full screen: in the desktop's menus, the palette, the desktop's stage View menu and the phone's View sheet
     const immersive = (p: Placement) => itemsFor(p, c).find((g) => g.id === "immersive");
     for (const p of ["menubar", "palette", "stage", "view"] as const) {
       expect(immersive(p)?.items.map((i) => [i.id, i.words, i.on])).toEqual([["immersive", "Full screen", false]]);

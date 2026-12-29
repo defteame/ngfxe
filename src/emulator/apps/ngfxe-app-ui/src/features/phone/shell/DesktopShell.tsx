@@ -5,11 +5,11 @@
 // start of both; wider under the comfortable density from 1280 px); on a narrower window the rail with the panel as a
 // modal drawer beside it, and on a window too narrow or short for the rail that drawer with its own rail, opened from
 // the top bar; the stage; and the status bar (`./DesktopStatusBar.tsx`) with the stage's controls at its end (the View
-// menu and the size control, folded where the bar has no room). The tablet's is the same with finger-sized menu sheets
-// (`./TabletShell.tsx`).
+// menu and the size control, folded where the bar has no room), in full screen also the bars' arrow
+// (`./BarCorner.tsx`). The tablet's is the same with finger-sized menu sheets (`./TabletShell.tsx`).
 
 import { XIcon } from "lucide-react";
-import { Activity, Fragment, useLayoutEffect, useState, type CSSProperties, type RefObject } from "react";
+import { Activity, Fragment, useLayoutEffect } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { SlidePanel, usePresence } from "@ngfxe/ui-kit/components/motion";
@@ -23,6 +23,7 @@ import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { BarSep, StatusBarEnd } from "../../chrome";
 import { stageControls } from "../registry/stage";
+import { BarCorner } from "./BarCorner";
 import { StageItem } from "./StageItem";
 import { DesktopStatusBar } from "./DesktopStatusBar";
 import { MenuPanel } from "../menu/MenuPanel";
@@ -38,37 +39,6 @@ const UNDER_TOP_BAR = `calc(var(--spacing) * ${String(TOP_STEPS)} + var(--safe-t
 /** Where the drawer stands beside the rail (the rail's width and the left safe area). */
 const BESIDE_RAIL = "calc(var(--chrome-rail) + var(--safe-left))";
 
-/** How far the bars standing over the stage (the immersive view's) reach into it while they are back: the top bar's
- *  and the status bar's heights as drawn, so the menu stands between them (they would hide its heads); none while they
- *  stand in their rows or are away. */
-function useBarsReach(
-  over: boolean,
-  away: boolean,
-  top: RefObject<HTMLDivElement | null>,
-  bottom: RefObject<HTMLDivElement | null>,
-): { top: number; bottom: number } {
-  const [reach, setReach] = useState({ top: 0, bottom: 0 });
-  useLayoutEffect(() => {
-    const t = top.current;
-    const b = bottom.current;
-    if (!over || t === null || b === null) return;
-    const measure = () => {
-      setReach((r) =>
-        r.top === t.offsetHeight && r.bottom === b.offsetHeight ? r : { top: t.offsetHeight, bottom: b.offsetHeight },
-      );
-    };
-    measure();
-    if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(t);
-    watch.observe(b);
-    return () => {
-      watch.disconnect();
-    };
-  }, [over, top, bottom]);
-  return over && !away ? reach : { top: 0, bottom: 0 };
-}
-
 /** The desktop's shell; `tablet`: a tablet's, its top bar's menus finger-sized sheets. */
 export function DesktopShell({
   phone,
@@ -79,8 +49,6 @@ export function DesktopShell({
   hover,
   bars,
   immersive,
-  barsTop,
-  barsBottom,
   tablet = false,
 }: ShellProps & { tablet?: boolean }) {
   const store = useAppStore();
@@ -102,18 +70,9 @@ export function DesktopShell({
       store.getState().foldPanel(false);
     };
   }, [store, alone]);
-  // in the immersive view the menu stands between the bars while they are back, so they hide none of its heads
-  const reach = useBarsReach(bars.at === "over", bars.away, barsTop, barsBottom);
-  const between: CSSProperties | undefined =
-    bars.at === "over"
-      ? { paddingTop: `${String(reach.top)}px`, paddingBottom: `${String(reach.bottom)}px` }
-      : undefined;
   return (
     <AppFrame
-      bars={bars.at}
-      away={bars.away}
-      topRef={barsTop}
-      bottomRef={barsBottom}
+      away={!bars.shown}
       data-shell={tablet ? "tablet" : "desktop"}
       data-immersive={immersive}
       top={<PhoneTopBar phone={phone} toggle={mode === "sheet"} shown={shown} touch={tablet} />}
@@ -124,10 +83,7 @@ export function DesktopShell({
         docked ? (
           <aside
             className={cn("relative flex min-h-0 shrink-0", alone && !panel.present && "hidden")}
-            style={{
-              ...between,
-              ...(panel.open ? { width: `calc(${panelWidth(widePanel)} + var(--safe-left))` } : {}),
-            }}
+            style={panel.open ? { width: `calc(${panelWidth(widePanel)} + var(--safe-left))` } : undefined}
             aria-label="Menu"
           >
             <MenuRail shown={menu.panelOpen} focusStage={focusStage} />
@@ -144,7 +100,7 @@ export function DesktopShell({
             </Activity>
           </aside>
         ) : mode === "rail" ? (
-          <div className={cn("flex min-h-0 shrink-0", alone && !menu.sheetOpen && "hidden")} style={between}>
+          <div className={cn("flex min-h-0 shrink-0", alone && !menu.sheetOpen && "hidden")}>
             <MenuRail shown={menu.sheetOpen} focusStage={focusStage} />
           </div>
         ) : null
@@ -166,8 +122,11 @@ export function DesktopShell({
               <StageItem control={c} phone={phone} compact={!bar.size} place="end" />
             </Fragment>
           ))}
+          {/* the place of the bars' arrow, which stands over it */}
+          {bars.arrow ? <span aria-hidden="true" className="w-target shrink-0" data-bar-end="" /> : null}
         </StatusBarEnd>
       }
+      corner={<BarCorner />}
       overlays={
         <>
           {docked ? null : (
@@ -182,7 +141,10 @@ export function DesktopShell({
                 aria-label="Menu"
                 // below the top bar (while in sight), beside the page's rail where it stands (inert under the scrim):
                 // the docked panel's place and width, no second rail; its close in the panel's head
-                inset={{ top: bars.away ? undefined : UNDER_TOP_BAR, start: mode === "rail" ? BESIDE_RAIL : undefined }}
+                inset={{
+                  top: !bars.shown ? undefined : UNDER_TOP_BAR,
+                  start: mode === "rail" ? BESIDE_RAIL : undefined,
+                }}
                 close={false}
                 className={
                   mode === "rail"

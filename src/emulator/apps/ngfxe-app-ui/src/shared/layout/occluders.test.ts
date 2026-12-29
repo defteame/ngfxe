@@ -5,29 +5,28 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   betweenClear,
-  floaterSize,
-  forgetFloaters,
+  forgetTab,
   keepAtLeast,
   LEAST_CLEAR,
-  noteFloater,
+  noteTab,
   STAGE_CLEAR,
   stageKeep,
+  tabSize,
 } from "./occluders";
 
 afterEach(() => {
-  forgetFloaters();
+  forgetTab();
 });
 
-describe("what floats, measured", () => {
-  it("keeps the last of each, per density and pointer", () => {
-    noteFloater("comfortable-coarse", "tab", { w: 44, h: 24 });
-    // a tab along the side: as slim the other way
-    noteFloater("comfortable-coarse", "tab", { w: 24, h: 44 });
-    expect(floaterSize("comfortable-coarse", "tab")).toEqual({ w: 24, h: 44 });
-    expect(floaterSize("compact-fine", "tab")).toBeNull();
+describe("the hidden bars' tab, measured", () => {
+  it("keeps the last of it, per density and pointer", () => {
+    noteTab("comfortable-coarse", { w: 44, h: 24 });
+    // along the side: as slim the other way
+    noteTab("comfortable-coarse", { w: 24, h: 44 });
+    expect(tabSize("comfortable-coarse")).toEqual({ w: 24, h: 44 });
     // drawn with no size (not laid out): nothing kept
-    noteFloater("compact-fine", "handle", { w: 0, h: 0 });
-    expect(floaterSize("compact-fine", "handle")).toBeNull();
+    noteTab("compact-fine", { w: 0, h: 0 });
+    expect(tabSize("compact-fine")).toBeNull();
   });
 });
 
@@ -37,7 +36,7 @@ describe("what the phone keeps from the stage's edges", () => {
     const none = { top: 0, right: 0, bottom: 0, left: 0 };
     expect(stageKeep("desktop", "dock", false)).toEqual(beside);
     expect(stageKeep("tablet", "dock", false)).toEqual(beside);
-    // the immersive view, a narrower window's rail or sheet, a phone's window: the edges alone
+    // full screen, a narrower window's rail or sheet, a phone's window: the edges alone
     expect(stageKeep("desktop", "dock", true)).toEqual(none);
     expect(stageKeep("tablet", "rail", false)).toEqual(none);
     expect(stageKeep("desktop", "sheet", false)).toEqual(none);

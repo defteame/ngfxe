@@ -641,7 +641,7 @@ describe("Such a phone with a link that takes content, none into its folders", (
 
   it("installs over the link with the phone running, and adds files to its card", async () => {
     const { h, user, install } = await linked();
-    const items = itemsFor("menubar", { s: h.store.getState(), immersive: false, narrow: false, links: { site: null } })
+    const items = itemsFor("menubar", { s: h.store.getState(), full: false, narrow: false, links: { site: null } })
       .flatMap((g) => g.items)
       .filter((i) => ["install", "queue", "add-files"].includes(i.id));
     expect(items.map((i) => i.words)).toEqual(["Install content…", "Install queue", "Add files…"]);

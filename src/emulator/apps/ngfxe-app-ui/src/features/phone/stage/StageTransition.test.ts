@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The stage's transition: what a person changes (the docked menu's panel, the phone's bar under the stage, the
-// immersive view, a size chosen) is told before it is laid out; a change the layout alone makes is not.
+// The stage's transition: what a person changes (the docked menu's panel, the bars, full screen, a size chosen) is told
+// before it is laid out; a change the layout alone makes is not, nor the page's turn.
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,21 +11,23 @@ const phone = (p: Partial<PhoneSession>) =>
   ({ session: 1, size: "fit", scale: 2, measure: null, ...p }) as unknown as PhoneSession;
 const state = (s: {
   panelOpen?: boolean;
-  immersive?: boolean | null;
-  lyingImmersive?: boolean | null;
+  immersive?: boolean;
+  lying?: AppState["lying"];
+  barsSaid?: boolean | null;
   phone?: PhoneSession | null;
   barCollapsed?: boolean;
 }) =>
   ({
     menu: { panelOpen: s.panelOpen ?? true },
-    immersive: s.immersive ?? null,
-    lyingImmersive: s.lyingImmersive ?? null,
+    immersive: s.immersive ?? false,
+    lying: s.lying ?? null,
+    barsSaid: s.barsSaid ?? null,
     phone: s.phone ?? null,
     barCollapsed: s.barCollapsed ?? false,
   }) as unknown as AppState;
 
 describe("the stage's transition", () => {
-  it("eases the room's change a person makes: the docked panel, the immersive view", () => {
+  it("eases the room's change a person makes: the docked panel, full screen", () => {
     const t = new StageTransition(
       () => undefined,
       () => false,
@@ -38,34 +40,28 @@ describe("the stage's transition", () => {
     t.dock(true);
     t.changed(state({ panelOpen: false }), state({ panelOpen: true }));
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([1, 1]);
-    t.changed(state({ immersive: true }), state({ immersive: null }));
+    t.changed(state({ immersive: true }), state({ immersive: false }));
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([2, 2]);
-    // of a phone that lies on its side with the page: by the person, not as the page turns
-    t.changed(state({ lyingImmersive: false }), state({ lyingImmersive: true }));
-    expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([3, 3]);
-    t.changed(state({ lyingImmersive: true }), state({ lyingImmersive: null }));
-    t.changed(state({ lyingImmersive: null }), state({ lyingImmersive: true }));
-    expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([3, 3]);
   });
 
-  it("eases the room the phone's bar gives or takes back, under the stage or beside it", () => {
+  it("eases the room the bars give or take back, but not as the page turns", () => {
     const t = new StageTransition(
       () => undefined,
       () => false,
     );
     const before = vi.spyOn(t.motion, "before");
     const expect_ = vi.spyOn(t.motion, "expect");
-    // no bar of the phone's own (the full screen, another shell): no room of it changes
-    t.changed(state({ barCollapsed: true }), state({ barCollapsed: false }));
-    expect(before).not.toHaveBeenCalled();
-    t.line(true);
     t.changed(state({ barCollapsed: true }), state({ barCollapsed: false }));
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([1, 1]);
     t.changed(state({ barCollapsed: false }), state({ barCollapsed: true }));
     expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([2, 2]);
-    // the same state again: nothing
+    // in full screen, and beside a phone on its side
+    t.changed(state({ barsSaid: true }), state({ barsSaid: null }));
+    expect([expect_.mock.calls.length, before.mock.calls.length]).toEqual([3, 3]);
+    // the page's turn hides them anew: laid out at once; and the same state again: nothing
+    t.changed(state({ lying: "left", barsSaid: null }), state({ barsSaid: true }));
     t.changed(state({ barCollapsed: false }), state({ barCollapsed: false }));
-    expect(expect_).toHaveBeenCalledTimes(2);
+    expect(expect_).toHaveBeenCalledTimes(3);
   });
 
   it("eases a size a person chose, not one the room's measure gave", () => {

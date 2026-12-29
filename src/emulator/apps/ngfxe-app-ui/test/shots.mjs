@@ -3301,8 +3301,8 @@ scenes.phones = async (srv, theme) => {
       } finally {
         await b.close();
       }
-      // the full screen: the device's default, turned on from the View menu where off (the bars away, the stage the
-      // whole window), and the bars back over the stage at the handle
+      // the full screen: off by itself, turned on from the View menu (the bars away, the stage the whole window), and
+      // the bars back at their arrow
       {
         const { b, p } = await page(demoUrl(srv), theme, view);
         try {
@@ -3322,9 +3322,9 @@ scenes.phones = async (srv, theme) => {
             await sleep(800);
           }
           await log(p, "immersive");
-          await touchOn(p, "[data-bars-handle]", "Show bars");
+          await touchOn(p, "[data-bar-toggle]", "Show bar");
           await sleep(500);
-          await log(p, "immersive-peek");
+          await log(p, "immersive-barred");
         } finally {
           await b.close();
         }
@@ -3958,7 +3958,7 @@ function browserView(v, id, orient) {
 scenes.fits = async (srv, theme) => {
   if (!die) return "no --die";
   const bars = opt("--bars", "ios");
-  // `--immersive`: the full screen on (the bars away), as an installed app on a phone has it
+  // `--immersive`: the phone's bar hidden
   const immersive = args.includes("--immersive");
   const tag = (die.split(/[\\/]/).at(-1) ?? "die").replace(/\.nor$/, "");
   const looks = args.includes("--generic") ? ["photo", "drawn"] : ["photo"];
@@ -3983,30 +3983,22 @@ scenes.fits = async (srv, theme) => {
       ),
       ua: IOS_SAFARI,
     },
-    { "ngfxe.immersive": immersive ? "on" : "off" },
+    { "ngfxe.bar": immersive ? "collapsed" : "shown" },
   );
   try {
     await bootToIdle(p);
     for (const look of looks) {
       if (look === "drawn") {
-        // (the full screen: its bars back at the handle first, and away again before the shots)
+        // (the full screen: its bar back at the arrow first, and away again before the shots)
         if (immersive) {
-          await touchOn(p, "[data-bars-handle]", "Show bars");
-          await until(
-            () => p.eval(`document.querySelector("header").getBoundingClientRect().top >= -0.5 || null`),
-            5000,
-            "the bars back",
-          );
-          await sleep(300);
+          await touchOn(p, "[data-bar-toggle]", "Show bar");
+          await sleep(600);
         }
         await chooseSkin(p, "Generic");
         await sleep(1500);
         if (immersive) {
-          await until(
-            () => p.eval(`document.querySelector("[data-immersive]")?.dataset.immersive === "on"`),
-            10000,
-            "the bars away again",
-          );
+          await touchOn(p, "[data-bar-toggle]", "Hide bar");
+          await sleep(600);
         }
       }
       for (const id of ids) {

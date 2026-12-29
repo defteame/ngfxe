@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The notices the immersive view held (the kit's `notify`: none is drawn over the phone on the whole screen; the menu's
+// The notices the full screen held (the kit's `notify`: none is drawn over the phone on the whole screen; the menu's
 // toggle and the bars' handle count them): at the menu's top, newest first, each with its words and action; seen as the
 // menu shows them, dropped by Clear (and with the phone's view).
 

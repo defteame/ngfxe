@@ -84,8 +84,7 @@ export function safeInsets(): Insets {
 
 /** The stage's room in a window of this size where no stage is laid out: the window's less the bars, the menu (expanded
  *  or not) and the safe areas (`insets`) the bars and the stage keep clear of. In the phone's shell (`shell`) the bar
- *  is its status line alone (its menu a sheet), and none where the person hid it (`stowed`: its row is the safe area
- *  alone). `density`: the panel's width is the comfortable density's wider one from 1280 px. */
+ *  is its status line alone (its menu a sheet), and none while it is hidden (`stowed`). `density`: the panel's width is the comfortable density's wider one from 1280 px. */
 export function stageRoom(
   win: WindowSize,
   menu: boolean,

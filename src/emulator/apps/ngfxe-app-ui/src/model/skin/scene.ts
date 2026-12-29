@@ -472,8 +472,8 @@ export interface Size {
   h: number;
 }
 
-/** The box of what floats in the stage's corner on a phone's window (`size` as measured), where the bar's toggle is: the
- *  bottom right one, or where that corner of the glass is on a page on its side (`rail`: the side the bar stands at). */
+/** The box of what floats in the stage's corner (`size` as measured), where the bars' arrow is: the bottom right one, or
+ *  where that corner of the glass is on a page on its side (`rail`: the side the bar stands at). */
 export function cornerBox(room: Pick<Room, "width" | "height">, size: Size, rail: "left" | "right" | null = null): Box {
   const w = Math.min(size.w, room.width);
   return {
@@ -484,61 +484,35 @@ export function cornerBox(room: Pick<Room, "width" | "height">, size: Size, rail
   };
 }
 
-/** What floats on the stage as measured (null: not drawn yet): the immersive view's handle, the hidden bar's tab. The
- *  controls are in the bars. */
+/** What floats on the stage: the hidden bars' tab as measured (null: not drawn yet), and the toasts' lane on an upright
+ *  phone's window, as the kit places it (`toastLane`), one line's height just above the bar, two lines' along the
+ *  stage's top, the theme's and never measured. The controls are in the bars. */
 export interface Floating {
-  handle: Size | null;
-  tab?: Size | null;
-  /** The toasts' lane on an upright phone's window, as the kit places it (`toastLane`): one line's height just above
-   *  the bar, two lines' along the stage's top; the theme's, never measured. */
+  tab: Size | null;
   lane?: { one: number; two: number } | null;
 }
 
-/** Where a stage stands and what floats on it (`phone`, `turned`, `immersive`, `stowed`, the corner's `inset`, what
- *  is measured). */
+/** Where a stage stands and what floats on it. */
 export interface FloatingAt {
-  phone: boolean;
-  turned: boolean;
-  immersive: boolean;
-  stowed?: boolean;
+  /** A phone's window whose page stands. */
+  upright: boolean;
+  /** The bars' tab lies over the stage: they are hidden, or stand over it themselves, where nothing changes its size as
+   *  they come and go. */
+  tab: boolean;
   /** The side the phone's bar stands at on a page on its side. */
   rail?: "left" | "right" | null;
-  inset: number;
   sizes: Floating;
 }
 
 /** The shapes what floats on the stage may take, each the set of boxes "as large as fits" keeps keys and screens
- *  clear of (`fitScale`'s `clear`): the hidden bar's tab in its corner; upright, else the toasts' lane just above the bar or along the stage's top (8 px from its edges, 4
- *  above the bar, as the kit's `toastLane` stands); in the immersive view, its handle (bottom right on a phone's
- *  window, else the top edge's middle, then its left corner). `floatingShape` reads which. */
+ *  clear of (`fitScale`'s `clear`): the hidden bars' tab in its corner; upright with the bar shown, the toasts' lane
+ *  just above it or along the stage's top (8 px from its edges, 4 above the bar, as the kit's `toastLane` stands). */
 export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingAt): Box[][] {
-  const { sizes, inset } = at;
-  const handle = sizes.handle;
-  const handles = !at.immersive
-    ? [[]]
-    : at.phone
-      ? [handle ? [cornerBox(room, handle, at.rail)] : []]
-      : [handle ? [handleBox(room, handle, inset)] : [], handle ? [handleBox(room, handle, inset, true)] : []];
-  const tab = at.phone && !at.immersive && at.stowed === true && sizes.tab ? [cornerBox(room, sizes.tab, at.rail)] : [];
-  const lane = sizes.lane;
-  const lanes =
-    at.phone && !at.turned && !at.immersive && at.stowed !== true && lane
-      ? [
-          [{ x: 8, y: room.height - 4 - lane.one, w: room.width - 16, h: lane.one }],
-          [{ x: 8, y: 8, w: room.width - 16, h: lane.two }],
-        ]
-      : [[]];
-  return handles.flatMap((h) => lanes.map((l) => [...tab, ...h, ...l]));
-}
-
-/** The shape what floats takes, `chosen` the index of its set in `floatingSets`': the handle in the top edge's left
- *  corner (`handleAside`). */
-export function floatingShape(chosen: number, at: Pick<FloatingAt, "immersive">): { handleAside: boolean } {
-  return { handleAside: at.immersive && chosen % 2 === 1 };
-}
-
-/** The box of the full screen's handle, by one rule for every phone: the middle of the stage's top edge, or its left
- *  corner (`aside`) where something of the phone stands under the middle, a key, a display or its lid's sign. */
-export function handleBox(room: Pick<Room, "width" | "height">, size: Size, inset: number, aside = false): Box {
-  return { x: aside ? inset : (room.width - size.w) / 2, y: 0, w: size.w, h: size.h };
+  const { tab, lane } = at.sizes;
+  if (at.tab) return [tab ? [cornerBox(room, tab, at.rail)] : []];
+  if (!at.upright || !lane) return [[]];
+  return [
+    [{ x: 8, y: room.height - 4 - lane.one, w: room.width - 16, h: lane.one }],
+    [{ x: 8, y: 8, w: room.width - 16, h: lane.two }],
+  ];
 }

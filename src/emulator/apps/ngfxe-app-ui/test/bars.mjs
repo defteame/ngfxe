@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `bars` scene, on the demo core: on a phone's window the bar can be had back from every state. The states
-// follow each other in every order, two by two, in one walk: a press of the control in the bar's corner, the page turned
-// upright and to either side, full screen on or off, the while a bar stays back over, the menu opened, the page loaded
-// again; and, for a phone held on its side, the page turned round by the person. After each step the corner's control is
-// pressed twice by a finger. Of a bar that is there, each item is on top where it is drawn and the bar is as long as the
-// edge it stands along; of one that is away nothing but the corner's control can be pressed; that control is in the
-// corner each time, the same tab with the same sign whether the bar was sent away or full screen has it away; and the
-// phone's room stays the same while the bar comes and goes over it in full screen.
+// follow each other in every order, two by two, in one walk: a press of the arrow in the bar's corner, the page turned
+// upright and to either side, the browser's full screen on or off, a while passed, the menu opened, the page loaded
+// again; and, for a phone held on its side, the page turned round by the person. After each step the arrow is pressed
+// twice by a finger. Of a bar that is there, each item is on top where it is drawn and the bar is as long as the edge it
+// stands along; of one that is away nothing but the arrow can be pressed; that is the page's one control of the bar in
+// every state, at one place whether the bar is there or not; no key and no display of the phone lies under it or under
+// the bar; and the phone is where it was once the bar has come and gone.
 //
 // On a page on its side the stage ends above the home indicator, keeps clear of the notch and has the room at the other
 // end but for the glass's round corners; what lies round it is its own ground.
@@ -46,14 +46,21 @@ const READ = `(() => {
     .map((m) => bar.querySelector(m)).filter((e) => e !== null);
   const r = bar.getBoundingClientRect();
   const lies = r.width > r.height;
-  const controls = [...document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")];
+  // whatever says that it has the bar, or is marked so
+  const controls = [...document.querySelectorAll("button, [role=button]")].filter((e) =>
+    e.matches("[data-bar-toggle]") || /\\bbars?\\b/i.test(e.getAttribute("aria-label") ?? e.textContent));
   const corner = controls.filter(top);
   const phone = document.querySelector("[data-phone-keys]")?.getBoundingClientRect();
   const stage = document.querySelector("[data-stage-area]").getBoundingClientRect();
   const ground = (e) => getComputedStyle(e).backgroundColor;
   return {
     stage: [stage.left, innerWidth - stage.right, innerHeight - stage.bottom].map(Math.round),
-    round: ground(document.querySelector('[data-slot="app-frame-middle"]')),
+    // what is seen round the stage: the first part it stands in that has a ground
+    round: (() => {
+      let at = document.querySelector('[data-slot="app-frame-middle"]');
+      while (ground(at) === "rgba(0, 0, 0, 0)" && at.parentElement !== null) at = at.parentElement;
+      return ground(at);
+    })(),
     past: ground(document.body),
     items: items.length,
     seen: items.filter(top).length,
@@ -66,7 +73,7 @@ const READ = `(() => {
     }),
     // the tab of a bar that is away: its box, its ground, its button's box and which way its sign points
     tab: corner.map((e) => {
-      const tab = e.closest("[data-bar-tab]");
+      const tab = e.closest("[data-bar-corner]");
       const box = (at) => {
         const r = at.getBoundingClientRect();
         return [r.left, r.top, r.width, r.height].map(Math.round).join(" ");
@@ -83,6 +90,16 @@ const READ = `(() => {
       return [box(tab), ground(tab), box(e), "points " + String((((down * 90 + turn) % 360) + 360) % 360)].join(", ");
     })[0] ?? null,
     full: document.querySelector("[data-immersive]") !== null,
+    // what of the phone lies under the arrow's own box, or under a bar that is there; a key on the case's own edge, which
+    // goes on under the bar, is read and pressed by its sign on the case
+    covered: [...corner.map((e) => e.closest("[data-bar-corner]")), ...(bar.closest("[inert]") ? [] : [bar])].flatMap((e) => {
+      const c = e.getBoundingClientRect();
+      return [...document.querySelectorAll("[data-phone-keys] :is([data-key], [data-lcd], [data-sub-display])")].filter((k) => {
+        const r = k.getBoundingClientRect();
+        return r.width > 0 && r.left < c.right - 0.5 && r.right > c.left + 0.5 && r.top < c.bottom - 0.5 && r.bottom > c.top + 0.5;
+      }).map((k) => k.dataset.key ?? "the display")
+        .filter((key) => ![...document.querySelectorAll("[data-pill]")].some((sign) => sign.dataset.pill.split(" ").includes(key) && top(sign)));
+    }),
     turned: document.documentElement.dataset.turned ?? "as the window",
     phone: phone === undefined ? null : [phone.left, phone.top, phone.width, phone.height].map(Math.round).join(" "),
   };
@@ -150,12 +167,13 @@ export async function bars({ page, url, opt }) {
       await p.eval(`document.querySelector('[data-pose-switch="open"]')?.click()`);
       await until(async () => (await state(p)).phone.pose === "open" || null, 5000, "the phone open");
     };
-    /** A row of the View menu, by a script: this is about the bar, not the way to its menu. */
+    /** A row of the View menu, by a script with a press's leave (the browser's full screen asks for one): this is about
+     *  the bar, not the way to its menu. */
     const view = async (row) => {
       await p.eval(`document.querySelector("[data-stage-view]").click()`);
       const item = `[data-view-sheet] :is([data-item="${row}"], [data-sheet-row="${row}"] [role="switch"])`;
       await until(() => p.eval(`document.querySelector('${item}') !== null || null`), 5000, `View's ${row}`);
-      await p.eval(`document.querySelector('${item}').click()`);
+      await p.send("Runtime.evaluate", { expression: `document.querySelector('${item}').click()`, userGesture: true });
       await escape();
     };
     const escape = async () => {
@@ -184,6 +202,7 @@ export async function bars({ page, url, opt }) {
     const wrong = (now, due) => {
       if (now.corner.length !== 1) return `${String(now.corner.length)} controls in the corner`;
       if (now.seen !== (due ? now.items : 0)) return `${String(now.seen)} of ${String(now.items)} items to press`;
+      if (now.covered.length > 0) return `under the ${due ? "bar" : "arrow"}: ${now.covered.join(" ")}`;
       if (due && Math.abs(now.short) > 0.5) return `${String(now.short)} px shorter than its edge`;
       if (now.full && now.past !== now.round) return `${now.past} past the page, ${now.round} round the stage`;
       if (held === "upright") return null;
@@ -191,7 +210,7 @@ export async function bars({ page, url, opt }) {
       const [notch, foot] = held === "left" ? [left, right] : [right, left];
       if (under < 21) return `the stage ends ${String(under)} px above the page's foot`;
       if (notch !== 59) return `the stage begins ${String(notch)} px beside the notch's edge`;
-      return now.full && foot !== 12 ? `the stage ends ${String(foot)} px before the other edge` : null;
+      return now.full && !due && foot !== 12 ? `the stage ends ${String(foot)} px before the other edge` : null;
     };
     /** Two fingers on what `selector` finds, drawn apart or together; how large the browser draws the page then. */
     const pinch = async (selector, apart) => {
@@ -246,7 +265,7 @@ export async function bars({ page, url, opt }) {
       left: () => hold("left"),
       right: () => hold("right"),
       "full screen": () => view("immersive"),
-      wait: () => sleep(4300),
+      wait: () => sleep(5000),
       menu: async () => {
         await p.eval(`document.querySelector("[data-menu-toggle]").click()`);
         await sleep(400);
@@ -291,7 +310,7 @@ export async function bars({ page, url, opt }) {
           const now = await settled();
           const why =
             wrong(now, due) ??
-            (now.full && now.phone !== was.phone ? `the phone moved from ${was.phone} to ${now.phone}` : null) ??
+            (due === there && now.phone !== was.phone ? `the phone moved from ${was.phone} to ${now.phone}` : null) ??
             (now.corner[0].at.some((v, i) => Math.abs(v - was.corner[0].at[i]) > 40)
               ? "the corner's control moved"
               : null);

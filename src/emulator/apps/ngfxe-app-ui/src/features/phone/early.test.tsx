@@ -103,7 +103,7 @@ describe("a phone still being brought up", () => {
     expect(within(screen.getByRole("region", { name: "Phone content" })).getByText(NONE)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Install content…" })).toBeNull();
     const items = () =>
-      itemsFor("menubar", { s: h.store.getState(), immersive: false, narrow: false, links: { site: null } })
+      itemsFor("menubar", { s: h.store.getState(), full: false, narrow: false, links: { site: null } })
         .flatMap((g) => g.items)
         .filter((i) => ["install", "queue", "phone-files", "export-files"].includes(i.id))
         .map((i) => [i.id, i.disabled === true, i.hint ?? null]);

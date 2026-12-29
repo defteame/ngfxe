@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The desktop stage's View menu, beside the size control at the end of the bar under the stage
-// (`… │ View ▾ │ − Fit ▾ +`): the registry's `stage` placement (immersive view, look, views and Only this view, the
+// (`… │ View ▾ │ − Fit ▾ +`): the registry's `stage` placement (full screen, look, views and Only this view, the
 // stage's light) in the kit's menu on the bar's quiet button. It stands outside the element whose keys are the phone's,
 // so keys are its own while it has focus; Escape on it gives the keyboard back to the phone, and its menu keeps the top
 // bar's rule as it closes (`../menu/useBarMenu.ts`).

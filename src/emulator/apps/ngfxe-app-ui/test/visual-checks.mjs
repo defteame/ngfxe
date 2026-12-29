@@ -353,8 +353,8 @@ export function visualChecks(
     return out;
   };
   for (const el of els) {
-    // the bars' handle, and a strip's tabs (they share the whole width of their sheet by design)
-    if (el.closest("[data-bars-handle], [data-slot=tabs-list][data-variant=strip]")) continue;
+    // the bars' arrow, and a strip's tabs (they share the whole width of their sheet by design)
+    if (el.closest("[data-bar-corner], [data-slot=tabs-list][data-variant=strip]")) continue;
     if (!(ownText(el).length > 0 || el.matches(FIELD) || (el.matches(BOXED) && showsBox(el)))) continue;
     const r = el.getBoundingClientRect();
     if (r.width >= W - 2) continue;

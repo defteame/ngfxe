@@ -269,7 +269,7 @@ export function testState(s: AppState, core: Core): unknown {
     dialog: s.dialog,
     // the phone's stage, as chosen
     stage: s.stage,
-    // the immersive view as the person set it (null: the device's default)
+    // full screen as the person set it on a window that is no phone's
     immersive: s.immersive,
     // the library's listing (its phones and firmware images are `phones` and `firmwareImages` below)
     model: {
@@ -556,7 +556,7 @@ function touchForTests(x: number, y: number, contact = 0): number | null {
 function hitForTests(x: number, y: number): Hit | null {
   const s = shownScene();
   const stage = document.querySelector("[data-phone-keys]");
-  // the stage's own hit test: what the immersive view's tap on the ground asks too
+  // the stage's own hit test
   return s && stage ? stageHitAt(s.presenter, s.scene, stage, x, y) : null;
 }
 

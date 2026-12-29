@@ -84,7 +84,7 @@
   margin-block: auto;
 }
 
-/* the gap before it is part of the toggle's place */
+/* the gap before it is part of the arrow's place */
 .rail [data-bar-end] {
   width: auto;
   height: calc(var(--line-hide) - var(--line-gap));
@@ -101,7 +101,7 @@
   text-align: center;
 }
 
-.rail :is([data-meters], [data-phone-controls], [data-bar-tab]) > button::after {
+.rail :is([data-meters], [data-phone-controls]) > button::after {
   inset: 0 -0.25rem;
 }
 
