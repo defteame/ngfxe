@@ -180,6 +180,7 @@ What is missing:
 
 - Its radio in stereo, and the pictures and texts some stations sent to *Visual Radio* over the network.
 - Bluetooth: a headset's voice.
+- Music in stereo. The headset you can plug in is Nokia's mono one, and the phone plays the same on both its sides.
 
 ### The Nokia 8310
 
@@ -286,7 +287,7 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Codes that restart the phone | `*#7220#` and `*#7230#`, and on the 3100's 03.10 OK to a speech codec code, make the firmware reset the phone. The apps start it again from its memory and say so; `ngfxe run` ends. | 6610i, 7250i, 3100 |
 | Gammu's identify on the 2300 | Now and then it restarts the phone. Its SIM-lock request makes the firmware read the lock data, which ngfxe does not hold, and on that empty read the firmware frees a pointer it never set. The 3100, 3220 and 6610i take the same path, harmlessly in every run so far. | 2300 |
 | Asserts and resets | On the 3220's 06.22 and the 6020's 05.22 ngfxe finds the assert handler by its shape and its own message alone: no run there has hit an assert yet, so that one stops a run and is rewound to is inferred, not seen. An unplanned reset is caught. On the 8310 an assert is caught at the reset it ends in; one after which its software goes on is not reported. | 3220, 6020, 8310 |
-| Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. The 7610 and the 6600 take the basic headset alone. As on the real ones, you say on the phone what is in: a headset, a loopset or a text phone. | all but the 8310 |
+| Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. The 7610, the 6600, the 9500 and the 7710 take the basic headset alone. As on the real ones, you say on the phone what is in: a headset, a loopset or a text phone. | all but the 8310 |
 | Functional covers | The 3220's Fun Shell: its presence, its link and the Java suite it installs; not its own software, its LEDs (the app draws them) or its motion sensor. The 5140's GPS shell: its link only, no GPS answers. | 3220, 5140 |
 | Push-to-talk | The operator's service inside the emulated network, with its test peers; two emulated phones in one group only from the command line (`--poc-link`). | 5140, 6020 |
 | Streaming | The operator's own server and its one clip, the project's test patterns, linked on the operator's home page ([streaming](../../src/emulator/libs/network/ngfxe-ipnet/README.md#streaming)); no stream from the internet. Audio alone: the 6230 refuses a stream that has video beside its audio, and no video is offered. The clip's AMR mode is the one the cell's packet channel carries in real time, 4.75 kbit/s at the default CS-1 up to 12.2 at CS-4. | 6230, 7610, 6600 |
