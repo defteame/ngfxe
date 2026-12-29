@@ -42,6 +42,7 @@ pub mod soak;
 pub mod soft_dual;
 pub mod sound;
 pub mod synth_die;
+pub mod test_card;
 pub mod tiku;
 pub mod timing;
 pub mod voice;

@@ -85,6 +85,8 @@ ngfxe-bytes.workspace = true
 ngfxe-fw-core.workspace = true
 # the 6230's packages opened from the library's zip; the BB5 corpus walked as host files (spill outside the tree)
 ngfxe-fw-host.workspace = true
+# the mixer's rate, for what a trial hears
+ngfxe-part-audio.workspace = true
 # a phone's files out of its die, held to the phone's own listing
 ngfxe-fw-media.workspace = true
 # a memory card's image, as a session lays it
@@ -144,7 +146,6 @@ ngfxe-ip-upp = { workspace = true, features = ["fixture"] }
 ngfxe-device-bench.workspace = true
 ngfxe-pmic-uem.workspace = true
 ngfxe-part-mem.workspace = true
-ngfxe-part-audio.workspace = true
 # the air the tuner's frames are answered from
 ngfxe-part-wireless.workspace = true
 ngfxe-part-rf.workspace = true
