@@ -798,7 +798,8 @@ on its side) stays in its place, grey, with its reason where its control was. Wh
 such a row stands after those every phone has. The app's sheet has five tabs, *Actions*, *Content*, *Config*, *Snaps*
 and *Status*, and the rest under its ⋯; of a phone whose files can't be read *Content* says so. In a window that lies on
 its side both come as a panel at the bar's side (`shell/sheetSide.ts`), over the bar, with a cross in place of the
-handle: the phone stays in sight beside it, and every section keeps the layout it has upright.
+handle: the phone stays in sight beside it, and every section keeps the layout it has upright. Both stay open while the
+page is turned.
 
 The lint keeps it so (the kit's `lint/homes.mjs`, the app's `scripts/lint-css.mjs`): the emulator's buttons for a phone
 are drawn in the bar's files alone, only the bar's sheet gives them a size, and the bar and the menus name no phone. How

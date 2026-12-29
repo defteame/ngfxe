@@ -1,33 +1,31 @@
 // SPDX-License-Identifier: MPL-2.0
-// View in the phone's bar (`./PhoneStatusLine.tsx`): its sheet, whose first rows are the ways the phone is shown
-// (`./ViewSheet.tsx`).
+// View in the phone's bar (`./PhoneStatusLine.tsx`), which opens its sheet (`./ViewSheet.tsx`). The bar is another one
+// once the page is turned, so whether the sheet is open is the shell's (`./PhoneShell.tsx`), and a turn leaves it open.
 
 import { EyeIcon } from "lucide-react";
-import { useState } from "react";
+import { createContext, useContext } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
-import { usePhoneUi } from "../PhoneUi";
-import { ViewSheet } from "./ViewSheet";
+
+/** Whether the View sheet is open, and what opens it. */
+export const ViewOpenContext = createContext<{ open: boolean; onOpenChange: (open: boolean) => void } | null>(null);
 
 export function ViewButton() {
-  const ui = usePhoneUi();
-  const [view, setView] = useState(false);
+  const view = useContext(ViewOpenContext);
+  if (!view) throw new Error("no ViewOpenContext above");
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="bar"
-        data-stage-view=""
-        aria-haspopup="dialog"
-        aria-expanded={view}
-        onClick={() => {
-          setView(true);
-        }}
-      >
-        <EyeIcon aria-hidden="true" />
-        View
-      </Button>
-      <ViewSheet open={view} onOpenChange={setView} focusStage={ui.focusStage} />
-    </>
+    <Button
+      variant="ghost"
+      size="bar"
+      data-stage-view=""
+      aria-haspopup="dialog"
+      aria-expanded={view.open}
+      onClick={() => {
+        view.onOpenChange(true);
+      }}
+    >
+      <EyeIcon aria-hidden="true" />
+      View
+    </Button>
   );
 }

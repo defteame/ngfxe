@@ -692,6 +692,35 @@ describe("the phone's shell", () => {
 });
 
 describe("the appearance on a phone's window", () => {
+  it("stays open while the page is turned, to either side and back, and closes to the phone", async () => {
+    mediaLists({
+      "(hover: hover)": false,
+      "(max-width: 639.98px), (max-height: 499.98px) and (pointer: coarse)": true,
+    });
+    viewport(390, 844);
+    await phone();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "View" }));
+    const shown = () => screen.findByRole("dialog", { name: "View" });
+    await shown();
+    for (const [width, height, rail] of [
+      [844, 390, "right"],
+      [390, 844, undefined],
+    ] as const) {
+      act(() => {
+        viewport(width, height);
+      });
+      // the bar is another one, and the sheet at its side
+      expect(must(document.querySelector<HTMLElement>("[data-status-line]")).dataset.rail).toBe(rail);
+      expect((await shown()).querySelector("[data-view-appearance]")).not.toBeNull();
+    }
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "View" })).toBeNull();
+    });
+    expect(screen.getByRole("application")).toHaveFocus();
+  });
+
   /** A radio group's choices, each its name and whether it is on. */
   const radios = (el: HTMLElement) =>
     within(el)
