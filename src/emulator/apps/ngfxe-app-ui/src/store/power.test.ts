@@ -3,9 +3,10 @@
 // press until it is off (the core presses once the phone takes it, on some phones seconds later); on one that is off, a
 // notice says the key is held. On a communicator it switches the telephone alone, and only closed, its telephone
 // switched on with the lid open as well (`switchTelephoneOn`); a phone whose key opens a list goes off by the key held
-// as any other, its processors running on, and by the list after a tap.
+// as any other, its processors running on, and by the list after a tap. The demo's time is the tests' own (`comes`), so
+// that a busy host is never too slow for it.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMockCore } from "../core/mock";
 import type { Core, CoreEvents } from "../core/types";
@@ -14,6 +15,30 @@ import { networkWords } from "../model/status/meterWords";
 import { running, runningStore, started } from "../test/harness";
 
 const KEY = "dies/ab12-0100/r3/final.nor";
+
+/** The demo's time between two looks at it: a tick of its core. */
+const TICK_MS = 20;
+
+beforeEach(() => {
+  // while a page starts, its time goes on with the host's
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Lets the demo's time go on until `is` throws no more: ten seconds of it at the most, however long the host takes. */
+async function comes(is: () => void): Promise<void> {
+  for (let ms = 0; ms < 10_000; ms += TICK_MS) {
+    try {
+      is();
+      return;
+    } catch {
+      await vi.advanceTimersByTimeAsync(TICK_MS);
+    }
+  }
+  is();
+}
 
 describe("Switch on or off", () => {
   it("says a phone that is on is switching off, until it is off", async () => {
@@ -25,12 +50,9 @@ describe("Switch on or off", () => {
     h.store.getState().pressPower();
     expect(cmd).toHaveBeenCalledWith({ cmd: "power" });
     expect(h.store.getState().phone?.poweringOff).toBeTypeOf("number");
-    await vi.waitFor(
-      () => {
-        expect(h.store.getState().phone?.status.powered).toBe(false);
-      },
-      { timeout: 5000 },
-    );
+    await comes(() => {
+      expect(h.store.getState().phone?.status.powered).toBe(false);
+    });
     expect(h.store.getState().phone?.poweringOff ?? null).toBeNull();
     // it was on: its state says Off now (`../features/phone/shell/phoneState.ts`)
     expect(h.store.getState().phone?.wasOn).toBe(true);
@@ -52,15 +74,12 @@ describe("Switch on or off", () => {
   });
 
   it("switches a communicator's telephone, the rest of it running on, once it is closed", async () => {
-    const h = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    const h = await runningStore("phone:communicator", { mock: { tickMs: TICK_MS, skins: "communicator" } });
     const s = () => h.store.getState();
     await running(h);
-    await vi.waitFor(
-      () => {
-        expect(s().phone?.status.net).toBe("registered");
-      },
-      { timeout: 5000 },
-    );
+    await comes(() => {
+      expect(s().phone?.status.net).toBe("registered");
+    });
     const cmd = vi.spyOn(h.core, "command");
     // open, its software leaves the key unanswered: not pressed, and said what to do first
     s().setPose(1);
@@ -75,12 +94,9 @@ describe("Switch on or off", () => {
       expect(cmd).toHaveBeenLastCalledWith({ cmd: on ? "telephone_on" : "power" });
       expect(s().phone?.telephoneTo?.on).toBe(on);
       expect(telephoneBeing(s().phone ?? {})).toBe(`Switching the telephone ${on ? "on" : "off"}…`);
-      await vi.waitFor(
-        () => {
-          expect(s().phone?.status.telephone).toBe(on);
-        },
-        { timeout: 5000 },
-      );
+      await comes(() => {
+        expect(s().phone?.status.telephone).toBe(on);
+      });
       expect(s().phone?.telephoneTo).toBeNull();
       // the phone itself was never off
       expect(s().phone?.poweringOff ?? null).toBeNull();
@@ -109,16 +125,13 @@ describe("Switch on or off", () => {
   });
 
   it("switches a communicator's telephone on with its lid open, which is open again after it", async () => {
-    const h = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    const h = await runningStore("phone:communicator", { mock: { tickMs: TICK_MS, skins: "communicator" } });
     const s = () => h.store.getState();
     await running(h);
     s().pressPower();
-    await vi.waitFor(
-      () => {
-        expect(s().phone?.status.telephone).toBe(false);
-      },
-      { timeout: 5000 },
-    );
+    await comes(() => {
+      expect(s().phone?.status.telephone).toBe(false);
+    });
     s().setPose(1);
     const cmd = vi.spyOn(h.core, "command");
     s().switchTelephoneOn();
@@ -131,12 +144,9 @@ describe("Switch on or off", () => {
     expect(s().phone?.status.telephone).toBeUndefined();
     expect(telephoneBeing(s().phone ?? {})).toBe("Switching the telephone on…");
     expect(s().notice?.text).not.toBe("The phone is closed");
-    await vi.waitFor(
-      () => {
-        expect(s().phone?.status).toMatchObject({ pose: 1, telephone: true });
-      },
-      { timeout: 5000 },
-    );
+    await comes(() => {
+      expect(s().phone?.status).toMatchObject({ pose: 1, telephone: true });
+    });
     expect(s().phone?.telephoneTo).toBeNull();
     // on, it stays on
     cmd.mockClear();
@@ -146,7 +156,7 @@ describe("Switch on or off", () => {
   });
 
   it("says no longer that the telephone is being switched on once the core has given it up", async () => {
-    const opts = { tickMs: 20, skins: "communicator" } as const;
+    const opts = { tickMs: TICK_MS, skins: "communicator" } as const;
     const core = createMockCore(opts);
     // a core that tries, and tells nothing of the telephone until it gives it up
     let tries = false;
@@ -167,35 +177,29 @@ describe("Switch on or off", () => {
     });
     const h = await runningStore("phone:communicator", { mock: opts, core });
     const s = () => h.store.getState();
-    const comes = (telephone: boolean | undefined) =>
-      vi.waitFor(
-        () => {
-          expect(s().phone?.status.telephone).toBe(telephone);
-        },
-        { timeout: 5000 },
-      );
-    await comes(true);
+    const says = (telephone: boolean | undefined) =>
+      comes(() => {
+        expect(s().phone?.status.telephone).toBe(telephone);
+      });
+    await says(true);
     s().pressPower();
-    await comes(false);
+    await says(false);
     s().switchTelephoneOn();
-    await comes(undefined);
+    await says(undefined);
     expect(s().phone?.telephoneTo?.on).toBe(true);
     tries = false;
-    await comes(false);
+    await says(false);
     expect(s().phone?.telephoneTo).toBeNull();
     s().stop(true);
   });
 
   it("switches off a phone whose key opens a list, by the key held or in the list, and on again", async () => {
-    const h = await runningStore("phone:wide", { mock: { tickMs: 20, skins: "wide" } });
+    const h = await runningStore("phone:wide", { mock: { tickMs: TICK_MS, skins: "wide" } });
     const s = () => h.store.getState();
     const off = (is: boolean) =>
-      vi.waitFor(
-        () => {
-          expect(s().phone?.status).toMatchObject({ powered: !is, switched_off: is });
-        },
-        { timeout: 5000 },
-      );
+      comes(() => {
+        expect(s().phone?.status).toMatchObject({ powered: !is, switched_off: is });
+      });
     const ok = s().phone?.face.names.indexOf("select") ?? -1;
     await running(h);
     const cmd = vi.spyOn(h.core, "command");
@@ -213,7 +217,7 @@ describe("Switch on or off", () => {
     // a tap: the list waits for a person, nothing says that the phone is switching off
     s().phoneCommand({ cmd: "power_tap" });
     expect(s().phone?.poweringOff ?? null).toBeNull();
-    await new Promise((done) => setTimeout(done, 400));
+    await vi.advanceTimersByTimeAsync(400);
     expect(s().phone?.status).toMatchObject({ powered: true, switched_off: false });
     h.core.pressKey(ok, true);
     h.core.pressKey(ok, false);
