@@ -448,6 +448,18 @@ pub struct FirstKey {
 
 impl FactValue for FirstKey {}
 
+/// A new phone's first start in the factory ([`PackageRule::first_start`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FirstStartRule {
+    /// The keys pressed, in their order.
+    pub keys: &'static [FirstKey],
+    /// Whether a phone made from the die asks its person for the time and the date all the same: the clock the factory's
+    /// start set is the power chip's, no part of the die, and a new phone's is new.
+    pub asks_time: bool,
+}
+
+impl FactValue for FirstStartRule {}
+
 impl FactValue for MadePayload {}
 
 impl MadeRecord {
@@ -539,7 +551,7 @@ pub struct PackageRule {
     /// The keys the factory presses at the first start: what the phone asks a person there, answered as it stands, then,
     /// on an S60 phone, the network's time switched on in its own menu, on which it restarts itself. `None` where a new
     /// phone asks nothing at its first start, or takes the setting as a record ([`PackageRule::settings`]).
-    pub first_start: Option<Fact<&'static [FirstKey]>>,
+    pub first_start: Option<Fact<FirstStartRule>>,
     /// The flash loader the lay writes a medium with, where the type's own packages hold none: another type's do.
     /// `None` where the lay needs none.
     pub loader: Option<Fact<LoaderPin>>,
@@ -564,6 +576,21 @@ impl PackageRule {
         let letters = id.get(before.len()..rest)?;
         let is = (1..=2).contains(&letters.len()) && letters.bytes().all(|b| b.is_ascii_alphabetic());
         (is && start.eq_ignore_ascii_case(before) && end.eq_ignore_ascii_case(after)).then_some(letters)
+    }
+
+    /// The keys the factory presses at the first start ([`PackageRule::first_start`]); none where it has no rule of one.
+    #[must_use]
+    pub fn first_keys(&self) -> &'static [FirstKey] {
+        self.first_start.as_ref().and_then(Fact::value).map_or(&[], |f| f.keys)
+    }
+
+    /// Whether a phone the factory makes asks its person for the time and the date ([`FirstStartRule::asks_time`]).
+    #[must_use]
+    pub fn asks_time(&self) -> bool {
+        self.first_start
+            .as_ref()
+            .and_then(Fact::value)
+            .is_some_and(|f| f.asks_time)
     }
 
     /// Whether a die may be laid from `source`. An unknown fact allows a product file only.

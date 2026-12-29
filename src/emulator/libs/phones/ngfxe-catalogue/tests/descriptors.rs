@@ -210,7 +210,7 @@ impl Walker {
                 if let Some(k) = first_start {
                     self.fact(&format!("{designator}.package.first_start"), k);
                     assert!(
-                        k.value().is_some_and(|k| !k.is_empty()),
+                        k.value().is_some_and(|f| !f.keys.is_empty()),
                         "{designator}: a first start with no key"
                     );
                 }

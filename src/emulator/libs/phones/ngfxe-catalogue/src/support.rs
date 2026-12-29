@@ -75,6 +75,10 @@ pub struct BuildSupport {
     /// a language pack.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
     pub no_content: bool,
+    /// A phone made from its image asks its person for the time and the date at its first start (omitted when false:
+    /// `PackageRule::asks_time`).
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub asks_time: bool,
     /// The name of the NAI file its package lays beside each language pack (omitted where it lays none), `?` in the
     /// place of the pack's letters ([`nai_name`]: `rh640_nai7.02?`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -431,6 +435,7 @@ fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[Strin
         boards: runs_on.to_vec(),
         files: files(pins, rule),
         no_content: !names_content(pins),
+        asks_time: rule.is_some_and(PackageRule::asks_time),
         nai: b.mcu_version().and_then(|v| nai_name(p, v)),
         die: b.reference_die().unwrap_or_default().to_owned(),
         dies: dies(b, rule),
@@ -709,6 +714,7 @@ pub fn unlisted_model(
         files,
         // as its product's registered packages: none of them has a content
         no_content: !product.shared_builds().filter_map(|b| b.pins).any(names_content),
+        asks_time: rule.asks_time(),
         nai: nai_name(product, version),
         die: String::new(),
         dies,

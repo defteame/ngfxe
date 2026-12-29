@@ -31,7 +31,10 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          it takes RH-19's records, made from the emulated board's model (rx_tuning) [D]",
     ),
     settings: None,
-    first_start: Some(Fact::c(&crate::first_start::NHL10, crate::first_start::FIRST_START)),
+    first_start: Some(Fact::c(
+        crate::first_start::rule(&crate::first_start::NHL10),
+        crate::first_start::FIRST_START,
+    )),
     loader: None,
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,

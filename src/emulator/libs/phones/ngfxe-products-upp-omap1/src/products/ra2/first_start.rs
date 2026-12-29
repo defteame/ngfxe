@@ -17,14 +17,14 @@
 //! The times leave room: the languages stand from 60 s after the start, the list of cities 1.5 s after its key, each
 //! other page within half a second, the card's form within two \[C:run\].
 
-use ngfxe_desc::FirstKey;
+use ngfxe_desc::{FirstKey, FirstStartRule};
 
 const fn key(after_ms: u32, key: &'static str) -> FirstKey {
     FirstKey { after_ms, key }
 }
 
 /// The 9500's: the first command button is each page's OK, the fourth its way out.
-pub(super) static RA2: [FirstKey; 25] = [
+static RA2: [FirstKey; 25] = [
     // the language: English, as it is marked
     key(90_000, "cba1"),
     // the city: enough of "London" that the list has no other
@@ -61,7 +61,13 @@ pub(super) static RA2: [FirstKey; 25] = [
     key(4_000, "cba4"),
 ];
 
-/// How the keys are known.
+/// The 9500's first start: its keys; the clock they set does not stay.
+pub(super) const RA2_RULE: FirstStartRule = FirstStartRule {
+    keys: &RA2,
+    asks_time: true,
+};
+
+/// How the keys are known, and what a new clock chip asks for.
 pub(super) const FIRST_START: &str = "ngfxe runs of 4.55.01 with both processors on the Euro English variant, the 25 keys in \
                                       one run and each page looked at: the desk at the end, in English, the city \
                                       London, the clock not moved, \"Auto time update\" on; the next start asks \

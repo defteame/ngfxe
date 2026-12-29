@@ -115,6 +115,9 @@ What is missing:
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
 
+It asks for the time and the date at its first start, and again after it was off for 63 days or longer: its own
+software takes no clock that has counted so many days. It then shows 09:00 and 1 January 2005, so set both.
+
 ### The Nokia 8310
 
 - Its ringing tones, message tones and game sounds play as a small buzzer sounds. How it sounds is an estimate from the

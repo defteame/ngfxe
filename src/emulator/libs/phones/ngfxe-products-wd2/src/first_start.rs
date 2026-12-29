@@ -13,7 +13,7 @@
 //! date is over: until then a phone that starts again asks for both once more
 //! (`docs/architecture/families/wd2.md`).
 
-use ngfxe_desc::FirstKey;
+use ngfxe_desc::{FirstKey, FirstStartRule};
 
 const fn key(after_ms: u32, key: &'static str) -> FirstKey {
     FirstKey { after_ms, key }
@@ -94,6 +94,11 @@ pub(crate) static NHL10: [FirstKey; 25] = [
     // "Phone will restart. Continue?" Yes
     key(5_000, "lsk"),
 ];
+
+/// A first start with `keys`, after which the phone asks nothing, its clock chip new or kept.
+pub(crate) const fn rule(keys: &'static [FirstKey]) -> FirstStartRule {
+    FirstStartRule { keys, asks_time: false }
+}
 
 /// How the keys are known.
 pub(crate) const FIRST_START: &str = "S60's two questions answered as they stand, then Auto time update set to On in the \

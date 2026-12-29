@@ -21,8 +21,8 @@
 //! [`recipe`] takes either die id.
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, Digest, Fact, FilePin, FirmwarePairing, FirstKey, ImageRole, LoaderPin, MadeRecord,
-    PackageRule, PmSource, ProcedureId, Product, SwTypeRule,
+    Board, Build, BuildPins, Digest, FilePin, FirmwarePairing, FirstKey, ImageRole, LoaderPin, MadeRecord, PackageRule,
+    PmSource, ProcedureId, Product, SwTypeRule,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use serde::{Deserialize, Serialize};
@@ -500,7 +500,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
             &[]
         },
         settings: pins.settings.value().unwrap_or_default(),
-        first_start: rule.first_start.as_ref().and_then(Fact::value).unwrap_or_default(),
+        first_start: rule.first_keys(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

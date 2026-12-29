@@ -27,7 +27,7 @@
 //! nothing written on the DiskOnChip for [`AT_REST`]. Where the rule names no keys, or the phone went another way than
 //! they mean, the die is the laid one and its first start its person's.
 
-use ngfxe_desc::{Build, Fact, FirstKey, ImageRole, ProcedureId, Product};
+use ngfxe_desc::{Build, FirstKey, ImageRole, ProcedureId, Product};
 use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
@@ -114,7 +114,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         made: rule.made.value().unwrap_or_default(),
         // nothing is written through the phone's services
         settings: &[],
-        first_start: rule.first_start.as_ref().and_then(Fact::value).unwrap_or_default(),
+        first_start: rule.first_keys(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

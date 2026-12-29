@@ -137,6 +137,11 @@ pub struct BuildSupport {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub no_content: bool,
+    /// A phone made from its image asks for the time and the date at its first start (omitted otherwise): its clock is
+    /// new.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub asks_time: bool,
     /// The name of the NAI file its package lays beside each language pack (omitted where it lays none), `?` in the
     /// place of the pack's letters (`rh640_nai7.02?`): a variant given as loose files needs its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]

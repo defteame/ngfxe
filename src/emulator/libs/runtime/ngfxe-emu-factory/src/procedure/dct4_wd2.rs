@@ -61,7 +61,7 @@
 use ngfxe_bytes::hex::HexSpaced;
 use ngfxe_bytes::{Extent, IoError, ReadAt};
 use ngfxe_catalogue::media::FlashDie;
-use ngfxe_desc::{Build, Fact, FirstKey, ImageRole, MadeRecord, ProcedureId, Product};
+use ngfxe_desc::{Build, FirstKey, ImageRole, MadeRecord, ProcedureId, Product};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_proto::common::HostPath;
@@ -759,7 +759,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         made: rule.made.value().unwrap_or_default(),
         // ngfxe writes no setting of its own on this die: the phone sets it itself, at its first start
         settings: &[],
-        first_start: rule.first_start.as_ref().and_then(Fact::value).unwrap_or_default(),
+        first_start: rule.first_keys(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
