@@ -344,6 +344,7 @@ impl Fab {
     // --- the device phase ----------------------------------------------------------------------------------------
 
     /// The devices brought to `now`.
+    #[inline(never)]
     pub fn device_phase(&mut self, now: Time) {
         self.cx.now = now.0;
         self.cx.steps = now.0 / crate::TIME_BASE.ticks_per_step();
@@ -464,6 +465,7 @@ impl Fab {
     }
 
     /// What the last access asked of the clock manager and the configuration module.
+    #[inline(never)]
     fn orders(&mut self, now: Time) {
         let o = self.d.clkm.take_orders();
         if o.has(Orders::RESET_CHIP) {
@@ -497,6 +499,7 @@ impl Fab {
 
     /// What the models sent to the board, answered by its parts, and where there is none as open pins do. Whether
     /// anything was sent.
+    #[inline(never)]
     fn board_side(&mut self) -> bool {
         let mut sent = false;
         for n in 0..self.d.uarts.len() {
@@ -657,6 +660,7 @@ impl Fab {
 
     /// The keyboard's lines ([`crate::keys`]): the matrix's rows under the columns the chip drives, the controller's
     /// reset and its interrupt. Whether one of the controller's moved.
+    #[inline(never)]
     fn key_lines(&mut self) -> bool {
         let now = self.now();
         let d = &mut *self.d;
@@ -702,6 +706,7 @@ impl Fab {
     }
 
     /// The DMA requests that rose. Whether any did.
+    #[inline(never)]
     fn requests(&mut self, now: Time) -> bool {
         let lines = core::mem::take(&mut self.d.asked.requests);
         for line in &lines {
@@ -712,6 +717,7 @@ impl Fab {
     }
 
     /// The pieces the DMA has to move. Whether it moved one.
+    #[inline(never)]
     fn dma_moves(&mut self, now: Time) -> bool {
         let mut moved = false;
         while let Some(mut b) = self.d.dma.next_burst() {

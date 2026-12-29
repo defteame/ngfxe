@@ -123,6 +123,8 @@ pub(crate) fn main() -> ExitCode {
         Some("run") => done(run::run(&args[1..])),
         #[cfg(feature = "tiku")]
         Some("tiku") => done(crate::tiku::run(&args[1..])),
+        #[cfg(feature = "upp-omap1")]
+        Some("phone") => done(crate::phone::main(&args[1..])),
         Some("ab") => done(ab_cmd(&args[1..])),
         Some("exact") => match exact_ask(&args[1..]) {
             Ok(ask) => verdict(exact::exact(&ask)),

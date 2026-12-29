@@ -92,6 +92,7 @@ impl Fab {
     }
 
     /// The DSP brought to `to`.
+    #[inline(never)]
     pub(crate) fn run_dsp(&mut self, to: Time) {
         if !self.d.side.runs() {
             return;

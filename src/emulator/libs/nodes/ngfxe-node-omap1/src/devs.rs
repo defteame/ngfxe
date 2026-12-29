@@ -338,6 +338,7 @@ impl Devs {
 
     /// The earliest time a model changes by itself.
     #[must_use]
+    #[inline(never)]
     pub fn next_due(&self) -> Time {
         let mut due = Time::NEVER;
         each_timed!(self, [&], m => due = due.min(m.next_due()));
@@ -345,6 +346,7 @@ impl Devs {
     }
 
     /// Every model with something due by `now` brought to it, its nets applied before the next one's turn.
+    #[inline(never)]
     pub(crate) fn advance(&mut self, now: Time, view: &mut View<Le>, cx: &mut Ctx) {
         macro_rules! turn {
             ($m:expr) => {

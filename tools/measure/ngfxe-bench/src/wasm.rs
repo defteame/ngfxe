@@ -372,3 +372,65 @@ fn exec_knobs(knob: &dyn Fn(&str) -> Option<String>) -> Result<ngfxe_xlat_wasm::
     k.finish()?;
     Ok(o)
 }
+
+/// A phone of two nodes, stepped by JavaScript ([`crate::phone`]).
+#[cfg(feature = "upp-omap1")]
+#[wasm_bindgen]
+pub struct Phone(crate::phone::Timed);
+
+#[cfg(feature = "upp-omap1")]
+#[wasm_bindgen]
+impl Phone {
+    /// The phone of the modem image `nor` and the engine's DiskOnChip `nand`, `keys` queued.
+    ///
+    /// # Errors
+    ///
+    /// The session's refusal, or a key that is none, as a JavaScript error.
+    #[wasm_bindgen(constructor)]
+    pub fn new(nor: Vec<u8>, nand: Vec<u8>, keys: &str) -> Result<Phone, JsError> {
+        crate::phone::Timed::open(nor, nand, keys, None)
+            .map(Phone)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Runs to the phone's millisecond `to`.
+    ///
+    /// # Errors
+    ///
+    /// The machine's stop short of it.
+    pub fn run(&mut self, to: f64) -> Result<(), JsError> {
+        self.0.run(to as u64 * crate::phone::MS).map_err(|e| JsError::new(&e))
+    }
+
+    /// Copies the whole machine as the rewind ring does; its bytes.
+    ///
+    /// # Errors
+    ///
+    /// The machine's refusal.
+    pub fn copy(&mut self) -> Result<usize, JsError> {
+        self.0.copy().map_err(|e| JsError::new(&e))
+    }
+
+    /// The last copy's sum.
+    #[must_use]
+    pub fn sum(&self) -> String {
+        self.0.sum()
+    }
+
+    /// The counts since the last call, by tabs.
+    pub fn counts(&mut self) -> String {
+        self.0.counts()
+    }
+
+    /// The names of the counts, by tabs.
+    #[must_use]
+    pub fn columns() -> String {
+        crate::phone::COLUMNS.join("\t")
+    }
+
+    /// Where both nodes stand.
+    #[must_use]
+    pub fn stands(&self) -> String {
+        self.0.stands()
+    }
+}

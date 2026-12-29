@@ -207,6 +207,7 @@ impl<N: StepNode> Machine<N> {
     }
 
     /// A joined machine's work at the run loop's top: the step node's sends, then, where its window ends, the hand-off.
+    #[inline(never)]
     pub(crate) fn joined_top<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, until: u64) -> Option<RunStop> {
         if let Err(f) = self.take_step_sends() {
             return Some(self.link_stop(runner, &f));
@@ -254,6 +255,7 @@ impl<N: StepNode> Machine<N> {
     }
 
     /// Delivers what is due to the step node by `now`, its time. Whether anything was.
+    #[inline(never)]
     fn deliver_step(&mut self, now: Time) -> bool {
         let Some(j) = self.joined.as_deref_mut() else {
             return false;
@@ -291,6 +293,7 @@ impl<N: StepNode> Machine<N> {
     /// cadence, snapshot point or rewind capture, a fold, the run's target); its time while it is off (the next
     /// off-branch iteration brings them on), while a reached point waits for its event, or while an agent's stop waits
     /// for this top.
+    #[inline(never)]
     fn beside_target(&self, until: u64) -> Time {
         let c = self.nodes[0].clock();
         if !self.nodes[0].powered() || self.halt.is_some() || self.points.iter().any(|p| !p.done && p.at <= c.steps) {
@@ -308,6 +311,7 @@ impl<N: StepNode> Machine<N> {
     }
 
     /// Each node's earliest send ([`Joined::es`]), `target` being the step node's next sync point.
+    #[inline(never)]
     fn earliest_sends(&mut self, target: Time) {
         let tps = self.tps();
         let c = self.nodes[0].clock();
@@ -401,6 +405,7 @@ impl<N: StepNode> Machine<N> {
     /// Runs node `i` to `h`: each item due to it delivered at its time, before it runs on, and what the delivery made
     /// it send at once stamped with that time; its other sends stamped with its time when it returns. `Some(whether it
     /// moved)`, or `None` when it stopped or a link refused (latched).
+    #[inline(never)]
     fn run_beside<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, i: usize, h: Time) -> Option<bool> {
         let id = NodeId(i as u8);
         let (mut moved, mut stuck) = (false, 0);

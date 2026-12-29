@@ -20,6 +20,8 @@ mod cli;
 #[cfg(not(target_arch = "wasm32"))]
 mod exact;
 mod machine;
+#[cfg(feature = "upp-omap1")]
+mod phone;
 #[cfg(not(target_arch = "wasm32"))]
 mod prep;
 #[cfg(not(target_arch = "wasm32"))]

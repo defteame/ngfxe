@@ -169,7 +169,7 @@ fn run_bench(root: &Path, mut args: Vec<String>, rest: &[String]) -> ExitCode {
 const WASM_MODULE: web::wasm_build::Module = web::wasm_build::Module {
     package: "ngfxe-bench",
     bin: "ngfxe-bench",
-    features: &["--features", "dsp-lle"],
+    features: &["--features", "dsp-lle,upp-omap1"],
     profile: "wasm-machine",
     out_name: "ngfxe_bench",
     opt_level: "-O3",

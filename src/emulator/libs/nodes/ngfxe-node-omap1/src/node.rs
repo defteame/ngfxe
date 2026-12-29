@@ -296,6 +296,7 @@ impl Omap1Node {
     }
 
     /// An item at one of the node's link ports ([`crate::links::port`]), at the node's time.
+    #[inline(never)]
     fn link_in(&mut self, at: PortId, item: LinkItem) {
         let now = self.fab.now();
         let f = &mut *self.fab;
@@ -334,6 +335,7 @@ impl Omap1Node {
     }
 
     /// The device phase at `now` and what it leaves for the core.
+    #[inline(never)]
     fn phase(&mut self, now: Time) {
         self.fab.device_phase(now);
         self.sync();
@@ -740,6 +742,7 @@ impl NodeRun for Omap1Node {
         self.fab.now()
     }
 
+    #[inline(never)]
     fn run_to(&mut self, h: Time) -> RunExit {
         loop {
             let now = self.fab.now();

@@ -26,6 +26,13 @@ ops = ["ngfxe-xlat/ops"]
 # `tiku`: the 6230's machine timed (`src/tiku.rs`)
 tiku = ["ngfxe-assembly/tiku", "ngfxe-emu-session/tiku", "dep:ngfxe-args", "dep:ngfxe-node-tiku", "dep:ngfxe-catalogue"]
 
+# `upp-omap1`: a phone of two nodes timed (`src/phone.rs`)
+upp-omap1 = [
+  "ngfxe-assembly/upp-omap1",
+  "ngfxe-emu-session/upp-omap1",
+  "dep:ngfxe-node-omap1",
+]
+
 # `same` against a built `ngfxe` (the long tier's row `bench-same`): the TIKU machine's
 [[test]]
 name = "same"
@@ -50,10 +57,14 @@ ngfxe-part-camera = { workspace = true }
 ngfxe-desc = { workspace = true }
 ngfxe-emu-script = { workspace = true }
 ngfxe-emu-session = { workspace = true }
+# held snapshot headers; `upp-omap1`: a copy of the whole machine
+ngfxe-emu-state = { workspace = true }
 # commands, events, options, and the replay log header the held states are opened from
 ngfxe-emu-proto = { workspace = true }
 # step counts as `ngfxe run` reads them (slices, steps, `--call`, held states)
 ngfxe-emu-spec = { workspace = true }
+# `upp-omap1`: the engine's counts
+ngfxe-node-omap1 = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # `tiku`: `--net` in the command line's words, the TIKU node and the build it lays the image on
@@ -71,8 +82,7 @@ ngfxe-cpu-c55x = { workspace = true }
 # thread placement as the frontends do it (`NGFXE_PLACEMENT`); the built-in sounds answered as `ngfxe run` answers
 # them (`sounds`)
 ngfxe-host = { workspace = true, features = ["sounds"] }
-# held snapshot headers; the classes file
-ngfxe-emu-state = { workspace = true }
+# the classes file
 toml = { workspace = true }
 # the A/A calibration's floors file
 serde_json = { workspace = true }

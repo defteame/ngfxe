@@ -2651,6 +2651,7 @@ dependencies = [
  "ngfxe-emu-spec",
  "ngfxe-emu-state",
  "ngfxe-host",
+ "ngfxe-node-omap1",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",
  "ngfxe-part-camera",
