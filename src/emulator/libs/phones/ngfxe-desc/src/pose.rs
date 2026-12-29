@@ -71,6 +71,9 @@ pub struct Pose {
     /// The displays seen in it, by their place among the UI node's ([`Role::Display`](crate::part::Role::Display) in
     /// part order, the main one 0).
     pub displays: &'static [u8],
+    /// The columns at the right edge of the first of those displays where the phone's software writes what the keys
+    /// beside it do ([`KeyPlace::Display`](crate::keys::KeyPlace::Display)); `None` where it writes no such words.
+    pub commands: Option<Fact<u16>>,
     /// The light behind those displays; while it is unknown, a frontend goes by the board's display light, full at its
     /// full level.
     pub light: Fact<PoseLight>,
@@ -105,6 +108,7 @@ mod tests {
             }),
             hold: Hold::Upright,
             displays: &[0],
+            commands: None,
             light: Fact::Unknown("a test"),
             keys: &[],
             unanswered: &[],

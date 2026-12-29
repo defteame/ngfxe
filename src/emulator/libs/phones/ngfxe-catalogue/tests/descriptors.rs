@@ -629,6 +629,7 @@ impl Walker {
                 hold: _,
                 displays: shown,
                 light,
+                commands,
                 keys: reached,
                 unanswered,
                 ev,
@@ -650,6 +651,9 @@ impl Walker {
                 "{what}: a display the UI node has not"
             );
             self.fact(&format!("{what}.light"), light);
+            if let Some(commands) = commands {
+                self.fact(&format!("{what}.commands"), commands);
+            }
             for (l, _) in light.candidates() {
                 let mut lights = nodes.iter().copied().flat_map(node_lights);
                 assert!(

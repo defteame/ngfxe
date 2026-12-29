@@ -621,6 +621,11 @@ pub struct FaceDisplay {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub touch: bool,
+    /// Its columns at the right edge where the phone's software writes what the keys beside it do. Omitted where it
+    /// writes no such words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub commands: Option<u16>,
     /// How its glass looks, on a monochrome display: the shape of its cells and its colours. Omitted on a colour one,
     /// whose square pixels show the phone's own colours.
     #[serde(default, skip_serializing_if = "Option::is_none")]

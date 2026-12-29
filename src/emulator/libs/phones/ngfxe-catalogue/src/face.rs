@@ -122,6 +122,8 @@ pub struct FaceDisplay {
     pub size: [u16; 2],
     /// A person touches it ([`Board::touch_display`]).
     pub touch: bool,
+    /// Its columns at the right edge where the phone's software writes what the keys beside it do ([`Pose::commands`]).
+    pub commands: Option<u16>,
 }
 
 /// The displays' ids by their place among the UI node's: the main one, and the one on a clamshell's outside.
@@ -486,6 +488,11 @@ fn screens(board: &Board) -> Result<(FaceDisplay, Vec<FaceDisplay>, Option<FaceG
                 id,
                 size: [v.cols, v.rows],
                 touch: touch == Some(at),
+                commands: board
+                    .poses
+                    .iter()
+                    .filter(|p| p.displays.first() == Some(&at))
+                    .find_map(|p| p.commands?.value()),
             })
         })
         .collect::<Result<_, _>>()

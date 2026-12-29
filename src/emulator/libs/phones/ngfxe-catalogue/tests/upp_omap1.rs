@@ -239,6 +239,9 @@ fn the_board_at_the_readers() {
     let displays: Vec<_> = face.displays.iter().map(|d| (d.id, d.size)).collect();
     assert_eq!(displays, [("main", [640, 200]), ("cover", [130, 130])]);
     assert!(!face.displays.iter().any(|d| d.touch));
+    // the inner one alone writes what the four keys beside it do
+    let commands: Vec<_> = face.displays.iter().map(|d| d.commands).collect();
+    assert_eq!(commands, [Some(85), None]);
     assert_eq!(face.form, FaceForm::Communicator);
     let poses: Vec<_> = face
         .poses

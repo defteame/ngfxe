@@ -2701,6 +2701,11 @@ h: number,
  */
 touch?: boolean,
 /**
+ * Its columns at the right edge where the phone's software writes what the keys beside it do. Omitted where it
+ * writes no such words.
+ */
+commands?: number,
+/**
  * How its glass looks, on a monochrome display: the shape of its cells and its colours. Omitted on a colour one,
  * whose square pixels show the phone's own colours.
  */

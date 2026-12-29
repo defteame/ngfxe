@@ -792,6 +792,7 @@ static POSES: [Pose; 1] = [Pose {
     at: None,
     hold: Hold::Right,
     displays: &[0],
+    commands: None,
     light: Fact::c(
         PoseLight {
             of: LightKind::Display,

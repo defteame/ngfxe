@@ -201,6 +201,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
     let mut displays = crate::skin::displays_of(&device, f.glass.as_ref().map(glass_of));
     for (display, of) in displays.iter_mut().zip(&f.displays) {
         display.touch = of.touch;
+        display.commands = of.commands;
     }
     let skins = crate::skin::fitting(&device, &crate::skin::builtin(), &[]);
     Face {

@@ -356,6 +356,7 @@ pub fn displays_of(device: &Device, glass: Option<FaceGlass>) -> Vec<FaceDisplay
             w: d.size[0],
             h: d.size[1],
             touch: false,
+            commands: None,
             glass: glass.filter(|_| i == 0),
         })
         .collect()
@@ -715,6 +716,7 @@ mod tests {
                         w: face.lcd_w,
                         h: face.lcd_h,
                         touch: false,
+                        commands: None,
                         glass: face.displays[0].glass,
                     }],
                     "{}: one display, the screen",

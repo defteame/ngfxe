@@ -2681,6 +2681,7 @@ fn a_touch_is_for_a_touch_screen() {
         w: 640,
         h: 320,
         touch,
+        commands: None,
         glass: None,
     };
     let face = Face {

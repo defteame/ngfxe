@@ -390,6 +390,7 @@ mod tests {
                 w: 4,
                 h: 2,
                 touch: false,
+                commands: None,
                 glass: Some(FaceGlass {
                     pitch: [320, 420],
                     round: [1300, 1900, 800, 500],
@@ -510,6 +511,7 @@ mod tests {
             w,
             h,
             touch: false,
+            commands: None,
             glass: None,
         };
         let face = Face {

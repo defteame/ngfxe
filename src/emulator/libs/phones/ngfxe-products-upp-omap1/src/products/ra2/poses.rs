@@ -21,6 +21,11 @@ const LIT: &str = "survey:9500 (the software, 05.22, on a new phone: with the li
                    itself; with the lid closed it is dark, and the cover's display is lit with the cover's keys, at \
                    100 %) [C:run]";
 
+/// Where the inner display says what the command buttons do.
+const COMMANDS: &str = "survey:9500 (the software, 05.22: the column of the four commands begins at column 555 of 640 \
+                        in Desk, Documents and Calendar, at 554 in Messaging and Contacts, and at 547 in Telephone and \
+                        Web, whose first eight are its frame) [C:run]";
+
 /// The light `of`, which a new phone's software lights at `usual` percent.
 const fn lit(of: LightKind, usual: u8) -> Fact<PoseLight> {
     Fact::c(PoseLight { of, usual }, LIT)
@@ -65,6 +70,7 @@ pub(super) static POSES: [Pose; 2] = [
         at: lid(false),
         hold: Hold::Upright,
         displays: &[1],
+        commands: None,
         light: lit(LightKind::Keypad, 100),
         keys: &[
             "power", "lsk", "rsk", "up", "down", "left", "right", "select", "send", "end", "1", "2", "3", "4", "5",
@@ -79,6 +85,7 @@ pub(super) static POSES: [Pose; 2] = [
         at: lid(true),
         hold: Hold::Right,
         displays: &[0],
+        commands: Some(Fact::c(85, COMMANDS)),
         light: lit(LightKind::Display, 46),
         keys: &INSIDE,
         unanswered: &["power"],
