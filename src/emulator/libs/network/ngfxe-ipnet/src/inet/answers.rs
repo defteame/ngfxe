@@ -350,7 +350,10 @@ impl Network {
                 let ct = text(content_type);
                 if !same_resource(asked.as_bytes(), at.as_bytes()) {
                     // the host followed redirects to another resource (the logged answer has no `Location`): the phone
-                    // gets the gateway's 302 (`https://` written `http://`) and asks again
+                    // gets the gateway's 302 (`https://` written `http://`) and asks again. A site that moved it to
+                    // `https://` by the way is asked there then: over `http://` it would move it once more, without end
+                    // where the new address differs each time
+                    self.inet.learn(asked.as_bytes(), at.as_bytes());
                     let up = Upstream {
                         url: &asked,
                         status: 302,
@@ -381,7 +384,7 @@ impl Network {
                     // the page came over `https://` from the address the phone asked over `http://`
                     if at.len() > 8
                         && at.as_bytes()[..8].eq_ignore_ascii_case(b"https://")
-                        && over_https(asked.as_bytes()).is_some()
+                        && (over_https(asked.as_bytes()).is_some() || self.inet.moved(asked.as_bytes()))
                     {
                         a.what.push_str(", over the site's https");
                     }

@@ -381,6 +381,39 @@ fn a_redirect_the_host_followed_is_the_phones_to_follow() {
     assert_eq!(n.inet.n_pages, 0);
 }
 
+/// A site that moves every `http://` request to `https://` under a new address is asked over `https://` once it has
+/// moved the phone: the phone's next request is answered, not moved again.
+#[test]
+fn a_site_that_moves_each_request_to_https_does_not_send_the_phone_round() {
+    let mut n = net();
+    n.set_output(false, true);
+    let get = b"GET http://example.test/find?q=a HTTP/1.1\r\nHost: example.test\r\n\r\n";
+    let next = send(&mut n, 1041, get);
+    let (id, url, _) = fetch(&mut n);
+    assert_eq!(&url[..], b"http://example.test/find?q=a");
+    let moved = "https://example.test/find?q=a&moved=1";
+    n.internet_answer(3 * MS, &page(id, moved, "text/html", HTML));
+    let (head, _) = split(&read_answer(&mut n, 1041, get.len(), next, 3 * MS));
+    assert!(
+        head.contains("\r\nLocation: http://example.test/find?q=a&moved=1\r\n"),
+        "{head}"
+    );
+    assert_eq!(n.inet.secure, [b"example.test".to_vec()]);
+    let get = b"GET http://example.test/find?q=a&moved=1 HTTP/1.1\r\nHost: example.test\r\n\r\n";
+    let next = send(&mut n, 1042, get);
+    let (id, url, _) = fetch(&mut n);
+    assert_eq!(&url[..], moved.as_bytes(), "asked where the site moved it");
+    n.internet_answer(5 * MS, &page(id, moved, "text/html", HTML));
+    let (head, body) = split(&read_answer(&mut n, 1042, get.len(), next, 5 * MS));
+    assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{head}");
+    assert_eq!(body, HTML);
+    let notes = n.take_notes().join("\n");
+    assert!(
+        notes.contains("(the internet: as served, over the site's https"),
+        "{notes}"
+    );
+}
+
 /// A plain fetch that found nobody is retried once over `https://` while the phone waits.
 #[test]
 fn https_is_tried_when_the_plain_fetch_found_nobody() {

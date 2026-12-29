@@ -152,7 +152,7 @@ impl Network {
                     crate::wsph::line(&said)
                 ));
             }
-            (asked, 0, hs)
+            (self.inet.upgraded(&asked), 0, hs)
         } else {
             let (asked, page) = url::take_page(&req.url);
             let asked = self.inet.upgraded(&asked);

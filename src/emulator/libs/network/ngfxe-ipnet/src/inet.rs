@@ -23,7 +23,9 @@
 //! `https://` page this way: it sends the proxy a CONNECT and speaks its own TLS through it, which the relay carries
 //! ([`crate::relay::tunnel`]); without the relay the CONNECT is refused, and RH-20 04.08 shows *No gateway reply*
 //! \[C\]. A WSP browser asks for an `https://` URI itself and is served. A plain `http://` fetch that found nobody is
-//! asked once more over `https://`: old sites are plain HTTP, but a modern one may listen on 443 alone.
+//! asked once more over `https://`: old sites are plain HTTP, but a modern one may listen on 443 alone. A site that
+//! moved a request to another of its addresses over `https://` is asked there from then on ([`Port::secure`]): the
+//! phone, sent on to that address over `http://`, would be moved again.
 //!
 //! **Determinism.** Nothing reads the host: requests are state (`net.inet`, registered only with the option), ids come
 //! from a counter, timeouts run on guest time, and each answer applies at the step its log record names, so a replay of
@@ -204,7 +206,8 @@ pub struct Port {
     /// Names resolved, oldest first: whether each exists.
     pub cache: Vec<dns::Kept<bool>>,
     /// Hosts that moved the phone's `http://` to `https://` (lower case, oldest first), asked over `https://` from then
-    /// on, like HSTS, so their secure cookies go along.
+    /// on, like HSTS, so their secure cookies go along. With the content as served, those that moved it to another
+    /// address of theirs.
     pub secure: Vec<Vec<u8>>,
     /// Requests made.
     pub n_asked: u32,
@@ -283,16 +286,17 @@ impl Port {
     /// `url` as the gateway asks it: over `https://` when its host is in [`Port::secure`].
     fn upgraded(&self, url: &str) -> String {
         let b = url.as_bytes();
-        if b.len() > 7
-            && b[..7].eq_ignore_ascii_case(b"http://")
-            && let Some(h) = host_of(b)
-            && self.secure.contains(&h)
-        {
+        if b.len() > 7 && b[..7].eq_ignore_ascii_case(b"http://") && self.moved(b) {
             let mut u = String::from("https://");
             u.push_str(&url[7..]);
             return u;
         }
         String::from(url)
+    }
+
+    /// Whether `url`'s host is in [`Port::secure`].
+    fn moved(&self, url: &[u8]) -> bool {
+        host_of(url).is_some_and(|h| self.secure.contains(&h))
     }
 
     /// Adds `asked`'s host to [`Port::secure`] when the phone asked over `http://` and the page came from `at`, the
