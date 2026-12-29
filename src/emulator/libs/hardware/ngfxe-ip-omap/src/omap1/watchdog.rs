@@ -46,9 +46,9 @@ const KEY_2: u32 = 0xA0;
 const FULL: u32 = 0xFFFF;
 
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 /// The section's leaf.
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("watchdog", STATE_VERSION);
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("watchdog", STATE_VERSION).reading_from(1);
 
 /// The watchdog.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -130,6 +130,7 @@ impl Watchdog {
             self.down.rebase(t);
             self.clocked = on;
             self.wire();
+            self.down.take(t);
         }
     }
 

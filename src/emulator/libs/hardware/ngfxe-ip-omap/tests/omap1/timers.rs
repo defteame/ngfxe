@@ -5,6 +5,8 @@
 use ngfxe_device_bench::{Bench, round_trip};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{ClockDomain, NetId, ResetKind, Time, Timed};
+use ngfxe_emu_state::{Loader, Visit, save};
+use ngfxe_ip_omap::omap1::dsp::timer::DspTimer;
 use ngfxe_ip_omap::omap1::timer::{self, AR, CLOCK_ENABLE, MpuTimer, ST};
 use ngfxe_ip_omap::omap1::timer32k::{self, ARL, IT_ENA, TRB, TSS, Timer32k};
 use ngfxe_ip_omap::omap1::watchdog::{self, WATCHDOG, Watchdog};
@@ -82,6 +84,37 @@ fn a_stopped_mpu_timer_keeps_its_count_and_so_does_one_whose_clock_stands() {
     b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE);
     b.advance(&mut t, 900);
     assert_eq!(b.rd32(&mut t, timer::READ), 80);
+}
+
+#[test]
+fn an_mpu_timer_started_while_its_clock_stands_keeps_its_count_and_takes_the_load_when_the_clock_comes() {
+    let mut b = Bench::new("omap1");
+    let mut t = mpu_timer(&mut b);
+    b.wr32(&mut t, timer::LOAD, 9);
+    b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE | ST);
+    assert_eq!(run(&mut b, &mut t, 100), [20]);
+    // as the 7710 does while it switches off: a wait for 0 ends at once
+    t.set_clock(Time(1000), None, &mut b.cx.fx);
+    b.wr32(&mut t, timer::CNTL, 0);
+    b.wr32(&mut t, timer::LOAD, 4);
+    b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE | ST);
+    assert_eq!((b.rd32(&mut t, timer::READ), t.next_due()), (0, Time::NEVER));
+    let mut twin = mpu_timer(&mut b);
+    twin.set_clock(Time(1000), None, &mut b.cx.fx);
+    round_trip("timer", &mut t, &mut twin);
+    for t in [&mut t, &mut twin] {
+        t.set_clock(Time(2000), Some(clock()), &mut b.cx.fx);
+        assert_eq!(t.next_due(), Time(2100), "5 counts of 2 clocks from the clock's return");
+    }
+    // stopped before the clock comes, it stays as it was
+    b.advance(&mut t, 2040);
+    assert_eq!(b.rd32(&mut t, timer::READ), 2);
+    t.set_clock(Time(2040), None, &mut b.cx.fx);
+    b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE);
+    b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE | ST);
+    b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE);
+    t.set_clock(Time(3000), Some(clock()), &mut b.cx.fx);
+    assert_eq!((b.rd32(&mut t, timer::READ), t.next_due()), (2, Time::NEVER));
 }
 
 #[test]
@@ -200,4 +233,35 @@ fn a_wrong_second_key_resets_the_chip() {
     assert!(w.guards);
     let mut twin = dog();
     round_trip("watchdog", &mut w, &mut twin);
+}
+
+/// `was` read into `new` from a section of version 1, which lacks the value at `waits`: whether a start waits for the
+/// clock.
+fn reads_version_1<T: Visit + PartialEq + core::fmt::Debug>(was: &mut T, mut new: T, waits: usize) {
+    let mut then = save("t", was).expect("saved");
+    assert_eq!(then.remove(waits), 0);
+    let mut l = Loader::new("t", &then).of_version(1);
+    new.visit(&mut l);
+    assert_eq!((l.remaining(), l.into_error()), (0, None));
+    assert_eq!(new, *was);
+}
+
+#[test]
+fn sections_of_version_1_load() {
+    let mut b = Bench::new("omap1");
+    let mut t = mpu_timer(&mut b);
+    b.wr32(&mut t, timer::LOAD, 100);
+    b.wr32(&mut t, timer::CNTL, CLOCK_ENABLE | AR | ST);
+    b.advance(&mut t, 270);
+    let new = mpu_timer(&mut b);
+    reads_version_1(&mut t, new, 23);
+
+    let mut d = DspTimer::new(Some(NetId(IRQ)));
+    (d.down.load, d.down.at_epoch, d.down.counting) = (100, 73, true);
+    reads_version_1(&mut d, DspTimer::new(Some(NetId(IRQ))), 21);
+
+    let dog = || Watchdog::new(clock(), Some(NetId(IRQ)), Some(NetId(BITE)));
+    let mut w = dog();
+    b.wr16(&mut w, watchdog::COUNT, 9);
+    reads_version_1(&mut w, dog(), 25);
 }

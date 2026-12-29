@@ -38,9 +38,9 @@ pub const AR: u16 = 1 << 1;
 const CNTL_BITS: u16 = 0xFF;
 
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 /// The section's leaf, one copy a timer.
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("dsp-timer", STATE_VERSION);
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("dsp-timer", STATE_VERSION).reading_from(1);
 
 /// One timer.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -102,6 +102,7 @@ impl DspTimer {
             self.catch_up(t, fx);
             self.down.rebase(t);
             self.down.clock = clock;
+            self.down.take(t);
         }
     }
 

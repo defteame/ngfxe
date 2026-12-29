@@ -372,7 +372,8 @@ A section of another version is refused, never migrated. The one exception is a 
 its own (`Leaf::reading_from`), so that the snapshots saved before still load. `net.air` 4 reads 3 and `net.services` 2
 reads 1: fields got names or more values, which moves the shape and no byte. `upp.cbus` 2 reads 1, which lacks one
 value, whether the data register holds data no write has sent: it is read as held, as that version took it. The first
-OMAP line's `mpuio` 2 reads 1, which lacks the pins' changes and masks on their way to the interrupt: none is.
+OMAP line's `mpuio` 2 reads 1, which lacks the pins' changes and masks on their way to the interrupt: none is. Its
+`timer`, `dsp-timer` and `watchdog` 2 read 1, which lacks whether a start still waits for the clock: none does.
 
 A section may be optional, so that a snapshot without it still restores: a scenario's section, the Pop-Port's accessory
 line (`accline`), and what plays the FM radio in stereo on a phone with that line (`lm4855`, the headset's amplifier,

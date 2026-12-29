@@ -3,8 +3,15 @@
 //! The down-counter the MPU timers and the watchdog share: `LOAD_TIM` taken at a start and, reloading, at each zero;
 //! one count every `2^shift` clocks; the zero passed `LOAD_TIM + 1` counts after the value was taken \[C:doc:
 //! SPRU682A §1 and §2.1, the same formula\]. Held in closed form: the count at an epoch and the epoch's time.
+//!
+//! The clock moves the count, so a start while it stands leaves the count as it was, and `LOAD_TIM` is taken when the
+//! clock comes \[S: TI says only that a timer needs its clock; C:fw: the 7710's `epower.dll` starts timer 3 at each
+//! idle and waits until it reads 0, also in the half second of switching off in which no driver asks for the timers'
+//! clock any more\].
 
 use ngfxe_emu_core::{ClockDomain, Time};
+
+use super::since::SinceTwo;
 
 /// A down-counter.
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
@@ -30,6 +37,10 @@ pub struct Down {
     /// Whether it counts: started, and a single run not yet at its end.
     #[state]
     pub counting: bool,
+    /// Whether the last start found the clock standing: `LOAD_TIM` is still to be taken. Version 1 of the sections took
+    /// it at once, so none waits there.
+    #[state]
+    waits: SinceTwo<bool>,
 }
 
 impl Down {
@@ -43,6 +54,7 @@ impl Down {
             at_epoch: load,
             epoch: 0,
             counting: false,
+            waits: SinceTwo(false),
         }
     }
 
@@ -97,10 +109,20 @@ impl Down {
         self.epoch = t.0;
     }
 
-    /// `LOAD_TIM` taken at `t`, the count running from there.
+    /// A start at `t`: `LOAD_TIM` taken and the count running from there, or once the clock comes ([`Down::take`]).
     pub(super) fn start(&mut self, t: Time) {
-        self.at_epoch = self.load;
-        self.epoch = t.0;
         self.counting = true;
+        self.waits.0 = self.clock.is_none();
+        if !self.waits.0 {
+            self.at_epoch = self.load;
+            self.epoch = t.0;
+        }
+    }
+
+    /// After the clock changed at `t`: a start that waits for it acts now, unless the counter was stopped meanwhile.
+    pub(super) fn take(&mut self, t: Time) {
+        if self.clock.is_some() && core::mem::take(&mut self.waits.0) && self.counting {
+            self.start(t);
+        }
     }
 }
