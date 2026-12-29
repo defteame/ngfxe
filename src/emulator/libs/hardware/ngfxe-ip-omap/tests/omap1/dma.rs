@@ -183,6 +183,12 @@ fn a_channel_that_is_off_keeps_its_lines_last_request() {
     d.request(7, Time(b.t), &mut b.cx.fx);
     one.set(&mut b, &mut d, INCREMENT | u32::from(ccr::EN) | 8);
     assert!(!d.has_work(), "another line, another request");
+    // a request that fell with nobody serving it
+    d.request(8, Time(b.t), &mut b.cx.fx);
+    d.withdraw(7);
+    assert!(d.has_work(), "another line's");
+    d.withdraw(8);
+    assert!(!d.has_work());
 }
 
 #[test]

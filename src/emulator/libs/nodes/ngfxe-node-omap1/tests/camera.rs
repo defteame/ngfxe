@@ -16,8 +16,8 @@ use ngfxe_emu_core::surface::{CameraScene, PhoneIo as _};
 use ngfxe_emu_core::{Effects, IrqInputs, Node as _, NodeRun, Origin, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::camera::{
-    BASE, CAMDATA, CTRLCLOCK, DMA, EN_FIFO_FULL, EN_V_DOWN, EN_V_UP, FIFO_FULL, GPIO, IT_STATUS, MODE, MODE_RESET,
-    PEAK_COUNTER, RAZ_FIFO, STATUS, THRESHOLD, V_DOWN, V_UP,
+    BASE, CAMDATA, CTRLCLOCK, DMA, EN_FIFO_FULL, EN_V_DOWN, EN_V_UP, FIFO_FULL, GPIO, IT_STATUS, LCLK_EN, MODE,
+    MODE_RESET, PEAK_COUNTER, RAZ_FIFO, STATUS, THRESHOLD, V_DOWN, V_UP,
 };
 use ngfxe_ip_omap::omap1::dma::{self, ccr, reg};
 use ngfxe_ip_omap::omap1::{clocks, gpio, i2c, intc};
@@ -386,6 +386,7 @@ fn waiting() -> Omap1Node {
 /// The 7710's way: the DMA armed between a picture's start and its first bytes, four words a request, and the words
 /// left at the picture's end, always three, read from the FIFO (`0x502DBF54` to `0x502DC1F4`).
 fn taken_from_its_start(n: &mut Omap1Node) -> Vec<u8> {
+    let before = n.fab().d.camera_port.n_words;
     let status = interrupt(n);
     assert_eq!(status & (V_UP | V_DOWN | FIFO_FULL), V_UP);
     put(
@@ -412,7 +413,7 @@ fn taken_from_its_start(n: &mut Omap1Node) -> Vec<u8> {
     }
     assert_eq!(get(n, BASE + IT_STATUS) & FIFO_FULL, 0, "armed before the first bytes");
     assert_eq!(ended(n) & FIFO_FULL, 0);
-    let words = n.fab().d.camera_port.n_words as u32;
+    let words = (n.fab().d.camera_port.n_words - before) as u32;
     let moved = words / 4 * 16;
     let last = get16(n, CHANNEL + reg::CPC);
     assert_eq!(last, (PICTURE + moved - 4) as u16, "the last word laid");
@@ -447,6 +448,31 @@ fn a_picture_armed_at_its_start_comes_whole() {
     assert!(picture == expected_of_mx(&finder).0, "the finder's picture");
     let c = n.camera(0).unwrap();
     assert_eq!((c.width, c.height, n.camera_large(0)), (1280, 960, false));
+}
+
+/// A picture let pass leaves the FIFO full and a request nobody served. With the FIFO emptied, as the driver does at each
+/// picture's end (`0x502DF57C`), the next one begins with its own first word.
+#[test]
+fn a_picture_after_one_let_pass_begins_with_its_own_first_word() {
+    let mut n = waiting();
+    let finder = [(tsb_mx::reg::PICTURE, 3)];
+    // the channel's line, set for an earlier picture
+    let ccr = 0x4060 | u16::from(ngfxe_node_omap1::wiring::dma::CAMERA);
+    put16(&mut n, CHANNEL + reg::CCR, ccr);
+    let waits = EN_FIFO_FULL | 4 << THRESHOLD | DMA | EN_V_DOWN | EN_V_UP;
+    put(&mut n, BASE + MODE, waits);
+    assert!(set(&mut n, finder[0].0, finder[0].1));
+    while interrupt(&mut n) & V_DOWN == 0 {}
+    assert!(n.fab().d.camera_port.full());
+    put(&mut n, BASE + CTRLCLOCK, CLOCKS & !LCLK_EN);
+    put(&mut n, BASE + MODE, waits | RAZ_FIFO);
+    put(&mut n, BASE + MODE, waits);
+    put(&mut n, BASE + CTRLCLOCK, CLOCKS);
+    let picture = taken_from_its_start(&mut n);
+    assert_eq!(picture.len(), tsb_mx::HEADER + 38_400);
+    let (_, mut module) = expected_of_mx(&finder);
+    module.pass_frame();
+    assert!(picture == laid(&module.frame()), "the second picture");
 }
 
 /// The 7710's photo: the module's own JPEG stream, whose length its registers tell afterwards.

@@ -8,7 +8,8 @@
 //! a frame. A channel keeps one request; another that comes before it is served is dropped and `CSR` says so. It keeps
 //! one, too, while it is off, for the next time it is enabled: Symbian's MicroWire driver writes a first transfer's
 //! first word itself and leaves every later one to the channel, enabled after the port last asked \[C:fw\]. TI only
-//! says to enable a channel before its request.
+//! says to enable a channel before its request. A block can take its request back ([`Dma::withdraw`]), as the camera
+//! port does when its FIFO is emptied or its DMA switched off.
 //!
 //! The block has no bus. The node asks for the next piece of work ([`Dma::next_burst`]), moves it through its own bus
 //! ([`Burst::run`]) and says it is done ([`Dma::done`]). A piece moves at once and ends [`ELEMENT_CLOCKS`] of the
@@ -370,6 +371,18 @@ impl Dma {
             c.asked = true;
         }
         self.settle(fx);
+    }
+
+    /// Request line `line` fell with its request not served: no channel keeps it.
+    pub fn withdraw(&mut self, line: u16) {
+        for c in &mut self.ch {
+            if c.ccr & ccr::SYNC == line && c.asked {
+                c.asked = false;
+                if !c.busy {
+                    c.csr &= !event::SYNC;
+                }
+            }
+        }
     }
 
     /// The next piece of work, the channels in turn; `None` when none is ready or the clock stands.

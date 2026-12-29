@@ -662,6 +662,9 @@ impl Fab {
     fn camera_side(&mut self) -> bool {
         let now = self.now();
         let d = &mut *self.d;
+        if d.camera_port.fell() {
+            d.dma.withdraw(u16::from(crate::wiring::dma::CAMERA));
+        }
         match d.camera.as_deref_mut() {
             Some(c) => c.turn(&mut d.camera_port, &d.gpio, now, &mut self.cx.fx),
             None => false,

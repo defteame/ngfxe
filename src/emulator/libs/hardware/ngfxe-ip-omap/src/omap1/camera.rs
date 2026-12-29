@@ -13,7 +13,8 @@
 //! by `DATA_TRANSFER`, and with `DMA` by a pulse of the DMA's request. It asks again once those words were read and as
 //! many are there. A threshold of 0 counts as 1 \[S: TI's text has it ask with every word, and has it ask without
 //! any\]. `RAZ_FIFO` holds the FIFO empty, the status and the peak counter at 0, and ends the picture under way: the
-//! next one is taken again.
+//! next one is taken again. A request that nobody served falls with the words it was for \[D: the 7710's driver lets
+//! pictures pass before it takes one (`0x502DF7D8`), and that one has to begin with its own first word\].
 //!
 //! **The interrupt** is a level: it stands while `IT_STATUS` has a flag whose enable in `MODE` is set. A read clears the
 //! flags and with them the interrupt. A flag is set only while its interrupt is enabled: what happens before is not
@@ -173,6 +174,9 @@ pub struct Camera {
     /// The words still to read for the last request: until then it asks for no more.
     #[state]
     asked: u8,
+    /// The request fell, for the DMA to know at once.
+    #[skip(transient)]
+    fell: bool,
     /// Whether the interrupt stands.
     #[state]
     asks: bool,
@@ -208,6 +212,7 @@ impl Camera {
             last: 0,
             peak: 0,
             asked: 0,
+            fell: false,
             asks: false,
             n_pictures: 0,
             n_words: 0,
@@ -371,6 +376,11 @@ impl Camera {
         }
     }
 
+    /// Whether the request to the DMA fell since this was last asked.
+    pub const fn fell(&mut self) -> bool {
+        core::mem::replace(&mut self.fell, false)
+    }
+
     /// The flags whose interrupts are enabled.
     const fn enabled(&self) -> u32 {
         let mut enabled = self.mode >> 4 & 0xF;
@@ -454,6 +464,7 @@ impl Camera {
                 }
                 if self.mode & DMA == 0 || self.level == 0 {
                     // the request falls
+                    self.fell |= self.asked != 0;
                     self.asked = 0;
                 }
                 self.ask(fx);

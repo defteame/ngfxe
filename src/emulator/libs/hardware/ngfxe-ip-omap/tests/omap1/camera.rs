@@ -283,7 +283,9 @@ fn the_dma_is_asked_a_threshold_at_a_time() {
         bytes(&mut b, &mut c, &[0; 4]);
         assert_eq!(b.fab.raises(REQUEST), before + 1);
         // emptied, it forgets the words it asked for
+        assert!(!c.fell());
         b.wr32(&mut c, MODE, n << THRESHOLD | DMA | RAZ_FIFO);
+        assert!(c.fell() && !c.fell(), "told once");
         b.wr32(&mut c, MODE, n << THRESHOLD | DMA);
         horizontal(&mut b, &mut c, false);
         vertical(&mut b, &mut c, false);
