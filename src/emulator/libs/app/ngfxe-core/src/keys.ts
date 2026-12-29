@@ -11,7 +11,7 @@
 import type { KeyboardOptions, NgfxeCore } from "./api.ts";
 import { KEY_CODES, MODS } from "./generated/protocol.ts";
 import type { Face, KeyBindings, KeyChord, KeyVerdict, PhoneCommand, ShortcutName } from "./generated/protocol.ts";
-import { aimOf, bringsCtrl, characterOf, strokeOfSign, typesSign } from "./typing.ts";
+import { aimOf, bringsCtrl, characterOf, strokeOfSign, typesSign, withCommand } from "./typing.ts";
 import type { Keyboard } from "./typing.ts";
 
 const CODES: ReadonlySet<string> = new Set(KEY_CODES);
@@ -39,6 +39,13 @@ export function modifierOf(code: string): number {
   }
 }
 
+/** What the keys held on a Mac are in a key map's line (`Mods::on_mac`): Control with Option is Alt, since Option alone
+ *  makes the layout's signs, and Option alone is Option. */
+function onMacMods(mods: number): number {
+  if ((mods & MODS.alt) === 0) return mods;
+  return (mods & MODS.ctrl) === 0 ? (mods & ~MODS.alt) | MODS.option : mods & ~MODS.ctrl;
+}
+
 /** The modifier keys held, each side apart (`tap::Held`): the modifiers are the keys held, so a release counts the
  *  moment it is reported, whatever the OS's own modifier state says by then. And the keys whose press was kept from the
  *  browser for the phone (`keep`), so that their key-up alone is kept too: a key-up the phone holds no press for is the
@@ -63,15 +70,29 @@ export class Held {
     return this.modsBut(() => false);
   }
 
-  /** The modifiers held now, but for the keys that are the phone's own (`tap::Held::mods_but`). */
-  modsBut(own: (code: string) => boolean): number {
-    return this.down.reduce((m, c) => (own(c) ? m : m | modifierOf(c)), 0);
+  /** The modifier keys held but `code`, each with whether it is the phone's own (`owns`). */
+  owned(code: string, bound: (code: string) => boolean, mac: boolean): [string, boolean][] {
+    return this.down.filter((c) => c !== code).map((c) => [c, this.owns(c, bound, mac)]);
+  }
+
+  /** Whether a modifier key is the phone's own now: one that the key map gives to it (`bound`), but no Control key held
+   *  on a Mac with an Option key that is none of the phone's (`tap::Held::owns`). */
+  owns(code: string, bound: (code: string) => boolean, mac = false): boolean {
+    const windowAlt = (c: string) => modifierOf(c) === MODS.alt && !bound(c);
+    return bound(code) && !(mac && modifierOf(code) === MODS.ctrl && this.holds(windowAlt));
+  }
+
+  /** The modifiers held now, but for the keys that are the phone's own, as a key map's lines name them
+   *  (`tap::Held::mods_but`). */
+  modsBut(bound: (code: string) => boolean, mac = false): number {
+    const mods = this.down.reduce((m, c) => (this.owns(c, bound, mac) ? m : m | modifierOf(c)), 0);
+    return mac ? onMacMods(mods) : mods;
   }
 
   /** The modifiers whose line a key is looked up by: `modsBut`'s, and Shift too for a letter or a figure held with Alt,
    *  though Shift is the phone's own (`tap::Held::mods_for`): the two change the computer's layout. */
-  modsFor(code: string, bound: (code: string) => boolean): number {
-    const mods = this.modsBut(bound);
+  modsFor(code: string, bound: (code: string) => boolean, mac = false): number {
+    const mods = this.modsBut(bound, mac);
     const both = (mods & MODS.alt) !== 0 && (this.mods() & MODS.shift) !== 0;
     return both && LETTER_OR_FIGURE.test(code) ? mods | MODS.shift : mods;
   }
@@ -184,11 +205,14 @@ interface Typed {
   presses: boolean;
   /** The letter typed in its stead. */
   instead: string | undefined;
+  /** Whether it is held with a Mac's Command key, which is the phone's Ctrl then. */
+  command: boolean;
 }
 
 /** What a press that types `sign` does on the phone, held with `mods`, the modifiers that aren't the phone's; null where
  *  it counts by its place: one with a line that a person wrote, one with a modifier of the window's. The Alt with which a
- *  layout makes a sign (and the Ctrl that Windows presses with it) is none, where the phone has the sign.
+ *  layout makes a sign (and the Ctrl that Windows presses with it; a Mac's Option) is none, where the phone has the sign;
+ *  nor is a Mac's Command key with a sign that it takes to the phone (`withCommand`).
  *
  *  On number keys (`keyboard` null) a sign that they lack counts by its place where the key has one, as on a layout with
  *  the figures above its signs, but not with Shift held, which is for another sign then; Space has one place. */
@@ -201,32 +225,35 @@ function typedBy(
   sign: string,
   keyboard: Keyboard | null,
 ): Typed | null {
-  const line = lineOf(b, code, mods, phone);
+  const written = lineOf(b, code, mods, phone);
   const window = mods & ~MODS.shift;
   const key = strokeOfSign(sign, null);
   const has = keyboard === null ? key !== undefined && phone(key) : typesSign(keyboard.typing, sign);
-  const made = (window & ~MODS.ctrl) === MODS.alt && !/^[A-Za-z0-9]$/.test(sign) && has;
-  if (line?.own === true || !(window === 0 || made)) {
+  const withAlt = window === MODS.option || (window & ~MODS.ctrl) === MODS.alt;
+  const made = withAlt && !/^[A-Za-z0-9]$/.test(sign) && has;
+  const command = b.macos && window === MODS.meta && keyboard?.typing.ctrl !== undefined && withCommand(sign, code);
+  if (written?.own === true || !(window === 0 || made || command)) {
     return null;
   }
   if (keyboard === null) {
-    const byPlace = line !== undefined && (sign === " " || (mods & MODS.shift) === 0);
-    return has || !byPlace ? { sign, presses: has, instead: undefined } : null;
+    const byPlace = written !== undefined && (sign === " " || (mods & MODS.shift) === 0);
+    return has || !byPlace ? { sign, presses: has, instead: undefined, command } : null;
   }
+  const line = command ? lineOf(b, code, mods & ~MODS.meta, phone) : written;
   const { typing, names } = keyboard;
   const holds = (key: string | undefined) => held.holds((c) => key !== undefined && targetOf(b, c, 0, phone) === key);
   const modifiers = {
     shift: typing.shift.some((k) => holds(names[k])),
-    ctrl: typing.ctrl !== undefined && holds(names[typing.ctrl]),
+    ctrl: command || (typing.ctrl !== undefined && holds(names[typing.ctrl])),
     third: holds(names[typing.third]),
   };
   const stroke = strokeOfSign(sign, modifiers);
   if (stroke !== undefined && phone(stroke)) {
-    return { sign, presses: true, instead: undefined };
+    return { sign, presses: true, instead: undefined, command };
   }
   const place = line === undefined ? -1 : names.indexOf(line.target);
   const aim = aimOf(typing, sign, place < 0 ? null : place, modifiers);
-  return { sign, presses: aim !== null, instead: aim?.instead };
+  return { sign, presses: aim !== null, instead: aim?.instead, command };
 }
 
 /** The keys that do nothing while the phone has the keyboard and are kept from the browser, held with nothing: its reload
@@ -252,17 +279,21 @@ export function verdict(
   if (!CODES.has(code)) {
     return { ...NOTHING, send: [] };
   }
-  held.edge(code, down);
   // a modifier key the map gives to the phone (a keyboard's Shift, Ctrl and Chr) is held there as any key is: it changes
   // no other key's line, and its key-up lets go of itself alone
   const own = (c: string) => phone !== null && targetOf(b, c, 0, phone) !== null;
-  const mods = held.modsFor(code, own);
+  const before = held.owned(code, own, b.macos);
+  held.edge(code, down);
+  const mods = held.modsFor(code, own, b.macos);
   const types =
     phone !== null && character !== undefined && down && !textFocus
       ? typedBy(b, held, code, mods, phone, character, keyboard)
       : null;
   const presses = types?.presses ?? false;
-  const phones = phone !== null && !textFocus && claimedByPhone(b, held, code, phone, keyboard, presses);
+  const phones =
+    phone !== null &&
+    !textFocus &&
+    ((presses && types?.command === true) || claimedByPhone(b, held, code, phone, keyboard, presses));
   if (down && !repeat && !phones) {
     const s = shortcutOf(b, code, held.mods());
     if (s !== null) {
@@ -276,10 +307,20 @@ export function verdict(
     return { ...NOTHING, send: [] };
   }
   const send: PhoneCommand[] = [];
+  // on a Mac an Option key takes a Control key that is held from the phone, and gives it back
+  held.owned(code, own, b.macos).forEach(([c, is], i) => {
+    if (before[i]?.[1] !== is && !(is && textFocus)) {
+      send.push({ cmd: "key", code: c, mods: 0, down: is, repeat: false });
+    }
+  });
   if (!(down && textFocus)) {
     send.push({ cmd: "key", code, mods, down, repeat, ...(types && { typed: types.sign }) });
+    if (down && b.macos && (mods & MODS.meta) !== 0 && modifierOf(code) === 0) {
+      // the Command key keeps the key-up of a key held with it from every page
+      send.push({ cmd: "key", code, mods, down: false, repeat: false });
+    }
   }
-  if (!down && (modifierOf(code) & (MODS.ctrl | MODS.meta)) !== 0 && !own(code)) {
+  if (!down && (modifierOf(code) & (MODS.ctrl | MODS.meta)) !== 0 && !held.owns(code, own, b.macos)) {
     // Chromium drops a letter's key-up under either, and so may an OS shortcut: every held key lets go
     send.push({ cmd: "focus_lost" });
   }

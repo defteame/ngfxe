@@ -420,10 +420,12 @@ impl Input {
         }
     }
 
-    /// What a PC key presses: by the character `typed` where there is one, else what the key map gives it (`place`).
-    fn aim(&self, typed: Option<char>, place: Option<Place>) -> Option<Press> {
+    /// What a PC key presses: by the character `typed` where there is one, else what the key map gives it (`place`);
+    /// `command`: with the phone's Ctrl, which the PC doesn't hold.
+    fn aim(&self, typed: Option<char>, place: Option<Place>, command: bool) -> Option<Press> {
         if let (Some(sign), Some(t)) = (typed, self.keyboard_now()) {
-            let holds = self.holds(t);
+            let mut holds = self.holds(t);
+            holds.ctrl |= command;
             let named = by_sign(sign, Some(holds)).and_then(|name| self.place(name));
             if let Some(Place::Stroke(s)) = named.filter(|p| self.reaches_place(*p)) {
                 return Some(self.press_stroke(s, Vec::new()));
@@ -432,7 +434,12 @@ impl Input {
                 Some(Place::Key(k)) => Some(k),
                 _ => None,
             };
-            return t.aim(sign, key, holds).map(|a| self.press_key(t, a.key, a.level));
+            let aim = t.aim(sign, key, holds)?;
+            let mut press = self.press_key(t, aim.key, aim.level);
+            if let Some(ctrl) = t.ctrl.filter(|k| command && !press.with.contains(k)) {
+                press.with.insert(0, ctrl);
+            }
+            return Some(press);
         }
         // on number keys the key of the sign, whatever key of the PC's types it
         if let Some(sign) = typed {
@@ -530,10 +537,13 @@ impl Input {
                 return self.lookup(KeySpec::new(code, mods)).is_some();
             }
             self.modifiers_used();
-            let place = self.lookup(KeySpec::new(code, mods));
+            // a page gives a character with a Mac's Command key where that is the phone's Ctrl
+            let command = typed.is_some() && mods.contains(Mods::META);
+            let line = if command { mods.without(Mods::META) } else { mods };
+            let place = self.lookup(KeySpec::new(code, line));
             let on_keyboard = self.keyboard_now().is_some();
             let modifier = on_keyboard && matches!(place, Some(Place::Key(k)) if self.is_modifier(k));
-            let press = self.aim(typed.filter(|_| !modifier), place);
+            let press = self.aim(typed.filter(|_| !modifier), place, command);
             self.pc.push(Pc {
                 code,
                 key: press.as_ref().map(|p| p.key),

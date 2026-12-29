@@ -17,7 +17,7 @@ use ngfxe_app_model::shortcuts::Table;
 pub struct KeyChord {
     /// The key: `KeyboardEvent.code`.
     pub code: String,
-    /// The modifiers with it: Shift 1, Ctrl 2, Alt 4, Meta 8.
+    /// The modifiers with it: Shift 1, Ctrl 2, Alt 4, Meta 8; on a Mac Alt is Control with Option, and Option alone 16.
     pub mods: u8,
     /// The phone key it presses, or what the phone does with several (the board's name: `Face.names`, `Face.strokes`).
     pub target: String,

@@ -521,6 +521,11 @@ line presses the phone's key of its own name, so the map has no line for a figur
   without it. The hint line says where the phone has them: its Chr key tapped alone lists them.
 - A key that types no character (Enter, an arrow, Escape), one held with the left Alt, and one with a line that a person
   wrote themselves go by the key map. The keys that only some phones have (Menu, Edit, voice) are letters with Alt.
+- On a Mac Option makes the layout's signs, so an Alt of the key map is Control and Option held together there
+  (`Mods::on_mac`), and the phone's Ctrl is let go of for the two. Command does the work of the phone's Ctrl with A, C, V,
+  X, Z, plus and minus, as in a Mac's own programs, and any other key with it is the Mac's. A key held with Command is
+  pressed and let go at once, since its key-up never reaches a page. Lines with `Command+` or `Option+` are read on a Mac
+  alone.
 - While the phone has the keyboard, the browser gets no key that types a character, and neither F5 nor F7, which do
   nothing: a miss beside the phone's keys neither searches the page nor loads it again.
 - The keyboard's Shift, Ctrl and Chr go down on the phone with the key they are held for. The phone would keep a Shift

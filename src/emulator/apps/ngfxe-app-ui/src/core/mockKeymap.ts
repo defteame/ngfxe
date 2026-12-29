@@ -20,7 +20,7 @@ interface KeyLine {
   target: string;
 }
 
-/** The lines of a text's `[keys]` and `[keys.keyboard]`. */
+/** The lines of a text's `[keys]` and `[keys.keyboard]`, but for a Mac's. */
 function keyLines(text: string): KeyLine[] {
   const out: KeyLine[] = [];
   let section = "keys";
@@ -34,7 +34,8 @@ function keyLines(text: string): KeyLine[] {
     const eq = line.indexOf("=");
     if ((section !== "keys" && section !== "keys.keyboard") || eq < 0) return;
     const target = line.slice(eq + 1).trim();
-    if (target !== "") out.push({ n: i + 1, section, key: line.slice(0, eq).trim(), target });
+    const key = line.slice(0, eq).trim();
+    if (target !== "" && !/(?:Command|Option)\+/i.test(key)) out.push({ n: i + 1, section, key, target });
   });
   return out;
 }

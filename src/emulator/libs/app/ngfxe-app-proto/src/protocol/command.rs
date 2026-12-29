@@ -50,7 +50,7 @@ pub enum PhoneCommand {
     Key {
         /// `KeyboardEvent.code`.
         code: String,
-        /// The modifiers held: Shift 1, Ctrl 2, Alt 4, Meta 8.
+        /// The modifiers held, as the key map's lines name them (`KeyChord::mods`).
         mods: u8,
         /// Down, or up.
         down: bool,

@@ -12,7 +12,7 @@ use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keycode::{Code, KeySpec, Mods};
 use ngfxe_app_model::shortcuts::Table;
 use ngfxe_app_model::stroke::by_sign;
-use ngfxe_app_model::typing::{Holds, Typing};
+use ngfxe_app_model::typing::{Holds, Typing, with_command};
 
 /// Whether a person reaches a key of the phone in its position now, by the key's name. Asked of a keyboard's keys, and of
 /// number keys by the sign on them.
@@ -73,11 +73,14 @@ struct Typed {
     presses: bool,
     /// The letter typed in its stead.
     instead: Option<char>,
+    /// Whether it is held with a Mac's Command key, which is the phone's Ctrl then.
+    command: bool,
 }
 
 /// What a press types, held with `mods`, the modifiers that aren't the phone's; `None` where it counts by its place:
 /// one that types nothing, one with a line that a person wrote, one with a modifier of the window's. The Alt with which
-/// a layout makes a sign (and the Ctrl that Windows presses with it) is none, where the phone has the sign.
+/// a layout makes a sign (and the Ctrl that Windows presses with it; a Mac's Option) is none, where the phone has the
+/// sign; nor is a Mac's Command key with a sign that it takes to the phone (`with_command`).
 ///
 /// On a phone's `keyboard` the character is `ngfxe_app_model::typing`'s. On number keys a sign that they lack counts by
 /// its place where the key has one, as on a layout with the figures above its signs, but not with Shift held, which is
@@ -97,22 +100,33 @@ fn typed_on(
         Some(Keyboard { typing, .. }) => typing.find(sign).is_some(),
         None => by_sign(sign, None).is_some_and(reached),
     };
-    let made = window.without(Mods::CTRL) == Mods::ALT && !sign.is_ascii_alphanumeric() && has;
-    if line.is_some_and(|k| k.own) || !(window.is_empty() || made) {
+    let with_alt = window == Mods::OPTION || window.without(Mods::CTRL) == Mods::ALT;
+    let made = with_alt && !sign.is_ascii_alphanumeric() && has;
+    let command = b.macos
+        && window == Mods::META
+        && keyboard.is_some_and(|k| k.typing.ctrl.is_some())
+        && Code::from_str(edge.code).is_ok_and(|c| with_command(sign, c));
+    if line.is_some_and(|k| k.own) || !(window.is_empty() || made || command) {
         return None;
     }
+    let line = if command {
+        b.line(edge.code, mods.without(Mods::META).bits(), reached)
+    } else {
+        line
+    };
     let Some(Keyboard { typing, names }) = keyboard else {
         let by_place = line.is_some() && (sign == ' ' || !mods.contains(Mods::SHIFT));
         return (has || !by_place).then_some(Typed {
             sign,
             presses: has,
             instead: None,
+            command: false,
         });
     };
     let held_for = |key: Option<&str>| held.holds(|c| key.is_some() && b.target(&c.to_string(), 0, reached) == key);
     let holds = Holds {
         shift: (typing.shift.iter()).any(|&k| held_for(names.get(k).copied())),
-        ctrl: held_for(typing.ctrl.and_then(|k| names.get(k).copied())),
+        ctrl: command || held_for(typing.ctrl.and_then(|k| names.get(k).copied())),
         third: held_for(names.get(typing.third).copied()),
     };
     let place = line.and_then(|k| names.iter().position(|n| *n == k.target));
@@ -122,6 +136,7 @@ fn typed_on(
         sign,
         presses: named || aim.is_some(),
         instead: aim.and_then(|a| a.instead),
+        command,
     })
 }
 
@@ -187,9 +202,13 @@ pub(crate) fn verdict_on(
                 target.is_some_and(|name| names.iter().position(|n| *n == name).is_some_and(|k| typing.claims(k)))
             })
     };
-    held.edge(c, down);
-    let mods = held.mods_for(c, own);
-    let on_phone = phone.and_then(|reached| typed_on(b, held, edge, mods, reached, keyboard));
+    // the keys held once this edge has come; the tap's rule takes the edge itself, by what was held before
+    let mut now = held.clone();
+    now.edge(c, down);
+    let mods = now.mods_for(c, own, b.macos);
+    let on_phone = phone.and_then(|reached| typed_on(b, &now, edge, mods, reached, keyboard));
+    let command = on_phone.as_ref().is_some_and(|t| t.command);
+    let claims = |c: Code| claims(c) || command && ngfxe_app_model::tap::modifier_of(c) == Some(Mods::META);
     let keys = ngfxe_app_model::tap::TapKeys {
         shortcuts: &table,
         bound: &own,
@@ -242,7 +261,7 @@ pub(crate) fn verdict_on(
                         mods: mods.bits(),
                         down,
                         repeat,
-                        typed,
+                        typed: typed.filter(|_| down),
                     }),
                     PhoneCmd::FocusLost => Some(PhoneCommand::FocusLost),
                     _ => None,

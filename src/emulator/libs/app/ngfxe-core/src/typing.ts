@@ -28,9 +28,9 @@ export function keyboardOn(face: Pick<Face, "names" | "poses" | "typing">, pose:
 }
 
 /** The character a key types, or undefined for a key that types none, and for one held with an Alt that isn't the
- *  layout's way to its character: AltGr, and on a Mac either Option key. */
+ *  layout's way to its character: AltGr, and on a Mac either Option key, but not with Control. */
 export function characterOf(e: KeyboardEvent, mac: boolean): string | undefined {
-  const made = e.getModifierState("AltGraph") || (mac && e.altKey);
+  const made = mac ? !e.ctrlKey : e.getModifierState("AltGraph");
   if (e.altKey && !made) {
     return undefined;
   }
@@ -73,6 +73,13 @@ export function strokeOfSign(sign: string, holds: Holds | null): string | undefi
 
 /** Whether a character is a letter of another alphabet than the Latin one (`typing::of_another_alphabet`). */
 const ofAnotherAlphabet = (sign: string): boolean => /^(?=\p{Alphabetic})[^\0-\u036f\u1e00-\u1eff]$/u.test(sign);
+
+/** Whether a key held with a Mac's Command key is the phone's, as if with its Ctrl (`typing::with_command`): the letters
+ *  that a Mac's own programs take so in a text, by the sign or, for a letter of another alphabet, by its place, and plus
+ *  and minus, which zoom. */
+export function withCommand(sign: string, code: string): boolean {
+  return /^[acvxz+=-]$/i.test(ofAnotherAlphabet(sign) ? code.replace("Key", "") : sign);
+}
 
 /** What a character presses on the phone (`typing::Typing::aim`): a key, with what is typed in the stead of another
  *  alphabet's letter (`instead`), or nothing. `place`: the phone key the key map gives the computer's. */

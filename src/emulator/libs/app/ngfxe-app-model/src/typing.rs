@@ -9,7 +9,8 @@
 //! - a sign of the table presses its key with exactly the phone's modifiers it needs, and as many times as it takes,
 //!   whatever Shift and AltGr the PC needed for it;
 //! - with the phone's Ctrl or its key for the third signs held, a letter or a digit presses its key, held with them:
-//!   a command, or a function of the phone's. So does the space bar with the key for the third signs;
+//!   a command, or a function of the phone's. So does the space bar with the key for the third signs. A Mac's Command
+//!   key is the phone's Ctrl for the few that [`with_command`] says;
 //! - with that key held, a sign the table lacks is the third sign of the phone's key at its place ([`crate::keymap`]),
 //!   with Shift too the one that the phone has there with both, or else with Shift: what is printed on the phone's key,
 //!   for a layout whose own third signs are others;
@@ -20,6 +21,8 @@
 //! A key that types no character (Enter, an arrow) isn't asked here: it goes by its place.
 
 use serde::{Deserialize, Serialize};
+
+use crate::keycode::Code;
 
 /// What a page gives for a key that types an accent for the letter after it (`KeyboardEvent.key` is `Dead`, which
 /// doesn't say which): the combining acute. The letter's own key then gives the letter without it, in Chrome 159 and
@@ -123,6 +126,19 @@ const fn as_held(key: usize) -> Aim {
 /// second block of Latin letters.
 fn of_another_alphabet(sign: char) -> bool {
     sign.is_alphabetic() && sign >= '\u{370}' && !('\u{1e00}'..='\u{1eff}').contains(&sign)
+}
+
+/// Whether a key held with a Mac's Command key is the phone's, as if with its Ctrl: the letters that a Mac's own
+/// programs take so in a text, by the sign the key types or, for a letter of another alphabet, by its place (`code`),
+/// and plus and minus, which zoom. All else with Command is the Mac's, the browser's or the window's.
+#[must_use]
+pub fn with_command(sign: char, code: Code) -> bool {
+    let latin = if of_another_alphabet(sign) {
+        code.to_string().strip_prefix("Key").and_then(|k| k.chars().next())
+    } else {
+        Some(sign)
+    };
+    latin.is_some_and(|c| "acvxz+=-".contains(c.to_ascii_lowercase()))
 }
 
 impl Typing {

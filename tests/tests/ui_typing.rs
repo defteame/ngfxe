@@ -502,6 +502,58 @@ fn spelt(phone: &Phone, edges: &[KeyEdge]) -> String {
     edges.iter().map(edge).collect::<Vec<_>>().join(" ")
 }
 
+/// A Mac's Command key does the work of the phone's Ctrl with the letters that a page gives with it, whatever else is
+/// held, and has lines of its own; Option with an arrow key goes on by a word. Each is let go of as it is pressed.
+#[test]
+fn a_macs_command_key_is_the_phones_ctrl() {
+    let phone = communicator();
+    let mut input = phone.input(&keymap::web_default_text(), Some(OPEN));
+    input.set_map(KeyMap::builtin_on(true));
+    let mut now = 0;
+    let mut press = |held: Option<Code>, code: Code, mods: Mods, typed: Option<char>| {
+        for down in [true, false] {
+            if let Some(held) = held.filter(|_| down) {
+                assert!(input.pc_key(held, Mods::NONE, None, true, false), "{held}");
+            }
+            let _ = input.pc_key(code, mods, typed.filter(|_| down), down, false);
+        }
+        for _ in 0..100 {
+            now += 5;
+            input.tick(now);
+        }
+        let _ = held.map(|c| input.pc_key(c, Mods::NONE, None, false, false));
+        for _ in 0..100 {
+            now += 5;
+            input.tick(now);
+        }
+        assert!(!input.any_down(), "{code}: a key stays down");
+        spelt(&phone, &input.take_edges())
+    };
+    let (command, option, shift) = (Mods::META, Mods::OPTION, Some(Code::ShiftLeft));
+    let copy = "kb-ctrl+ kb-c+ kb-c- kb-ctrl-";
+    for _ in 0..2 {
+        assert_eq!(press(None, Code::KeyC, command, Some('c')), copy);
+    }
+    assert_eq!(press(None, Code::KeyC, command, Some('с')), copy, "Ukrainian");
+    assert_eq!(
+        press(shift, Code::KeyW, command, Some('Z')),
+        "kb-ctrl+ kb-lshift+ kb-z+ kb-z- kb-ctrl- kb-lshift-",
+        "French, with Shift"
+    );
+    assert_eq!(
+        press(None, Code::Equal, command, Some('=')),
+        "kb-func+ kb-up+ kb-up- kb-func-"
+    );
+    assert_eq!(
+        press(None, Code::ArrowLeft, command, None),
+        "kb-func+ kb-stick-left+ kb-stick-left- kb-func-"
+    );
+    assert_eq!(
+        press(shift, Code::ArrowRight, option, None),
+        "kb-lshift+ kb-ctrl+ kb-right+ kb-right- kb-ctrl- kb-lshift-"
+    );
+}
+
 /// The keys that only a computer has press what does their work on the phone, by its own data: the modifiers for it go
 /// down before the key and are up after it, those that the person holds stay with it, and a second one in a row is
 /// pressed alike. With the phone's Ctrl plus and minus zoom, which is another key's work: Ctrl is up for it.

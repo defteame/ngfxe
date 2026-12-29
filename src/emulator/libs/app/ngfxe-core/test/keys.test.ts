@@ -136,9 +136,18 @@ describe("the rule's parts", () => {
 });
 
 /** A key event's fields that tell what it types. */
-function typing(key: string, held: { altKey?: boolean; altGr?: boolean; code?: string } = {}): KeyboardEvent {
-  const { altKey = false, altGr = false, code = "KeyA" } = held;
-  return { code, key, altKey, getModifierState: (m: string) => m === "AltGraph" && altGr } as unknown as KeyboardEvent;
+function typing(
+  key: string,
+  held: { altKey?: boolean; altGr?: boolean; ctrlKey?: boolean; code?: string } = {},
+): KeyboardEvent {
+  const { altKey = false, altGr = false, ctrlKey = false, code = "KeyA" } = held;
+  return {
+    code,
+    key,
+    altKey,
+    ctrlKey,
+    getModifierState: (m: string) => m === "AltGraph" && altGr,
+  } as unknown as KeyboardEvent;
 }
 
 describe("the character of a key", () => {
@@ -154,6 +163,8 @@ describe("the character of a key", () => {
     expect(of({ altKey: true }, false)).toBeUndefined();
     expect(of({ altKey: true, altGr: true }, false)).toBe("@");
     expect(of({ altKey: true }, true)).toBe("@");
+    expect(of({ altKey: true, ctrlKey: true }, true)).toBeUndefined();
+    expect(of({ altKey: true, ctrlKey: true, altGr: true }, false)).toBe("@");
   });
 
   it("knows the Ctrl that Windows presses with AltGr", () => {

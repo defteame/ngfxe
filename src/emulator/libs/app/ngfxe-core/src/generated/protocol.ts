@@ -14,8 +14,8 @@ export type ShortcutName = (typeof SHORTCUT_NAMES)[number];
 /** The schema of the app's environment file (`env.json`) this build reads: `ngfxe_app_model::env::SCHEMA`. */
 export const ENV_SCHEMA = "ngfxe.env/1";
 
-/** The modifier bits of a key: Shift 1, Ctrl 2, Alt 4, Meta 8. */
-export const MODS = { shift: 1, ctrl: 2, alt: 4, meta: 8 } as const;
+/** The modifier bits of a key: Shift 1, Ctrl 2, Alt 4, Meta 8; in a key map's line on a Mac also Option 16. */
+export const MODS = { shift: 1, ctrl: 2, alt: 4, meta: 8, option: 16 } as const;
 
 /** The keys the key map's vocabulary names (`KeyboardEvent.code`'s W3C values; `ngfxe_app_model::keycode`): any other is left to the browser. */
 export const KEY_CODES: readonly string[] = [
@@ -4047,7 +4047,7 @@ export type KeyChord = {
  */
 code: string,
 /**
- * The modifiers with it: Shift 1, Ctrl 2, Alt 4, Meta 8.
+ * The modifiers with it: Shift 1, Ctrl 2, Alt 4, Meta 8; on a Mac Alt is Control with Option, and Option alone 16.
  */
 mods: number,
 /**
@@ -5176,7 +5176,7 @@ export type PhoneCommand = { "cmd": "key",
  */
 code: string,
 /**
- * The modifiers held: Shift 1, Ctrl 2, Alt 4, Meta 8.
+ * The modifiers held, as the key map's lines name them (`KeyChord::mods`).
  */
 mods: number,
 /**

@@ -19,17 +19,18 @@ use core::str::FromStr as _;
 pub use keyboard_types::Code;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// The modifiers' prefixes in a key's spelling, in order: Ctrl, Alt, Shift, then Meta (`Ctrl+Alt+Shift+`), for the key
-/// map and people alike.
-const MOD_PREFIXES: [(Mods, &str); 4] = [
+/// The modifiers' prefixes in a key's spelling, in order: Ctrl, Alt, Shift (`Ctrl+Alt+Shift+`), then a Mac's two, for
+/// the key map and people alike.
+const MOD_PREFIXES: [(Mods, &str); 5] = [
     (Mods::CTRL, "Ctrl+"),
     (Mods::ALT, "Alt+"),
     (Mods::SHIFT, "Shift+"),
-    (Mods::META, "Meta+"),
+    (Mods::OPTION, "Option+"),
+    (Mods::META, "Command+"),
 ];
 
-/// The modifiers held with a key (Shift, Ctrl and Alt, plus Meta: the Windows or Command key, which a key-map line
-/// cannot name but the window's shortcuts use on macOS).
+/// The modifiers held with a key: Shift, Ctrl and Alt, plus Meta (the Windows or Command key) and a Mac's Option, which
+/// a key map's lines name for a Mac alone. There Alt in a line is Control and Option together ([`Mods::on_mac`]).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Mods(u8);
 
@@ -44,11 +45,32 @@ impl Mods {
     pub const ALT: Mods = Mods(4);
     /// Meta: the Windows key, the Command key on a Mac.
     pub const META: Mods = Mods(8);
+    /// A Mac's Option key without its Control key, in a key map's line.
+    pub const OPTION: Mods = Mods(16);
 
     /// The set of these bits ([`Mods::bits`]'s; any other bit is dropped): how the web core's protocol carries it.
     #[must_use]
     pub const fn from_bits(bits: u8) -> Mods {
-        Mods(bits & 0x0F)
+        Mods(bits & 0x1F)
+    }
+
+    /// What the keys held on a Mac are in a key map's line: Control with Option is Alt, since Option alone makes the
+    /// layout's signs, and Option alone is Option.
+    #[must_use]
+    pub const fn on_mac(self) -> Mods {
+        if !self.contains(Mods::ALT) {
+            self
+        } else if self.contains(Mods::CTRL) {
+            self.without(Mods::CTRL)
+        } else {
+            self.without(Mods::ALT).with(Mods::OPTION)
+        }
+    }
+
+    /// Whether a line with them is for a Mac alone.
+    #[must_use]
+    pub const fn for_mac(self) -> bool {
+        self.contains(Mods::META) || self.contains(Mods::OPTION)
     }
 
     /// The bits.
@@ -121,7 +143,7 @@ impl<'de> Deserialize<'de> for KeySpec {
 }
 
 impl fmt::Display for KeySpec {
-    /// The key map's spelling: the modifiers in the order Ctrl, Alt, Shift (then Meta), then the key's W3C name
+    /// The key map's spelling: the modifiers in the order Ctrl, Alt, Shift (then a Mac's), then the key's W3C name
     /// (`Ctrl+Alt+Shift+KeyA`).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (m, s) in MOD_PREFIXES {
@@ -501,17 +523,20 @@ pub fn code_named(name: &str) -> Option<(Code, NameKind)> {
     code_of_vk(vk).map(|c| (c, NameKind::Vk(vk)))
 }
 
-/// A modifier's name (`Shift`, `Ctrl` or `Control`, `Alt`), without regard to case.
+/// The modifiers' names in a line, without regard to case.
+const MOD_NAMES: [(&str, Mods); 6] = [
+    ("Shift", Mods::SHIFT),
+    ("Ctrl", Mods::CTRL),
+    ("Control", Mods::CTRL),
+    ("Alt", Mods::ALT),
+    ("Option", Mods::OPTION),
+    ("Command", Mods::META),
+];
+
+/// The modifier of a name ([`MOD_NAMES`]).
 fn mod_named(name: &str) -> Option<Mods> {
-    if name.eq_ignore_ascii_case("Shift") {
-        Some(Mods::SHIFT)
-    } else if name.eq_ignore_ascii_case("Ctrl") || name.eq_ignore_ascii_case("Control") {
-        Some(Mods::CTRL)
-    } else if name.eq_ignore_ascii_case("Alt") {
-        Some(Mods::ALT)
-    } else {
-        None
-    }
+    let named = MOD_NAMES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name));
+    named.map(|(_, m)| *m)
 }
 
 /// `Ctrl+Shift+F1` → the key and its modifiers: `+`-separated parts, each trimmed, the modifiers first and each at most
@@ -588,6 +613,13 @@ mod tests {
         assert_eq!((s.code, s.mods), (Code::Escape, Mods::CTRL));
         assert_eq!(spec("numpadenter").code, Code::NumpadEnter);
         assert_eq!(spec("PgDn").code, Code::PageDown);
+        let mac = spec("command+Shift+option+left");
+        assert_eq!(
+            (mac.code, mac.mods),
+            (Code::ArrowLeft, Mods::META | Mods::SHIFT | Mods::OPTION)
+        );
+        assert_eq!(mac.to_string(), "Shift+Option+Command+ArrowLeft");
+        assert_eq!(spec("Command+C").friendly(), "Command+C");
         for bad in [
             "",
             "Ctrl+",
@@ -656,5 +688,23 @@ mod tests {
         assert_eq!(m.without(Mods::CTRL), Mods::SHIFT);
         assert_eq!(m.bits(), 3);
         assert!(Mods::NONE.is_empty());
+    }
+
+    /// Option alone makes signs on a Mac, so a line's Alt is the two keys together there.
+    #[test]
+    fn a_macs_control_with_option_is_alt() {
+        let (ctrl, alt, shift) = (Mods::CTRL, Mods::ALT, Mods::SHIFT);
+        let on = |m: Mods| m.on_mac();
+        assert_eq!([on(ctrl | alt), on(ctrl | alt | shift)], [alt, alt | shift]);
+        assert_eq!([on(alt), on(alt | shift)], [Mods::OPTION, Mods::OPTION | shift]);
+        assert_eq!(
+            [Mods::NONE, ctrl, shift, Mods::META].map(on),
+            [Mods::NONE, ctrl, shift, Mods::META]
+        );
+        assert_eq!(
+            [Mods::OPTION, Mods::META, ctrl | alt].map(Mods::for_mac),
+            [true, true, false]
+        );
+        assert_eq!(Mods::from_bits((Mods::OPTION | shift).bits()), Mods::OPTION | shift);
     }
 }

@@ -249,8 +249,9 @@ pub fn protocol_ts() -> String {
         ngfxe_app_model::env::SCHEMA
     ));
     out.push_str(
-        "/** The modifier bits of a key: Shift 1, Ctrl 2, Alt 4, Meta 8. */\nexport const \
-         MODS = { shift: 1, ctrl: 2, alt: 4, meta: 8 } as const;\n\n",
+        "/** The modifier bits of a key: Shift 1, Ctrl 2, Alt 4, Meta 8; in a key map's line on a Mac also Option 16. */\n\
+         export const \
+         MODS = { shift: 1, ctrl: 2, alt: 4, meta: 8, option: 16 } as const;\n\n",
     );
     let codes: Vec<String> = ngfxe_app_model::keycode::W3C_NAMES
         .iter()
@@ -882,6 +883,48 @@ fn by_place_on_a_keyboard() -> Vec<Plan> {
     ]
 }
 
+/// The same on a Mac.
+fn by_place_on_a_macs_keyboard() -> Vec<Plan> {
+    vec![
+        (
+            "macOS: Control and Option held together are the map's Alt, in either order, and the phone's Ctrl is let \
+             go of for them",
+            true,
+            true,
+            vec![
+                ("ControlLeft", true, false, false),
+                ("AltLeft", true, false, false),
+                ("Digit1", true, false, false),
+                ("Digit1", false, false, false),
+                ("AltLeft", false, false, false),
+                ("ControlLeft", false, false, false),
+                ("AltLeft", true, false, false),
+                ("ControlLeft", true, false, false),
+                ("ArrowLeft", true, false, false),
+                ("ArrowLeft", false, false, false),
+                ("ControlLeft", false, false, false),
+                ("AltLeft", false, false, false),
+            ],
+        ),
+        (
+            "macOS: Command with an arrow goes to an end, let go of as it is pressed; Option with one to a word",
+            true,
+            true,
+            vec![
+                ("MetaLeft", true, false, false),
+                ("ArrowLeft", true, false, false),
+                ("ArrowLeft", true, true, false),
+                ("ArrowLeft", false, false, false),
+                ("MetaLeft", false, false, false),
+                ("AltLeft", true, false, false),
+                ("ArrowRight", true, false, false),
+                ("ArrowRight", false, false, false),
+                ("AltLeft", false, false, false),
+            ],
+        ),
+    ]
+}
+
 /// On such a phone, by the characters that the computer's keys type.
 fn by_character_on_a_keyboard() -> Vec<Characters> {
     vec![
@@ -1036,6 +1079,26 @@ fn by_character_on_a_keyboard() -> Vec<Characters> {
             ],
         ),
         (
+            "macOS: Command with A, C, V, X, Z and plus and minus is the phone's Ctrl, by the sign (French, Ukrainian); \
+             any other letter with it is the window's or the browser's",
+            true,
+            false,
+            vec![
+                ("MetaLeft", true, None),
+                ("KeyQ", true, Some('a')),
+                ("KeyQ", false, None),
+                ("KeyC", true, Some('с')),
+                ("KeyC", false, None),
+                ("Equal", true, Some('=')),
+                ("Equal", false, None),
+                ("KeyS", true, Some('s')),
+                ("KeyS", false, None),
+                ("KeyY", true, Some('y')),
+                ("KeyY", false, None),
+                ("MetaLeft", false, None),
+            ],
+        ),
+        (
             "a text field has the keyboard: what is typed is the field's",
             false,
             true,
@@ -1148,6 +1211,23 @@ fn by_character() -> Vec<Characters> {
             ],
         ),
         (
+            "macOS: Control and Option with a letter press a key that some phones have; Command with one is the browser's",
+            true,
+            false,
+            vec![
+                ("ControlLeft", true, None),
+                ("AltLeft", true, None),
+                ("KeyM", true, None),
+                ("KeyM", false, None),
+                ("AltLeft", false, None),
+                ("ControlLeft", false, None),
+                ("MetaLeft", true, None),
+                ("KeyC", true, Some('c')),
+                ("KeyC", false, None),
+                ("MetaLeft", false, None),
+            ],
+        ),
+        (
             "F5 and F7 do nothing and are not the browser's",
             false,
             false,
@@ -1215,7 +1295,12 @@ pub fn tap_cases() -> String {
         )
     };
     let cases = (by_place().into_iter().map(|p| plain(p, false)))
-        .chain(by_place_on_a_keyboard().into_iter().map(|p| plain(p, true)))
+        .chain(
+            by_place_on_a_keyboard()
+                .into_iter()
+                .chain(by_place_on_a_macs_keyboard())
+                .map(|p| plain(p, true)),
+        )
         .chain(by_character_on_a_keyboard().into_iter().map(|p| characters(p, true)))
         .chain(by_character().into_iter().map(|p| characters(p, false)))
         .map(|(name, mac, phone, keyboard, edges)| {

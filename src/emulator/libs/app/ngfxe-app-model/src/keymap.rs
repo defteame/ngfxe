@@ -108,8 +108,8 @@ pub fn browser_keeps(key: KeySpec) -> Option<&'static str> {
 
 /// The cap on a section's lines.
 pub const MAX_LINES: usize = 160;
-/// The cap on a phone key's name, bytes: a name must be shorter than 16.
-pub const TARGET_MAX: usize = 15;
+/// The cap on a phone key's name, bytes.
+pub const TARGET_MAX: usize = 23;
 
 /// One line of a map.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -274,7 +274,7 @@ fn key_of(n: u32, key: &str) -> Result<(KeySpec, NameKind), String> {
     parse_spec(key).ok_or_else(|| {
         format!(
             "line {n}: '{key}' is not a PC key (a W3C key code such as KeyA, Digit5, Numpad5 or ArrowUp, or a name \
-             listed at the top of the built-in keymap.ini; modifiers are Ctrl, Alt, Shift)"
+             listed at the top of the built-in keymap.ini; modifiers are Ctrl, Alt, Shift, on a Mac also Command, Option)"
         )
     })
 }
@@ -306,12 +306,13 @@ fn web_shortcut(p: &mut Lines, n: u32, key: &str, value: &str) {
     p.web_shortcuts.push(Shortcut { key, cmd });
 }
 
-/// The text's lines read ([`Lines`]).
-fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
+/// The text's lines read ([`Lines`]), on a host that is (or is not) macOS: Option and Command are a Mac's alone, so
+/// another host leaves lines with them be.
+fn read(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Lines {
     let mut p = Lines::default();
     // with no phone's keys to judge by, no line is a person's: this reading of the built-in map ends here
     let built_in = targets.map(|_| {
-        let Lines { mut map, silent, .. } = read(DEFAULT_TEXT, None);
+        let Lines { mut map, silent, .. } = read(DEFAULT_TEXT, None, macos);
         map.by_name(&silent, None, |_| false);
         map
     });
@@ -360,6 +361,9 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
                 continue;
             }
         };
+        if key.mods.for_mac() && !macos {
+            continue;
+        }
         if web_keys {
             // checked against the page's own shortcuts and the browser's keys once the map is laid ([`parse`])
             let target = if value.is_empty() {
@@ -469,7 +473,7 @@ impl Parsed {
 #[must_use]
 pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed {
     // `[keys]` may take a built-in shortcut that `[shortcuts.web]` moved away (Ctrl+T): only the table laid is refused
-    let mut p = read(text, targets);
+    let mut p = read(text, targets, macos);
     let table = Table::with(macos, &p.web_shortcuts);
     let mut map = p.map.clone();
     for (key, line) in &p.web_keys {
@@ -479,7 +483,7 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
     }
     // the person's own shortcuts go before a line they never wrote
     if !p.keyboard && targets.is_some() {
-        let built_in = read(DEFAULT_TEXT, targets);
+        let built_in = read(DEFAULT_TEXT, targets, macos);
         map.keyboard = built_in.map.keyboard;
         map.keyboard.retain(|e| table.takes(e.key).is_none());
         p.silent
@@ -492,6 +496,8 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
         let escape = keyboard && e.key == KeySpec::new(Code::Escape, Mods::NONE);
         browser_keeps(e.key).filter(|_| !escape)
     };
+    // a Mac's shortcuts have Command where the table says Ctrl
+    let taken = |key: KeySpec| table.takes(key).or_else(|| table.command(key));
     let keys = map.entries.iter().map(|e| (e, false));
     for (e, keyboard) in keys.chain(map.keyboard.iter().map(|e| (e, true))) {
         if let Some(why) = keeps(e, keyboard) {
@@ -501,7 +507,7 @@ pub fn parse(text: &str, targets: Option<PhoneKeys<'_>>, macos: bool) -> Parsed 
                 e.key.friendly(),
                 e.key
             ));
-        } else if let Some(cmd) = table.takes(e.key) {
+        } else if let Some(cmd) = taken(e.key) {
             errors.push(format!(
                 "line {}: {} is the web page's own shortcut ({}); choose another key, or unbind it in [keys.web]",
                 e.line,
@@ -583,7 +589,13 @@ impl KeyMap {
     /// key-map text is read; it cannot fail (tested).
     #[must_use]
     pub fn builtin() -> KeyMap {
-        parse(&web_default_text(), None, false).map
+        KeyMap::builtin_on(false)
+    }
+
+    /// The same on a host that is (or is not) macOS, whose map has the lines for a Mac too.
+    #[must_use]
+    pub fn builtin_on(macos: bool) -> KeyMap {
+        parse(&web_default_text(), None, macos).map
     }
 
     /// Adds the keys that go by their names ([`namesake`]): those of `targets` (`None`: all) that the PC key of the name
@@ -694,7 +706,7 @@ mod tests {
         // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
         // changes only on purpose, and the lines a release had go to `keymaps/earlier/` as they leave here
         let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
-        assert_eq!(hex, "db96e73712f564f7334bbe73a285e4c4624ccf3b1bece5a15a6fa6fd6a349dd4");
+        assert_eq!(hex, "3d87c2cdcfaed77b443ba51ebd2479afed4a61f1f11178adcc5842a468b305b0");
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);
@@ -932,6 +944,29 @@ mod tests {
         }
     }
 
+    /// Lines with Option or Command are read on a Mac alone, and one that a Mac's shortcut has is refused there.
+    #[test]
+    fn a_macs_lines_are_read_on_a_mac() {
+        let word = KeySpec::new(Code::ArrowLeft, Mods::OPTION);
+        let on = |macos| {
+            KeyMap::builtin_on(macos)
+                .lookup_reached(word, |_| true)
+                .map(str::to_owned)
+        };
+        assert_eq!([on(false), on(true)], [None, Some("kb-word-left".to_owned())]);
+        let own = in_page("[keys]\nCommand+5 = 5\nCommand+S = 6\n");
+        let pc = parse(&own, None, false);
+        assert!(
+            pc.is_ok() && pc.map.entries.iter().all(|e| !e.key.mods.for_mac()),
+            "{:?}",
+            pc.errors
+        );
+        let mac = parse(&own, None, true);
+        assert_eq!(mac.map.lookup(KeySpec::new(Code::Digit5, Mods::META)), Some("5"));
+        assert_eq!(mac.errors.len(), 1, "{:?}", mac.errors);
+        assert!(mac.errors[0].starts_with("line 3: Command+S is the web page's own shortcut"));
+    }
+
     /// Escape is a keyboard's Esc, which a browser keeps from a page in full screen alone; under `[keys]` it's refused.
     #[test]
     fn escape_may_press_a_keyboards_key() {
@@ -1031,7 +1066,7 @@ mod tests {
         use crate::shortcuts::ShortcutCmd;
         let web = web_default_text();
         // the sections' lines as read: no key over `[keys]`, eight shortcuts moved
-        let lines = read(&web, None);
+        let lines = read(&web, None, false);
         assert!(lines.errors.is_empty(), "{:?}", lines.errors);
         assert_eq!((lines.web_keys.len(), lines.web_shortcuts.len()), (0, 8));
         // laid: the keys as `[keys]` has them, the shortcuts moved

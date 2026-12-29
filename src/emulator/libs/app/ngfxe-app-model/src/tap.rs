@@ -18,6 +18,10 @@
 //! phone's line for Alt with it ([`Held::mods_for`]). The character
 //! a key types, which such a phone is given too, the page adds (`ngfxe-app-proto`'s `verdict`, [`crate::typing`]); this
 //! rule goes by the key.
+//!
+//! On a Mac a key map's Alt is Control and Option together ([`Mods::on_mac`]): while the two are held, that Control is
+//! none of the phone's, which lets go of its Ctrl key and has it back after the Option. The Command key keeps the
+//! key-up of a key held with it from every page, so such a key is pressed and let go at once.
 
 use crate::command::PhoneCmd;
 use crate::keycode::{Code, KeySpec, Mods};
@@ -66,22 +70,29 @@ impl Held {
             .fold(Mods::NONE, Mods::with)
     }
 
-    /// The modifiers held now, but for the keys that are the phone's own (`bound`).
+    /// Whether a modifier key is the phone's own now: one that the key map gives to it (`bound`), but no Control key
+    /// held on a Mac with an Option key that is none of the phone's.
     #[must_use]
-    pub fn mods_but(&self, bound: impl Fn(Code) -> bool) -> Mods {
-        self.down
-            .iter()
-            .filter(|c| !bound(**c))
-            .filter_map(|c| modifier_of(*c))
-            .fold(Mods::NONE, Mods::with)
+    pub fn owns(&self, code: Code, bound: impl Fn(Code) -> bool, macos: bool) -> bool {
+        let window_alt = |c: Code| modifier_of(c) == Some(Mods::ALT) && !bound(c);
+        bound(code) && !(macos && modifier_of(code) == Some(Mods::CTRL) && self.holds(window_alt))
+    }
+
+    /// The modifiers held now, but for the keys that are the phone's own ([`Held::owns`]), as a key map's lines name
+    /// them.
+    #[must_use]
+    pub fn mods_but(&self, bound: impl Fn(Code) -> bool, macos: bool) -> Mods {
+        let window = self.down.iter().filter(|c| !self.owns(**c, &bound, macos));
+        let mods = window.filter_map(|c| modifier_of(*c)).fold(Mods::NONE, Mods::with);
+        if macos { mods.on_mac() } else { mods }
     }
 
     /// The modifiers whose line a key is looked up by: [`Held::mods_but`]'s, and Shift too for a letter or a figure held
     /// with Alt, though Shift is the phone's own. Alt and Shift change the computer's layout, and what is typed right
     /// after them is no Alt line of the phone's.
     #[must_use]
-    pub fn mods_for(&self, code: Code, bound: impl Fn(Code) -> bool) -> Mods {
-        let mods = self.mods_but(bound);
+    pub fn mods_for(&self, code: Code, bound: impl Fn(Code) -> bool, macos: bool) -> Mods {
+        let mods = self.mods_but(bound, macos);
         if letter_or_figure(code) && mods.contains(Mods::ALT) && self.mods().contains(Mods::SHIFT) {
             mods.with(Mods::SHIFT)
         } else {
@@ -171,6 +182,12 @@ pub fn tap_key_in(
     phone_shows: bool,
     text_focus: bool,
 ) -> TapAction {
+    let macos = keys.shortcuts.macos();
+    let owned = |held: &Held| -> Vec<(Code, bool)> {
+        let others = held.down.iter().filter(|c| **c != code);
+        others.map(|c| (*c, held.owns(*c, keys.bound, macos))).collect()
+    };
+    let before = owned(held);
     held.edge(code, down);
     let claimed = held.holds(keys.claims) && (keys.types || (keys.bound)(code));
     let phones = phone_shows && !text_focus && (claimed || keys.letters && after_layout(code, held.mods()));
@@ -185,21 +202,31 @@ pub fn tap_key_in(
         return TapAction::None;
     }
     let mut out = Vec::new();
+    let key = |code, mods, down, repeat| PhoneCmd::Key {
+        code,
+        mods,
+        typed: None,
+        down,
+        repeat,
+    };
+    for ((c, was), (_, is)) in before.into_iter().zip(owned(held)) {
+        if was != is && !(is && text_focus) {
+            out.push(key(c, Mods::NONE, is, false));
+        }
+    }
+    let mods = held.mods_for(code, keys.bound, macos);
     if !(down && text_focus) {
-        out.push(PhoneCmd::Key {
-            code,
-            mods: held.mods_for(code, keys.bound),
-            typed: None,
-            down,
-            repeat,
-        });
+        out.push(key(code, mods, down, repeat));
+        if down && macos && mods.contains(Mods::META) && modifier_of(code).is_none() {
+            out.push(key(code, mods, false, false));
+        }
     }
     if !down
         && matches!(
             code,
             Code::MetaLeft | Code::MetaRight | Code::ControlLeft | Code::ControlRight
         )
-        && !(keys.bound)(code)
+        && !held.owns(code, keys.bound, macos)
     {
         out.push(PhoneCmd::FocusLost);
     }
@@ -415,6 +442,57 @@ mod tests {
         assert_eq!(
             [Code::ControlLeft, Code::KeyS].map(|c| tap_key_in(keys, &mut h, c, true, false, true, true)),
             [TapAction::None, TapAction::Shortcut(ShortcutCmd::SnapSave)]
+        );
+    }
+
+    /// On a Mac Control and Option held together are the Alt of a key map's lines, in either order: the phone's Ctrl is
+    /// let go of for the two and held again after them. A key with Command is let go of as it is pressed.
+    #[test]
+    fn a_macs_control_and_option_are_one_alt() {
+        let mac = Table::builtin(true);
+        let keys = TapKeys {
+            bound: &|c| matches!(c, Code::ControlLeft | Code::AltRight),
+            ..by(&mac)
+        };
+        let mut h = Held::default();
+        let mut edge = |code, down| match tap_key_in(keys, &mut h, code, down, false, true, false) {
+            TapAction::Phone(v) => v,
+            other => panic!("{other:?}"),
+        };
+        let key = |code, mods, down| PhoneCmd::Key {
+            code,
+            mods,
+            typed: None,
+            down,
+            repeat: false,
+        };
+        let (ctrl, option, one) = (Code::ControlLeft, Code::AltLeft, Code::Digit1);
+        assert_eq!(edge(ctrl, true), [key(ctrl, Mods::NONE, true)]);
+        assert_eq!(
+            edge(option, true),
+            [key(ctrl, Mods::NONE, false), key(option, Mods::ALT, true)]
+        );
+        assert_eq!(edge(one, true), [key(one, Mods::ALT, true)]);
+        assert_eq!(edge(one, false), [key(one, Mods::ALT, false)]);
+        assert_eq!(
+            edge(option, false),
+            [key(ctrl, Mods::NONE, true), key(option, Mods::NONE, false)]
+        );
+        assert_eq!(edge(ctrl, false), [key(ctrl, Mods::NONE, false)]);
+        assert_eq!(edge(option, true), [key(option, Mods::OPTION, true)]);
+        assert_eq!(edge(one, true), [key(one, Mods::OPTION, true)]);
+        assert_eq!(edge(one, false), [key(one, Mods::OPTION, false)]);
+        assert_eq!(edge(ctrl, true), [key(ctrl, Mods::ALT, true)]);
+        assert_eq!(edge(ctrl, false), [key(ctrl, Mods::OPTION, false), PhoneCmd::FocusLost]);
+        let _ = edge(option, false);
+        // the right Option is the phone's own, and Control with it is too
+        assert_eq!(edge(Code::AltRight, true), [key(Code::AltRight, Mods::NONE, true)]);
+        assert_eq!(edge(ctrl, true), [key(ctrl, Mods::NONE, true)]);
+        let _ = (edge(ctrl, false), edge(Code::AltRight, false));
+        let _ = edge(Code::MetaLeft, true);
+        assert_eq!(
+            edge(Code::KeyC, true),
+            [true, false].map(|down| key(Code::KeyC, Mods::META, down))
         );
     }
 }

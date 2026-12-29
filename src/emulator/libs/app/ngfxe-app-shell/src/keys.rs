@@ -89,7 +89,7 @@ impl Keys {
     #[must_use]
     pub fn map(&self) -> KeyMap {
         if self.map.is_empty() {
-            KeyMap::builtin()
+            KeyMap::builtin_on(self.macos)
         } else {
             self.map.clone()
         }
@@ -101,7 +101,7 @@ impl Keys {
         let Some(phone) = phone else {
             return keymap::parse(text, None, self.macos);
         };
-        let built_in = KeyMap::builtin();
+        let built_in = KeyMap::builtin_on(self.macos);
         let mut known: Vec<&str> = vocabulary();
         let lines = built_in.entries.iter().chain(&built_in.keyboard);
         known.extend(lines.map(|e| e.target.as_str()));
@@ -125,7 +125,7 @@ impl Keys {
         if ok {
             self.map = parsed.map.clone();
         } else if self.map.is_empty() {
-            self.map = keymap::parse(&keymap::web_default_text(), None, self.macos).map;
+            self.map = KeyMap::builtin_on(self.macos);
         }
         self.bindings = bindings.clone();
         self.text = Some(text);
