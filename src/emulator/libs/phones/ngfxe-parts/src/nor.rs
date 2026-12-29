@@ -454,46 +454,17 @@ pub static NOR_2MX16_VFBGA44: MemPackage = MemPackage {
 /// The matrix row [`NOR_4341575`] is read from.
 const CMT_ROW: &str = "survey:boards (the matrix row whose main ASIC is 4371105: the parts list p. 27, the CMT side)";
 
-/// The 32 Mbit x16 top-boot sector map of [`NOR_32M_4341575`]: 63 x 64 KiB main sectors, then 8 x 8 KiB parameter
-/// sectors at the top.
-///
-/// The top 384 KiB are one of the three device records the modem software's permanent memory has for a 32 Mbit part:
-/// five 64 KiB pages and eight of 8 KiB, whose page is the erase sector. The other two give the top 64 KiB four pages
-/// of 16 KiB \[C:fw\]; which record serves the fitted part is not read, and the 8 KiB one is the marking's family's
-/// \[S\]. The rest is modelled uniform, and the bank is [`GEOM_32M_TOP_BOOT`]'s.
-pub static GEOM_32M_4341575: NorGeometry = NorGeometry {
-    title: "32 Mbit x16 boot-block NOR (4341575)",
-    regions: Fact::s(
-        &[
-            NorRegion {
-                first_off: 0x00_0000,
-                sector_bytes: 0x1_0000,
-                count: 63,
-            },
-            NorRegion {
-                first_off: 0x3F_0000,
-                sector_bytes: 0x2000,
-                count: 8,
-            },
-        ],
-        ape_cmt_builds!(
-            "(the permanent memory's device record 4: five 64 KiB pages from 0x013A0000, eight 8 KiB pages from \
-             0x013F0000 [C:fw]; records 3 and 5 give that 64 KiB four pages of 16 KiB)"
-        ),
-    ),
-    total_bytes: Fact::c(0x0040_0000, CMT_ROW),
-    bank_bytes: Fact::s(
-        0x0008_0000,
-        "survey:boards (the 32 Mbit muxed-burst part's of another board, taken for this one)",
-    ),
-};
-
 /// The NOR die of [`NOR_4341575`]: AMD's by the marking on a photographed board, and by the modem software's part
 /// table, which lists four 32 Mbit parts of its maker beside four of ST's.
 ///
 /// Its triple is 0001/2A7E/0111 \[S\]: with any of the maker's four rows the modem software starts, enters its main
-/// program and begins its power-up self-tests \[C:run\]. A unit's id read would settle it. No data sheet is read, so
-/// its times are the 32 Mbit parts' stand-in ([`TIMING_1V8_BURST_32M`]) \[S\].
+/// program and begins its power-up self-tests \[C:run\]. A unit's id read would settle it.
+///
+/// Its sectors and times follow from that id. The maker's sheet gives 0001/2A7E to the S29NS032J
+/// ([`GEOM_32M_S29NS032J`]), whose top 64 KiB are four sectors of 16 KiB, and the modem software erases them so: its
+/// permanent memory takes a part of this id for class 0x0C, the device record with four pages of 16 KiB there
+/// \[C:fw: 06.27's modem, 0x011A034C and 0x011A040E; the 7710's V2.300 alike\]. Its record with eight pages of 8 KiB is
+/// another class's.
 pub static NOR_32M_4341575: NorDie = NorDie {
     title: "32 Mbit 54 MHz burst NOR die (2M x 16)",
     jedec: Fact::Candidates {
@@ -533,8 +504,8 @@ pub static NOR_32M_4341575: NorDie = NorDie {
         ],
         chosen: 0,
     },
-    geometry: &GEOM_32M_4341575,
-    timing: &TIMING_1V8_BURST_32M,
+    geometry: &GEOM_32M_S29NS032J,
+    timing: &TIMING_S29NS_J,
 };
 
 /// Flash 4341575, the NOR of a two-node board's modem, laid from the modem's image.
@@ -546,7 +517,7 @@ pub static NOR_4341575: MemPackage = MemPackage {
     ram: None,
 };
 
-/// The data sheet of the 7710's modem flash.
+/// The data sheet of the 7710's modem flash, and of the part whose id the 9500's answers.
 const S29NS_J: &str = "doc:Spansion S29NS-J, 7 February 2007";
 
 /// The 32 Mbit x16 sector map of [`NOR_S29NS032J`]: 63 x 64 KiB main sectors, then four of 16 KiB at the top. The sheet's

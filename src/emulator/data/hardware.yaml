@@ -774,7 +774,6 @@ items:
       - "ngfxe-parts::nor::NOR_2MX16_VFBGA44"
       - "ngfxe-parts::nor::NOR_4341575"
       - "ngfxe-parts::nor::NOR_32M_4341575"
-      - "ngfxe-parts::nor::GEOM_32M_4341575"
       - "ngfxe-parts::nor::NOR_S29NS032J"
       - "ngfxe-parts::nor::NOR_32M_S29NS032J"
       - "ngfxe-parts::nor::GEOM_32M_S29NS032J"
