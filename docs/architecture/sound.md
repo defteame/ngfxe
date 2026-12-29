@@ -99,7 +99,10 @@ sound's sample through the companion's microphone path (`Uem::codec_control`, `u
 phone selects, and its amplifier's gain in 1.5 dB steps.
 
 - MIC1 is the phone's own microphone. MIC2 is a headset's, and hears nothing while none is plugged in. MIC3 is the FM
-  receiver's input on the phones that have one, and never a microphone.
+  receiver's input on the phones that have one, and no microphone there.
+- The phone listens while the microphone's converter is on with one of its microphones selected
+  (`Uem::microphone_on`), and a live microphone is asked for then. With the radio on the loudspeaker the converter is
+  on too, for MIC3: nobody is asked. The 1600 has its own microphone on MIC3, at that input's higher gain.
 - A board may name the gain its phone gives its own microphone in a call (`UemSetup::mic_gain`). At that gain the
   host's sound goes in as it comes, and at any other it is as much louder or softer. A headset's microphone gives a
   smaller signal and the phone gives it more gain; that difference is heard here, for the host's sound is the same.

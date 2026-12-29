@@ -280,21 +280,13 @@ impl Uem {
     #[must_use]
     pub fn codec_control_with(&self, accessory: bool) -> u16 {
         use crate::audio::{CODEC_ON, MIC_GAIN, MIC_GAIN_REFERENCE, MIC_GAIN_SHIFT, MIC_ON, MIC_REFERENCE, MIC_SEL};
-        let set = match self.uemek() {
-            None => self.reg[crate::reg::AUDIO_CTRL],
-            Some(ek) => {
-                let (r, input) = (ek.reg[uemek::CODEC_REG], ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT);
-                let sound = if r & uemek::CODEC_SOUND != 0 { CODEC_ON } else { 0 };
-                let mic = if r & uemek::CODEC_MIC != 0 { MIC_ON } else { 0 };
-                if self.mic_gain.is_none() {
-                    return sound | mic | MIC_REFERENCE;
-                }
-                let gain = (r >> uemek::MIC_GAIN_SHIFT & 0xF) << MIC_GAIN_SHIFT;
-                sound | mic | (input & 4) << 12 | (input & 3) << 10 | gain
-            }
-        };
+        let set = self.codec_set();
         let Some(call) = self.mic_gain else {
-            return set;
+            return if self.uemek().is_some() {
+                set & (CODEC_ON | MIC_ON) | MIC_REFERENCE
+            } else {
+                set
+            };
         };
         // MicSel 3 is MIC1, 1 and 2 are MIC2
         let clip = set & (MIC_ON | MIC_SEL) == MIC_ON | 0x0C00 && self.sound_out().is_none();
@@ -310,6 +302,38 @@ impl Uem {
             .saturating_sub(u16::from(own))
             .min(15);
         set & !(MIC_SEL | MIC_GAIN) | sel | gain << MIC_GAIN_SHIFT
+    }
+
+    /// The codec control as the phone set it, before anything the board says of its microphones
+    /// ([`Uem::codec_control`]): `AudioCtrlR`, or the same fields from a UEMEK's two registers.
+    fn codec_set(&self) -> u16 {
+        use crate::audio::{CODEC_ON, MIC_GAIN_SHIFT, MIC_ON};
+        let Some(ek) = self.uemek() else {
+            return self.reg[crate::reg::AUDIO_CTRL];
+        };
+        let (r, input) = (ek.reg[uemek::CODEC_REG], ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT);
+        let sound = if r & uemek::CODEC_SOUND != 0 { CODEC_ON } else { 0 };
+        let mic = if r & uemek::CODEC_MIC != 0 { MIC_ON } else { 0 };
+        let gain = (r >> uemek::MIC_GAIN_SHIFT & 0xF) << MIC_GAIN_SHIFT;
+        sound | mic | (input & 4) << 12 | (input & 3) << 10 | gain
+    }
+
+    /// Whether the phone listens to a microphone now: the microphone's converter is on and the input selected has a
+    /// microphone on it. That is MIC1, the phone's own, and MIC2, a headset's; and on a UEMCLite MIC3 with its first
+    /// amplifier at 20 dB, where the 1600's 7.02 has its own microphone in a call (`0xF577`) \[C:run\]. A radio can have
+    /// the converter on with none of them: on the loudspeaker its sound comes in at MIC3
+    /// ([`Uem::mic3_to_loudspeaker`]), and the 7710 selects no input while its radio plays (`0x32E6` to a headset,
+    /// `0x33E6` to the loudspeaker; a call on the same headset `0x3BE6`) \[C:run\].
+    #[must_use]
+    pub fn microphone_on(&self) -> bool {
+        use crate::audio::{MIC_ON, MIC_SEL};
+        let set = self.codec_set();
+        set & MIC_ON != 0
+            && match set & MIC_SEL {
+                0x0400 | 0x0800 | 0x0C00 => true,
+                0x4400 => self.backend() == Backend::UemcLite,
+                _ => false,
+            }
     }
 
     /// The vibra.

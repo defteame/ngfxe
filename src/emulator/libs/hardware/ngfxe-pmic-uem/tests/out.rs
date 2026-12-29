@@ -301,3 +301,39 @@ fn the_uem_s_microphone_is_the_one_connected() {
     u.headset_present = true;
     assert_eq!(u.codec_control(), 0x3BD7, "a headset's microphone, a step louder");
 }
+
+/// The phone listens to a microphone while the converter is on with one's input selected: in a call and a recording, on
+/// a headset too, and not with its radio on, whose sound passes the same converter on the loudspeaker. The values are
+/// `AudioCtrlR`'s as the software leaves it \[C:run\].
+#[test]
+fn a_radio_is_no_microphone_on_the_uem() {
+    let mut u = zeroed();
+    for gain in [None, Some(12)] {
+        u.set_mic_gain(gain);
+        for (what, v, want) in [
+            ("at rest", 0u16, false),
+            ("the recorder, its tone and then the microphone alone", 0x3DC7, true),
+            ("the recorder", 0x2DCF, true),
+            ("the recorder stopped", 0x0DCF, false),
+            ("the 7710 ringing with a headset in", 0x1BE6, false),
+            ("its call on the headset", 0x3BE6, true),
+            ("its call at the phone", 0x3DC5, true),
+            ("its radio on the headset", 0x32E6, false),
+            ("its radio on the loudspeaker", 0x33E6, false),
+            ("its radio back after a call", 0x30E6, false),
+            ("the 8310's radio", 0x72AC, false),
+            ("the 6220's radio on a headset", 0x00DC, false),
+        ] {
+            u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = v;
+            assert_eq!(u.microphone_on(), want, "{what}: {v:#06X}");
+        }
+    }
+    // the 1600's own microphone is on another input, where the UEM's phones have none
+    for (backend, want) in [(Backend::UemcLite, true), (Backend::UemkEdge, false)] {
+        let mut u = Uem::new(backend, 1_000_000).unwrap();
+        for (v, want) in [(0xF577, want), (0xF077, false), (0x7234, false), (0, false)] {
+            u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = v;
+            assert_eq!(u.microphone_on(), want, "{backend:?}: {v:#06X}");
+        }
+    }
+}

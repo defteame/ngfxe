@@ -291,12 +291,12 @@ impl UppNode {
         self.mic_powered() || self.fab.d.dsp.hle().is_some_and(|h| h.speech.hears())
     }
 
-    /// Whether the companion's microphone path is on now (`AudioCtrlR` bit 13, [`ngfxe_pmic_uem::audio::MIC_ON`], or a
-    /// UEMEK's converters in that layout). The MCU sets it for a call, the voice recorder and a voice tag and clears it
-    /// after, whichever DSP runs \[C: the MCU's CBUS writes\].
+    /// Whether the companion's microphone path is on now, with a microphone's input selected
+    /// ([`ngfxe_pmic_uem::Uem::microphone_on`]). The MCU sets it for a call, the voice recorder and a voice tag and
+    /// clears it after, whichever DSP runs \[C: the MCU's CBUS writes\]; the radio is no microphone.
     #[must_use]
     pub fn mic_powered(&self) -> bool {
-        self.fab.d.uem.codec_control() & ngfxe_pmic_uem::audio::MIC_ON != 0
+        self.fab.d.uem.microphone_on()
     }
 
     /// The network the node's radio camps on, lent to the host side (`ngfxe-assembly`'s `World`) with the node's

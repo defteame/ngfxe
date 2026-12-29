@@ -500,6 +500,32 @@ fn a_video_clip_has_a_gain_of_its_own() {
     b.round_trip_at_end();
 }
 
+/// The phone listens to a microphone in a call, a voice memo and a clip, whether or not its board records its own
+/// microphone's gain, and not with its radio on the loudspeaker, whose sound comes in at MIC3 through the same
+/// converter, nor to a headset, by the receiver's own input. The values are the 6230's and the 5140's: device 2's
+/// `0x15` and `0x16` \[C:run\].
+#[test]
+fn a_radio_is_no_microphone_on_the_uemek() {
+    let mut b = uemek_bench("uemek-listens");
+    for gain in [None, Some(15)] {
+        b.uem[0].set_mic_gain(gain);
+        for (what, [r15, r16], want) in [
+            ("a call", [0x3CD5, 0x64C6], true),
+            ("a call on the loudspeaker", [0x24D5, 0x6339], true),
+            ("the voice recorder", [0x3C95, 0x6484], true),
+            ("a clip with a headset in", [0x3C95, 0x4084], true),
+            ("the clip played", [0x2455, 0x6339], false),
+            ("the radio on the loudspeaker", [0x38C0, 0x80E7], false),
+            ("the radio on a headset", [0x3880, 0xF8C6], false),
+        ] {
+            b.wr2(0x15, r15, PC_AUDIO);
+            b.wr2(0x16, r16, PC_AUDIO);
+            assert_eq!(b.uem[0].microphone_on(), want, "{what}, the gain {gain:?}");
+        }
+    }
+    b.round_trip_at_end();
+}
+
 /// The FM receiver's route (`Uem::fm_route`): on the UEMEK, device 2's `0x16` selecting input 7 as 3.17 sets it while
 /// its radio plays, and no other input (the idle's 2, a call's 3, the loop's 0); on the UEM, `AudioCtrlR` with bits
 /// 13-8 clear as 06.34 sets it, and not a call's or the idle's values. Device 1's `AudioCtrlR` is not the UEMEK's

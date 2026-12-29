@@ -337,7 +337,7 @@ impl PhoneIo for TikuNode {
             rate: ngfxe_part_audio::MIC_RATE,
             channels: 1,
             live: mic.is_live(),
-            listening: f.d.codec_control() & ngfxe_pmic_uem::audio::MIC_ON != 0 || f.d.headset_listens(),
+            listening: f.d.uem.microphone_on() || f.d.headset_listens(),
             ahead: mic.live_ahead(f.cx.now),
             stats: mic.live_stats(),
         })
