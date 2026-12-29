@@ -9,11 +9,16 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_transcode::{APP_ACCEPT, Profile, is_app};
+
 use crate::tcp::Conn;
 use crate::{gate, pictures};
 
 /// Largest request head \[S\]: the TCP window.
 pub const HEAD_MAX: usize = crate::tcp::WINDOW as usize;
+
+/// The octets of a piece of an answer whose length isn't named ([`gate::Resp::in_pieces`]) \[S\].
+const PIECE: usize = 500;
 
 /// Where a request goes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,6 +46,14 @@ pub struct Request<'a> {
     pub user_agent: Option<&'a [u8]>,
     /// The head's length, blank line included.
     pub head_len: usize,
+}
+
+impl Request<'_> {
+    /// Whether it is of HTTP/1.0 (or names no version).
+    #[must_use]
+    pub fn old(&self) -> bool {
+        self.version != b"HTTP/1.1"
+    }
 }
 
 /// Trims spaces and tabs, and a trailing CR.
@@ -180,7 +193,7 @@ pub(crate) fn header<'a>(hs: &'a [(String, String)], name: &str) -> Option<&'a s
 }
 
 /// Writes `r` as an HTTP/1.1 response (`head_only`: no body); without a content type (a page as served whose site named
-/// none), no `Content-Type` header.
+/// none), no `Content-Type` header; in pieces (RFC 9112 §7.1), no `Content-Length`.
 pub fn write_resp(out: &mut Vec<u8>, r: &gate::Resp, head_only: bool) {
     out.extend_from_slice(b"HTTP/1.1 ");
     out.extend_from_slice(gate::status_text(r.status).as_bytes());
@@ -188,8 +201,12 @@ pub fn write_resp(out: &mut Vec<u8>, r: &gate::Resp, head_only: bool) {
         out.extend_from_slice(b"\r\nContent-Type: ");
         out.extend_from_slice(r.content_type.as_bytes());
     }
-    out.extend_from_slice(b"\r\nContent-Length: ");
-    out.extend_from_slice(alloc::format!("{}", r.body.len()).as_bytes());
+    if r.in_pieces {
+        out.extend_from_slice(b"\r\nTransfer-Encoding: chunked");
+    } else {
+        out.extend_from_slice(b"\r\nContent-Length: ");
+        out.extend_from_slice(alloc::format!("{}", r.body.len()).as_bytes());
+    }
     for (k, v) in &r.headers {
         out.extend_from_slice(b"\r\n");
         out.extend_from_slice(k.as_bytes());
@@ -197,9 +214,19 @@ pub fn write_resp(out: &mut Vec<u8>, r: &gate::Resp, head_only: bool) {
         out.extend_from_slice(v.as_bytes());
     }
     out.extend_from_slice(b"\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n");
-    if !head_only {
-        out.extend_from_slice(&r.body);
+    if head_only {
+        return;
     }
+    if !r.in_pieces {
+        out.extend_from_slice(&r.body);
+        return;
+    }
+    for piece in r.body.chunks(PIECE) {
+        out.extend_from_slice(alloc::format!("{:x}\r\n", piece.len()).as_bytes());
+        out.extend_from_slice(piece);
+        out.extend_from_slice(b"\r\n");
+    }
+    out.extend_from_slice(b"0\r\n\r\n");
 }
 
 /// Serves connection `c` (proxy and origin server alike): reads the request, answers it through [`gate::handle`] and
@@ -217,6 +244,7 @@ pub fn serve(c: &mut Conn, ctx: &mut gate::Ctx<'_>) -> Served {
                 headers: Vec::new(),
                 body: Vec::from(&b"bad request\n"[..]),
                 what: String::new(),
+                in_pieces: false,
             };
             write_resp(&mut c.send, &resp, false);
             c.close();
@@ -252,6 +280,7 @@ pub fn serve(c: &mut Conn, ctx: &mut gate::Ctx<'_>) -> Served {
                 headers: Vec::new(),
                 body: Vec::from(&b"too large\n"[..]),
                 what: String::new(),
+                in_pieces: false,
             }
         };
         write_resp(&mut c.send, &resp, false);
@@ -303,7 +332,12 @@ pub fn serve(c: &mut Conn, ctx: &mut gate::Ctx<'_>) -> Served {
         content_type,
         body,
     };
-    let resp = gate::handle(&req, false, ctx);
+    let accept = if is_app(&req.headers, None) {
+        String::from(APP_ACCEPT)
+    } else {
+        gate::accept_of(&req)
+    };
+    let resp = gate::handle(&req, false, ctx).to(&Profile::of(false, &accept), r.old());
     write_resp(&mut c.send, &resp, head_only);
     c.close();
     let used = (r.head_len + content_len).min(recv.len());

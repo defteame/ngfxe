@@ -439,6 +439,7 @@ impl Network {
                 failure_page(&profile, *why, detail, &asked)
             }
         };
+        let r = r.to(&profile, matches!(p.waiter, Waiter::Http { old: true, .. }));
         self.line(format_args!(
             "INET answer {id}: {asked} -> {} {}, {} octets ({})",
             r.status,

@@ -126,8 +126,6 @@ What is missing:
 - Bluetooth, infrared and USB.
 - Recording a sound: the time of Record stays at 0:00, and nothing is kept.
 - WLAN: a search finds no network, so there is none to connect to.
-- A picture on a web page can be missing the first time you open the page: only its box with a few words is there. Open
-  the page again and it is drawn.
 - The apps do not offer the phone yet. The same developer build makes its two images from Nokia's packages
   (`ngfxe factory build`).
 

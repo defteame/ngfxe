@@ -135,6 +135,8 @@ pub enum Waiter {
         proxy: bool,
         /// A HEAD: the head alone.
         head: bool,
+        /// Asked in HTTP/1.0, which takes no answer in pieces (`gate::Resp::to`).
+        old: bool,
     },
     /// A WTP transaction (WSP over 9201).
     Wtp {
@@ -239,6 +241,7 @@ pub(crate) fn resp_of(a: ngfxe_transcode::Answer) -> gate::Resp {
         headers: a.headers,
         body: a.body,
         what: a.what,
+        in_pieces: false,
     }
 }
 

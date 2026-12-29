@@ -86,6 +86,7 @@ impl Network {
             lport: c.lport,
             proxy: true,
             head: false,
+            old: r.old(),
         };
         self.tcp.conns[i].recv.drain(..head);
         self.svc[i].answered = true;

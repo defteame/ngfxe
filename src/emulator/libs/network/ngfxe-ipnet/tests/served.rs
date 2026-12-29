@@ -511,6 +511,90 @@ fn a_page_of_the_ports_bound_passes_and_one_past_it_is_too_large() {
     assert!(String::from_utf8_lossy(&body).contains("too large for the phone"));
 }
 
+/// A page goes in pieces, its length not named, to a browser of HTML that shows pictures (the 9500's `Accept`), with
+/// the content adapted or served, the operator's own pages too. Everything else names its length: the same browser's
+/// pictures and files, its pages asked in HTTP/1.0, a browser of XHTML's pages. The same after a save and a load.
+#[test]
+fn a_browser_of_html_is_not_told_a_pages_length() {
+    const RA2: &str =
+        "application/vnd.oma.drm.message, text/html, image/png, image/jpeg, image/gif, image/x-xbitmap, */*";
+    const XHTML: &str = "application/vnd.wap.xhtml+xml, text/html, image/gif";
+    let html = format!(
+        "<html><body><p>{}</p><img src=\"/a.gif\"></body></html>",
+        "word ".repeat(300)
+    );
+    let html = html.as_bytes();
+    // a picture of one pixel, as the gateway converts it
+    let gif = &b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;"[..];
+    let sis = &b"a file"[..];
+    let mut port = 1200;
+    for content in [Content::Served, Content::Adapted] {
+        for (url, accept, version, sent, in_pieces) in [
+            ("http://example.test/", RA2, "1.1", Some(("text/html", html)), true),
+            ("http://example.test/", RA2, "1.0", Some(("text/html", html)), false),
+            ("http://example.test/a.gif", RA2, "1.1", Some(("image/gif", gif)), false),
+            (
+                "http://example.test/a.sis",
+                RA2,
+                "1.1",
+                Some(("application/vnd.symbian.install", sis)),
+                false,
+            ),
+            ("http://example.test/", XHTML, "1.1", Some(("text/html", html)), false),
+            ("http://home.operator/", RA2, "1.1", None, true),
+            ("http://home.operator/", RA2, "1.0", None, false),
+            ("http://home.operator/", XHTML, "1.1", None, false),
+        ] {
+            let services = || Services {
+                content,
+                ..Services::default()
+            };
+            let mut n = handset::net_with(services());
+            port += 1;
+            let get = format!("GET {url} HTTP/{version}\r\nAccept: {accept}\r\nAccept-Charset: UTF-8\r\n\r\n");
+            let next = handset::ask_proxy(&mut n, port, get.as_bytes());
+            if let Some((kind, body)) = sent {
+                let ip = ngfxe_emu_state::save("net.ip", &mut n).unwrap();
+                let inet = ngfxe_emu_state::save("net.inet", &mut n.inet).unwrap();
+                n = handset::net_with(services());
+                ngfxe_emu_state::load("net.ip", &mut n, &ip).unwrap_or_else(|e| panic!("{}", e.why));
+                ngfxe_emu_state::load("net.inet", &mut n.inet, &inet).unwrap_or_else(|e| panic!("{}", e.why));
+                let (id, ..) = fetch(&mut n);
+                n.internet_answer(3 * MS, &page(id, url, kind, body));
+            }
+            let (head, body) = split(&read_answer(&mut n, port, get.len(), next, 3 * MS));
+            let what = format!("{content:?} {url} {accept} {version}: {head}");
+            assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{what}");
+            assert_eq!(head.contains("\r\nTransfer-Encoding: chunked\r\n"), in_pieces, "{what}");
+            let whole = if in_pieces { joined(&body) } else { body };
+            let length = format!("\r\nContent-Length: {}\r\n", whole.len());
+            assert_eq!(head.contains(&length), !in_pieces, "{what}");
+            assert_eq!(head.contains("Content-Length"), !in_pieces, "{what}");
+            match sent {
+                Some((_, body)) if content == Content::Served || body == sis => assert!(whole == body, "{what}"),
+                Some(("image/gif", _)) => {}
+                _ => assert!(whole.trim_ascii_end().ends_with(b"</html>"), "{what}"),
+            }
+        }
+    }
+}
+
+/// The body whose pieces are `b` (RFC 9112 §7.1), each at most 500 octets, the last one empty.
+fn joined(mut b: &[u8]) -> Vec<u8> {
+    let mut whole = Vec::new();
+    loop {
+        let end = b.windows(2).position(|w| w == b"\r\n").expect("a piece's length");
+        let n = usize::from_str_radix(std::str::from_utf8(&b[..end]).unwrap(), 16).unwrap();
+        assert!(n <= 500 && b[end + 2 + n..].starts_with(b"\r\n"), "{n}");
+        whole.extend_from_slice(&b[end + 2..end + 2 + n]);
+        b = &b[end + 4 + n..];
+        if n == 0 {
+            assert!(b.is_empty(), "nothing after the last piece");
+            return whole;
+        }
+    }
+}
+
 /// A Symbian phone, told by its `User-Agent`, gets a file as long as it takes, whole, also across a save; one octet
 /// more is a page of the gateway's that its browser shows.
 #[test]

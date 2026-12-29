@@ -17,6 +17,7 @@ impl Network {
                 lport,
                 proxy,
                 head,
+                ..
             } => {
                 let i = usize::from(conn);
                 let still = self

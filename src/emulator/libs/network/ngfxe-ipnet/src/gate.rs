@@ -56,9 +56,31 @@ pub struct Resp {
     pub body: Vec<u8>,
     /// What the gateway did, for the trace (`page 1 of 3`); empty when served unchanged.
     pub what: String,
+    /// Whether HTTP sends it in pieces, its length not named (`Resp::to`).
+    pub in_pieces: bool,
 }
 
 impl Resp {
+    /// This answer for a browser of profile `p`: a page goes in pieces to a browser of HTML that shows pictures,
+    /// unless it asked in HTTP/1.0 (`old`), which knows no pieces.
+    ///
+    /// The length of a page would be the gateway's own word: the host hands it a page without saying whether its site
+    /// named one. Told a length, the 9500's browser begins no picture before nine tenths of the page are there. It lays
+    /// the page out at its first part all the same, and a picture not begun by then is never drawn \[C:fw: RA-2
+    /// 05.22(07), `Oprmodel.dll` 0x50D2B3FC, 0x50D3F9A8, 0x50D24CB8; C:run\].
+    #[must_use]
+    pub(crate) fn to(mut self, p: &Profile, old: bool) -> Resp {
+        let t = self
+            .content_type
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        self.in_pieces = !old && p.shows_html() && (t == "text/html" || t.ends_with("xhtml+xml"));
+        self
+    }
+
     /// `200` with `body` of `content_type`.
     #[must_use]
     pub fn ok(content_type: &str, body: Vec<u8>) -> Resp {
@@ -68,6 +90,7 @@ impl Resp {
             headers: Vec::new(),
             body,
             what: String::new(),
+            in_pieces: false,
         }
     }
 
@@ -230,6 +253,7 @@ fn from_sample(r: &Req, profile: &Profile, ctx: &mut Ctx<'_>) -> Resp {
         headers: a.headers,
         body: if r.method == "HEAD" { Vec::new() } else { a.body },
         what: a.what,
+        in_pieces: false,
     }
 }
 
@@ -273,6 +297,7 @@ fn from_sample_served(r: &Req, profile: &Profile) -> Resp {
         headers,
         body: if r.method == "HEAD" { Vec::new() } else { a.body },
         what: a.what,
+        in_pieces: false,
     }
 }
 

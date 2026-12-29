@@ -83,10 +83,12 @@ fn ask(a: &mut Ask, v: &mut dyn Visitor) {
 
 fn waiter(w: &mut Waiter, v: &mut dyn Visitor) {
     let mut tag = match w {
-        Waiter::Http { .. } => 0u8,
+        Waiter::Http { old: false, .. } => 0u8,
         Waiter::Wtp { .. } => 1,
         Waiter::WspCl { .. } => 2,
         Waiter::Dns { .. } => 3,
+        // a request of HTTP/1.0; its fields are kind 0's
+        Waiter::Http { old: true, .. } => 4,
     };
     v.field("w.kind");
     v.u8(&mut tag);
@@ -95,13 +97,14 @@ fn waiter(w: &mut Waiter, v: &mut dyn Visitor) {
     }
     if v.loading() {
         *w = match tag {
-            0 => Waiter::Http {
+            0 | 4 => Waiter::Http {
                 conn: 0,
                 remote: [0; 4],
                 rport: 0,
                 lport: 0,
                 proxy: false,
                 head: false,
+                old: tag == 4,
             },
             1 => Waiter::Wtp {
                 remote: [0; 4],
@@ -132,6 +135,7 @@ fn waiter(w: &mut Waiter, v: &mut dyn Visitor) {
             lport,
             proxy,
             head,
+            old: _,
         } => {
             v.field("w.conn");
             v.u8(conn);

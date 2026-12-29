@@ -51,7 +51,7 @@ impl Network {
             url.extend_from_slice(host);
             url.extend_from_slice(path);
         }
-        let (remote, rport, lport) = (c.remote, c.rport, c.lport);
+        let (remote, rport, lport, old) = (c.remote, c.rport, c.lport, r.old());
         let body_len = if method == Method::Post { content_length } else { 0 };
         let refuse = if body_len > POST_MAX {
             Some((413u16, "Too large", "The form is too large for the gateway."))
@@ -87,6 +87,7 @@ impl Network {
             lport,
             proxy,
             head: method == Method::Head,
+            old,
         };
         if let Some((status, title, why)) = refuse {
             let p = Profile::of(false, &gate::accept_of(&req));
