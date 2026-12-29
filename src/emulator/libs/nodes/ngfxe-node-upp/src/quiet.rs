@@ -20,6 +20,8 @@
 //! | a PLL's registers, read by the DSP (`ngfxe_ip_upp::pll::Pll`'s DSP rows) | nothing |
 //! | the CTSI's DSP-side registers ([`ctsi_port`]), the timing engine's with the block synced to the access first (`ngfxe_ip_upp::ctsi::Ctsi`'s `tdma_rd`, `tdma_wr`) | its outputs (the interrupt words, the window bits in `CTSIRTC`, the engine's strobes, the system select, the MCU's clock) and, after a sync, the block's due |
 //! | the CTSI's `IIDR`s and `CTSIMCUIMCR`s, read by the MCU ([`mcu_port`]) | as the DSP's reads of the CTSI |
+//! | the CTSI's MCU-side registers ([`mcu_ctsi`]): the reset latch, the interrupt depths and the timer's prescaler load, read; its counts, read, with the block synced to the access first; the depths, written | the lines a depth gates, which are among the CTSI's outputs; else as the DSP's accesses of the CTSI |
+//! | the trace window, either way by the MCU (`ngfxe_part_trace::osmo`) | nothing: a message closed leaves the line it prints and its record pending |
 //! | the NOR die, read by the MCU (`ngfxe_part_mem::nor`) | nothing another model reads; a read that flips the window's kind leaves an effect, and an unmodelled identifier word prints |
 //!
 //! An access is quiet when, checked after it, it moved no line, brought no due earlier ([`kept`]) and left nothing
@@ -33,8 +35,14 @@
 //! Exact \[C\]: the CLI's end states are byte-identical with and without (the call, the search, the tune, the idle
 //! screens), and the full audit and the LLE test runs pass. A run-time switch
 //! ([`crate::node::UppNode::set_quiet_ports`], on as built); not state.
+//!
+//! The last two rows of the MCU's, the trace window and the CTSI's MCU side, have a switch of their own
+//! ([`crate::node::UppNode::set_mcu_quiet`]). They are nine tenths of a modem's register accesses while it talks to an
+//! application processor \[C: the MCU's accesses counted at a key and at a touch\]: its system takes and leaves an
+//! interrupt lock around each short step and writes a trace of what it does, whether or not anything listens.
 
 use ngfxe_emu_bus::DevId;
+use ngfxe_emu_core::Width;
 use ngfxe_ip_upp::coder;
 use ngfxe_ip_upp::ctsi::{self, GROUPS, dsp, tdma};
 use ngfxe_ip_upp::mfi;
@@ -67,11 +75,27 @@ pub(crate) enum Port {
     /// the window's kind leaves (`ngfxe_part_mem::nor::NorAttach`'s `sync`, a `BusChange`) and the line an unmodelled
     /// identifier or CFI word prints.
     Nor,
+    /// A register of the CTSI's MCU side ([`mcu_ctsi`]): marks as [`Port::Ctsi`]'s.
+    McuCtsi {
+        /// The handler syncs the block to the access first (the timer's counts).
+        sync: bool,
+    },
+    /// The trace window, by the MCU. No marks: its messages are its own, and what a closed one prints or records is
+    /// pending (`Fab::nothing_pending`).
+    Trace,
     /// An MFI register the DSP reads as its latch alone ([`mfi_latch`]): no marks.
     MfiLatch,
     /// `CODERCR`, read by the DSP (`ngfxe_ip_upp::coder::CoderUnit::cr`): no marks, since the unit raises nothing at
     /// its command's end.
     CoderStatus,
+}
+
+impl Port {
+    /// Whether the access brings the CTSI to its time first, which may move the block's due later.
+    #[must_use]
+    pub(crate) const fn synced(self) -> bool {
+        matches!(self, Port::Ctsi { sync: true } | Port::McuCtsi { sync: true })
+    }
 }
 
 /// What a quiet access must leave as it was. Each port fills its own marks ([`marks`]); the others stay 0 on both
@@ -121,12 +145,41 @@ pub(crate) fn mfi_latch(off: u32) -> bool {
             .any(|r| u32::from(r.off) == off && r.class != ngfxe_ip_upp::lle::Class::Wo)
 }
 
+/// The quiet port of an MCU access of `w` to `dev` at `off`, if any: a read's ([`mcu_read_port`]); with `more`
+/// ([`crate::node::UppNode::set_mcu_quiet`]) also the trace window's, either way, and a halfword's of the CTSI's MCU
+/// side ([`mcu_ctsi`]).
+#[must_use]
+pub(crate) fn mcu_port(dev: DevId, off: u32, w: Width, write: bool, more: bool) -> Option<Port> {
+    let read = if write { None } else { mcu_read_port(dev, off) };
+    if read.is_some() || !more {
+        return read;
+    }
+    match dev {
+        id::OSMO => Some(Port::Trace),
+        id::CTSI if w == Width::W16 => mcu_ctsi(off, write),
+        _ => None,
+    }
+}
+
+/// The CTSI's MCU-side registers whose access may be quiet ([`Port::McuCtsi`]): read, `CTSIARR`, the interrupt depths
+/// `CTSIMCUIMMCVR` and `CTSIMCUFMMCVR`, and the timer's prescaler load, latches all, and its two counts (synced);
+/// written, the depths' commands `CTSIMCUIMMR` and `CTSIMCUFMMR`, whose lines are among the block's outputs.
+fn mcu_ctsi(off: u32, write: bool) -> Option<Port> {
+    match (off, write) {
+        (ctsi::ARR | ctsi::IMMCVR | ctsi::FMMCVR | ctsi::MTPLR, false) | (ctsi::IMMR | ctsi::FMMR, true) => {
+            Some(Port::McuCtsi { sync: false })
+        }
+        (ctsi::MTPCR | ctsi::MTCR, false) => Some(Port::McuCtsi { sync: true }),
+        _ => None,
+    }
+}
+
 /// The quiet port of an MCU read of `dev` at `off`, if any: the CTSI's IIDRs and `CTSIMCUIMCR<n>` ([`Port::Ctsi`]),
 /// which change only the CTSI's counts, and the NOR die ([`Port::Nor`]), whose status no other model reads (the DSP's
 /// reads ask the die itself). The 3220's flash driver reads both at every pass of its wait while the die erases
 /// (`IIDR3..7` against `IMCR3..7`: a source to serve suspends the erase).
 #[must_use]
-pub(crate) fn mcu_port(dev: DevId, off: u32) -> Option<Port> {
+fn mcu_read_port(dev: DevId, off: u32) -> Option<Port> {
     if dev == id::NOR {
         return Some(Port::Nor);
     }
@@ -193,8 +246,8 @@ pub(crate) fn marks(p: Port, d: &Devs) -> Option<Marks> {
             codec_due: l.codec_due(),
             ..Marks::default()
         },
-        Port::Rhea | Port::PllRead | Port::Nor | Port::MfiLatch | Port::CoderStatus => Marks::default(),
-        Port::Ctsi { sync } => {
+        Port::Rhea | Port::PllRead | Port::Nor | Port::Trace | Port::MfiLatch | Port::CoderStatus => Marks::default(),
+        Port::Ctsi { sync } | Port::McuCtsi { sync } => {
             let c = &d.ctsi;
             Marks {
                 ctsi: c.outputs(),
@@ -222,7 +275,7 @@ pub(crate) fn kept(p: Port, before: &Marks, after: &Marks) -> bool {
         && after.codec_due == before.codec_due
         && (after.tx_due == before.tx_due || (p == Port::TxFifo && after.tx_due > before.tx_due))
         && after.ctsi == before.ctsi
-        && (after.ctsi_due == before.ctsi_due || (p == Port::Ctsi { sync: true } && after.ctsi_due > before.ctsi_due))
+        && (after.ctsi_due == before.ctsi_due || (p.synced() && after.ctsi_due > before.ctsi_due))
 }
 
 #[cfg(test)]
@@ -388,15 +441,45 @@ mod tests {
     #[test]
     fn the_mcu_s_quiet_reads_are_the_ctsi_s_pending_words_and_masks_and_the_die() {
         let ctsi = Some(Port::Ctsi { sync: false });
+        let read = |dev, off| mcu_port(dev, off, Width::W16, false, false);
         for g in 0..GROUPS as u32 {
-            assert_eq!(mcu_port(id::CTSI, ctsi::iidr_off(g)), ctsi, "IIDR{}", g + 1);
-            assert_eq!(mcu_port(id::CTSI, ctsi::imcr(g)), ctsi, "CTSIMCUIMCR{}", g + 1);
-            assert_eq!(mcu_port(id::CTSI, ctsi::imsr(g)), None, "CTSIMCUIMSR{}", g + 1);
+            assert_eq!(read(id::CTSI, ctsi::iidr_off(g)), ctsi, "IIDR{}", g + 1);
+            assert_eq!(read(id::CTSI, ctsi::imcr(g)), ctsi, "CTSIMCUIMCR{}", g + 1);
+            assert_eq!(read(id::CTSI, ctsi::imsr(g)), None, "CTSIMCUIMSR{}", g + 1);
         }
         for off in [0, 2, 0x8000, 0x00FF_FFFE] {
-            assert_eq!(mcu_port(id::NOR, off), Some(Port::Nor), "the die at +0x{off:X}");
+            assert_eq!(read(id::NOR, off), Some(Port::Nor), "the die at +0x{off:X}");
         }
-        assert_eq!(mcu_port(id::UIF, codec::CSTR), None, "the codec interface is the DSP's");
+        assert_eq!(read(id::UIF, codec::CSTR), None, "the codec interface is the DSP's");
+        assert_eq!(read(id::CTSI, ctsi::ARR), None, "the switch off");
+        assert_eq!(read(id::OSMO, 0), None, "the switch off");
+    }
+
+    #[test]
+    fn the_mcu_s_further_quiet_accesses_are_the_trace_and_its_side_of_the_ctsi() {
+        let at = |dev, off, w, write| mcu_port(dev, off, w, write, true);
+        let (latch, count) = (Some(Port::McuCtsi { sync: false }), Some(Port::McuCtsi { sync: true }));
+        for w in [Width::W8, Width::W16, Width::W32] {
+            for write in [false, true] {
+                assert_eq!(at(id::OSMO, 0x00FD_0000, w, write), Some(Port::Trace));
+                assert_eq!(at(id::BRAIN, 0x10, w, write), None);
+            }
+        }
+        for off in 0..0x126 {
+            let read = match off {
+                ctsi::ARR | ctsi::IMMCVR | ctsi::FMMCVR | ctsi::MTPLR => latch,
+                ctsi::MTPCR | ctsi::MTCR => count,
+                _ => mcu_read_port(id::CTSI, off),
+            };
+            let write = matches!(off, ctsi::IMMR | ctsi::FMMR).then_some(Port::McuCtsi { sync: false });
+            assert_eq!(at(id::CTSI, off, Width::W16, false), read, "+0x{off:03X} read");
+            assert_eq!(at(id::CTSI, off, Width::W16, true), write, "+0x{off:03X} written");
+            assert_eq!(
+                at(id::CTSI, off, Width::W32, true),
+                None,
+                "a word's reaches the register beside it too"
+            );
+        }
     }
 
     /// The engine's registers are the DSP's latches, counters and captures of LLE mode's table but the DMA-request

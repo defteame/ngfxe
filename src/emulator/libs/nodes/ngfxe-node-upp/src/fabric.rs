@@ -182,8 +182,12 @@ pub struct Fab {
     pub(crate) held_plain: bool,
     /// The DSP's accesses found quiet. Not state.
     pub(crate) quiet_accesses: u64,
+    /// The MCU's further quiet accesses are on ([`crate::quiet`], [`crate::node::UppNode::set_mcu_quiet`]). Not state.
+    pub(crate) mcu_quiet: bool,
     /// The MCU's reads found quiet (`crate::quiet::mcu_port`). Not state.
     pub(crate) mcu_quiet_reads: u64,
+    /// The MCU's writes found quiet. Not state.
+    pub(crate) mcu_quiet_writes: u64,
     /// The waiting loop's watch (`crate::mcu_wait`). Not state.
     pub(crate) watch: crate::mcu_wait::Watch,
     /// The MCU lead's watch (`crate::mcu_lead`). Not state.
@@ -426,7 +430,7 @@ impl Fab {
         }
         let ac = self.cpu_ac(ctx);
         // a register whose read may be quiet (`crate::quiet`): its marks before it
-        let quiet = self.mcu_quiet_before(pa);
+        let quiet = self.mcu_quiet_before(pa, w, false);
         let port = quiet.map(|q| q.0);
         // a bank the MCU holds is its memory: no poll of a register (`held`)
         self.obs.held = self.own_bank(ac.master, pa);
@@ -441,6 +445,7 @@ impl Fab {
         self.obs.held = false;
         let abort = self.after_cpu_access();
         let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, abort));
+        self.mcu_quiet_reads += u64::from(found);
         // a waiting loop's recording: a full-path access fouls it, except the quiet reads it logs
         if self.watch.on {
             self.watch_device(port.filter(|_| found), pa, w, v, ctx.pc);
@@ -475,20 +480,26 @@ impl Fab {
             .push(crate::mcu_wait::DevRead { pc, a: pa, w, v, nor });
     }
 
-    /// The marks an MCU read at `pa` must keep to be quiet ([`crate::quiet::mcu_port`]), and whether the step was
-    /// already touched; `None` outside LLE mode, without quiet ports or under `Shadow`.
+    /// The marks an MCU access of `w` at `pa`, a write where `write`, must keep to be quiet
+    /// ([`crate::quiet::mcu_port`]), and whether the step was already touched; `None` outside LLE mode, without quiet
+    /// ports or under `Shadow`.
     #[inline]
-    fn mcu_quiet_before(&self, pa: u32) -> Option<(crate::quiet::Port, crate::quiet::Marks, bool)> {
+    fn mcu_quiet_before(
+        &self,
+        pa: u32,
+        w: Width,
+        write: bool,
+    ) -> Option<(crate::quiet::Port, crate::quiet::Marks, bool)> {
         if !self.quiet_ports || matches!(self.d.dsp, crate::slot::DspSlot::Shadow(_)) {
             return None;
         }
         let r = self.view.region(self.view.region_at(pa)?)?;
-        let p = crate::quiet::mcu_port(r.dev?, pa.wrapping_sub(r.base))?;
+        let p = crate::quiet::mcu_port(r.dev?, pa.wrapping_sub(r.base), w, write, self.mcu_quiet)?;
         Some((p, crate::quiet::marks(p, &self.d)?, self.cx.fx.touched()))
     }
 
-    /// Whether the read was quiet (`crate::quiet`): every mark kept, no abort, nothing raised, printed, traced or owed.
-    /// A quiet read leaves the step untouched, so it alone causes no device phase.
+    /// Whether the access was quiet (`crate::quiet`): every mark kept, no abort, nothing raised, printed, traced or
+    /// owed. A quiet access leaves the step untouched, so it alone causes no device phase.
     #[inline(never)]
     fn mcu_quiet_after(
         &mut self,
@@ -499,12 +510,11 @@ impl Fab {
             && let Some(after) = crate::quiet::marks(p, &self.d)
             && crate::quiet::kept(p, &before, &after)
             && self.nothing_pending()
-            && self.phases_hold(false, false)
+            && self.phases_hold(p.synced(), false)
         {
             if !touched {
                 let _ = self.cx.fx.take_touched();
             }
-            self.mcu_quiet_reads += 1;
             return true;
         }
         false
@@ -522,6 +532,8 @@ impl Fab {
             self.xlat_logged(pa, w.bytes());
         }
         let ac = self.cpu_ac(ctx);
+        // a register whose write may be quiet (`crate::quiet`): its marks before it
+        let quiet = self.mcu_quiet_before(pa, w, true);
         {
             cpu_bus!(self, devs, bus);
             match w {
@@ -530,9 +542,10 @@ impl Fab {
                 Width::W32 => bus.write32(&ac, pa, value),
             }
         }
-        Ack {
-            abort: self.after_cpu_access(),
-        }
+        let abort = self.after_cpu_access();
+        let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, abort));
+        self.mcu_quiet_writes += u64::from(found);
+        Ack { abort }
     }
 
     /// The box and offset a fetch from window `id` reads: the cached window ([`FetchCache`]), else the region table's.

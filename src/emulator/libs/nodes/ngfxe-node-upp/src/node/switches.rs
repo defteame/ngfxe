@@ -58,6 +58,12 @@ impl UppNode {
         self.fab.quiet_ports = on;
     }
 
+    /// Turns the MCU's further quiet accesses on (the default) or off (`crate::quiet`): its trace window and its side of
+    /// the CTSI. Off, each touches its step: the A/B's reference. They need the quiet ports.
+    pub fn set_mcu_quiet(&mut self, on: bool) {
+        self.fab.mcu_quiet = on;
+    }
+
     /// Turns the MCU's plain loads and stores in the banks it holds on (the default) or off (`crate::fabric`'s
     /// `held`). Off, each goes through the banks' window as a device's: the A/B's reference. LLE mode only.
     pub fn set_held_banks(&mut self, on: bool) {
@@ -74,6 +80,12 @@ impl UppNode {
     #[must_use]
     pub fn mcu_quiet_reads(&self) -> u64 {
         self.fab.mcu_quiet_reads
+    }
+
+    /// The MCU's writes found quiet since the node was built. Not state.
+    #[must_use]
+    pub fn mcu_quiet_writes(&self) -> u64 {
+        self.fab.mcu_quiet_writes
     }
 
     /// Looks by LLE mode's MDI state machine (`MdiSm::n_looks`), one per device phase; 0 in HLE mode. Not state, not in

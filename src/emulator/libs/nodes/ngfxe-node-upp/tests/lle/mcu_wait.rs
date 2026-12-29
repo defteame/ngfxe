@@ -101,6 +101,114 @@ fn the_mcu_s_reads_of_the_ctsi_s_pending_words_are_quiet() {
     }
 }
 
+/// A loop of the MCU's as its system makes one around each short step: the interrupt lock taken (`CTSIMCUIMMR` <- 0x10)
+/// and read back over `CTSIARR`, a byte of trace, the timer read, the depth read, and the lock left; with `close`, the
+/// trace's message closed too.
+fn locked_and_traced(close: bool) -> Vec<u8> {
+    let trace = ngfxe_node_upp::devs::OSMO_TRACE_WINDOW.0;
+    // strb r8, [r9], or nop
+    let closing = if close { 0xE5C9_8000 } else { 0xE1A0_0000 };
+    words(&[
+        0xE59F_003C, // ldr r0, =trace + 0x10000
+        0xE59F_403C, // ldr r4, =CTSI
+        0xE59F_503C, // ldr r5, =CTSI + 0x100
+        0xE59F_903C, // ldr r9, =trace + 0xFD0000
+        0xE3A0_6010, // mov r6, #0x10
+        0xE3A0_7008, // mov r7, #8
+        0xE3A0_8001, // mov r8, #1
+        0xE1C4_62B4, // loop: strh r6, [r4, #0x24]
+        0xE1D4_10B0, // ldrh r1, [r4]
+        0xE5C0_1000, // strb r1, [r0]
+        0xE1D5_21B6, // ldrh r2, [r5, #0x16]
+        0xE1D5_21B2, // ldrh r2, [r5, #0x12]
+        0xE1D5_21B4, // ldrh r2, [r5, #0x14]
+        0xE1D4_32B6, // ldrh r3, [r4, #0x26]
+        closing,
+        0xE1C4_72B4, // strh r7, [r4, #0x24]
+        0xEAFF_FFF5, // b loop
+        trace + 0x1_0000,
+        CTSI,
+        CTSI + 0x100,
+        trace + 0xFD_0000,
+    ])
+}
+
+/// The MCU's interrupt lock, its trace and its timer's counts take no device phase, and every section matches the node
+/// with them touched. Where an interrupt waits unmasked, taking and leaving the lock moves the MCU's line, so those
+/// writes touch their steps as ever.
+#[test]
+fn the_mcu_s_interrupt_lock_and_its_trace_are_quiet() {
+    const K: u64 = 6_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    let mut writes = Vec::new();
+    for waiting in [false, true] {
+        let make = |quiet: bool| {
+            let mut n = running_mcu(&bf, Some(&spin));
+            let b = n.fab().pdram_base() + 0x1000;
+            lay(&mut n, b, &locked_and_traced(false));
+            reset_cpu(&mut n, b);
+            if waiting {
+                // the software interrupts, always pending, unmasked: CTSIMCUIMCR3 <- 0xFFFF
+                n.fab_mut().write(By::Cpu(MCU_PC), 2, CTSI + 0x12, 0xFFFF);
+                let t = now(&n);
+                n.device_phase(t);
+                assert!(n.fab().devs().ctsi().irq_active(), "an interrupt waits");
+            }
+            n.set_mcu_quiet(quiet);
+            n
+        };
+        let (mut a, mut b) = (make(true), make(false));
+        let (pa, pb) = (a.fab().device_phases(), b.fab().device_phases());
+        let batched = interleaved_steps(&mut a, K);
+        interleaved_steps(&mut b, K);
+        assert_eq!(a.clock(), b.clock());
+        assert!(batched > K / 2, "{batched} of {K} steps batched");
+        let (da, db) = (a.fab().device_phases() - pa, b.fab().device_phases() - pb);
+        assert_eq!(b.mcu_quiet_writes(), 0, "the switch off");
+        assert!(
+            a.mcu_quiet_reads() > K / 4,
+            "the reads found quiet: {}",
+            a.mcu_quiet_reads()
+        );
+        if waiting {
+            assert!(da * 10 < db * 6, "the lock's writes left: {da} against {db}");
+        } else {
+            assert!(da * 4 < db, "the device phases gone: {da} against {db}");
+        }
+        writes.push(a.mcu_quiet_writes());
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "every section the touched accesses' (an interrupt waiting: {waiting})"
+        );
+    }
+    assert!(
+        writes[1] > 0 && writes[1] * 2 < writes[0],
+        "the trace's writes alone where the lock moves the line: {writes:?}"
+    );
+}
+
+/// The message a write of the MCU's closes is printed at the same step, quiet accesses or not.
+#[test]
+fn a_message_closed_is_printed_at_its_step() {
+    const K: u64 = 3_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    let [a, b] = [true, false].map(|quiet| {
+        let mut n = running_mcu(&bf, Some(&spin));
+        let b = n.fab().pdram_base() + 0x1000;
+        lay(&mut n, b, &locked_and_traced(true));
+        reset_cpu(&mut n, b);
+        n.set_mcu_quiet(quiet);
+        let (_, lines) = interleaved_lines(&mut n, K);
+        (lines, sections_of(&mut n))
+    });
+    assert!(a.0.len() > 100, "messages printed: {}", a.0.len());
+    assert!(a == b, "the same lines at the same steps, and every section");
+}
+
 /// The MCU's reads of the busy die's status, polled as the 3220's flash driver does, take no device phase (the toggle
 /// bits still flip, each read still counted), and every section matches the node with the quiet ports off.
 #[test]
