@@ -957,7 +957,8 @@ pub(super) fn nextest_step_envs(
 }
 
 /// A trial binary's outcome as libtest-mimic writes it (`harness = false`; a run with its tier's switch set): the
-/// summary as the step's note; every trial ignored (their inputs absent) a skip with the reasons.
+/// summary as the step's note; every trial ignored (their inputs absent) a skip with the reasons, and none offered at
+/// all a skip too: a row that ran nothing has proved nothing.
 pub(super) fn mimic_outcome(res: (Outcome, String)) -> (Outcome, String) {
     match res {
         (Outcome::Pass, text) => {
@@ -987,6 +988,7 @@ pub(super) fn mimic_outcome(res: (Outcome, String)) -> (Outcome, String) {
                         text,
                     )
                 }
+                (Some(0), _) => (Outcome::Skip(String::from("no trial was offered")), text),
                 (Some(p), i) => (
                     Outcome::Noted(format!("{p} trial(s) passed, {} skipped", i.unwrap_or(0))),
                     text,
@@ -1218,7 +1220,7 @@ fn scenario_run(root: &Path, log: &str, with: &[&str], args: &[&str]) -> (Outcom
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{Outcome, against_pin, allowed_in, left_out_counted, scenarios_counted, skips_judged};
+    use super::{Outcome, against_pin, allowed_in, left_out_counted, mimic_outcome, scenarios_counted, skips_judged};
 
     /// A judge of the tree runs at its pinned version alone: another is a skip that says the line installing the pin,
     /// and a tool the pins do not name is a failure of the pins.
@@ -1239,6 +1241,26 @@ mod tests {
             _ => panic!("another version is a skip"),
         }
         assert!(matches!(against_pin("taplo", "0.10.0", &gate), Err(Outcome::Fail(_))));
+    }
+
+    /// A trial binary's row says how many trials passed; one that ran none is a skip, with its trials' reasons or
+    /// because it was offered none, and never a pass.
+    #[test]
+    fn a_trial_row_that_ran_nothing_is_a_skip() {
+        let of = |lines: &str, passed: u32, ignored: u32| {
+            let text = format!(
+                "{lines}test result: ok. {passed} passed; 0 failed; {ignored} ignored; 0 measured; 0 filtered out; \
+                 finished in 1.00s\n"
+            );
+            mimic_outcome((Outcome::Pass, text)).0
+        };
+        assert!(matches!(of("", 5, 2), Outcome::Noted(n) if n == "5 trial(s) passed, 2 skipped"));
+        assert!(
+            matches!(of("test [absent: no die] a ... ignored\n", 0, 1), Outcome::Skip(why) if why == "1 trial(s) skipped: no die")
+        );
+        assert!(matches!(of("", 0, 0), Outcome::Skip(why) if why == "no trial was offered"));
+        let failed = (Outcome::Fail(String::from("exit 101")), String::new());
+        assert!(matches!(mimic_outcome(failed).0, Outcome::Fail(_)));
     }
 
     /// A suite's log: libtest's lines around its rows' loud skips.
