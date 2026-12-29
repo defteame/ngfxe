@@ -88,23 +88,26 @@ export function shownPose(phone: { face: Pick<Face, "poses">; pose?: number | un
   return Number.isInteger(p) && p >= 0 && p < phone.face.poses.length ? p : 0;
 }
 
+/** The id of the pose a phone is shown in, which a choice for the phone in it is kept under; none on a phone of one. */
+export const poseId = (phone: { face: Pick<Face, "poses">; pose?: number | undefined }): string =>
+  phone.face.poses[shownPose(phone)]?.id ?? "";
+
+/** The computer's key that takes a phone's next pose, by its code, and as it is said. */
+export const MOVE_KEY = "F8";
+
 /** The poses of a phone that opens, by their ids (`Face.poses`), and what taking each is called. */
 export const OPEN = "open";
-const MOVES: Readonly<Record<string, string>> = { [OPEN]: "Open", closed: "Close" };
-
-/** Whether what opens is a lid: a phone held sideways once it is open (a communicator), not one that unfolds in the
- *  hand. */
-const hasLid = (poses: readonly Pick<FacePose, "id" | "hold">[]): boolean =>
-  poses.some((p) => p.id === OPEN && p.hold === "right");
+const MOVES: Readonly<Record<string, string>> = { [OPEN]: "Open lid", closed: "Close lid" };
+/** What it is that opens and closes, the word of the bar's one control for both. */
+const LID = "Lid";
 
 /** A pose's own name. */
 const poseName = (pose: Pick<FacePose, "id" | "title">): string => (pose.title === "" ? pose.id : pose.title);
 
-/** What a move to a pose does, in words (its button's name, its tooltip): *Open the phone*, *Close the phone*; of a
- *  pose with no word of its own, *Show it folded*. */
+/** What a move to a pose does, in words (its button's name, its tooltip): *Open lid*, *Close lid*; of a pose with no word
+ *  of its own, *Show it folded*. */
 export function moveWords(pose: Pick<FacePose, "id" | "title">): string {
-  const word = MOVES[pose.id];
-  return word === undefined ? `Show it ${poseName(pose).toLowerCase()}` : `${word} the phone`;
+  return MOVES[pose.id] ?? `Show it ${poseName(pose).toLowerCase()}`;
 }
 
 /** What the notices' live region says of a pose taken: *The phone is open*. */
@@ -117,11 +120,9 @@ export interface NextMove {
   /** The pose it takes, its place in the face's and its id. */
   to: number;
   id: string;
-  /** The button's word (*Open*), and what it does in full (*Open the phone*). */
+  /** The button's word, *Lid* both ways, so it stays where it is and as wide; and what a press does (*Open lid*). */
   word: string;
   title: string;
-  /** The words the button has over all of the phone's poses, so its room can stay the same. */
-  words: string[];
 }
 
 /** The move a phone's button offers: to the first pose the one shown leads to (`FacePose.next`); null where it leads to
@@ -131,13 +132,13 @@ export function nextMove(phone: { face: Pick<Face, "poses">; pose?: number | und
   const to = poses[shownPose(phone)]?.next[0];
   const pose = to === undefined ? undefined : poses[to];
   if (to === undefined || pose === undefined) return null;
-  const lid = hasLid(poses) ? " lid" : "";
-  const wordOf = (p: FacePose) => {
-    const word = MOVES[p.id];
-    return word === undefined ? poseName(p) : `${word}${lid}`;
-  };
-  const reached = poses.map((p) => p.next[0]).flatMap((i) => (i === undefined ? [] : (poses[i] ?? [])));
-  return { to, id: pose.id, word: wordOf(pose), title: moveWords(pose), words: [...new Set(reached.map(wordOf))] };
+  return { to, id: pose.id, word: pose.id in MOVES ? LID : poseName(pose), title: moveWords(pose) };
+}
+
+/** What waits for the phone's next position says so: that one is taken first (*Open lid first*). */
+export function moveFirst(phone: { face: Pick<Face, "poses">; pose?: number | undefined }): string {
+  const move = nextMove(phone);
+  return move === null ? "Not in this position" : `${move.title} first`;
 }
 
 /** Whether a phone has a pose that its one button does not lead to from every other: the View menus then list them. */

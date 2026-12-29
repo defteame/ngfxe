@@ -24,6 +24,7 @@ import { Input, Label } from "@ngfxe/ui-kit/components/form";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { usePhoneUi } from "../PhoneUi";
 import { reducedMotion } from "@ngfxe/ui-kit/env";
+import { askMotion, followMotion, motionOffered } from "@ngfxe/ui-kit/gravity";
 import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
 import {
   columnAt,
@@ -49,11 +50,6 @@ const AIR = "#0b0b10";
 /** How much of the light the air keeps per sixtieth of a second while the strip swings (the eye's persistence, a fading
  *  trail). */
 const KEEP = 0.86;
-
-/** Whether this browser offers device motion (`devicemotion`). */
-function motionOffered(): boolean {
-  return typeof window !== "undefined" && "DeviceMotionEvent" in window;
-}
 
 type Mode = "wave" | "still";
 
@@ -229,13 +225,9 @@ function Air({ text, mode, motion, face }: { text: string; mode: Mode; motion: b
   // the device's sideways acceleration, while the person asked for it
   useEffect(() => {
     if (!motion || mode !== "wave") return;
-    const on = (e: DeviceMotionEvent) => {
-      state.current.accel = e.acceleration?.x ?? e.accelerationIncludingGravity?.x ?? 0;
-    };
-    window.addEventListener("devicemotion", on);
-    return () => {
-      window.removeEventListener("devicemotion", on);
-    };
+    return followMotion((sideways) => {
+      state.current.accel = sideways;
+    });
   }, [motion, mode]);
 
   const place = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -297,11 +289,6 @@ export function WaveDialog() {
   const [mode, setMode] = useState<Mode>(() => (reducedMotion() ? "still" : "wave"));
   const [motion, setMotion] = useState(false);
   const shown = fitText(text);
-  const askMotion = async () => {
-    // Safari asks the person first; the others offer the events as they are
-    const ask = (DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> }).requestPermission;
-    if (ask === undefined || (await ask()) === "granted") setMotion(true);
-  };
   return (
     <Dialog
       open={open}
@@ -338,7 +325,7 @@ export function WaveDialog() {
               aria-pressed={motion}
               onClick={() => {
                 if (motion) setMotion(false);
-                else void askMotion();
+                else void askMotion().then(setMotion);
               }}
             >
               Motion sensors

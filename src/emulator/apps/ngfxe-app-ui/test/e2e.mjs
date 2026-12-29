@@ -159,6 +159,7 @@
 //   install-page  (--jar2 FILE --folder DIR) a game dropped on the running phone view's title, then a phone
 //            folder dropped on Home after stopping the phone
 //   retired  `?notice=link-retired`: the notice on Home, dismissed
+//   home-cards  (--shots DIR) the phones on the start page's cards, every one standing up (`./home-cards.mjs`)
 //   discard  Stop's choice that keeps nothing (`test_discard`)
 //   load     the page starts, the core answers, no exception, nothing asked of the browser
 //   own-dsp  a first visit's page asking for no DSP (`test_own_dsp`)
@@ -253,6 +254,7 @@ import { bfcacheScenes } from "./bfcache.mjs";
 import { clearedScenes } from "./cleared.mjs";
 import { clearedExport } from "./cleared-export.mjs";
 import { closedPage } from "./closed-page.mjs";
+import { homeCards } from "./home-cards.mjs";
 import { imageFacts } from "./image-facts.mjs";
 import { immersive } from "./immersive.mjs";
 import { storageHeld } from "./storage-held.mjs";
@@ -5887,6 +5889,7 @@ const all = {
   // the Skins page's scenes (`./skins-page-scenes.mjs`)
   ...skinsPageScenes(),
   retired: test_retired,
+  "home-cards": () => homeCards({ page, shots: opt("--shots", null) }),
   live: test_live,
   "live-denied": test_live_denied,
   "ask-granted": () => test_media_ask("granted"),

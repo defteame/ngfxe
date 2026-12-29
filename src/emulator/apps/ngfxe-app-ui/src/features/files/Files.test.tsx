@@ -11,6 +11,7 @@ import { App } from "../../app/App";
 import { createMockCore, type MockOptions } from "../../core/mock";
 import { DAMAGED } from "../../core/mockFiles";
 import type { Core, CoreEventName, FolderHeld } from "../../core/types";
+import { CONTENT_UNREAD } from "../../model/files/words";
 import { runningPhone } from "../../test/app";
 import { renderIn, started, type Harness } from "../../test/harness";
 import { loadFilesSection } from ".";
@@ -274,13 +275,17 @@ describe("Phone content beside a running phone", () => {
     expect(closed).toHaveBeenCalledWith("");
   });
 
-  it("is no section of a phone whose files cannot be read: the menu shows Actions, with Install alone", async () => {
+  it("is there of a phone whose files cannot be read, and says so", async () => {
     const h = await runningPhone("phone:extra-keys", { mock: { tickMs: 20, queue: true } });
     act(() => {
       h.store.getState().setMenu(true, "files");
     });
-    expect(h.store.getState().menu.section).toBe("actions");
-    expect(screen.queryByRole("button", { name: "Phone content" })).toBeNull();
+    expect(h.store.getState().menu.section).toBe("files");
+    expect(screen.getByText(CONTENT_UNREAD)).toBeInTheDocument();
+    // what goes into it is among its Actions, as on every phone
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
     expect(screen.getByRole("region", { name: "Install" })).toBeInTheDocument();
   });
 });

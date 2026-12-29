@@ -332,7 +332,7 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
 | A button: secondary (`outline` is its other name), a cluster or a toolbar group in a row, the palette's hint | none | `--tint`; `--tint-hover`, `--tint-pressed` |
 | A filled action: primary, destructive, a soft destructive | none | its hue; its own words' colour laid over it under the pointer and more while held (`--primary-hover`, `--primary-pressed`, `--destructive-hover`, `--destructive-pressed`), the soft one's tint a step up (`--destructive-tint-hover`) |
 | A ghost button, a row that goes somewhere (`Rows`, `RowButton`), a menu's or the palette's item | none | none; the hover step under the pointer (`overlay-hover`, `--hover`); a menu's highlighted item `--hover` with the ring inside it, the palette's chosen row too |
-| A choice in a track: a segment, a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover`, the chosen one's `--foreground` |
+| A choice in a track: a segment (a stepper's choices too; where several may be on, each with its mark), a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover`, the chosen one's `--foreground` |
 | The section or page shown: the side menu's icon, a bar's link; a tree's chosen row | none | `--nav-current`; the hover step laid over it under the pointer |
 | A state: a toggle on, a tile on, a recommended choice, a chosen radio card | the selection's line, `--selected-border` | `--selected`; on a card `--selected-card` |
 | A tone: a callout, a badge's edge, a choice that loses something | the tone at 30 % | the tone at 12 % |
@@ -348,7 +348,7 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
   - 6 px, `rounded-lg`: a card, a container, a menu, a popover, a tooltip, a toast;
   - 10 px, `rounded-xl`: a dialog or a sheet.
 - Shadows: none on a card, and one on a control: `--shadow-thumb`, under a chosen thumb, a switch's knob and the pill
-  that brings the bars back in the immersive view. What floats takes the menu's shadow where it is anchored
+  that brings the bars back in full screen. What floats takes the menu's shadow where it is anchored
   (`--shadow-menu`) and the overlay's where it is modal (`--shadow-overlay`). `--shadow-float` and `--shadow-sheet`
   hold the same two.
 - A sheet, the bottom sheet too, is one recipe: the popover's fill, `--edge` on its open sides, the overlay's shadow.
@@ -732,14 +732,42 @@ registrations.
 |---|---|---|---|
 | over the stage | the top bar: the wordmark, the way back (← All phones, asking as Stop asks), the phone's menus (the `menubar` placement), its name and state, the links (Guide, Privacy, Credits, the website, the source, *Try other projects*), the palette, Settings | the top bar, its menus as action sheets | nothing |
 | beside the stage | the rail and the panel (the section shown, under the kit's `PanelHeader`, on the kit's well); under 1024 px the rail, the panel a modal drawer beside it | the rail, each icon over its word, and the panel | — |
-| under the stage | one bar: the hint, the meters, and at its end the View menu and the size control (the phone's state is the top bar's alone) | as the desktop's, with a finger's targets | one bar: the meters, then View, Menu and the bar's toggle |
+| under the stage | one bar: the hint, the meters, and at its end the View menu and the size control (the phone's state is the top bar's alone) | as the desktop's, with a finger's targets | one bar: the meters, then the phone's controls, the app's button and the bar's toggle |
 | the menu | the panel | the panel | a sheet a finger drags (the kit's `BottomSheet`): its head the way back (← All phones, asking as Stop asks), the phone's name and state and ⋯ (the links among its items), the sections as tabs |
 
 On a phone that opens (a face whose positions lead to one another) the controls under the stage begin with one button,
-*Open* or *Close* (`features/phone/shell/PoseSwitch.tsx`): quiet as the others, with room for both words, so nothing
-beside it moves. On a phone's window the sound gives way to it first, then the network's bars, and on the narrowest the
-controls are their words alone (`lineShape`). The same is in the Phone menu and the palette. The View menus list the
-positions only where one button does not go through all of them.
+*Lid* (`features/phone/shell/PoseSwitch.tsx`): quiet as the others, one word open and closed, so nothing beside it
+moves; its sign, name and tooltip say what a press does (*Open lid*, *Close lid*). Until the person has opened or closed
+a phone once in this browser it is in the accent colour and says it in full where there is room (`told` in
+`registry/stage.tsx`); nothing in a bar is ever filled. The same is in the Phone menu and the palette. The View menus
+list the positions only where one button does not go through all of them. Pressed while the phone starts, the lid moves
+as soon as the phone runs. Until then *Lid* and the handle on the case look pressed, and a second press takes it back
+(`PhoneSession.poseWaits`).
+
+The bar on a phone's window is the same for every phone: the speed, the network's bars and the sound, a rule, then
+*Lid* where the phone opens, *View*, the app's button and the bar's toggle, each control its sign and its word
+(`barItems`, read from the two registries). On a page that lies on its side it is a rail along that side, in the same
+order. From 320 px up nothing of it is left out. How long each item is comes from one table (`shared/layout/line.ts`):
+where the edge is short every item gives the same share of its room, down to its least length, and where that is not
+enough the gauge beside the speed's figure goes. A wide window has the machine's time too, then the cell's name. Only
+what is live or wrong (the camera and the microphone in use, *Not saved*, a gateway that fails) takes the place of the
+network's bars where there is no room beside them, then of the sound and of the speed. A sound the browser holds back
+always stays.
+
+*View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
+shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
+screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Turn with my
+phone*, *Turn the menus*, whose words say what its next press turns), then *Appearance*. The View menus of the top bar
+and at the bar's end have the same order. What a state forbids now (a closed lid, *Screen and keys*, a window that lies
+on its side) stays in its place, grey, with its reason where its control was. What a phone can never use is left out, so
+such a row stands after those every phone has. The app's sheet has five tabs, *Actions*, *Content*, *Config*, *Snaps*
+and *Status*, and the rest under its ⋯; of a phone whose files can't be read *Content* says so. In a window that lies on
+its side a sheet has a cross in place of its handle.
+
+The lint keeps it so (the kit's `lint/homes.mjs`, the app's `scripts/lint-css.mjs`): the emulator's buttons for a phone
+are drawn in the bar's files alone, only the bar's sheet gives them a size, and the bar and the menus name no phone. How
+the device is held is read in the kit's `gravity.ts` alone. The names of a phone's keys stand in the app's list of
+them (`model/skin/keys.ts`) and in that of the PC keys that press them.
 
 The panel is `--chrome-panel` wide with its rail. It is `--chrome-panel-wide` under the comfortable density in a window
 1280 px wide or more, and under either from 1440 px (`widePanel`). The comfortable rail has room for a word under each
@@ -783,7 +811,23 @@ first, the next when that is answered or closed. It stands in what is free at th
 window has nothing free there, so it lies over the stage's top edge. It never covers a key but the power key: beside a
 key on the phone's edge it is narrower, and it ends above the display's last line and scrolls where its words need more
 (`asksSpan`, `stage/docks.ts`; every look of every board in every window in `docks.test.ts`). The camera's and the
-microphone's have a × (*Close*).
+microphone's have a × (*Close*). Once closed it stays away until the phone is opened anew or the browser's answer
+changes. In *Screen and keys* it stands in the strip of notes.
+
+What the page says of the phone (*Hold it sideways*, a phone that is off) stands in a strip over the bar on a phone's
+window, and over the phone on a larger one (`stage/NoteStrip.tsx`). The strip has room while something is said in it,
+and none after. *Hold it sideways* goes when it is answered or after ten seconds, not at a press of the phone, so
+nothing on the page moves because of a touch.
+
+*This display takes no touch* answers a press of such a display, once for each phone. It stands on the display, as that
+reads, along its lower edge and beside the words at its side (`closeup/UntouchedNote.tsx`). It goes after 4.5 seconds
+or at the next press anywhere, and has no press of its own. A display lower than 120 px on the page says *No touch
+here*.
+
+Only the place that is pressed lights up. A key of the phone may be there twice, on its case and as a word on its
+display. A pointer lights the one it presses. A key of the computer's lights the case's, or the word where no case is
+shown (`isShownDown`). Nothing of the page is drawn on a display at rest: a word there has a grey shade under the mouse
+and a deeper one while it is pressed.
 
 No key stays down under a question of the browser's. Every held key is let go of just before `getUserMedia` where the
 browser may ask, because the finger's lift may go to its question and never reach the page. Where the browser has kept
@@ -852,12 +896,12 @@ The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) a
 7. Toasts cover no primary action, and never the running phone's keys or screens.
 
    - The running phone's view gives the kit its room (`useToastRoom`), and the kit's `toastLane` places each toast
-     where it covers nothing. In the immersive view a notice that is no error is held and counted instead.
+     where it covers nothing. In full screen a notice that is no error is held and counted instead.
    - A menu or a popover that opens over a toast has it step aside, once, as it opens. The toast then stays where it
      stepped, so nothing moves under the pointer as the menu closes.
    - On a phone's window, words no clear lane holds stand across the whole bar, rising from its foot. They stand over
      the bar's controls while they show, and never over the keys. A press there outside the toast's own buttons is
-     the bar's, so View and Menu still answer. A toast just above the bar comes and goes where it stands, never
+     the bar's, so View and App still answer. A toast just above the bar comes and goes where it stands, never
      sliding over the bar. A phone turned on its side keeps a larger window's toast.
    - Every toast has its close at its top end, in every window and under every pointer. It is the kit's ghost × named
      *Close*, in a room kept for it beside the words. It closes the toast at once, as a swipe does (a swipe a pointer
@@ -875,11 +919,11 @@ What each UI breaks today stands in its baseline, and the list only shrinks.
 | a component | the kit (`src/components/`), its gallery entry, its row in the kit's README | wherever it is used, in both densities |
 | a difference of presentation between devices | a presentation component in the kit | wherever that component is used |
 | a token | `@ngfxe/ui-tokens`'s schema (group, axis, role, utility), then its value in every theme package; `npm run gen` | every component that reads it (the completeness check names a theme that lacks it) |
-| a command of the running phone | one registration in `features/phone/registry/commands.ts`: its items and its placements (`PLACEMENTS`: `menubar`, `palette`, `view`, `appearance`, `stage`, `more`) | the menus, the palette, the View menu and sheet, the phone sheet's ⋯, as it names them (`commands.test.ts`) |
+| a command of the running phone | one registration in `features/phone/registry/commands.ts`: its items and its placements (`PLACEMENTS`: `menubar`, `palette`, `view`, `appearance`, `stage`, `more`) | the menus, the palette, the View menu and sheet, the phone sheet's ⋯, as it names them (`commands.test.ts`); a row of View in the one order (`menus.test.ts`) |
 | an appearance's choice (the theme, the accent, the stage) | `features/theme/appearance.ts` (`appearanceIn`) | the Settings menu on the desktop and the tablet, the phone's View sheet's Appearance group, the palette (`shells.test.tsx`) |
 | a command of the page | one registration in `app/paletteCommands.tsx` (a key of its own: `PAGE_SCOPE`, `PAGE_KEYS`) | the palette, under its heading (`paletteCommands.test.ts`) |
 | a section of the running phone's menu | one row of `features/phone/registry/sections.ts` (its id in the store's `MENU_SECTIONS`) | the desktop's rail and panel, the phone sheet's tabs, the palette |
 | a meter of the running phone's status | one row of `features/phone/registry/meters.tsx` (its places: `bar`, `line`) | the desktop's status bar, the phone's status line (`shells.test.tsx`) |
 | a value of the phone's status that moves with every report, as its speed and time do | its name in `model/status/pulse.ts` (`Pulse`) | where a component asks the store for it alone (`useApp((s) => s.pulse.speed_pct)`); the phone's view isn't drawn again for it (`PhoneScreen.test.tsx`) |
-| a control of the stage | one row of `features/phone/registry/stage.tsx` (its places: `end`, `bar`, `aside`) | the bar's end, the phone's bar, a turned phone's corner, kept clear by *Fit* (`model/skin/scene.ts`) |
+| a control of the stage | one row of `features/phone/registry/stage.tsx` (its places: `end`, `bar`) | the bar's end, the phone's bar, kept clear by *Fit* (`model/skin/scene.ts`); in the list's order for every phone (`registry/bar.ts`, `bar.test.ts`) |
 | a difference between the shells | the shells' parts (`features/phone/shell/`), through `useShellLayout()` | that shell alone |

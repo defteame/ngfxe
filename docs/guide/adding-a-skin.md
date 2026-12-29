@@ -154,6 +154,8 @@ About the file:
 ## 3. Frame, scale and screen
 
 - `frame`: what a window shows, the phone's outline on the ground and about 16 pixels of ground round it.
+  The cards of the start page and of the Skins page fit the picture by it. One that is wider than it is high stands up
+  on a card, turned a quarter.
 - `scale`: picture pixels per millimetre of the phone. It is the phone's length on the picture over its published
   length: 934 pixels for 107 mm is `8.73`. It gives the phone its real size on screen.
 - `screens`: where a display of the face is drawn (`main`, or `sub` on a phone with a second). That is the display's

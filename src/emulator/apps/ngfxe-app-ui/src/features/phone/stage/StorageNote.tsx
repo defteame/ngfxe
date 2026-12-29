@@ -5,7 +5,7 @@
 import type { RefObject } from "react";
 
 import { useApp } from "../../../store/context";
-import { StorageSilent } from "../../chrome";
+import { STORAGE_SILENT } from "../../../model/status/storageWords";
 import { StageNote } from "./StageNote";
 
 /** The phone cannot start for now: the browser's database is silent. */
@@ -16,8 +16,8 @@ export function useStorageSilent(): boolean {
 /** The note over the phone (`box`: the phone's box, which it is drawn in). */
 export function StorageNote({ box }: { box: RefObject<HTMLElement | null> }) {
   return (
-    <StageNote box={box}>
-      <StorageSilent />
+    <StageNote box={box} variant="warning" data-storage-silent="">
+      <span className="text-pretty">{STORAGE_SILENT}</span>
     </StageNote>
   );
 }

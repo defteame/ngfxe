@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's menu on a phone's window (`docs/architecture/ui.md`, the shells): a bottom sheet a finger drags (the
 // kit's `BottomSheet`: part of the window or all of it, all only on a sideways window; a flick moves on, a drag down
-// closes). Its head is the desktop panel's (`PanelHeader`, the small size): the way back first, as the desktop's and
-// the tablet's bars have it (← All phones, asking as Stop asks), then the phone's name and state, and ⋯ (the registry's
-// `more` placement: key map, About, credits, Privacy, palette, links), `bar` controls (44 px hit area under a
-// finger), ← All phones a ghost with its words, ⋯ a ghost icon standing as far from the right as the name from the
-// left. Below, the sections as a tab strip (`../registry/sections.ts`, menu order, icon over a short word; five at
+// closes; there it has a cross in place of its handle, `./SheetClose.tsx`). Its head is the desktop panel's
+// (`PanelHeader`, the small size): the way back first, as the desktop's and the tablet's bars have it (← All phones,
+// asking as Stop asks), then the phone's name and state, and ⋯ (the registry's `more` placement: key map, About,
+// credits, Privacy, palette, links), `bar` controls (44 px hit area under a finger), ← All phones a ghost with its
+// words, ⋯ a ghost icon standing as far from the right as the name from the left. Below, the sections as a tab strip (`../registry/sections.ts`, menu order, icon over a short word; five at
 // most, `sheetTabs`, the rest under the ⋯, each a sub-page with a way back) and the section shown, scrolling inside the
 // sheet; the notices the immersive view held at its top. One overlay at a time: a head action's dialog or sheet opens
 // as this closes.
@@ -20,7 +20,7 @@ import { Menu, MenuContent } from "@ngfxe/ui-kit/components/menu";
 import { PanelHeader } from "@ngfxe/ui-kit/components/panel-header";
 import { TabLabel, Tabs, TabsList, TabsTrigger } from "@ngfxe/ui-kit/components/tabs";
 import { titleOf } from "../../../model/options/dsp";
-import { opensWide } from "../../../model/skin/closeUp";
+import { APP_WORD } from "../../../shared/layout/line";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { phoneName } from "../../../store/phones";
@@ -54,7 +54,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   if (turned !== turnedNow && !(open && openOverlays().some((o) => o.el.closest('[data-menu="sheet"]') === null)))
     setTurned(turnedNow);
   // a phone held sideways: a form takes the page for itself, and the phone is what follows it
-  const wide = useApp((s) => s.arrangementShown !== null);
+  const wide = useApp((s) => s.shownNow !== null);
   const form = useApp((s) => s.dialog !== null);
   useEffect(() => {
     if (wide && form && open) store.getState().setSheet(false);
@@ -86,8 +86,9 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
         snapPoints={turned ? TURNED : DETENTS}
       >
         <BottomSheetContent
-          title="Menu"
+          title={APP_WORD}
           tall
+          handle={!turned}
           data-menu="sheet"
           finalFocus={() => {
             // the keyboard back, unless what the head's action opened has it already
@@ -127,7 +128,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
                 >
                   <EllipsisIcon />
                 </Button>
-                {turned && opensWide(phone.face) ? (
+                {turned ? (
                   <SheetClose
                     onClose={() => {
                       store.getState().setSheet(false);

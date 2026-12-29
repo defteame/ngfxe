@@ -14,7 +14,7 @@
 
 import { useEffect, type RefObject } from "react";
 
-import { boxOf, frameNow } from "@ngfxe/ui-kit/frame";
+import { laidBoxOf, laidNow } from "@ngfxe/ui-kit/frame";
 
 import { useApp } from "../../../store/context";
 import styles from "./Face.module.css";
@@ -101,12 +101,12 @@ function rowsOf(url: string): Promise<Rows | null> {
 
 /** The box that clips `el`: every clipping ancestor's, and the page's own (its root's box as the window shows it). */
 function clipOf(el: HTMLElement): Box {
-  const page = frameNow();
+  const page = laidNow();
   const r = { left: 0, top: 0, right: page.width, bottom: page.height };
   for (let e = el.parentElement; e && e !== document.documentElement; e = e.parentElement) {
     const cs = getComputedStyle(e);
     if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
-    const b = boxOf(e);
+    const b = laidBoxOf(e);
     r.left = Math.max(r.left, b.left);
     r.top = Math.max(r.top, b.top);
     r.right = Math.min(r.right, b.right);
@@ -172,7 +172,7 @@ export async function layOut(root: HTMLElement): Promise<void> {
   const anchor = anchorOf(root);
   const { echo, rim } = boxesOf(root);
   if (!anchor || !echo || !rim) return;
-  const R = boxOf(root);
+  const R = laidBoxOf(root);
   // a face not laid out (no size): nothing to lay out along
   if (R.width <= 0 || R.height <= 0 || root.offsetWidth <= 0) return;
   const clip = clipOf(root);
@@ -188,7 +188,7 @@ export async function layOut(root: HTMLElement): Promise<void> {
   // a page-pixel box in a look box's own pixels (each zero-size at its container's corner: the face's for the echo, a
   // picture's box for the rim)
   const originOf = (e: HTMLElement) => {
-    const b = boxOf(e);
+    const b = laidBoxOf(e);
     return { x: b.left, y: b.top };
   };
   const inEcho = originOf(echo);
@@ -221,7 +221,7 @@ export async function layOut(root: HTMLElement): Promise<void> {
     rimLuminance = { left: body ?? 0.5, right: body ?? 0.5 };
   }
   const parts = [...root.querySelectorAll("[data-lcd], [data-sub-display], [data-key]")]
-    .map((e) => boxOf(e))
+    .map((e) => laidBoxOf(e))
     .filter((b) => b.width > 0 && b.height > 0);
   const places = echoPlaces(roomOutside(o, clip), rimDepth(o, parts));
   const below: Element[] = [];

@@ -56,10 +56,9 @@ const px = (v: number) => `${Math.round(v * 10) / 10}px`;
 /** The strip's own dither: a `.stage-dither` filling the strip. */
 const STRIP_DITHER = { "--x": "50%", "--y": "50%", "--w": "100%", "--h": "100%" } as CSSProperties;
 
-/** An item's floor with several items (`StageGeometry.floors`): its box's middle, width, height and where it stands,
- *  rounded as the scene's own floor. */
-function floorOf(x: number, w: number, h: number, floor: number): CSSProperties {
-  return { "--fx": px(x + w / 2), "--fw": px(w), "--fh": px(h), "--fy": px(floor) } as CSSProperties;
+/** An item's own floor (`StageGeometry.floors`), rounded as the scene's. */
+function floorOf(x: number, y: number, w: number, h: number): CSSProperties {
+  return { "--fx": px(x), "--fy": px(y), "--fw": px(w), "--fh": px(h) } as CSSProperties;
 }
 
 /** The layers, rendered again only when the scene's boxes change or the banding strip comes or goes. */
@@ -88,7 +87,7 @@ const Lights = memo(function Lights({
   sx: number;
   sy: number;
   floor: number;
-  /** Each item's floor with several items, joined into one string so the memo compares it. */
+  /** Each item's own floor, joined into one string so the memo compares it. */
   floors: string;
   dpr: number;
   strip: boolean;
@@ -122,8 +121,8 @@ const Lights = memo(function Lights({
         <div className="stage-floor" />
       ) : (
         floors.split(";").map((f) => {
-          const [x = 0, w = 0, h = 0, at = 0] = f.split(",").map(Number);
-          return <div key={f} className="stage-floor" data-item="" style={floorOf(x, w, h, at)} />;
+          const [x = 0, y = 0, w = 0, h = 0] = f.split(",").map(Number);
+          return <div key={f} className="stage-floor" data-item="" style={floorOf(x, y, w, h)} />;
         })
       )}
       {/* the banding test strip: over the other layers, under the phone */}
@@ -482,7 +481,7 @@ export function Stage({ geometry: g, dpr, screen, paused }: StageProps) {
       sx={g.screen.x}
       sy={g.screen.y}
       floor={g.floor}
-      floors={g.floors.map((f) => `${f.x},${f.w},${f.h},${f.floor}`).join(";")}
+      floors={g.floors.map((f) => `${f.x},${f.y},${f.w},${f.h}`).join(";")}
       dpr={dpr}
       strip={strip}
     />

@@ -522,10 +522,9 @@ describe("the launcher's state", () => {
       asked: 0,
       group: null,
     });
-    // the menu's own, the phone's files among them where they can be read, and the developer's — the last — only while the
-    // developer options are shown
+    // the menu's own, the same for every phone, and the developer's — the last — only while the developer options are
+    // shown
     expect(menuSections(false)).toEqual(["actions", "files", "config", "keyboard", "snapshots", "status", "logs"]);
-    expect(menuSections(false, false)).toEqual(["actions", "config", "keyboard", "snapshots", "status", "logs"]);
     expect(MENU_SECTIONS).toEqual([...menuSections(false), "developer"]);
     expect(menuSections(true)).toEqual(MENU_SECTIONS);
     // a section asked for: the menu expanded there, the asking counted (the menu's focus), the panel kept

@@ -37,7 +37,7 @@
 // a live camera's or microphone's notice of working again takes away the error that said it could not
 // (`../model/status/noticeSubject.ts`), and a save of the files that an earlier one left out takes away its warning.
 // That a snapshot was not loaded is of the phone it was for: gone once another loads, or that phone stops or starts
-// again.
+// again. And *Call from …* goes as the phone rings: its own display says who calls.
 //
 // One channel an event: a file sent is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
 // the status line. A snapshot the browser's storage refused after its file was saved says so in the file's place, never
@@ -54,7 +54,7 @@ import type { AppState } from "../store/state";
 import { useApp, useAppStore } from "../store/context";
 import { ended } from "../store/content";
 import { noticeMs } from "../store/store";
-import { isCloseUp } from "../model/skin/closeUp";
+import { isLarge } from "../model/skin/shownAs";
 import { endSays, waitsForPerson } from "../model/content/says";
 import { EXPORT_INSTANCE } from "../model/files/words";
 import { importWords } from "../model/library/importWords";
@@ -63,6 +63,7 @@ import { lastSync, syncGoes } from "../model/messages/sync";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
 import { LEFT_OUT, LEFT_OUT_WHY } from "../model/status/leftOutWords";
+import { ringsFor } from "../model/status/calls";
 import { noticeSubject } from "../model/status/noticeSubject";
 import { STORAGE_UNSAVED } from "../model/status/storageWords";
 import { useShellLayout } from "../shared/layout/ShellProvider";
@@ -180,6 +181,8 @@ export function Toasts() {
     };
     const errors = new Set<ReturnType<typeof setTimeout>>();
     let failing: ReturnType<typeof setTimeout> | undefined;
+    // the call that was last said to be on its way
+    let calling: { id: number; text: string } | null = null;
     // the run that was told its sounds may be wrong
     let toldLeftOut: number | null = null;
     // the queue's items that wait for the person, and those behind them
@@ -195,8 +198,8 @@ export function Toasts() {
       const heldNow = s.soundHeld && s.phone?.options.sound === true;
       const heldBefore = before.soundHeld && before.phone?.options.sound === true;
       // (a phone close up has the sign among its controls)
-      const signed = isCloseUp(s.arrangementShown);
-      const signedBefore = isCloseUp(before.arrangementShown);
+      const signed = isLarge(s.shownNow);
+      const signedBefore = isLarge(before.shownNow);
       if (signed && !signedBefore) toast.dismiss(HELD_TOAST);
       const held = heldToast(heldBefore, heldNow, where.current.hint || signed);
       if (held === "show") {
@@ -321,6 +324,13 @@ export function Toasts() {
       // how the phone's last synchronisation ended: said in its dialog, or over with the next one
       const begun = syncGoes(s.sync) && !syncGoes(before.sync);
       if ((s.dialog === "sync" && before.dialog !== "sync") || begun) toast.dismiss(SYNC_TOAST);
+      // a call on its way that the phone rings for by now: its toast and the hint line's words
+      if (calling !== null && s.phone !== null && ringsFor(s.phone.status, calling.text)) {
+        toast.dismiss(subjectToast("call"));
+        const { id } = calling;
+        calling = null;
+        store.getState().clearNotice(id);
+      }
       // what waited for it, said or still to be said
       if (begun) toast.dismiss(subjectToast("sync"));
       // the phone's synchronisation seen to end, unless its dialog says so
@@ -357,12 +367,15 @@ export function Toasts() {
       const n = s.notice;
       if (n !== before.notice && n !== null) {
         const subject = noticeSubject(n.text);
-        if (n.answers)
+        if (subject === "call" && s.phone !== null && ringsFor(s.phone.status, n.text)) {
+          store.getState().clearNotice(n.id);
+        } else if (n.answers) {
+          if (subject === "call") calling = { id: n.id, text: n.text };
           (n.error ? toast.error : toast.info)(n.text, {
             duration: noticeMs(n.text, true),
-            ...(subject === "sync" ? { id: subjectToast(subject) } : {}),
+            ...(subject === "sync" || subject === "call" ? { id: subjectToast(subject) } : {}),
           });
-        else if (n.error) {
+        } else if (n.error) {
           // after the step that said it: the stop dialog, open again, may state it
           const run = runOf(s);
           const t = setTimeout(() => {

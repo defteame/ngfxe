@@ -9,23 +9,12 @@
 
 import { Fragment } from "react";
 
-import { slotsIn } from "@ngfxe/ui-kit/registry";
-import { cn } from "@ngfxe/ui-kit/utils";
 import { BarSep } from "../../chrome";
 import type { DspMode } from "../../../core/types";
 import type { BarShape } from "../../../shared/layout/shell";
 import type { SteadyStatus } from "../../../model/status/pulse";
 import type { SoundOut } from "../../../model/status/status";
-import { METERS, type Meter, type MeterPlace, type MeterProps } from "../registry/meters";
-
-/** A sideways window's card, two to a row: the speed and the network over the sound and the time, each in its own
- *  cell whatever else shows (a failing gateway, LIVE), which follows in the rows under them. */
-const CELLS: Readonly<Record<string, string>> = {
-  speed: "row-start-1 col-start-1",
-  network: "row-start-1 col-start-2",
-  sound: "row-start-2 col-start-1",
-  clock: "row-start-2 col-start-2",
-};
+import { metersShown, type Meter, type MeterPlace, type MeterProps } from "../registry/meters";
 
 /** The phone's status: the meters registered for `place` (`../registry/meters.tsx`); the desktop status bar's (`bar`)
  *  in `shape`, a rule between groups; the phone status line's (`line`) in a row with none. `sound`: where the phone's
@@ -38,8 +27,7 @@ export function StatusItems({
   sound = "on",
   failed = false,
   place = "bar",
-  column = false,
-  meters = METERS,
+  meters,
 }: {
   status: SteadyStatus;
   dsp: DspMode;
@@ -47,38 +35,18 @@ export function StatusItems({
   sound?: SoundOut;
   failed?: boolean;
   place?: MeterPlace;
-  /** A compact cluster two to a row (the status over the controls on a sideways phone's window). */
-  column?: boolean;
   meters?: readonly Meter[];
 }) {
   const props: MeterProps = { status, dsp, shape, sound, place, failed };
-  const shown = slotsIn(place, meters).filter((m) => m.shows?.(props) ?? true);
+  const shown = metersShown(props, meters);
   return (
-    <div
-      className={cn(
-        "shrink-0",
-        // packed two to a row (speed and network, sound and time, each in its cell: `CELLS`), each column's meters
-        // aligned at one edge, a narrower one floated in the card's middle
-        column
-          ? "grid grid-cols-[repeat(2,auto)] items-center justify-end justify-items-start gap-x-0.5 [&>[data-sep]]:hidden"
-          : "flex items-center gap-0.5",
-      )}
-      role="group"
-      aria-label="The phone's status"
-      data-meters=""
-    >
-      {shown.map((m, i) =>
-        column ? (
-          <div key={m.id} className={CELLS[m.id]} data-cell={m.id}>
-            <m.View {...props} />
-          </div>
-        ) : (
-          <Fragment key={m.id}>
-            {place !== "line" && i > 0 && shown[i - 1]?.group !== m.group ? <BarSep /> : null}
-            <m.View {...props} />
-          </Fragment>
-        ),
-      )}
+    <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="The phone's status" data-meters="">
+      {shown.map((m, i) => (
+        <Fragment key={m.id}>
+          {place !== "line" && i > 0 && shown[i - 1]?.group !== m.group ? <BarSep /> : null}
+          <m.View {...props} />
+        </Fragment>
+      ))}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The desktop's status bar while a phone runs. At its left the last word: a notice for six seconds (news, or an error
-// in red); else the key under the pointer, its name (a connector's: that it plugs in or out) then its PC keys, whole or
+// in red); else that a communicator's telephone is being switched, as long as that lasts; else the key under the pointer, its name (a connector's: that it plugs in or out) then its PC keys, whole or
 // not at all. The phone's state is the top bar's alone. The hint takes the room the rest leaves, never less than its
 // floor (`data-hint-floor`: the longest key name, 11rem); below that the meters and a development build's mark give
 // way; its whole text is its tooltip. At its right the phone's status (`../meters/StatusItems.tsx`): DSP, speed,
@@ -17,6 +17,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { DiagSlot, StatusBar } from "../../chrome";
 import { useApp, useAppStore } from "../../../store/context";
 import { keyTitle } from "../../../model/skin/keys";
+import { telephoneBeing } from "../../../model/skin/power";
 import { StatusItems } from "../meters/StatusItems";
 import { notKept } from "../../../model/status/storageWords";
 import { relayItem } from "../../../model/status/relayWords";
@@ -108,6 +109,7 @@ export function DesktopStatusBar({
   useToastBand("bottom", (rest) => rowBand(bar.current, bar.current, rest));
 
   const state = usePhoneState(phone);
+  const switching = phone ? telephoneBeing(phone) : null;
   const out = phone ? soundOut(phone.status, phone.options.sound, soundHeld) : "on";
   // what the bar holds: the table's shape for the width, less what its room cannot hold (`./useBarFit.ts`), tried again
   // whole where what it holds may have grown (shape, state word, density, the meters' set, the digit count of growing
@@ -132,10 +134,14 @@ export function DesktopStatusBar({
   let text: string | null = null;
   let tail: string | null = null;
   let tone: keyof typeof TONE = "dim";
-  // a notice saying no more than the state's word (Paused) is left to the top bar's badge
-  if (notice && notice.text !== state) {
+  // a notice saying no more than the state's word (Paused) is left to the top bar's badge, and one of what the page
+  // shows by itself (the phone opens) is read out alone
+  if (notice && notice.quiet !== true && notice.text !== state) {
     text = notice.text;
     tone = notice.error ? "error" : "text";
+  } else if (switching !== null) {
+    text = switching;
+    tone = "text";
   } else if (hover !== null && phone) {
     const name = phone.face.names[hover] ?? "";
     const plug = phone.face.kinds[hover] === "plug";
@@ -153,7 +159,7 @@ export function DesktopStatusBar({
   // the keys, whole or not at all (never cut to an ellipsis: the tooltip has them)
   const keysBox = useRef<HTMLSpanElement>(null);
   const keysWhole = useFitsWhole(keysBox, tail);
-  // the hint changes with the pointer: only the notices are read out (a live region of their own)
+  // the hint changes with the pointer: only the news is read out (a live region of its own)
   return (
     <StatusBar ref={bar} joined={joined}>
       {/* one line: the key's name, then its keys, which give way first and whole (`contain-inline-size`); its whole is
@@ -206,7 +212,7 @@ export function DesktopStatusBar({
       {/* a development build's diagnostics mark: the bar's last item, before what joins its end */}
       <DiagSlot />
       <div className="sr-only" role="status" aria-live="polite">
-        {notice?.text ?? ""}
+        {notice?.text ?? switching ?? ""}
       </div>
     </StatusBar>
   );

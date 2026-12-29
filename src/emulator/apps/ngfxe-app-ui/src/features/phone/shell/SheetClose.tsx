@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The close of a sheet on a phone's window held sideways, for a phone with a wide display: the sheet has nearly all of
-// its height, so there is little beside it to tap, and the page may lie turned in the window, where a pull down is not
-// one on the screen. Any other phone's sheet goes by a pull alone.
+// The close of a sheet on a phone's window held sideways, in place of the handle it has upright: the sheet has nearly all
+// of the height there, so there is little beside it to tap, and the page may lie turned in the window, where a pull down
+// is not one on the screen.
 
 import { XIcon } from "lucide-react";
 

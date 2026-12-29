@@ -228,7 +228,7 @@ export const COMMUNICATOR_PRODUCT = "GH-78";
 
 /** The communicator's displays: the wide one inside, and its cover's. */
 export const COMMUNICATOR_DISPLAYS = [
-  { id: "main", w: 640, h: 200 },
+  { id: "main", w: 640, h: 200, commands: 85 },
   { id: "cover", w: 130, h: 130 },
 ];
 
@@ -339,7 +339,7 @@ const WIDE_PLACES: Record<string, KeyPlace> = {
 };
 
 /** The face, from the demo board's, of a phone held sideways whose front is one wide display that takes touch, with no
- *  number keys. Its power key opens a list, where OK switches it off. */
+ *  number keys. Its power key opens a list, where OK switches it off, or the key held on. */
 export function wideOf(face: Face): Face {
   const more = ["select", ...Object.keys(WIDE_PLACES)].filter((name) => !face.names.includes(name));
   const names = [...face.names, ...more];

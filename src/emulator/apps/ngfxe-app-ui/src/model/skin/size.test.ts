@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
+import { SKIN_FACES } from "@ngfxe/core/skin-cases";
 import { describe, expect, it } from "vitest";
 
 import { MAX_SCALE } from "./layout";
 import {
   chosen,
+  fitsBetween,
   fitTimes,
+  isLeast,
   keptSize,
   keptText,
   nextScale,
@@ -17,6 +20,7 @@ import {
   shownBetween,
   shownScale,
   shownTimes,
+  sizedByPose,
   sizeKey,
   sizeOf,
   sizeText,
@@ -85,6 +89,38 @@ describe("the phone's size", () => {
     expect([stepped("fit", 2, m, 1), stepped("fit", 2, m, -1)]).toEqual([2, 1]);
     expect([stepped(two, 2, m, 1), stepped(two, 2, m, -1)]).toEqual([3, 1]);
     expect([stepped("fit", 3, null, 1), stepped("fit", 1, null, -1)]).toEqual([4, 1]);
+  });
+
+  it("shows a fit below the least scale under every ceiling, with no size smaller than it", () => {
+    const m = { fit: 1, between: { n: 2, times: 0.9 }, real: null };
+    for (const size of ["fit", chosen(1, m.fit), chosen(3, 4)] as const) {
+      expect([shownScale(size, m), shownTimes(size, 2, m), isLeast(size, 2, m)]).toEqual([2, 0.9, true]);
+    }
+    const two = chosen(2, m.fit);
+    expect([shownScale(two, m), shownTimes(two, 2, m), isLeast(two, 2, m)]).toEqual([2, 2, false]);
+    expect(stepped("fit", 2, m, 1)).toBe(2);
+    // between two scales the crisp one is smaller, and the least is the least with no measure too
+    expect(isLeast("fit", 2, { between: { n: 2, times: 1.7 }, real: null })).toBe(false);
+    expect([isLeast("fit", 1, null), isLeast("fit", 2, null)]).toEqual([true, false]);
+  });
+
+  it("stands between two crisp scales on a phone held sideways and on a communicator alone", () => {
+    const pose = { id: "a", title: "A", sensed: false, hold: "upright" as const, displays: [0], keys: [], next: [] };
+    const two = [{ ...pose, hold: "right" as const }, pose];
+    expect([0, 1].map((p) => fitsBetween({ form: "communicator", poses: two }, p))).toEqual([true, true]);
+    expect(fitsBetween({ form: "bar", poses: two.slice(0, 1) }, 0)).toBe(true);
+    // a fold keeps one size as it opens
+    expect([0, 1].map((p) => fitsBetween({ form: "fold", poses: [pose, pose] }, p))).toEqual([false, false]);
+  });
+
+  it("is a crisp scale on every shipped phone held upright, and on one that opens as large as it was", () => {
+    const upright = SKIN_FACES.filter(({ face }) => face.poses.every((p) => p.hold === "upright"));
+    expect(upright.length).toBeGreaterThan(10);
+    for (const { name, face } of upright.filter((f) => !sizedByPose(f.face)))
+      expect(
+        [0, 1].map((p) => fitsBetween(face, p)),
+        name,
+      ).toEqual([false, false]);
   });
 
   it("is never shown larger than as large as fits where it would stand in the stage", () => {

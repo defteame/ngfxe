@@ -33,21 +33,22 @@ export function speedWords(status: Speed): string {
   return pct === 0 ? SPEED.realtime : `${pct} %`;
 }
 
-/** The same as short as it stays true (a narrow bar): the figure where there is one (`100 %`; unlimited `250 %`, beside
- *  its bolt), else the state. */
-export function speedShort(status: Speed): string {
+/** What a bar writes beside the speed's sign, `whole` or as short as it stays true: the figure where there is one
+ *  (`100 %`; unlimited `250 %`, beside its bolt), else that the phone is paused. Before the first figure nothing: the
+ *  sign alone says that it is the speed's place. */
+export function speedSaid(status: Speed, whole: boolean): string {
   if (status.paused) return "Paused";
-  if (status.speed_pct !== 0) return `${status.speed_pct} %`;
-  return status.fast ? SPEED.unlimited : SPEED.realtime;
+  if (whole && status.fast) return speedWords(status);
+  return status.speed_pct === 0 ? "" : `${status.speed_pct} %`;
 }
 
 /** The widest the speed gets in each state, whole and short: what its slot keeps room for, so the bar only lays out
  *  again when the state changes. */
 export function speedWidest(status: Speed, whole: boolean): string {
   if (status.paused) return "Paused";
-  if (!status.fast) return status.speed_pct === 0 ? SPEED.realtime : "100 %";
-  if (status.speed_pct === 0) return SPEED.unlimited;
-  return whole ? `${SPEED.unlimited} · 1000 %` : "1000 %";
+  if (!status.fast) return "100 %";
+  if (!whole) return "1000 %";
+  return status.speed_pct === 0 ? SPEED.unlimited : `${SPEED.unlimited} · 1000 %`;
 }
 
 /** The network in the bar's words: the cell's name, `Registered`, `Searching…`, `No network`, `—` (the phone off, or

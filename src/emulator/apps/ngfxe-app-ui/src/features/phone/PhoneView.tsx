@@ -14,20 +14,10 @@
 // Where typing goes: the stage carries `data-typing` while a key would go to the phone (`keyRoute.ts`'s rule, asked as
 // the focus moves), and the face shows it as a glow round its outline (`./face/Face.module.css`).
 
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { seeHeldNotices, useHeldNotices, useToastsShown } from "@ngfxe/ui-kit/components/sonner";
-import { askFrame, boxOf, UPRIGHT } from "@ngfxe/ui-kit/frame";
+import { askFrame, laidBoxOf, UPRIGHT } from "@ngfxe/ui-kit/frame";
 import { fieldHasKeyboard, onOverlays, openOverlays, overlayOpen, type OpenOverlay } from "@ngfxe/ui-kit/overlay";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
@@ -62,19 +52,19 @@ import styles from "./face/Face.module.css";
 import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive } from "./immersive";
 import { focusBack as backFrom } from "./focusBack";
 import { menuFocus } from "./menu/menuFocus";
+import { Loupe } from "./Loupe";
 import { Failure } from "./panels/Failure";
 import { EarlierRunAsk } from "./panels/EarlierRunAsk";
 import { OldSnapshotDialog } from "./panels/OldSnapshotDialog";
 import { PhoneUiContext, useStageTouch, type PhoneActs, type PhoneUi } from "./PhoneUi";
 import { CloseUp } from "./closeup/CloseUp";
-import { Rail } from "./closeup/Rail";
-import { EdgeKeys } from "./closeup/EdgeKeys";
-import { KeyTip } from "./closeup/KeyTip";
-import { useF6, useWheelKeys } from "./closeup/usePageHands";
+import { usePageTurn } from "./closeup/usePageTurn";
+import { useF6, useNoSwipeBack, useWheelKeys } from "./closeup/usePageHands";
 import { useCloseUp } from "./closeup/useCloseUp";
 import { DesktopShell } from "./shell/DesktopShell";
 import { PhoneShell } from "./shell/PhoneShell";
 import { TabletShell } from "./shell/TabletShell";
+import { useCalm } from "./shell/useCalm";
 import { useMonitorDpi } from "./stage/SizeControl";
 import { StageArea } from "./stage/StageArea";
 import { useStageTransition } from "./stage/StageTransition";
@@ -225,23 +215,13 @@ function useFlash() {
   return { flashed, flash };
 }
 
-/** The stage with a row of keys under it, or alone. */
-function Beside({ keys, children }: { keys: ReactNode; children: ReactNode }) {
-  if (keys === null) return children;
-  return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-stage">
-      {children}
-      {keys}
-    </div>
-  );
-}
-
 export function PhoneView({ phone }: { phone: PhoneSession }) {
   const core = useCore();
   const store = useAppStore();
   // the shell (desktop, tablet, or phone-shaped window) and how the menu stands in it
   const { shell, menu: mode } = useShellLayout();
   const docked = shell !== "phone" && mode === "dock";
+  const calm = useCalm(shownPose(phone));
   // the phone's motion: every room or size change a person makes eased in from where it stood
   const transition = useStageTransition(store);
   // the stage's area (the phone's room) and the phone's box on it
@@ -251,6 +231,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const heldRef = useRef(new Map<number, number>());
   const [hover, setHover] = useState<number | null>(null);
   const [held, setHeldState] = useState<ReadonlySet<number>>(() => new Set());
+  const [pressedAt, setPressedAt] = useState<ReadonlyMap<number, string>>(() => new Map());
   // the pointers rocking the navigation key, and the keys a tap shows down for a moment
   const [rocks] = useState(() => new Map<number, Rock>());
   // the pen on a display that takes touch
@@ -370,9 +351,10 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   }, []);
   // an iPhone's tick comes with the tap's click as the finger lifts (`./stage/TapArea.tsx`)
   const tapTick = useApp((s) => s.feel.tick === "tap");
+  const { key } = phone;
   const { displays, kinds, names, nav, places } = phone.face;
   const down = useMemo(() => (flashed.size === 0 ? held : new Set([...held, ...flashed])), [held, flashed]);
-  const { close, facts, hands, railed, upright } = useCloseUp(core, phone, immersive, presenter, views);
+  const { close, facts, hands, upright } = useCloseUp(core, phone, immersive, presenter);
   const computer = facts !== null && shell !== "phone";
   const acts = useMemo<PhoneActs>(() => {
     /** A page point in the scene shown, the box as shown (scaled while a size change eases in), its scale taken off. */
@@ -380,7 +362,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       const at = touchAt.current;
       const own = box.current;
       if (!at || !own) return null;
-      const b = boxOf(own);
+      const b = laidBoxOf(own);
       const by = own.offsetWidth > 0 ? b.width / own.offsetWidth : 1;
       return { ...at, x: (x - b.left) / by, y: (y - b.top) / by, by };
     };
@@ -405,9 +387,18 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       hover: setHover,
       holding: (pointer) => heldRef.current.get(pointer) ?? null,
       pointers: () => heldRef.current,
-      setHeld: (pointer, k) => {
+      setHeld: (pointer, k, place) => {
         if (k === null) heldRef.current.delete(pointer);
-        else heldRef.current.set(pointer, k);
+        else {
+          heldRef.current.set(pointer, k);
+          setPressedAt((was) => {
+            if (was.get(k) === place) return was;
+            const now = new Map(was);
+            if (place === undefined) now.delete(k);
+            else now.set(k, place);
+            return now;
+          });
+        }
         setHeldState(new Set(heldRef.current.values()));
       },
       keyAt,
@@ -422,6 +413,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         return at && penAt(at.scene, displays, at.x, at.y, on);
       },
       pen,
+      aims: () => store.getState().precisePens.has(key),
       rocks,
       setRocked: (keys) => {
         setRockedState(new Set(keys));
@@ -442,6 +434,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     focusBack,
     flash,
     hands,
+    key,
     kinds,
     names,
     nav,
@@ -452,15 +445,30 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     tapTick,
   ]);
   const phoneUi = useMemo<PhoneUi>(
-    () => ({ ...acts, acts, held: down, rocked, awaited }),
-    [acts, down, rocked, awaited],
+    () => ({ ...acts, acts, held: down, rocked, awaited, pressedAt }),
+    [acts, down, rocked, awaited, pressedAt],
   );
+  useEffect(() => {
+    // the computer's keyboard presses a key at no place of the page
+    const typed = () => {
+      setPressedAt((was) => {
+        const now = new Map([...was].filter(([k]) => [...heldRef.current.values()].includes(k)));
+        return now.size === was.size ? was : now;
+      });
+    };
+    window.addEventListener("keydown", typed, true);
+    return () => {
+      window.removeEventListener("keydown", typed, true);
+    };
+  }, []);
   useWheelKeys(area, box, computer ? facts : null, hands);
   useF6(computer && facts.cells.length > 0, box, barsTop, immersive ? showBars : null, focusStage);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(hands, acts);
-  // a phone held sideways turns the page with it on a phone's screen that stands, unless it is to be upright
+  // a phone held sideways lies so on a phone's screen that stands, unless it is to be upright
   const sideways = phone.face.poses[pose]?.hold === "right";
+  useNoSwipeBack(sideways && shell === "phone");
+  usePageTurn();
   useLayoutEffect(() => {
     askFrame({ hold: sideways ? "right" : "upright", upright });
     // the form whose field turned the page upright: it stays so until the form is gone, whatever has the focus in it, or
@@ -498,6 +506,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   // the bands the bars keep for toasts (`./stage/toastBands.ts`)
   const [bands] = useState(makeBands);
 
+  const stageImmersive = { on: immersive, peek, away: bars.away, show: showBars, unseen, lift };
   const stage =
     close !== null ? (
       <CloseUp
@@ -514,28 +523,24 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         area={area}
         box={box}
         onTouchAt={onTouchAt}
-        showBars={showBars}
+        immersive={stageImmersive}
       />
     ) : (
       <>
-        {railed ? <Rail phone={phone} focus={focusStage} /> : null}
-        <Beside keys={computer && facts.display.touch ? <EdgeKeys phone={phone} facts={facts} /> : null}>
-          <StageArea
-            facts={facts}
-            railed={railed}
-            core={core}
-            phone={phone}
-            presenter={presenter}
-            views={views}
-            phoneUi={phoneUi}
-            fingers={fingers}
-            transition={transition}
-            area={area}
-            box={box}
-            onTouchAt={onTouchAt}
-            immersive={{ on: immersive, peek, away: bars.away && !railed, show: showBars, unseen, lift }}
-          />
-        </Beside>
+        <StageArea
+          facts={facts}
+          core={core}
+          phone={phone}
+          presenter={presenter}
+          views={views}
+          phoneUi={phoneUi}
+          fingers={fingers}
+          transition={transition}
+          area={area}
+          box={box}
+          onTouchAt={onTouchAt}
+          immersive={stageImmersive}
+        />
       </>
     );
   const Shell = shell === "phone" ? PhoneShell : shell === "tablet" ? TabletShell : DesktopShell;
@@ -545,20 +550,26 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         {/* as tall as the app (`#root`: `--app-h`), in the page's flow, never a fixed viewport-tall box (iOS's
             home-screen app leaves a band under one: `@ngfxe/ui-kit/frame`); the stage's ground reaching
             the window's edges under the safe areas */}
-        <div className="h-full bg-stage">
+        <div
+          className="relative h-full bg-stage"
+          data-calm={calm ? "" : undefined}
+          onMouseDownCapture={(e) => {
+            // a press that the phone does not take leaves the keyboard where it is
+            if (calm && !(e.target as Element).closest("button, a, input")) e.preventDefault();
+          }}
+        >
           <Shell
             phone={phone}
             stage={stage}
             overlays={
               <>
                 <Overlays focusBack={focusBack} />
-                {computer ? <KeyTip phone={phone} hover={hover} pressed={held.size > 0} /> : null}
+                <Loupe displays={displays} />
               </>
             }
             focus={focus}
             focusStage={focusStage}
-            hover={computer ? null : hover}
-            ownControls={railed || close?.own === true}
+            hover={hover}
             bars={bars}
             immersive={immersive ? (peek ? "peek" : "on") : undefined}
             barsTop={barsTop}

@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MPL-2.0
+// The window a test's page is in: its size, whether its pointer is a finger alone, and the glass it fills.
+
+import { vi } from "vitest";
+
+/** The test page's window, `width` by `height`, and whether its pointer is a finger alone: a phone's window, which is
+ *  its whole glass. `vi.restoreAllMocks` takes back all of it but the size. */
+export function page(width: number, height: number, finger = false): void {
+  const answers: Record<string, boolean> = finger
+    ? { "(hover: hover)": false, "(pointer: coarse)": true, "(any-pointer: fine)": false }
+    : {};
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((q: string) => {
+    const list = real(q);
+    const small = window.innerWidth < 640 || (finger && window.innerHeight < 500);
+    const answer = q.startsWith("(max-width: 639.98px)") ? small : answers[q];
+    Object.defineProperty(list, "matches", { get: () => answer ?? real(q).matches });
+    return list;
+  });
+  (
+    window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }
+  ).happyDOM.setViewport({ width, height });
+  vi.spyOn(window, "screen", "get").mockReturnValue({ width, height } as Screen);
+}

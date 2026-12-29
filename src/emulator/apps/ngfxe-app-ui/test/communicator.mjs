@@ -54,8 +54,8 @@ const LATER_START_MS = 100_000;
  *  for this long at most, ms of its time. */
 const QUIET_MS = 2000;
 const PAGE_MS = 20_000;
-/** From the cover's first picture to its idle display, which then stands, ms of its time. */
-const COVER_MS = 60_000;
+/** From the phone on its network to the cover's idle display, with the network's name and the clock, ms of its time. */
+const COVER_MS = 15_000;
 /** What the phone writes after a document was saved, ms of its time, before the phone is stopped. */
 const WRITTEN_MS = 20_000;
 
@@ -430,6 +430,10 @@ export async function communicatorScene({ page, die, at }, { shots }) {
     await step("back-closed", async () => {
       // saved closed and started from its snapshot: the cover as it was, with no key and no turn of the lid, long before
       // the phone draws there again
+      await untilMachine(p, (s) => s?.phone.net === "registered" || null, "the phone on its network", {
+        wall: WALL_MS,
+        guest: 60_000,
+      });
       await ran(COVER_MS);
       const before = await settled();
       await logged("first-start");

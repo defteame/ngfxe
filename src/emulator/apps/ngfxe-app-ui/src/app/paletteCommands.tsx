@@ -38,6 +38,7 @@ import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../model/guide/quickGuide";
 import { ALL_PHONES } from "../model/home/words";
 import { NOTICES_KEYWORDS, NOTICES_TITLE } from "../model/notices/recent";
 import { PRIVACY_TITLE } from "../model/privacy/notice";
+import { MOVE_KEY } from "../model/skin/views";
 import type { KeyBinding, Registration, Scope } from "@ngfxe/ui-kit/registry";
 import { appearanceIn } from "../features/theme";
 import { whyNot } from "../model/library/families";
@@ -321,3 +322,6 @@ export const PAGE_SCOPE: Scope<PageCtx, PagePlacement, PageMenu> = {
 
 /** The page's own keys, by the command each runs (the core's key map binds the phone's, by their ids). */
 export const PAGE_KEYS: readonly KeyBinding[] = [{ id: "palette", code: "KeyK", mod: true }];
+
+/** The page's keys for the running phone that need no Ctrl: only where the phone's key map leaves the key. */
+export const PHONE_PAGE_KEYS: readonly KeyBinding[] = [{ id: "move", code: MOVE_KEY }];

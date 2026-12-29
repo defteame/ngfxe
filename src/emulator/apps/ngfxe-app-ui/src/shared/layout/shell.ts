@@ -12,11 +12,11 @@
 // - **The menu's mode**: beside the stage (expanded or its rail) from 1024 px; its rail, with the expanded menu a
 //   sheet, from 640 × 480; else the sheet alone, as always in the phone's shell.
 // - **What the bars hold** at the window's width: the desktop's status bar (`barShape`) and the phone's bar
-//   (`lineShape`, upright and turned).
+//   (`./line.ts`'s `lineShape`), by the length of the edge it lies on.
 // - **phoneShaped**: the kit layout's `viewport === "phone"` (under 640 px wide, or under 500 px tall under a finger),
 //   in any host. The phone shell uses it in a browser, and the skin editor is read-only there.
 // - **The phone's own window** (the phone's shell; an installed app there is immersive by default), **turned** (wider
-//   than tall: the controls aside), **a finger's pointer** (the stage's controls 44 px) and **a finger's alone** (no
+//   than tall: its bar along the side), **a finger's pointer** (the stage's controls 44 px) and **a finger's alone** (no
 //   hovering or fine pointer: the phone's sheet holds the key map under its ⋯). No query reveals a keyboard, so a phone
 //   with a keyboard but no fine pointer counts as a finger's alone.
 
@@ -75,13 +75,17 @@ export interface BarShape {
   live: boolean;
   /** The DSP's word beside its sign, and the speed's words whole (else its figure). */
   words: boolean;
+  /** The speed's sign beside its figure. */
+  gauge: boolean;
   /** The machine's time. */
   clock: boolean;
+  /** The speed. */
+  speed: boolean;
   /** The network's bars, and the sound's sign. */
   network: boolean;
   sound: boolean;
-  /** The icons of the controls beside the status (their words always stay). */
-  icons: boolean;
+  /** The words of *Not saved* (else its sign). */
+  unsaved: boolean;
   /** The hint (a phone's window has the status alone: the hint is the menus' there). */
   hint: boolean;
   /** The size control whole at the bar's end, its steps beside its words (else folded into its one button). */
@@ -142,41 +146,14 @@ export function barShape(windowWidth: number): BarShape {
     levels: windowWidth >= BAR.levels,
     live: windowWidth >= BAR.live,
     words: windowWidth >= BAR.words,
+    gauge: true,
     clock: windowWidth >= BAR.clock,
+    speed: true,
     network: true,
     sound: true,
-    icons: true,
+    unsaved: true,
     hint: windowWidth >= BAR.hint,
     size: windowWidth >= BAR.size,
-  };
-}
-
-/** The least window width, CSS pixels, for the time and the cell's name in the phone's bar on a phone's window
- *  (`../../features/phone/shell/PhoneStatusLine.tsx`): the speed, the network's bars and the sound always fit beside
- *  View, Menu and ⌄ (320 px); the time from 460, the name from 560. */
-export const LINE = { clock: 460, cell: 560 } as const;
-
-/** The same beside a third control (Open or Close, on a phone that opens), which takes `third` of the bar: the sound
- *  gives way first, then the network's bars; below `icons` the controls are their words alone, so the speed stays. */
-export const LINE_MORE = { third: 71, icons: 340, network: 386, sound: 432 } as const;
-
-/** What the phone's bar holds of the meters in a window of this width (`side`: all of them, packed over the controls on
- *  a turned window; `more`: beside a third control): their signs and figures, never their long words. */
-export function lineShape(windowWidth: number, side = false, more = false): BarShape {
-  const width = more ? windowWidth - LINE_MORE.third : windowWidth;
-  const all = side || !more;
-  return {
-    steps: false,
-    cell: side || width >= LINE.cell,
-    levels: false,
-    live: false,
-    words: false,
-    clock: side || width >= LINE.clock,
-    network: all || windowWidth >= LINE_MORE.network,
-    sound: all || windowWidth >= LINE_MORE.sound,
-    icons: all || windowWidth >= LINE_MORE.icons,
-    hint: false,
-    size: false,
   };
 }
 
@@ -204,16 +181,14 @@ export interface ShellLayout {
   menu: MenuMode;
   /** What the desktop's status bar holds. */
   bar: BarShape;
-  /** What the phone's bar holds upright, and turned on its side (its meters packed over the controls). */
-  line: BarShape;
-  lineSide: BarShape;
-  /** The phone's bar upright beside a third control (a phone that opens). */
-  lineMore: BarShape;
+  /** How long the edge is that the phone's bar lies on, CSS pixels: the page's width, or the height of one that lies on
+   *  its side. */
+  barEdge: number;
   /** A phone-shaped window (`phoneShaped`), whatever the host and the shell drawn. */
   phoneShaped: boolean;
   /** A phone's own window (the phone's shell). */
   phoneWindow: boolean;
-  /** The phone's shell on a window turned on its side: its controls aside, no bar under the stage. */
+  /** The phone's shell on a window turned on its side: its bar along the side, none under the stage. */
   turned: boolean;
   /** The primary pointer is a finger's: what floats on the stage takes a finger's size. */
   coarse: boolean;
@@ -229,16 +204,16 @@ export interface ShellLayout {
  *  one asked for (a change waiting: `./ShellProvider.tsx`). */
 export function shellLayout(layout: Layout, size: Area, host: Host, shell: Shell = shellOf(layout, host)): ShellLayout {
   const phone = shell === "phone";
+  // the phone's bar stands at the glass's own foot: along the side of a page that lies on its side
+  const turned = phone && layout.orientation === "landscape";
   return {
     shell,
     menu: phone ? "sheet" : menuMode(size.width, size.height),
     bar: barShape(size.width),
-    line: lineShape(size.width),
-    lineSide: lineShape(size.width, true),
-    lineMore: lineShape(size.width, false, true),
+    barEdge: turned ? size.height : size.width,
     phoneShaped: phoneShaped(layout),
     phoneWindow: phone,
-    turned: phone && layout.orientation === "landscape",
+    turned,
     coarse: layout.pointer.coarse,
     fingerOnly: fingerOnly(layout.pointer),
     density: layout.density,
@@ -247,10 +222,9 @@ export function shellLayout(layout: Layout, size: Area, host: Host, shell: Shell
 }
 
 /** How the shell's bars stand: over the stage while the immersive view is on (`immersive`; away unless back for a
- *  while, `peek`), else in their rows. The phone's own bar can be hidden to its toggle (`collapsed`: upright, its face
- *  slides down and its row goes to the stage but for the safe area; turned, the status and controls fade beside the
- *  toggle), in the phone's shell only and never in the immersive view. Every bar moves the same way: a transform, with
- *  the toggle where it stands. */
+ *  while, `peek`), else in their rows. The phone's own bar can be hidden to its toggle (`collapsed`: its face
+ *  slides out at the glass's foot and its room goes to the stage but for the safe area), in the phone's shell only and
+ *  never in the immersive view. Every bar moves the same way: a transform, with the toggle where it stands. */
 export interface Bars {
   at: "in" | "over";
   away: boolean;

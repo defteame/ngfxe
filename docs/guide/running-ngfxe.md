@@ -177,18 +177,26 @@ phone start as fast as your computer can. It is off until you switch it on, and 
 
 ### The 9500 and the 7710
 
-You hold these two sideways, so the apps can also show them with a large display and large keys. Choose it in *View ›
-Shown as*; on a computer the bar has the same switch. Your choice is kept for that phone.
+You hold these two sideways, so the apps can also show only their screen and keys, both larger. Choose between *Screen
+and keys* and *Whole phone* at the top of *View*. Your choice is kept for that phone.
 
-- On a phone's screen they start with *Large keys*, turned on its side: turn your phone as well. *Upright*
-  has the display across the top and the keys under it, *Whole phone* the picture of the whole phone.
+- On a phone's screen the page lies on its side: turn your phone as well. The open 9500 starts with *Screen and keys*
+  there, since the keys of its picture are too small for a finger. *Upright* in *View* puts the display across the top
+  and the keys under it.
 - *Letters* shows the 9500's keyboard, and *Keys* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
   to keep it down for the next key.
-- *Close lid* and *Open lid* close and open the 9500. Closed, it is a telephone with a small display and its own keys.
-  Every start begins closed, and ngfxe switches the telephone on for you. The small display stays dark for about 50
-  seconds until then; you can open the lid at any time. A snapshot comes back as you left it.
+- *Close lid* and *Open lid* close and open the 9500, and so does F8. Closed, it is a telephone with a small display and
+  its own keys: letters are typed with the lid open.
+- Every start of the 9500 begins closed, and ngfxe switches the telephone on for you. The small display stays dark for
+  about 50 seconds until then, and the bar under the phone says how far the start is. You can open the lid at any time. A
+  snapshot comes back as you left it.
+- If the telephone is off, you can switch it on with the lid open. ngfxe closes the lid for a few seconds, holds the
+  power key and opens the lid again. The page says so as long as it takes, at most a minute. Move the lid yourself
+  meanwhile and it stays where you put it, with the telephone off.
 - *Full screen* hides the bars, and Esc leaves it again. The 9500's own Esc is then only its key left of 1.
-- A finger or the mouse is the 7710's pen.
+- A finger or the mouse is the 7710's pen. For small things turn on *View › Precise pen*: a glass over your finger shows
+  the display under it larger, and the pen taps where you lift. Keep the finger still until a ring comes, and the pen is
+  down: now it draws.
 - Menu and then Zoom, the upper key right of the display, lock the 7710's keys and pen. Its bar then has a padlock. The
   same two keys unlock it.
 

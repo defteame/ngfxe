@@ -34,8 +34,9 @@
 import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent, type PointerEvent } from "react";
 
 import { byFinger, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
-import { pointOf } from "@ngfxe/ui-kit/frame";
+import { laidPointOf } from "@ngfxe/ui-kit/frame";
 import type { Hands } from "../../model/input/latch";
+import type { Moment } from "../../model/input/aim";
 import type { Pen, PenPlace } from "../../model/input/pen";
 import { Rock } from "../../model/input/rock";
 import type { NavDown } from "../../model/skin/nav";
@@ -58,8 +59,11 @@ export interface PhoneUi {
   /** The key a pointer (`pointerId`) holds now, read at the event, not the render; null: none. */
   holding: (pointer: number) => number | null;
   pointers: () => ReadonlyMap<number, number>;
-  /** A pointer took a key, or let go of the one it held (null). */
-  setHeld: (pointer: number, key: number | null) => void;
+  /** A pointer took a key, or let go of the one it held (null); `place`: where on the page it pressed it
+   *  (`placeOf`). */
+  setHeld: (pointer: number, key: number | null, place?: string) => void;
+  /** Where the keys a pointer pressed at a place of their own were pressed, until the phone has let go of them. */
+  pressedAt: ReadonlyMap<number, string>;
   /** The key a finger at a page point (client pixels) presses by the touch areas (`contact`: the contact's half size,
    *  CSS pixels, 0 unknown), or null (the ground, a screen, a move); where the areas find none but the finger's element
    *  is a key's (`target`), that key. */
@@ -72,6 +76,8 @@ export interface PhoneUi {
   penAt: (x: number, y: number, on?: number) => PenPlace | null;
   /** The pen on such a display. */
   pen: Pen;
+  /** Whether a finger there aims before the pen touches ("Precise pen"). */
+  aims: () => boolean;
   /** The pointers rocking the navigation key now. */
   rocks: Map<number, Rock>;
   /** Where the keys go: the core, past the keys kept for the next one (`../../model/input/latch.ts`). */
@@ -98,7 +104,7 @@ export interface PhoneUi {
 
 /** The same without what the pointers hold now: one object for as long as the phone and its keys are the same, so a key
  *  drawn from it alone is drawn again only for a change of its own. */
-export type PhoneActs = Omit<PhoneUi, "held" | "rocked" | "awaited" | "acts">;
+export type PhoneActs = Omit<PhoneUi, "held" | "rocked" | "awaited" | "pressedAt" | "acts">;
 
 export const PhoneUiContext = createContext<PhoneUi | null>(null);
 
@@ -110,10 +116,29 @@ export function usePhoneUi(): PhoneUi {
 
 /** Whether a key is drawn down: a pointer holds it, or the machine has it down. The navigation key's under a pointer
  *  that rocks it are the pointer's alone: the machine lets go of the last direction a moment later (much later on a
- *  slow phone), and two would show down. */
-export function isShownDown(ui: Pick<PhoneUi, "held" | "rocked">, status: SteadyStatus, key: number): boolean {
-  return ui.held.has(key) || (keyDown(status, key) && !ui.rocked.has(key));
+ *  slow phone), and two would show down.
+ *
+ *  A key may stand at more than one place of the page: a button beside the display and the word the display shows for
+ *  it. Only the place that is pressed shows it, never its twin: `place`, this one's name (its element's `data-place`).
+ *  A key pressed at no place, by the computer's keyboard, is shown at the key itself and not at a word that `stands
+ *  for` it. */
+export function isShownDown(
+  ui: Pick<PhoneUi, "held" | "rocked" | "pressedAt">,
+  status: SteadyStatus,
+  key: number,
+  place = "",
+  standsFor = false,
+): boolean {
+  if (!ui.held.has(key) && (!keyDown(status, key) || ui.rocked.has(key))) return false;
+  const at = ui.pressedAt.get(key);
+  return at === undefined ? !standsFor : at === place;
 }
+
+/** The place a pointer's target is a key at; undefined: a key's only one, or beside a key. */
+const placeOf = (target: EventTarget | null): string | undefined => {
+  const el = target instanceof Element ? target.closest("[data-phone-keys] [data-key]") : null;
+  return el?.getAttribute("data-place") ?? undefined;
+};
 
 /** A tap's hold, ms of machine time (a key activated without a pointer). */
 export const TAP_MS = 150;
@@ -160,7 +185,7 @@ function take(core: Hands, ui: PhoneActs, e: PointerEvent, keep: boolean): void 
 /** A pointer's press of `key` until it lets go. */
 function press(core: Hands, ui: PhoneActs, e: PointerEvent, key: number, keep = false): void {
   take(core, ui, e, keep);
-  ui.setHeld(e.pointerId, key);
+  ui.setHeld(e.pointerId, key, placeOf(e.target));
   core.pressKey(key, true);
 }
 
@@ -180,7 +205,7 @@ function beginRock(core: Hands, ui: PhoneActs, e: PointerEvent, nav: NavDown): v
   };
   const rock = new Rock(
     nav.keys,
-    { ...pointOf(e), key: nav.key, wait: nav.wait },
+    { ...laidPointOf(e), key: nav.key, wait: nav.wait },
     {
       hold(key) {
         ui.setAwaited(null);
@@ -218,15 +243,18 @@ const CONTROLS =
 
 /** Where a pointer comes down on the navigation key that rocks, or null (`PhoneUi.navAt`). */
 function navOf(ui: PhoneActs, e: PointerEvent): NavDown | null {
-  const { x, y } = pointOf(e);
+  const { x, y } = laidPointOf(e);
   return ui.navAt(x, y, e.pointerType === "touch" ? contactOf(e) : null, e.target);
 }
 
-/** The pen goes to where its pointer is, kept on its display. */
-function penMoves(ui: PhoneActs, e: PointerEvent): void {
-  const { x, y } = pointOf(e);
-  const at = ui.pen.display === null ? null : ui.penAt(x, y, ui.pen.display);
-  if (at !== null) ui.pen.move(at);
+/** Where and when a pointer is, for the pen. */
+const momentOf = (e: PointerEvent): Moment => ({ ...laidPointOf(e), ms: e.timeStamp });
+
+/** The pen goes to where its pointer is, kept on its display, or lifts there. */
+function penMoves(ui: PhoneActs, e: PointerEvent, how: "move" | "up"): void {
+  const now = momentOf(e);
+  const at = ui.pen.display === null ? null : ui.penAt(now.x, now.y, ui.pen.display);
+  if (at !== null) ui.pen[how](at, now);
 }
 
 /** The stage area's handlers: a finger's (on the phone, and the ground round it where the side keys reach out), whose
@@ -252,11 +280,13 @@ function stageTouch(core: Hands, ui: PhoneActs) {
       if (e.button !== 0) return;
       const el = e.target instanceof Element ? e.target : null;
       if (el && !el.closest("[data-phone-keys]") && el.closest(CONTROLS)) return;
-      const { x, y } = pointOf(e);
+      const { x, y } = laidPointOf(e);
       const at = ui.penAt(x, y);
       if (at !== null) {
         take(core, ui, e, false);
-        ui.pen.put(e.pointerId, at);
+        const finger = e.pointerType === "touch" ? momentOf(e) : null;
+        if (finger !== null && ui.aims()) ui.pen.aim(e.pointerId, at, finger, ui.tick);
+        else ui.pen.put(e.pointerId, at, finger);
         return;
       }
       const nav = navOf(ui, e);
@@ -280,18 +310,18 @@ function stageTouch(core: Hands, ui: PhoneActs) {
         return;
       }
       if (pen) {
-        penMoves(ui, e);
+        penMoves(ui, e, "move");
         return;
       }
-      const at = pointOf(e);
+      const at = laidPointOf(e);
       rock?.move(at.x, at.y);
       // the stage has the pointer, so no key says it is under it: the one held is the hint line's
       if (e.pointerType !== "touch") ui.hover(ui.holding(e.pointerId));
     },
     onPointerUp(e: PointerEvent) {
-      const at = pointOf(e);
+      const at = laidPointOf(e);
       ui.rocks.get(e.pointerId)?.up(at.x, at.y);
-      if (ui.pen.is(e.pointerId)) penMoves(ui, e);
+      if (ui.pen.is(e.pointerId)) penMoves(ui, e, "up");
       lost(e);
     },
     onPointerCancel: lost,

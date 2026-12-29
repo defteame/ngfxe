@@ -23,7 +23,8 @@ export type Mark = "bar" | Arrow | "call" | "end" | LineMark;
 export type Arrow = "up" | "right" | "down" | "left";
 
 /** A sign drawn in lines (`./marks.ts`). */
-export type LineMark = "menu" | "home" | "edit" | "power" | "shift" | "tab" | "enter" | "back";
+export type LineMark =
+  "menu" | "home" | "edit" | "power" | "voice" | "volume" | "talk" | "shift" | "tab" | "enter" | "back";
 
 /** What a keyboard's key types beside its own sign, printed smaller on it. */
 export interface Signs {
@@ -32,6 +33,9 @@ export interface Signs {
   /** With the Chr key. */
   readonly chr?: string;
 }
+
+/** What a keyboard's key does with the Chr key beside typing, printed on it as a small drawing. */
+export type ChrAct = "synchronise" | "zoom in" | "zoom out" | "Bluetooth" | "infrared" | "light";
 
 interface KeyInfo {
   /** The board's name for it. */
@@ -48,15 +52,20 @@ interface KeyInfo {
   sub?: string;
   /** The sign drawn on it in place of its label. */
   mark?: Mark;
+  /** The sign on the page's button for it beside a phone's picture (`./edgePills.ts`), where the key has none of its own
+   *  or one that means nothing away from its phone (`+`). */
+  rim?: LineMark;
   /** The other signs on a keyboard's key. */
   signs?: Signs;
+  /** What a keyboard's key does with the Chr key, where that is no sign it types. */
+  withChr?: ChrAct;
   /** Its name in the keyboard's list where its title does not serve there (`Navigate up`). */
   line?: string;
   /** Its name in a sentence where its title in lower case does not read as one (`volume up key`). */
   words?: string;
 }
 
-type More = Pick<KeyInfo, "sub" | "mark" | "signs" | "line" | "words">;
+type More = Pick<KeyInfo, "sub" | "mark" | "rim" | "signs" | "withChr" | "line" | "words">;
 
 const key = (name: string, title: string, place: KeyInfo["place"], label = "", more: More = {}): KeyInfo => ({
   name,
@@ -73,12 +82,14 @@ const beside = (side: Beside["side"], half: Beside["half"]): KeyPlace => ({ on: 
 const pad = (row: number, col: number): KeyPlace => ({ on: "pad", row, col });
 const edge = (side: Edge["side"], slot: number): KeyPlace => ({ on: "edge", side, slot });
 
+/** The board's name for a key of a keyboard. */
+export const boardKey = (name: string): string => `kb-${name}`;
 /** A key of a keyboard that types a sign, `label` on it. */
-const typed = (name: string, title: string, label: string, signs?: Signs): KeyInfo =>
-  key(`kb-${name}`, title, undefined, label, signs ? { signs } : {});
+const typed = (name: string, title: string, label: string, signs?: Signs, withChr?: ChrAct): KeyInfo =>
+  key(boardKey(name), title, undefined, label, { ...(signs && { signs }), ...(withChr && { withChr }) });
 /** One that does something: with a word on it, or drawn with a sign. */
-const worked = (name: string, title: string, on: string | { mark: Mark }): KeyInfo =>
-  typeof on === "string" ? key(`kb-${name}`, title, undefined, on) : key(`kb-${name}`, title, undefined, "", on);
+const worked = (name: string, title: string, on: string | Pick<More, "mark" | "withChr">): KeyInfo =>
+  typeof on === "string" ? key(boardKey(name), title, undefined, on) : key(boardKey(name), title, undefined, "", on);
 /** A digit of it: the phone's keypad has one of the same sign. */
 const digit = (d: string, signs: Signs): KeyInfo => typed(d, `Keyboard ${d}`, d, signs);
 
@@ -104,7 +115,7 @@ const KEYBOARD: readonly KeyInfo[] = [
   digit("8", { shift: "*" }),
   digit("9", { shift: "(", chr: "{" }),
   digit("0", { shift: ")", chr: "}" }),
-  typed("equals", "Equals key", "=", { shift: "+" }),
+  typed("equals", "Equals key", "=", { shift: "+" }, "synchronise"),
   worked("backspace", "Backspace key", { mark: "back" }),
   worked("tab", "Tab key", { mark: "tab" }),
   ...Array.from("qwertyuiop", (c) => typed(c, `Key ${c.toUpperCase()}`, c.toUpperCase())),
@@ -116,17 +127,17 @@ const KEYBOARD: readonly KeyInfo[] = [
   typed("quote", "Quote key", "'", { shift: '"', chr: "~" }),
   worked("lshift", "Left Shift key", { mark: "shift" }),
   ...Array.from("zxcvbnm", (c) => typed(c, `Key ${c.toUpperCase()}`, c.toUpperCase())),
-  worked("up", "Arrow key: up", { mark: "up" }),
+  worked("up", "Arrow key: up", { mark: "up", withChr: "zoom in" }),
   typed("slash", "Slash key", "/", { shift: "?", chr: "\\" }),
   worked("rshift", "Right Shift key", { mark: "shift" }),
   worked("ctrl", "Ctrl key", "Ctrl"),
   worked("func", "Chr key", "Chr"),
   typed("comma", "Comma key", ",", { shift: "<" }),
   typed("fullstop", "Full stop key", ".", { shift: ">" }),
-  worked("space", "Space key", { mark: "bar" }),
-  worked("left", "Arrow key: left", { mark: "left" }),
-  worked("down", "Arrow key: down", { mark: "down" }),
-  worked("right", "Arrow key: right", { mark: "right" }),
+  worked("space", "Space key", { mark: "bar", withChr: "light" }),
+  worked("left", "Arrow key: left", { mark: "left", withChr: "Bluetooth" }),
+  worked("down", "Arrow key: down", { mark: "down", withChr: "zoom out" }),
+  worked("right", "Arrow key: right", { mark: "right", withChr: "infrared" }),
   worked("menu", "Menu key", "Menu"),
   worked("stick", "Joystick", { mark: "bar" }),
   ...(["up", "right", "down", "left"] as const).map((d) => worked(`stick-${d}`, `Joystick: ${d}`, { mark: d })),
@@ -152,7 +163,7 @@ export const KEYS: readonly KeyInfo[] = [
   // what they do on the phone that has them, by its user guide
   key("app1", "Zoom key", undefined, "A", { line: "Zoom" }),
   key("app2", "Switch view key", undefined, "B", { line: "Switch view" }),
-  key("voice", "Voice key", undefined, "Voice", { line: "Voice" }),
+  key("voice", "Voice key", undefined, "Voice", { mark: "voice", line: "Voice" }),
   key("0", "Key 0", pad(4, 1), "0"),
   key("1", "Key 1", pad(1, 0), "1"),
   key("2", "Key 2", pad(1, 1), "2", { sub: "abc" }),
@@ -166,9 +177,9 @@ export const KEYS: readonly KeyInfo[] = [
   key("*", "Star key", pad(4, 0), "*", { sub: "+", line: "Star" }),
   key("#", "Hash key", pad(4, 2), "#", { line: "Hash" }),
   key("power", "Power key", edge("top", 0), "Power", { mark: "power", line: "Power" }),
-  key("volup", "Volume up", edge("left", 0), "+", { words: "volume up key" }),
-  key("voldown", "Volume down", edge("left", 1), "-", { words: "volume down key" }),
-  key("ptt", "Push-to-talk key", edge("right", 0), "PTT", { line: "Push-to-talk" }),
+  key("volup", "Volume up", edge("left", 0), "+", { rim: "volume", words: "volume up key" }),
+  key("voldown", "Volume down", edge("left", 1), "-", { rim: "volume", words: "volume down key" }),
+  key("ptt", "Push-to-talk key", edge("right", 0), "PTT", { rim: "talk", line: "Push-to-talk" }),
   key("charger", "Charger", null, "Charger"),
   key("headset", "Headset", null, "Headset"),
   key("hook", "Headset button", null, "Headset button"),
@@ -183,6 +194,37 @@ export interface KeyFace {
   readonly names: readonly string[];
   readonly titles?: readonly (string | null)[] | undefined;
 }
+
+/** The keys of a keyboard the page asks for by what they are there for, by their names here alone. */
+export const BOARD = {
+  /** Held for another key's third sign. */
+  chr: boardKey("func"),
+  /** Held for a program's command. */
+  ctrl: boardKey("ctrl"),
+  /** Kept by one press until the next. */
+  caps: boardKey("caps"),
+  /** Out of a menu, and into it. */
+  leave: [boardKey("esc"), boardKey("menu")],
+  /** Held with another one by a thumb beside it. */
+  hold: [boardKey("func"), boardKey("lshift")],
+  /** On to the next field, and into it. */
+  go: [boardKey("tab"), boardKey("enter")],
+  /** The same with the one that takes a letter back between them. */
+  line: [boardKey("tab"), boardKey("backspace"), boardKey("enter")],
+  arrows: ["left", "up", "down", "right"].map(boardKey),
+} as const;
+
+const OF_BOARD: ReadonlySet<string> = new Set(KEYBOARD.map((k) => k.name));
+
+/** Whether a key is a keyboard's, or one of the command buttons beside its display. */
+export const isBoardKey = (name: string): boolean => OF_BOARD.has(name);
+
+/** Whether a key is the middle of a five-way key: a press of it says yes. */
+export const isMiddle = (name: string): boolean => name === "select" || name === boardKey("stick");
+
+/** Whether a text is typed with the phone's own keys: it has a keypad's digits, or a keyboard's letters. */
+export const hasTypingKeys = (face: Pick<Face, "names">): boolean =>
+  ["5", boardKey("a")].some((k) => face.names.includes(k));
 
 /** A key's facts, or undefined for a key this list does not know. */
 export function keyInfo(name: string): KeyInfo | undefined {
@@ -226,15 +268,15 @@ export function keyName(name: string, face?: KeyFace): string {
   return `${written}, ${title}`;
 }
 
-/** What the phone's power key switches (`Face.power_key`): the whole phone, by itself or through a list of the phone's
+/** What the phone's power key switches (`Face.power_key`): the whole phone, at once or through a list of the phone's
  *  own that it opens, or, on one whose telephone is a part of its own, that alone. The key is one of its own, or the
  *  End key of a phone without one (the Nokia 1600); null where the phone has neither. */
 export function powerKeyOf(face: Pick<Face, "functions" | "power_key">): PowerKey | null {
   return face.functions.some((of) => of.includes("power")) ? (face.power_key ?? "phone") : null;
 }
 
-/** Whether the phone has a power key that switches it off by itself: one that switches its telephone alone leaves it
- *  on, and one that opens a list waits for a person's choice there. */
+/** Whether the phone has a power key that switches it off at once: one that switches its telephone alone leaves it on,
+ *  and one that opens a list shows it first, for a person to choose there. */
 export function hasPowerKey(face: Pick<Face, "functions" | "power_key">): boolean {
   return powerKeyOf(face) === "phone";
 }

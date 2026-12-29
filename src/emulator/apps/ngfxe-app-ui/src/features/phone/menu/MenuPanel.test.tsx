@@ -74,8 +74,8 @@ describe("the menu's rail and panel", () => {
     const h = await phone();
     // (the developer's, an eighth and the last, is the menu's only while the developer options are shown:
     // `../../developer/Developer.test.tsx`)
-    expect(sectionsShown(false, true).map((s) => s.words)).toEqual(NAMES);
-    expect(sectionsShown(false, true).map((s) => s.id)).toEqual([...menuSections(false)]);
+    expect(sectionsShown(false).map((s) => s.words)).toEqual(NAMES);
+    expect(sectionsShown(false).map((s) => s.id)).toEqual([...menuSections(false)]);
     expect(SECTIONS.map((s) => s.id)).toEqual([...MENU_SECTIONS]);
     const menu = screen.getByRole("complementary", { name: "Menu" });
     const stage = screen.getByRole("application", { name: /the phone/i });

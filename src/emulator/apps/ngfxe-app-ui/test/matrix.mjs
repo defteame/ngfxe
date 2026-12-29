@@ -1970,7 +1970,7 @@ const SCREENS = {
       await d.escape();
     });
     await d.state("phone-immersive", async () => {
-      await d.command("Immersive view");
+      await d.command("Full screen");
       // its bars may stay over the stage a few seconds (`PEEK_MS`, longer while anything is open): shot once away
       await d.wait('[data-immersive="on"]', 15000);
       await d.shot("phone-immersive");
@@ -2488,7 +2488,7 @@ const SCREENS = {
     await d.go();
     await startDemo(d);
     await d.state("phone-held-notices", async () => {
-      await d.command("Immersive view");
+      await d.command("Full screen");
       await d.wait('[data-immersive="on"]', 15000);
       if (!(await d.ctx.page.eval(NOTIFY("Text message from +15550100 on its way"))))
         d.absent("no page module to say a notice through: a build");
@@ -2781,7 +2781,7 @@ const SCREENS = {
       await d.shot("phone-open");
     });
     // close up: on a phone's window the keyboard's letters, its other ways in View, and each of them; on a larger one
-    // the bar's switch
+    // the first rows of View's menu
     await d.state("phone-letters", async () => {
       if (!(await d.has('[data-tool="letters"]'))) d.absent("its letters stand under the display here, or it is whole");
       await d.press('[data-tool="letters"]');
@@ -2789,9 +2789,9 @@ const SCREENS = {
       await d.press('[data-tool="letters"]');
     });
     await d.state("phone-ways", async () => {
-      if (!(await d.has('[data-tool="view"]'))) d.absent("the bar's switch has them here (phone-large)");
+      if (!(await d.has('[data-tool="view"]'))) d.absent("View's menu has them here (phone-large)");
       await d.press('[data-tool="view"]');
-      await d.wait('[role="radiogroup"][data-shown-as]', 5000);
+      await d.wait('[data-sheet-row="shown-as"]', 5000);
       await d.shot("phone-ways");
       await d.press('[data-item="as-whole"]');
     });
@@ -2799,14 +2799,19 @@ const SCREENS = {
       if (!(await d.has("[data-rail]"))) d.absent("phone-open is the whole phone here");
       await d.shot("phone-whole");
       await d.press('[data-tool="view"]');
-      await d.press('[data-item="as-drawn"]');
+      await d.press('[data-item="as-large"]');
     });
     await d.state("phone-large", async () => {
       if (await d.has("[data-tool]")) d.absent("a phone's window: phone-open");
-      await d.press("[data-shown-as] button", "Large");
+      const choose = async (way) => {
+        await d.press("[data-stage-view]");
+        await d.wait('[role="menuitemradio"]', 5000);
+        await d.press('[role="menuitemradio"]', way);
+      };
+      await choose("Screen and keys");
       await d.wait("[data-close-up]", 5000);
       await d.shot("phone-large");
-      await d.press("[data-shown-as] button", "Whole");
+      await choose("Whole phone");
     });
     await d.state("phone-closed", async () => {
       await d.press('[data-pose-switch="closed"]');
@@ -3190,7 +3195,7 @@ const VIBRA_UP = `(() => {
 
 /** The phone's chrome round its stage: on a window turned on its side the stage's bottom right corner (the status over
  *  the controls, the bar's toggle beside them: `src/features/phone/stage/StageArea.tsx`), else the bar under the stage
- *  (`src/features/phone/shell/PhoneStatusLine.tsx`, its controls `PhoneControls.tsx`); never the face, whose look moves
+ *  (`src/features/phone/shell/PhoneStatusLine.tsx`, its controls `../registry/stage.tsx`); never the face, whose look moves
  *  by design. */
 const CHROME = "[data-stage-controls], [data-status-line], [data-phone-controls]";
 

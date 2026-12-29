@@ -2,8 +2,9 @@
 // e2e.mjs's `pen` scene, on the demo core's phone of one wide display that takes touch (`skins=wide`), which draws where
 // it is touched: a finger in an upright phone's window, a sideways one and a tablet's, the mouse in a desktop's. The
 // four places a phone asks for to measure its film each leave a dot at their own pixel; a line drawn off the display
-// goes on along its edge and presses none of the keys there; two fingers change no size while the first one draws; and
-// on a phone larger than the stage a line scrolls nothing. A key beside the display is still a key. The phone is close
+// goes on along its edge and presses none of the keys there; two fingers change no size while the first one draws; on a
+// phone larger than the stage a line scrolls nothing; and with *Precise pen* the phone is touched where a finger lifts,
+// not on its way there. A key beside the display is still a key. The phone is close
 // up at first in all four, and on the larger two whole after that, by the bar's switch; the page lies turned in the
 // window that stands: a finger is the pen where the display is then. The machine's side is the core's own tests'.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -146,13 +147,15 @@ export async function penScene({ page, url, tap, shots }) {
       await taps("a tap at each corner");
       await shot("taps");
 
-      // on a larger window the whole phone is the bar's other choice
-      const whole = "[data-shown-as] button:first-of-type";
-      const chosen = await p.eval(`document.querySelector(${JSON.stringify(whole)}) !== null`);
+      // on a larger window the whole phone is another choice of the bar's View menu
+      const chosen = await p.eval(`document.querySelector("[data-status-bar-end] [data-stage-view]") !== null`);
       if (chosen) {
-        const c = await settledCentre(p, whole);
-        if (viewport.mobile) await tap(p, c);
-        else await p.click(c.x, c.y);
+        for (const at of ["[data-status-bar-end] [data-stage-view]", '[role="menuitemradio"]']) {
+          await until(() => p.eval(`document.querySelector(${JSON.stringify(at)}) !== null`), 5000, at);
+          const c = await settledCentre(p, at);
+          if (viewport.mobile) await tap(p, c);
+          else await p.click(c.x, c.y);
+        }
         await until(async () => !(await closeUp()), 5000, "the whole phone");
         await sleep(400);
         box = await display(p);
@@ -205,6 +208,47 @@ export async function penScene({ page, url, tap, shots }) {
         await shot("large");
         for (let i = 0; i < 3; i++) await sizeStep(p, "Smaller");
         await sleep(400);
+      }
+
+      // a finger that aims first (*Precise pen*): a glass while it goes, the phone touched where it lifts and nowhere on
+      // the way
+      if (w === TURNED) {
+        const sheet = "[data-view-sheet]";
+        const has = (selector) => p.eval(`document.querySelector(${JSON.stringify(selector)}) !== null`);
+        await tap(p, await settledCentre(p, "[data-stage-view]"));
+        await tap(p, await settledCentre(p, `${sheet} [data-sheet-row="precise-pen"] [role="switch"]`));
+        const esc = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
+        await p.key(esc, true);
+        await p.key(esc, false);
+        await until(async () => !(await has(sheet)), 5000, "the View sheet closed");
+        const finger = (type, ...at) =>
+          p.send("Input.dispatchTouchEvent", { type, touchPoints: at.map((a) => fingerAt(a.x, a.y)) });
+        const [from, to] = [
+          [140, 90],
+          [200, 110],
+        ];
+        const round = ([x, y]) => ink(p, x - 12, y - 12, x + 13, y + 13);
+        await finger("touchStart", on(...from));
+        for (let i = 1; i <= 8; i++) {
+          await finger("touchMove", on(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8));
+          await sleep(20);
+        }
+        await sleep(120);
+        const aims = { glass: await has('[data-loupe="aims"]'), ink: (await round(from)).n + (await round(to)).n };
+        await shot("aims");
+        await finger("touchEnd");
+        await sleep(200);
+        const [left, dot, gone] = [(await round(from)).n, await round(to), !(await has("[data-loupe]"))];
+        const there =
+          dot.n > 0 && dot.n <= 25 && [dot.x, dot.y].every(([a, z], i) => Math.abs((a + z) / 2 - to[i]) <= 1);
+        steps.push({
+          name: "a finger that aims first",
+          ok: aims.glass && aims.ink === 0 && left === 0 && there && gone,
+          aims,
+          left,
+          dot,
+          gone,
+        });
       }
 
       const [pressed] = JSON.parse(await facts(p));

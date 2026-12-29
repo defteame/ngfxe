@@ -3,6 +3,8 @@
 // another: the status's `not_kept`): never
 // hidden while it lasts; its title says why and what keeps a moment all the same, and so does a tap (a notice).
 
+import { SaveOffIcon } from "lucide-react";
+
 import { cn } from "@ngfxe/ui-kit/utils";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
@@ -13,8 +15,9 @@ import { hostCan } from "../../../store/can";
 import { useApp, useAppStore } from "../../../store/context";
 
 /** The phone's state not kept (`why`: the storage's words): a mark on the bar while it lasts. Its title says why and
- *  what keeps a moment; tapped or clicked, a notice says the same (a finger has no title). */
-export function NotKeptMark({ status }: { status: SteadyStatus }) {
+ *  what keeps a moment; tapped or clicked, a notice says the same (a finger has no title). `words`: there
+ *  is room for them, else its sign stands there. */
+export function NotKeptMark({ status, words: worded = true }: { status: SteadyStatus; words?: boolean }) {
   const store = useAppStore();
   const files = useApp((s) => hostCan(s, "host_files"));
   const unsaved = unsavedOf(status, false);
@@ -35,7 +38,7 @@ export function NotKeptMark({ status }: { status: SteadyStatus }) {
           store.getState().say(words, true);
         }}
       >
-        Not saved
+        {worded ? "Not saved" : <SaveOffIcon aria-hidden="true" className="size-icon-xs" />}
       </button>
     </Badge>
   );

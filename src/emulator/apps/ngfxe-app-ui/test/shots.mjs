@@ -3313,7 +3313,7 @@ scenes.phones = async (srv, theme) => {
           if (first === "off") {
             await touchOn(p, '[role="menubar"] [role="menuitem"]', "View");
             await until(() => p.eval(`!!document.querySelector('[role="menu"]')`), 5000, "the View menu");
-            await touchOn(p, '[role="menu"] [role="menuitemcheckbox"]', "Immersive view");
+            await touchOn(p, '[role="menu"] [role="menuitemcheckbox"]', "Full screen");
             await until(
               () => p.eval(`document.querySelector("[data-immersive]")?.dataset.immersive === "on"`),
               5000,

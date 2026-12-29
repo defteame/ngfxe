@@ -98,6 +98,12 @@ menu's well too, with the well's own tokens.
 | `--menu-muted` (for `--muted-foreground`) | `--menu-control` | 6.26:1 | 4.5:1 |
 | `--muted-foreground` | `--stage` | 5.41:1 | 4.5:1 |
 | `--primary-foreground` | `--primary` | 5.50:1 | 4.5:1 |
+| `--primary` | `--background` | 5.43:1 | 4.5:1 |
+| `--primary` | `--card` | 5.67:1 | 4.5:1 |
+| `--primary` | `--popover` | 5.67:1 | 4.5:1 |
+| `--primary` | `--menu-well` | 4.68:1 | 4.5:1 |
+| `--primary` | `--menu-control` | 5.67:1 | 4.5:1 |
+| `--primary` | `--stage` | 4.90:1 | 4.5:1 |
 | `--destructive-foreground` | `--destructive` | 6.86:1 | 4.5:1 |
 | `--live-foreground` | `--live` | 5.25:1 | 4.5:1 |
 | `--faint-foreground` | `--background` | 3.78:1 | 3:1 |
@@ -361,6 +367,12 @@ menu's well too, with the well's own tokens.
 | `--menu-muted` (for `--muted-foreground`) | `--menu-control` | 6.28:1 | 4.5:1 |
 | `--muted-foreground` | `--stage` | 7.10:1 | 4.5:1 |
 | `--primary-foreground` | `--primary` | 7.79:1 | 4.5:1 |
+| `--primary` | `--background` | 7.73:1 | 4.5:1 |
+| `--primary` | `--card` | 7.27:1 | 4.5:1 |
+| `--primary` | `--popover` | 6.69:1 | 4.5:1 |
+| `--primary` | `--menu-well` | 8.21:1 | 4.5:1 |
+| `--primary` | `--menu-control` | 7.27:1 | 4.5:1 |
+| `--primary` | `--stage` | 8.21:1 | 4.5:1 |
 | `--destructive-foreground` | `--destructive` | 7.86:1 | 4.5:1 |
 | `--live-foreground` | `--live` | 5.25:1 | 4.5:1 |
 | `--faint-foreground` | `--background` | 3.65:1 | 3:1 |

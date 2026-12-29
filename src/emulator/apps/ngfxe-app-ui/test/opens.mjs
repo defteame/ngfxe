@@ -30,12 +30,12 @@ const ENTER = { code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, text: "\
 const ESCAPE = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
 /** Each pose: the display it shows, what its button does, and the words of the move to it. */
 const POSES = {
-  open: { display: "main", button: ["Close the phone", "Close lid"], leads: "closed", said: "The phone is open" },
-  closed: { display: "cover", button: ["Open the phone"], leads: "open", said: "The phone is closed" },
+  open: { display: "main", button: "Close lid", leads: "closed", said: "The phone is open" },
+  closed: { display: "cover", button: "Open lid", leads: "open", said: "The phone is closed" },
 };
 const RESUME = "Resume the phone first";
 /** The power key's row in Actions, its words, and what it says where the key does nothing. */
-const TELEPHONE = { row: "[data-power]", words: "Telephone on or off", wait: "Close the phone first" };
+const TELEPHONE = { row: "[data-power]", words: "Telephone on or off", wait: "Close lid first" };
 
 /** The phone as the page shows it: its pose, session and displays, its keys, the button, where the bar's controls
  *  stand, whether the phone is whole in what scrolls it, how far anything round it scrolls, and what the keyboard is
@@ -96,7 +96,7 @@ const stands = (now, id) =>
   now.displays.length === 1 &&
   now.displays[0] === POSES[id].display &&
   now.buttons.length === 1 &&
-  POSES[id].button.includes(now.buttons[0].name) &&
+  POSES[id].button === now.buttons[0].name &&
   now.buttons[0].leads === POSES[id].leads &&
   now.keys.length > 0 &&
   now.whole &&

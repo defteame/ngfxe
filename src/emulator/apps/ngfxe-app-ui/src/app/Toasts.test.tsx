@@ -69,6 +69,34 @@ describe("the toasts", () => {
     expect(await screen.findByText("Position request: allowed on the phone")).toBeTruthy();
   });
 
+  it("say a call that is on its way until the phone rings for it: its display says who calls", async () => {
+    const h = await phone();
+    const words = "Call from +15550123";
+    const said = () =>
+      [...document.querySelectorAll('[data-sonner-toast]:not([data-removed="true"])')].filter((t) =>
+        t.textContent.includes(words),
+      );
+    const answer = (id: number) => {
+      act(() => {
+        h.store.setState({ notice: { id, text: words, error: false, answers: true, until: Date.now() + 9000 } });
+      });
+    };
+    answer(993);
+    expect(await screen.findByText(words)).toBeTruthy();
+    act(() => {
+      h.core.command({ cmd: "call", from: "+15550123" });
+    });
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.call).toBe("ringing");
+      expect(said()).toHaveLength(0);
+    });
+    expect(h.store.getState().notice).toBeNull();
+    // it rang before the words came
+    answer(994);
+    expect(h.store.getState().notice).toBeNull();
+    expect(said()).toHaveLength(0);
+  });
+
   it("show the operator's settings answer whole, never cut, and keep it to read again", async () => {
     // the message word for word, as the core answers Send all settings on a phone that takes client
     // provisioning (`ngfxe-app-model`'s settings.rs)

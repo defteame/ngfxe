@@ -202,8 +202,12 @@ export interface PhoneSession {
    *  the core presses once the phone takes it, the start's own hold over, which on some phones is seconds later. */
   poweringOff?: number | null;
   /** The same on a phone whose power key switches its telephone alone (`Face.power_key`): which way it was pressed,
-   *  and the machine's time then (ms), kept until the telephone is there, or as long at most. */
+   *  and the machine's time then (ms), kept until the telephone is there or the core has given it up, or as long at
+   *  most ([[TELEPHONE_ON_MS]] on). */
   telephoneTo?: { on: boolean; since: number } | null;
+  /** The position a person asked for while the phone starts, taken as it runs; asked for once more, it is taken back
+   *  (`setPose`). Until then its lid's button and edge stay pressed. */
+  poseWaits?: number | null;
   /** What was chosen for the Pop-Port while something else was in it, put in once the port has been free for a while
    *  (`../model/options/plugs.ts`'s `popPortWaits`). Its choice shows it at once. */
   popPortNext?: PopPortNext | null;
@@ -453,6 +457,10 @@ export interface PhonesSlice {
    *  of the phone's, a notice says to switch it off there. In a position where the phone leaves the key unanswered,
    *  nothing is pressed, and a notice says what to do first. */
   pressPower(): void;
+  /** *Switch the telephone on*: in whatever position the phone is, the core moves it for the key where that is needed,
+   *  and back once the telephone is on (`telephone_on`). A telephone that is on, or not told of yet, is left alone.
+   *  On a phone whose key switches it whole it is `pressPower`. */
+  switchTelephoneOn(): void;
   /** Stop's *Switch off and stop* under way (the dialog says so). */
   switchingOff: boolean;
   /** Stop's *Stop and delete this phone instance*: stops the phone, then, once its files are written (the core
@@ -638,7 +646,7 @@ export interface AskSide {
   /** How many times in a row the browser refused it without a prompt (`../model/options/mediaWhere.ts`'s
    *  `markUnasked`); 0 once a refusal came otherwise, or it opened. */
   unasked: number;
-  /** Its bar closed by the person, until anything of this changes. */
+  /** Its bar closed by the person, until the answer is another one: a new use by the phone brings it back no more. */
   closed: boolean;
 }
 
@@ -1198,8 +1206,8 @@ export interface AppState
    *  which it says by listing the library again: a page reloaded meanwhile would lose them. */
   closing: boolean;
   /** The notice on the hint line: `answers` when it is the core's answer to a command the person just gave
-   *  ([`ANSWERED`]). */
-  notice: (Notice & { id: number; until: number; answers: boolean }) | null;
+   *  ([`ANSWERED`]); `quiet`: read out alone, for the page shows by itself what it says. */
+  notice: (Notice & { id: number; until: number; answers: boolean; quiet?: boolean }) | null;
   /** The snapshot that did not load into the running phone because another version of ngfxe made it: its dialog offers a
    *  phone made from the memory in it. */
   oldSnapshot: OldSnapshot | null;
@@ -1346,7 +1354,8 @@ export interface AppState
   setViews(views: readonly string[], said?: string): void;
   /** The phone brought in a pose (an index into `face.poses`; one it has not: nothing changes): its lid moved, where its
    *  software is told of it, and shown so once the machine's status says it; else the views of that pose shown alone.
-   *  The notices' live region says it (*The phone is open*). */
+   *  The notices' live region says it (*The phone is open*). While the phone starts its lid waits until it runs
+   *  (`PhoneSession.poseWaits`). */
   setPose(pose: number): void;
   photoFailed(): void;
   /** A view's picture could not be loaded: the view is not shown in this session, and the page says so once. */
@@ -1359,7 +1368,7 @@ export interface AppState
   /** The sound's queue chosen: kept (per browser, or by a host that keeps its own) and the sound's from now. */
   setAudioQueue(q: AudioQueue): void;
   say(text: string, error?: boolean): void;
-  showNotice(n: Notice): void;
+  showNotice(n: Notice & { quiet?: boolean }): void;
   /** `text` put on the clipboard, and said: "<what> copied", or why not. */
   copyText(text: string, what: string): void;
   clearNotice(id: number): void;

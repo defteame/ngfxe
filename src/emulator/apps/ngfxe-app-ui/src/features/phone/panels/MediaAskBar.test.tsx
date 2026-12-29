@@ -2,12 +2,13 @@
 // The stage's bars for the camera and microphone asked for on demand: their words by state, reason, host and browser,
 // shown only while there is something to answer, their buttons the store's.
 
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { AskSide } from "../../../store/state";
 import { renderIn, started } from "../../../test/harness";
 import { askRefusal } from "../../../store/live";
+import { NoteStripContext } from "../stage/NoteStrip";
 import { MediaAskBar, askWords } from "./MediaAskBar";
 
 const side = (p: Partial<AskSide>): AskSide => ({
@@ -122,6 +123,30 @@ describe("the stage's bars for the camera and the microphone requested on demand
     expect(h.store.getState().asks.camera.state).toBe("declined");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(document.querySelector("[data-media-ask]")).toBeNull();
+  });
+
+  it("stand in the strip over the bar where the view has one, with the same words and buttons", async () => {
+    const h = await started();
+    const strip = document.body.appendChild(document.createElement("div"));
+    const { container } = renderIn(
+      h,
+      <NoteStripContext value={strip}>
+        <MediaAskBar />
+      </NoteStripContext>,
+    );
+    act(() => {
+      h.store.setState({ asks: { camera: side({}), mic: side({ state: "denied", reason: "blocked" }) } });
+    });
+    expect(container.querySelector("[data-media-ask]")).toBeNull();
+    const ask = within(strip).getByRole("alert", { name: "Microphone access is blocked" });
+    expect(
+      within(ask)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual(["Close", "Test sound", "Ask again"]);
+    fireEvent.click(within(ask).getByRole("button", { name: "Close" }));
+    expect(strip.childElementCount).toBe(0);
+    strip.remove();
   });
 
   it("stand one at a time: what the browser asks about first, the next as that is answered or closed", async () => {

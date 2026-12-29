@@ -45,7 +45,7 @@ import { hostCan } from "./can";
 import type { AppState, Flow, PhoneSession, PhonesSlice } from "./state";
 import { refusalWords, where } from "../model/library/words";
 import { hasPowerKey, powerKeyOf } from "../model/skin/keys";
-import { listTurns, powerWaits, telephoneTurns } from "../model/skin/power";
+import { powerWaits } from "../model/skin/power";
 import type { SummaryHost } from "../model/options/summary";
 import { oldSnapshot } from "../model/status/status";
 import { unsavedOf } from "../model/status/storageWords";
@@ -54,6 +54,9 @@ import { elsewhere, familyOfPhone, familyOfferedFor, readBy, whyNot } from "../m
 /** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
  *  1.5 s, then the firmware's own shutdown). */
 export const SWITCH_OFF_MS = 20_000;
+/** How long the phone's state says that its telephone is being switched on, in the machine's time: longer than the core
+ *  tries, which says itself that it gave up. */
+export const TELEPHONE_ON_MS = 65_000;
 /** …given up sooner when the machine's time has not moved for this long of the page's (a stalled machine). A machine
  *  far slower than real time is waited for: on a loaded host a shutdown of a few seconds of machine time took over a
  *  minute of page time. */
@@ -285,6 +288,12 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     settledTimer = setTimeout(() => {
       get().keepMoved();
     }, SETTLED_MS);
+  };
+  /** A phone's telephone is being switched, said until it is (`PhoneSession.telephoneTo`). */
+  const turnTelephone = (on: boolean) => {
+    set(({ phone, pulse }) =>
+      phone === null ? {} : { phone: { ...phone, telephoneTo: { on, since: pulse.guest_ms } } },
+    );
   };
   const keepSnapshots = (key: string, list: SnapshotInfo[]) => {
     set({ snapshotsOf: { ...get().snapshotsOf, [key]: list } });
@@ -639,27 +648,42 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         get().showNotice({ text: wait, error: false });
         return;
       }
-      get().phoneCommand({ cmd: "power" });
-      if (powerKeyOf(p.face) === "telephone") {
-        // not told yet whether it is on (the phone starts still): which way the key switches it isn't known
-        if (p.status.telephone === undefined) {
-          get().showNotice({ text: "Power key held", error: false });
-          return;
-        }
-        const on = !p.status.telephone;
-        const telephoneTo = { on, since: get().pulse.guest_ms };
-        set((s) => (s.phone === null ? {} : { phone: { ...s.phone, telephoneTo } }));
-        get().showNotice({ text: telephoneTurns(on), error: false });
+      const apart = powerKeyOf(p.face) === "telephone";
+      if (apart && p.status.telephone === false) {
+        get().switchTelephoneOn();
         return;
       }
-      if (powerKeyOf(p.face) === "list") {
-        get().showNotice({ text: listTurns(p.status.powered), error: false });
+      // the start holds the key itself: a second press would take it out of its hands
+      if (apart && p.status.telephone === undefined && p.status.starting != null) {
+        get().showNotice({ text: "The phone is starting", error: false });
+        return;
+      }
+      // on its way off: a second press would be one too many, on a phone that shows a list first for another row of it
+      if (p.poweringOff != null) return;
+      get().phoneCommand({ cmd: "power" });
+      if (apart) {
+        // not told yet whether it is on (the phone starts still): which way the key switches it isn't known
+        if (p.status.telephone === undefined) get().showNotice({ text: "Power key held", error: false });
+        else turnTelephone(false);
         return;
       }
       // with its charger in, a phone that is off has power too: whether it is on, and takes the key yet, its status
       // doesn't say
       if (p.status.powered && !p.status.charger) set({ phone: { ...p, poweringOff: get().pulse.guest_ms } });
       else get().showNotice({ text: "Power key held", error: false });
+    },
+
+    switchTelephoneOn() {
+      const p = get().phone;
+      if (!p) return;
+      if (powerKeyOf(p.face) !== "telephone") {
+        get().pressPower();
+        return;
+      }
+      // on, not told yet (the phone starts still), or on its way
+      if (p.status.telephone !== false || p.telephoneTo != null) return;
+      turnTelephone(true);
+      get().phoneCommand({ cmd: "telephone_on" });
     },
 
     chooseView(product, view) {

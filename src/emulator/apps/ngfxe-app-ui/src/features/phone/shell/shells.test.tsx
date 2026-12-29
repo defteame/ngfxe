@@ -12,9 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvFile } from "@ngfxe/core";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
-import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
-import { BAR, barShape, LINE } from "../../../shared/layout/shell";
+import { BAR_HEIGHT, BAR_LENGTHWISE } from "../../../shared/layout/barHeights";
+import { APP_WORD } from "../../../shared/layout/line";
+import { BAR, barShape } from "../../../shared/layout/shell";
 import { BAR_KEY } from "../../../store/store";
+import { USED_KEY } from "../../../store/ui";
 import { StatusItems } from "../meters/StatusItems";
 import { itemsFor, PLACEMENTS } from "../registry/commands";
 import { METERS, type Meter } from "../registry/meters";
@@ -113,7 +115,7 @@ describe("the desktop's shell", () => {
     expect(document.querySelector("[data-phone-controls]")).toBeNull();
     // the immersive view: in the top bar's View menu, which holds view things alone (the appearance is Settings')
     await user.click(screen.getByRole("menuitem", { name: "View" }));
-    expect(await screen.findByRole("menuitemcheckbox", { name: "Immersive view" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitemcheckbox", { name: "Full screen" })).toBeInTheDocument();
     const topView = screen.getByRole("menu");
     for (const word of ["Theme", "Accent", "Stage", "Dark", "Minimal"])
       expect(within(topView).queryByText(word)).toBeNull();
@@ -142,9 +144,9 @@ describe("the desktop's shell", () => {
     // and in the stage's View menu, beside the size control (not the size: the control's own parts are there)
     await user.click(must(document.querySelector<HTMLElement>("[data-status-bar-end] [data-stage-view]")));
     const view = await screen.findByRole("menu", { name: "View" });
-    expect(within(view).getByRole("menuitemcheckbox", { name: "Immersive view" })).toBeInTheDocument();
+    expect(within(view).getByRole("menuitemcheckbox", { name: "Full screen" })).toBeInTheDocument();
     expect(within(view).queryByRole("menuitem", { name: "Larger screen" })).toBeNull();
-    await user.click(within(view).getByRole("menuitemcheckbox", { name: "Immersive view" }));
+    await user.click(within(view).getByRole("menuitemcheckbox", { name: "Full screen" }));
     expect(h.store.getState().immersive).toBe(true);
   });
 
@@ -341,11 +343,11 @@ describe("the phone's shell", () => {
       within(controls)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label") ?? b.textContent),
-    ).toEqual(["View", "Menu"]);
+    ).toEqual(["View", APP_WORD]);
     // the bar's toggle at its end, over the bar's own tab
     expect(within(line).getByRole("button", { name: "Hide bar" })).toHaveAttribute("aria-expanded", "true");
-    // the meters in the toasts' band, before the controls: at 390 px the speed, the network's bars and the sound (the
-    // time from 460, the cell's name from 560)
+    // the meters in the toasts' band, before the controls: the speed, the network's bars and the sound at every
+    // width; the time and the cell's name where all the rest has its room (`line.test.ts`)
     const band = must(line.querySelector<HTMLElement>("[data-toast-band]"));
     expect(band).not.toContainElement(controls);
     expect(
@@ -353,7 +355,6 @@ describe("the phone's shell", () => {
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, "")),
     ).toEqual(["Speed", "Network", "Sound"]);
-    expect(LINE).toEqual({ clock: 460, cell: 560 });
     // the line keeps its live status whatever needs the person (a toast says that over it): the sound held back, its
     // meter says so, the speed still there; a notice read out, never in the status's place
     act(() => {
@@ -369,8 +370,7 @@ describe("the phone's shell", () => {
     expect(line.querySelector("[data-hint]")).toBeNull();
     expect(line.querySelector("[data-speed]")).not.toBeNull();
     expect(within(line).getByRole("status")).toHaveTextContent("Saved");
-    // your camera and your microphone in use: a lamp each beside the speed, the network and the sound giving way to
-    // them on a window this narrow; gone with them
+    // your camera and your microphone in use: a lamp each after the three; gone with them
     const running = h.store.getState().phone;
     if (!running) throw new Error("no phone");
     const status = running.status;
@@ -383,12 +383,12 @@ describe("the phone's shell", () => {
       within(band)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, "")),
-    ).toEqual(["Speed", "Camera in use", "Microphone in use"]);
+    ).toEqual(["Speed", "Network", "Sound", "Camera in use", "Microphone in use"]);
     act(() => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
     });
     expect(band.querySelector("[data-live-lamp]")).toBeNull();
-    // a phone that isn't being saved: the mark whole beside the speed, the network and the sound giving way to it too
+    // a phone that isn't being saved: the mark whole after them
     act(() => {
       h.store.setState((s) => ({
         phone: s.phone && { ...s.phone, status: { ...status, not_kept: "the disk is full" } },
@@ -398,7 +398,7 @@ describe("the phone's shell", () => {
       within(band)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual([expect.stringContaining("%"), "Not saved"]);
+    ).toEqual([expect.stringContaining("%"), "", "", "Not saved"]);
     act(() => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
     });
@@ -413,8 +413,10 @@ describe("the phone's shell", () => {
     expect(within(view).getByRole("radiogroup", { name: "Theme" })).toBeInTheDocument();
     // every control of the sheet a name of its own
     expect(twice(controlNames(view))).toEqual([]);
-    await user.click(within(view).getByRole("switch", { name: "Immersive view" }));
+    await user.click(within(view).getByRole("switch", { name: "Full screen" }));
     expect(h.store.getState().immersive).toBe(true);
+    // a phone's screen has no Escape: nothing says so there
+    expect(document.querySelector("[data-way-out]")).toBeNull();
     act(() => {
       h.store.getState().setImmersive(false);
     });
@@ -423,8 +425,8 @@ describe("the phone's shell", () => {
       expect(screen.queryByRole("dialog", { name: "View" })).toBeNull();
     });
     // the menu's sheet: its head, its sections as tabs, the one shown
-    await user.click(await screen.findByRole("button", { name: "Menu" }));
-    const sheet = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(await screen.findByRole("button", { name: APP_WORD }));
+    const sheet = await screen.findByRole("dialog", { name: APP_WORD });
     expect(sheet).toHaveAttribute("data-menu", "sheet");
     // a quieter head: the kit's small one, led by the way Home as the desktop's bar is (← All phones, a ghost of the
     // bar's size with its words, asking as Stop asks), ⋯ a ghost icon at its end; no Stop of its own
@@ -465,8 +467,8 @@ describe("the phone's shell", () => {
       expect(screen.queryByRole("dialog", { name: "Privacy" })).toBeNull();
     });
     // and the key map, as the desktop's Help menu has it
-    await user.click(await screen.findByRole("button", { name: "Menu" }));
-    const again = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(await screen.findByRole("button", { name: APP_WORD }));
+    const again = await screen.findByRole("dialog", { name: APP_WORD });
     await user.click(within(again).getByRole("button", { name: "More" }));
     more = await screen.findByRole("menu", { name: "More" });
     expect(within(more).getByRole("menuitem", { name: "Keyboard map" })).toBeInTheDocument();
@@ -485,8 +487,8 @@ describe("the phone's shell", () => {
       return this.hasAttribute("data-stage-corner") && this.children.length > 0 ? 200 : 0;
     });
     const h = await phone();
-    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
-    expect([scroll.style.top, scroll.style.bottom]).toEqual(["0px", "0px"]);
+    const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
+    expect([room.style.top, room.style.bottom]).toEqual(["0px", "0px"]);
     act(() => {
       h.store.setState({ pending: { options: { sound: false }, dsp: null } });
     });
@@ -501,7 +503,7 @@ describe("the phone's shell", () => {
     expect([corner.style.left, corner.style.right, corner.style.bottom]).toEqual(["8px", "8px", "8px"]);
     // the phone laid out in the room between them, each band's inset above and below it
     await waitFor(() => {
-      expect([scroll.style.top, scroll.style.bottom]).toEqual([`${String(120 + 16)}px`, `${String(200 + 16)}px`]);
+      expect([room.style.top, room.style.bottom]).toEqual([`${String(120 + 16)}px`, `${String(200 + 16)}px`]);
     });
   });
 
@@ -513,8 +515,8 @@ describe("the phone's shell", () => {
       return this.querySelector("[data-media-ask]") ? 96 : 0;
     });
     const h = await phone();
-    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
-    const where = () => [scroll.style.top, scroll.style.right, scroll.style.bottom, h.store.getState().phone?.scale];
+    const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
+    const where = () => [room.style.top, room.style.right, room.style.bottom, h.store.getState().phone?.scale];
     const before = where();
     expect(before.slice(0, 3)).toEqual(["0px", "0px", "0px"]);
     // the page has none: the card that says so, its height read as it comes (by the observer of what its holder has)
@@ -538,8 +540,8 @@ describe("the phone's shell", () => {
     viewport(390, 844);
     await phone();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Menu" }));
-    const sheet = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(await screen.findByRole("button", { name: APP_WORD }));
+    const sheet = await screen.findByRole("dialog", { name: APP_WORD });
     for (const name of ["Incoming call…", "Incoming message…"]) {
       const row = within(sheet).getByRole("button", { name });
       row.focus();
@@ -560,13 +562,13 @@ describe("the phone's shell", () => {
       expect(screen.getByRole("application")).toHaveFocus();
     });
     // the sheet a key opened at its button and a key closes: that button again
-    const menu = screen.getByRole("button", { name: "Menu" });
+    const menu = screen.getByRole("button", { name: APP_WORD });
     menu.focus();
     await user.keyboard("{Enter}");
-    await screen.findByRole("dialog", { name: "Menu" });
+    await screen.findByRole("dialog", { name: APP_WORD });
     await user.keyboard("{Escape}");
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: APP_WORD })).toBeNull();
     });
     await waitFor(() => {
       expect(menu).toHaveFocus();
@@ -593,8 +595,8 @@ describe("the phone's shell", () => {
       ["Send internet settings"],
     ];
     for (const [name, send] of sends) {
-      await user.click(await screen.findByRole("button", { name: "Menu" }));
-      const sheet = await screen.findByRole("dialog", { name: "Menu" });
+      await user.click(await screen.findByRole("button", { name: APP_WORD }));
+      const sheet = await screen.findByRole("dialog", { name: APP_WORD });
       await user.click(within(sheet).getByRole("button", { name }));
       if (send !== undefined) {
         const window = await screen.findByRole("dialog", { name: name.slice(0, -1) });
@@ -603,9 +605,9 @@ describe("the phone's shell", () => {
       await gone();
     }
     // by the keyboard alone too: not back to the button that opened the menu
-    screen.getByRole("button", { name: "Menu" }).focus();
+    screen.getByRole("button", { name: APP_WORD }).focus();
     await user.keyboard("{Enter}");
-    within(await screen.findByRole("dialog", { name: "Menu" }))
+    within(await screen.findByRole("dialog", { name: APP_WORD }))
       .getByRole("button", { name: "Incoming call…" })
       .focus();
     await user.keyboard("{Enter}");
@@ -628,8 +630,8 @@ describe("the phone's shell", () => {
     const h = await phone();
     const user = userEvent.setup();
     expect(document.querySelector("[data-shell]")).toHaveAttribute("data-shell", "phone");
-    await user.click(await screen.findByRole("button", { name: "Menu" }));
-    let sheet = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(await screen.findByRole("button", { name: APP_WORD }));
+    let sheet = await screen.findByRole("dialog", { name: APP_WORD });
     const strip = () => within(sheet).getByRole("tablist", { name: "Menu sections" });
     expect(
       within(strip())
@@ -648,7 +650,7 @@ describe("the phone's shell", () => {
     await waitFor(() => {
       expect(h.store.getState().menu).toMatchObject({ section: "keyboard", sheetOpen: true });
     });
-    sheet = await screen.findByRole("dialog", { name: "Menu" });
+    sheet = await screen.findByRole("dialog", { name: APP_WORD });
     expect(within(sheet).getByRole("region", { name: "Keyboard" })).toBeInTheDocument();
     expect(
       within(strip())
@@ -673,7 +675,7 @@ describe("the phone's shell", () => {
     act(() => {
       h.store.getState().runCommand("keymap");
     });
-    sheet = await screen.findByRole("dialog", { name: "Menu" });
+    sheet = await screen.findByRole("dialog", { name: APP_WORD });
     expect(within(sheet).getByRole("region", { name: "Keyboard" })).toBeInTheDocument();
   });
 });
@@ -722,8 +724,8 @@ describe("the appearance on a phone's window", () => {
     expect(twice(controlNames(view))).toEqual([]);
     await user.keyboard("{Escape}");
     // and nowhere else on the phone's window: the menu's sheet holds none of it
-    await user.click(screen.getByRole("button", { name: /^Menu/ }));
-    const sheet = await screen.findByRole("dialog", { name: /Menu|Demo|Everyday/ });
+    await user.click(screen.getByRole("button", { name: APP_WORD }));
+    const sheet = await screen.findByRole("dialog", { name: APP_WORD });
     for (const word of ["Theme", "Accent"]) expect(within(sheet).queryByText(word)).toBeNull();
   });
 });
@@ -737,14 +739,13 @@ describe("the phone's bar hidden", () => {
     const line = must(document.querySelector<HTMLElement>("[data-status-line]"));
     const toggle = within(line).getByRole("button", { name: "Hide bar" });
     const tab = must(line.querySelector<HTMLElement>("[data-bar-tab]"));
-    // shown: the row the bar's height; the tab at its foot at that height
+    // shown: the row the bar's height, the tab its end
     expect(line.className).toContain(BAR_HEIGHT.line);
-    expect(tab.className).toContain(BAR_HEIGHT.line);
-    expect(tab.className).toContain("bottom-0");
+    expect(tab).toHaveAttribute("data-at", "foot");
+    expect(tab).not.toHaveAttribute("data-away");
     await user.click(toggle);
     // the same control, named for what it does now, its chevron turned; the bar's row given to the stage but for the
-    // safe area, the tab where it stood at the bar's own height (floating over the stage's foot), its face inert while
-    // away
+    // safe area, the tab in the same corner over the stage's foot, its face inert while away
     expect(toggle).toHaveAccessibleName("Show bar");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(must(toggle.querySelector('[data-slot="turn"]'))).toHaveAttribute("data-turned");
@@ -754,8 +755,8 @@ describe("the phone's bar hidden", () => {
     expect(line.className).toContain(BAR_HEIGHT.lineStowed);
     expect(line.className).not.toContain(BAR_HEIGHT.line);
     expect(line.querySelector("[data-bar-tab]")).toBe(tab);
-    expect(tab.className).toContain(BAR_HEIGHT.line);
-    expect(tab.className).toContain("bottom-0");
+    expect(tab).toHaveAttribute("data-at", "foot");
+    expect(tab).toHaveAttribute("data-away");
     // the face's box, its size kept over the stage's foot, takes no press while away (a press there is the stage's);
     // the tab, beside it, still does
     const face = must(line.querySelector<HTMLElement>('[data-slot="stow"]'));
@@ -788,7 +789,7 @@ describe("the phone's bar hidden", () => {
     expect(within(line).getByRole("button", { name: "Show bar" })).toBeInTheDocument();
   });
 
-  it("on a window turned on its side: the controls and the status fade away beside the toggle, which stays", async () => {
+  it("on a window turned on its side: the same bar along the glass's foot, hidden to the same tab", async () => {
     // a phone turned on its side: a finger alone, a window too short for a tablet's
     mediaLists({
       "(hover: hover)": false,
@@ -797,19 +798,23 @@ describe("the phone's bar hidden", () => {
     viewport(844, 390);
     const h = await phone();
     const user = userEvent.setup();
-    const corner = must(document.querySelector<HTMLElement>("[data-stage-controls]"));
-    // the status card two to a row, the time in its own cell whatever else shows (a failing gateway, LIVE)
-    const card = must(corner.querySelector('[data-status-line="side"]'));
-    expect(must(card.querySelector('[data-cell="speed"]'))).toHaveClass("row-start-1", "col-start-1");
-    expect(must(card.querySelector('[data-cell="clock"]'))).toHaveClass("row-start-2", "col-start-2");
-    // its diagnostics mark on a row of its own: no bar's rule before it
-    expect(must(card.querySelector("[data-diag-slot]")).className).not.toContain("before:");
-    const toggle = within(corner).getByRole("button", { name: "Hide controls" });
+    const line = must(document.querySelector<HTMLElement>("[data-status-line]"));
+    expect(line).toHaveAttribute("data-rail", "right");
+    expect(line.className).toContain(BAR_LENGTHWISE.room);
+    // the order of the one under the stage
+    const names = within(line)
+      .getAllByRole("button")
+      .map((b) => (b.getAttribute("aria-label") ?? b.textContent).replace(/:.*$/, ""));
+    expect(names).toEqual(["Speed", "Network", "Sound", "View", APP_WORD, "Hide bar"]);
+    const tab = must(line.querySelector<HTMLElement>("[data-bar-tab]"));
+    expect(tab).toHaveAttribute("data-at", "right");
+    const toggle = within(line).getByRole("button", { name: "Hide bar" });
     await user.click(toggle);
-    expect(toggle).toHaveAccessibleName("Show controls");
-    expect(document.querySelector("[data-stage-controls]")).toBe(corner);
-    expect(must(corner.querySelector('[data-status-line="side"]')).closest("[inert]")).not.toBeNull();
-    expect(must(corner.querySelector("[data-phone-controls]")).closest("[inert]")).not.toBeNull();
+    expect(toggle).toHaveAccessibleName("Show bar");
+    expect(line.className).toContain(BAR_LENGTHWISE.stowed);
+    expect(line.className).not.toContain(BAR_LENGTHWISE.room);
+    expect(must(line.querySelector("[data-phone-controls]")).closest("[inert]")).not.toBeNull();
+    expect(line.querySelector("[data-bar-tab]")).toBe(tab);
     expect(h.deps.stored.get(BAR_KEY)).toBe("collapsed");
   });
 });
@@ -1079,50 +1084,90 @@ describe("a phone that opens", () => {
   const clamshell = () => runningPhone("dies/ef56-0100/r1/final.nor", { mock: { tickMs: 20, skins: "poses" } });
   const button = () => must(document.querySelector<HTMLButtonElement>("[data-pose-switch]"));
   const pose = (h: Harness) => h.store.getState().phone?.pose ?? 0;
-  /** What is in sight of a button's words. */
-  const word = () => [...button().querySelectorAll("span > span:not(.invisible)")].map((e) => e.textContent).join("");
 
-  it("has Open before View in the desktop's bar, and the same in the Phone menu and the palette, not among the views", async () => {
+  it("has its lid before View in the desktop's bar, and the same in the Phone menu and the palette, not among the views", async () => {
     const h = await clamshell();
-    expect(button()).toHaveAccessibleName("Open the phone");
-    expect(word()).toBe("Open");
+    expect(button()).toHaveAccessibleName("Open lid");
     const view = must(document.querySelector("[data-stage-view]"));
     expect(button().compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const c = { s: h.store.getState(), immersive: false, narrow: false, links: { site: null } };
     for (const p of ["menubar", "palette"] as const) {
       const g = itemsFor(p, c).find((x) => x.id === "move");
       expect(g?.menu).toBe("Phone");
-      expect(g?.items.map((i) => i.words)).toEqual(["Open the phone"]);
+      expect(g?.items.map((i) => i.words)).toEqual(["Open lid"]);
     }
     for (const p of PLACEMENTS) expect(itemsFor(p, c).some((g) => g.id === "pose")).toBe(false);
     act(() => {
       button().click();
     });
     expect(pose(h)).toBe(1);
-    expect(button()).toHaveAccessibleName("Close the phone");
-    expect(word()).toBe("Close");
+    expect(button()).toHaveAccessibleName("Close lid");
+    expect(button()).toHaveTextContent(/^Lid$/);
     expect(h.store.getState().notice?.text).toBe("The phone is open");
   });
 
-  it("has it on a phone's window before View and Menu, the sound giving way to it, their icons on the narrowest", async () => {
+  it("has it on a phone's window before View and App, each with its sign, and nothing gives way to it", async () => {
     mediaLists();
     viewport(390, 844);
-    await clamshell();
+    const h = await clamshell();
     const controls = () => screen.getByRole("group", { name: "The phone's controls" });
     const names = (el: HTMLElement) =>
       within(el)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, "") ?? b.textContent);
-    expect(names(controls())).toEqual(["Open the phone", "View", "Menu"]);
-    expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual(["Speed", "Network"]);
-    expect(controls().querySelectorAll("svg")).toHaveLength(3);
+    // at a width: the lid's word, whole while nobody has opened it and there is the room
+    const at = (width: number) => {
+      act(() => {
+        viewport(width, 640);
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(names(controls())).toEqual([pose(h) === 0 ? "Open lid" : "Close lid", "View", APP_WORD]);
+      expect(controls().querySelectorAll("svg")).toHaveLength(3);
+      expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual([
+        "Speed",
+        "Network",
+        "Sound",
+      ]);
+      return button().textContent;
+    };
+    expect([393, 360, 320].map(at)).toEqual(["Open lid", "Open lid", "Lid"]);
     act(() => {
-      viewport(320, 568);
-      window.dispatchEvent(new Event("resize"));
+      h.store.getState().setPose(1);
     });
-    expect(names(controls())).toEqual(["Open the phone", "View", "Menu"]);
-    expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual(["Speed"]);
-    expect(controls().querySelectorAll("svg")).toHaveLength(0);
+    expect([430, 393, 360, 320].map(at)).toEqual(["Lid", "Lid", "Lid", "Lid"]);
+  });
+
+  it("stands out and says what it does until a phone was opened once in this browser, and nothing in a bar is filled", async () => {
+    /** What stands out in the bar the button is in. */
+    const told = () => {
+      const bar = must(button().closest("[data-bars]"));
+      expect(bar.querySelector('[data-variant="default"]')).toBeNull();
+      return [...bar.querySelectorAll("[data-told]")].map((e) => e.textContent);
+    };
+    const h = await clamshell();
+    expect(button()).toHaveTextContent(/^Open lid$/);
+    expect(told()).toEqual(["Open lid"]);
+    // by whatever way: its key, its picture, the menu
+    act(() => {
+      h.store.getState().setPose(1);
+    });
+    expect(button()).toHaveTextContent(/^Lid$/);
+    expect(told()).toEqual([]);
+    expect(JSON.parse(h.deps.stored.get(USED_KEY) ?? "{}")).toEqual({ opened: true });
+    // a phone's window has the same item: used in one place, used in all
+    h.store.getState().stop(true);
+    cleanup();
+    mediaLists();
+    viewport(390, 844);
+    const next = (kept: Record<string, string>) =>
+      runningPhone("dies/ef56-0100/r1/final.nor", { mock: { tickMs: 20, skins: "poses" }, kept });
+    const narrow = await next({});
+    expect(told()).toEqual(["Open lid"]);
+    narrow.store.getState().stop(true);
+    cleanup();
+    await next({ [USED_KEY]: '{"opened":true}' });
+    expect(button()).toHaveTextContent(/^Lid$/);
+    expect(told()).toEqual([]);
   });
 
   it("is not there on a phone that does not open", async () => {

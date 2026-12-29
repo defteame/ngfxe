@@ -22,10 +22,14 @@ import { PHONE_COMMANDS, type Ctx, type Placed, type Placement } from "./command
  *  style (the theme provider's themes and choice). */
 export function useAround(): Omit<Ctx, "s"> {
   const immersive = useImmersive();
-  const narrow = useShellLayout().menu === "sheet";
+  const { menu, coarse: finger } = useShellLayout();
+  const narrow = menu === "sheet";
   const desktop = inDesktop();
   const site = desktop ? null : siteOf(pageEnv());
-  return useMemo(() => ({ immersive, narrow, links: desktop ? null : { site } }), [immersive, narrow, desktop, site]);
+  return useMemo(
+    () => ({ immersive, narrow, finger, links: desktop ? null : { site } }),
+    [immersive, narrow, finger, desktop, site],
+  );
 }
 
 /** `useAround` outside a render (for a key's command), as the window and state stand now: the menus' shape by the
@@ -38,6 +42,7 @@ export function aroundNow(s: AppState): Omit<Ctx, "s"> {
   return {
     immersive: s.immersive ?? immersiveByDefault({ installed, touch, phoneWindow: narrow }),
     narrow,
+    finger: touch,
     links: desktop ? null : { site: siteOf(pageEnv()) },
   };
 }

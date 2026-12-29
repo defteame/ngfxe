@@ -97,16 +97,12 @@ export function stageRoom(
   const phone = shell === "phone";
   const b = bars();
   const panel = menuWidth(menu, win.width, win.height, widePanel(density, win.width));
+  // the phone's bar stands under the stage, or along the side of a page on its side
+  const line = phone && !stowed ? b.line : 0;
+  const side = win.width > win.height;
   return {
-    width: Math.max(0, win.width - (phone ? 0 : panel) - insets.left - insets.right),
-    // (the phone's shell turned on its side has no status line: the phone's status stands over its controls)
-    height: Math.max(
-      0,
-      win.height -
-        (phone ? (win.width > win.height || stowed ? 0 : b.line) : b.top + b.bottom) -
-        insets.top -
-        insets.bottom,
-    ),
+    width: Math.max(0, win.width - (phone ? (side ? line : 0) : panel) - insets.left - insets.right),
+    height: Math.max(0, win.height - (phone ? (side ? 0 : line) : b.top + b.bottom) - insets.top - insets.bottom),
     dpr: win.dpr > 0 ? win.dpr : 1,
   };
 }

@@ -187,11 +187,11 @@ describe("the room as the page lays it out", () => {
     expect(stageRoom(win(390, 844, 3), false, insets, "phone").height).toBe(844 - line - 47 - 34);
     // hidden: its row the safe area alone, the stage the rest
     expect(stageRoom(win(390, 844, 3), false, insets, "phone", true).height).toBe(844 - 47 - 34);
-    // turned on its side: no bar under the stage, hidden or not
+    // on its side: the same bar along the side, none under the stage
     const turned = { top: 0, right: 47, bottom: 21, left: 47 };
-    expect(stageRoom(win(844, 390, 3), false, turned, "phone", true)).toEqual(
-      stageRoom(win(844, 390, 3), false, turned, "phone"),
-    );
+    const lies = { width: 844 - 47 - 47, height: 390 - 21, dpr: 3 };
+    expect(stageRoom(win(844, 390, 3), false, turned, "phone")).toEqual({ ...lies, width: lies.width - line });
+    expect(stageRoom(win(844, 390, 3), false, turned, "phone", true)).toEqual(lies);
     // the desktop's bars are no phone's: hiding is not theirs
     expect(stageRoom(win(1280, 720), false, NO_INSETS, "desktop", true)).toEqual(stageRoom(win(1280, 720), false));
   });
@@ -239,9 +239,11 @@ describe("the status bar's shape in a window", () => {
       clock: true,
       network: true,
       sound: true,
-      icons: true,
       hint: true,
       size: true,
+      gauge: true,
+      speed: true,
+      unsaved: true,
     });
     expect(barShape(1024)).toEqual({ ...barShape(1280), steps: false });
     expect(barShape(390)).toEqual({
@@ -253,9 +255,11 @@ describe("the status bar's shape in a window", () => {
       clock: false,
       network: true,
       sound: true,
-      icons: true,
       hint: false,
       size: false,
+      gauge: true,
+      speed: true,
+      unsaved: true,
     });
   });
 

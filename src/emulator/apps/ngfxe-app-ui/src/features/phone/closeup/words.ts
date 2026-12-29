@@ -17,7 +17,7 @@ const INK = 70;
 /** The word in `px`, the `w × h` pixels (four bytes each) of a part of the display; null where it has none. The part's
  *  outermost pixels are the frame the phone draws round it. A word stands whole in its part, at its right: ink that
  *  comes in from the left, from above or from below is a piece of something larger (the picture a phone starts with, a
- *  page across the whole display). */
+ *  page across the whole display), and ink in the left half alone is the edge of what is beside it. */
 export function wordIn(px: Uint8ClampedArray, w: number, h: number): Word | null {
   const edge = 3;
   const seen = new Map<number, number>();
@@ -59,6 +59,6 @@ export function wordIn(px: Uint8ClampedArray, w: number, h: number): Word | null
       y0 = Math.min(y0, y);
       y1 = Math.max(y1, y);
     }
-  if (x1 < x0 || x0 === edge || y0 === edge || y1 === h - edge - 1) return null;
+  if (x1 < w / 2 || x0 === edge || y0 === edge || y1 === h - edge - 1) return null;
   return { ink: { x: x0 - 1, y: y0 - 1, w: x1 - x0 + 3, h: y1 - y0 + 3 }, ground };
 }

@@ -17,7 +17,7 @@ export function MeterSlot({
   children: ReactNode;
 }) {
   return (
-    <span className="grid justify-items-start text-left font-medium tabular-nums" data-slot-of={widest}>
+    <span className="grid justify-items-start text-left font-medium tabular-nums" data-widest={widest}>
       <span className="invisible col-start-1 row-start-1" aria-hidden="true">
         {widest}
       </span>

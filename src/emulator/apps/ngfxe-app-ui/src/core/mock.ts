@@ -2510,7 +2510,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       p.ringFrom = null;
       p.status.vibra = false;
     }
-    if (p.listed) {
+    if (name === "power" && p.face.power_key === "list") p.listed = p.status.switched_off !== true;
+    else if (p.listed) {
       p.listed = false;
       p.status.switched_off = name === "select";
     }
@@ -2612,9 +2613,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     }
   };
 
-  /** The power key held a second: it switches the phone on or off, or, where that is all it switches, the telephone,
-   *  in a position where the phone answers it; or it opens the list that switches the phone off, and brings back one that
-   *  is off. */
+  /** The power key held a second: it switches the phone on or off, on one that opened a list for it (`press`) by the
+   *  list's first row, or, where that is all it switches, the telephone, in a position where the phone answers it. */
   const powerHeld = (p: Running, key: number) => {
     if (p.face.power_key === "telephone") {
       const unanswered = p.face.poses[p.status.pose ?? 0]?.unanswered ?? [];
@@ -2622,8 +2622,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       return;
     }
     if (p.face.power_key === "list") {
-      p.listed = p.status.switched_off !== true;
-      p.status.switched_off = false;
+      p.listed = false;
+      p.status.switched_off = p.status.switched_off !== true;
       return;
     }
     p.on = !p.on && starts(p.status);
@@ -2649,6 +2649,42 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         draw();
       }, ms),
     );
+  };
+
+  /** *Switch the telephone on* as the core does it: closed for the key where the phone leaves it unanswered open, and
+   *  open again once the telephone is on; nothing is told of the telephone meanwhile. Moved by its person, the phone
+   *  stays as they put it, and that ends it (`telephoneLeft`). */
+  let telephoneEnds: ReturnType<typeof setTimeout> | null = null;
+  const telephoneLeft = (p: Running, key: number) => {
+    if (telephoneEnds === null) return;
+    clearTimeout(telephoneEnds);
+    telephoneEnds = null;
+    clearTimeout(p.holds.get(key));
+    p.holds.delete(key);
+    if (!holds(p, key)) release(p, key);
+    p.status.telephone ??= false;
+  };
+  const telephoneOn = (p: Running, key: number) => {
+    if (key < 0) return;
+    if (p.face.power_key !== "telephone") {
+      hold(p, key, 1500);
+      return;
+    }
+    if (p.status.telephone !== false) return;
+    const { poses } = p.face;
+    const here = p.status.pose ?? 0;
+    const answers = (at: number) => poses[at]?.unanswered?.includes(key) !== true;
+    const there = answers(here) ? here : poses.findIndex((_, at) => answers(at));
+    if (there !== here) p.status.pose = there;
+    delete p.status.telephone;
+    emitStatus();
+    hold(p, key, 1500);
+    telephoneEnds = setTimeout(() => {
+      telephoneEnds = null;
+      p.status.telephone ??= false;
+      if (there !== here && p.status.pose === there) p.status.pose = here;
+      emitStatus();
+    }, 1600);
   };
 
   const find = (key: string) => rows.find((r) => r.entry.key === key);
@@ -3248,11 +3284,15 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         case "power":
           if (named("power") >= 0) hold(p, named("power"), 1500);
           break;
+        case "telephone_on":
+          telephoneOn(p, named("power"));
+          break;
         case "power_tap":
           if (named("power") >= 0) hold(p, named("power"), 200);
           break;
         case "pose":
           if (p.face.poses[c.pose]?.sensed !== true) break;
+          telephoneLeft(p, named("power"));
           p.status.pose = c.pose;
           emitStatus();
           break;

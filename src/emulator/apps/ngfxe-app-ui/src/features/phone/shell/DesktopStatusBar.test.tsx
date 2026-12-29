@@ -11,7 +11,7 @@ import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import type { DemoCore } from "../../../core/mock";
 import type { PhoneStatus } from "../../../core/types";
 import { type Harness, renderIn, setWindowWidth, started } from "../../../test/harness";
-import { networkWords, speedShort, speedWidest, speedWords } from "../../../model/status/meterWords";
+import { networkWords, speedWidest, speedWords } from "../../../model/status/meterWords";
 import { StatusItems } from "../meters/StatusItems";
 import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
 import { barShape } from "../../../shared/layout/shell";
@@ -72,7 +72,7 @@ async function items(
 
 /** The words an item shows in its slot: the span seen, not the unseen widest that holds the slot's width. */
 function value(el: Element): HTMLElement {
-  return must(el.querySelector<HTMLElement>("[data-slot-of] > :not([aria-hidden])"));
+  return must(el.querySelector<HTMLElement>("[data-widest] > :not([aria-hidden])"));
 }
 
 /** An item's words as the bar shows them (the unseen widest of a slot left out). */
@@ -125,7 +125,7 @@ describe("the stage", () => {
     expect(corner.className).toContain("pointer-events-none");
     expect(corner.style.right).toBe("16px");
     expect(corner.style.bottom).toBe("16px");
-    expect(must(area.querySelector<HTMLElement>("[data-phone-scroll]")).style.right).toBe("0px");
+    expect(must(area.querySelector<HTMLElement>("[data-phone-room]")).style.right).toBe("0px");
     // the top bar has none of it either
     const bar = screen.getByRole("banner");
     expect(bar.querySelector("[data-dsp], [data-speed], [data-net], [data-live]")).toBeNull();
@@ -146,8 +146,8 @@ describe("the stage", () => {
     const column = parseFloat(corner.style.width);
     expect(column).toBeGreaterThanOrEqual(280);
     expect(column).toBeLessThanOrEqual(380);
-    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
-    expect(scroll.style.right).toBe(`${String(column + 16)}px`);
+    const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
+    expect(room.style.right).toBe(`${String(column + 16)}px`);
   });
 
   it("leaves the phone its room as it asks for the camera, the card beside it", async () => {
@@ -156,7 +156,7 @@ describe("the stage", () => {
       return this.querySelector("[data-media-ask]") ? 96 : 0;
     });
     const h = await phone();
-    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
+    const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
     const scale = h.store.getState().phone?.scale;
     // the page has none: the card that says so, its height read as it comes (by the observer of what its holder has)
     act(() => {
@@ -165,13 +165,13 @@ describe("the stage", () => {
     const card = await screen.findByRole("alert", { name: /camera/ });
     expect(card.closest("[data-stage-corner]")).not.toBeNull();
     expect(card).toHaveAttribute("data-toast-clear");
-    expect(scroll.style.right).toBe("0px");
+    expect(room.style.right).toBe("0px");
     expect(h.store.getState().phone?.scale).toBe(scale);
   });
 
   it("lays the phone out anew only once nobody has pressed its keys for a second", async () => {
     const h = await phone();
-    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
+    const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
     const keys = must(document.querySelector<HTMLElement>("[data-phone-keys]"));
     const queue = () => screen.getByRole("complementary", { name: "Install queue" });
     vi.useFakeTimers();
@@ -181,7 +181,7 @@ describe("the stage", () => {
       act(() => {
         h.store.getState().showContent(true);
       });
-      expect(scroll.style.right).toBe("0px");
+      expect(room.style.right).toBe("0px");
       expect(queue().closest(".invisible")).not.toBeNull();
       // nor between two presses
       fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", button: 0 });
@@ -193,11 +193,11 @@ describe("the stage", () => {
       act(() => {
         vi.advanceTimersByTime(QUIET_MS - 1);
       });
-      expect(scroll.style.right).toBe("0px");
+      expect(room.style.right).toBe("0px");
       act(() => {
         vi.advanceTimersByTime(1);
       });
-      expect(scroll.style.right).not.toBe("0px");
+      expect(room.style.right).not.toBe("0px");
       expect(queue().closest(".invisible")).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -206,7 +206,7 @@ describe("the stage", () => {
     act(() => {
       h.store.getState().showContent(false);
     });
-    expect(scroll.style.right).toBe("0px");
+    expect(room.style.right).toBe("0px");
   });
 
   it("no longer offers the panel in View or the palette, and ignores what a profile kept of it", async () => {
@@ -352,6 +352,16 @@ describe("the status bar", () => {
     expect(hint.textContent).toBe("");
   });
 
+  it("only reads out what the page shows by itself, as the phone opening", async () => {
+    const h = await phone();
+    act(() => {
+      h.store.getState().showNotice({ text: "The phone is open", error: false, quiet: true });
+    });
+    const bar = screen.getByRole("contentinfo");
+    expect(bar.querySelector("[data-hint]")?.textContent).toBe("");
+    expect(within(bar).getByRole("status")).toHaveTextContent(/^The phone is open$/);
+  });
+
   it("opens each item's section of the menu, the keyboard's focus on its body", async () => {
     const h = await phone();
     const user = userEvent.setup();
@@ -435,6 +445,11 @@ describe("the status bar's items and their states", () => {
     expect(real).toHaveAccessibleName("Speed: 100 % of real time");
     expect(must(real.querySelector("svg")).getAttribute("class")).toContain("lucide-gauge");
     expect(real.querySelector(".text-warning, [data-warn]")).toBeNull();
+    // before the first figure the gauge alone, its place kept for one
+    const none = must((await items({ speed_pct: 0 })).querySelector<HTMLElement>("[data-speed='real']"));
+    expect(shown(none)).toBe("");
+    expect(none).toHaveAccessibleName("Speed: Realtime");
+    expect(must(none.querySelector("[data-widest]"))).toHaveAttribute("data-widest", "100 %");
     const paused = must((await items({ paused: true })).querySelector<HTMLElement>("[data-speed='paused']"));
     expect(shown(paused)).toBe("Paused");
     expect(paused).toHaveAccessibleName("Speed: Paused");
@@ -458,7 +473,7 @@ describe("the status bar's items and their states", () => {
     expect([w(100, false, false), w(63, false, false), w(0, false, false), w(100, true, false)]).toEqual([
       "100 %",
       "100 %",
-      "Realtime",
+      "100 %",
       "Paused",
     ]);
     expect([w(250, false, true), w(0, false, true), w(250, false, true, false)]).toEqual([
@@ -475,8 +490,8 @@ describe("the status bar's items and their states", () => {
         "Unlimited · 1000 %".length,
       );
     }
-    const slot = must((await items({ speed_pct: 99 })).querySelector<HTMLElement>("[data-speed] [data-slot-of]"));
-    expect(slot).toHaveAttribute("data-slot-of", "100 %");
+    const slot = must((await items({ speed_pct: 99 })).querySelector<HTMLElement>("[data-speed] [data-widest]"));
+    expect(slot).toHaveAttribute("data-widest", "100 %");
     expect(slot.className).toContain("grid");
     expect(slot.className).toContain("tabular-nums");
     expect(slot.children).toHaveLength(2);
@@ -606,7 +621,7 @@ describe("the status bar's items and their states", () => {
     const sound = must(tone.querySelector<HTMLElement>("[data-indicator='sound']"));
     expect(shown(sound)).toBe("1318 Hz");
     expect(must(sound.querySelector("svg")).getAttribute("class")).toContain("lucide-volume-2");
-    expect(must(sound.querySelector("[data-slot-of]"))).toHaveAttribute("data-slot-of", "4000 Hz");
+    expect(must(sound.querySelector("[data-widest]"))).toHaveAttribute("data-widest", "4000 Hz");
     expect(sound).toHaveAccessibleName("Sound: tone 1318 Hz");
     // struck out only where it is not heard: the phone's option off (opens Configuration), the computer without a sound
     // output, or the browser holding the page's sound back until the person acts on the page (how to hear it said)
@@ -761,8 +776,6 @@ describe("the status bar on a narrower window", () => {
       clock: false,
       steps: false,
     });
-    expect(speedShort({ speed_pct: 0, paused: false, fast: true })).toBe("Unlimited");
-    expect(speedShort({ speed_pct: 100, paused: true, fast: false })).toBe("Paused");
     expect(within(small).getAllByRole("button")).toHaveLength(8);
     // nothing in the bar wraps
     for (const b of within(small).getAllByRole("button")) expect(b.className).toContain("whitespace-nowrap");

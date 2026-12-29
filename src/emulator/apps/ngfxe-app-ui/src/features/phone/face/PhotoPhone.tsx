@@ -27,11 +27,10 @@
 //
 // What the pointer takes is each outline exactly (its chord ring as the crate cut it; the contract's tap cases hold the
 // presenter's answer equal): a key's hit area is its own shape, filled and unstroked, and what shades it is the same
-// shape drawn (the highlight every skin shares, `Face.module.css`, `--hl-*`), never hit. The edge keys (volume rocker,
-// power key, where outlined) keep their widened outline as what is clicked and draw a mark hugging the key, shown only
-// while the pointer is near it (`../../../model/skin/sideMarks.ts`: one listener sets `data-near`, no render), with a
-// tooltip naming the key and its shortcut. A key its phone has on the front (the Nokia 2300's power key), and one
-// outlined round or squarish, is shaded as a face key is, with the same tooltip.
+// shape drawn (the highlight every skin shares, `Face.module.css`, `--hl-*`), never hit. A key of the phone's edge that
+// the page has a button for beside the case (`../closeup/EdgePills.tsx`) keeps its outline as what is clicked, and the
+// button shows its state; one without (seen from its own side, or on the front as the Nokia 2300's power key) is shaded
+// as a face key is, with a tooltip naming the key and its shortcut.
 //
 // A view's moves (a clamshell's hinge or lip, grabbed to change the pose) are drawn with the keys, shown under the
 // pointer and named for the pose they lead to; a click shows that pose (`shownPose`) and its views.
@@ -42,17 +41,19 @@
 // little in its colour (`../stage/KeypadLight.tsx`). A light that brings a picture of the phone lit is drawn by it
 // instead, over the view's picture (`../stage/LitPictures.tsx`).
 
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
-import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
+import { laidBoxOf } from "@ngfxe/ui-kit/frame";
 import type { SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { edgeTip, keyPlaces, keyTitle, tipSide } from "../../../model/skin/keys";
 import { L, onItsSide } from "../../../model/skin/layout";
-import { markOf, nearestSide, sideShaped } from "../../../model/skin/sideMarks";
 import { outlineExtent } from "../../../model/skin/outline";
+import { KeysEnd } from "./KeysEnd";
 import { Lcd, roundInPicture } from "./Lcd";
+import { PastKeys } from "./PastKeys";
+import { usePicture } from "./pictures";
 import { ScreenCopy } from "./ScreenCopy";
 import { SubScreen } from "./SubScreen";
 import { KeypadLight } from "../stage/KeypadLight";
@@ -61,7 +62,7 @@ import { ViewLights } from "../stage/ViewLights";
 import { drawnFace } from "../../../model/status/wave";
 import { packageTitle } from "../../../model/skin/looks";
 import { screenOf } from "../../../model/skin/photoPresenter";
-import { moveWords } from "../../../model/skin/views";
+import { EDGE } from "../closeup/EdgePills";
 import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import { exposedIn } from "../../../model/skin/scene";
 import type { ItemProps } from "../../../model/skin/presenter";
@@ -200,9 +201,8 @@ function CapShade({ part }: { part: CapPart }) {
   );
 }
 
-/** A key on the picture: its outline, pressed and held as a drawn key; a side key (`side`) marked; one of those keys
- *  (`tip` given) named in a tooltip, on the front too; a cap's key shaded along its cap. Rendered again only when it goes
- *  down or up. */
+/** A key on the picture: its outline, pressed and held as a drawn key; one that most phones have on their edge (`tip`
+ *  given) named in a tooltip; a cap's key shaded along its cap. Rendered again only when it goes down or up. */
 const Hot = memo(function Hot({
   ui,
   index,
@@ -211,11 +211,12 @@ const Hot = memo(function Hot({
   plug,
   outline,
   down,
-  side,
+  out,
   tip,
   tipAt,
   hidden,
   part,
+  place,
 }: {
   ui: PhoneUi;
   index: number;
@@ -225,9 +226,9 @@ const Hot = memo(function Hot({
   plug: boolean;
   outline: SkinOutline;
   down: boolean;
-  /** On the phone's edge (its place there, and a long, thin outline, `sideShaped`): marked only near the pointer, not
-   *  shaded along its outline. */
-  side: boolean;
+  /** The page has a button of its own for it beside the case (`../closeup/EdgePills.tsx`), which shows its state:
+   *  nothing is marked on the picture. */
+  out: boolean;
   tip: string | null;
   /** The side its tooltip is on; null: it has none. */
   tipAt: ReturnType<typeof tipSide>;
@@ -235,37 +236,30 @@ const Hot = memo(function Hot({
   hidden: boolean;
   /** Its part of a cap of several keys, if any. */
   part?: CapPart | undefined;
+  /** Its place, where the key may stand at another too (`isShownDown`). */
+  place: string | undefined;
 }) {
   const hot = (
     <g
-      className={side ? `${styles.hot ?? ""} ${styles.hotSide ?? ""}` : styles.hot}
+      className={styles.hot}
       role="button"
       aria-label={title}
       aria-pressed={down}
       aria-hidden={hidden ? true : undefined}
       data-key={name}
-      data-side={side ? "" : undefined}
+      data-place={place}
       data-down={down ? "" : undefined}
       {...holdHandlers(ui.hands, ui, index, plug)}
     >
-      {side ? (
-        <>
-          <Shape outline={outline} className={styles.hit} />
-          <Shape outline={markOf(outline)} className={styles.sideMark} />
-        </>
+      {out ? null : part ? (
+        <CapShade part={part} />
       ) : (
         <>
-          {part ? (
-            <CapShade part={part} />
-          ) : (
-            <>
-              <Shape outline={outline} className={styles.shade} />
-              <Shape outline={outline} className={styles.edge} />
-            </>
-          )}
-          <Shape outline={outline} className={styles.hit} />
+          <Shape outline={outline} className={styles.shade} />
+          <Shape outline={outline} className={styles.edge} />
         </>
       )}
+      <Shape outline={outline} className={styles.hit} />
     </g>
   );
   if (tipAt === null) return hot;
@@ -273,34 +267,6 @@ const Hot = memo(function Hot({
     <Tooltip>
       <TooltipTrigger asChild>{hot}</TooltipTrigger>
       <TooltipContent side={tipAt}>{tip}</TooltipContent>
-    </Tooltip>
-  );
-});
-
-/** A move on the picture (a clamshell's hinge or lip, grabbed to change the pose): its outline, shown under the pointer
- *  (a dashed edge, a faint tint) and named for the pose it leads to, taken by a click, a finger's tap or assistive
- *  technology (`setPose`); the bar's Open or Close (`../shell/PoseSwitch.tsx`) takes the same. */
-const Move = memo(function Move({
-  outline,
-  to,
-  words,
-  onTake,
-}: {
-  outline: SkinOutline;
-  to: string;
-  /** What taking it does, in words (*Open the phone*). */
-  words: string;
-  onTake: () => void;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <g className={styles.move} role="button" aria-label={words} data-move={to} onClick={onTake}>
-          <Shape outline={outline} className={styles.moveMark} />
-          <Shape outline={outline} className={styles.hit} />
-        </g>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{words}</TooltipContent>
     </Tooltip>
   );
 });
@@ -329,6 +295,10 @@ function nothing(): void {
 export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const { face, skin } = presenter;
   const item = scene.items[index];
+  const outKeys = useMemo(
+    () => new Set(item?.places.flatMap((p) => ("key" in p && p.pill !== undefined ? [p.key] : []))),
+    [item],
+  );
   const view = skin?.views.find((v) => v.id === item?.view);
   const core = useCore();
   const store = useAppStore();
@@ -342,15 +312,10 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const shadeOff = useMemo(() => (view ? shadeMask(face, view, realistic) : null), [face, view, realistic]);
   const drawn = useMemo(() => drawnFace(face), [face]);
   const places = useMemo(() => keyPlaces(face), [face]);
-  const [url, setUrl] = useState<string | null>(null);
-  // the picture once whole and decoded (its URL): the rest of the picture comes in then
-  const [decoded, setDecoded] = useState<string | null>(null);
-  // the picture found cut through at its display once loaded (its URL): the screen goes beneath it
-  const [cutUrl, setCutUrl] = useState<string | null>(null);
-  const beneath = url !== null && cutUrl === url;
   const box = useRef<HTMLDivElement>(null);
   // the picture's stage: the picture, its silhouette layers, the vibra look marked on it
   const stageBox = useRef<HTMLDivElement>(null);
+  const keysEnd = useRef<HTMLSpanElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const dpr = scene.dpr;
   // the picture's laying (device pixels) and the place in it of the display drawn exactly, where this item is the anchor:
@@ -373,86 +338,12 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
       st.showNotice({ text: "Picture not loaded: showing Generic", error: true });
     };
   });
+  // the picture once whole and decoded (its URL): the rest of the picture comes in then (`./pictures.ts`)
+  const shown = usePicture(skin, view, failed);
+  // the picture found cut through at its display once loaded (its URL): the screen goes beneath it
+  const [cutUrl, setCutUrl] = useState<string | null>(null);
+  const beneath = shown !== null && cutUrl === shown;
 
-  // the side keys' marks shown only near their key: one pointer listener on the phone's stage (the pointer reaches the
-  // rocker from beside the phone, outside the picture's box) marks the key it is near (`data-near`); hit areas measured
-  // as the pointer comes in and after a scroll or resize, no render
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const area: HTMLElement = el.closest<HTMLElement>("[data-phone-scroll]") ?? el;
-    let sides: SVGGElement[] = [];
-    let boxes: DOMRect[] | null = null;
-    let near = -1;
-    const mark = (i: number) => {
-      if (i === near) return;
-      sides[near]?.removeAttribute("data-near");
-      if (i >= 0) sides[i]?.setAttribute("data-near", "");
-      near = i;
-    };
-    const stale = () => {
-      boxes = null;
-    };
-    const move = (e: PointerEvent) => {
-      if (boxes === null) {
-        sides = [...el.querySelectorAll<SVGGElement>("[data-side]")];
-        boxes = sides.map((x) => boxOf(x));
-      }
-      const at = pointOf(e);
-      mark(nearestSide(boxes, at.x, at.y));
-    };
-    const leave = () => {
-      mark(-1);
-    };
-    area.addEventListener("pointerenter", stale, { passive: true });
-    area.addEventListener("pointermove", move, { passive: true });
-    area.addEventListener("pointerleave", leave, { passive: true });
-    area.addEventListener("scroll", stale, { passive: true });
-    window.addEventListener("resize", stale);
-    return () => {
-      area.removeEventListener("pointerenter", stale);
-      area.removeEventListener("pointermove", move);
-      area.removeEventListener("pointerleave", leave);
-      area.removeEventListener("scroll", stale);
-      window.removeEventListener("resize", stale);
-      mark(-1);
-    };
-  }, [url, view]);
-
-  useEffect(() => {
-    if (!skin || !view) return;
-    let live = true;
-    core
-      .skinUrl(skin, view)
-      .then((u) => {
-        if (!live) return;
-        if (u === null) throw new Error("no photo");
-        setUrl(u);
-      })
-      .catch(() => {
-        if (live) failed.current();
-      });
-    return () => {
-      live = false;
-    };
-  }, [core, store, skin, view]);
-
-  // the picture fetched and decoded by its own image before any of it is painted; one that cannot decode comes in too,
-  // so its `<img>` reports the error (`failed`)
-  useEffect(() => {
-    if (url === null) return;
-    let live = true;
-    const probe = new Image();
-    const done = () => {
-      if (live) setDecoded(url);
-    };
-    probe.src = url;
-    probe.decode().then(done, done);
-    return () => {
-      live = false;
-    };
-  }, [url]);
-  const shown = url !== null && decoded === url ? url : null;
   // the lights that bring a picture of the phone lit, and the view with the others, which glow
   const { lit, rest } = useLitLights(core, skin, view);
 
@@ -466,7 +357,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
     const lay = () => {
       el.style.left = "";
       el.style.top = "";
-      const r = boxOf(el);
+      const r = laidBoxOf(el);
       el.style.left = `${(Math.round(r.left * dpr) - r.left * dpr) / dpr}px`;
       el.style.top = `${(Math.round(r.top * dpr) - r.top * dpr) / dpr}px`;
     };
@@ -481,7 +372,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
       stage?.removeEventListener("scroll", lay);
       ro?.disconnect();
     };
-  }, [url, dpr, laying?.photoW, laying?.photoH, exact?.x, exact?.y]);
+  }, [shown, dpr, laying?.photoW, laying?.photoH, exact?.x, exact?.y]);
 
   // each cap key's part, kept while the view and the picture's size are (keys render only when they go down or up)
   const across = laying ? Math.round(((laying.src[2] - laying.src[0]) / Math.max(laying.photoW / dpr, 1)) * 100) : 100;
@@ -690,6 +581,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             <ViewLights face={drawn} view={rest} hub={wave} layer="glow" src={laying.src} width={w} height={h} />
           </>
         )}
+        <PastKeys keys={view.keys.length} end={keysEnd} />
         <svg
           className={styles.hotspots}
           viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`}
@@ -703,25 +595,11 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
           }
           role="group"
         >
-          {view.moves.map((m) => {
-            const pose = face.poses[m.to];
-            if (pose === undefined) return null;
-            return (
-              <Move
-                key={`move-${pose.id}`}
-                outline={m.outline}
-                to={pose.id}
-                words={moveWords(pose)}
-                onTake={() => {
-                  store.getState().setPose(m.to);
-                }}
-              />
-            );
-          })}
           {view.keys.map((k) => {
             const name = face.names[k.key] ?? "";
-            const place = places[k.key];
-            const tipAt = tipSide(name, place);
+            const out = outKeys.has(k.key);
+            const tipAt = out ? null : tipSide(name, places[k.key]);
+            const place = out ? EDGE : scene.items.length > 1 ? view.id : undefined;
             return (
               <Hot
                 key={k.key}
@@ -731,16 +609,18 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
                 title={keyTitle(name, face)}
                 plug={face.kinds[k.key] === "plug"}
                 outline={k.outline}
-                down={isShownDown(ui, status, k.key)}
-                side={place?.on === "edge" && sideShaped(k.outline)}
+                down={isShownDown(ui, status, k.key, place)}
+                out={out}
                 tip={tipAt === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
                 tipAt={tipAt}
                 hidden={exposedIn(scene, k.key) !== index}
                 part={parts.get(k.key)}
+                place={place}
               />
             );
           })}
         </svg>
+        <KeysEnd keys={view.keys.length} end={keysEnd} />
       </div>
     </div>
   );

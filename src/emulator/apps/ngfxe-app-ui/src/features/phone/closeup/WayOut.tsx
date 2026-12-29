@@ -1,32 +1,37 @@
 // SPDX-License-Identifier: MPL-2.0
-// The way out of full screen that a phone close up shows for a while (`./useFullScreen.ts`).
+// The way out of a computer's full screen, for a while at the window's top right corner, where no phone has a key
+// (`./useFullScreen.ts`).
 
 import { Minimize2Icon } from "lucide-react";
 
-import type { Box } from "../../../model/skin/scene";
+import { ClusterButton, ControlCluster } from "@ngfxe/ui-kit/components/control-cluster";
+import { Kbd } from "@ngfxe/ui-kit/components/form";
+import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { useAppStore } from "../../../store/context";
 import { setImmersiveFrom } from "../immersive";
-import styles from "./CloseUp.module.css";
 
-/** The way out of full screen, over the head of the display (`at`). */
-export function WayOut({ at }: { at: Box }) {
+/** `esc`: the phone has an Esc key, which the computer's is outside full screen. */
+export function WayOut({ esc }: { esc: boolean }) {
   const store = useAppStore();
   return (
-    <button
-      type="button"
-      className={styles.out}
+    <ControlCluster
+      className="absolute top-(--chrome-inset) right-(--chrome-inset) z-(--z-chrome)"
       data-way-out=""
-      style={{ left: `${String(at.x + at.w / 2)}px`, top: `${String(at.y + 8)}px` }}
       onPointerDown={(e) => {
         e.stopPropagation();
       }}
-      onClick={() => {
-        setImmersiveFrom(store.getState(), false);
-      }}
     >
-      <Minimize2Icon className="size-icon-sm" aria-hidden="true" />
-      Leave full screen
-      <kbd className="rounded-sm border border-edge px-1 font-mono text-micro text-muted-foreground">Esc</kbd>
-    </button>
+      <Tip tip="The phone's own Esc is its key left of 1" off={!esc}>
+        <ClusterButton
+          onClick={() => {
+            setImmersiveFrom(store.getState(), false);
+          }}
+        >
+          <Minimize2Icon aria-hidden="true" />
+          Leave full screen
+          <Kbd>Esc</Kbd>
+        </ClusterButton>
+      </Tip>
+    </ControlCluster>
   );
 }

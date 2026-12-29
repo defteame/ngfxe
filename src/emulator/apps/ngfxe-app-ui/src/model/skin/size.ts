@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's size on the stage, a crisp scale (whole device pixels per phone pixel, 1..MAX_SCALE). **Fit**: the
-// largest scale at which the phone stands in the stage clear of the corner controls (`./scene.ts`'s `fitScale`; one
-// size for every pose, but for a communicator's). A phone held sideways, whose wide display takes large steps, stands
-// between two scales on a fine screen (`betweenFit`): the one size that is not crisp, named by what it comes to
-// (`shownTimes`: 1.7×). **A scale**: at or below the fit it is a ceiling (shrinking with the room, back as it returns);
-// above the fit it is kept and the stage scrolls. **Real size**: the crisp scale nearest the phone's own size on this
-// screen (the skin's millimetres and `./density.ts`), marked ≈ where more than `REAL_CLOSE` off or the density is not
-// measured; never shown larger than the fit where the phone would stand in the stage. Kept per phone and per
-// orientation in this browser (`sizeKey`), a communicator's per pose too; with none kept, the options'
-// (`PhoneOptions.scale`, 0: Fit). A larger scale waits while the window is dragged (`nextScale`).
+// largest scale at which the phone stands in the stage clear of what floats there (`./scene.ts`'s `fitScale`; one
+// size for every pose, but for a communicator's). A phone held sideways, whose wide display takes large steps, and a
+// communicator closed (`fitsBetween`) stand between two scales (`betweenFit`): the one size that is not crisp, named by
+// what it comes to (`shownTimes`: 1.7×; 0.9× in a stage too small for the least scale). **A scale**: at or below the
+// fit it is a ceiling (shrinking with the room, back as it returns); above the fit it is kept and the stage scrolls.
+// **Real size**: the crisp scale nearest the phone's own size on this screen (the skin's millimetres and
+// `./density.ts`), marked ≈ where more than `REAL_CLOSE` off or the density is not measured; never shown larger than
+// the fit where the phone would stand in the stage. Kept per phone and per orientation in this browser (`sizeKey`), a
+// communicator's per pose too; with none kept, the options' (`PhoneOptions.scale`, 0: Fit). A larger scale waits while
+// the window is dragged (`nextScale`).
 
+import type { Face } from "../../core/types";
 import { clampScale, MAX_SCALE } from "./layout";
 
 /** A size chosen: Fit, Real, or a scale and whether it was above the fit (kept) or not (a ceiling). */
@@ -22,8 +24,8 @@ export interface RealStep {
   sure: boolean;
 }
 
-/** A fit between two crisp scales (`./scene.ts`'s `betweenFit`): the scale the display is drawn at, one above the crisp
- *  fit, and the times it comes to as shown, to a tenth. */
+/** A fit between two crisp scales, or below the least (`./scene.ts`'s `betweenFit`): the scale the display is drawn at,
+ *  one above the crisp fit, and the times it comes to as shown, to a tenth. */
 export interface Between {
   n: number;
   times: number;
@@ -67,13 +69,27 @@ export function chosen(n: number, fit: number): Size {
   return { n: c, above: c > fit };
 }
 
+/** Whether a phone has another size in each of its positions: a communicator, closed a phone and open another machine.
+ *  Every other phone keeps one size as it opens. */
+export function sizedByPose(face: Pick<Face, "form" | "poses">): boolean {
+  return face.form === "communicator" && face.poses.length > 1;
+}
+
+/** Whether Fit may stand between two crisp scales in a position: on a phone held sideways, whose wide display takes large
+ *  steps, and on one with a size of its own in each position. Every other phone stands at a crisp one. */
+export function fitsBetween(face: Pick<Face, "form" | "poses">, pose: number): boolean {
+  return face.poses[pose]?.hold === "right" || sizedByPose(face);
+}
+
 /** The scale a size shows at: the fit's (between two scales, the one drawn), the real size's step (the fit where there
  *  is none), a ceiling's at most the fit, a scale chosen above it as chosen. */
 export function shownScale(size: Size, m: Pick<Measure, "fit" | "between" | "real">): number {
   const fit = m.between?.n ?? m.fit;
   if (size === "fit") return fit;
   if (size === "real") return m.real?.n ?? fit;
-  return size.above ? clampScale(size.n) : Math.min(clampScale(size.n), fit);
+  if (size.above) return clampScale(size.n);
+  // a fit below the least scale is under every ceiling
+  return m.between !== undefined && m.between.times < 1 ? fit : Math.min(clampScale(size.n), fit);
 }
 
 /** How many times its own pixels Fit shows the display at. */
@@ -91,6 +107,11 @@ export function shownBetween(size: Size, scale: number, m: Pick<Measure, "betwee
 /** How many times its own pixels the display is shown at: the scale, or what a fit between two comes to. */
 export function shownTimes(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null): number {
   return shownBetween(size, scale, m) ? (m?.between?.times ?? scale) : scale;
+}
+
+/** Whether no size is smaller than the one shown at `scale`: the least scale, or the fit below it. */
+export function isLeast(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null): boolean {
+  return shownTimes(size, scale, m) <= 1;
 }
 
 /** The scale a step larger (`1`) or smaller (`-1`) than the size shown at `scale`: from between two, to either. */

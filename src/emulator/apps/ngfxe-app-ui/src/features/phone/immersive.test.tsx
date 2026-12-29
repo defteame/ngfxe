@@ -3,7 +3,7 @@
 // where the browser has it; the bars away over a stage that keeps its room, back for a while at the handle or a tap on
 // the ground, never at a tap a key takes.
 
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { overlayRef } from "@ngfxe/ui-kit/overlay";
@@ -72,6 +72,55 @@ describe("the immersive view", () => {
     });
     expect(view()?.dataset.immersive).toBe("on");
     expect(h.deps.prefs.get("ngfxe.immersive")).toBe("on");
+  });
+
+  it("leaves the phone alone on a computer, says how to leave, and gives the menu back as it was", async () => {
+    const h = await phone(1440, null);
+    const alone = () => screen.getByRole("complementary", { name: "Menu" }).closest(".hidden") !== null;
+    const open = () => h.store.getState().menu.panelOpen;
+    const kept = h.deps.prefs.get("ngfxe.menu");
+    const way = () => screen.queryByRole("button", { name: /^Leave full screen/ });
+    expect([open(), alone()]).toEqual([true, false]);
+    expect(way()).toBeNull();
+    act(() => {
+      h.store.getState().setImmersive(true);
+    });
+    expect(open()).toBe(false);
+    await waitFor(() => {
+      expect(alone()).toBe(true);
+    });
+    expect(way()).toBeInTheDocument();
+    // the mouse at the top edge: the bars back, and nothing over them
+    fireEvent.pointerMove(document.body, { pointerType: "mouse", clientX: 700, clientY: 2 });
+    expect(view()?.dataset.immersive).toBe("peek");
+    expect(way()).toBeNull();
+    act(() => {
+      h.store.getState().setImmersive(false);
+    });
+    act(() => {
+      h.store.getState().setImmersive(true);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Leave full screen/ }));
+    expect(view()).toBeNull();
+    expect(way()).toBeNull();
+    expect([open(), alone()]).toEqual([true, false]);
+    // folded by the page, not by a person: nothing of it is kept
+    expect(h.deps.prefs.get("ngfxe.menu")).toBe(kept);
+    // opened there by a person, and closed: closed it stays
+    act(() => {
+      h.store.getState().setImmersive(true);
+    });
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
+    expect(alone()).toBe(false);
+    act(() => {
+      h.store.getState().setMenu(false);
+    });
+    act(() => {
+      h.store.getState().setImmersive(false);
+    });
+    expect(open()).toBe(false);
   });
 
   it("takes the bars away, brings them back at the handle for a while, then away again", async () => {

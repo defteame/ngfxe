@@ -5,11 +5,7 @@
 
 import type { RefObject } from "react";
 
-import { Button } from "@ngfxe/ui-kit/components/button";
-import { Callout } from "@ngfxe/ui-kit/components/form";
-
-import { powerKeyOf } from "../../../model/skin/keys";
-import { powerWaits } from "../../../model/skin/power";
+import { telephoneDark } from "../../../model/skin/power";
 import { useApp, useAppStore } from "../../../store/context";
 import type { AppState } from "../../../store/store";
 import { StageNote } from "./StageNote";
@@ -18,13 +14,7 @@ import { StageNote } from "./StageNote";
 const offOf = ({ phone: p }: AppState): string | null => {
   if (p?.state !== "running") return null;
   if (p.status.switched_off === true) return "phone";
-  const telephone =
-    p.status.powered &&
-    p.status.telephone === false &&
-    p.telephoneTo == null &&
-    powerKeyOf(p.face) === "telephone" &&
-    powerWaits(p) === null;
-  return telephone ? "telephone" : null;
+  return telephoneDark(p) ? "telephone" : null;
 };
 
 export function OffNote({
@@ -40,23 +30,23 @@ export function OffNote({
   const off = useApp(offOf);
   if (off === null || covered) return null;
   return (
-    <StageNote box={box} data-off-note={off}>
-      <Callout variant="info" icon={false}>
-        <div className="flex flex-col items-center gap-2 text-center">
-          <span role="status">The {off} is off.</span>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="pointer-events-auto"
-            onClick={() => {
-              store.getState().runCommand("power");
-              onPressed();
-            }}
-          >
-            Switch it on
-          </Button>
-        </div>
-      </Callout>
+    <StageNote
+      box={box}
+      variant="info"
+      icon={false}
+      centred
+      acts={[
+        {
+          words: "Switch it on",
+          act: () => {
+            store.getState().runCommand("power");
+            onPressed();
+          },
+        },
+      ]}
+      data-off-note={off}
+    >
+      The {off} is off.
     </StageNote>
   );
 }

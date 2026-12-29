@@ -39,13 +39,9 @@ import {
   type RefObject,
 } from "react";
 
-import { ChevronUpIcon } from "lucide-react";
-
-import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { useToastRoom, type ToastRoom } from "@ngfxe/ui-kit/components/sonner";
-import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
+import { laidBoxOf, laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
 
 import type { Core } from "../../../core/types";
 import type { CloseUpFacts } from "../../../model/skin/closeUp";
@@ -54,6 +50,7 @@ import type { Presenter } from "../../../model/skin/presenter";
 import {
   allClear,
   betweenFit,
+  cornerBox,
   type FitRoom,
   type PosesFit,
   fitScale,
@@ -66,21 +63,23 @@ import {
   type Scene,
 } from "../../../model/skin/scene";
 import { routeFor } from "../../../model/input/keyRoute";
-import { realWithin, shownBetween, type Measure } from "../../../model/skin/size";
+import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure } from "../../../model/skin/size";
+import { PILL_ROOM, pillWays, withPills } from "../../../model/skin/edgePills";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "../../../shared/layout/room";
 import {
-  boxSize,
   chromeInset,
-  type FloatSize,
+  betweenClear,
   keepAtLeast,
-  SIDEWAYS_CLEAR,
+  LEAST_CLEAR,
+  noteTabWide,
+  TAB_REACH,
   toastLaneSizes,
   useFloatProfile,
   useFloaters,
-  useMeasureFloater,
   useStageKeep,
 } from "../../../shared/layout/occluders";
+import { useRail } from "../../../shared/layout/rail";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
@@ -91,23 +90,33 @@ import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { MediaAskBar } from "../panels/MediaAskBar";
 import { RestartBar } from "../panels/RestartBar";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
-import { stageControls } from "../registry/stage";
+import { EdgePills } from "../closeup/EdgePills";
+import { TurnHint } from "../closeup/TurnHint";
 import { UntouchedWhole } from "../closeup/UntouchedWhole";
+import { useFullScreen } from "../closeup/useFullScreen";
+import { WayOut } from "../closeup/WayOut";
 import { WholeWords } from "../closeup/WholeWords";
 import { useDrawnCorner } from "../face/corner";
+import { useCases } from "../face/pictures";
 import { useBarStowed } from "../shell/BarToggle";
-import { HeldBadge } from "../shell/HeldBadge";
+import { BarsHandle } from "./BarsHandle";
 import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { asksSpan, sameDocks, useWhenQuiet } from "./docks";
+import { useDrawnHeight } from "./drawnHeight";
 import { EmptyBattery } from "./EmptyBattery";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
+import { NoteStripContext, useNoteStrip } from "./NoteStrip";
+import { HeldBox, heldBox, heldRoom } from "./held";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
 import { seenScreen } from "./stageGeometry";
+import { LidEdge } from "./LidEdge";
 import { stageHitAt } from "./stageHit";
 import { TapArea } from "./TapArea";
 import { OffNote } from "./OffNote";
+import { TelephoneNote } from "./TelephoneNote";
+import { StartLine } from "./StartLine";
 import { BandsContext, bandOf, useBandsVersion } from "./toastBands";
 import { TouchAreas, touchAreasAsked } from "./TouchAreas";
 
@@ -117,31 +126,7 @@ const InstallColumn = chunk(() => card().then((Card) => () => <Card />));
 const InstallBand = chunk(() => card().then((Card) => () => <Card at="band" />));
 const InstallLow = chunk(() => card().then((Card) => () => <Card at="low" />));
 
-/** The width of the widest of some elements. */
-function widest(all: readonly Element[]): number {
-  return Math.max(0, ...all.map((c) => (c as HTMLElement).offsetWidth));
-}
-
-/** A sideways phone's status over its controls as it stands in the corner: as wide as the widest, as tall as the column
- *  (its own box is the stage's width). */
-function asideSize(e: HTMLElement): FloatSize {
-  return { w: widest([...e.children]), h: e.offsetHeight };
-}
-
-/** The controls alone: the column's last. */
-function controlsSize(e: HTMLElement): FloatSize {
-  const last = e.lastElementChild;
-  return last instanceof HTMLElement ? boxSize(last) : { w: 0, h: 0 };
-}
-
-/** What stands over the controls: from the column's top to the foot of the last of it. */
-function statusSize(e: HTMLElement): FloatSize {
-  const over = [...e.children].slice(0, -1) as HTMLElement[];
-  const last = over.at(-1);
-  return { w: widest(over), h: last === undefined ? 0 : last.offsetTop + last.offsetHeight };
-}
-
-/** The corner controls' motion (`translate`): the panels' timing. */
+/** The motion of what stands at the stage's foot (`translate`): the panels' timing. */
 const RISE = "transition-[translate] duration-(--dur-panel) ease-(--ease-out)";
 
 /** A band's inset from the stage's edges on a phone's window: the toasts' own. */
@@ -150,30 +135,6 @@ const BAND_INSET = 8;
 /** The install queue's column at the stage's right: 40 % of the stage, 280 to 380 px. */
 function queueColumn(width: number): number {
   return Math.round(Math.min(380, Math.max(280, width * 0.4)));
-}
-
-/** An element's height as drawn while `on` (0 while off), kept current as it changes; `key` names the element drawn
- *  where the ref may hold another. */
-function useDrawnHeight(el: RefObject<HTMLElement | null>, on: boolean, key: unknown = null): number {
-  const [h, setH] = useState(0);
-  useLayoutEffect(() => {
-    const e = el.current;
-    if (!on || e === null) return;
-    const update = () => {
-      setH(e.offsetHeight);
-    };
-    update();
-    // what it holds coming and going, and its size changing
-    const held = new MutationObserver(update);
-    held.observe(e, { childList: true, subtree: true });
-    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
-    watch?.observe(e);
-    return () => {
-      held.disconnect();
-      watch?.disconnect();
-    };
-  }, [el, on, key]);
-  return on ? h : 0;
 }
 
 /** The view's measure of the stage, given to the store (`../../../model/skin/size.ts`): the scale that fits `room`, the
@@ -214,10 +175,10 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
  *  a size within it is centred by layout. */
 function centreDisplay(area: HTMLElement | null, box: HTMLElement | null): void {
   const scroller = area?.querySelector<HTMLElement>("[data-phone-scroll]");
-  const lcd = boxOf(seenScreen(box));
+  const lcd = laidBoxOf(seenScreen(box));
   if (!scroller || !lcd) return;
   if (scroller.scrollWidth <= scroller.clientWidth && scroller.scrollHeight <= scroller.clientHeight) return;
-  const s = boxOf(scroller);
+  const s = laidBoxOf(scroller);
   scroller.scrollLeft += lcd.left + lcd.width / 2 - (s.left + scroller.clientWidth / 2);
   scroller.scrollTop += lcd.top + lcd.height / 2 - (s.top + scroller.clientHeight / 2);
 }
@@ -282,7 +243,6 @@ export function StageArea({
   box,
   onTouchAt,
   immersive,
-  railed = false,
   facts = null,
 }: {
   core: Core;
@@ -296,8 +256,6 @@ export function StageArea({
   box: RefObject<HTMLDivElement | null>;
   onTouchAt: (at: { scene: Scene; reach: Reach }) => void;
   immersive: StageImmersive;
-  /** The view's controls stand beside the stage (`../closeup/Rail.tsx`), not on it. */
-  railed?: boolean;
   /** A phone held sideways before a wide display. */
   facts?: CloseUpFacts | null;
 }) {
@@ -310,6 +268,7 @@ export function StageArea({
   const silent = useStorageSilent();
   const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
   const { shell, menu: mode, turned } = useShellLayout();
+  const rail = useRail();
   const phoneShell = shell === "phone";
   const docked = !phoneShell && mode === "dock";
   const stowed = useBarStowed();
@@ -334,24 +293,24 @@ export function StageArea({
   const cardsH = useDrawnHeight(cards, true, band);
   const asksH = useDrawnHeight(asksAt, true, band);
   const queueH = useDrawnHeight(queueBand, queueOpen && band);
-  // a sideways phone's status and controls in the stage's bottom right corner: the column stands above them, as wide
-  // as they are at least
-  const asideShown = phoneShell && turned && !immersive.away && !railed;
-  const asideAt = asideShown ? floaters.aside : null;
-  const column = Math.max(queueColumn(whole.width), asideAt?.w ?? 0);
+  // and at the stage's foot the strip of what is said of the phone
+  const { turn: lies } = useLaid();
+  const pose = shownPose(phone);
+  const notes = useNoteStrip(phoneShell, stowed || immersive.away);
+  const column = queueColumn(whole.width);
   const docks = useWhenQuiet(
     area,
     {
       top: band && cardsH > 0 ? cardsH + 2 * BAND_INSET : 0,
       right: !band && (queueOpen || cardsH > 0) ? column + inset : 0,
-      bottom: band && queueH > 0 ? queueH + 2 * BAND_INSET : 0,
+      bottom: (band && queueH > 0 ? queueH + 2 * BAND_INSET : 0) + notes.height,
     },
     sameDocks,
   );
   // what has no room yet is not seen: it would lie over the phone
   const cardsWait = cardsH > 0 && (band ? docks.top : docks.right) === 0 && "invisible";
-  const queueWaits = queueOpen && (band ? docks.bottom : docks.right) === 0 && "invisible";
-  const room = useMemo(
+  const queueWaits = queueOpen && (band ? docks.bottom <= notes.height : docks.right === 0) && "invisible";
+  const free = useMemo(
     () => ({
       ...whole,
       width: Math.max(0, whole.width - docks.right),
@@ -359,13 +318,24 @@ export function StageArea({
     }),
     [whole, docks.top, docks.right, docks.bottom],
   );
-  const pose = shownPose(phone);
+  // the same room as the phone has it that lies on its side in a page that stands (`./held.tsx`): all that is the phone's
+  // is laid out in `room`, what is the page's in `free`
+  const room = useMemo(() => heldRoom(lies, free), [lies, free]);
   // the drawn phone's corners, the theme's: laid out again when the theme changes them
   const drawnCorner = useDrawnCorner();
-  const layAt = useCallback(
-    (scale: number, dpr: number) => presenter.layout({ pose, views, scale, dpr, corner: drawnCorner }),
-    [presenter, pose, views, drawnCorner],
+  // a pose as laid out: a picture's with the buttons beside its case (`../../../model/skin/edgePills.ts`)
+  const cases = useCases(presenter);
+  const layPose = useCallback(
+    (p: number, shown: readonly string[]) => (scale: number, dpr: number) =>
+      withPills(
+        presenter.layout({ pose: p, views: shown, scale, dpr, corner: drawnCorner }),
+        presenter.face,
+        room,
+        cases,
+      ),
+    [presenter, room, cases, drawnCorner],
   );
+  const layAt = useMemo(() => layPose(pose, views), [layPose, pose, views]);
   const sceneAt = useCallback((scale: number) => layAt(scale, room.dpr), [layAt, room.dpr]);
   const lift = immersive.lift;
   // the room "as large as fits" reads: the drawn phone keeps clear of the bars and the menu (its lights and glow reach
@@ -373,39 +343,46 @@ export function StageArea({
   const beside = useStageKeep(immersive.on);
   const drawn = presenter.kind === "generic";
   // held sideways in this position, its display across the stage: clear of the stage's edges, and at Fit between two
-  // crisp scales where that is larger (`betweenFit`)
+  // crisp scales where that is larger (`betweenFit`); upright and between two, clear of them by more
   const sideways = presenter.face.poses[pose]?.hold === "right";
+  const alone = sizedByPose(presenter.face);
+  // the ways that the buttons beside its case stand in: such a phone has the room for one at both ends
+  const { across, down } = useMemo(() => pillWays(sceneAt(1)), [sceneAt]);
   const fitRoom = useMemo(() => {
-    if (sideways) return { ...room, keep: keepAtLeast(beside, SIDEWAYS_CLEAR) };
-    return drawn ? { ...room, keep: beside } : room;
-  }, [room, beside, drawn, sideways]);
+    if (!sideways && !alone) return drawn ? { ...room, keep: beside } : room;
+    const least = sideways ? LEAST_CLEAR : betweenClear(room.height);
+    // an upright one on a phone's window: clear of its bar and of the glass's head alone
+    const keep =
+      phoneShell && !sideways ? { ...beside, top: LEAST_CLEAR, bottom: LEAST_CLEAR } : keepAtLeast(beside, least);
+    const ends = keepAtLeast(keep, PILL_ROOM);
+    return {
+      ...room,
+      keep: {
+        ...keep,
+        ...(across ? { left: ends.left, right: ends.right } : {}),
+        ...(down ? { top: ends.top, bottom: ends.bottom } : {}),
+      },
+    };
+  }, [room, beside, drawn, sideways, phoneShell, alone, across, down]);
   // what floats on the stage, in its possible shapes, the first leaving every key and screen clear: nothing (the
-  // controls are the bars'), except on a sideways phone's window the status over its controls (away in the immersive
-  // view), on an upright one the toasts' lane above the bar or along the top; the immersive view's handle at the
-  // top's middle or left corner; each as measured where drawn (`../../../shared/layout/occluders.ts`)
+  // controls are the bars'), except on a phone's window the hidden bar's tab and, on an upright one, the toasts' lane
+  // above the bar or along the top; the immersive view's handle at the top's middle or left corner; each as measured where drawn (`../../../shared/layout/occluders.ts`)
   const corners = useMemo(
     () =>
-      floatingSets(room, {
+      floatingSets(free, {
         phone: phoneShell,
         turned,
         immersive: immersive.on,
         stowed,
         inset,
-        // the status and controls under the column stand beside the phone, not over it; they are one box, but for a
-        // phone held sideways, which reaches in beside the narrower
-        sizes: {
-          ...floaters,
-          ...(sideways && !railed ? {} : { status: null, controls: null }),
-          ...(docks.right > 0 || railed ? { aside: null } : {}),
-          lane: toastLaneSizes(),
-        },
-      }),
-    [room, floaters, inset, immersive.on, phoneShell, turned, sideways, stowed, docks.right, railed],
+        rail,
+        sizes: { ...floaters, lane: toastLaneSizes() },
+      }).map((set) => set.map((b) => heldBox(lies, free, b))),
+    [free, lies, floaters, inset, immersive.on, phoneShell, turned, stowed, rail],
   );
   // as large as every pose fits (each with its ticked views), so a phone keeps one size as it opens and closes; the
   // tallest pose decides, laid out below the least scale where even that overflows (`posesFit`), so at Fit the stage
   // never scrolls; a communicator is as large as the pose shown fits
-  const alone = presenter.face.form === "communicator";
   const otherPoses = useMemo(
     () =>
       presenter.face.poses
@@ -418,22 +395,18 @@ export function StageArea({
     () =>
       posesFit(
         fitRoom,
-        [{ p: pose, views }, ...otherPoses].map(
-          (o) => (scale: number, dpr: number) =>
-            presenter.layout({ pose: o.p, views: o.views, scale, dpr, corner: drawnCorner }),
-        ),
+        [{ p: pose, views }, ...otherPoses].map((o) => layPose(o.p, o.views)),
         corners,
       ),
-    [fitRoom, pose, views, otherPoses, presenter, drawnCorner, corners],
+    [fitRoom, pose, views, otherPoses, layPose, corners],
   );
   const fit = posed.scale;
   const betweenOf = useCallback(
     (at: FitRoom, crisp: PosesFit): PosesFit | null => {
-      // one that opens, closed in the hand: as large as the page lets it be, too
-      if (!sideways && !(alone && phoneShell)) return null;
+      if (!fitsBetween(presenter.face, pose)) return null;
       return betweenFit(at, layAt, crisp, corners);
     },
-    [sideways, layAt, corners, phoneShell, alone],
+    [presenter.face, pose, layAt, corners],
   );
   const between = useMemo(() => betweenOf(fitRoom, posed), [betweenOf, fitRoom, posed]);
   const betweenSize = useMemo(
@@ -511,8 +484,8 @@ export function StageArea({
   useLayoutEffect(() => {
     const b = box.current;
     transition.motion.attach(b, b?.parentElement ?? null, () => {
-      const lcd = boxOf(seenScreen(b));
-      const at = boxOf(b);
+      const lcd = laidBoxOf(seenScreen(b));
+      const at = laidBoxOf(b);
       if (!lcd || !at || !b || b.offsetWidth === 0) return null;
       const k = at.width / b.offsetWidth;
       return { x: (lcd.left + lcd.width / 2 - at.left) / k, y: (lcd.top + lcd.height / 2 - at.top) / k };
@@ -543,16 +516,17 @@ export function StageArea({
   // room the card takes above the stage where there is none
   const besideAt = useCallback(
     (extra: number) => {
+      const across = (s: Scene) => (lies === 0 ? s.w : s.h);
       const w = () => {
-        if (phone.size !== "fit") return scene.w;
-        const taller = { ...fitRoom, height: room.height + extra };
+        if (phone.size !== "fit") return across(scene);
+        const taller = { ...fitRoom, ...heldRoom(lies, { width: free.width, height: free.height + extra }) };
         const crisp = { scale: fitScale(taller, sceneAt, corners), dpr: room.dpr };
         const at = betweenOf(taller, crisp) ?? crisp;
-        return layAt(at.scale, at.dpr).w;
+        return across(layAt(at.scale, at.dpr));
       };
-      return (room.width - w()) / 2;
+      return (free.width - w()) / 2;
     },
-    [phone.size, sceneAt, layAt, betweenOf, room, fitRoom, corners, scene.w],
+    [phone.size, sceneAt, layAt, betweenOf, room.dpr, free, lies, fitRoom, corners, scene],
   );
   const [privacyAbove, setPrivacyAbove] = useState(0);
   // a finger's touch areas (`../../../model/skin/touch.ts`): the scene shown and the reach at this screen's density
@@ -580,9 +554,12 @@ export function StageArea({
   const asksTop = band ? (docks.top > 0 ? 0 : BAND_INSET) : inset + (cardsH > 0 ? cardsH + BAND_INSET : 0);
   const asks = useMemo(() => {
     if (docks.right > 0) {
-      const right = room.width + docks.right - inset;
-      return { left: right - column, right, top: asksTop, foot: room.height - inset };
+      const right = free.width + docks.right - inset;
+      return { left: right - column, right, top: asksTop, foot: free.height - inset };
     }
+    // over a phone on its side in a page that stands: across the page's top
+    if (lies !== 0)
+      return { left: BAND_INSET, right: free.width - BAND_INSET, top: asksTop, foot: free.height - BAND_INSET };
     return asksSpan(scene, room, {
       band,
       inset: band ? BAND_INSET : inset,
@@ -591,20 +568,17 @@ export function StageArea({
       tall: asksH,
       power,
     });
-  }, [docks.right, asksTop, column, scene, room, band, inset, asksH, power]);
-  // what floats, measured as drawn: the sideways phone's controls, the handle
-  const aside = useRef<HTMLDivElement>(null);
-  const handle = useRef<HTMLButtonElement>(null);
-  useMeasureFloater(aside, profile, "aside", asideShown, asideSize);
-  useMeasureFloater(aside, profile, "status", asideShown && sideways, statusSize);
-  useMeasureFloater(aside, profile, "controls", asideShown && sideways, controlsSize);
-  useMeasureFloater(handle, profile, "handle", immersive.away);
+  }, [docks.right, asksTop, column, scene, room, free, lies, band, inset, asksH, power]);
+  // a finger has more of the bar's tab than is drawn where nothing of the phone lies there
+  const tabClear =
+    phoneShell && !larger && allClear(scene, room, [heldBox(lies, free, cornerBox(free, TAB_REACH, rail))]);
+  useEffect(() => {
+    noteTabWide(tabClear);
+  }, [tabClear]);
   // the corner's install queue above the status bar while it is back, sliding with it
   const risen = immersive.on && immersive.peek && lift > 0 ? `0 ${-lift}px` : undefined;
-  const handleWords =
-    immersive.unseen > 0
-      ? `Show bars (${String(immersive.unseen)} new ${immersive.unseen === 1 ? "notice" : "notices"})`
-      : "Show bars";
+  // a computer's full screen: the way out of it, as over a display alone
+  const wayOut = useFullScreen(immersive.on && shell === "desktop", immersive.show);
 
   // toasts keep clear of every key and screen shown (the kit's lane, `toastLane`); on a phone larger than the stage
   // nowhere on it; or in a band a bar reserves (`./toastBands.ts`), in the immersive view where the bars stand when
@@ -627,7 +601,10 @@ export function StageArea({
       stage: at,
       clear: larger
         ? () => false
-        : (b) => keysClear(scene, room, { x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height }),
+        : (b) => {
+            const over = { x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height };
+            return keysClear(scene, room, heldBox(lies, free, over));
+          },
       bar: bands?.at("top")?.(rest) ?? bands?.at("bottom")?.(rest) ?? null,
       // the phone on the whole screen: a non-error notice held for the menu's badge, never drawn over it
       quiet: immersive.on,
@@ -635,6 +612,8 @@ export function StageArea({
   }, [
     area,
     room,
+    free,
+    lies,
     scene,
     larger,
     immersive.on,
@@ -663,75 +642,95 @@ export function StageArea({
       data-escape={facts !== null && immersive.on ? "leaves" : undefined}
       {...fingers}
     >
-      {/* two fingers on the stage step its size (`./SizeControl.tsx`), never the page's zoom */}
-      <div
-        // a phone held sideways fills the stage to a part of a pixel: within it nothing is to scroll
-        className={cn(
-          "absolute left-0 touch-pan-x touch-pan-y bg-stage",
-          sideways && !larger ? "overflow-hidden" : "overflow-auto",
-        )}
-        style={{
-          top: `${String(docks.top)}px`,
-          right: `${String(docks.right)}px`,
-          bottom: `${String(docks.bottom)}px`,
-        }}
-        data-phone-scroll=""
-        onClick={(e) => {
-          // the immersive view: a tap on the stage's ground (outside every key's area, not on a control) brings the
-          // bars back
-          if (!immersive.away) return;
-          const t = e.target as HTMLElement;
-          if (t.closest("button, a, input, [role=group]")) return;
-          const b = box.current;
-          const at = pointOf(e);
-          if (b && stageHitAt(presenter, scene, b, at.x, at.y) !== null) return;
-          immersive.show();
-        }}
-      >
-        {/* the stage's lights stack here beneath the phone, clipped, so they never make the stage scroll */}
-        <div className="isolate flex min-h-full min-w-min flex-col items-center justify-center overflow-clip p-1">
-          {/* the scene's box: the stage */}
-          <div
-            className="relative"
-            style={over.x > 0 || over.y > 0 ? { margin: `${-over.y / 2}px ${-over.x / 2}px` } : undefined}
-            data-scene-host=""
-          >
-            {/* a finger on the phone presses and holds its keys at once (no pan, zoom, double tap or callout), except
-                that a drag on a phone larger than the stage still scrolls it */}
+      <NoteStripContext value={notes.place}>
+        <div
+          className="absolute left-0"
+          style={{
+            top: `${String(docks.top)}px`,
+            right: `${String(docks.right)}px`,
+            bottom: `${String(docks.bottom)}px`,
+          }}
+          data-phone-room=""
+        >
+          <HeldBox turn={lies} room={free}>
+            {/* two fingers on the stage step its size (`./SizeControl.tsx`), never the page's zoom */}
             <div
-              ref={box}
+              // a phone held sideways fills the stage to a part of a pixel: within it nothing is to scroll
               className={cn(
-                "relative outline-hidden select-none [-webkit-touch-callout:none]",
-                larger ? "touch-pan-x touch-pan-y" : "touch-none",
-                styles.stageFocus,
-                // off for its card: its screens dark, as with its battery out
-                cardOff !== null && cardOffScreens,
+                "absolute inset-0 touch-pan-x touch-pan-y bg-stage",
+                sideways && !larger ? "overflow-hidden" : "overflow-auto",
               )}
-              data-phone-keys=""
-              role="application"
-              aria-roledescription="phone"
-              aria-label="The phone (typing presses its keys)"
-              tabIndex={0}
-              onPointerDown={() => {
-                phoneUi.focusStage();
+              data-phone-scroll=""
+              onClick={(e) => {
+                // the immersive view: a tap on the stage's ground (outside every key's area, not on a control) brings the
+                // bars back
+                if (!immersive.away) return;
+                const t = e.target as HTMLElement;
+                if (t.closest("button, a, input, [role=group]")) return;
+                const b = box.current;
+                const at = laidPointOf(e);
+                if (b && stageHitAt(presenter, scene, b, at.x, at.y) !== null) return;
+                immersive.show();
               }}
             >
-              <SceneView presenter={presenter} scene={scene} status={phone.status} />
-              {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
-              {facts !== null && facts.words.length > 0 && facts.pose === pose ? (
-                <WholeWords phone={phone} facts={facts} box={box} />
-              ) : null}
-              {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
+              {/* the stage's lights stack here beneath the phone, clipped, so they never make the stage scroll */}
+              <div className="isolate flex min-h-full min-w-min flex-col items-center justify-center overflow-clip p-1">
+                {/* the scene's box: the stage */}
+                <div
+                  className="relative"
+                  style={over.x > 0 || over.y > 0 ? { margin: `${-over.y / 2}px ${-over.x / 2}px` } : undefined}
+                  data-scene-host=""
+                >
+                  {/* a finger on the phone presses and holds its keys at once (no pan, zoom, double tap or callout), except
+                that a drag on a phone larger than the stage still scrolls it */}
+                  <div
+                    ref={box}
+                    className={cn(
+                      "relative outline-hidden select-none [-webkit-touch-callout:none]",
+                      larger ? "touch-pan-x touch-pan-y" : "touch-none",
+                      styles.stageFocus,
+                      // off for its card: its screens dark, as with its battery out
+                      cardOff !== null && cardOffScreens,
+                    )}
+                    data-phone-keys=""
+                    role="application"
+                    aria-roledescription="phone"
+                    aria-label="The phone (typing presses its keys)"
+                    tabIndex={0}
+                    onPointerDown={() => {
+                      phoneUi.focusStage();
+                    }}
+                  >
+                    <SceneView presenter={presenter} scene={scene} status={phone.status} />
+                    <EdgePills phone={phone} scene={scene} />
+                    {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
+                    {facts !== null && facts.words.length > 0 && facts.pose === pose ? (
+                      <WholeWords phone={phone} facts={facts} box={box} />
+                    ) : null}
+                    {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
+                    <StartLine at={scene.items[scene.anchor]?.screens[0]?.box} />
+                    {facts !== null && facts.pose === pose && !facts.display.touch ? (
+                      <UntouchedWhole
+                        face={phone.face}
+                        display={facts.display}
+                        box={box}
+                        at={scene.items[scene.anchor]?.screens[0]?.box}
+                      />
+                    ) : null}
+                  </div>
+                  {/* beside the phone's keys, not among them: a finger on one of these presses no key */}
+                  <LidEdge phone={phone} presenter={presenter} scene={scene} free={(room.width - scene.w) / 2} />
+                  <EmptyBattery box={box} covered={sheetOver} onPlugged={phoneUi.focusStage} />
+                  <OffNote box={box} covered={sheetOver} onPressed={phoneUi.focusStage} />
+                  <TelephoneNote box={box} covered={sheetOver} />
+                  <TurnHint box={box} />
+                </div>
+              </div>
             </div>
-            {/* beside the phone's keys, not among them: a finger on its button presses no key */}
-            <EmptyBattery box={box} covered={sheetOver} onPlugged={phoneUi.focusStage} />
-            {sideways && phone.face.displays.every((d) => d.touch !== true) ? (
-              <UntouchedWhole box={box} worded={phone.face.names.includes("cba1")} />
-            ) : null}
-            <OffNote box={box} covered={sheetOver} onPressed={phoneUi.focusStage} />
-          </div>
+          </HeldBox>
         </div>
-      </div>
+      </NoteStripContext>
+      {notes.strip}
       {/* the privacy notice, once, to a browser that has not seen it: beside the phone at the stage's top left, else
           above the stage */}
       <PhonePrivacyCard beside={besideAt} onAbove={setPrivacyAbove} />
@@ -760,7 +759,7 @@ export function StageArea({
             style={{
               top: `${String(BAND_INSET + (docks.top > 0 ? cardsH + BAND_INSET : 0))}px`,
               left: `${String(asks.left)}px`,
-              right: `${String(room.width - asks.right)}px`,
+              right: `${String(free.width - asks.right)}px`,
               maxHeight: `${String(asks.foot - asks.top)}px`,
             }}
             data-stage-asks=""
@@ -777,7 +776,7 @@ export function StageArea({
             style={{
               left: `${String(BAND_INSET)}px`,
               right: `${String(BAND_INSET)}px`,
-              bottom: `${String(BAND_INSET)}px`,
+              bottom: `${String(BAND_INSET + notes.height)}px`,
               translate: risen,
             }}
             data-stage-corner=""
@@ -796,7 +795,7 @@ export function StageArea({
           style={{
             top: `${String(inset)}px`,
             right: `${String(inset)}px`,
-            bottom: `${String(inset + (asideAt === null ? 0 : asideAt.h + BAND_INSET))}px`,
+            bottom: `${String(inset + notes.height)}px`,
             width: `${String(column)}px`,
             translate: risen,
           }}
@@ -813,7 +812,7 @@ export function StageArea({
                 width: `${String(asks.right - asks.left)}px`,
                 maxHeight: `${String(asks.foot - asks.top)}px`,
                 marginTop: `${String(asks.top - asksTop)}px`,
-                marginRight: `${String(room.width + docks.right - inset - asks.right)}px`,
+                marginRight: `${String(free.width + docks.right - inset - asks.right)}px`,
               }}
               data-stage-asks=""
             >
@@ -825,64 +824,13 @@ export function StageArea({
           </div>
         </div>
       )}
-      {/* a sideways phone's window: the status over its controls in the stage's bottom right corner, the bar's toggle
-          beside them (away in the immersive view, back with its bars) */}
-      {asideShown ? (
-        <div
-          ref={aside}
-          className="pointer-events-none absolute right-(--chrome-inset) bottom-(--chrome-inset) left-(--chrome-inset) z-(--z-raised) flex flex-col items-end justify-end gap-2"
-          data-stage-controls=""
-        >
-          {stageControls("aside", phone).map((c) => (
-            <c.View key={c.id} phone={phone} compact={false} place="aside" />
-          ))}
-        </div>
-      ) : null}
-      {/* the immersive view's handle, a target tall, that brings the bars back where they come back: on a phone's
-          window the bar's tab in the stage's bottom right corner (`floatingSets`), else a pill at the stage's top edge,
-          in its middle, or in its left corner where a key is under the middle (`handleBox`) */}
+      {immersive.away && wayOut ? <WayOut esc={(facts?.leave.length ?? 0) > 0} /> : null}
       {immersive.away ? (
-        <Tip tip={handleWords} side={phoneShell ? "left" : "bottom"}>
-          <button
-            ref={handle}
-            type="button"
-            className={cn(
-              interactive({ focus: "inside", fill: phoneShell ? "quiet" : "none", icon: "xs" }),
-              "group absolute z-(--z-chrome) flex",
-              phoneShell
-                ? "right-0 bottom-0 h-control w-target items-center justify-center rounded-tl-sm bg-background text-foreground [box-shadow:inset_1px_0_0_var(--border),inset_0_1px_0_var(--border)]"
-                : cn(
-                    "top-0 min-h-target w-16 items-start justify-center rounded-b-md pt-1.5",
-                    handleAside ? "left-(--chrome-inset)" : "left-1/2 -translate-x-1/2",
-                  ),
-            )}
-            data-bars-handle-at={phoneShell ? "corner" : handleAside ? "aside" : "middle"}
-            aria-label={handleWords}
-            data-bars-handle=""
-            onClick={(e) => {
-              immersive.show();
-              // notices held: the menu opens on them (they stand at its top)
-              if (immersive.unseen > 0) store.getState().setMenu(true);
-              else if (e.detail > 0) phoneUi.focusStage();
-            }}
-          >
-            {phoneShell ? (
-              <ChevronUpIcon aria-hidden="true" />
-            ) : (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "h-1.5 rounded-full bg-foreground/45 shadow-thumb transition-colors duration-(--dur-fast) group-hover:bg-foreground/60 group-active:bg-foreground/70",
-                  immersive.unseen > 0 ? "w-7" : "w-10",
-                )}
-              />
-            )}
-            {/* the held notices' count, within the handle's box (no key under it) */}
-            {immersive.unseen > 0 ? (
-              <HeldBadge n={immersive.unseen} className={phoneShell ? "-top-2 -left-2" : "static ml-1.5"} />
-            ) : null}
-          </button>
-        </Tip>
+        <BarsHandle
+          at={phoneShell ? "corner" : handleAside ? "aside" : "middle"}
+          unseen={immersive.unseen}
+          show={immersive.show}
+        />
       ) : null}
     </TapArea>
   );

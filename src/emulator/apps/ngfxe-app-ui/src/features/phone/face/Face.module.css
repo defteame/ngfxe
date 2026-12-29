@@ -556,7 +556,8 @@
   background-repeat: no-repeat;
   filter: brightness(0) blur(var(--shadow-photo-blur));
   opacity: var(--shadow-photo-opacity);
-  transform: translateY(var(--shadow-photo-y));
+  /* it falls down in the page, also under a phone that lies on its side there (`../stage/held.tsx`) */
+  transform: translate(calc(var(--down-x, 0) * var(--shadow-photo-y)), calc(var(--down-y, 1) * var(--shadow-photo-y)));
   pointer-events: none;
 }
 
@@ -714,79 +715,11 @@
 
 /* what the pointer takes: each outline exactly (the crate's path, within a sixteenth of a pixel of the chord ring the
    presenter answers by, held by the contract's tap cases), filled, never stroked or shaded; what shades a key or marks
-   a side key or a move is drawn and never hit */
+   a side key is drawn and never hit */
 .hit {
   fill: transparent;
   stroke: none;
   pointer-events: fill;
-}
-
-/* a move (a place grabbed to change the pose: a clamshell's hinge or lip): unmarked at rest; under the pointer a dashed
-   edge and faint tint in the focus ring's colour (firmer when pressed) and the hand cursor; one edge width at every
-   size, no fade under reduced motion */
-.move {
-  cursor: pointer;
-  outline: none;
-}
-
-.moveMark {
-  fill: transparent;
-  stroke: transparent;
-  stroke-width: var(--hl-width-press);
-  stroke-dasharray: 6 4;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-  transition:
-    fill var(--hl-fade) ease-out,
-    stroke var(--hl-fade) ease-out;
-}
-
-@media (hover: hover) {
-  .move:hover > .moveMark {
-    fill: color-mix(in oklab, var(--ring) 16%, transparent);
-    stroke: var(--ring);
-  }
-}
-
-.move:active > .moveMark {
-  fill: color-mix(in oklab, var(--ring) 30%, transparent);
-  stroke: var(--ring);
-}
-
-/* the keys on the phone's edges (volume rocker, power key): unmarked on the picture. Their widened hit outline (`.hit`)
-   is never drawn; their mark hugs the key and shows only while the pointer is near (`data-near`, `./sideMarks.ts`), on
-   it, holding it, or it has keyboard focus: fading in quickly and out slowly, no fade under reduced motion */
-.sideMark {
-  pointer-events: none;
-}
-
-.hotSide > .sideMark {
-  opacity: 0;
-  fill: color-mix(in oklab, var(--ring) 30%, transparent);
-  stroke: var(--ring);
-  stroke-width: 1.5px;
-  filter: drop-shadow(0 0 3px var(--ring));
-  transition: opacity 220ms ease-in;
-}
-
-.hotSide[data-near] > .sideMark,
-.hotSide:focus-visible > .sideMark {
-  opacity: 1;
-  transition: opacity 90ms ease-out;
-}
-
-@media (hover: hover) {
-  .hotSide:hover > .sideMark {
-    opacity: 1;
-    transition: opacity 90ms ease-out;
-  }
-}
-
-.hotSide[data-down] > .sideMark {
-  opacity: 1;
-  fill: color-mix(in oklab, var(--ring) 55%, transparent);
-  stroke-width: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -797,14 +730,6 @@
   }
 
   .shade {
-    transition: none;
-  }
-
-  .hotSide > .sideMark,
-  .hotSide[data-near] > .sideMark,
-  .hotSide:hover > .sideMark,
-  .hotSide:focus-visible > .sideMark,
-  .moveMark {
     transition: none;
   }
 }

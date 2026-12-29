@@ -1,32 +1,52 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's View sheet (a phone's window): the registry's `view` placement in a bottom sheet (the kit's
-// `BottomSheet`, as tall as its rows), drawn compactly by the kit's `SheetBlocks` (the immersive view a switch, the
-// size a stepper `[− │ Fit │ Real │ +]`, the look the system's list, the views a row of ticks), then its Appearance
-// group (a phone's window has no Settings menu): the theme, accent and stage. Every control one height; it fits a 375 × 667 window.
+// `BottomSheet`, as tall as its rows), drawn compactly by the kit's `SheetBlocks` (the ways the phone is shown rows of
+// their own, the immersive view a switch, the size a stepper `[− │ Fit │ Real │ +]`, the look the system's list, the
+// views a row of ticks), then its Appearance group (a phone's window has no Settings menu): the theme, accent and stage.
+// Every control one height; it fits a 375 × 667 window. In a window held sideways it has a cross in place of its handle
+// (`./SheetClose.tsx`).
 
-import { useId } from "react";
+import { useId, useMemo } from "react";
 
 import { SheetBlocks } from "@ngfxe/ui-kit/components/commands";
 import { PanelHeader } from "@ngfxe/ui-kit/components/panel-header";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { BottomSheet, BottomSheetContent } from "@ngfxe/ui-kit/patterns/bottom-sheet";
-import { opensWide } from "../../../model/skin/closeUp";
+import { keyboardUnder } from "../../../model/skin/shownAs";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp } from "../../../store/context";
 import { useItems } from "../registry/useItems";
 import { SheetClose } from "./SheetClose";
-import { ShownAsTiles } from "./ShownAsTiles";
+import { waySigns } from "./waySigns";
 
-/** The rows, made while the sheet is open: the view's, then the appearance's under their head. */
+/** The rows, made while the sheet is open: the view's, then the appearance's under their head; the sheet gives way to a
+ *  way chosen (`onChosen`). */
 function Rows({ onChosen }: { onChosen: () => void }) {
   const head = useId();
   const appearance = useItems("appearance");
   const view = useItems("view");
-  const arrangements = view.find((b) => b.id === "arrangement");
+  const keyboard = useApp((s) => s.phone !== null && keyboardUnder(s.phone.face));
+  const rows = useMemo(
+    () =>
+      view.map((b) =>
+        b.id !== "shown-as"
+          ? b
+          : {
+              ...b,
+              items: b.items.map((i) => ({
+                ...i,
+                run: () => {
+                  onChosen();
+                  i.run();
+                },
+              })),
+            },
+      ),
+    [view, onChosen],
+  );
   return (
     <>
-      {arrangements === undefined ? null : <ShownAsTiles items={arrangements.items} onChosen={onChosen} />}
-      <SheetBlocks blocks={view.filter((b) => b !== arrangements)} />
+      <SheetBlocks blocks={rows} signs={waySigns(keyboard)} />
       {appearance.length > 0 ? (
         <section aria-labelledby={head} className="mt-5 flex flex-col gap-1" data-view-appearance="">
           <SectionHead titleId={head}>Appearance</SectionHead>
@@ -48,11 +68,11 @@ export function ViewSheet({
   focusStage: () => void;
 }) {
   const { turned } = useShellLayout();
-  const wide = useApp((s) => s.phone !== null && opensWide(s.phone.face));
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange}>
       <BottomSheetContent
         title="View"
+        handle={!turned}
         data-view-sheet=""
         finalFocus={() => {
           focusStage();
@@ -62,7 +82,7 @@ export function ViewSheet({
         <PanelHeader
           title="View"
           actions={
-            turned && wide ? (
+            turned ? (
               <SheetClose
                 onClose={() => {
                   onOpenChange(false);

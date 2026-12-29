@@ -6,7 +6,7 @@
 
 import type { RefObject } from "react";
 
-import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
+import { Spinner } from "@ngfxe/ui-kit/components/form";
 
 import { useApp } from "../../../store/context";
 import { StageNote } from "./StageNote";
@@ -25,10 +25,8 @@ export function CardOff({ box, covered }: { box: RefObject<HTMLElement | null>; 
   const doing = useCardOff();
   if (doing === null || covered) return null;
   return (
-    <StageNote box={box} data-card-off="">
-      <Callout variant="primary" icon={<Spinner />} role="status">
-        {doing}
-      </Callout>
+    <StageNote box={box} variant="primary" icon={<Spinner />} data-card-off="">
+      {doing}
     </StageNote>
   );
 }

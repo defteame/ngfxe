@@ -17,19 +17,18 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@
 import { AppFrame } from "@ngfxe/ui-kit/frame/AppFrame";
 import { cn } from "@ngfxe/ui-kit/utils";
 
-import { isCloseUp } from "../../../model/skin/closeUp";
 import { TOP_STEPS } from "../../../shared/layout/barHeights";
 import { panelWidth } from "../../../shared/layout/shell";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { BarSep, StatusBarEnd } from "../../chrome";
 import { stageControls } from "../registry/stage";
+import { StageItem } from "./StageItem";
 import { DesktopStatusBar } from "./DesktopStatusBar";
 import { MenuPanel } from "../menu/MenuPanel";
 import { MenuRail } from "../menu/MenuRail";
 import { useMenuClosed } from "../menu/useMenuClosed";
 import { PhoneTopBar } from "./PhoneTopBar";
-import { ShownAs } from "./ShownAs";
 import type { ShellProps } from "./shellProps";
 
 /** Where the drawer starts below the top bar (`../../../shared/layout/barHeights.ts`: the bar's height and the safe
@@ -93,8 +92,16 @@ export function DesktopShell({
   // the docked panel, shown and while it slides away: its room set at once as it comes and given back once gone (the
   // stage laid out once, never frame by frame)
   const panel = usePresence(docked && menu.panelOpen);
-  // a wide display alone on the screen has the rail's room too: the menu's own entries come back with the top bar
-  const alone = useApp((s) => isCloseUp(s.arrangementShown)) && immersive !== undefined;
+  // in full screen the phone stands alone: the menu's panel folded, and its rail away until the panel is asked for. The
+  // same entries come back with the top bar
+  const alone = immersive !== undefined;
+  useLayoutEffect(() => {
+    if (!alone) return;
+    store.getState().foldPanel(true);
+    return () => {
+      store.getState().foldPanel(false);
+    };
+  }, [store, alone]);
   // in the immersive view the menu stands between the bars while they are back, so they hide none of its heads
   const reach = useBarsReach(bars.at === "over", bars.away, barsTop, barsBottom);
   const between: CSSProperties | undefined =
@@ -153,11 +160,10 @@ export function DesktopShell({
       }
       bottomEnd={
         <StatusBarEnd>
-          <ShownAs phone={phone} compact={!bar.size} />
-          {stageControls("end", phone).map((c, i) => (
+          {stageControls("end", { phone }).map((c, i) => (
             <Fragment key={c.id}>
               {i > 0 ? <BarSep /> : null}
-              <c.View phone={phone} compact={!bar.size} place="end" />
+              <StageItem control={c} phone={phone} compact={!bar.size} place="end" />
             </Fragment>
           ))}
         </StatusBarEnd>

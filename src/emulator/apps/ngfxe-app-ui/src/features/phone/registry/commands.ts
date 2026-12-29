@@ -8,7 +8,7 @@
 //   shown);
 // - `palette`: the command palette (`../../../app/CommandPalette.tsx`), under its menu's name, each item's words
 //   standing alone (`title`, else label and words);
-// - `view`: the phone's View sheet (size, immersive view, look and views);
+// - `view`: the phone's View sheet (the ways it is shown, immersive view, size, look and views);
 // - `appearance`: the View sheet's Appearance group (a phone's window has no Settings menu): the theme, accent and stage
 //   (`../../theme`'s `appearanceIn`);
 // - `stage`: the desktop stage cluster's View menu (`view` without the size, plus the stage and its light);
@@ -17,19 +17,19 @@
 //
 // `itemsFor(placement, ctx)` is pure, so placements are tested as a matrix (`./commands.test.ts`); views read it
 // through `useItems`. Every item is an existing store action, so a placement adds no behaviour. What the running phone
-// can never use (its face's `abilities`) is left out; what it cannot use now is greyed, or says why.
+// can never use (its face's `abilities`) is left out; what it cannot use now is greyed and says why.
 
 import {
   CameraIcon,
   CircleHelpIcon,
   CloudDownloadIcon,
   CodeXmlIcon,
+  CrosshairIcon,
   DownloadIcon,
   FilePlusIcon,
   FolderDownIcon,
   FolderIcon,
   FolderSearchIcon,
-  FoldVerticalIcon,
   GlobeIcon,
   HeadsetIcon,
   HistoryIcon,
@@ -56,6 +56,7 @@ import {
   PowerIcon,
   RadioIcon,
   RefreshCwIcon,
+  RotateCwSquareIcon,
   RulerIcon,
   SaveIcon,
   ScanIcon,
@@ -65,7 +66,6 @@ import {
   SettingsIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
-  UnfoldVerticalIcon,
   UploadIcon,
   UsersIcon,
   VoteIcon,
@@ -90,7 +90,10 @@ import {
   type Scope,
 } from "@ngfxe/ui-kit/registry";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
-import { frameNow } from "@ngfxe/ui-kit/frame";
+import { frameNow, heldLies } from "@ngfxe/ui-kit/frame";
+import { gravityAsks } from "@ngfxe/ui-kit/gravity";
+import { followPhone, turnRound } from "../closeup/turnActs";
+import { FOLLOW, roundWords } from "../closeup/turnWords";
 import type { PhoneCommand, WindowCommand } from "../../../core/types";
 import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
 import { hasSync, SYNC } from "../../../model/messages/sync";
@@ -98,6 +101,7 @@ import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
+import { LidIcon } from "../LidIcon";
 import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
 import { mediaTitle } from "../../../model/options/mediaLive";
 import { BLUETOOTH_HEADSET, POP_PORT_NONE, headsetWords, popPortChoices } from "../../../model/options/connectorWords";
@@ -105,17 +109,18 @@ import { buttonIn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
 import { phoneHasCtrl, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
-import { powerKeyOf } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
-import { POWER_WORDS, powerWaits } from "../../../model/skin/power";
-import { isCloseUp, opensWide, type Arrangement } from "../../../model/skin/closeUp";
-import { fitTimes, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
+import { keyboardView } from "../../../model/skin/photoPresenter";
+import { powerActs, powerWaits } from "../../../model/skin/power";
+import { hasWays, isLarge, keyboardUnder, STANDS_ONLY, WAYS, waysOf, type WayNow } from "../../../model/skin/shownAs";
+import { fitTimes, isLeast, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
 import {
+  MOVE_KEY,
+  moveFirst,
   nextMove,
   offeredSkins,
   only,
-  OPEN,
   posesListed,
   showingWords,
   ticked,
@@ -157,6 +162,8 @@ export interface Ctx {
   s: AppState;
   immersive: boolean;
   narrow: boolean;
+  /** The page's own pointer is a finger. */
+  finger?: boolean;
   flat?: boolean;
   links: { site: string | null } | null;
 }
@@ -170,6 +177,9 @@ function popPortOf(p: PhoneSession): { choices: { value: string; label: string }
   if (port === undefined || port.options.length === 0) return null;
   return { choices: popPortChoices(port.options), now: p.popPortNext?.accessory ?? popPortNow(p.face, p.status) };
 }
+
+/** What the finger that aims first is called wherever it is switched on. */
+export const PRECISE_PEN = "Precise pen";
 
 /** A command as a placement shows it now. */
 export type Item = KitItem<Placement>;
@@ -203,6 +213,65 @@ const SETTINGS_ICONS: Record<SettingsKind, NonNullable<KitItem["icon"]>> = {
   all: LayersIcon,
 };
 
+/** The immersive view's words, one for every phone. */
+export const FULL_SCREEN = { words: "Full screen", leave: "Leave full screen" } as const;
+
+/** An item greyed for a reason, where there is one. */
+const greyed = (waits: string | null) => (waits === null ? {} : { disabled: true, hint: waits });
+
+/** What the large display takes from a phone for as long as it is shown: a size of its own, and the whole phone's
+ *  looks and views. */
+const FILLS = "Fills the screen";
+const WHOLE_ONLY = "Whole phone only";
+const inLarge = (ctx: Ctx, why: string) => greyed(isLarge(ctx.s.shownNow) ? why : null);
+
+/** Why a phone's views can't be chosen now, null where they can; undefined for a phone with one in every position. */
+function viewsWait(ctx: Ctx, p: PhoneSession): string | null | undefined {
+  const { presenter, views } = viewsOf(p);
+  if (views.length > 1) return isLarge(ctx.s.shownNow) ? WHOLE_ONLY : null;
+  return p.face.poses.some((_, pose) => presenter.views(pose).length > 1) ? moveFirst(p) : undefined;
+}
+
+/** How a phone's window lies; null in another. */
+function windowLies(ctx: Ctx): "stands" | "lies" | null {
+  if (!ctx.narrow) return null;
+  // a page that turned itself lies in a window that stands
+  const { turn, width, height } = frameNow();
+  return turn !== 0 || height > width ? "stands" : "lies";
+}
+
+/** Whether there is a picture of the phone's keyboard to show its large display with; in a position without that display,
+ *  by its skin alone, so the row of it stays in its place. */
+function pictured(ctx: Ctx, p: PhoneSession): boolean {
+  if (ctx.s.shownNow !== null) return ctx.s.keyboardPictured;
+  const { skin } = viewsOf(p).presenter;
+  return (
+    skin !== null && keyboardUnder(p.face) && p.face.poses.some((_, pose) => keyboardView(skin, pose) !== undefined)
+  );
+}
+
+/** The ways the phone is shown, as they stand now. */
+const waysNow = (ctx: Ctx, p: PhoneSession): readonly WayNow[] =>
+  waysOf(p, {
+    shown: ctx.s.shownNow,
+    upright: ctx.s.upright[p.key] === true,
+    pictured: pictured(ctx, p),
+    window: windowLies(ctx),
+  });
+
+/** Whether the page turns by how the device is held: not before its system was asked, where it asks. */
+const followed = (s: Ctx["s"]): boolean => s.pageTurn.sensor !== false && !gravityAsks();
+
+/** Why the page has nothing to turn to now: the phone doesn't lie on its side in the window. */
+function turnWaits(ctx: Ctx, p: PhoneSession): string | null {
+  if (heldLies()) return null;
+  const ways = waysNow(ctx, p);
+  const large = ways.find((w) => w.id === "large")?.waits ?? null;
+  if (large !== null) return large;
+  if (windowLies(ctx) === "lies") return STANDS_ONLY;
+  return ways.some((w) => w.id === "upright" && w.on) ? `${WAYS.upright} is on` : "Not in this position";
+}
+
 /** The running phone's registrations, in menu order. */
 const PHONE: readonly PhoneRegistration[] = [
   // — Phone —
@@ -212,28 +281,19 @@ const PHONE: readonly PhoneRegistration[] = [
     kind: "actions",
     at: ["menubar", "palette"],
     items: (ctx, p) => {
-      const key = powerKeyOf(p.face);
-      if (key === null) return [];
       // greyed, and why on a hover, in a position where the phone leaves the key unanswered
       const wait = powerWaits(p);
       const waits = wait === null ? {} : { disabled: true, hint: wait };
-      return [
-        {
-          id: "power",
-          words: POWER_WORDS[key],
-          icon: PowerIcon,
-          shortcut: sc(ctx, "power"),
-          ...waits,
-          run: run(ctx, "power"),
-        },
-        {
-          id: "power-tap",
-          words: "Tap the power key (Profiles)",
-          icon: PowerIcon,
-          ...waits,
-          run: send(ctx, { cmd: "power_tap" }),
-        },
-      ];
+      return powerActs(p).map(({ id, words }) => ({
+        id,
+        words,
+        icon: PowerIcon,
+        keywords: ["off", "on", "power", "switch"],
+        ...waits,
+        ...(id === "power"
+          ? { shortcut: sc(ctx, "power"), run: run(ctx, "power") }
+          : { run: send(ctx, { cmd: "power_tap" }) }),
+      }));
     },
   },
   {
@@ -249,7 +309,8 @@ const PHONE: readonly PhoneRegistration[] = [
         {
           id: "move",
           words: move.title,
-          icon: move.id === OPEN ? UnfoldVerticalIcon : FoldVerticalIcon,
+          icon: LidIcon,
+          shortcut: MOVE_KEY,
           keywords: ["pose", "open", "close", "lid", "fold", "flip"],
           run: () => {
             ctx.s.setPose(move.to);
@@ -849,95 +910,83 @@ const PHONE: readonly PhoneRegistration[] = [
     ],
   },
   // — View —
+  // in one order for every phone and window: what a state forbids now is grey in its place and says why; what a phone can
+  // never use is left out, and such rows come after those that every phone has
   {
-    // how a phone held sideways is shown (`../../../model/skin/closeUp.ts`): whole, or its display large with its keys
-    // laid out again round it
-    id: "arrangement",
+    // the ways a phone is shown (`../../../model/skin/shownAs.ts`'s `waysOf`), of a phone with more than one: whole, its
+    // display large with its keys laid out again round it, or that display across the top of a page that stands. The
+    // same rows in every position: what the one shown forbids is grey
+    id: "shown-as",
     menu: "View",
     kind: "choice",
-    compact: "chips",
+    compact: "rows",
     label: "Shown as",
     at: ["menubar", "palette", "view", "stage"],
-    items: (ctx, p) => {
-      const shown = ctx.s.arrangementShown;
-      if (shown === null) return [];
-      const { turn, width, height } = frameNow();
-      // a computer's menu in the order of its bar's switch (`../shell/ShownAs.tsx`)
-      const all: readonly (readonly [Arrangement, string])[] = [
-        ...(ctx.narrow ? [] : ([["whole", "Whole phone"]] as const)),
-        ["drawn", ctx.narrow ? "Large keys" : "Large display"],
-        ...(ctx.s.keyboardPictured && ctx.narrow ? ([["photo", "Photo keyboard"]] as const) : []),
-        ...(ctx.narrow ? ([["whole", "Whole phone"]] as const) : []),
-        // no page stands in a window that lies
-        ...(ctx.narrow && (turn !== 0 || height > width) ? ([["upright", "Upright"]] as const) : []),
-      ];
-      return all.map(([id, words]) => ({
+    items: (ctx, p) =>
+      waysNow(ctx, p).map(({ id, on, waits }) => ({
         id: `as-${id}`,
-        words,
-        short: words,
-        title: `Shown as: ${words}`,
+        words: WAYS[id],
+        title: `Shown as: ${WAYS[id]}`,
         icon: ScanIcon,
-        keywords: ["arrangement", "close up", "keyboard", "large", "whole"],
-        on: shown === id,
+        keywords: [
+          ...["arrangement", "close up", "keyboard", "large", "whole", "portrait"],
+          ...(id === "large" ? ["large display"] : []),
+        ],
+        on,
+        ...greyed(waits),
         run: () => {
-          ctx.s.setArrangement(p.key, id);
+          ctx.s.setUpright(id === "upright");
+          ctx.s.showAs(id === "upright" ? "large" : id);
         },
-      }));
-    },
+      })),
   },
   {
-    // the immersive view: the bars away, the phone on the whole screen (`../immersive.ts`)
+    // the immersive view: the bars away, the phone on the whole screen (`../immersive.ts`), also where the browser has
+    // no full screen of its own
     id: "immersive",
     menu: "View",
     kind: "ticks",
     compact: "switch",
     at: ["menubar", "palette", "view", "stage"],
-    items: (ctx) => {
-      // a phone held sideways on a phone's window has no bar to take away: the browser's own full screen, where it has one
-      const alone = ctx.narrow && ctx.s.arrangementShown !== null;
-      if (alone && !document.fullscreenEnabled) return [];
-      const words = ctx.s.phone !== null && opensWide(ctx.s.phone.face) ? "Full screen" : "Immersive view";
-      return [
-        {
-          id: "immersive",
-          words,
-          title: ctx.immersive ? `Leave ${words.toLowerCase()}` : words,
-          keywords: ["full screen", "fullscreen", "hide the bars", "immersive"],
-          icon: ctx.immersive ? Minimize2Icon : Maximize2Icon,
-          on: ctx.immersive,
-          run: () => {
-            setImmersiveFrom(ctx.s, !ctx.immersive);
-          },
+    items: (ctx) => [
+      {
+        id: "immersive",
+        words: FULL_SCREEN.words,
+        title: ctx.immersive ? FULL_SCREEN.leave : FULL_SCREEN.words,
+        keywords: ["fullscreen", "hide the bars", "immersive"],
+        icon: ctx.immersive ? Minimize2Icon : Maximize2Icon,
+        on: ctx.immersive,
+        run: () => {
+          setImmersiveFrom(ctx.s, !ctx.immersive);
         },
-      ];
-    },
+      },
+    ],
   },
   {
     id: "zoom",
     menu: "View",
     kind: "actions",
     at: ["menubar", "palette"],
-    items: (ctx, p) =>
-      isCloseUp(ctx.s.arrangementShown)
-        ? []
-        : [
-            {
-              id: "zoom-in",
-              words: "Larger screen",
-              icon: PlusIcon,
-              shortcut: sc(ctx, "zoom-in"),
-              disabled: p.scale >= MAX_SCALE,
-              run: run(ctx, "zoom-in"),
-            },
-            {
-              id: "zoom-out",
-              words: "Smaller screen",
-              icon: MinusIcon,
-              shortcut: sc(ctx, "zoom-out"),
-              disabled: p.scale <= 1,
-              run: run(ctx, "zoom-out"),
-            },
-          ],
+    items: (ctx, p) => [
+      {
+        id: "zoom-in",
+        words: "Larger screen",
+        icon: PlusIcon,
+        shortcut: sc(ctx, "zoom-in"),
+        disabled: p.scale >= MAX_SCALE,
+        ...inLarge(ctx, FILLS),
+        run: run(ctx, "zoom-in"),
+      },
+      {
+        id: "zoom-out",
+        words: "Smaller screen",
+        icon: MinusIcon,
+        shortcut: sc(ctx, "zoom-out"),
+        disabled: isLeast(p.size, p.scale, p.measure),
+        ...inLarge(ctx, FILLS),
+        run: run(ctx, "zoom-out"),
+      },
+    ],
   },
   {
     // the screen's sizes: Fit, Real size and each scale (in their own submenu where the menus have room, else eleven
@@ -953,13 +1002,14 @@ const PHONE: readonly PhoneRegistration[] = [
         p === null
           ? ""
           : p.size === "fit"
-            ? `Fit (${String(shownTimes(p.size, p.scale, p.measure))}×)`
+            ? // a sheet's row has *Fit* in it
+              `${ctx.narrow ? "" : "Fit ("}${String(shownTimes(p.size, p.scale, p.measure))}×${ctx.narrow ? "" : ")"}`
             : sizeWords(p.size, shownTimes(p.size, p.scale, p.measure), p.measure?.real ?? null);
       return { title: "Screen size", aside };
     },
     at: ["menubar", "palette", "view"],
     items: (ctx, p) => {
-      if (isCloseUp(ctx.s.arrangementShown)) return [];
+      const fills = inLarge(ctx, FILLS);
       const real = p.measure?.real ?? null;
       const fit = p.size === "fit";
       const steps = ctx.narrow ? [] : Array.from({ length: MAX_SCALE }, (_, i) => i + 1);
@@ -969,7 +1019,8 @@ const PHONE: readonly PhoneRegistration[] = [
           id: "size-less",
           words: "Smaller screen",
           step: -1 as const,
-          disabled: p.scale <= 1,
+          disabled: isLeast(p.size, p.scale, p.measure),
+          ...fills,
           at: ["view"] as const,
           run: run(ctx, "zoom-out"),
         },
@@ -983,6 +1034,7 @@ const PHONE: readonly PhoneRegistration[] = [
           icon: MonitorIcon,
           shortcut: sc(ctx, "zoom-fit"),
           on: fit,
+          ...fills,
           run: () => {
             ctx.s.setScale("fit");
           },
@@ -998,6 +1050,7 @@ const PHONE: readonly PhoneRegistration[] = [
           keywords: ["actual", "physical", "1:1"],
           disabled: real === null,
           on: p.size === "real",
+          ...fills,
           run: () => {
             ctx.s.setScale("real");
           },
@@ -1007,6 +1060,7 @@ const PHONE: readonly PhoneRegistration[] = [
           words: "Larger screen",
           step: 1 as const,
           disabled: p.scale >= MAX_SCALE,
+          ...fills,
           at: ["view"] as const,
           run: run(ctx, "zoom-in"),
         },
@@ -1014,6 +1068,7 @@ const PHONE: readonly PhoneRegistration[] = [
           id: `scale-${String(n)}`,
           words: `Screen ${String(n)}×`,
           on: p.size !== "fit" && p.size !== "real" && p.scale === n,
+          ...fills,
           at: ["menubar"] as const,
           run: () => {
             ctx.s.setScale(n);
@@ -1032,7 +1087,7 @@ const PHONE: readonly PhoneRegistration[] = [
     compact: "select",
     at: ["menubar", "palette", "view", "stage"],
     items: (ctx, p) => {
-      if (isCloseUp(ctx.s.arrangementShown)) return [];
+      const whole = inLarge(ctx, WHOLE_ONLY);
       const v = viewsOf(p);
       const current = v.presenter.skin ? lookValue(v.presenter.skin) : "drawn:";
       const offered = offeredSkins(p.face);
@@ -1045,6 +1100,7 @@ const PHONE: readonly PhoneRegistration[] = [
                 id: "photo:",
                 words: "No phone photo",
                 disabled: true,
+                ...whole,
                 at: ["menubar"] as const,
                 run: () => undefined,
               },
@@ -1061,6 +1117,7 @@ const PHONE: readonly PhoneRegistration[] = [
             icon: PaletteIcon,
             keywords: ["look", "photo", "generic"],
             on: value === current,
+            ...whole,
             // the palette offers a look only where there is a choice
             ...(many ? {} : { at: ["menubar", "view", "stage"] as const }),
             run: () => {
@@ -1106,9 +1163,9 @@ const PHONE: readonly PhoneRegistration[] = [
     compact: "chips",
     at: ["menubar", "palette", "view", "stage"],
     items: (ctx, p) => {
-      if (isCloseUp(ctx.s.arrangementShown)) return [];
       const v = viewsOf(p);
-      if (v.views.length <= 1) return [];
+      const why = viewsWait(ctx, p);
+      if (why === undefined) return [];
       return v.views.map((view) => {
         const on = v.shown.includes(view.id);
         return {
@@ -1119,6 +1176,7 @@ const PHONE: readonly PhoneRegistration[] = [
           icon: LayersIcon,
           on,
           disabled: on && v.shown.length <= 1,
+          ...greyed(why),
           run: () => {
             const next = ticked(v.presenter, v.pose, p.options.views, v.shown, view.id, !on);
             ctx.s.setViews(next, showingWords(v.views.filter((x) => next.includes(x.id))));
@@ -1135,18 +1193,92 @@ const PHONE: readonly PhoneRegistration[] = [
     joined: true,
     at: ["menubar", "stage"],
     items: (ctx, p) => {
-      if (isCloseUp(ctx.s.arrangementShown)) return [];
       const v = viewsOf(p);
-      if (v.views.length <= 1) return [];
+      const why = viewsWait(ctx, p);
+      if (why === undefined) return [];
       return v.views.map((view) => ({
         id: `only-${view.id}`,
         words: view.title,
+        ...greyed(why),
         run: () => {
           const next = only(v.presenter, v.pose, p.options.views, view.id);
           ctx.s.setViews(next, showingWords(v.views.filter((x) => next.includes(x.id))));
         },
       }));
     },
+  },
+  {
+    // a finger aims before the pen touches, on a phone whose display takes touch (`../../../model/input/aim.ts`)
+    id: "precise-pen",
+    menu: "View",
+    kind: "ticks",
+    compact: "switch",
+    at: ["menubar", "palette", "view"],
+    items: (ctx, p) => {
+      if (ctx.finger !== true || !p.face.displays.some((d) => d.touch)) return [];
+      const on = ctx.s.precisePens.has(p.key);
+      return [
+        {
+          id: "precise-pen",
+          words: PRECISE_PEN,
+          keywords: ["stylus", "touch", "aim", "magnifier", "loupe", "small"],
+          icon: CrosshairIcon,
+          on,
+          run: () => {
+            ctx.s.setPrecisePen(p.key, !on);
+          },
+        },
+      ];
+    },
+  },
+  {
+    // whether the page turns with a phone that lies on its side (`../closeup/usePageTurn.ts`): by how the device is
+    // held, where its system may have to be asked first, or by the person's word
+    id: "turn-with",
+    menu: "View",
+    kind: "ticks",
+    compact: "switch",
+    at: ["palette", "view"],
+    items: (ctx, p) => {
+      if (!ctx.narrow || !hasWays(p.face)) return [];
+      const on = followed(ctx.s);
+      return [
+        {
+          id: "turn-with",
+          words: FOLLOW,
+          icon: RotateCwSquareIcon,
+          keywords: ["sideways", "sensor", "rotate"],
+          on,
+          ...greyed(turnWaits(ctx, p)),
+          run: () => {
+            if (on) ctx.s.setPageTurn({ sensor: false });
+            else followPhone(ctx.s);
+          },
+        },
+      ];
+    },
+  },
+  {
+    id: "turn-round",
+    menu: "View",
+    kind: "actions",
+    compact: "rows",
+    at: ["palette", "view"],
+    items: (ctx, p) =>
+      !ctx.narrow || !hasWays(p.face)
+        ? []
+        : [
+            {
+              id: "turn-round",
+              words: roundWords(ctx.s.pageTurn.times),
+              icon: RefreshCwIcon,
+              keywords: ["page", "bar", "round", "rotate", "sideways", "left", "right"],
+              ...greyed(turnWaits(ctx, p) ?? (followed(ctx.s) ? `${FOLLOW} is on` : null)),
+              run: () => {
+                turnRound(ctx.s);
+              },
+            },
+          ],
   },
   {
     // the light's sliders are the Configuration section's (a menu item holds none); under every stage (under Minimal
@@ -1183,7 +1315,7 @@ const PHONE: readonly PhoneRegistration[] = [
           ctx.s.setMenu(!menuShown(ctx.s.menu));
         },
       },
-      ...sectionsShown(ctx.s.developer, runningFiles(ctx.s)).map(({ id, words, icon }) => ({
+      ...sectionsShown(ctx.s.developer).map(({ id, words, icon }) => ({
         id: `menu-${id}`,
         words: `Menu: ${words}`,
         keywords: ["section", "panel", "inspector"],
@@ -1205,13 +1337,13 @@ const PHONE: readonly PhoneRegistration[] = [
     ],
   },
   {
-    // the sections the phone's sheet has no tab for (the key map is Help's, below)
+    // the sections the phone's sheet has no tab for, the logs first (the key map is Help's, below)
     id: "pages",
     menu: "View",
     kind: "actions",
     at: ["more"],
     items: (ctx) =>
-      sheetPages(sectionsShown(ctx.s.developer, runningFiles(ctx.s)))
+      sheetPages(sectionsShown(ctx.s.developer))
         .filter((s) => s.id !== "keyboard")
         .map(({ id, words, icon }) => ({
           id: `page-${id}`,

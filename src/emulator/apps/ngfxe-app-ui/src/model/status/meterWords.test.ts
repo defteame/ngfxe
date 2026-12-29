@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { dspWords, networkWords, speedShort, speedState, speedWidest, speedWords, stepsShort } from "./meterWords";
+import { dspWords, networkWords, speedSaid, speedState, speedWidest, speedWords, stepsShort } from "./meterWords";
 
 const at = (speed_pct: number, paused = false, fast = false) => ({ speed_pct, paused, fast });
 
@@ -23,8 +23,16 @@ describe("the status bar's words", () => {
     expect(speedWords(at(100))).toBe("100 %");
     expect(speedWords(at(0))).toBe("Realtime");
     expect(speedWords(at(250, false, true))).toBe("Unlimited · 250 %");
-    expect(speedShort(at(250, false, true))).toBe("250 %");
-    expect(speedShort(at(0, false, true))).toBe("Unlimited");
+    expect(speedSaid(at(250, false, true), true)).toBe("Unlimited · 250 %");
+    expect(speedSaid(at(250, false, true), false)).toBe("250 %");
+    expect(speedSaid(at(100, true), false)).toBe("Paused");
+    // before the first figure the sign alone, but for the choice of no limit where there is room
+    expect([speedSaid(at(0), true), speedSaid(at(0), false), speedSaid(at(0, false, true), false)]).toEqual([
+      "",
+      "",
+      "",
+    ]);
+    expect(speedSaid(at(0, false, true), true)).toBe("Unlimited");
     expect(speedWidest(at(250, false, true), true)).toBe("Unlimited · 1000 %");
     expect(speedWidest(at(250, false, true), false)).toBe("1000 %");
     expect(speedWidest(at(42), true)).toBe("100 %");

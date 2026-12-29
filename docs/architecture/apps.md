@@ -352,14 +352,20 @@ schema to the Rust reader.
 - On a phone or a tablet the page lays out under the system's bars and keeps clear of the safe areas. Every finger
   holds its own key, and a finger presses the key whose enlarged touch area holds it. One finger
   [rocks the navigation key](#the-navigation-key) without lifting. On a display that takes touch a finger, or the
-  mouse, is the pen (`src/model/input/pen.ts`): one at a time, in the display's own pixels. The core gives its places
-  to the phone at the pace the phone's software reads them, a fact of its board, so a quick tap or a fast stroke is not
-  lost on a slow machine. A key's press, the phone's vibra and its lights are felt and shown where the device can. The
-  immersive view gives the stage the whole screen.
+  mouse, is the pen (`src/model/input/pen.ts`): one at a time, in the display's own pixels. A finger's tap lifts where
+  it came down: a finger's first small moves are not told to the phone until they are a stroke's. With *Precise pen*
+  (`src/model/input/aim.ts`) a finger aims first, under a glass that shows the display there larger, and the phone is
+  touched where it lifts, or where it rests. The core gives the pen's places to the phone at the pace the phone's
+  software reads them, a fact of its board, so a quick tap or a fast stroke is not lost on a slow machine. A key's press,
+  the phone's vibra and its lights are felt and shown where the device can. *Full screen* gives every phone the whole
+  screen: the bars go, and on a computer the menu with them, back as it was afterwards.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
-  screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit* stands
-  between two scales where that is a tenth larger, and names what it comes to (1.7×). A communicator closed on a phone's
-  screen does the same.
+  screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit*
+  stands between two scales where that is a tenth larger, and names what it comes to (1.7×). A closed communicator
+  does the same. Both keep at least 12 px clear of the stage's edges and of a bar, the closed one up to 24 where the
+  stage is high (`src/shared/layout/occluders.ts`). Where the stage is too small even for the least scale, such a
+  display is drawn at twice its pixels and shown smaller (0.9×): small letters keep their strokes, which a display
+  shown smaller by itself loses.
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`) keeps
   the page and the core's modules, so the app opens offline once visited. Where the browser's storage refuses, the site
   answers. The worker never keeps the environment file, the registry's flash images or anything of another origin. The
@@ -523,6 +529,11 @@ gives a person the key they name, so an open communicator types, and a closed on
 - On a phone without number keys (the Nokia 7710) the letters under `[keys]` count with Alt held, and none presses the
   power key or a plug, which the menus have: a word typed by mistake presses nothing. Where the display takes a pen, the
   hint line says once that the phone has no letter keys.
+- A phone that stands closed over its keyboard takes no letter: none of its cover's keys is one, and the key map's own
+  lines for them would press menus and calls. The hint line says to open it, and the bar's button for that is
+  filled meanwhile. Digits, `*` and `#` press the cover's keys, and so does a letter with a line that a person wrote
+  (`src/model/skin/inside.ts`).
+- F8 opens and closes a phone that opens, where the phone's key map leaves F8 free (`PHONE_PAGE_KEYS`).
 
 The page judges each key at once, to keep it from the browser (`@ngfxe/core`'s `keys.ts` and `typing.ts`), and the
 driver again as it presses it (`ngfxe_app_model::input`), by one rule.
@@ -535,14 +546,17 @@ stage lets it be, and its keys laid out again round it. It has that one size, so
 
 | Shown as | Where | What it is |
 | --- | --- | --- |
-| *Large display*, on a phone's screen *Large keys* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
-| *Photo keyboard* | a phone's screen, where the skin has the picture | the display over a picture of the phone's own keyboard |
 | *Whole phone* | all pages | the skin's picture of the whole phone, as for every phone |
-| *Upright* | a phone's screen | the page stands: the display across the top, the keys under it |
+| *Screen and keys* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
+| *Photo keyboard* | a phone's screen, where the skin has the picture | the display over a picture of the phone's own keyboard |
+| *Upright* | a phone's screen that stands | the display across the top and the keys under it, on a page that stands |
 
-A phone's screen starts with *Large keys*, turned a quarter while it stands ([the frame](ui.md#the-frame)). A computer
-starts with the whole phone where its display is wide enough to read there, else with *Large display*. What a person
-chooses is kept for that phone in this browser.
+It starts with the whole phone. On a phone's screen a phone that opens starts with *Screen and keys* once it is open: it
+was opened for its large display, and there the keys in its picture are too small for a finger (`firstShown` in
+`src/model/skin/shownAs.ts`). What a person chooses is kept for that phone in that position, in this browser.
+
+On a phone's screen that stands the page lies turned a quarter ([the frame](ui.md#the-frame)). *Upright* is
+kept for the phone in all of its positions, until another way is chosen.
 
 - Which phones have it is read from the face, by the keys' places and the display's shape (`closeUpFacts`), never from
   a phone's name.
@@ -555,6 +569,8 @@ chooses is kept for that phone in this browser.
   *Keys* go from one to the other.
 - The picture of the keyboard is a view of the skin, whose side is `keyboard`
   ([the format](../formats/skin.md#a-keyboard-by-itself)). Without it the arrangement is not offered.
+- Before a picture with a whole keyboard, a screen reader has a button that goes past its keys
+  (`features/phone/face/PastKeys.tsx`).
 - Shift, Ctrl and Chr stay down after a tap, until the next key has been pressed or they are tapped again
   (`src/model/input/latch.ts`). Held while another key is pressed, they are ordinary keys.
 
@@ -579,14 +595,31 @@ the current one leads to first (`FacePose::next`). Where the phone's software is
 both ask the machine to move its lid (`PhoneCommand::Pose`), and the page shows the pose the machine's status names
 (`PhoneStatus::pose`), also after a snapshot. Any other pose is the look's alone, and the page changes it at once.
 
+A lid's move lies along an edge of the case, and the page takes that whole edge (`model/skin/lidEdge.ts`): the move's
+outline, and past the case as far as a target is high. A press there, or a pull that begins there, does what the bar's
+button does. The handle beside it says so (`features/phone/stage/LidEdge.tsx`), and has its name with it until the lid
+was opened, and closed, once in this browser.
+
 The face says of every pose how the phone lies in a person's hands (`FacePose::hold`): upright, as its usual face stands,
 or tipped a quarter to the right, as a communicator does once it is open. A phone of one shape has a pose too where a
 person holds it sideways, and one alone, so there is nothing to change on it. Which way round the page draws a phone that
 lies sideways, on a screen that is held sideways itself, is the page's.
 
+Once the picture shown is there, those of the phone's other poses are got and decoded too
+(`features/phone/face/pictures.ts`), so a pose comes with its picture. While one is still on its way the phone stays as
+it stood, for 3 s at most: there is never an empty page between two poses.
+
+A phone opened or closed is shown so at once, with no movement. What lies under the pointer is then another thing, so
+the phone and the bar's Lid take no press and no hover for 600 ms (`features/phone/shell/useCalm.ts`); the keyboard
+answers.
+
 A screen's `rotate` turns a display that shows turned in a view. A clamshell keeps one size as it opens and closes. A
 communicator is a phone closed and another machine open: each pose is as large as it fits, with the display it shows on
 whole pixels and a size of its own if one is chosen.
+
+A closed phone does not show that it opens. So the bar's button for it stands out until a phone was opened in this
+browser (`used` in `store/ui.ts`), and is quiet from then on. A phone whose displays stay dark for most of its start says
+itself how far it is (`PhoneStatus::starting`), and the status bar passes that on. The page counts no wait.
 
 ### Outlines
 

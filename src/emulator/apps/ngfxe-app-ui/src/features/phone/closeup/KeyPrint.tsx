@@ -5,52 +5,23 @@
 import type { CSSProperties } from "react";
 
 import { asteriskPath } from "../../../model/skin/asterisk";
-import { HANDSET } from "../../../model/skin/handset";
-import { keyInfo } from "../../../model/skin/keys";
-import { MARK_WEIGHT, markLines } from "../../../model/skin/marks";
+import { BOARD, isBoardKey, isMiddle, keyInfo, type ChrAct } from "../../../model/skin/keys";
 import { cn } from "@ngfxe/ui-kit/utils";
 import styles from "./CloseUp.module.css";
-
-/** The way a chevron points, in a box of 24 units. */
-export const CHEVRON = {
-  up: "M5 15.5L12 8.5L19 15.5",
-  down: "M5 8.5L12 15.5L19 8.5",
-  left: "M15.5 5L8.5 12L15.5 19",
-  right: "M8.5 5L15.5 12L8.5 19",
-} as const;
+import { KeySign } from "./KeySign";
+import { SignLines } from "./SignLines";
 
 /** What a keyboard's keys do with Chr beside a sign they type: drawn, as on the phone, in the colour of Chr's own
  *  name. */
-const WITH_CHR: Readonly<Record<string, { title: string; d: string }>> = {
-  "kb-equals": {
-    title: "synchronise",
-    d: "M5 13A7 7 0 0 1 17 7M19 11A7 7 0 0 1 7 17M17 3V7H13M7 21V17H11",
-  },
-  "kb-up": { title: "zoom in", d: "M8 9.5A6 6 0 1 0 20 9.5A6 6 0 1 0 8 9.5M9.6 14L4 20M14 7V12M11.5 9.5H16.5" },
-  "kb-down": { title: "zoom out", d: "M8 9.5A6 6 0 1 0 20 9.5A6 6 0 1 0 8 9.5M9.6 14L4 20M11.5 9.5H16.5" },
-  "kb-left": { title: "Bluetooth", d: "M7 7.5L17 16.5L12 21V3L17 7.5L7 16.5" },
-  "kb-right": { title: "infrared", d: "M5 5V19M5 8H10V16H5M14 12H14.01M17.5 12H17.51M21 12H21.01" },
-  "kb-space": {
-    title: "light",
-    d: "M8.4 12A3.6 3.6 0 1 0 15.6 12A3.6 3.6 0 1 0 8.4 12M12 4V6M12 18V20M4 12H6M18 12H20M6.3 6.3L7.7 7.7M16.3 16.3L17.7 17.7M6.3 17.7L7.7 16.3M16.3 7.7L17.7 6.3",
-  },
+const WITH_CHR: Readonly<Record<ChrAct, string>> = {
+  synchronise: "M5 13A7 7 0 0 1 17 7M19 11A7 7 0 0 1 7 17M17 3V7H13M7 21V17H11",
+  "zoom in": "M8 9.5A6 6 0 1 0 20 9.5A6 6 0 1 0 8 9.5M9.6 14L4 20M14 7V12M11.5 9.5H16.5",
+  "zoom out": "M8 9.5A6 6 0 1 0 20 9.5A6 6 0 1 0 8 9.5M9.6 14L4 20M11.5 9.5H16.5",
+  Bluetooth: "M7 7.5L17 16.5L12 21V3L17 7.5L7 16.5",
+  infrared: "M5 5V19M5 8H10V16H5M14 12H14.01M17.5 12H17.51M21 12H21.01",
+  light:
+    "M8.4 12A3.6 3.6 0 1 0 15.6 12A3.6 3.6 0 1 0 8.4 12M12 4V6M12 18V20M4 12H6M18 12H20M6.3 6.3L7.7 7.7M16.3 16.3L17.7 17.7M6.3 17.7L7.7 16.3M16.3 7.7L17.7 6.3",
 };
-
-/** A drawing in lines, `size` CSS pixels. */
-function Lines({ d, size, weight = MARK_WEIGHT }: { d: string; size: number; weight?: number }) {
-  return (
-    <svg
-      className={styles.lines}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      strokeWidth={weight}
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
-  );
-}
 
 /** A print's size, CSS pixels: what its key has room for, no size of the page's own type. */
 const sized = (px: number) => ({ "--print-size": `${String(px)}px` }) as CSSProperties;
@@ -60,21 +31,10 @@ function Own({ name, title, size, w, h }: { name: string; title: string; size: n
   const info = keyInfo(name);
   const mark = info?.mark;
   if (mark === "up" || mark === "down" || mark === "left" || mark === "right")
-    return <Lines d={CHEVRON[mark]} size={h < 30 ? 16 : 20} />;
-  if (mark === "call" || mark === "end")
-    return (
-      <svg
-        className={mark === "call" ? styles.call : styles.end}
-        width={26}
-        height={26}
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <path d={HANDSET} transform={mark === "call" ? "rotate(45 12 12)" : undefined} />
-      </svg>
-    );
+    return <KeySign name={name} size={h < 30 ? 16 : 20} />;
+  if (mark === "call" || mark === "end") return <KeySign name={name} size={26} />;
   // the middle of a five-way key among others
-  if (name === "select" || name === "kb-stick")
+  if (isMiddle(name))
     return (
       <span className={styles.sized} style={sized(14)}>
         OK
@@ -83,8 +43,8 @@ function Own({ name, title, size, w, h }: { name: string; title: string; size: n
   if (mark === "bar") return <span className={styles.bar} style={{ width: `${String(Math.min(64, w * 0.4))}px` }} />;
   // a phone's own keys beside its display by their names: a sign alone would have to be learnt
   const word = named(name, title);
-  if (word !== null && w >= 44) return <Word word={word} size={size} w={w} h={h} />;
-  if (mark !== undefined) return <Lines d={markLines(mark)} size={20} />;
+  if (word !== null && w >= 34) return <Word word={word} size={w < 44 ? Math.min(11, size) : size} w={w} h={h} />;
+  if (mark !== undefined) return <KeySign name={name} size={20} />;
   const label = printed(name, title);
   if (label === "*")
     return (
@@ -99,12 +59,15 @@ function Own({ name, title, size, w, h }: { name: string; title: string; size: n
   );
 }
 
-/** A key's name, in two lines where one would be printed small and the key has the height. */
+/** The height of two lines of a word with a little room about them, in its size. */
+const LINES_HIGH = 2.8;
+
+/** A key's name, in two lines where one would be printed smaller than the words beside it and the key has the height. */
 function Word({ word, size, w, h }: { word: string; size: number; w: number; h: number }) {
   const one = fitted(word, size, w);
   const lines = word.split(" ");
-  const two = Math.min(...lines.map((l) => fitted(l, size, w)));
-  if (one >= 11 || lines.length !== 2 || h < 34)
+  const two = Math.min(h / LINES_HIGH, ...lines.map((l) => fitted(l, size, w)));
+  if (lines.length !== 2 || two < one * 1.1)
     return (
       <span className={styles.sized} style={sized(one)}>
         {word}
@@ -122,7 +85,7 @@ function Word({ word, size, w, h }: { word: string; size: number; w: number; h: 
 /** What a key beside the display is called on it: by its phone's own guide (`Desk key`: *Desk*), else its name in the
  *  keyboard's list; null for a keyboard's key, which has its own sign. */
 function named(name: string, title: string): string | null {
-  if (name.startsWith("kb-") || name.startsWith("cba")) return null;
+  if (isBoardKey(name)) return null;
   const own = title.endsWith(" key") && title !== keyInfo(name)?.title ? title.replace(/ key$/, "") : undefined;
   return own ?? keyInfo(name)?.line ?? null;
 }
@@ -144,31 +107,49 @@ export function together(row: readonly { name: string; title: string; w: number 
   return Math.min(size, ...row.map((k) => fitted(printed(k.name, k.title), size, k.w)));
 }
 
-/** A key's print on a cap of `w × h` CSS pixels, its words `size` at most. */
+/** A key's print on a cap of `w × h` CSS pixels, its words `size` at most; `sign`: its sign alone, as on its pill beside
+ *  the phone's picture; `withChr`: the Chr key is held for it. */
 export function KeyPrint({
   name,
   title,
   size,
   w,
   h,
+  sign = false,
+  withChr = false,
 }: {
   name: string;
   title: string;
   size: number;
   w: number;
   h: number;
+  sign?: boolean;
+  withChr?: boolean;
 }) {
   const info = keyInfo(name);
-  const chr = WITH_CHR[name];
+  if (sign && info?.mark !== undefined)
+    return (
+      <span className={styles.own}>
+        <KeySign name={name} size={Math.min(24, h - 8)} />
+      </span>
+    );
+  const chr = info?.withChr === undefined ? undefined : WITH_CHR[info.withChr];
+  // while Chr is held for the next key, what an arrow does with it in the arrow's place
+  if (withChr && chr !== undefined && info?.mark !== undefined && info.mark !== "bar")
+    return (
+      <span className={styles.chr}>
+        <SignLines d={chr} size={Math.min(24, h * 0.6)} />
+      </span>
+    );
   const { shift, chr: typed } = info?.signs ?? {};
   const more = shift !== undefined || typed !== undefined || chr !== undefined;
   const own = <Own name={name} title={title} size={size} w={w} h={h} />;
   // the Chr key in the colour of what it gives
-  if (!more) return <span className={name === "kb-func" ? styles.chr : styles.own}>{own}</span>;
+  if (!more) return <span className={name === BOARD.chr ? styles.chr : styles.own}>{own}</span>;
   // the key's own sign at the left, the one typed with Shift over the one typed with Chr at the right; on a low key the
   // two in one line
   const low = h < 30;
-  const second = chr !== undefined ? <Lines d={chr.d} size={12} weight={2.2} /> : typed;
+  const second = chr !== undefined ? <SignLines d={chr} size={12} weight={2.2} /> : typed;
   return (
     <>
       <span

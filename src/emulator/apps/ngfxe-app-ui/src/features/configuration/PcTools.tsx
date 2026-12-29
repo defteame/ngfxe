@@ -8,6 +8,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { CodeBlock } from "@ngfxe/ui-kit/components/code-block";
 import { CheckRow, type FormRowIds } from "@ngfxe/ui-kit/components/form-row";
 import { Input } from "@ngfxe/ui-kit/components/form";
+import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { Switch } from "@ngfxe/ui-kit/components/switch";
 import { TextLink } from "@ngfxe/ui-kit/components/text-link";
 import { cn } from "@ngfxe/ui-kit/utils";
@@ -85,19 +86,13 @@ function Settings({ link, port }: { link: "fbus" | "ir"; port: number }) {
     <div className="flex flex-col gap-2" data-tool-settings={link}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-note text-muted-foreground">Settings for</span>
-        {all.map((t) => (
-          <Button
-            key={t.tool}
-            variant="outline"
-            size="sm"
-            aria-pressed={shown === t.tool}
-            onClick={() => {
-              setShown(shown === t.tool ? null : t.tool);
-            }}
-          >
-            {t.tool}
-          </Button>
-        ))}
+        <Segmented aria-label="Settings for" width="fit" value={shown ?? ""} onValueChange={setShown}>
+          {all.map((t) => (
+            <SegmentedItem key={t.tool} value={t.tool}>
+              {t.tool}
+            </SegmentedItem>
+          ))}
+        </Segmented>
       </div>
       {one === null ? null : (
         <>

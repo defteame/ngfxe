@@ -5,12 +5,17 @@
 //   would emit the utilities twice) and alone uses `@apply`, `@theme` and `@custom-variant`;
 // - every other sheet is a CSS module (the phone's face);
 // - a CSS module defines each class in one top-level rule: a second `.bar { … }` silently restyles the first one's
-//   elements.
+//   elements;
+// - the emulator's buttons in a phone's bar have their sizes from the bar's own sheet alone, one for every phone.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..", "src");
 const ENTRY = "styles/globals.css";
+const BAR = "features/phone/shell/PhoneBar.module.css";
+const BAR_BUTTON = /\[data-(?:stage-view|menu-toggle|pose-switch)\b/;
+const SIZE =
+  /(?:^|[;\s-])(?:width|height|inline-size|block-size|flex(?:-basis)?|padding|margin|font(?:-size)?|scale)[\w-]*\s*:/;
 
 function* sheets(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -50,6 +55,10 @@ for (const path of sheets(root)) {
   const css = readFileSync(path, "utf8");
   if (css.split("\n", 1)[0] !== "/* SPDX-License-Identifier: MPL-2.0 */") problems.push(`${name}: no SPDX first line`);
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  if (name !== BAR)
+    for (const [, sel, body] of code.matchAll(/([^{};]+)\{([^{}]*)\}/g))
+      if (BAR_BUTTON.test(sel) && SIZE.test(body))
+        problems.push(`${name}: ${sel.trim()} has a size here, which is ${BAR}'s`);
   const tailwind = /@import\s+["']tailwindcss["']/.test(code);
   // the kit's sheet imports Tailwind, so the entry gets it through the kit
   const kit = /@import\s+["']@ngfxe\/ui-kit\/styles\.css["']/.test(code);

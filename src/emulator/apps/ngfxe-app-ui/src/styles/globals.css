@@ -95,13 +95,13 @@
     );
   }
 
-  /* with several items in a row each stands on its own floor: its box's middle, width, height and where it stands
-     (`features/phone/stage/Stage.tsx` writes them) */
+  /* an item that is not all of the scene, and a phone that lies on its side, has a floor of its own: its middle and its
+     size (`features/phone/stage/Stage.tsx` writes them) */
   .stage-floor[data-item] {
     --x: var(--fx);
     --y: var(--fy);
-    --w: calc(var(--fw) * 1.02);
-    --h: max(16px, calc(var(--fh) * 0.07));
+    --w: var(--fw);
+    --h: var(--fh);
   }
 
   /* the dither (above) where the floor's shadow is, all the gradient there is with nothing lit (whole to seven tenths
@@ -145,6 +145,12 @@
      different for those moments */
   [data-easing] .stage-dither {
     visibility: hidden;
+  }
+
+  /* the phone has just been opened or closed: it takes nothing under a pointer for a moment
+     (`src/features/phone/shell/useCalm.ts`) */
+  [data-calm] :is([data-stage-area], [data-stage-area] *, [data-pose-switch]) {
+    pointer-events: none !important;
   }
 
   /* a developer's dither: its two tiles in the default's two places (the one taken away over the one added), both from

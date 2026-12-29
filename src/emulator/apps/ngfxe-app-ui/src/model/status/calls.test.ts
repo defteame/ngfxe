@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from "vitest";
 
-import { callWords, callsOf, hangUps, nextCaller, NO_CALL } from "./calls";
+import { callWords, callsOf, hangUps, nextCaller, NO_CALL, ringsFor } from "./calls";
 import { emptyStatus } from "./status";
 
 const two = (call: "active" | "held", other: "ringing" | "calling" | "held" | "active" | "clearing") => ({
@@ -40,6 +40,15 @@ describe("the phone's calls", () => {
     expect(hangUps(two("active", "ringing")).map((h) => h.first)).toEqual([false, true]);
     // one being cleared is not hung up again
     expect(hangUps(two("active", "clearing")).map((h) => h.from)).toEqual(["+1555"]);
+  });
+
+  it("ring for the caller that the core named, not for another one nor once answered", () => {
+    const ringing = { ...emptyStatus(), call: "ringing", call_peer: "+1555" } as const;
+    expect(ringsFor(ringing, "Call from +1555")).toBe(true);
+    expect(ringsFor(ringing, "Call from +1666")).toBe(false);
+    expect(ringsFor(two("active", "ringing"), "Call from +1666")).toBe(true);
+    expect(ringsFor(two("active", "ringing"), "Call from +1555")).toBe(false);
+    expect(ringsFor(emptyStatus(), "Call from +1555")).toBe(false);
   });
 
   it("have callers of their own: the next number is proposed where the usual one is in a call", () => {

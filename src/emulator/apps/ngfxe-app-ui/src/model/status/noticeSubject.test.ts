@@ -21,6 +21,11 @@ describe("a notice's subject", () => {
     expect(noticeSubject("Cameraman")).toBeNull();
   });
 
+  it("is a call on its way to the phone", () => {
+    expect(noticeSubject("Call from +15550123")).toBe("call");
+    expect(noticeSubject("+15550123 hears the busy tone: the phone is in a call")).toBeNull();
+  });
+
   it("is the snapshot where the storage refused it, not where it was saved", () => {
     expect(noticeSubject("The snapshot went only to your downloads: this browser's storage is full")).toBe("snapshot");
     expect(noticeSubject("Snapshot saved")).toBeNull();

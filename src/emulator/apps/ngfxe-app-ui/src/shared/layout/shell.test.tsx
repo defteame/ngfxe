@@ -13,9 +13,6 @@ import {
   barShape,
   barsOf,
   fingerOnly,
-  LINE,
-  LINE_MORE,
-  lineShape,
   panelWidth,
   phoneShaped,
   shellLayout,
@@ -95,26 +92,12 @@ describe("the shell's layout", () => {
   it("holds in its bars what the window's width leaves room for", () => {
     const l = shellLayout(DESKTOP_LAYOUT, { width: 1000, height: 700 }, "web");
     expect(l.bar).toEqual(barShape(1000));
-    expect(l.line).toEqual(lineShape(1000));
-    expect(l.lineSide).toEqual(lineShape(1000, true));
-    expect(l.lineMore).toEqual(lineShape(1000, false, true));
   });
 
-  it("gives a third control its room on a phone's bar: the sound first, then the network, then the controls' icons", () => {
-    const held = (width: number, more: boolean) => {
-      const s = lineShape(width, false, more);
-      return (["cell", "clock", "sound", "network", "icons"] as const).filter((k) => s[k]);
-    };
-    expect(held(320, false)).toEqual(["sound", "network", "icons"]);
-    expect(held(432, true)).toEqual(["sound", "network", "icons"]);
-    expect(held(390, true)).toEqual(["network", "icons"]);
-    expect(held(360, true)).toEqual(["icons"]);
-    expect(held(320, true)).toEqual([]);
-    // the time and the cell's name later, by the room it takes
-    expect(held(LINE.clock + LINE_MORE.third, true)).toEqual(["clock", "sound", "network", "icons"]);
-    expect(held(LINE.clock + LINE_MORE.third - 1, true)).toEqual(["sound", "network", "icons"]);
-    // turned, the meters stand over the controls: nothing gives way
-    expect(lineShape(667, true, true)).toEqual(lineShape(667, true));
+  it("knows the edge of the glass a phone's bar lies on: the page's width, or its height on a page on its side", () => {
+    expect(shellLayout(PHONE, { width: 390, height: 844 }, "web").barEdge).toBe(390);
+    const turned = { ...PHONE, orientation: "landscape" as const };
+    expect(shellLayout(turned, { width: 734, height: 343 }, "web").barEdge).toBe(343);
   });
 
   it("says a phone-shaped window (the layout model's class) whatever the host and the shell drawn", () => {

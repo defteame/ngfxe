@@ -2,11 +2,20 @@
 // The pen: a finger or the mouse on a display that takes touch (`FaceDisplay.touch`), told to the core in the display's
 // own pixels (`PhoneCommand`'s `touch`). The film over such a display feels one place at a time, so the first pointer
 // on it is the pen until it lifts, and others there do nothing. A pen that leaves the display goes on along its edge.
-// Its moves go out one a frame, the last of them; it lifts where it is. The events are
-// `../../features/phone/PhoneUi.tsx`'s.
+// Its moves go out as they come: how often the phone hears of them is the core's rule (`ngfxe_app_model::pen`), and a
+// wait for the page's frame would only make a stroke late. It lifts where it is.
+//
+// A finger is no pen's tip: as it presses and lifts, the place a browser gives it wanders, by about a millimetre. So a
+// finger's first small moves are not told (`STILL`): a tap lifts where it came down, and a stroke, once it is one, goes
+// on from there to where the finger is. The way between, a millimetre at most, is left out: on a machine slower than the
+// real one its places would keep the later ones waiting, and the curve after it would be cut. A finger can also aim
+// first (`./aim.ts`). The mouse and a real pen do neither. The events are `../../features/phone/PhoneUi.tsx`'s.
+
+import { PAGE_CLOCK, type Clock } from "@ngfxe/ui-kit/tap";
 
 import type { FaceDisplay } from "../../core/types";
 import { contains, PHONE, type Scene, type ScreenPlace } from "../skin/scene";
+import { Aim, apart, PRESS_AFTER_MS, type Moment } from "./aim";
 
 /** A place on one of the phone's displays, in its own pixels. */
 export interface PenPlace {
@@ -54,71 +63,148 @@ export function penAt(
   return null;
 }
 
-/** When the pen's moves go out: the page's frames. */
-export interface Frames {
-  ask: (run: () => void) => number;
-  drop: (id: number) => void;
+/** How far from where it came down a finger's place wanders in a tap, CSS pixels (6 are a millimetre on a phone's
+ *  screen), and for how long its moves are not told at most. */
+export const STILL = { px: 6, ms: 120 } as const;
+
+/** A finger that aims, as the glass over it shows it: the pen's place, down there or not yet, and the finger's. */
+export interface Tip {
+  readonly at: PenPlace;
+  readonly down: boolean;
+  readonly finger: Moment;
 }
 
-const PAGE_FRAMES: Frames = {
-  ask: (run) => requestAnimationFrame(run),
-  drop: (id) => {
-    cancelAnimationFrame(id);
-  },
-};
+const wandered = (from: Moment, to: Moment) => apart(from, to) <= STILL.px;
 
 /** The pen of one phone view: which pointer it is, and where. */
 export class Pen {
   readonly #tell: (at: PenPlace, down: boolean) => void;
-  readonly #frames: Frames;
   #pointer: number | null = null;
+  /** Where the phone has it. */
   #at: PenPlace | null = null;
-  #frame: number | null = null;
+  /** While a finger's moves are not told: where it came down. */
+  #still: Moment | null = null;
+  /** A finger that aims, until the pen presses. */
+  #aim: Aim<PenPlace> | null = null;
+  #press: unknown = null;
+  #pressed: () => void = () => undefined;
+  #tip: Tip | null = null;
+  readonly #seen = new Set<() => void>();
+  readonly #clock: Clock;
 
   /** `tell`: the pen is down at a place, or lifted from it. */
-  constructor(tell: (at: PenPlace, down: boolean) => void, frames: Frames = PAGE_FRAMES) {
+  constructor(tell: (at: PenPlace, down: boolean) => void, clock: Clock = PAGE_CLOCK) {
     this.#tell = tell;
-    this.#frames = frames;
+    this.#clock = clock;
   }
 
   /** The display the pen is on; null: it is lifted. */
   get display(): number | null {
-    return this.#at?.display ?? null;
+    return (this.#tip?.at ?? this.#at)?.display ?? null;
   }
+
+  /** The finger that aims, until it lifts; else null. */
+  readonly tip = (): Tip | null => this.#tip;
+
+  /** Calls `f` at each change of `tip`; returns its removal. */
+  readonly onTip = (f: () => void): (() => void) => {
+    this.#seen.add(f);
+    return () => {
+      this.#seen.delete(f);
+    };
+  };
 
   /** Whether `pointer` is the pen. */
   is(pointer: number): boolean {
     return this.#pointer === pointer;
   }
 
-  /** `pointer` comes down at a place; while another is the pen, nothing. */
-  put(pointer: number, at: PenPlace): void {
+  /** `pointer` comes down at a place; while another is the pen, nothing. `finger`: where and when, if it is one. */
+  put(pointer: number, at: PenPlace, finger: Moment | null = null): void {
     if (this.#pointer !== null && this.#pointer !== pointer) return;
     // its own lift was never seen
     this.lift();
     this.#pointer = pointer;
     this.#at = at;
+    this.#still = finger;
     this.#tell(at, true);
   }
 
+  /** `finger` comes down at a place and aims; while another pointer is the pen, nothing. `pressed`: the pen went down
+   *  where it rested. */
+  aim(pointer: number, at: PenPlace, finger: Moment, pressed: () => void): void {
+    if (this.#pointer !== null && this.#pointer !== pointer) return;
+    this.lift();
+    this.#pointer = pointer;
+    this.#aim = new Aim(at, finger);
+    this.#pressed = pressed;
+    this.#rests();
+    this.#shows({ at, down: false, finger });
+  }
+
   /** The pen has moved to a place. */
-  move(at: PenPlace): void {
+  move(at: PenPlace, now: Moment): void {
+    if (this.#tip !== null) this.#shows({ at, down: this.#tip.down, finger: now });
+    if (this.#aim !== null) {
+      if (this.#aim.move(at, now)) this.#rests();
+      return;
+    }
+    const from = this.#still;
+    if (from !== null && wandered(from, now) && now.ms - from.ms < STILL.ms) return;
+    this.#still = null;
+    this.#go(at);
+  }
+
+  /** The pen lifts at a place; a finger that has only wandered, where it came down. */
+  up(at: PenPlace, now: Moment): void {
+    if (this.#aim !== null) {
+      this.#at = this.#aim.meant(at, now);
+      this.#tell(this.#at, true);
+      this.lift();
+      return;
+    }
+    if (this.#still === null || !wandered(this.#still, now)) this.move(at, now);
+    this.lift();
+  }
+
+  #go(at: PenPlace): void {
     const was = this.#at;
     if (was === null || (was.x === at.x && was.y === at.y)) return;
     this.#at = at;
-    this.#frame ??= this.#frames.ask(() => {
-      this.#frame = null;
-      if (this.#at !== null) this.#tell(this.#at, true);
-    });
+    this.#tell(at, true);
   }
 
-  /** The pen lifts, where it is. */
+  /** The pen presses where the finger that aims rests from now on. */
+  #rests(): void {
+    if (this.#press !== null) this.#clock.clear(this.#press);
+    this.#press = this.#clock.set(() => {
+      this.#press = null;
+      const tip = this.#tip;
+      if (tip === null) return;
+      this.#aim = null;
+      this.#at = tip.at;
+      this.#tell(tip.at, true);
+      this.#shows({ ...tip, down: true });
+      this.#pressed();
+    }, PRESS_AFTER_MS);
+  }
+
+  #shows(tip: Tip | null): void {
+    if (this.#tip === tip) return;
+    this.#tip = tip;
+    for (const f of [...this.#seen]) f();
+  }
+
+  /** The pen lifts, where the phone has it; a finger that only aimed was never down. */
   lift(): void {
-    if (this.#frame !== null) this.#frames.drop(this.#frame);
-    this.#frame = null;
     const at = this.#at;
     this.#pointer = null;
     this.#at = null;
+    this.#still = null;
+    this.#aim = null;
+    if (this.#press !== null) this.#clock.clear(this.#press);
+    this.#press = null;
+    this.#shows(null);
     if (at !== null) this.#tell(at, false);
   }
 }

@@ -3,7 +3,7 @@
 // line weight for all, its ends and corners round. A sign is as tall as `HEIGHT` whatever its box's height, its middle on
 // the key's (where the prints of a key beside the disc go: `features/phone/face/DrawnPhone.tsx`), on whole pixels.
 
-import type { LineMark } from "./keys";
+import type { Arrow, LineMark } from "./keys";
 
 /** A sign: its lines as path data, and the box they fill, `[left, top, right, bottom]` (a flat one's is as high as its
  *  neighbours', so its lines are no larger). */
@@ -27,6 +27,18 @@ const LINES: Readonly<Record<LineMark, Lines>> = {
   },
   // a ring open at its top, a stroke in the opening
   power: { d: "M8 6.6A7.4 7.4 0 1 0 16 6.6M12 3.4V11.4", box: [4.4, 3.4, 19.6, 20.2] },
+  // a microphone on its foot
+  voice: {
+    d: "M9 6.6A3 3 0 0 1 15 6.6V11.4A3 3 0 0 1 9 11.4ZM5.8 11A6.2 6.2 0 0 0 18.2 11M12 17.2V20.4M8.6 20.4H15.4",
+    box: [5.8, 3.6, 18.2, 20.4],
+  },
+  // a loudspeaker, two waves before it
+  volume: {
+    d: "M3.6 9.4H7.2L12 5.2V18.8L7.2 14.6H3.6ZM15.6 9A4.6 4.6 0 0 1 15.6 15M18.2 6.4A8.4 8.4 0 0 1 18.2 17.6",
+    box: [3.6, 5.2, 20.6, 18.8],
+  },
+  // a hand radio: its body, the aerial at its corner, two lines of its loudspeaker
+  talk: { d: "M7.4 8.6H16.6V20.4H7.4ZM15 8.6V3.6M10.4 12.4H13.6M10.4 15.6H13.6", box: [7.4, 3.6, 16.6, 20.4] },
   // a keyboard's: a broad arrow up; an arrow to a stop on the left over one to the right; an arrow down and back; an
   // arrow to the left
   shift: { d: "M12 4.2L19.6 11.8H15.6V19.8H8.4V11.8H4.4Z", box: [4.4, 4.2, 19.6, 19.8] },
@@ -44,6 +56,14 @@ const LEAST = 11;
 
 /** The lines' weight, in the box's units. */
 export const MARK_WEIGHT = 1.7;
+
+/** The way a chevron points, in the same box. */
+export const CHEVRON: Readonly<Record<Arrow, string>> = {
+  up: "M5 15.5L12 8.5L19 15.5",
+  down: "M5 8.5L12 15.5L19 8.5",
+  left: "M15.5 5L8.5 12L15.5 19",
+  right: "M8.5 5L15.5 12L8.5 19",
+};
 
 /** A sign's lines alone, in the box of 24 units they are drawn in. */
 export const markLines = (mark: LineMark): string => LINES[mark].d;

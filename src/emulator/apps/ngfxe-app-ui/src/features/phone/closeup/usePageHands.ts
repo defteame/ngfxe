@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 
-import { boxOf, pointOf } from "@ngfxe/ui-kit/frame";
+import { atSwipeEdge, laidBoxOf, laidPointOf } from "@ngfxe/ui-kit/frame";
 import { overlayOpen } from "@ngfxe/ui-kit/overlay";
 import type { Hands } from "../../../model/input/latch";
 import type { CloseUpFacts } from "../../../model/skin/closeUp";
@@ -50,8 +50,8 @@ export function useWheelKeys(
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.deltaY === 0 || !(e.target instanceof Node) || area.current?.contains(e.target) !== true)
         return;
-      const lcd = boxOf(seenScreen(box.current));
-      const { x, y } = pointOf(e);
+      const lcd = laidBoxOf(seenScreen(box.current));
+      const { x, y } = laidPointOf(e);
       if (lcd === undefined || x < lcd.left || x > lcd.right || y < lcd.top || y > lcd.bottom) return;
       e.preventDefault();
       const px = e.deltaMode === 0 ? e.deltaY : Math.sign(e.deltaY) * NOTCH;
@@ -71,6 +71,28 @@ export function useWheelKeys(
       if (held !== undefined) hands.pressKey(held, false);
     };
   }, [area, box, facts, hands]);
+}
+
+/** What of the page takes a tap of its own at the window's edge. */
+const TAPPED = "button, a[href], input, select, textarea, label, [role=dialog]";
+
+/** While a phone held sideways lies on a phone's screen (`on`): a touch on it that begins where a browser's swipe back
+ *  does is the phone's alone. The page's lowest keys lie along that edge of the glass where the page lies turned, and a
+ *  thumb that slid up from them left the phone for the page before. */
+export function useNoSwipeBack(on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    const start = (e: TouchEvent) => {
+      const touch = e.changedTouches[0];
+      if (touch === undefined || !e.cancelable || !atSwipeEdge(touch)) return;
+      if (e.target instanceof Element && e.target.closest(TAPPED) !== null) return;
+      e.preventDefault();
+    };
+    document.addEventListener("touchstart", start, { passive: false });
+    return () => {
+      document.removeEventListener("touchstart", start);
+    };
+  }, [on]);
 }
 
 export function useF6(
@@ -100,10 +122,8 @@ export function useF6(
       }
       if (e.code !== "F6" || e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
-      const inKeys = !typing && at?.closest("[data-phone-keys], [data-edge-keys]") != null;
-      const first = document.querySelector<HTMLElement>(
-        ":is([data-phone-keys], [data-edge-keys]) [data-key][tabindex='0']",
-      );
+      const inKeys = !typing && at?.closest("[data-phone-keys]") != null;
+      const first = document.querySelector<HTMLElement>("[data-phone-keys] [data-key][tabindex='0']");
       if (typing && first !== null) first.focus();
       else if (typing || inKeys) {
         show.current?.();

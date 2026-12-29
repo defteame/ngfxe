@@ -215,23 +215,16 @@ describe("the pose shown", () => {
   it("is said in words, and a move is named for the pose it leads to", () => {
     expect(poses.map((p) => p.id)).toEqual(["closed", "open"]);
     expect(poseWords(poses[1] ?? { id: "", title: "" })).toBe("The phone is open");
-    expect(moveWords(poses[0] ?? { id: "", title: "" })).toBe("Close the phone");
+    expect(moveWords(poses[0] ?? { id: "", title: "" })).toBe("Close lid");
     expect(moveWords({ id: "folded", title: "" })).toBe("Show it folded");
   });
 
-  it("has one next move, with the words its button has in every pose", () => {
-    const both = ["Open", "Close"];
-    expect(nextMove({ face })).toEqual({ to: 1, id: "open", word: "Open", title: "Open the phone", words: both });
-    expect(nextMove({ face, pose: 1 })).toEqual({
-      to: 0,
-      id: "closed",
-      word: "Close",
-      title: "Close the phone",
-      words: both,
-    });
-    // one held sideways once it is open: what opens is its lid
-    const sideways = { poses: poses.map((p) => (p.id === "open" ? { ...p, hold: "right" as const } : p)) };
-    expect([0, 1].map((pose) => nextMove({ face: sideways, pose })?.word)).toEqual(["Open lid", "Close lid"]);
+  it("has one next move, under one word both ways", () => {
+    expect(nextMove({ face })).toEqual({ to: 1, id: "open", word: "Lid", title: "Open lid" });
+    expect(nextMove({ face, pose: 1 })).toEqual({ to: 0, id: "closed", word: "Lid", title: "Close lid" });
+    // to a pose of another name: that name
+    const folds = { poses: poses.map((p) => (p.id === "open" ? { ...p, id: "folded", title: "Folded" } : p)) };
+    expect(nextMove({ face: folds })).toMatchObject({ word: "Folded", title: "Show it folded" });
     // a phone of one pose, and a pose that leads nowhere
     expect(nextMove({ face: { poses: [] } })).toBeNull();
     expect(nextMove({ face: { poses: poses.map((p) => ({ ...p, next: [] })) } })).toBeNull();

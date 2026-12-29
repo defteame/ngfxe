@@ -27,8 +27,10 @@ import {
   shapeBox,
   standing,
   standsIn,
+  type FloatingAt,
   type SceneItem,
   type Shape,
+  type Size,
 } from "./scene";
 
 const KEYS = [
@@ -96,35 +98,6 @@ describe("as large as fits", () => {
     expect(overhang(four, short)).toEqual({ x: 0, y: 0 });
   });
 
-  it("folds the size control where whole it would stand over a key, rather than take a step down", () => {
-    const room: Room = { width: 400, height: 600, dpr: 1 };
-    // a phone of one key at its foot: under the whole control at 4 x, clear of its folded button
-    const at = (scale: number) => {
-      const w = 100 * scale;
-      const h = 150 * scale;
-      const item: SceneItem = {
-        device: "phone",
-        view: "front",
-        side: "front",
-        box: { x: 0, y: 0, w, h },
-        body: { x: 0, y: 0, w, h },
-        floor: h,
-        screens: [],
-        places: [{ key: 0, shape: { rect: { x: w - 250, y: h - 40, w: 30, h: 30 } } }],
-        picture: null,
-      };
-      return { w, h, items: [item] };
-    };
-    // the View menu's button beside the control, whole or folded, as the shell measured them
-    const whole = cornerBox(room, { w: 256, h: 46 }, INSET);
-    const folded = cornerBox(room, { w: 176, h: 46 }, INSET);
-    expect(folded).toEqual({ x: 400 - 16 - 176, y: 600 - 16 - 46, w: 176, h: 46 });
-    expect(keysClear(at(4), room, whole)).toBe(false);
-    expect(keysClear(at(4), room, folded)).toBe(true);
-    expect(fitScale(room, at, [[whole]])).toBe(3);
-    expect(fitScale(room, at, [[whole], [folded]])).toBe(4);
-  });
-
   it("moves the immersive view's handle to the top left corner where in the middle it would stand over a key", () => {
     // a phone turned on its side: its height the stage's, a key on its top in the middle (a power key)
     const room: Room = { width: 800, height: 330, dpr: 1 };
@@ -154,7 +127,7 @@ describe("as large as fits", () => {
     expect(fitScale(room, at, [[middle], [aside]])).toBe(2);
   });
 
-  it("keeps a screen clear of a control as it keeps a key", () => {
+  it("keeps a screen clear of what floats as it keeps a key", () => {
     const room: Room = { width: 390, height: 683, dpr: 3 };
     const scene = drawn(3)(5);
     const d = scene.items[0]?.screens[0]?.box ?? { x: 0, y: 0, w: 0, h: 0 };
@@ -163,19 +136,34 @@ describe("as large as fits", () => {
     expect(keysClear(scene, room, { ...over, y: over.y - 20 })).toBe(true);
   });
 
-  it("leaves no key under the size control in the corner: a step smaller where the largest would cover one", () => {
-    // an iPhone 15's stage in Safari (its bars and safe areas taken off)
-    const phone: Room = { width: 390, height: 683, dpr: 3 };
-    // the drawn phone at 6 x fits it to its foot, a key under the control; at 5 x every key is clear
-    const box = cornerBox(phone, { w: 256, h: 46 }, INSET);
-    expect(box).toEqual({ x: 390 - 16 - 256, y: 683 - 16 - 46, w: 256, h: 46 });
-    expect(fitScale(phone, drawn(3))).toBe(6);
-    expect(keysClear(drawn(3)(6), phone, box)).toBe(false);
-    expect(keysClear(drawn(3)(5), phone, box)).toBe(true);
-    expect(fitScale(phone, drawn(3), [[box]])).toBe(5);
-    // a desktop's window, the phone with room round it: the control changes nothing
-    const desk: Room = { width: 1280, height: 716, dpr: 1.5 };
-    expect(fitScale(desk, drawn(1.5), [[cornerBox(desk, { w: 256, h: 32 }, INSET)]])).toBe(fitScale(desk, drawn(1.5)));
+  it("leaves no key under what floats in the corner: a step smaller where the largest would cover one", () => {
+    const room: Room = { width: 400, height: 600, dpr: 1 };
+    // a phone of one key in its bottom right corner: at 4 x under the hidden bar's tab, at 3 x clear of it
+    const at = (scale: number) => {
+      const w = 100 * scale;
+      const h = 150 * scale;
+      const item: SceneItem = {
+        device: "phone",
+        view: "front",
+        side: "front",
+        box: { x: 0, y: 0, w, h },
+        body: { x: 0, y: 0, w, h },
+        floor: h,
+        screens: [],
+        places: [{ key: 0, shape: { rect: { x: w - 40, y: h - 40, w: 30, h: 30 } } }],
+        picture: null,
+      };
+      return { w, h, items: [item] };
+    };
+    const tab = cornerBox(room, { w: 44, h: 44 });
+    expect(tab).toEqual({ x: 400 - 44, y: 600 - 44, w: 44, h: 44 });
+    expect(fitScale(room, at)).toBe(4);
+    expect(keysClear(at(4), room, tab)).toBe(false);
+    expect(keysClear(at(3), room, tab)).toBe(true);
+    expect(fitScale(room, at, [[tab]])).toBe(3);
+    // a tablet's window, the phone with room round it: the tab changes nothing
+    const wide: Room = { width: 1280, height: 716, dpr: 1.5 };
+    expect(fitScale(wide, drawn(1.5), [[cornerBox(wide, { w: 44, h: 44 })]])).toBe(fitScale(wide, drawn(1.5)));
     // a shape's bounds
     expect(
       shapeBox({
@@ -189,89 +177,49 @@ describe("as large as fits", () => {
     expect(shapeBox({ ellipse: { x: 1, y: 2, w: 3, h: 4 } })).toEqual({ x: 1, y: 2, w: 3, h: 4 });
   });
 
-  it("leaves no key under a turned phone's controls, on a phone's window", () => {
-    // a phone turned on its side: in the stage's bottom right corner under the phone's status, the phone's height its
-    // own; never wider than the stage
+  it("stands where the bar's toggle is on the glass, whichever way the page lies", () => {
     const turned: Room = { width: 844, height: 390, dpr: 3 };
-    const controls = { w: 240, h: 142 };
-    expect(cornerBox(turned, controls, INSET)).toEqual({ x: 844 - 16 - 240, y: 390 - 16 - 142, w: 240, h: 142 });
-    expect(fitScale(turned, drawn(3), [[cornerBox(turned, controls, INSET)]])).toBe(fitScale(turned, drawn(3)));
-    expect(cornerBox({ width: 200, height: 400 }, controls, INSET).w).toBe(200);
+    const tab = { w: 17, h: 44 };
+    // the glass's bottom right corner: the page's own, or at the head of its right edge, or the foot of its left one
+    expect(cornerBox(turned, tab)).toEqual({ x: 844 - 17, y: 390 - 44, ...tab });
+    expect(cornerBox(turned, tab, "right")).toEqual({ x: 844 - 17, y: 0, ...tab });
+    expect(cornerBox(turned, tab, "left")).toEqual({ x: 0, y: 390 - 44, ...tab });
+    expect(fitScale(turned, drawn(3), [[cornerBox(turned, tab, "right")]])).toBe(fitScale(turned, drawn(3)));
+    // never wider than the stage
+    expect(cornerBox({ width: 200, height: 400 }, { w: 240, h: 142 }).w).toBe(200);
   });
 
   it("builds what floats in the shapes it may take: nothing on the desktop; the handle in the middle, then aside, or a phone's in its corner; the hidden bar's tab", () => {
     const room: Room = { width: 800, height: 600, dpr: 1 };
-    const sizes = { aside: { w: 240, h: 100 }, handle: { w: 64, h: 24 } };
+    const sizes = { handle: { w: 64, h: 24 }, tab: { w: 44, h: 44 }, lane: { one: 32, two: 52 } };
+    const sets = (at: Partial<FloatingAt>) =>
+      floatingSets(room, { phone: false, turned: false, immersive: false, inset: INSET, sizes, ...at });
     // the desktop's and the tablet's stage controls are their bar's: nothing floats on the stage
-    const desk = floatingSets(room, { phone: false, turned: false, immersive: false, inset: INSET, sizes });
-    expect(desk).toEqual([[]]);
+    expect(sets({})).toEqual([[]]);
+    expect(sets({ stowed: true })).toEqual([[]]);
     expect(floatingShape(0, { immersive: false })).toEqual({ handleAside: false });
     // the immersive view: the handle in the middle, then aside
-    const immersive = floatingSets(room, { phone: false, turned: false, immersive: true, inset: INSET, sizes });
-    expect(immersive).toEqual([[handleBox(room, sizes.handle, INSET)], [handleBox(room, sizes.handle, INSET, true)]]);
+    expect(sets({ immersive: true })).toEqual([
+      [handleBox(room, sizes.handle, INSET)],
+      [handleBox(room, sizes.handle, INSET, true)],
+    ]);
     expect(floatingShape(1, { immersive: true })).toEqual({ handleAside: true });
-    // a phone's window: nothing upright, its controls turned on its side (none in the immersive view)
-    expect(floatingSets(room, { phone: true, turned: false, immersive: false, inset: INSET, sizes })).toEqual([[]]);
-    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes })).toEqual([
-      [cornerBox(room, sizes.aside, INSET)],
-    ]);
-    // its two parts measured each by itself: the status over controls that are wider, the corner between them free
-    const parts = { ...sizes, status: { w: 180, h: 60 }, controls: { w: 240, h: 32 } };
-    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes: parts })).toEqual([
-      [
-        { x: 800 - 16 - 180, y: 600 - 16 - 100, w: 180, h: 60 },
-        { x: 800 - 16 - 240, y: 600 - 16 - 32, w: 240, h: 32 },
-      ],
-    ]);
-    const away = { ...parts, aside: null };
-    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes: away })).toEqual([
-      [],
-    ]);
-    // a phone's window in the immersive view: the handle in the bottom right corner, flush with it, where its bar
-    // comes back
-    expect(floatingSets(room, { phone: true, turned: true, immersive: true, inset: INSET, sizes })).toEqual([
-      [{ x: 800 - 64, y: 600 - 24, w: 64, h: 24 }],
-    ]);
-    // the phone's bar hidden by the person, upright: its tab in the bottom right corner, flush with it — not turned
-    // on its side (the controls aside are the corner's), nor in the immersive view, nor on the desktop
-    const tab = { w: 44, h: 44 };
-    const hidden = { ...sizes, tab };
-    expect(
-      floatingSets(room, { phone: true, turned: false, immersive: false, stowed: true, inset: INSET, sizes: hidden }),
-    ).toEqual([[{ x: 800 - 44, y: 600 - 44, w: 44, h: 44 }]]);
-    expect(floatingSets(room, { phone: true, turned: false, immersive: false, inset: INSET, sizes: hidden })).toEqual([
-      [],
-    ]);
-    expect(
-      floatingSets(room, { phone: true, turned: true, immersive: false, stowed: true, inset: INSET, sizes: hidden }),
-    ).toEqual([[cornerBox(room, sizes.aside, INSET)]]);
-    expect(
-      floatingSets(room, { phone: true, turned: false, immersive: true, stowed: true, inset: INSET, sizes: hidden })[0],
-    ).toEqual([cornerBox(room, sizes.handle, 0)]);
-    expect(
-      floatingSets(room, { phone: false, turned: false, immersive: false, stowed: true, inset: INSET, sizes: hidden }),
-    ).toEqual([[]]);
-    // the toasts' lane on an upright phone's window: one line just above the bar, else two along the stage's top;
-    // none turned on its side, in the immersive view, with the bar hidden, or on the desktop
-    const lane = { ...sizes, lane: { one: 32, two: 52 } };
-    expect(floatingSets(room, { phone: true, turned: false, immersive: false, inset: INSET, sizes: lane })).toEqual([
+    // the toasts' lane on an upright phone's window: one line just above the bar, else two along the stage's top; none
+    // on a page on its side, in the immersive view or with the bar hidden
+    expect(sets({ phone: true })).toEqual([
       [{ x: 8, y: 600 - 4 - 32, w: 800 - 16, h: 32 }],
       [{ x: 8, y: 8, w: 800 - 16, h: 52 }],
     ]);
-    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes: lane })).toEqual([
-      [cornerBox(room, sizes.aside, INSET)],
-    ]);
-    expect(floatingSets(room, { phone: true, turned: false, immersive: true, inset: INSET, sizes: lane })).toEqual([
-      [cornerBox(room, sizes.handle, 0)],
-    ]);
-    expect(
-      floatingSets(room, { phone: true, turned: false, immersive: false, stowed: true, inset: INSET, sizes: lane }),
-    ).toEqual([[]]);
-    expect(floatingSets(room, { phone: false, turned: false, immersive: false, inset: INSET, sizes: lane })).toEqual([
-      [],
-    ]);
+    expect(sets({ phone: true, turned: true, rail: "right" })).toEqual([[]]);
+    // in the glass's corner where the bar comes back, flush with it: the handle, or the hidden bar's tab
+    for (const at of [{}, { turned: true, rail: "right" }, { turned: true, rail: "left" }] as const) {
+      const corner = (size: Size) => cornerBox(room, size, "rail" in at ? at.rail : null);
+      expect(sets({ phone: true, immersive: true, ...at })).toEqual([[corner(sizes.handle)]]);
+      expect(sets({ phone: true, stowed: true, ...at })).toEqual([[corner(sizes.tab)]]);
+      expect(sets({ phone: true, stowed: true, immersive: true, ...at })).toEqual([[corner(sizes.handle)]]);
+    }
     // nothing measured yet: nothing kept clear of, the shapes the same in number
-    const none = { aside: null, handle: null };
+    const none = { handle: null };
     expect(floatingSets(room, { phone: false, turned: false, immersive: true, inset: INSET, sizes: none })).toEqual([
       [],
       [],
@@ -411,15 +359,30 @@ describe("as large as fits between two crisp scales", () => {
     expect(standing(open(between.scale, between.dpr)).w).toBeGreaterThan(coarse.width * 0.985);
   });
 
-  it("leaves the crisp size where the gain is small or the phone is laid out smaller already", () => {
+  it("leaves the crisp size where the gain is small", () => {
     // under a tenth larger
     const tight = roomAt(0.05, 3);
     expect(betweenFit(tight, open, fitIn(tight))).toBeNull();
-    // too narrow for the least scale: laid out smaller by `posesFit`
-    const narrow: Room = { width: standing(open(1, 2)).w * 0.8, height: 4000, dpr: 2 };
-    const small = fitIn(narrow);
-    expect(small.dpr).toBeGreaterThan(2);
-    expect(betweenFit(narrow, open, small)).toBeNull();
+  });
+
+  it("draws the display at twice its pixels where the stage is too small for the least scale, at the same size", () => {
+    for (const [part, dpr] of [
+      [0.8, 2],
+      [0.95, 1],
+      [0.4, 1],
+      [0.99, 1.5],
+    ] as const) {
+      const narrow: Room = { width: standing(open(1, dpr)).w * part, height: 4000, dpr };
+      const small = fitIn(narrow);
+      expect(small.dpr).toBeGreaterThan(dpr);
+      const drawn = betweenFit(narrow, open, small);
+      if (drawn === null) throw new Error("not drawn larger");
+      expect(drawn.scale).toBe(2);
+      const [was, is] = [open(1, small.dpr), open(2, drawn.dpr)];
+      expect(standsIn(is, narrow)).toEqual({ x: true, y: true });
+      expect(standing(is).w / standing(was).w).toBeCloseTo(1, 1);
+      expect(standing(is).w).toBeGreaterThan(standing(was).w * 0.98);
+    }
   });
 
   it("keeps every key and display clear of what floats on the stage", () => {

@@ -10,10 +10,13 @@
 // opening it says nothing about the desktop's panel). `setMenu` shows the menu where it stands; the shell's own parts
 // say which (`setPanel`, `setSheet`). The open section is shared by both; a phone powered on starts at Actions.
 
+import { USUAL, type Side } from "@ngfxe/ui-kit/frame";
+
 import type { Core, CoreInfo, Face } from "../core/types";
 import { lightOf, lightValue, SATURATION_KEY, STRENGTH_KEY, type StageLight } from "../model/lights/stageLight";
 import type { Prefs, SeenAt } from "../model/privacy/seen";
-import type { Arrangement } from "../model/skin/closeUp";
+import { SHOWN_AS, type ShownAs } from "../model/skin/shownAs";
+import { poseId } from "../model/skin/views";
 import {
   DITHER_DEFAULT,
   DITHER_EXAGGERATION,
@@ -22,7 +25,6 @@ import {
   isDefaultDither,
   type Dither,
 } from "../model/screen/ditherSettings";
-import { runningFiles } from "./can";
 
 export type DialogName =
   | "sms"
@@ -51,7 +53,7 @@ export type DialogName =
   | "emulators";
 
 /** The running phone's menu's sections, top to bottom, at most one open (its header closes it): what is done and set
- *  first (Actions, the phone's own files where they can be read, Configuration, Keyboard, Snapshots), then what is read
+ *  first (Actions, the phone's own files, Configuration, Keyboard, Snapshots), then what is read
  *  (Status, with the camera and the microphone; Logs). The last is the developer's, in the menu only while the developer
  *  options are shown (`menuSections`). */
 export const MENU_SECTIONS = [
@@ -69,14 +71,12 @@ export type MenuSection = (typeof MENU_SECTIONS)[number];
 export const MEDIA_GROUP = "media";
 /** The developer's section: the menu's last, and only while *Show developer options* is on. */
 export const DEVELOPER_SECTION: MenuSection = "developer";
-/** The phone's own files: only for a phone whose files can be read (`./can.ts`'s `runningFiles`). */
-export const FILES_SECTION: MenuSection = "files";
 
 /** The sections the menu has (`../features/phone/menu/MenuPanel.tsx`'s headers, its rail's icons, the palette's
- *  commands): the developer's only while the developer options are shown, the phone's files only where they can be read
- *  (`files`); one the menu has not has no header, icon or command, and is not shown. */
-export function menuSections(developer: boolean, files = true): readonly MenuSection[] {
-  return MENU_SECTIONS.filter((s) => (developer || s !== DEVELOPER_SECTION) && (files || s !== FILES_SECTION));
+ *  commands), the same for every phone: the developer's only while the developer options are shown; one the menu has not
+ *  has no header, icon or command, and is not shown. */
+export function menuSections(developer: boolean): readonly MenuSection[] {
+  return MENU_SECTIONS.filter((s) => developer || s !== DEVELOPER_SECTION);
 }
 
 /** The keys the menu's panel is kept under, per browser: its own (`expanded` or `collapsed`), and an older inspector's
@@ -123,27 +123,98 @@ export const IMMERSIVE_KEY = "ngfxe.immersive";
 /** The key the navigation key's sliding is kept under, per browser: `off`, else on. */
 export const NAV_SLIDE_KEY = "ngfxe.nav.slide";
 
-/** The key the phones' arrangements close up are kept under, per browser: JSON, a phone's key to its arrangement. */
-export const CLOSE_UP_KEY = "ngfxe.close-up";
+/** The key the ways the phones are shown are kept under, per browser: JSON, a phone's key to its poses' ids to the way
+ *  it is shown there. */
+export const SHOWN_AS_KEY = "ngfxe.shown-as";
+
+/** The key the phones whose page is kept upright are kept under, per browser: JSON, a phone's key to `true`. */
+export const UPRIGHT_KEY = "ngfxe.upright";
+
+/** The key the page's turn is kept under, per browser: JSON (`PageTurn`). */
+export const PAGE_TURN_KEY = "ngfxe.page-turn";
+
+/** How the person holds the device with a phone on its side in it, the same for every phone: how they hold their own is
+ *  no trait of the phone on the page. */
+export interface PageTurn {
+  /** The side the phone lay on last, by the device's sensor or the person's word. */
+  readonly side: Side;
+  /** It goes by how the device is held; null: nobody has said, so it does where its sensor tells without a question. */
+  readonly sensor: boolean | null;
+  /** How often the person has turned the page round: 0, it stands; 1, it lies with the phone; 2, on the other side.
+   *  Never kept: a page opened again knows nothing of the hand. */
+  readonly times: 0 | 1 | 2;
+}
+
+/** The page's turn as kept; what cannot be read is the usual one. */
+export function pageTurnOf(kept: string | null | undefined): PageTurn {
+  let said: { side?: unknown; sensor?: unknown } = {};
+  try {
+    said = (JSON.parse(kept ?? "") as typeof said | null) ?? {};
+  } catch {
+    // none kept, or not readable
+  }
+  return {
+    side: said.side === -90 ? -90 : USUAL,
+    sensor: typeof said.sensor === "boolean" ? said.sensor : null,
+    times: 0,
+  };
+}
+
+/** The key the phones whose pen a finger aims first are kept under, per browser: JSON, the list of their keys. */
+export const PRECISE_PEN_KEY = "ngfxe.pen.precise";
+
+/** The kept phones; what cannot be read is none. */
+export function precisePensOf(kept: string | null | undefined): ReadonlySet<string> {
+  try {
+    const all: unknown = JSON.parse(kept ?? "[]");
+    return new Set(Array.isArray(all) ? all.filter((k): k is string => typeof k === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
 
 /** The key that the turned page was explained is kept under, per browser. */
 export const TURN_KEY = "ngfxe.close-up.turn";
 
-const ARRANGEMENTS: readonly Arrangement[] = ["drawn", "photo", "whole", "upright"];
+/** The key the controls a person has used are kept under, per browser: JSON, a control's id to `true`. */
+export const USED_KEY = "ngfxe.used";
 
-/** The kept arrangements; what cannot be read is none. */
-export function arrangementsOf(kept: string | null | undefined): Readonly<Record<string, Arrangement>> {
+/** The entries of a kept JSON object, each as `read` has it; one it cannot read is left out, and a text that is no
+ *  object has none. */
+function keptBy<T>(kept: string | null | undefined, read: (value: unknown) => T | null): Readonly<Record<string, T>> {
   try {
-    const all: unknown = JSON.parse(kept ?? "{}");
-    if (typeof all !== "object" || all === null) return {};
-    const known = Object.entries(all).filter((e): e is [string, Arrangement] =>
-      ARRANGEMENTS.includes(e[1] as Arrangement),
-    );
-    return Object.fromEntries(known);
+    return entriesBy(JSON.parse(kept ?? "{}"), read);
   } catch {
     return {};
   }
 }
+
+function entriesBy<T>(all: unknown, read: (value: unknown) => T | null): Readonly<Record<string, T>> {
+  if (typeof all !== "object" || all === null) return {};
+  return Object.fromEntries(
+    Object.entries(all).flatMap(([key, value]) => {
+      const known = read(value);
+      return known === null ? [] : [[key, known]];
+    }),
+  );
+}
+
+/** Each phone's choices of how it is shown, by its key and its pose's id. */
+export type ShownAsKept = Readonly<Record<string, Readonly<Record<string, ShownAs>>>>;
+
+/** The kept ways the phones are shown; what cannot be read is none. */
+export const shownAsOf = (kept: string | null | undefined): ShownAsKept =>
+  keptBy(kept, (poses) => {
+    const known = entriesBy(poses, (v) =>
+      typeof v === "string" && Object.hasOwn(SHOWN_AS, v) ? (v as ShownAs) : null,
+    );
+    return Object.keys(known).length > 0 ? known : null;
+  });
+
+/** What is kept as said, by its key: the phones whose page is kept upright, the controls that were used; what cannot be
+ *  read is none. */
+export const saidOf = (kept: string | null | undefined): Readonly<Record<string, true>> =>
+  keptBy(kept, (v) => (v === true ? true : null));
 
 /** The key a phone's fast start is kept under, per browser: `on`, else off. */
 export const FAST_START_KEY = "ngfxe.start.fast";
@@ -201,18 +272,28 @@ export interface UiState {
    *  `../features/phone/immersive.ts`) as the person set it in this browser; null: the device's default (on in an
    *  installed app on a phone, off elsewhere: `immersiveByDefault`). */
   immersive: boolean | null;
-  /** The phone's bar on a phone's window hidden to its handle (`../features/phone/shell/PhoneControls.tsx`'s ⌄), kept
+  /** The phone's bar on a phone's window hidden to its handle (`../features/phone/shell/BarToggle.tsx`), kept
    *  in this browser. The immersive view hides it too, in its own way. */
   barCollapsed: boolean;
-  /** How each phone held sideways is shown, by its key, where the person has chosen (`../model/skin/closeUp.ts`), kept
-   *  in this browser. */
-  arrangements: Readonly<Record<string, Arrangement>>;
-  /** The arrangement a phone held sideways is shown in now; null: no such phone is shown. */
-  arrangementShown: Arrangement | null;
-  /** Its skin has a picture of its keyboard, for the arrangement on it. */
+  /** How each phone is shown in each of its poses where the person has chosen (`../model/skin/shownAs.ts`), kept in
+   *  this browser. */
+  shownAs: ShownAsKept;
+  /** How the phone on the page is shown now; null: it has one way alone, or there is no phone. */
+  shownNow: ShownAs | null;
+  /** Its skin has a picture of its keyboard, to show it with. */
   keyboardPictured: boolean;
+  /** The phones the person keeps the page upright for on a phone's window, whatever the pose, kept in this browser. */
+  upright: Readonly<Record<string, true>>;
+  /** How the page lies with a phone held sideways, kept in this browser. */
+  pageTurn: PageTurn;
+  /** The phones, by their keys, on whose display a finger aims before the pen touches (`../model/input/aim.ts`), kept
+   *  in this browser; none unless chosen. */
+  precisePens: ReadonlySet<string>;
   /** The person was told, in this browser, that the page lies turned with a phone held sideways. */
   turnSeen: boolean;
+  /** The controls the person has used in this browser, of those a bar points at until then
+   *  (`../features/phone/registry/stage.tsx`'s `told`). */
+  used: Readonly<Record<string, true>>;
   /** One finger, or the mouse, rocks a phone's navigation key without lifting (`../model/input/rock.ts`), kept per
    *  browser for every phone; on unless switched off. */
   navSlide: boolean;
@@ -261,9 +342,8 @@ export interface UiSlice extends UiState {
   /** Shows or hides the menu where it stands (`at`), at a section if given: that section opens, scrolled to its group
    *  `group` if given (`MEDIA_GROUP`: Status's camera and microphone). */
   setMenu(open: boolean, section?: MenuSection, group?: string): void;
-  /** The menu's panel out of a wide phone's way (`on`), and back: only while nobody has said where it is to be, and
-   *  not kept. */
-  yieldPanel(on: boolean): void;
+  /** The menu's panel folded for a computer's full screen (`on`), and as it was after it: not kept. */
+  foldPanel(on: boolean): void;
   /** Expands or collapses the menu's panel beside the stage (kept), at a section as `setMenu`. */
   setPanel(open: boolean, section?: MenuSection, group?: string): void;
   /** Opens or closes the menu's sheet over the page, at a section as `setMenu`. */
@@ -282,11 +362,18 @@ export interface UiSlice extends UiState {
   setImmersive(on: boolean): void;
   /** The phone's bar hidden to its handle, or shown, kept in this browser. */
   setBarCollapsed(on: boolean): void;
-  /** A phone held sideways shown in this arrangement from now on, kept in this browser. */
-  setArrangement(key: string, arrangement: Arrangement): void;
+  /** The phone on the page shown this way in its pose from now on, kept in this browser. */
+  showAs(shown: ShownAs): void;
   /** What is shown now, and whether its keyboard has a picture. */
-  setArrangementShown(arrangement: Arrangement | null, pictured?: boolean): void;
+  noteShown(shown: ShownAs | null, pictured?: boolean): void;
+  /** The page upright under the phone on it, or turned with it, kept in this browser. */
+  setUpright(on: boolean): void;
+  setPageTurn(part: Partial<PageTurn>): void;
+  /** On this phone a finger aims first from now on, or touches at once, kept in this browser. */
+  setPrecisePen(key: string, on: boolean): void;
   noteTurnSeen(): void;
+  /** The control `id` was used, by whatever way, kept in this browser. */
+  noteUsed(id: string): void;
   /** Sliding on the navigation key on or off, kept in this browser. */
   setNavSlide(on: boolean): void;
   /** Phones start fast from now on, or not; a phone that runs is left as it is. */
@@ -311,7 +398,7 @@ export interface UiSlice extends UiState {
  *  from it, and its files may be read or not), and the privacy notice's note (Privacy's dialog shows its words). */
 export interface UiNeeds {
   readonly info: CoreInfo | null;
-  readonly phone: { face: Pick<Face, "files" | "abilities"> } | null;
+  readonly phone: { key: string; face: Pick<Face, "files" | "abilities" | "poses">; pose?: number | undefined } | null;
   notePrivacy(at: SeenAt): void;
 }
 
@@ -322,12 +409,17 @@ export function uiSlice(
   core: Pick<Core, "focusLost">,
   prefs: Prefs,
 ): UiSlice {
+  // the panel folded for full screen, and nobody has moved it since
+  let folded = false;
   /** The menu shown or hidden at `where`, at a section the menu has (else as it was). */
   const show = (where: MenuAt, open: boolean, asked?: MenuSection, group?: string) => {
     const m = get().menu;
-    const has = menuSections(get().developer, runningFiles(get()));
+    const has = menuSections(get().developer);
     const section = asked !== undefined && has.includes(asked) ? asked : undefined;
-    if (where === "panel") prefs.set(MENU_KEY, open ? "expanded" : "collapsed");
+    if (where === "panel") {
+      prefs.set(MENU_KEY, open ? "expanded" : "collapsed");
+      folded = false;
+    }
     set({
       menu: {
         ...m,
@@ -353,10 +445,14 @@ export function uiSlice(
     dialog: null,
     immersive: ({ on: true, off: false } as Record<string, boolean>)[prefs.get(IMMERSIVE_KEY) ?? ""] ?? null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
-    arrangements: arrangementsOf(prefs.get(CLOSE_UP_KEY)),
-    arrangementShown: null,
+    shownAs: shownAsOf(prefs.get(SHOWN_AS_KEY)),
+    shownNow: null,
     keyboardPictured: false,
+    upright: saidOf(prefs.get(UPRIGHT_KEY)),
+    pageTurn: pageTurnOf(prefs.get(PAGE_TURN_KEY)),
+    precisePens: precisePensOf(prefs.get(PRECISE_PEN_KEY)),
     turnSeen: prefs.get(TURN_KEY) !== null,
+    used: saidOf(prefs.get(USED_KEY)),
     navSlide: prefs.get(NAV_SLIDE_KEY) !== "off",
     fastStart: prefs.get(FAST_START_KEY) === "on",
     skinPanels: {
@@ -375,9 +471,11 @@ export function uiSlice(
     bandingStrip: false,
     editing: null,
 
-    yieldPanel(on) {
-      if (prefs.get(MENU_KEY) !== null || prefs.get(INSPECTOR_KEY) !== null) return;
-      if (get().menu.panelOpen === on) set({ menu: { ...get().menu, panelOpen: !on } });
+    foldPanel(on) {
+      const { menu } = get();
+      const was = folded;
+      folded = on && menu.panelOpen;
+      if (folded || (!on && was)) set({ menu: { ...menu, panelOpen: !on } });
     },
     setMenu(open, section, group) {
       show(get().menu.at, open, section, group);
@@ -399,7 +497,7 @@ export function uiSlice(
     toggleSection(section) {
       const m = get().menu;
       // a section the menu does not have (the developer's, its options hidden) is not opened
-      if (!menuSections(get().developer, runningFiles(get())).includes(section)) return;
+      if (!menuSections(get().developer).includes(section)) return;
       set({ menu: { ...m, section: m.section === section ? null : section, group: null } });
     },
 
@@ -434,21 +532,53 @@ export function uiSlice(
       set({ barCollapsed: on });
     },
 
-    setArrangement(key, arrangement) {
-      const arrangements = { ...get().arrangements, [key]: arrangement };
-      prefs.set(CLOSE_UP_KEY, JSON.stringify(arrangements));
-      set({ arrangements });
+    showAs(shown) {
+      const { phone, shownAs: before } = get();
+      if (phone === null) return;
+      const shownAs = { ...before, [phone.key]: { ...before[phone.key], [poseId(phone)]: shown } };
+      prefs.set(SHOWN_AS_KEY, JSON.stringify(shownAs));
+      set({ shownAs });
     },
 
-    setArrangementShown(arrangement, pictured = false) {
-      const { arrangementShown, keyboardPictured } = get();
-      if (arrangementShown !== arrangement || keyboardPictured !== pictured)
-        set({ arrangementShown: arrangement, keyboardPictured: pictured });
+    noteShown(shown, pictured = false) {
+      const { shownNow, keyboardPictured } = get();
+      if (shownNow !== shown || keyboardPictured !== pictured) set({ shownNow: shown, keyboardPictured: pictured });
+    },
+
+    setUpright(on) {
+      const { phone, upright: before } = get();
+      if (phone === null) return;
+      const { [phone.key]: _, ...others } = before;
+      const upright = on ? { ...others, [phone.key]: true as const } : others;
+      prefs.set(UPRIGHT_KEY, JSON.stringify(upright));
+      set({ upright });
+    },
+
+    setPageTurn(part) {
+      const pageTurn = { ...get().pageTurn, ...part };
+      const { side, sensor } = pageTurn;
+      prefs.set(PAGE_TURN_KEY, JSON.stringify({ side, sensor }));
+      set({ pageTurn });
+    },
+
+    setPrecisePen(key, on) {
+      const precisePens = new Set(get().precisePens);
+      if (on) precisePens.add(key);
+      else precisePens.delete(key);
+      prefs.set(PRECISE_PEN_KEY, JSON.stringify([...precisePens]));
+      set({ precisePens });
     },
 
     noteTurnSeen() {
       prefs.set(TURN_KEY, "seen");
       set({ turnSeen: true });
+    },
+
+    noteUsed(id) {
+      if (get().used[id] === true) return;
+      const used = { ...get().used, [id]: true as const };
+      prefs.set(USED_KEY, JSON.stringify(used));
+      set({ used });
     },
 
     setNavSlide(on) {

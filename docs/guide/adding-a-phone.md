@@ -301,6 +301,8 @@ with the picture of the phone in its user guide: every key is there, about where
   stick one finger can go from a direction to the next [without lifting](../architecture/apps.md#the-navigation-key).
 - `Keypad.power` says what the power key switches: the whole phone, as on nearly every one, or its telephone alone. Where
   the phone's software takes no notice of a key in one of its positions, that position names it (`Pose::unanswered`).
+  The apps then move the phone into the first position that answers the power key when a person switches its telephone
+  on, and back again.
 - `Keypad.typing` says what a keyboard types: each key's sign alone, with Shift and with the key for the third signs, in
   the software's language. With it the computer's keyboard types by the character
   ([the computer's keyboard](../architecture/apps.md#the-computers-keyboard)).

@@ -180,7 +180,7 @@ describe("this computer's camera and microphone asked for when the phone uses th
     });
   });
 
-  it("closed by the person: until the answer is another, or the phone uses it anew", async () => {
+  it("closed by the person: until the answer is another, however often the phone uses it", async () => {
     const answer: Partial<Record<LiveKind, string>> = { camera: "NotFoundError" };
     const { st, core } = await phone(browser(answer));
     const ask = () => st.getState().asks.camera;
@@ -196,9 +196,34 @@ describe("this computer's camera and microphone asked for when the phone uses th
     });
     st.getState().closeAskBar("camera");
     core.useMedia("camera", false);
+    await vi.waitFor(() => {
+      expect(ask().inUse).toBe(false);
+    });
     core.useMedia("camera", true);
     await vi.waitFor(() => {
-      expect(ask()).toMatchObject({ inUse: true, closed: false });
+      expect(ask()).toMatchObject({ inUse: true, closed: true });
+    });
+  });
+
+  it("blocked, and allowed in the browser's settings since: opened at the phone's next use, with no question", async () => {
+    const answer: Partial<Record<LiveKind, string>> = { mic: "NotAllowedError" };
+    const b = browser(answer);
+    const { st, core } = await phone(b);
+    const ask = () => st.getState().asks.mic;
+    core.useMedia("mic", true);
+    await vi.waitFor(() => {
+      expect(ask()).toMatchObject({ state: "denied", reason: "blocked" });
+    });
+    st.getState().closeAskBar("mic");
+    core.useMedia("mic", false);
+    await vi.waitFor(() => {
+      expect(ask()).toMatchObject({ inUse: false, closed: true });
+    });
+    b.media.permission = () => Promise.resolve("granted");
+    delete answer.mic;
+    core.useMedia("mic", true);
+    await vi.waitFor(() => {
+      expect(ask().state).toBe("live");
     });
   });
 

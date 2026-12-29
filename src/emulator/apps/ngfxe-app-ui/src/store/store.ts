@@ -49,7 +49,7 @@ import { errorText } from "../shared/lib/text";
 import { contentSlice } from "./content";
 import { filesSlice } from "./files";
 import { personalSlice } from "./personal";
-import { cardOf, FAMILY_WAIT_MS, phonesSlice, SWITCH_OFF_MS } from "./phones";
+import { cardOf, FAMILY_WAIT_MS, phonesSlice, SWITCH_OFF_MS, TELEPHONE_ON_MS } from "./phones";
 import { watchListed } from "./listed";
 import { clampScale } from "../model/skin/layout";
 import {
@@ -66,7 +66,7 @@ import {
   sizeKey,
 } from "../model/skin/size";
 import { shownSkin } from "../model/skin/shown";
-import { poseWords, shownPose } from "../model/skin/views";
+import { OPEN, poseWords, shownPose } from "../model/skin/views";
 import { HUE_KEY, MODE_KEY, readAppearance } from "@ngfxe/ui-kit/theme";
 import { VibraMotor } from "../model/feel/motor";
 import { LightsHub, signals } from "../model/lights/lights";
@@ -406,6 +406,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       return stageFor((k) => deps.prefs.get(k), productNow(), p !== null && signals(p.face.lights), stageRule());
     };
 
+    /** The person has opened a phone, or closed one: until each has happened once the lid has its name beside it. */
+    const noteMoved = (to: { id: string }) => {
+      get().noteUsed(to.id === OPEN ? "opened" : "closed");
+    };
     /** Changes the running phone, if there is one, and at once what stands `beside` it. A patch that changes nothing
      *  leaves the phone the object it is, so nothing is drawn again for it. */
     const patchPhone = (patch: Partial<PhoneSession>, beside: Partial<AppState> = {}) => {
@@ -590,8 +594,11 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           { pulse },
         );
         const to = pose === undefined ? undefined : p?.face.poses[pose];
-        // said as it moves; where the phone starts in it, its picture says it
-        if (to !== undefined && p?.status.pose !== undefined) get().showNotice({ text: poseWords(to), error: false });
+        // read out as it moves, and seen; where the phone starts in it, its picture says it, and where it is moved for
+        // its power key (nothing is told of the telephone then), the words of that stand
+        const forKey = p?.telephoneTo?.on === true && status.telephone === undefined;
+        if (to !== undefined && p?.status.pose !== undefined && !forKey)
+          get().showNotice({ text: poseWords(to), error: false, quiet: true });
         if (status.powered && p?.wasOn !== true) patchPhone({ wasOn: true });
         // *Switch on or off*'s switching off: said until the phone is off, or until it had its time to be
         const since = p?.poweringOff;
@@ -599,8 +606,11 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           patchPhone({ poweringOff: null });
         }
         const turning = p?.telephoneTo;
-        if (turning != null && (status.telephone === turning.on || status.guest_ms - turning.since > SWITCH_OFF_MS)) {
-          patchPhone({ telephoneTo: null });
+        if (turning != null) {
+          // switched on, the core tells nothing of the telephone until it is done with it
+          const told = p?.status.telephone === undefined && status.telephone !== undefined;
+          const over = status.guest_ms - turning.since > (turning.on ? TELEPHONE_ON_MS : SWITCH_OFF_MS);
+          if (told || over || status.telephone === turning.on) patchPhone({ telephoneTo: null });
         }
         // the Pop-Port's next one, put in once the phone has seen the port free
         const next = p?.popPortNext;
@@ -661,7 +671,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           get().forgetPersonal();
           return;
         }
-        patchPhone({ state });
+        const waits = get().phone?.poseWaits ?? null;
+        patchPhone({ state, ...(waits === null || state === "opening" ? {} : { poseWaits: null }) });
+        if (waits !== null && state === "running") get().setPose(waits);
         // the firmware reset the phone by itself, as a real one does at a request it cannot take: started again from its
         // memory, with what waited for a restart
         if (typeof state === "object" && "reset" in state && get().phone) {
@@ -1273,7 +1285,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           earlierRun: null,
           dialog: null,
           // the menu at Actions, whichever section the last phone was left at, and its sheet not over the phone
-          menu: { ...get().menu, sheetOpen: false, toPhone: false, section: "actions", group: null },
+          menu: {
+            ...get().menu,
+            sheetOpen: false,
+            toPhone: false,
+            section: "actions",
+            group: null,
+          },
           phone: {
             key: k,
             options,
@@ -1725,12 +1743,18 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (!p || to === undefined || shownPose(p) === pose) return;
         // a position the phone's software is told of: the machine's lid moves, and the page follows its status
         if (to.sensed) {
-          if (p.status.paused) get().showNotice({ text: "Resume the phone first", error: false });
-          else core.command({ cmd: "pose", pose });
+          // it starts: taken as it runs, and by a second press before that taken back
+          if (p.state === "opening") patchPhone({ poseWaits: p.poseWaits === pose ? null : pose });
+          else if (p.status.paused) get().showNotice({ text: "Resume the phone first", error: false });
+          else {
+            noteMoved(to);
+            core.command({ cmd: "pose", pose });
+          }
           return;
         }
+        noteMoved(to);
         patchPhone({ pose });
-        get().showNotice({ text: poseWords(to), error: false });
+        get().showNotice({ text: poseWords(to), error: false, quiet: true });
       },
 
       photoFailed() {

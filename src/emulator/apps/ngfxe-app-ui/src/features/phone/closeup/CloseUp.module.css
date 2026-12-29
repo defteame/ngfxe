@@ -14,7 +14,7 @@
 
 .window {
   position: absolute;
-  /* the display's own layer stays in it: the words over it light up as keys do */
+  /* the display's own layer stays in it, under the words' keys */
   isolation: isolate;
   overflow: hidden;
   background: black;
@@ -81,67 +81,44 @@
 }
 
 .board,
-.onWhole,
-.edges {
+.key[data-swap],
+.onWhole {
   /* a cap a step above the stage, its print nearly the text's own: read at a glance, by a finger's side */
   --cap: color-mix(in oklab, var(--foreground) 6%, var(--drawn-key));
   --print: color-mix(in oklab, var(--foreground) 88%, var(--cap));
   --print-second: color-mix(in oklab, var(--foreground) 62%, var(--cap));
-  --held: color-mix(in oklab, var(--primary) 36%, transparent);
-  --held-line: var(--primary);
+  /* a drawn key held: the shade of every pressed button of the page, and an edge */
+  --held: var(--pressed);
+  --held-line: color-mix(in oklab, var(--foreground) 60%, transparent);
   --chr: var(--warning);
   --call: var(--success);
   --end-call: var(--destructive);
 }
 
-/* a button beside one of the display's words, as the phone has it with no print on it: a cap as the others, a line on
-   it to the word it is one key with. Both light up */
-.key[data-look="button"]::before {
-  content: "";
-  position: absolute;
-  top: calc(50% - 1px);
-  left: 0;
-  width: 22%;
-  height: 2px;
-  border-radius: 1px;
-  background: color-mix(in oklab, var(--foreground) 45%, var(--cap));
+/* a word of the display is the key beside it: nothing is drawn on the display at rest; a shade of whatever the phone
+   shows there under the mouse, a deeper one while the key is down */
+.key[data-look="word"] {
+  border-radius: 4px;
 }
 
-/* the computer's key for a button with no print of its own */
-.typed {
-  position: absolute;
-  inset: 0 0 0 22%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--print-second);
-  font-size: 12px;
+.key[data-look="word"]::after {
+  background: var(--display-point);
+  box-shadow: none;
+}
+
+.key[data-look="word"][data-down]::after {
+  background: var(--display-press);
+}
+
+/* a key of the phone's picture: lit as on every phone's */
+.key[data-look="photo"] {
+  --held: color-mix(in oklab, var(--primary) 36%, transparent);
+  --held-line: var(--primary);
 }
 
 /* a word of the display on the whole phone */
 .onWhole {
   z-index: var(--z-raised);
-  border-radius: 3px;
-}
-
-/* the keys of the phone's edges under it */
-.edges {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  gap: var(--spacing);
-  padding: 0 calc(var(--spacing) * 3) calc(var(--spacing) * 2.5);
-  background: var(--stage);
-}
-
-.edges > .key {
-  position: relative;
-  width: 104px;
-  height: 40px;
-}
-
-.board[data-lit] .key:is([data-look="word"], [data-look="button"])::after {
-  opacity: 0.75;
 }
 
 .board[data-lit] .disc circle {
@@ -159,104 +136,16 @@
   opacity: 0.75;
 }
 
-/* the way out of full screen */
-.out {
-  position: absolute;
-  z-index: var(--z-chrome);
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 2);
-  height: 34px;
-  padding-inline: calc(var(--spacing) * 3);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--popover);
-  box-shadow: var(--shadow-menu);
-  color: var(--foreground);
-  font-size: 13px;
-  transform: translateX(-50%);
-  cursor: pointer;
-}
-
-.out:hover {
-  background: var(--accent);
-}
-
-/* a line over the display's foot */
-.hints {
-  position: absolute;
-  z-index: var(--z-raised);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: calc(var(--spacing) * 1.5);
-  padding: calc(var(--spacing) * 2);
-  pointer-events: none;
-}
-
-/* the first tap while the words about the turned page are there: theirs, not a key's. The page's own controls stay */
-.cover {
-  position: absolute;
-  z-index: var(--z-raised);
-  inset: 0;
-}
-
-.board:has(> .cover) ~ .tool {
-  z-index: var(--z-chrome);
-}
-
-.hint {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 2);
-  max-width: 100%;
-  padding: calc(var(--spacing) * 1.75) calc(var(--spacing) * 2) calc(var(--spacing) * 1.75) calc(var(--spacing) * 3);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--popover);
-  box-shadow: var(--shadow-menu);
-  color: var(--foreground);
-  font-size: 13px;
-  line-height: 18px;
-  pointer-events: auto;
-}
-
-.hint[data-hint="untouched"] {
-  padding-inline: calc(var(--spacing) * 3);
-  pointer-events: none;
-}
-
-/* the screen lies as the page does, and turns to where it is read */
-.turning {
-  flex: none;
-  animation: turning var(--dur-reveal) ease infinite;
-}
-
-@keyframes turning {
-  0%,
-  35% {
-    transform: rotate(90deg);
-  }
-
-  65%,
-  100% {
-    transform: rotate(0deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .turning {
-    animation: none;
-  }
-}
-
 @media (hover: hover) {
   .key:hover:not([data-down], [data-look="word"], [data-look="photo"]) {
     background: color-mix(in oklab, var(--foreground) 14%, var(--cap));
   }
 
-  .key:is([data-look="word"], [data-look="photo"]):hover:not([data-down]) {
+  .key[data-look="word"]:hover::after {
+    opacity: 1;
+  }
+
+  .key[data-look="photo"]:hover:not([data-down]) {
     box-shadow: inset 0 0 0 1.5px var(--held-line);
   }
 }
@@ -371,7 +260,7 @@
 }
 
 .centre[data-down] {
-  fill: color-mix(in oklab, var(--primary) 50%, var(--cap));
+  fill: color-mix(in oklab, var(--foreground) 24%, var(--cap));
 }
 
 @media (hover: hover) {
@@ -393,85 +282,14 @@
   text-anchor: middle;
 }
 
-/* the page's own controls: signs and words with no cap, so they are not taken for the phone's keys */
-.tool {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--spacing) * 0.75);
-  border-radius: 6px;
-  color: var(--muted-foreground);
-  font-size: 10.5px;
-  line-height: 13px;
-  white-space: nowrap;
+/* the key of the layout that changes the keys: a cap as theirs, no key of the phone */
+.key[data-swap] {
   touch-action: manipulation;
-  outline: none;
-  user-select: none;
-}
-
-.tool[data-low] {
-  gap: 0;
-  font-size: 10px;
-  line-height: 11px;
-}
-
-/* beside the whole phone, in a column of the close up's width, where a thumb has them */
-.rail {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  justify-content: center;
-  gap: calc(var(--spacing) * 2.5);
-  width: 58px;
-  background: var(--stage);
-}
-
-.rail > .tool {
-  position: relative;
-  width: 100%;
-  height: 64px;
-}
-
-/* the one that changes the keys is a key itself, in another ground than the phone's */
-.tool[data-tool="letters"] {
-  background: color-mix(in oklab, var(--primary) 18%, var(--stage));
-  color: var(--foreground);
+  color: var(--print);
   font-size: 12px;
+  line-height: 1.15;
 }
 
-.toolSigns {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 1.5);
-}
-
-.tool[data-low] .toolSigns {
-  gap: calc(var(--spacing) * 1.25);
-}
-
-.silent {
-  flex: none;
-  color: var(--warning);
-}
-
-.tool:active {
-  background: color-mix(in oklab, var(--primary) 36%, transparent);
-}
-
-.tool:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ring);
-}
-
-@media (hover: hover) {
-  .tool:hover {
-    color: var(--foreground);
-  }
-}
-
-/* how fast a phone runs that does not keep up, beside the app's own control */
-.slow {
-  color: var(--warning);
-  font-variant-numeric: tabular-nums;
+.key[data-swap]:active::after {
+  opacity: 1;
 }

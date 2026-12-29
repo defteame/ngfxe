@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The camera and microphone asks when the phone uses them (`../../../store/live.ts`): at the stage's top right, or over
-// its top on an upright phone's window, a bar for a kind while it is requested, refused, or kept to the phone's own
+// its top on an upright phone's window, or in the strip over the bar where the view has one round it
+// (`../stage/NoteStrip.tsx`), a bar for a kind while it is requested, refused, or kept to the phone's own
 // while in use, one bar at a time (two would cover keys): the one the browser asks about now, else the camera's, and the
 // next as that goes:
 // - asking: "The phone requests access to your camera", "Allow it in the browser's prompt.", *Test card* (the desktop
@@ -9,12 +10,13 @@
 //   it came at once, **Ask again**, *Test card*; or "No camera found", "Your camera is busy" where that is why;
 // - declined: "The phone sees a test card", *Use your camera* (none where the desktop's kept answer is Don't allow).
 //   The microphone's the same, with the test sound. A grant the browser kept opens with no bar; each bar goes when the
-//   phone stops using its kind, or by its × (Close: it may lie over the display), and comes back when it has something
-//   else to say or the phone uses its kind anew. After them, the compass's ask to be turned while it calibrates
+//   phone stops using its kind and is there again at its next use. By its × (Close: it may lie over the display) it goes
+//   until it has something else to say. After them, the compass's ask to be turned while it calibrates
 //   (`./CompassAsk.tsx`).
 
 import { CameraIcon, MicIcon, XIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { FLOATING } from "@ngfxe/ui-kit/components/surface";
@@ -23,6 +25,7 @@ import { blockedBody, iosBrowser, type IosBrowser } from "../../../model/options
 import { hostCan } from "../../../store/can";
 import { useApp, useAppStore } from "../../../store/context";
 import type { AskSide, LiveKind } from "../../../store/state";
+import { NoteStripContext } from "../stage/NoteStrip";
 import { CompassAsk } from "./CompassAsk";
 
 /** A kind's bar words, or null where it shows none (`browser`: on iOS, Safari or another app). */
@@ -84,7 +87,18 @@ export function askWords(
  *  column. */
 const LONG = 60;
 
-function KindBar({ kind, a, words }: { kind: LiveKind; a: AskSide; words: NonNullable<ReturnType<typeof askWords>> }) {
+function KindBar({
+  kind,
+  a,
+  words,
+  strip,
+}: {
+  kind: LiveKind;
+  a: AskSide;
+  words: NonNullable<ReturnType<typeof askWords>>;
+  /** Whether it is a part of the strip, else a card of its own over the stage. */
+  strip: boolean;
+}) {
   const store = useAppStore();
   const Icon = kind === "camera" ? CameraIcon : MicIcon;
   const act = store.getState;
@@ -93,9 +107,11 @@ function KindBar({ kind, a, words }: { kind: LiveKind; a: AskSide; words: NonNul
       role={a.state === "denied" ? "alert" : "status"}
       aria-label={words.title}
       className={cn(
-        FLOATING,
-        // as tall as its place lets it be (`../stage/docks.ts`), the rest scrolled
-        "pointer-events-auto flex min-h-0 w-full flex-col gap-2 overflow-y-auto border-warning/30 p-3 text-body",
+        "flex flex-col gap-2 text-body",
+        strip
+          ? "px-3 py-2"
+          : // as tall as its place lets it be (`../stage/docks.ts`), the rest scrolled
+            [FLOATING, "pointer-events-auto min-h-0 w-full overflow-y-auto border-warning/30 p-3"],
       )}
       data-media-ask={kind}
       data-ask-state={a.state}
@@ -166,10 +182,12 @@ export function MediaAskBar() {
     return words === null ? [] : [{ kind, a, words }];
   });
   const now = bars.find((b) => b.a.state === "asking") ?? bars[0];
+  const strip = useContext(NoteStripContext);
+  if (now !== undefined && strip !== null) return createPortal(<KindBar key={now.kind} {...now} strip />, strip);
   return (
     // in the stage's column or over its top (`../stage/StageArea.tsx`)
     <div className="contents" data-media-asks="">
-      {now ? <KindBar key={now.kind} {...now} /> : <CompassAsk />}
+      {now ? <KindBar key={now.kind} {...now} strip={false} /> : <CompassAsk />}
     </div>
   );
 }

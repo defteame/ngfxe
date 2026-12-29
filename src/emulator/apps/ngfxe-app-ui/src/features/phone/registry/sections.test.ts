@@ -50,26 +50,19 @@ describe("the phone's sheet's tabs", () => {
     for (const l of [PHONE, PHONE_WITH_MOUSE, NARROW_DESKTOP])
       expect(shellLayout(l, { width: 390, height: 844 }, "web").shell).toBe("phone");
     expect(TABS_MAX).toBe(5);
-    expect(ids(sheetTabs(sectionsShown(false, true)))).toEqual(["actions", "files", "config", "snapshots", "status"]);
+    expect(ids(sheetTabs(sectionsShown(false)))).toEqual(["actions", "files", "config", "snapshots", "status"]);
   });
 
   it("keep the rest under the ⋯: the key map and the logs, and the developer's where its options are shown", () => {
-    expect(ids(sheetPages(sectionsShown(false, true)))).toEqual(["keyboard", "logs"]);
-    expect(ids(sheetPages(sectionsShown(true, true)))).toEqual(["keyboard", "logs", "developer"]);
-    expect(ids(sheetTabs(sectionsShown(true, true)))).toEqual(["actions", "files", "config", "snapshots", "status"]);
-  });
-
-  it("have Logs in the room a phone without files leaves", () => {
-    expect(ids(sheetTabs(sectionsShown(false, false)))).toEqual(["actions", "config", "snapshots", "status", "logs"]);
-    expect(ids(sheetPages(sectionsShown(false, false)))).toEqual(["keyboard"]);
-    expect(ids(sheetPages(sectionsShown(true, false)))).toEqual(["keyboard", "developer"]);
+    expect(ids(sheetPages(sectionsShown(false)))).toEqual(["keyboard", "logs"]);
+    expect(ids(sheetPages(sectionsShown(true)))).toEqual(["keyboard", "logs", "developer"]);
+    expect(ids(sheetTabs(sectionsShown(true)))).toEqual(["actions", "files", "config", "snapshots", "status"]);
   });
 
   it("leave the sections themselves whole: every one is a tab or under the ⋯, in menu order", () => {
-    for (const developer of [false, true])
-      for (const files of [false, true]) {
-        const all = sectionsShown(developer, files);
-        expect(all.filter((s) => sheetTabs(all).includes(s) || sheetPages(all).includes(s))).toEqual(all);
-      }
+    for (const developer of [false, true]) {
+      const all = sectionsShown(developer);
+      expect(all.filter((s) => sheetTabs(all).includes(s) || sheetPages(all).includes(s))).toEqual(all);
+    }
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The running phone's immersive view: the top and status bars away, the stage on the whole screen (the phone as large
+// The running phone's immersive view, *Full screen* in the menus: the top and status bars away, the stage on the whole screen (the phone as large
 // as fits, clear of the safe areas, no key under what floats on it), and a small handle at the top edge or a tap on the
 // stage's ground (outside every key's area: `./stage/stageHit.ts`) bringing the bars back for PEEK_MS (kept while a
 // menu is open or the bars have focus).
@@ -44,8 +44,8 @@ export function useImmersive(): boolean {
 }
 
 /** How far the status bar reaches into the stage while the bars are back (`bar`: its height; `safeBottom`: the bottom
- *  safe area, which the stage keeps clear of itself): what the stage's bottom-corner controls rise by, so the bar never
- *  covers them, whole CSS pixels. */
+ *  safe area, which the stage keeps clear of itself): what stands at the stage's foot rises by, so the bar never
+ *  covers it, whole CSS pixels. */
 export function barLift(bar: number, safeBottom: number): number {
   return Math.max(0, Math.ceil(bar - safeBottom));
 }

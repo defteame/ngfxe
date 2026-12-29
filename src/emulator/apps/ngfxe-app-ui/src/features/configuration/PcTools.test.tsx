@@ -87,7 +87,7 @@ describe("a link's control", () => {
   it("shows a tool's settings with its port, to copy", async () => {
     await link({ is: "listening", addr: "127.0.0.1:6000" });
     expect(screen.queryByText(/connection = tcp/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "gnokii" }));
+    fireEvent.click(screen.getByRole("radio", { name: "gnokii" }));
     expect(screen.getByText(/port = 127\.0\.0\.1:6000/)).toBeVisible();
   });
 });

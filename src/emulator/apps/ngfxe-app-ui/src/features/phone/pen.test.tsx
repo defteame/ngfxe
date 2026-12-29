@@ -36,7 +36,6 @@ async function phone(key = "phone:wide", skins: "wide" | "communicator" = "wide"
 type At = { clientX: number; clientY: number };
 const finger = (id: number, at: At) => ({ button: 0, buttons: 1, pointerId: id, pointerType: "touch", ...at });
 const mouse = (at: At, buttons = 1) => ({ button: 0, buttons, pointerId: 1, pointerType: "mouse", ...at });
-const frame = () => new Promise((done) => requestAnimationFrame(done));
 
 describe("a finger on a display that takes touch", () => {
   it("is the pen: down at its pixel, on as it moves, up where it lifts, and presses no key", async () => {
@@ -45,17 +44,35 @@ describe("a finger on a display that takes touch", () => {
     expect(said()).toEqual([[64, 32, true]]);
     fireEvent.pointerMove(stage(), finger(5, at(100, 40)));
     fireEvent.pointerMove(stage(), finger(5, at(120, 50)));
-    expect(said()).toEqual([]);
-    await frame();
-    expect(said()).toEqual([[120, 50, true]]);
+    expect(said()).toEqual([
+      [100, 40, true],
+      [120, 50, true],
+    ]);
     // off the display's left edge, among the keys there: along the edge
     fireEvent.pointerMove(stage(), finger(5, at(-60, 200)));
-    await frame();
     expect(said()).toEqual([[0, 200, true]]);
     fireEvent.pointerUp(stage(), finger(5, at(576, 288)));
     fireEvent.lostPointerCapture(stage(), finger(5, at(576, 288)));
-    expect(said()).toEqual([[576, 288, false]]);
+    expect(said()).toEqual([
+      [576, 288, true],
+      [576, 288, false],
+    ]);
     expect(pressKey).not.toHaveBeenCalled();
+  });
+
+  it("taps where it came down though it wandered; the mouse draws the same way", async () => {
+    const { at, stage, said } = await phone();
+    const from = at(300, 100);
+    const beside = { clientX: from.clientX + 2, clientY: from.clientY + 3 };
+    for (const pointer of [finger(5, from), mouse(from)]) {
+      fireEvent.pointerDown(stage(), pointer);
+      fireEvent.pointerMove(stage(), { ...pointer, ...beside });
+      fireEvent.pointerUp(stage(), { ...pointer, ...beside });
+      const [down, ...then] = said();
+      expect(down).toEqual([300, 100, true]);
+      if (pointer.pointerType === "touch") expect(then).toEqual([[300, 100, false]]);
+      else expect(then.map(([, , touching]) => touching)).toEqual([true, false]);
+    }
   });
 
   it("is one at a time, and a key beside the display still takes another finger", async () => {
@@ -63,7 +80,6 @@ describe("a finger on a display that takes touch", () => {
     fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
     fireEvent.pointerDown(stage(), finger(6, at(300, 100)));
     fireEvent.pointerMove(stage(), finger(6, at(310, 100)));
-    await frame();
     fireEvent.pointerUp(stage(), finger(6, at(310, 100)));
     expect(said()).toEqual([[64, 32, true]]);
     const names = h.store.getState().phone?.face.names ?? [];
@@ -85,13 +101,41 @@ describe("a finger on a display that takes touch", () => {
     // the finger is no pen any more, wherever it goes
     fireEvent.pointerMove(stage(), finger(6, at(50, 60)));
     fireEvent.pointerUp(stage(), finger(6, at(50, 60)));
-    await frame();
     expect(said()).toEqual([
       [10, 20, true],
       [10, 20, false],
       [30, 40, true],
       [30, 40, false],
     ]);
+  });
+});
+
+describe("a finger that aims first", () => {
+  it("touches where it lifts, a glass over it until then, and the mouse and a real pen touch at once", async () => {
+    const { h, at, stage, said } = await phone();
+    const glass = () => document.querySelector("[data-loupe]");
+    h.store.getState().setPrecisePen(h.store.getState().phone?.key ?? "", true);
+    fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
+    expect(glass()).toHaveAttribute("data-loupe", "aims");
+    fireEvent.pointerMove(stage(), finger(5, at(300, 100)));
+    expect(said()).toEqual([]);
+    fireEvent.pointerUp(stage(), finger(5, at(300, 100)));
+    fireEvent.lostPointerCapture(stage(), finger(5, at(300, 100)));
+    expect(said()).toEqual([
+      [300, 100, true],
+      [300, 100, false],
+    ]);
+    expect(glass()).toBeNull();
+    for (const pointer of [mouse(at(64, 32)), { ...mouse(at(64, 32)), pointerType: "pen" }]) {
+      fireEvent.pointerDown(stage(), pointer);
+      expect([said(), glass()]).toEqual([[[64, 32, true]], null]);
+      fireEvent.pointerUp(stage(), pointer);
+      said();
+    }
+    // the window lost in between: never touched
+    fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
+    fireEvent.blur(window);
+    expect([said(), glass()]).toEqual([[], null]);
   });
 });
 

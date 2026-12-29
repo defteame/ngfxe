@@ -1,25 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
-// Whether the phone shown is close up, and in which arrangement (`../../../model/skin/closeUp.ts`): only one held
-// sideways before a wide display is, in the arrangement the person has chosen for it, else the first by the kind of
-// page. It also has the keys kept for the next one (`../../../model/input/latch.ts`), on the whole phone as well.
+// How the phone is shown (`../../../model/skin/shownAs.ts`), and the arrangement of its close up: only one held sideways
+// before a wide display has any, the way the person has chosen for it in this pose, else the first. It also has the keys kept for the next one (`../../../model/input/latch.ts`), on the whole phone as well.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
-import { useFrame } from "@ngfxe/ui-kit/frame";
+import { useLaid } from "@ngfxe/ui-kit/frame";
 import type { Core } from "../../../core/types";
 import { isModifier, routeFor } from "../../../model/input/keyRoute";
 import { Latch, type Hands } from "../../../model/input/latch";
-import { arrangementOn, closeUpFacts, type Arrangement, type CloseUpFacts } from "../../../model/skin/closeUp";
+import { closeUpFacts, type CloseUpFacts } from "../../../model/skin/closeUp";
 import type { Presenter } from "../../../model/skin/presenter";
-import { shownPose } from "../../../model/skin/views";
-import { safeInsets, stageRoom } from "../../../shared/layout/room";
+import { arrangementOf, firstShown, shownOf, waysShown } from "../../../model/skin/shownAs";
+import { poseId, shownPose } from "../../../model/skin/views";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
-import { layoutWindow } from "../../../shared/layout/window";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
-import { useDrawnCorner } from "../face/corner";
 import type { CloseUpChoice } from "./CloseUp";
-import { wholeFirst } from "./first";
 import { useCaps } from "./caps";
 import { useKeyboardPhoto, type KeyboardPhoto } from "./photo";
 
@@ -32,7 +28,7 @@ export interface CloseUpShown {
   latched: ReadonlySet<number>;
   /** Its Caps key, while its letters are capitals. */
   caps: number | null;
-  /** The page has no bar with the view's controls: they stand in the close up. */
+  /** A phone's window. */
   own: boolean;
 }
 
@@ -43,59 +39,38 @@ export function useCloseUp(
   phone: PhoneSession,
   immersive: boolean,
   presenter: Presenter,
-  views: readonly string[],
-): { close: CloseUpShown | null; facts: CloseUpFacts | null; hands: Hands; railed: boolean; upright: boolean } {
+): { close: CloseUpShown | null; facts: CloseUpFacts | null; hands: Hands; upright: boolean } {
   const store = useAppStore();
   const { face } = phone;
   const pose = shownPose(phone);
-  const { shell, phoneWindow, coarse, density } = useShellLayout();
+  const { phoneWindow, coarse } = useShellLayout();
   const facts = useMemo(() => closeUpFacts(face, pose), [face, pose]);
-  const kept = useApp((s) => s.arrangements[phone.key]);
+  const kept = useApp((s) => s.shownAs[phone.key]?.[poseId(phone)]);
+  const stands = useApp((s) => s.upright[phone.key] === true);
   const keyed = facts !== null && facts.cells.length > 0;
-  const photo = useKeyboardPhoto(core, keyed ? presenter.skin : null, pose, kept === "photo");
+  const photo = useKeyboardPhoto(core, keyed ? presenter.skin : null, pose, kept === "keyboard");
   const pictured = photo !== null;
-  // on a computer: whole or large by the room it has with the menu's rail alone, asked once a phone; the menu's panel
-  // gives way to it
-  const corner = useDrawnCorner();
-  const [asked] = useState(() => {
-    if (facts === null || phoneWindow) return { whole: true, yields: false };
-    const at = (scale: number, dpr: number) => presenter.layout({ pose, views, scale, dpr, corner });
-    const room = stageRoom(layoutWindow(), false, safeInsets(), shell, false, density);
-    return { whole: wholeFirst(facts, room, coarse, at), yields: true };
-  });
-  const { yields } = asked;
+  // on a phone's window how the phone lies decides beside the choice
+  const { width, height } = useLaid();
+  // one the person keeps upright has the window's width alone: whole, its keys would be lost there
+  const upright = phoneWindow && facts !== null && stands;
+  const has = useMemo(() => waysShown(face, pose, pictured), [face, pose, pictured]);
+  const shown = has === null ? null : shownOf(has, kept, upright ? "large" : firstShown(face, phoneWindow));
+  const chosen = shown === null ? null : arrangementOf(shown, phoneWindow ? { w: width, h: height } : { w: 2, h: 1 });
   useLayoutEffect(() => {
-    if (!yields) return;
-    store.getState().yieldPanel(true);
+    store.getState().noteShown(shown, pictured);
     return () => {
-      store.getState().yieldPanel(false);
+      store.getState().noteShown(null);
     };
-  }, [store, yields]);
-  const first: Arrangement = !phoneWindow && asked.whole ? "whole" : "drawn";
-  // on a phone's window the page as it lies decides beside the choice: the upright one needs a page that stands
-  const { width, height } = useFrame();
-  // the photo keyboard of a skin that has none, or whose picture cannot load, is the drawn one
-  const own = kept === "photo" && !pictured ? "drawn" : kept;
-  const wanted = facts === null ? null : (own ?? first);
-  const chosen =
-    wanted === null || wanted === "whole"
-      ? wanted
-      : arrangementOn(wanted, phoneWindow ? { w: width, h: height } : { w: 2, h: 1 });
-  useLayoutEffect(() => {
-    store.getState().setArrangementShown(chosen, pictured);
-    return () => {
-      store.getState().setArrangementShown(null);
-    };
-  }, [store, chosen, pictured]);
+  }, [store, shown, pictured]);
 
   const { caps, pressed } = useCaps(phone);
   // a tap on Shift, Ctrl or Chr keeps it for the next key; the arrow keys go on under Shift
   const [latched, setLatched] = useState(NONE);
   const latch = useMemo(() => {
     if (facts === null) return null;
-    const at = (name: string) => face.names.indexOf(name);
-    const shifts = ["kb-lshift", "kb-rshift"].map(at);
-    const hold = new Set([...shifts, at("kb-ctrl"), at("kb-func")].filter((k) => k >= 0));
+    const { shift: shifts = [], ctrl, third } = face.typing ?? {};
+    const hold = new Set([...shifts, ctrl, third].filter((k) => k !== undefined));
     const arrows = new Set([...facts.arrows, ...facts.nav.map((n) => n.key)]);
     return new Latch(
       core,
@@ -148,10 +123,6 @@ export function useCloseUp(
           },
     [arrangement, phoneWindow, coarse, immersive],
   );
-  // the whole phone on a phone's window has its controls beside it, where a close up has them
-  const railed = phoneWindow && chosen === "whole";
-  // the person's own word for the page's turn, not what the page as it lies makes of it
-  const upright = wanted === "upright";
   return useMemo(
     () => ({
       close:
@@ -160,9 +131,8 @@ export function useCloseUp(
           : { facts, choice, photo, hands: latch, latched, caps, own: phoneWindow },
       facts,
       hands: latch ?? core,
-      railed,
       upright,
     }),
-    [core, facts, choice, photo, latch, latched, caps, phoneWindow, railed, upright],
+    [core, facts, choice, photo, latch, latched, caps, phoneWindow, upright],
   );
 }

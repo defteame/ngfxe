@@ -2,14 +2,17 @@
 // A phone's picture fitted to a tile by the phone's frame in it (a view's `frame`, in picture pixels): the frame
 // centred in the tile, as large as the tile allows less an inset, and what lies outside it (a cutout's transparent
 // room, a wider picture's other half) cut by the tile, so a picture wider or taller than its phone shows the phone
-// whole and as large as the next. Without a frame, or for a picture with no size of its own (an SVG drawing without
-// one), the whole picture, contained. Shown once its size is known (given, or read as it loads), never first at
-// another. The tile is the caller's: a positioned box of `width` × `height` CSS pixels, its overflow hidden. Home's
-// phone cards and the Skins page's tiles draw their pictures with it.
+// whole and as large as the next; a phone wider than it is high stands up on an upright tile (`./framed.ts`). Without a
+// frame, or for a picture with no size of its own (an SVG drawing without one), the whole picture, contained. Shown once
+// its size is known (given, or read as it loads), never first at another. The tile is the caller's: a positioned box of
+// `width` × `height` CSS pixels, its overflow hidden. Home's phone cards and the Skins page's tiles draw their pictures
+// with it.
 
 import { useCallback, useState, type CSSProperties } from "react";
 
 import { cn } from "@ngfxe/ui-kit/utils";
+
+import { framedLay } from "./framed";
 
 /** The picture: `url` its address, `frame` where the phone stands in it (none: the whole picture), `size` its size in
  *  pixels where known before it loads, `scale` the part of that size the file at `url` has (a small copy: every place
@@ -53,15 +56,9 @@ export function FramedPicture({
   let place: CSSProperties | null = null;
   let dark: CSSProperties | null = null;
   if (frame !== null && known !== null && known.w > 0 && known.h > 0) {
-    const [fx, fy, fw, fh] = frame;
-    const k = Math.min((width - 2 * inset) / Math.max(fw, 1), (height - 2 * inset) / Math.max(fh, 1));
-    const left = (width - fw * k) / 2 - fx * k;
-    const top = (height - fh * k) / 2 - fy * k;
-    place = { width: known.w * k, height: known.h * k, left, top };
-    if (screen !== undefined) {
-      const [dx, dy, dw, dh] = screen;
-      dark = { left: left + dx * k, top: top + dy * k, width: dw * k, height: dh * k, backgroundColor: ground };
-    }
+    const lay = framedLay([known.w, known.h], frame, { width, height, inset });
+    place = lay.turn === 0 ? lay.picture : { ...lay.picture, transform: `rotate(${String(lay.turn)}deg)` };
+    if (screen !== undefined) dark = { ...lay.boxOf(screen), backgroundColor: ground };
   }
   // a tile that goes before its picture is in gives the load up (an element merely taken out goes on loading), so what
   // opens next, a phone, has the connection to itself

@@ -31,16 +31,17 @@ import {
 } from "@ngfxe/ui-kit/components/menu";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
-import { pointOf } from "@ngfxe/ui-kit/frame";
+import { laidPointOf } from "@ngfxe/ui-kit/frame";
 import { inDesktop, monitorDpi } from "../../../core/env";
 import type { Core, WindowCommand } from "../../../core/types";
-import { isCloseUp } from "../../../model/skin/closeUp";
+import { isLarge } from "../../../model/skin/shownAs";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
 import { phoneHasCtrl, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
   fitTimes,
+  isLeast,
   realNear,
   realStep,
   shownTimes,
@@ -133,7 +134,7 @@ export function useSizeGestures(
       const { ui } = latest.current;
       // while one is the pen on the phone's display, the others change no size
       const pen = ui.pen.display !== null;
-      const p = pointOf(e);
+      const p = laidPointOf(e);
       const at = [p.x, p.y, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
       const onKey = ui.keyAt(...at) !== null || ui.navAt(...at) !== null;
       if (!pinching && (fingers.size < 2 || onKey || pen)) return;
@@ -149,8 +150,8 @@ export function useSizeGestures(
     };
     // the pinch: the two touches' distance steps the size (`motion`), wherever they are
     const apart = (t: TouchList) => {
-      const a = t[0] && pointOf(t[0]);
-      const b = t[1] && pointOf(t[1]);
+      const a = t[0] && laidPointOf(t[0]);
+      const b = t[1] && laidPointOf(t[1]);
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
     };
     // the stage scrolls (a phone larger than it)
@@ -234,10 +235,11 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const real = phone.measure?.real ?? null;
   // close up the display is always as large as its page lets it be: the control says so and stays where it is, so that
   // the bar's other controls do too
-  const fixed = useApp((s) => isCloseUp(s.arrangementShown));
+  const fixed = useApp((s) => isLarge(s.shownNow));
   // the real size measured: the desktop app's monitor gave its DPI
   const exact = useApp((s) => s.monitorDpi !== null);
   const times = shownTimes(phone.size, phone.scale, phone.measure);
+  const least = isLeast(phone.size, phone.scale, phone.measure);
   const words = fixed ? "Fit" : sizeWords(phone.size, times, real);
   const act = () => store.getState();
   const bar = useBarMenu();
@@ -263,7 +265,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Smaller screen"
             data-size-step="-1"
-            disabled={fixed || phone.scale <= 1}
+            disabled={fixed || least}
             onClick={(e) => {
               act().runCommand("zoom-out");
               // a pointer's click: the keyboard back to the phone
@@ -305,7 +307,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
                 {hint("zoom-in")}
               </MenuItem>
               <MenuItem
-                disabled={phone.scale <= 1}
+                disabled={least}
                 onSelect={() => {
                   act().runCommand("zoom-out");
                 }}

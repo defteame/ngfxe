@@ -1,0 +1,110 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The phone's bar (`./PhoneStatusLine.tsx`): a row under the stage, or a rail along the side of a page on its side, with
+   the same items in the same order, each with its sign over its word, both upright on the page. The rail is as wide as
+   the row is high.
+
+   How long each item is along the glass is counted in one place (`../../../shared/layout/line.ts`), which gives the
+   lengths here (`--line-…`): nothing in the bar has a length of its own, and none gives way by itself. */
+.bar :is([data-meters], [data-phone-controls]) > button,
+.bar [data-not-kept] {
+  flex: none;
+  justify-content: center;
+  width: var(--along);
+  min-width: 0;
+  padding-inline: 0;
+}
+
+.bar :is([data-meters], [data-phone-controls]) {
+  gap: var(--line-gap);
+}
+
+.bar [data-bar-end] {
+  width: var(--line-hide);
+}
+
+.bar [data-speed] {
+  --along: var(--line-speed);
+}
+
+.bar [data-net] {
+  --along: var(--line-network);
+}
+
+.bar [data-indicator="sound"] {
+  --along: var(--line-sound);
+}
+
+.bar :is([data-relay], [data-live-lamp]) {
+  --along: var(--line-lamp);
+}
+
+.bar [data-not-kept] {
+  --along: var(--line-unsaved);
+}
+
+.bar [data-pose-switch] {
+  --along: var(--line-move);
+}
+
+.bar [data-stage-view] {
+  --along: var(--line-view);
+}
+
+.bar [data-menu-toggle] {
+  --along: var(--line-app);
+}
+
+.rail {
+  /* the room at the glass's own foot: where the page turned itself, the home indicator's, under the bar; where the
+     system turned it, that beside the notch, which the bar takes, its items in the middle */
+  --rail-safe: max(0px, var(--rail-at) - var(--spacing-control));
+  --rail-pad: 0px;
+}
+
+:global(:root[data-turned]) .rail {
+  --rail-safe: var(--rail-at);
+  --rail-pad: var(--rail-at);
+}
+
+.rail[data-rail="right"] {
+  --rail-at: var(--safe-right);
+}
+
+.rail[data-rail="left"] {
+  --rail-at: var(--safe-left);
+}
+
+/* all the items of the rail in one column with one gap, and the rule in the middle of what is left between the two
+   groups */
+.rail :is([data-toast-band], [data-meters], [data-phone-controls]) {
+  display: contents;
+}
+
+.rail [data-sep] {
+  margin-block: auto;
+}
+
+/* the gap before it is part of the toggle's place */
+.rail [data-bar-end] {
+  width: auto;
+  height: calc(var(--line-hide) - var(--line-gap));
+}
+
+.rail :is([data-meters], [data-phone-controls]) > button,
+.rail [data-not-kept] {
+  flex-flow: column;
+  gap: 0.125rem;
+  width: calc(100% - 0.5rem);
+  height: var(--along);
+  padding: 0;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+.rail :is([data-meters], [data-phone-controls], [data-bar-tab]) > button::after {
+  inset: 0 -0.25rem;
+}
+
+.rail [data-widest] {
+  justify-items: center;
+}

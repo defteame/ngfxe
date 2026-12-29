@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
+import type { MockOptions } from "../../../core/mock";
 import type { Face, ReceivedView } from "../../../core/types";
 import { type Harness, runningStore, started } from "../../../test/harness";
 import { COMMANDS, itemsFor, PLACEMENTS, titleOf, type Ctx, type Placement, type Registration } from "./commands";
@@ -17,8 +18,8 @@ import { sectionsShown } from "./sections";
 
 let h: Harness | null = null;
 
-async function phone(key = "phone:everyday"): Promise<Harness> {
-  const made = await runningStore(key);
+async function phone(key = "phone:everyday", mock?: MockOptions): Promise<Harness> {
+  const made = await runningStore(key, mock && { mock });
   h = made;
   return made;
 }
@@ -63,7 +64,7 @@ describe("the commands' registry", () => {
     const s = await runningStore("phone:communicator", { mock: { skins: "communicator" } });
     h = s;
     s.store.getState().setPose(1);
-    const wait = "Close the phone first";
+    const wait = "Close lid first";
     expect(power(ctx(s))).toEqual([
       ["Telephone on or off", true, wait],
       [tap, true, wait],
@@ -71,6 +72,14 @@ describe("the commands' registry", () => {
     s.store.getState().setPose(0);
     expect(power(ctx(s))).toEqual([
       ["Telephone on or off", false, undefined],
+      [tap, false, undefined],
+    ]);
+    s.store.getState().stop(true);
+    // one that opens a list by its key: the same two
+    const wide = await runningStore("phone:wide", { mock: { skins: "wide" } });
+    h = wide;
+    expect(power(ctx(wide))).toEqual([
+      ["Switch on or off", false, undefined],
       [tap, false, undefined],
     ]);
   });
@@ -123,7 +132,7 @@ describe("the commands' registry", () => {
     // the immersive view: in the desktop's menus, the palette, the desktop's stage View menu and the phone's View sheet
     const immersive = (p: Placement) => itemsFor(p, c).find((g) => g.id === "immersive");
     for (const p of ["menubar", "palette", "stage", "view"] as const) {
-      expect(immersive(p)?.items.map((i) => [i.id, i.words, i.on])).toEqual([["immersive", "Immersive view", false]]);
+      expect(immersive(p)?.items.map((i) => [i.id, i.words, i.on])).toEqual([["immersive", "Full screen", false]]);
     }
     expect(immersive("more")).toBeUndefined();
     // the screen's size: the menus' submenu, the palette's two, the phone's View sheet's stepper — its steps at its
@@ -296,8 +305,47 @@ describe("the commands' registry", () => {
     // on a narrow window the menus have no submenu: the scales are left out
     expect(ids("menubar", ctx(s, { narrow: true })).some((i) => i.startsWith("scale-"))).toBe(false);
     // the palette's sections are its own
-    expect(ids("palette", c)).toEqual(expect.arrayContaining(sectionsShown(false, true).map((x) => `menu-${x.id}`)));
+    expect(ids("palette", c)).toEqual(expect.arrayContaining(sectionsShown(false).map((x) => `menu-${x.id}`)));
     expect(ids("menubar", c).some((i) => i.startsWith("menu-"))).toBe(false);
+  });
+
+  it("has no word in View of the ways a phone is shown for a phone with one", async () => {
+    const view = (p: Placement, c: Ctx) =>
+      itemsFor(p, c)
+        .filter((g) => g.menu === "View")
+        .map((g) => [g.id, g.items.map((i) => i.words).join("|")]);
+    const s = await phone();
+    const sides = "Front|Back|Left|Right";
+    const kept = [
+      ["look", "Phone drawing|Generic"],
+      ["views", sides],
+    ];
+    for (const narrow of [false, true]) {
+      const fit = narrow ? "Fit (1×)" : "Fit";
+      expect(view("view", ctx(s, { narrow }))).toEqual([
+        ["immersive", "Full screen"],
+        ["size", `Smaller screen|${fit}|Real size (not measured)|Larger screen`],
+        ...kept,
+      ]);
+      expect(view("stage", ctx(s, { narrow }))).toEqual([
+        ["immersive", "Full screen"],
+        ...kept,
+        ["only-view", sides],
+        ["stage", "Minimal|Screen light"],
+        ["stage-light", "Strength and saturation…"],
+      ]);
+      // beside the size's name in a sheet the figure alone: *Fit* is in its row
+      const size = itemsFor("view", ctx(s, { narrow })).find((g) => g.id === "size");
+      expect(size?.sub).toEqual({ title: "Screen size", aside: narrow ? "1×" : "Fit (1×)" });
+      expect(view("menubar", ctx(s, { narrow })).map(([id]) => id)).toEqual([
+        "immersive",
+        "zoom",
+        "size",
+        "look",
+        "views",
+        "only-view",
+      ]);
+    }
   });
 
   it("places nothing but in its placements: the menus, the palette, the View sheet and menu, the sheet's ⋯", async () => {
@@ -349,7 +397,7 @@ describe("the commands' registry", () => {
     };
     expect(find("palette", "close")).toBe("Stop the phone…");
     expect(find("palette", "speed-realtime")).toBe("Speed: Realtime");
-    expect(find("palette", "immersive")).toBe("Immersive view");
+    expect(find("palette", "immersive")).toBe("Full screen");
     // a choice in force, and the shortcut beside the one it would choose
     const speed = itemsFor("menubar", c).find((g) => g.id === "speed");
     expect(speed?.items.map((i) => [i.words, i.on])).toEqual([
@@ -455,7 +503,7 @@ describe("the commands' registry", () => {
     expect(lost({ files: false }, false)).toEqual([[], []]);
     expect(lost({}, false)).toEqual([
       ["export-files", "phone-files"],
-      ["export-files", "phone-files", "menu-files"],
+      ["export-files", "phone-files"],
     ]);
     // Status's group, by what it has left
     const media = (c: Ctx) =>
@@ -466,6 +514,22 @@ describe("the commands' registry", () => {
       "Menu: Status › Camera and microphone",
       "Menu: Status › Microphone",
     ]);
+  });
+
+  it("offers the precise pen to a finger on a display that takes touch, for this phone alone", async () => {
+    const s = await phone("phone:wide", { tickMs: 20, skins: "wide" });
+    const offered = (more: Partial<Ctx>) => ids("view", ctx(s, more)).includes("precise-pen");
+    expect([offered({ finger: true }), offered({ finger: false }), offered({})]).toEqual([true, false, false]);
+    const pen = () =>
+      itemsFor("view", ctx(s, { finger: true }))
+        .flatMap((g) => g.items)
+        .find((i) => i.id === "precise-pen");
+    expect(pen()).toMatchObject({ words: "Precise pen", on: false });
+    pen()?.run();
+    expect(pen()).toMatchObject({ on: true });
+    expect([...s.store.getState().precisePens]).toEqual([s.store.getState().phone?.key]);
+    s.store.getState().stop(true);
+    expect(ids("view", ctx(await phone(), { finger: true }))).not.toContain("precise-pen");
   });
 
   it("offers a registration added to the list in every placement it names, with nothing else to edit", async () => {

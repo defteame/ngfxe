@@ -114,7 +114,6 @@ export function roomOn(p: Presenter, w: Win) {
     immersive: w.immersive,
     inset: 16,
     sizes: {
-      aside: turned ? { w: 206, h: 128 } : null,
       handle: w.finger ? { w: 80, h: 44 } : { w: 64, h: 24 },
       lane: { one: TOAST_LANE.band, two: TOAST_LANE.two },
     },

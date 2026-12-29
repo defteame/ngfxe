@@ -1,0 +1,216 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The page's own buttons beside a phone's case (`./EdgePills.tsx`): a sign in a grey that is read when it is looked for
+   and is not in the way otherwise. How strong the sign is and how much of its ground is there are the whole of it: at
+   rest the sign alone; a step stronger while the mouse is on the phone; the button itself, its ground and its edge,
+   under the mouse and while its key is down. A screen without a mouse shows the sign at the second step, and the
+   button while a finger is on it. */
+
+.buttons {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.button {
+  --sign: var(--faint-foreground);
+  --ground: 0;
+  --more: 0;
+  --fade: 180ms;
+
+  position: absolute;
+  color: var(--sign);
+  /* its keys' parts (`.hit`) have the pointer, and the lid's whole edge under it */
+  pointer-events: none;
+  transition: color var(--fade) ease-out;
+}
+
+/* a key's part of it, and what the mouse has of that: out from the case, past the button itself */
+.hit {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hit::before {
+  content: "";
+  position: absolute;
+  inset: var(--reach);
+}
+
+.ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--popover);
+  opacity: var(--ground);
+  transition: opacity var(--fade) ease-out;
+}
+
+/* its edge, over its halves */
+.ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* a rocker's two keys, one half each */
+.half {
+  position: absolute;
+  background: var(--hover);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.sign {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* a rocker's + and - */
+.more {
+  stroke-width: 2.4;
+  opacity: var(--more);
+  transition: opacity var(--fade) ease-out;
+}
+
+/* the handset, which says only by its turn what it does: with a hint of its colour, all of it when it is used (a browser
+   that cannot mix the hint has the others' grey) */
+.call,
+.end {
+  color: var(--hint);
+  fill: transparent;
+  stroke-width: 1.6;
+  transition:
+    color var(--fade) ease-out,
+    fill var(--fade) ease-out,
+    stroke var(--fade) ease-out;
+}
+
+.call {
+  --hint: oklch(from var(--sign) l 0.08 155);
+}
+
+.end {
+  --hint: oklch(from var(--sign) l 0.08 25);
+}
+
+/* the lid's sign, and until the lid was used once what it does, in words beside its button that are read at rest */
+.lid {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+}
+
+.words {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  translate: 0 -50%;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre;
+}
+
+.words[data-before] {
+  right: calc(100% + 4px);
+  left: auto;
+  text-align: right;
+}
+
+.button[data-told] {
+  --sign: var(--muted-foreground);
+}
+
+@media (hover: hover) {
+  :where([data-phone-keys]:hover, [data-phone-keys]:hover ~ [data-lid-edge]) .button {
+    --sign: var(--muted-foreground);
+  }
+
+  .button:hover {
+    --sign: var(--popover-foreground);
+    --ground: 1;
+    --more: 1;
+    --fade: 120ms;
+  }
+
+  .button:hover .call {
+    fill: var(--success);
+    stroke: var(--success);
+  }
+
+  .button:hover .end {
+    fill: var(--destructive);
+    stroke: var(--destructive);
+  }
+
+  .hit:nth-child(1):hover ~ .ground > .half:nth-child(1),
+  .hit:nth-child(2):hover ~ .ground > .half:nth-child(2) {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .button {
+    --sign: var(--muted-foreground);
+    --more: 1;
+  }
+}
+
+.button[data-lit],
+.button[data-down] {
+  --sign: var(--popover-foreground);
+  --ground: 1;
+  --more: 1;
+  --fade: 120ms;
+}
+
+.button[data-down] .ground::after {
+  box-shadow: inset 0 0 0 1px var(--faint-foreground);
+}
+
+.button[data-down] .call {
+  fill: var(--success);
+  stroke: var(--success);
+}
+
+.button[data-down] .end {
+  fill: var(--destructive);
+  stroke: var(--destructive);
+}
+
+.hit:nth-child(1)[data-down] ~ .ground > .half:nth-child(1),
+.hit:nth-child(2)[data-down] ~ .ground > .half:nth-child(2) {
+  background: var(--pressed);
+  opacity: 1;
+  transition: none;
+}
+
+@media (forced-colors: active) {
+  .button,
+  .button:hover,
+  .button:is([data-lit], [data-down], [data-told]) {
+    --sign: ButtonText;
+  }
+
+  .ground {
+    border: 1px solid ButtonBorder;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .button * {
+    transition: none;
+  }
+}

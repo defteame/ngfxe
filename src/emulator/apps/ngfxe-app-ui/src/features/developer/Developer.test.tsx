@@ -251,9 +251,9 @@ describe("the developer options", () => {
     expect(menuSections(false)).toEqual(["actions", "files", "config", "keyboard", "snapshots", "status", "logs"]);
     expect(menuSections(true)).toEqual([...MENU_SECTIONS]);
     expect(MENU_SECTIONS.at(-1)).toBe("developer");
-    expect(sectionsShown(false, true).map((s) => s.words)).toEqual(EVERYDAY);
-    expect(sectionsShown(true, true).map((s) => s.words)).toEqual([...EVERYDAY, "Developer"]);
-    expect(sectionsShown(true, true).map((s) => s.id)).toEqual([...MENU_SECTIONS]);
+    expect(sectionsShown(false).map((s) => s.words)).toEqual(EVERYDAY);
+    expect(sectionsShown(true).map((s) => s.words)).toEqual([...EVERYDAY, "Developer"]);
+    expect(sectionsShown(true).map((s) => s.id)).toEqual([...MENU_SECTIONS]);
   });
 
   it("are the palette's too, from anywhere — and their section is its command only while it is there", async () => {

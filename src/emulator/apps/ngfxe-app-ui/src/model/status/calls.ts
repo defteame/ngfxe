@@ -36,6 +36,10 @@ export function callWords({ call, peer }: PhoneCall, beside: boolean): string {
   }
 }
 
+/** Whether `text` is the core's *Call from …* of a caller that the phone rings for: its display says who calls. */
+export const ringsFor = (s: SteadyStatus, text: string): boolean =>
+  callsOf(s).some((c) => c.call === "ringing" && c.peer !== "" && text.startsWith(`Call from ${c.peer}`));
+
 /** Why the item that hangs up is off. */
 export const NO_CALL = "No call";
 

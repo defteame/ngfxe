@@ -54,9 +54,9 @@ import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messa
 import { hasSync, SYNC } from "../../../model/messages/sync";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
-import { connectorsOf, keyTitle, powerKeyOf } from "../../../model/skin/keys";
+import { connectorsOf, keyTitle } from "../../../model/skin/keys";
 import type { PanelKey } from "../../../model/skin/layout";
-import { POWER_WORDS, powerTurns, powerWaits } from "../../../model/skin/power";
+import { powerActs, powerTurns, powerWaits } from "../../../model/skin/power";
 import { placedKeys, reachedKeys } from "../../../model/skin/presenter";
 import { presenterFor } from "../../../model/skin/shown";
 import { shownPose, shownViews } from "../../../model/skin/views";
@@ -229,7 +229,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const { multimedia, java } = phone.face.abilities;
   const keys = panelKeys(phone);
   // its power key: what it switches now, and why it can do nothing in the position shown
-  const power = powerKeyOf(phone.face);
+  const power = powerActs(phone);
   const turns = powerTurns(phone);
   const waits = powerWaits(phone);
   const box = useRef<HTMLDivElement>(null);
@@ -257,27 +257,34 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           <SpeedChoice fast={s.fast} />
         </div>
       </Group>
-      {power !== null ? (
+      {power.length > 0 ? (
         <Group title="Power" name="power">
           <Rows>
             {/* greyed, and why at its end, in a position where the phone leaves the key unanswered */}
-            <ActionButton
-              icon={<PowerIcon />}
-              aside={waits ?? undefined}
-              onClick={run("power")}
-              disabled={turns !== null || waits !== null}
-              data-power=""
-            >
-              {turns ?? POWER_WORDS[power]}
-            </ActionButton>
-            <ActionButton
-              icon={<PowerIcon />}
-              title={waits ?? undefined}
-              onClick={() => act().phoneCommand({ cmd: "power_tap" })}
-              disabled={waits !== null}
-            >
-              Tap the power key (Profiles)
-            </ActionButton>
+            {power.map(({ id, words }) =>
+              id === "power" ? (
+                <ActionButton
+                  key={id}
+                  icon={<PowerIcon />}
+                  aside={waits ?? undefined}
+                  onClick={run("power")}
+                  disabled={turns !== null || waits !== null}
+                  data-power=""
+                >
+                  {turns ?? words}
+                </ActionButton>
+              ) : (
+                <ActionButton
+                  key={id}
+                  icon={<PowerIcon />}
+                  aside={waits ?? undefined}
+                  onClick={() => act().phoneCommand({ cmd: "power_tap" })}
+                  disabled={waits !== null}
+                >
+                  {words}
+                </ActionButton>
+              ),
+            )}
           </Rows>
         </Group>
       ) : null}

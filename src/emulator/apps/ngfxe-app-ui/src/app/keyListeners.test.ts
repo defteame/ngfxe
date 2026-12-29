@@ -422,3 +422,71 @@ describe("the page's keys", () => {
     expect(e.defaultPrevented).toBe(false);
   });
 });
+
+describe("a phone's lid", () => {
+  /** The communicator, its keys on the page's window, as it stands in `pose`. */
+  async function lid(pose: "open" | "closed"): Promise<Harness> {
+    uninstall();
+    const c = await runningStore("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+    uninstall = installKeys(c.store, c.core, window);
+    const at = c.store.getState().phone?.face.poses.findIndex((p) => p.id === pose) ?? -1;
+    c.store.getState().setPose(at);
+    await vi.waitFor(() => {
+      expect(c.store.getState().phone?.status.pose).toBe(at);
+    });
+    return c;
+  }
+  const at = (c: Harness) => c.store.getState().phone?.face.poses[c.store.getState().phone?.status.pose ?? -1]?.id;
+  const tap = (code: string, init: KeyboardEventInit = {}) => {
+    const e = key(document.body, code, true, init);
+    key(document.body, code, false, init);
+    return e;
+  };
+
+  it("closed, keeps letters from the keys on its cover and says where they are typed; digits press them", async () => {
+    const c = await lid("closed");
+    const press = vi.spyOn(c.core, "keyboard");
+    const downs = () => press.mock.calls.filter(([k]) => k.down).map(([k]) => [k.code, k.textFocus]);
+    tap("KeyQ", { key: "q" });
+    expect(downs()).toEqual([["KeyQ", true]]);
+    expect(c.store.getState().notice).toMatchObject({ text: "Open the lid to type (F8)", error: false });
+    tap("Digit5", { key: "5" });
+    expect(downs().at(-1)).toEqual(["Digit5", false]);
+    c.core.dispose();
+  });
+
+  it("closed, leaves a letter that a person has a line for to its line", async () => {
+    const c = await lid("closed");
+    const map = c.store.getState().keymap;
+    if (map === null) throw new Error("no key map");
+    c.store.setState({ keymap: { ...map, own: ["KeyQ"] } });
+    const press = vi.spyOn(c.core, "keyboard");
+    tap("KeyQ", { key: "q" });
+    expect(press).toHaveBeenCalledWith(expect.objectContaining({ code: "KeyQ", down: true, textFocus: false }));
+    expect(c.store.getState().notice?.text).not.toBe("Open the lid to type (F8)");
+    c.core.dispose();
+  });
+
+  it("is opened and closed by F8, once however long it is held", async () => {
+    const c = await lid("closed");
+    const down = key(document.body, "F8", true);
+    key(document.body, "F8", true, { repeat: true });
+    key(document.body, "F8", false);
+    expect(down.defaultPrevented).toBe(true);
+    await vi.waitFor(() => {
+      expect(at(c)).toBe("open");
+    });
+    tap("F8");
+    await vi.waitFor(() => {
+      expect(at(c)).toBe("closed");
+    });
+    c.core.dispose();
+  });
+
+  it("leaves F8 to the browser on a phone of one position, and letters to its keys", () => {
+    const press = vi.spyOn(h.core, "keyboard");
+    expect(tap("F8").defaultPrevented).toBe(false);
+    tap("KeyQ", { key: "q" });
+    expect(press).toHaveBeenCalledWith(expect.objectContaining({ code: "KeyQ", down: true, textFocus: false }));
+  });
+});

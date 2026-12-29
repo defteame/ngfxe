@@ -5,9 +5,6 @@
 
 import type { RefObject } from "react";
 
-import { Button } from "@ngfxe/ui-kit/components/button";
-import { Callout } from "@ngfxe/ui-kit/components/form";
-
 import { batteryNote, plugCharger } from "../../../model/status/emptyBattery";
 import { useApp, useAppStore } from "../../../store/context";
 import { StageNote } from "./StageNote";
@@ -31,29 +28,28 @@ export function EmptyBattery({
   if (note === null || covered || face === undefined) return null;
   const plug = note === "empty" ? plugCharger(face) : null;
   return (
-    <StageNote box={box} data-battery-note={note}>
-      <Callout variant={note === "empty" ? "warning" : "info"} {...(note === "empty" ? {} : { icon: false })}>
-        <div className="flex flex-col items-start gap-2">
-          <span role="status">
-            {note === "empty"
-              ? "The battery is empty."
-              : "The battery is charging. Switch the phone on with its power key when it shows the battery."}
-          </span>
-          {plug === null ? null : (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="pointer-events-auto"
-              onClick={() => {
-                store.getState().phoneCommand(plug);
-                onPlugged();
-              }}
-            >
-              Plug in the charger
-            </Button>
-          )}
-        </div>
-      </Callout>
+    <StageNote
+      box={box}
+      variant={note === "empty" ? "warning" : "info"}
+      {...(note === "empty" ? {} : { icon: false })}
+      acts={
+        plug === null
+          ? undefined
+          : [
+              {
+                words: "Plug in the charger",
+                act: () => {
+                  store.getState().phoneCommand(plug);
+                  onPlugged();
+                },
+              },
+            ]
+      }
+      data-battery-note={note}
+    >
+      {note === "empty"
+        ? "The battery is empty."
+        : "The battery is charging. Switch the phone on with its power key when it shows the battery."}
     </StageNote>
   );
 }

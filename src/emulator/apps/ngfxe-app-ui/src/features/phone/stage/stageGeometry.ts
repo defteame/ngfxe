@@ -2,16 +2,17 @@
 // Where the stage's layers go: a floor under the phone and, with a lit stage, the light round it. The layers are laid
 // out from the scene (`../../../model/skin/scene.ts`), never a presenter's insides: the floor and dither from the
 // scene's box (so a far item's floor does not fall where the dither has faded), the halo on the anchor item (its box
-// and its main display's centre, so it stays one light round the phone), and with several items a floor shadow under
-// each. They follow the phone wherever the stage lays it out. The arithmetic here, CSS pixels in the scene;
-// `./Stage.tsx` draws it.
+// and its main display's centre, so it stays one light round the phone), and with more in the scene than one item a
+// floor shadow under each. They follow the phone wherever the stage lays it out. A phone that lies on its side in a page
+// that stands has its floor where it stands in the page, not at its own foot. The arithmetic here, CSS pixels in the
+// scene; `./Stage.tsx` draws it.
 //
 // The stage's box is the window's (`stageWindow`): its layers reach far past the phone (the halo nearly a phone's width
 // on every side, the lit dither wider still), and a layer is as large as what it paints, in device pixels (nine per CSS
 // pixel on a phone). So the stage covers what it shows plus a margin (what a size's ease needs, most where the phone is
 // small beside the stage), never past its layers' reach (`stageExtent`); a scroll moves it only near its edge.
 
-import type { Box, Scene } from "../../../model/skin/scene";
+import type { Box, Scene, SceneItem } from "../../../model/skin/scene";
 
 /** A point and a size in the scene, CSS pixels. */
 export interface Spot {
@@ -31,9 +32,9 @@ export interface StageGeometry {
   screen: Spot;
   /** Where the scene stands, from its top. */
   floor: number;
-  /** Each item's floor with several items (its box's left and size, and where it stands); none with one, whose shadow
-   *  is the scene's. */
-  floors: { x: number; w: number; h: number; floor: number }[];
+  /** The floor's shadow of each item, its middle and its size; none where one item is all of the scene and stands in it,
+   *  whose shadow is the scene's. */
+  floors: Spot[];
 }
 
 /** The display a person sees on the phone in `root`: the main one's, else the first other one's (a phone closed over its
@@ -42,12 +43,24 @@ export function seenScreen(root: Element | null | undefined): Element | null {
   return root?.querySelector("[data-lcd]") ?? root?.querySelector("[data-sub-display]") ?? null;
 }
 
-/** The stage's geometry of a scene. */
-export function stageOf(scene: Scene): StageGeometry {
+/** The shadow on the floor under an item, a little wider than it: at its foot in the page, `turn` how far the scene is
+ *  turned there, clockwise. */
+function floorOf({ box: b, floor }: SceneItem, turn: number): Spot {
+  const flat = (h: number) => Math.max(16, h * 0.07);
+  if (turn === 0) return { x: b.x + b.w / 2, y: floor, w: b.w * 1.02, h: flat(b.h) };
+  // as far inside the side that is down as its own foot is inside its box
+  const inside = b.y + b.h - floor;
+  const x = turn === 90 ? b.x + b.w - inside : b.x + inside;
+  return { x, y: b.y + b.h / 2, w: flat(b.w), h: b.h * 1.02 };
+}
+
+/** The stage's geometry of a scene, `turn` how far it is turned in the page, clockwise. */
+export function stageOf(scene: Scene, turn = 0): StageGeometry {
   const a = scene.items[scene.anchor];
   const whole = { x: 0, y: 0, w: scene.w, h: scene.h };
   const s = a?.screens.find((x) => x.exact !== null) ?? a?.screens[0];
   const body = a?.body ?? whole;
+  const alone = scene.items.length === 1 && a?.box.w === scene.w && a.box.h === scene.h;
   return {
     w: scene.w,
     h: scene.h,
@@ -56,8 +69,7 @@ export function stageOf(scene: Scene): StageGeometry {
       ? { x: s.centre[0], y: s.centre[1], w: s.box.w, h: s.box.h }
       : { x: body.x + body.w / 2, y: body.y + body.h / 2, w: 0, h: 0 },
     floor: a?.floor ?? scene.h,
-    floors:
-      scene.items.length > 1 ? scene.items.map((i) => ({ x: i.box.x, w: i.box.w, h: i.box.h, floor: i.floor })) : [],
+    floors: alone && turn === 0 ? [] : scene.items.map((i) => floorOf(i, turn)),
   };
 }
 
@@ -94,7 +106,7 @@ export function stageExtent(g: StageGeometry): Spot {
     around(g.w / 2, g.h / 2, (g.w + 2 * reach) / DITHER_WHOLE, (g.h + 2 * reach) / DITHER_WHOLE),
     around(g.screen.x, g.anchor.y + g.anchor.h / 2, g.anchor.w + 2 * reach, g.anchor.h + 2 * reach),
     around(g.w / 2, g.floor, g.w * 1.5, 3 * floorH),
-    ...g.floors.map((f) => around(f.x + f.w / 2, f.floor, f.w * 1.02, Math.max(16, f.h * 0.07))),
+    ...g.floors.map((f) => around(f.x, f.y, f.w, f.h)),
     around(g.anchor.x + g.anchor.w / 2, g.screen.y, g.anchor.w + 2 * reach, Math.max(48, g.anchor.h * 0.12)),
   ]);
 }

@@ -26,6 +26,8 @@ import { filesSize, onCard } from "./memoryCard";
 import { heldOf } from "./personal";
 
 export const FILES_TITLE = "Phone content";
+/** Said there of a phone whose files can't be read. */
+export const CONTENT_UNREAD = "ngfxe can't show this phone's content.";
 /** The memory card's dialog and the menu items that open it. */
 export const CARD_TITLE = "Memory card";
 export const EXPORT_ALL = "Export all content…";

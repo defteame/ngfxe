@@ -4,7 +4,7 @@
 // and a few of the repository's own: no console output left in a page's code, no `any`, no non-null assertions, the
 // words a person reads (the kit's lint/words.mjs: no internal ID, no command line's flag, no "the core" on screen), and
 // a helper taken from its one home (the kit's lint/homes.mjs: the page's storage, a thrown value's words, a command
-// line, where things are on the page).
+// line, where things are on the page, how the device is held, the emulator's controls for a phone, a phone's keys).
 // Each package's `npm run lint` and the workspace's (`npm run lint` here, the fast tier's step: the browser drivers,
 // the deployment's scripts, the tools' scripts and pages) read this file. ESLint, its rules and Prettier are the
 // workspace's own tools (the root package.json's devDependencies), typescript-eslint excepted (below).
@@ -140,6 +140,40 @@ export default tseslint.config(
     ],
     ignores: ["**/*.test.{ts,tsx}", "**/test/**", "src/shared/libs/ui/ngfxe-ui-kit/src/frame.ts"],
     rules: { "ngfxe/frame-home": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "src/shared/libs/ui/ngfxe-ui-kit/src/gravity.ts"],
+    rules: { "ngfxe/gravity-home": "error" },
+  },
+  {
+    // the emulator's own buttons for a running phone, in the files that draw its bar, and the menu's rail, whose button
+    // is the same one beside a tablet's stage
+    files: ["src/emulator/apps/ngfxe-app-ui/src/**/*.tsx"],
+    ignores: [
+      "**/*.test.tsx",
+      "src/emulator/apps/ngfxe-app-ui/src/features/phone/shell/**",
+      "src/emulator/apps/ngfxe-app-ui/src/features/phone/menu/MenuRail.tsx",
+    ],
+    rules: { "ngfxe/bar-home": "error" },
+  },
+  {
+    // the keys of a phone, by the one list of them; the demo's own phones are made with their names
+    files: ["src/emulator/apps/ngfxe-app-ui/src/**/*.{ts,tsx}"],
+    ignores: [
+      "**/*.test.{ts,tsx}",
+      "src/emulator/apps/ngfxe-app-ui/src/test/**",
+      "src/emulator/apps/ngfxe-app-ui/src/core/mock*.ts",
+      "src/emulator/apps/ngfxe-app-ui/src/model/skin/keys.ts",
+      "src/emulator/apps/ngfxe-app-ui/src/model/skin/keycaps.ts",
+    ],
+    rules: { "ngfxe/key-home": "error" },
+  },
+  {
+    // the bar, View and the app's sheet: one for every phone
+    files: ["src/emulator/apps/ngfxe-app-ui/src/features/phone/{registry,shell}/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "ngfxe/every-phone": "error" },
   },
   {
     // the problems the catalog browser's server finds, which its Problems page shows

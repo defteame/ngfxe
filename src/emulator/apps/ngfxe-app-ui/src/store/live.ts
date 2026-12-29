@@ -22,7 +22,8 @@
 // The browser asks then (its prompt; a grant it keeps opens without one next time); the desktop asks its own question
 // the first time (`../features/phone/dialogs/MediaAccessDialog.tsx`), whose answer is kept with the phone
 // (`camera_access`, `mic_access`: Allow opens it with no question, Don't allow keeps the phone's own) and changed in
-// Status and in the configuration. A refusal is not asked again by itself (the person's Ask again does), and nothing
+// Status and in the configuration. A refusal is not asked again by itself (the person's Ask again does; allowed in the
+// browser's settings since, it opens at the phone's next use), and nothing
 // stays open once the phone stops using it (the light goes out). While asked for or refused, the camera sees the test
 // card with words (`cameraCard`, drawn by the core) and the microphone the built-in sound; *Use the test card* (or the
 // LIVE sign's stop) keeps the phone's own for the rest of the run.
@@ -267,6 +268,7 @@ export function liveSlice(
     const o = get().phone?.options;
     return (kind === "camera" ? o?.camera_access : o?.mic_access) ?? "";
   };
+  /** Its bar is there again for a new answer, not for a new use alone (`usesSaid`). */
   const askPatch = (kind: LiveKind, p: Partial<AskSide>) => {
     const asks = get().asks;
     set({ asks: { ...asks, [kind]: { ...asks[kind], closed: false, ...p } } });
@@ -449,6 +451,16 @@ export function liveSlice(
     await openPage(kind, media);
   };
 
+  /** Blocked at an earlier use: opened now where the browser allows it since, with no question. */
+  const allowedSince = async (kind: LiveKind) => {
+    if (hostOwn()) return;
+    const kept = await pageMedia()
+      ?.permission?.(kind)
+      .catch(() => "unknown" as const);
+    const { state, inUse } = get().asks[kind];
+    if (kept === "granted" && state === "denied" && inUse) await begin(kind);
+  };
+
   return {
     live: { camera: side(), mic: side() },
     asks: { camera: askSide(), mic: askSide() },
@@ -459,11 +471,13 @@ export function liveSlice(
         const inUse = now[kind];
         const was = get().asks[kind];
         if (inUse === was.inUse) continue;
-        askPatch(kind, { inUse });
+        // a bar the person closed stays away: the phone says nothing new by using it once more
+        askPatch(kind, { inUse, closed: was.closed });
         if (!asksFor(kind)) continue;
         if (inUse) {
           unrelease(kind);
           if (was.state === "idle") void begin(kind);
+          else if (was.reason === "blocked") void allowedSince(kind);
         } else if (was.state === "live") {
           later(kind);
         } else if (was.state === "asking" && was.prompt && hostOwn()) {

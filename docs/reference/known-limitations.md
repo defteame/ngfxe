@@ -110,9 +110,11 @@ cellular software alone the application processor stays off.
 
 In the apps it starts with its lid closed, and ngfxe switches its telephone on by holding the power key for three
 seconds. The outer display is dark for about 50 seconds, then it shows the network's name, the time, calls and new
-messages, and you can dial there. Open the lid for the desk on the inner display. The command line starts it open, with
-its telephone off: close the lid and hold the power key for three seconds. The key held as long again switches the
-telephone off.
+messages, and you can dial there. Open the lid for the desk on the inner display. The phone answers its power key only
+with the lid closed, so the apps close it for the key where you switch the telephone on with the lid open, and open it
+again. From second 18 to 45 of a start it does not notice the key at all: switched on then, the telephone is on, and the
+lid open again, before the start's first minute is over. The command line starts the phone open, with its telephone off:
+close the lid and hold the power key for three seconds. The key held as long again switches the telephone off.
 
 Sounds, music, films and ringing tones play through its loudspeaker, and *Voice recorder* records from the microphone.
 How loud they are has not been compared with a real phone.

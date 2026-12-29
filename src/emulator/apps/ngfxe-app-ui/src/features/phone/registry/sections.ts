@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The running phone's sections, one registration each (`docs/architecture/ui.md#how-to-add`): name, icon and body, in
-// menu order, the developer's last and only while developer options are shown, the phone's files only for a phone whose
-// files can be read (`sectionsShown`). Every placement reads this list alone (the desktop's rail and panel, the phone's
+// menu order, the same for every phone, the developer's last and only while developer options are shown
+// (`sectionsShown`). Every placement reads this list alone (the desktop's rail and panel, the phone's
 // sheet and tabs, the palette's *Menu: …*, the status bar's meters), so a section added here is in all of them. The
 // phone's sheet has five tabs at most in every layout (`sheetTabs`); the rest are under its ⋯ (`sheetPages`).
 //
@@ -58,20 +58,18 @@ export const SECTIONS: readonly Section[] = [
   { id: "developer", words: "Developer", short: "Dev", icon: WrenchIcon, Body: DeveloperTab },
 ];
 
-/** Every combination once, so the list a view reads keeps its identity. */
-const SHOWN = new Map(
-  [true, false].flatMap((developer) =>
-    [true, false].map((files) => {
-      const ids = menuSections(developer, files);
-      return [`${developer} ${files}`, SECTIONS.filter((s) => ids.includes(s.id))] as const;
-    }),
-  ),
-);
+const listed = (developer: boolean) => {
+  const ids = menuSections(developer);
+  return SECTIONS.filter((s) => ids.includes(s.id));
+};
+/** Either once, so the list a view reads keeps its identity. */
+const DEVELOPERS = listed(true);
+const EVERYONES = listed(false);
 
-/** The sections the menu has (the store's `menuSections`): the developer's only while developer options are shown, the
- *  phone's files only where they can be read. */
-export function sectionsShown(developer: boolean, files: boolean): readonly Section[] {
-  return SHOWN.get(`${developer} ${files}`) ?? SECTIONS;
+/** The sections the menu has (the store's `menuSections`), whatever the phone is: the developer's only while developer
+ *  options are shown. */
+export function sectionsShown(developer: boolean): readonly Section[] {
+  return developer ? DEVELOPERS : EVERYONES;
 }
 
 /** The most tabs the phone's sheet shows, whatever the pointer: an icon over a whole word each at a phone's width. */
@@ -80,7 +78,7 @@ export const TABS_MAX = 5;
 /** The sections that are never tabs: the key map, which is a keyboard's, and the developer's. */
 const NEVER_TABS: readonly MenuSection[] = ["keyboard", "developer"];
 
-/** The phone sheet's tabs: the first five in menu order (Logs among them only for a phone without files). */
+/** The phone sheet's tabs: the first five in menu order, the same for every phone. */
 export function sheetTabs(sections: readonly Section[]): readonly Section[] {
   return sections.filter((s) => !NEVER_TABS.includes(s.id)).slice(0, TABS_MAX);
 }

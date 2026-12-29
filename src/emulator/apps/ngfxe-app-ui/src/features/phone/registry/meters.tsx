@@ -4,7 +4,7 @@
 // meters a finger's 44 px), its group (a rule between groups) and whether it shows now. `../meters/StatusItems.tsx`
 // lays a place's meters out; a meter added here is in every place it names.
 
-import type { Slot } from "@ngfxe/ui-kit/registry";
+import { slotsIn, type Slot } from "@ngfxe/ui-kit/registry";
 import type { DspMode } from "../../../core/types";
 import type { SteadyStatus } from "../../../model/status/pulse";
 import type { SoundOut } from "../../../model/status/status";
@@ -43,14 +43,6 @@ const liveNow = ({ status }: Pick<MeterProps, "status">) => status.live_camera !
 /** The running phone isn't being saved now. */
 const unsavedNow = ({ status }: Pick<MeterProps, "status">) => notKept(status) !== "";
 
-/** On a phone's narrow bar (no room for the cell's name) the network and sound give way to the camera and microphone
- *  lamps while either is in use, and to *Not saved*: the speed and what is live or wrong first, on one line. */
-const roomBeside = (p: MeterProps) => p.place !== "line" || p.shape.cell || !(liveNow(p) || unsavedNow(p));
-
-/** Where not even the network has room beside the controls, the speed gives way to what is live or wrong too. A failed
- *  phone has none: its last figure would look as if it ran on. */
-const speedBeside = (p: MeterProps) => !p.failed && (p.shape.network || !(liveNow(p) || unsavedNow(p)));
-
 /** A meter's registration: the kit's slot, its group, and whether it shows now (none: always). */
 export type Meter = Slot<MeterPlace, MeterProps> & {
   group: "machine" | "lamps" | "live" | "clock";
@@ -64,7 +56,7 @@ function Dsp({ dsp, shape }: MeterProps) {
   return <DspMeter dsp={dsp} words={shape.words} />;
 }
 function Speed({ status, shape }: MeterProps) {
-  return <SpeedMeter paused={status.paused} fast={status.fast} words={shape.words} />;
+  return <SpeedMeter paused={status.paused} fast={status.fast} words={shape.words} gauge={shape.gauge} />;
 }
 function Network({ status, shape }: MeterProps) {
   return <NetworkMeter status={status} cell={shape.cell} />;
@@ -90,8 +82,8 @@ function Live({ status, shape }: MeterProps) {
 function Lamps({ status }: MeterProps) {
   return <LiveLamps camera={status.live_camera} mic={status.live_mic} />;
 }
-function NotKept({ status }: MeterProps) {
-  return <NotKeptMark status={status} />;
+function NotKept({ status, shape }: MeterProps) {
+  return <NotKeptMark status={status} words={shape.unsaved} />;
 }
 function Time({ shape }: MeterProps) {
   const ms = useApp((s) => s.pulse.guest_ms);
@@ -99,24 +91,38 @@ function Time({ shape }: MeterProps) {
   return <Clock ms={ms} count={count} steps={shape.steps} />;
 }
 
-/** The meters, in order. */
+/** The meters, in order: on a phone's bar the speed, the network and the sound first, so none of them moves as what is
+ *  live or wrong comes and goes after them. What of them a phone's bar has no room for beside what is live or wrong is the shape's
+ *  (`../../../shared/layout/line.ts`). A failed phone has no speed: its last figure would look as if it ran on. */
 export const METERS: readonly Meter[] = [
   { id: "dsp", group: "machine", at: ["bar"], View: Dsp },
-  { id: "speed", group: "machine", at: ["bar", "line"], View: Speed, shows: speedBeside },
+  {
+    id: "speed",
+    group: "machine",
+    at: ["bar", "line"],
+    View: Speed,
+    shows: ({ shape, failed }) => shape.speed && !failed,
+  },
   {
     id: "network",
     group: "machine",
     at: ["bar", "line"],
     View: Network,
-    shows: (p) => p.shape.network && roomBeside(p),
+    shows: ({ shape }) => shape.network,
   },
-  { id: "relay", group: "machine", at: ["bar", "line"], View: Relay },
-  { id: "lamps-live", group: "live", at: ["line"], View: Lamps, shows: liveNow },
+  { id: "relay", group: "machine", at: ["bar"], View: Relay },
   { id: "light", group: "lamps", at: ["bar"], View: Light },
   { id: "keys", group: "lamps", at: ["bar"], View: Keys },
   { id: "vibra", group: "lamps", at: ["bar"], View: Vibra },
-  { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: (p) => p.shape.sound && roomBeside(p) },
+  { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: ({ shape }) => shape.sound },
   { id: "live", group: "live", at: ["bar"], View: Live, shows: liveNow },
+  { id: "relay-line", group: "live", at: ["line"], View: Relay },
+  { id: "lamps-live", group: "live", at: ["line"], View: Lamps, shows: liveNow },
   { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: unsavedNow },
   { id: "clock", group: "clock", at: ["bar", "line"], View: Time, shows: ({ shape }) => shape.clock },
 ];
+
+/** The meters that show now in the place `p` names, in order, of `meters` (the registrations). */
+export function metersShown(p: MeterProps, meters: readonly Meter[] = METERS): Meter[] {
+  return slotsIn(p.place, meters).filter((m) => m.shows?.(p) ?? true);
+}

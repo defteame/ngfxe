@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-// What floats on the running phone's stage, as the shell measured it: a phone's status over its controls on a turned
-// window, the immersive view's handle, the phone's bar's tab where the person hid the bar. "As large as fits" keeps
+// What floats on the running phone's stage, as the shell measured it: the immersive view's handle, the phone's bar's
+// tab where the person hid the bar. "As large as fits" keeps
 // every key and screen clear of them (`../../model/skin/scene.ts`'s `floatingSets`), whatever size a theme or density
-// gives them: they are measured as drawn, never estimated. The page keeps the largest seen of each, per density and
-// pointer (`useFloatProfile`), so a part whose words change does not move the phone, and the configuration's quote
-// before a phone runs reads what the stage last measured. Beside the stage, from 1024 px windows the drawn phone keeps
+// gives them: they are measured as drawn, never estimated. The page keeps what each measured last, per density and
+// pointer (`useFloatProfile`), so the configuration's quote before a phone runs reads what the stage had. The other way
+// round the stage says whether a finger has more of the bar's tab than is drawn (`noteTabWide`). Beside the stage, from 1024 px windows the drawn phone keeps
 // 16 px from the bars and the menu (`stageKeep`).
 
 import { useLayoutEffect, useMemo, useSyncExternalStore, type RefObject } from "react";
@@ -15,9 +15,8 @@ import { tokenPx } from "@ngfxe/ui-kit/tokens";
 import type { MenuMode, Shell } from "./shell";
 import { useShellLayout } from "./ShellProvider";
 
-/** What floats: the turned phone's status over its controls (`aside`: the two as one box; `status` and `controls`:
- *  each alone, as wide as it is), the immersive view's handle, the hidden bar's tab. */
-export type Floater = "aside" | "status" | "controls" | "handle" | "tab";
+/** What floats: the immersive view's handle, the hidden bar's tab. */
+export type Floater = "handle" | "tab";
 
 /** A size, CSS pixels. */
 export interface FloatSize {
@@ -34,15 +33,36 @@ function told(): void {
   for (const f of listeners) f();
 }
 
-/** Notes what a floater measured in a profile, keeping the largest seen on each side. */
+/** Notes what a floater measured in a profile. */
 export function noteFloater(profile: string, name: Floater, size: FloatSize): void {
   if (!(size.w > 0 || size.h > 0)) return;
   const key = `${profile}/${name}`;
   const old = sizes.get(key);
-  const next = { w: Math.max(old?.w ?? 0, size.w), h: Math.max(old?.h ?? 0, size.h) };
-  if (old?.w === next.w && old.h === next.h) return;
-  sizes.set(key, next);
+  if (old?.w === size.w && old.h === size.h) return;
+  sizes.set(key, { w: size.w, h: size.h });
   told();
+}
+
+/** What a finger has of the hidden bar's tab where the phone leaves it, CSS pixels. */
+export const TAB_REACH: FloatSize = { w: 44, h: 44 };
+
+/** Whether no key and no display of the phone lies where a finger would reach past the bar's tab, over the stage. */
+let tabWide = false;
+
+/** Notes it, from the stage as it is laid out. */
+export function noteTabWide(wide: boolean): void {
+  if (tabWide === wide) return;
+  tabWide = wide;
+  told();
+}
+
+/** Whether the tab answers a finger's breadth deep, though it is drawn slimmer. */
+export function useTabWide(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => tabWide,
+    () => tabWide,
+  );
 }
 
 /** What a floater measured in a profile; null: not yet drawn. */
@@ -76,9 +96,6 @@ function recordOf(profile: string): Record<Floater, FloatSize | null> {
   const kept = records.get(profile);
   if (kept?.at === version) return kept.floaters;
   const floaters = {
-    aside: floaterSize(profile, "aside"),
-    status: floaterSize(profile, "status"),
-    controls: floaterSize(profile, "controls"),
     handle: floaterSize(profile, "handle"),
     tab: floaterSize(profile, "tab"),
   };
@@ -110,6 +127,18 @@ export function chromeInset(): number {
 /** A box's size, as a floater measures it unless it says otherwise. */
 export function boxSize(e: HTMLElement): FloatSize {
   return { w: e.offsetWidth, h: e.offsetHeight };
+}
+
+/** The part of a box over the stage it stands in: what of it reaches into a safe area is no room of the phone's. */
+export function overStage(e: HTMLElement): FloatSize {
+  const stage = e.offsetParent;
+  if (!stage) return boxSize(e);
+  const over = (from: number, long: number, room: number) =>
+    Math.max(0, Math.min(from + long, room) - Math.max(from, 0));
+  return {
+    w: over(e.offsetLeft, e.offsetWidth, stage.clientWidth),
+    h: over(e.offsetTop, e.offsetHeight, stage.clientHeight),
+  };
 }
 
 /** Measures `el` as the floater `name` in `profile` while `on`: before the frame is drawn, and again as its size
@@ -149,9 +178,14 @@ export interface Edges {
 /** What the drawn phone keeps from a bar or the menu beside the stage at Fit, CSS pixels. */
 export const STAGE_CLEAR = 16;
 
-/** What a phone held sideways keeps from each edge of the stage at Fit, CSS pixels: as wide as its display, it would
- *  otherwise stand against the window's edges. */
-export const SIDEWAYS_CLEAR = 8;
+/** The least that a phone sized to its stage keeps from each edge and from a bar at Fit, in every window, CSS pixels:
+ *  at a crisp scale the room left over does this, between two there is none. */
+export const LEAST_CLEAR = 12;
+
+/** The same of one that stands upright in a stage with room to spare, CSS pixels: 24, at most a 25th of its height. */
+export function betweenClear(height: number): number {
+  return Math.max(LEAST_CLEAR, Math.min(24, height / 25));
+}
 
 /** What the drawn phone keeps from the stage's edges at Fit (`../../model/skin/scene.ts`'s `FitRoom`): from 1024 px
  *  windows (the menu docked) on the desktop's and the tablet's shells, `STAGE_CLEAR` from the top bar, the status

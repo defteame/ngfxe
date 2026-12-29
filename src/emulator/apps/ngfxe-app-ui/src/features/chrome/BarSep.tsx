@@ -4,8 +4,12 @@
 
 import { cn } from "@ngfxe/ui-kit/utils";
 
-export function BarSep({ edge = false }: { edge?: boolean }) {
+export function BarSep({ edge = false, across = false }: { edge?: boolean; across?: boolean }) {
   return (
-    <span className={cn("h-4 w-px shrink-0 bg-border", edge ? "mr-0.5" : "mx-0.5")} aria-hidden="true" data-sep="" />
+    <span
+      className={cn("shrink-0 bg-border", across ? "my-0.5 h-px w-4" : cn("h-4 w-px", edge ? "mr-0.5" : "mx-0.5"))}
+      aria-hidden="true"
+      data-sep=""
+    />
   );
 }

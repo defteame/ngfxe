@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: MPL-2.0
+// The keys of a phone's edge, and its lid, as buttons of the page's own. Seen from the front such a key is a few pixels of the rim: a
+// person looks for it and finds none. So on every phone's picture the page sets a button beside each of them, by the
+// case's own edge at the key's place, the two halves of a volume rocker on one. A key that its picture shows from the
+// front, round or squarish, is a key of the picture (`isSliver`). The lid of a phone that opens has one more, beside the
+// edge that a hand lifts (`./lidEdge.ts`).
+//
+// The scene is what the page lays out by: with the buttons in its box and in their keys' shapes, what floats beside the
+// phone, a mouse and a finger all count them. A phone's size does not: at a crisp size it is as large as without them,
+// and where the stage has less room beside it than they take, they stand over the case's rim by what is missing.
+// `features/phone/closeup/EdgePills.tsx` draws them.
+
+import type { Face } from "../../core/types";
+import { keyPlaces, type KeyPlace } from "./keys";
+import { sideOf } from "./lidEdge";
+import { caseBox, shapeBox, shifted, type Box, type Pill, type Scene, type SceneItem } from "./scene";
+import { edgeOf, type CaseSide, type Silhouette } from "./silhouette";
+
+/** A button, CSS pixels: its length along the case and a rocker's least, how far off the case it stands and its height
+ *  there, the least gap between two, what a finger has beyond its ends, and how far out from its foot. */
+const PILL = { long: 40, rocker: 72, off: 2, thick: 22, between: 8, touch: 10, out: 44 } as const;
+
+/** What a case has free at both ends of a way that a button stands in, CSS pixels: the button and as much beyond it as
+ *  it is off the case. */
+export const PILL_ROOM = PILL.off + PILL.thick + PILL.off;
+
+/** Gaps between the buttons of a side that differ by less than this are made even, CSS pixels: a phone's keys stand
+ *  where its case let them, and a row of the page's buttons that is nearly even looks like a mistake. */
+const NEARLY = 8;
+
+/** The least times as long as wide that a key's outline is where a picture shows the rim it stands on. The built-in
+ *  skins' least is 1.71 (the pink 6220's volume rocker), most are 2 to 5; a key on the front is about 1. */
+const SLIVER = 1.5;
+
+/** Whether a key's outline, its box `b`, is a rim's sliver. */
+export const isSliver = (b: Pick<Box, "w" | "h">): boolean => Math.max(b.w, b.h) >= SLIVER * Math.min(b.w, b.h);
+
+/** The two halves of a volume rocker. */
+const ROCKER = ["volup", "voldown"];
+
+const lies = (side: CaseSide) => side === "top";
+
+/** How far out a box reaches on a side: the farther, the greater. */
+const reachOut = (b: Box, side: CaseSide): number => ({ top: -b.y, left: -b.x, right: b.x + b.w })[side];
+
+/** The side of a view that a key of an edge is on: a phone's back has them the other way round; null in a view that
+ *  shows the edge itself. */
+function sideIn(view: SceneItem["side"], edge: Extract<KeyPlace, { on: "edge" }>["side"]): CaseSide | null {
+  if (view === "front" || lies(edge)) return view === "front" || view === "back" ? edge : null;
+  return view === "back" ? (edge === "left" ? "right" : "left") : null;
+}
+
+/** Where along an edge its buttons have their middles, `at` their keys' and `long` their lengths, in order: at their
+ *  keys, those too near each other spread about the middle of their group, gaps nearly the same made the same. */
+export function along(at: readonly number[], long: readonly number[]): number[] {
+  // less what the buttons before it take at the closest: no two are to be the wrong way round
+  let taken = 0;
+  const before = long.map((l, i) => {
+    if (i > 0) taken += ((long[i - 1] ?? 0) + l) / 2 + PILL.between;
+    return taken;
+  });
+  let groups = at.map((a, i) => ({ n: 1, sum: a - (before[i] ?? 0) }));
+  for (;;) {
+    const i = groups.findIndex((g, j) => {
+      const next = groups[j + 1];
+      return next !== undefined && next.sum / next.n < g.sum / g.n - 0.01;
+    });
+    const [a, b] = [groups[i], groups[i + 1]];
+    if (a === undefined || b === undefined) break;
+    groups = [...groups.slice(0, i), { n: a.n + b.n, sum: a.sum + b.sum }, ...groups.slice(i + 2)];
+  }
+  return evened(groups.flatMap((g) => Array.from({ length: g.n }, () => g.sum / g.n))).map(
+    (q, i) => q + (before[i] ?? 0),
+  );
+}
+
+/** Every run of three or more whose steps are nearly the same, as long as it can be, made even between its own first
+ *  and last. */
+function evened(at: readonly number[]): number[] {
+  const out = [...at];
+  const step = (i: number) => (at[i + 1] ?? 0) - (at[i] ?? 0);
+  for (let from = 0; from < at.length - 2;) {
+    let [last, least, most] = [from + 1, step(from), step(from)];
+    while (last < at.length - 1) {
+      const [a, b] = [Math.min(least, step(last)), Math.max(most, step(last))];
+      if (b - a >= NEARLY) break;
+      [last, least, most] = [last + 1, a, b];
+    }
+    const [first, end] = [at[from] ?? 0, at[last] ?? 0];
+    for (let i = from + 1; i < last; i++) out[i] = first + ((end - first) * (i - from)) / (last - from);
+    from = last;
+  }
+  return out;
+}
+
+/** A box along an edge: `at` its middle, `long` its length, from `line` out to `out`. */
+function boxAt(side: CaseSide, at: number, long: number, line: number, out: number): Box {
+  const from = at - long / 2;
+  return {
+    top: { x: from, y: -out, w: long, h: out - line },
+    left: { x: -out, y: from, w: out - line, h: long },
+    right: { x: line, y: from, w: out - line, h: long },
+  }[side];
+}
+
+const around = (a: Box, b: Box): Box => {
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+/** The outermost of the case on a side between two places along it, in the scene: off the picture where it was read,
+ *  else the whole case's. */
+function caseAt(item: SceneItem, s: Silhouette | null, side: CaseSide, from: number, to: number): number {
+  const whole = reachOut(caseBox(item), side);
+  if (s === null || item.picture === null) return whole;
+  const [x0, y0, x1, y1] = item.picture.src;
+  const { x, y, w, h } = item.body;
+  const [kx, ky] = [(x1 - x0) / w, (y1 - y0) / h];
+  const [zero, k] = lies(side) ? [x0 - x * kx, kx] : [y0 - y * ky, ky];
+  const at = edgeOf(s, side, zero + from * k, zero + to * k);
+  if (at === null) return whole;
+  return lies(side) ? -(y + (at - y0) / ky) : side === "left" ? -(x + (at - x0) / kx) : x + (at - x0) / kx;
+}
+
+/** One button: its places among the item's in order along the edge (a rocker's two keys, else one key or the lid), and
+ *  where they are on the picture. */
+interface Unit {
+  readonly side: CaseSide;
+  readonly parts: readonly { readonly place: number; readonly own: Box }[];
+  readonly at: number;
+  readonly long: number;
+}
+
+/** The buttons of an item, in order along each edge. */
+function unitsOf(item: SceneItem, face: Pick<Face, "names">, places: readonly (KeyPlace | null)[]): Unit[] {
+  if (item.picture === null) return [];
+  const all = item.places.flatMap((p, place) => {
+    const own = shapeBox(p.shape);
+    if ("move" in p) {
+      const side = sideOf(own, caseBox(item));
+      return side === "bottom" ? [] : [{ place, side, own, name: "" }];
+    }
+    const at = places[p.key];
+    const side = at?.on === "edge" ? sideIn(item.side, at.side) : null;
+    return side === null || !isSliver(own) ? [] : [{ place, side, own, name: face.names[p.key] ?? "" }];
+  });
+  return (["left", "top", "right"] as const).flatMap((side) => {
+    const [from, long] = lies(side) ? (["x", "w"] as const) : (["y", "h"] as const);
+    const mid = (b: Box) => b[from] + b[long] / 2;
+    const here = all.filter((k) => k.side === side).sort((a, b) => mid(a.own) - mid(b.own));
+    const rocks = (k: (typeof here)[number] | undefined) => ROCKER.includes(k?.name ?? "");
+    const units: Unit[] = [];
+    for (let i = 0; i < here.length; i++) {
+      const [one, two] = [here[i], here[i + 1]];
+      if (one === undefined) break;
+      const pair = two !== undefined && rocks(one) && rocks(two) ? two : null;
+      const own = pair === null ? one.own : around(one.own, pair.own);
+      units.push({
+        side,
+        parts: pair === null ? [one] : [one, pair],
+        at: mid(own),
+        long: pair === null ? PILL.long : Math.max(PILL.rocker, own[long]),
+      });
+      if (pair !== null) i++;
+    }
+    return units;
+  });
+}
+
+/** An item's buttons laid beside its case, each no farther out than `most` from it: by its places. */
+function laidOut(
+  item: SceneItem,
+  units: readonly Unit[],
+  s: Silhouette | null,
+  most: { readonly across: number; readonly down: number },
+): Map<number, { shape: { rect: Box }; pill: Pill }> {
+  const { off, thick, touch, out } = PILL;
+  const laid = new Map<number, { shape: { rect: Box }; pill: Pill }>();
+  for (const side of ["left", "top", "right"] as const) {
+    const here = units.filter((u) => u.side === side);
+    const middles = along(
+      here.map((u) => u.at),
+      here.map((u) => u.long),
+    );
+    const last = reachOut(caseBox(item), side) + (lies(side) ? most.down : most.across) - off - thick;
+    here.forEach((u, i) => {
+      const at = middles[i] ?? u.at;
+      const line = Math.min(last, caseAt(item, s, side, at - u.long / 2, at + u.long / 2) + off);
+      // a finger has a little beyond the button's ends, up to half the way to the next one
+      const free = (n: number) => {
+        const [other, o] = [middles[n], here[n]];
+        return other === undefined || o === undefined
+          ? touch
+          : Math.min(touch, (Math.abs(other - at) - (u.long + o.long) / 2) / 2);
+      };
+      const [before, after] = [free(i - 1), free(i + 1)];
+      const half = u.long / u.parts.length;
+      const box = boxAt(side, at, u.long, line, line + thick);
+      u.parts.forEach(({ place, own }, n) => {
+        const from = at - u.long / 2 + n * half;
+        const [low, high] = [n === 0 ? before : 0, n === u.parts.length - 1 ? after : 0];
+        laid.set(place, {
+          shape: { rect: boxAt(side, from + (half + high - low) / 2, half + low + high, line, line + out) },
+          pill: { box, side, own, part: n, of: u.parts.length },
+        });
+      });
+    });
+  }
+  return laid;
+}
+
+/** The ways that buttons stand in: across the phone, beside its left or right edge, and down it, over its top. */
+export function pillWays(scene: Pick<Scene, "items">): { across: boolean; down: boolean } {
+  const all = scene.items.flatMap((i) => i.places.flatMap((p) => (p.pill ? [p.pill.side] : [])));
+  return { across: all.some((s) => !lies(s)), down: all.some(lies) };
+}
+
+/** The scene with a button beside each key of an edge and the lid's, and the room for them at both ends of the way they stand in: the
+ *  phone itself stays in its middle. `room`: the stage's; `cases`: how far the phone reaches in a view's picture, null
+ *  until it is read. */
+export function withPills(
+  scene: Scene,
+  face: Pick<Face, "names" | "kinds" | "places">,
+  room: { readonly width: number; readonly height: number },
+  cases: (view: string) => Silhouette | null,
+): Scene {
+  const places = keyPlaces(face);
+  const units = scene.items.map((item) => unitsOf(item, face, places));
+  if (units.every((u) => u.length === 0)) return scene;
+  const beside = (u: readonly Unit[]) => u.some((o) => !lies(o.side));
+  const all = scene.items.map(caseBox).reduce(around);
+  // what the stage has for them at each end; one that the phone itself does not fit scrolls, and has all they take
+  const share = (free: number, ends: number) => (free < 0 || ends === 0 ? PILL_ROOM : Math.min(PILL_ROOM, free / ends));
+  const most = {
+    across: share(room.width - all.w, 2 * units.filter(beside).length),
+    down: share(room.height - all.h, 2),
+  };
+  // in whole device pixels: the phone's display keeps its own
+  const whole = (v: number) => Math.ceil(Math.max(0, v) * scene.dpr) / scene.dpr;
+  const grown = units.map((u, i) => {
+    const item = scene.items[i];
+    if (item === undefined || !beside(u)) return 0;
+    return whole(most.across - (reachOut(item.body, "right") - reachOut(caseBox(item), "right")));
+  });
+  const y = whole(
+    units.some((u) => u.some((o) => lies(o.side)))
+      ? most.down - Math.min(...scene.items.map((item) => reachOut(item.body, "top") - reachOut(caseBox(item), "top")))
+      : 0,
+  );
+  let x = 0;
+  const items = scene.items.map((item, i) => {
+    const laid = laidOut(item, units[i] ?? [], cases(item.view), most);
+    const own = grown[i] ?? 0;
+    x += own;
+    const at = shifted(
+      {
+        ...item,
+        places: item.places.map((p, n) => {
+          const by = laid.get(n);
+          // the lid answers all along its edge, not at its button alone
+          return by === undefined ? p : "key" in p ? { ...p, ...by } : { ...p, pill: by.pill };
+        }),
+      },
+      x,
+      y,
+    );
+    x += own;
+    return at;
+  });
+  return { ...scene, w: scene.w + x, h: scene.h + 2 * y, items };
+}

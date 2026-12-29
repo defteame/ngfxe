@@ -8,6 +8,7 @@ import { SKIN5 } from "@ngfxe/core";
 import type { SkinSide } from "../../core/types";
 import type { Edges } from "../../shared/layout/occluders";
 import { L, MAX_SCALE, type Room } from "./layout";
+import type { CaseSide } from "./silhouette";
 
 /** The sides in the scene's order: the anchor is the first shown that places the main display; a key placed in
  *  several views is exposed in the first. */
@@ -29,8 +30,20 @@ export type Shape =
 /** The device an item shows: the phone, or an attached accessory by its id. */
 export const PHONE = "phone";
 
-/** What the pointer can take in an item: a key (its index in the face) or a move (the pose it leads to). */
-export type Place = { key: number; shape: Shape } | { move: number; shape: Shape };
+/** The button of the page's own that stands beside the case for a key of the phone's edge or for its lid
+ *  (`./edgePills.ts`): its box (a volume rocker's two keys have one button, and its box), the side it is on, the place's
+ *  own box on the picture, and which of the button's parts it is. */
+export interface Pill {
+  readonly box: Box;
+  readonly side: CaseSide;
+  readonly own: Box;
+  readonly part: number;
+  readonly of: number;
+}
+
+/** What the pointer can take in an item: a key (its index in the face) or a move (the pose it leads to), with the
+ *  button that stands beside the case for it. */
+export type Place = { key: number; shape: Shape; pill?: Pill } | { move: number; shape: Shape; pill?: Pill };
 
 /** A pixel-exact display's laying, device pixels (`ScreenPlace.exact`). */
 interface Exact {
@@ -141,12 +154,14 @@ function inBox(b: Box, x: number, y: number): boolean {
   return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
 }
 
-/** What is under a point of the scene: the first placement, in the items' order and each item's, that holds it. */
+/** What is under a point of the scene: the first placement, in the items' order and each item's, that holds it. The
+ *  button beside the case for a key is outside the item's box, the key's own place on the picture is the key too. */
 export function sceneHit(scene: Pick<Scene, "items">, x: number, y: number): Hit | null {
   for (const item of scene.items) {
-    if (!inBox(item.box, x, y)) continue;
+    const within = inBox(item.box, x, y);
     for (const p of item.places) {
-      if (!contains(p.shape, x, y)) continue;
+      const pill = "key" in p ? p.pill : undefined;
+      if (!(contains(p.shape, x, y) && (within || pill)) && !(pill && inBox(pill.own, x, y))) continue;
       return "key" in p ? { device: item.device, key: p.key } : { device: item.device, move: p.move };
     }
   }
@@ -191,7 +206,7 @@ function moved(s: Shape, dx: number, dy: number): Shape {
 }
 
 /** An item moved by `(dx, dy)`. */
-function shifted(item: SceneItem, dx: number, dy: number): SceneItem {
+export function shifted(item: SceneItem, dx: number, dy: number): SceneItem {
   if (dx === 0 && dy === 0) return item;
   const b = (x: Box): Box => ({ ...x, x: x.x + dx, y: x.y + dy });
   return {
@@ -200,7 +215,11 @@ function shifted(item: SceneItem, dx: number, dy: number): SceneItem {
     body: b(item.body),
     floor: item.floor + dy,
     screens: item.screens.map((s) => ({ ...s, box: b(s.box), centre: [s.centre[0] + dx, s.centre[1] + dy] })),
-    places: item.places.map((p) => ({ ...p, shape: moved(p.shape, dx, dy) })),
+    places: item.places.map((p) => ({
+      ...p,
+      shape: moved(p.shape, dx, dy),
+      ...(p.pill ? { pill: { ...p.pill, box: b(p.pill.box), own: b(p.pill.own) } } : {}),
+    })),
   };
 }
 
@@ -231,19 +250,20 @@ export function row(
   return { items: placed, w: x, h, anchor: order.indexOf(a) };
 }
 
-/** What of a scene must stand in the stage: its bodies (less a photo's ground, `L.ground`), every key's and move's
- *  outline and every display (a photo's card and shadow may be cut). */
+/** An item's phone itself: its body, less a photo's ground (`L.ground`). */
+export function caseBox(i: Pick<SceneItem, "body" | "picture">): Box {
+  if (i.picture === null) return i.body;
+  const g = i.body.h * L.ground;
+  return { x: i.body.x + g, y: i.body.y + g, w: i.body.w - 2 * g, h: i.body.h - 2 * g };
+}
+
+/** A place on the phone itself: its outline's box, not the button's that stands for it beside the case. */
+const ownBox = (p: Place): Box => p.pill?.own ?? shapeBox(p.shape);
+
+/** What of a scene must stand in the stage: its phones, every key and move, and every display (a photo's card and
+ *  shadow may be cut; a button beside the case has what room there is, `./edgePills.ts`). */
 export function standing(scene: Pick<Scene, "items">): Box {
-  const phone = (i: SceneItem): Box => {
-    if (i.picture === null) return i.body;
-    const g = i.body.h * L.ground;
-    return { x: i.body.x + g, y: i.body.y + g, w: i.body.w - 2 * g, h: i.body.h - 2 * g };
-  };
-  const boxes = scene.items.flatMap((i) => [
-    phone(i),
-    ...i.places.map((p) => shapeBox(p.shape)),
-    ...i.screens.map((d) => d.box),
-  ]);
+  const boxes = scene.items.flatMap((i) => [caseBox(i), ...i.places.map(ownBox), ...i.screens.map((d) => d.box)]);
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
   return {
@@ -352,8 +372,9 @@ const BETWEEN_GAIN = 1.1;
 
 /** "As large as fits" between two crisp scales, for a wide display, whose next whole step is a large one: the phone
  *  laid out at the scale above `fit`, its display drawn there, and at a larger pixel ratio, shown smaller by as little
- *  as brings it into the stage clear of what floats there. Null where the crisp size stays: laid out smaller already
- *  (`posesFit`), or larger by less than a tenth. */
+ *  as brings it into the stage clear of what floats there. Null where the crisp size stays: larger by less than a
+ *  tenth. Where even the least scale is laid out smaller (`posesFit`), the same, however little larger: a pixel drawn
+ *  as four and shown smaller keeps the strokes of small letters, which a pixel shown smaller by itself loses. */
 export function betweenFit(
   room: FitRoom,
   at: (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items">,
@@ -361,7 +382,7 @@ export function betweenFit(
   clear: readonly (readonly Box[])[] = [],
 ): PosesFit | null {
   const scale = fit.scale + 1;
-  if (fit.dpr !== room.dpr || scale > MAX_SCALE) return null;
+  if (scale > MAX_SCALE) return null;
   const stand = (k: number) => {
     const scene = at(scale, room.dpr * k);
     // half a pixel inside the stage: a part of one over its edge would make it scroll
@@ -369,7 +390,9 @@ export function betweenFit(
     return inside.x && inside.y && standsClear(scene, room, clear);
   };
   let lo = 1;
-  let hi = scale / (fit.scale * BETWEEN_GAIN);
+  // the least size it is taken at: below the least scale the size `fit` comes to, a hundredth less for the roundings
+  const least = fit.dpr > room.dpr ? (1.01 * fit.dpr) / room.dpr : 1 / BETWEEN_GAIN;
+  let hi = (scale / fit.scale) * least;
   if (hi <= lo || !stand(hi)) return null;
   while (hi - lo > 0.005) {
     const mid = (lo + hi) / 2;
@@ -410,7 +433,9 @@ export function keysClear(scene: Pick<Scene, "w" | "h" | "items">, room: Pick<Ro
     return x >= box.x + box.w || x + k.w <= box.x || y >= box.y + box.h || y + k.h <= box.y;
   };
   return scene.items.every(
-    (i) => i.places.every((p) => !("key" in p) || clear(shapeBox(p.shape))) && i.screens.every((d) => clear(d.box)),
+    (i) =>
+      i.places.every((p) => (!("key" in p) || clear(ownBox(p))) && (p.pill === undefined || clear(p.pill.box))) &&
+      i.screens.every((d) => clear(d.box)),
   );
 }
 
@@ -420,30 +445,21 @@ export interface Size {
   h: number;
 }
 
-/** The box floating in the stage's bottom right corner (`size` as measured, `inset` from the edges): a turned
- *  phone's status over its controls. */
-export function cornerBox(room: Pick<Room, "width" | "height">, size: Size, inset: number): Box {
+/** The box of what floats in the stage's corner on a phone's window (`size` as measured), where the bar's toggle is: the
+ *  bottom right one, or where that corner of the glass is on a page on its side (`rail`: the side the bar stands at). */
+export function cornerBox(room: Pick<Room, "width" | "height">, size: Size, rail: "left" | "right" | null = null): Box {
   const w = Math.min(size.w, room.width);
-  return { x: room.width - inset - w, y: room.height - inset - size.h, w, h: size.h };
+  return {
+    x: rail === "left" ? 0 : room.width - w,
+    y: rail === "right" ? 0 : room.height - size.h,
+    w,
+    h: size.h,
+  };
 }
 
-/** A turned phone's corner as the boxes a phone keeps clear of: its status and, below, its controls, each as wide as it
- *  is; one box where only the two together are measured. */
-function asideBoxes(room: Pick<Room, "width" | "height">, sizes: Floating, inset: number): Box[] {
-  const { aside, status, controls } = sizes;
-  if (!aside) return [];
-  if (!status || !controls) return [cornerBox(room, aside, inset)];
-  const over = cornerBox(room, { w: status.w, h: aside.h }, inset);
-  return [{ ...over, h: status.h }, cornerBox(room, controls, inset)];
-}
-
-/** What floats on the stage as measured (null: not drawn yet): a turned phone's status over its controls, the
- *  immersive view's handle, the hidden bar's tab. The desktop's and tablet's controls are in their bars. */
+/** What floats on the stage as measured (null: not drawn yet): the immersive view's handle, the hidden bar's tab. The
+ *  controls are in the bars. */
 export interface Floating {
-  aside: Size | null;
-  /** The two parts of `aside`, where each is measured: beside the narrower one the stage is free. */
-  status?: Size | null;
-  controls?: Size | null;
   handle: Size | null;
   tab?: Size | null;
   /** The toasts' lane on an upright phone's window, as the kit places it (`toastLane`): one line's height just above
@@ -458,13 +474,14 @@ export interface FloatingAt {
   turned: boolean;
   immersive: boolean;
   stowed?: boolean;
+  /** The side the phone's bar stands at on a page on its side. */
+  rail?: "left" | "right" | null;
   inset: number;
   sizes: Floating;
 }
 
 /** The shapes what floats on the stage may take, each the set of boxes "as large as fits" keeps keys and screens
- *  clear of (`fitScale`'s `clear`): a turned phone's status and controls; upright, the hidden bar's tab in the
- *  bottom right corner, else the toasts' lane just above the bar or along the stage's top (8 px from its edges, 4
+ *  clear of (`fitScale`'s `clear`): the hidden bar's tab in its corner; upright, else the toasts' lane just above the bar or along the stage's top (8 px from its edges, 4
  *  above the bar, as the kit's `toastLane` stands); in the immersive view, its handle (bottom right on a phone's
  *  window, else the top edge's middle, then its left corner). `floatingShape` reads which. */
 export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingAt): Box[][] {
@@ -473,11 +490,9 @@ export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingA
   const handles = !at.immersive
     ? [[]]
     : at.phone
-      ? [handle ? [cornerBox(room, handle, 0)] : []]
+      ? [handle ? [cornerBox(room, handle, at.rail)] : []]
       : [handle ? [handleBox(room, handle, inset)] : [], handle ? [handleBox(room, handle, inset, true)] : []];
-  const aside = at.phone && at.turned && !at.immersive ? asideBoxes(room, sizes, inset) : [];
-  const tab =
-    at.phone && !at.turned && !at.immersive && at.stowed === true && sizes.tab ? [cornerBox(room, sizes.tab, 0)] : [];
+  const tab = at.phone && !at.immersive && at.stowed === true && sizes.tab ? [cornerBox(room, sizes.tab, at.rail)] : [];
   const lane = sizes.lane;
   const lanes =
     at.phone && !at.turned && !at.immersive && at.stowed !== true && lane
@@ -486,7 +501,7 @@ export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingA
           [{ x: 8, y: 8, w: room.width - 16, h: lane.two }],
         ]
       : [[]];
-  return handles.flatMap((h) => lanes.map((l) => [...aside, ...tab, ...h, ...l]));
+  return handles.flatMap((h) => lanes.map((l) => [...tab, ...h, ...l]));
 }
 
 /** The shape what floats takes, `chosen` the index of its set in `floatingSets`': the handle in the top edge's left
@@ -495,8 +510,8 @@ export function floatingShape(chosen: number, at: Pick<FloatingAt, "immersive">)
   return { handleAside: at.immersive && chosen % 2 === 1 };
 }
 
-/** The box the immersive view's handle takes at the stage's top edge: its middle, or its left corner (`aside`) where
- *  the middle would cover a key or a screen. */
+/** The box of the full screen's handle, by one rule for every phone: the middle of the stage's top edge, or its left
+ *  corner (`aside`) where something of the phone stands under the middle, a key, a display or its lid's sign. */
 export function handleBox(room: Pick<Room, "width" | "height">, size: Size, inset: number, aside = false): Box {
   return { x: aside ? inset : (room.width - size.w) / 2, y: 0, w: size.w, h: size.h };
 }

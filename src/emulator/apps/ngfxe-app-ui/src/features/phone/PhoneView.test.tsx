@@ -1219,7 +1219,7 @@ describe("the photo", () => {
     ]);
   });
 
-  it("puts the side keys a skin outlines on the photo, named with their shortcuts, and not in the menu", async () => {
+  it("puts the side keys a skin outlines beside the photo, one button for the rocker, and not in the menu", async () => {
     const h = await phone("dies/cd34-0200/r1/final.nor");
     // the demo's picture with its side keys outlined, as the built-in photos have them
     act(() => {
@@ -1248,8 +1248,19 @@ describe("the photo", () => {
     await waitFor(() => {
       expect(within(hot).getAllByRole("button")).toHaveLength(23);
     });
-    const side = [...hot.querySelectorAll("[data-side]")].map((g) => g.getAttribute("data-key"));
-    expect(side).toEqual(["volup", "voldown", "power"]);
+    const buttons = [...document.querySelectorAll<HTMLElement>("[data-pill]")];
+    expect(buttons.map((b) => [b.dataset.pill, b.dataset.side])).toEqual([
+      ["volup voldown", "left"],
+      ["power", "top"],
+    ]);
+    // hidden from assistive technology, which has the keys of the picture; its key down marks the button, half by half
+    expect(buttons.every((b) => b.closest("[aria-hidden=true]") !== null)).toBe(true);
+    const [up, down] = [...(buttons[0]?.querySelectorAll<HTMLElement>("[data-key]") ?? [])];
+    if (up === undefined || down === undefined) throw new Error("no rocker");
+    fireEvent.pointerDown(up, { button: 0, pointerId: 4 });
+    expect([buttons[0], up, down].map((b) => b?.hasAttribute("data-down"))).toEqual([true, true, false]);
+    fireEvent.pointerUp(up, { button: 0, pointerId: 4 });
+    expect(buttons[0]).not.toHaveAttribute("data-down");
     // the menu's Actions keeps the connectors only: every key is on the photo
     expect(screen.getByRole("region", { name: "Connectors" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Other keys" })).toBeNull();
@@ -1264,7 +1275,7 @@ describe("the photo", () => {
     ]);
   });
 
-  it("shades a round power key, and a volume key its phone has on the front, as front keys, with no side mark", async () => {
+  it("shades a round power key, and a volume key its phone has on the front, as front keys, with no button", async () => {
     const h = await phone("dies/cd34-0200/r1/final.nor");
     // the Nokia 2300's power key: round, on the front; a volume key long and thin at the edge, one as long the phone
     // has on its front
@@ -1294,13 +1305,11 @@ describe("the photo", () => {
     });
     const hot = await screen.findByRole("group", { name: "The phone's keys on its picture" });
     const power = await within(hot).findByRole("button", { name: "Power key" });
-    expect([...hot.querySelectorAll("[data-side]")].map((g) => g.getAttribute("data-key"))).toEqual(["volup"]);
-    // the face key's shade, edge and hit along its own outline, no mark squeezed out of it
-    expect(power).not.toHaveClass("hotSide");
-    expect([...power.children].map((c) => c.getAttribute("class"))).toEqual(["shade", "edge", "hit"]);
-    expect(power.querySelector(".sideMark")).toBeNull();
-    const rocker = within(hot).getByRole("button", { name: "Volume up" });
-    expect([...rocker.children].map((c) => c.getAttribute("class"))).toEqual(["hit", "sideMark"]);
+    expect([...document.querySelectorAll<HTMLElement>("[data-pill]")].map((b) => b.dataset.pill)).toEqual(["volup"]);
+    // the face key's shade, edge and hit along its own outline; nothing on one that its button stands for
+    const drawn = (k: Element) => [...k.children].map((c) => c.getAttribute("class"));
+    expect(drawn(power)).toEqual(["shade", "edge", "hit"]);
+    expect(drawn(within(hot).getByRole("button", { name: "Volume up" }))).toEqual(["hit"]);
     // pressed as any key, and named with its shortcuts as a side key is
     const press = vi.spyOn(h.core, "pressKey");
     fireEvent.pointerDown(power, { button: 0, pointerId: 6 });
@@ -1937,38 +1946,40 @@ describe("a phone of two poses", () => {
   // its run and its picture's keys on the tests' clock (`../../test/clock.ts`), never the host's speed
   onTestsClock();
 
-  it("is shown in its first pose; a move on its picture takes the other, and Close in the bar the first again", async () => {
+  it("is shown in its first pose; its lid's edge takes the other, and Close in the bar the first again", async () => {
     const h = await started({ tickMs: 20 }, createMockCore({ tickMs: 20, skins: "poses" }), { feel: NO_FEEL });
     renderIn(h, <App />);
     freeze();
     await settled(() => h.store.getState().powerOn("dies/ef56-0100/r1/final.nor"));
     await runningOn(h);
     const pose = () => (testState(h.store.getState(), h.core) as { phone: { pose: string | null } }).phone.pose;
-    // closed: the lid's outside, its sub display and its volume keys; its lip a move to open
+    // closed: the lid's outside, its sub display and its volume keys; beside them its lid's edge
     const hot = await screen.findByRole("group", { name: "The phone's keys on its picture" });
     expect(pose()).toBe("closed");
     expect(
       within(hot)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Open the phone", "Volume up", "Volume down"]);
+    ).toEqual(["Volume up", "Volume down"]);
+    const edge = () => document.querySelector<HTMLButtonElement>("[data-lid-edge] button");
+    expect(edge()).toHaveAccessibleName("Open lid");
     await act(async () => {
-      fireEvent.click(within(hot).getByRole("button", { name: "Open the phone" }));
+      edge()?.click();
       await Promise.resolve();
     });
     expect(pose()).toBe("open");
-    // open: the keypad, and the hinge a move to close
+    // open: the keypad, and the edge that closes it
     const open = screen.getByRole("group", { name: "The phone's keys on its picture" });
-    expect(within(open).getByRole("button", { name: "Close the phone" })).toBeInTheDocument();
+    expect(edge()).toHaveAccessibleName("Close lid");
     expect(within(open).getByRole("button", { name: "Key 5" })).toBeInTheDocument();
     expect(h.store.getState().notice?.text).toBe("The phone is open");
     // the bar's own button says what it does next
     const button = () => document.querySelector<HTMLButtonElement>("[data-pose-switch]");
-    expect(button()).toHaveAccessibleName("Close the phone");
+    expect(button()).toHaveAccessibleName("Close lid");
     act(() => {
       button()?.click();
     });
     expect(pose()).toBe("closed");
-    expect(button()).toHaveAccessibleName("Open the phone");
+    expect(button()).toHaveAccessibleName("Open lid");
   });
 });

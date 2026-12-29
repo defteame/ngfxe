@@ -20,9 +20,7 @@ import { BUZZ_KEY, BUZZ_LEVEL_KEY, HAPTICS_KEY, VIBRA_LOOK_KEY, VIBRATE_KEY } fr
 import { DEV_DETAILS_KEY } from "./log";
 import { STAGE_KEY, stageKey } from "./store";
 import {
-  arrangementsOf,
   BAR_KEY,
-  CLOSE_UP_KEY,
   DEVELOPER_KEY,
   DITHER_AMOUNT_KEY,
   DITHER_KIND_KEY,
@@ -31,9 +29,18 @@ import {
   INSPECTOR_KEY,
   MENU_KEY,
   NAV_SLIDE_KEY,
+  PAGE_TURN_KEY,
+  pageTurnOf,
+  PRECISE_PEN_KEY,
+  precisePensOf,
+  saidOf,
+  SHOWN_AS_KEY,
+  shownAsOf,
   SKIN_PANEL_KEYS,
   SKIN_PANEL_SIZE_KEYS,
   TURN_KEY,
+  UPRIGHT_KEY,
+  USED_KEY,
 } from "./ui";
 
 describe("the kept settings' keys", () => {
@@ -43,7 +50,6 @@ describe("the kept settings' keys", () => {
       BAR_KEY,
       BUZZ_KEY,
       BUZZ_LEVEL_KEY,
-      CLOSE_UP_KEY,
       COUNTS_KEY,
       DENSITY_KEY,
       DEV_DETAILS_KEY,
@@ -65,12 +71,17 @@ describe("the kept settings' keys", () => {
       MENU_KEY,
       MODE_KEY,
       NAV_SLIDE_KEY,
+      PAGE_TURN_KEY,
+      PRECISE_PEN_KEY,
       RAN_KEY,
       SATURATION_KEY,
+      SHOWN_AS_KEY,
       STAGE_KEY,
       STRENGTH_KEY,
       TURN_KEY,
       UI_THEME_KEY,
+      UPRIGHT_KEY,
+      USED_KEY,
       VIBRA_LOOK_KEY,
       VIBRATE_KEY,
     }).toEqual({
@@ -78,7 +89,6 @@ describe("the kept settings' keys", () => {
       BAR_KEY: "ngfxe.bar",
       BUZZ_KEY: "ngfxe.vibra.buzz",
       BUZZ_LEVEL_KEY: "ngfxe.vibra.buzz.level",
-      CLOSE_UP_KEY: "ngfxe.close-up",
       COUNTS_KEY: "ngfxe.counts",
       DENSITY_KEY: "ngfxe.density",
       DEV_DETAILS_KEY: "ngfxe.log.developer",
@@ -100,12 +110,17 @@ describe("the kept settings' keys", () => {
       MENU_KEY: "ngfxe.menu",
       MODE_KEY: "ngfxe.mode",
       NAV_SLIDE_KEY: "ngfxe.nav.slide",
+      PAGE_TURN_KEY: "ngfxe.page-turn",
+      PRECISE_PEN_KEY: "ngfxe.pen.precise",
       RAN_KEY: "ngfxe.install.ran",
       SATURATION_KEY: "ngfxe.stage.saturation",
+      SHOWN_AS_KEY: "ngfxe.shown-as",
       STAGE_KEY: "ngfxe.stage",
       STRENGTH_KEY: "ngfxe.stage.strength",
       TURN_KEY: "ngfxe.close-up.turn",
       UI_THEME_KEY: "ngfxe.ui-theme",
+      UPRIGHT_KEY: "ngfxe.upright",
+      USED_KEY: "ngfxe.used",
       VIBRA_LOOK_KEY: "ngfxe.vibra.shake",
       VIBRATE_KEY: "ngfxe.vibra.vibrate",
     });
@@ -125,8 +140,16 @@ describe("the kept settings' keys", () => {
     expect(seenKey("home", 2)).toBe("ngfxe.privacy.v2.home");
   });
 
-  it("are read back as they can be: a phone's arrangement that is known, nothing of a text that is none", () => {
-    expect(arrangementsOf('{"a":"upright","b":"sideways","c":3,"d":"whole"}')).toEqual({ a: "upright", d: "whole" });
-    expect([null, undefined, "", "[", "null", "7"].map(arrangementsOf)).toEqual([{}, {}, {}, {}, {}, {}]);
+  it("are read back as they can be: a phone's choices that are known, nothing of a text that is none", () => {
+    const kept = '{"a":{"open":"large","closed":"sideways"},"b":{"open":3},"c":"whole","d":{"":"whole"},"e":null}';
+    expect(shownAsOf(kept)).toEqual({ a: { open: "large" }, d: { "": "whole" } });
+    expect(shownAsOf('{"a":{"open":"toString"}}')).toEqual({});
+    expect(saidOf('{"a":true,"b":false,"c":"true"}')).toEqual({ a: true });
+    expect(pageTurnOf('{"side":-90,"sensor":false}')).toEqual({ side: -90, sensor: false, times: 0 });
+    expect(pageTurnOf('{"side":45,"sensor":"yes"}')).toEqual({ side: 90, sensor: null, times: 0 });
+    for (const none of [null, undefined, "", "[", "null", "7"])
+      expect([shownAsOf(none), saidOf(none), pageTurnOf(none)]).toEqual([{}, {}, { side: 90, sensor: null, times: 0 }]);
+    expect([...precisePensOf('["a",3,"b"]')]).toEqual(["a", "b"]);
+    for (const none of [null, undefined, "", "[", "null", "{}"]) expect(precisePensOf(none).size).toBe(0);
   });
 });

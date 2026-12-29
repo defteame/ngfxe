@@ -30,6 +30,14 @@ export const BAR_HEIGHT = {
   lineStowed: "pb-(--safe-bottom)",
 } as const;
 
+/** The phone's bar as a rail along the side of a page on its side: as wide as it is high under the stage, with the
+ *  safe area at the glass's foot (`--rail-safe`, `../../features/phone/shell/PhoneBar.module.css`); hidden, all of the
+ *  safe area at that side (`--rail-at`). */
+export const BAR_LENGTHWISE = {
+  room: "w-[calc(var(--spacing-control)+var(--rail-safe))]",
+  stowed: "w-(--rail-at)",
+} as const;
+
 /** The room a page keeps for a status bar that comes and goes over its foot (`StatusBar`'s `over`), there whether or
  *  not the bar is: `end` under its content, the bar's height and a gap, so its last row stands clear of it; `into`
  *  under what a scroll into view brings, so a control the keyboard reaches does. The gap is also the room of the bar's
