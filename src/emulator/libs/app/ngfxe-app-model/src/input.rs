@@ -28,6 +28,10 @@
 //!   [`Typing::third_apart_ms`] after another key's press, whoever holds it, and the keys after it wait for that;
 //! - a PC key may name what the phone does with several of its keys ([`crate::stroke`]: Home, `+`): the keys held for it
 //!   are down with those that the person holds, but for one that a sign names, which is made with its own alone;
+//! - on number keys a line with a modifier of the PC's may name such keys (Shift with an arrow: the phone's Edit key
+//!   with the navigation key). The keys held for it go down with the first press and stay for those after it, until the
+//!   modifier comes up or another key is pressed. A phone that counts a press only once they were down for a while
+//!   ([`Stroke::lead_ms`]) gets the first one then;
 //! - a phone with a keyboard gets its keys no faster than it takes them: a key goes down [`PRESS_APART_MS`] after the
 //!   one before it at the soonest. On a slow phone a person is far ahead of it: what waits is never dropped, and each
 //!   key that waits is let go before the next is pressed, so that none is held longer than the person held it;
@@ -59,6 +63,7 @@ use serde::{Deserialize, Serialize};
 use crate::keycode::{Code, KeySpec, Mods};
 use crate::keymap::KeyMap;
 use crate::stroke::{Stroke, by_sign};
+use crate::tap::modifier_of;
 use crate::typing::{Holds, Level, Typing};
 
 /// The PC keys held at once that it follows.
@@ -183,6 +188,9 @@ pub struct Input {
     /// The PC key pressed on the keyboard last, while it is down: its release lets go of the modifiers that nobody
     /// holds.
     last: Option<Code>,
+    /// The PC's modifiers in the last line that named keys to hold ([`Stroke::held`]) on number keys: while one of them
+    /// is down, those keys stay down.
+    line: Mods,
     /// The keys a person reaches in the phone's position; `None`: every one.
     reached: Option<Vec<usize>>,
     /// PC keys holding each phone key.
@@ -237,6 +245,7 @@ impl Input {
             modifiers: Vec::new(),
             pressed_at: None,
             last: None,
+            line: Mods::NONE,
             reached: None,
             kbd: vec![0; n],
             ptr: vec![0; n],
@@ -400,6 +409,21 @@ impl Input {
         !self.down[k] && (self.too_soon(k) || on_keyboard && self.pressed_at.is_some_and(apart))
     }
 
+    /// Whether key `k` would be lost now: the keys it is held with went down too short a while ago
+    /// ([`Stroke::lead_ms`]).
+    fn leads(&self, k: usize) -> bool {
+        self.strokes.iter().filter(|s| s.key == k && s.lead_ms > 0).any(|s| {
+            let new = |h: &usize| self.now_ms < self.down_at[*h] + u64::from(s.lead_ms);
+            s.held.iter().all(|h| self.down[*h]) && s.held.iter().any(new)
+        })
+    }
+
+    /// Whether the PC still holds a modifier of the line that named the keys held now.
+    fn line_holds(&self) -> bool {
+        let named = |p: &Pc| modifier_of(p.code).is_some_and(|m| self.line.contains(m));
+        self.pc.iter().any(named)
+    }
+
     /// Whether the keyboard's Chr was let go and is still down for the key pressed with it: a key pressed now would be
     /// one more. Its release waits for time alone.
     fn third_leaves(&self) -> bool {
@@ -550,6 +574,9 @@ impl Input {
                 modifier: modifier.then_some(Modifier::Alone),
             });
             let Some(press) = press else { return false };
+            if matches!(place, Some(Place::Stroke(_))) && typed.is_none() && !on_keyboard {
+                self.line = mods;
+            }
             if self.kinds[press.key] == KeyKind::Plug {
                 self.plug(press.key);
             } else if !modifier {
@@ -563,7 +590,10 @@ impl Input {
             return self.lookup(KeySpec::new(code, mods)).is_some();
         };
         let pc = self.pc.swap_remove(s);
-        let Some(k) = pc.key else { return false };
+        let Some(k) = pc.key else {
+            self.let_go();
+            return false;
+        };
         if let Some(modifier) = pc.modifier {
             self.modifier_up(k, modifier);
         } else if self.kinds[k] != KeyKind::Plug {
@@ -571,11 +601,18 @@ impl Input {
         }
         if self.last == Some(code) {
             self.last = None;
+            self.let_go();
+        }
+        true
+    }
+
+    /// Of the keys held for the last press, those that nobody holds any more come up once that press has ended.
+    fn let_go(&mut self) {
+        if self.last.is_none() && !self.line_holds() {
             let held = self.held_modifiers();
             let stay: Vec<usize> = self.modifiers.iter().copied().filter(|k| held.contains(k)).collect();
             self.with(&stay);
         }
-        true
     }
 
     /// Key `k` is pressed. A phone that reads one key at a time doesn't see it while another is down: whatever holds
@@ -635,11 +672,11 @@ impl Input {
                 let others: Vec<usize> = self.modifiers.iter().copied().filter(|k| *k != third).collect();
                 self.with(&others);
             }
-            self.with(&press.with);
-            self.last = Some(code);
         } else {
             self.make_way(key);
         }
+        self.with(&press.with);
+        self.last = Some(code);
         let alone = on_keyboard || press.times > 1;
         let another = self.pc.iter_mut().find(|p| p.code != code && p.key == Some(key));
         if let Some(other) = another.filter(|_| alone) {
@@ -709,7 +746,7 @@ impl Input {
         let k = edge.key;
         if edge.down {
             let behind = self.short_for.is_some() && self.tap_ending();
-            let waits = behind || self.must_wait(k) || self.third_leaves() || self.press_too_soon(k);
+            let waits = behind || self.must_wait(k) || self.third_leaves() || self.press_too_soon(k) || self.leads(k);
             if self.kbd[k] == 0 && waits {
                 return false;
             }
@@ -1019,6 +1056,7 @@ mod tests {
             held: Vec::new(),
             key: 2,
             times: 2,
+            lead_ms: 0,
         };
         let mut i = input().that_does(vec![plus]);
         let mut now = 0;
@@ -1134,6 +1172,7 @@ mod tests {
             held: vec![0],
             key: 1,
             times: 1,
+            lead_ms: 0,
         };
         let names = ["edit", "up", "5"];
         let phone = || {
@@ -1160,6 +1199,79 @@ mod tests {
         i.pointer(Some(1), false);
         i.pointer(Some(0), false);
         assert_eq!(log(&mut i), "edit+ up+ up- edit-");
+    }
+
+    /// Shift with an arrow holds the key that the phone wants held for it, until Shift comes up: the first press waits
+    /// until the phone counts it, those after it go at once, and nothing is let go before the first.
+    #[test]
+    fn a_lines_keys_stay_down_as_long_as_its_modifier() {
+        let mark = |name: &str, key| Stroke {
+            name: name.to_owned(),
+            held: vec![0],
+            key,
+            times: 1,
+            lead_ms: 850,
+        };
+        let names = ["edit", "up", "down", "lsk", "5"];
+        let phone = || {
+            let map = parse(&web_default_text(), None, false).map;
+            let i = Input::new(&names, &[KeyKind::Press; 5], map);
+            i.that_does(vec![mark("mark-up", 1), mark("mark-down", 2), mark("copy", 3)])
+                .one_at_a_time(Some(500))
+        };
+        let log = |i: &mut Input| log_by(i, &names);
+        let pc = |i: &mut Input, code, down| {
+            let mods = if code == Code::ShiftLeft {
+                Mods::NONE
+            } else {
+                Mods::SHIFT
+            };
+            i.pc_key(code, mods, None, down, false)
+        };
+        let mut i = phone();
+        assert!(!pc(&mut i, Code::ShiftLeft, true));
+        assert!(pc(&mut i, Code::ArrowUp, true));
+        run(&mut i, 849);
+        assert_eq!(log(&mut i), "edit+");
+        run(&mut i, 1);
+        assert_eq!(log(&mut i), "up+");
+        run(&mut i, MIN_HOLD_MS);
+        pc(&mut i, Code::ArrowUp, false);
+        run(&mut i, MIN_GAP_MS);
+        for (code, edges) in [
+            (Code::ArrowUp, "up- up+ up-"),
+            (Code::ArrowDown, "down+ down-"),
+            (Code::F1, "lsk+ lsk-"),
+        ] {
+            assert!(pc(&mut i, code, true), "{code}");
+            run(&mut i, MIN_HOLD_MS);
+            pc(&mut i, code, false);
+            assert_eq!(log(&mut i), edges, "{code}");
+            run(&mut i, MIN_GAP_MS);
+        }
+        pc(&mut i, Code::ShiftLeft, false);
+        assert_eq!(log(&mut i), "edit-");
+        // all of it tapped at once; the arrow alone is the arrow again
+        run(&mut i, 200);
+        for down in [true, false] {
+            for code in [Code::ShiftLeft, Code::ArrowUp] {
+                pc(&mut i, code, down);
+            }
+        }
+        i.pc_key(Code::ArrowDown, Mods::NONE, None, true, false);
+        i.pc_key(Code::ArrowDown, Mods::NONE, None, false, false);
+        for _ in 0..1500 {
+            run(&mut i, 1);
+        }
+        assert_eq!(log(&mut i), "edit+ up+ up- edit- down+ down-");
+        // a sign typed meanwhile is typed without them
+        pc(&mut i, Code::ShiftLeft, true);
+        pc(&mut i, Code::ArrowUp, true);
+        run(&mut i, 850);
+        pc(&mut i, Code::ArrowUp, false);
+        i.pc_key(Code::Digit5, Mods::SHIFT, Some('5'), true, false);
+        run(&mut i, MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "edit+ up+ up- edit- 5+");
     }
 
     /// A keyboard's line presses while a person reaches its key, the keypad's else; a key held as the phone closes comes

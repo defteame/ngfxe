@@ -35,6 +35,11 @@ pub struct Stroke {
     #[serde(default = "once", skip_serializing_if = "is_once")]
     #[cfg_attr(feature = "ts", ts(as = "Option<u8>", optional))]
     pub times: u8,
+    /// How long the held keys have to be down before the phone counts the key, milliseconds of its own time. Omitted
+    /// where it needs none.
+    #[serde(default, skip_serializing_if = "no_lead")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+    pub lead_ms: u32,
 }
 
 /// The usual number of presses.
@@ -46,6 +51,12 @@ const fn once() -> u8 {
 #[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a field by reference")]
 const fn is_once(times: &u8) -> bool {
     *times == once()
+}
+
+/// Whether the phone needs no time between a stroke's held keys and its key.
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a field by reference")]
+const fn no_lead(ms: &u32) -> bool {
+    *ms == 0
 }
 
 impl Stroke {
@@ -114,6 +125,7 @@ mod tests {
             held: held.to_vec(),
             key: 7,
             times,
+            lead_ms: 0,
         };
         assert_eq!(stroke(&[], 1).is_name_of(), Some(7));
         assert_eq!(stroke(&[], 2).is_name_of(), None);

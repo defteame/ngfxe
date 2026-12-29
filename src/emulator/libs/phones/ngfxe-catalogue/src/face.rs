@@ -130,6 +130,8 @@ pub struct FaceStroke {
     pub key: usize,
     /// How often.
     pub times: u8,
+    /// How long the held keys are down before the key counts, milliseconds of the phone's own time.
+    pub lead_ms: u32,
 }
 
 /// One display of a phone.
@@ -610,6 +612,7 @@ fn strokes_of(pad: &Keypad) -> Vec<FaceStroke> {
             held: Vec::new(),
             key: pad.keys.iter().position(|k| k.name == *program)?,
             times: 1,
+            lead_ms: 0,
         })
     });
     let strokes = pad.strokes.iter().filter_map(|s| stroke_of(s, pad.keys));
@@ -624,6 +627,7 @@ fn stroke_of(s: &Stroke, keys: &[Key]) -> Option<FaceStroke> {
         held: s.held.iter().map(at).collect::<Option<_>>()?,
         key: at(&s.key)?,
         times: s.times,
+        lead_ms: s.lead_ms,
     })
 }
 

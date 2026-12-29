@@ -12,11 +12,16 @@ const MARKS: Ev = Ev::c(
      Copy and Paste: three signs marked, copied and inserted elsewhere stand there) [C:run]",
 );
 
+/// The Edit key held for so long before the first press of the other, milliseconds.
+const LEAD_MS: u32 = 850;
+
 /// What such a phone does, by name.
 pub(crate) static STROKES: &[Stroke] = &[
     Keypad::PLUS,
-    Stroke::with("mark-up", &["edit"], "up", MARKS),
-    Stroke::with("mark-down", &["edit"], "down", MARKS),
-    Stroke::with("mark-left", &["edit"], "left", MARKS),
-    Stroke::with("mark-right", &["edit"], "right", MARKS),
+    Stroke::with("mark-up", &["edit"], "up", MARKS).after(LEAD_MS),
+    Stroke::with("mark-down", &["edit"], "down", MARKS).after(LEAD_MS),
+    Stroke::with("mark-left", &["edit"], "left", MARKS).after(LEAD_MS),
+    Stroke::with("mark-right", &["edit"], "right", MARKS).after(LEAD_MS),
+    Stroke::with("copy", &["edit"], "lsk", MARKS).after(LEAD_MS),
+    Stroke::with("paste", &["edit"], "rsk", MARKS).after(LEAD_MS),
 ];

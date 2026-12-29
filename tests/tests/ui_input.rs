@@ -117,10 +117,10 @@ fn many_holders(r: &mut Rig) {
 }
 
 fn release_follows_press(r: &mut Rig) {
-    // with Shift+F1 = rsk added: press Shift+F1, let Shift go, then F1 -- the release is rsk's, not lsk's
+    // with Shift+F3 = rsk added: press Shift+F3, let Shift go, then F3 -- the release is rsk's, not send's
     let mut m = r.map.clone();
     m.entries.push(Entry {
-        key: KeySpec::new(Code::F1, Mods::SHIFT),
+        key: KeySpec::new(Code::F3, Mods::SHIFT),
         target: "rsk".into(),
         line: 999,
         own: false,
@@ -128,9 +128,9 @@ fn release_follows_press(r: &mut Rig) {
     r.input.set_map(m);
     let _ = r.log();
     let _ = r.input.pc_key(Code::ShiftLeft, N, None, true, false); // Shift: no key
-    r.kd(Code::F1, Mods::SHIFT);
+    r.kd(Code::F3, Mods::SHIFT);
     r.ku(Code::ShiftLeft, N);
-    r.ku(Code::F1, N);
+    r.ku(Code::F3, N);
     // Shift alone falls back to the key's own line: Shift+5 is 5
     r.kd(Code::Digit5, Mods::SHIFT);
     r.ku(Code::Digit5, N);

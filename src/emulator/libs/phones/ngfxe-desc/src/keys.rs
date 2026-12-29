@@ -578,6 +578,9 @@ pub struct Stroke {
     pub key: &'static str,
     /// How often, one after the other.
     pub times: u8,
+    /// How long the held keys have to be down before the phone counts the key, milliseconds of its own time; 0: no
+    /// time.
+    pub lead_ms: u32,
     /// How that is known.
     pub ev: Ev,
 }
@@ -590,8 +593,15 @@ impl Stroke {
             held,
             key,
             times: 1,
+            lead_ms: 0,
             ev,
         }
+    }
+
+    /// The same where the phone counts the key only once the others were down for `ms`.
+    #[must_use]
+    pub const fn after(self, ms: u32) -> Stroke {
+        Stroke { lead_ms: ms, ..self }
     }
 
     /// Whether it is a second name of a key alone.
@@ -731,6 +741,7 @@ impl Keypad {
         held: &[],
         key: "*",
         times: 2,
+        lead_ms: 0,
         ev: Ev::s(
             "survey:boards (on the idle screen star, star again 100, 200 or 400 ms after it, then 3, 8 and 0: +380 \
              stands there; star once and 3, 8: *38) [C:run]",

@@ -74,8 +74,8 @@ fn typing(t: &FaceTyping) -> Value {
     v
 }
 
-/// What a phone does with several of its keys, as its face in the app carries it: `held` and `times` left out where no key
-/// is held and where the key is pressed once.
+/// What a phone does with several of its keys, as its face in the app carries it: `held` left out where no key is
+/// held, `times` where the key is pressed once and `lead_ms` where the phone needs no time between the two.
 fn stroke(s: &FaceStroke) -> Value {
     let mut out = json!({ "name": s.name, "key": s.key });
     if !s.held.is_empty() {
@@ -83,6 +83,9 @@ fn stroke(s: &FaceStroke) -> Value {
     }
     if s.times != 1 {
         out["times"] = json!(s.times);
+    }
+    if s.lead_ms != 0 {
+        out["lead_ms"] = json!(s.lead_ms);
     }
     out
 }

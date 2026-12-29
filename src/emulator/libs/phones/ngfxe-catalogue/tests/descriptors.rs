@@ -540,6 +540,7 @@ impl Walker {
                 held,
                 key,
                 times,
+                lead_ms,
                 ev,
             } = s;
             self.ev(&format!("{id}.keys.strokes.{name}"), ev);
@@ -551,6 +552,7 @@ impl Walker {
                 );
             }
             assert!(!held.contains(key), "{id}: '{name}' presses a key that it holds");
+            assert!(*lead_ms == 0 || !held.is_empty(), "{id}: '{name}' waits for no key");
             assert!(
                 !keys.iter().any(|k| k.name == *name) && !strokes[..i].iter().any(|t| t.name == *name),
                 "{id}: two of the name '{name}'"

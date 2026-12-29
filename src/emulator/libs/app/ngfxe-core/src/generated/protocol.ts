@@ -7627,7 +7627,12 @@ key: number,
 /**
  * How often, one after the other. Omitted where it is once.
  */
-times?: number, };
+times?: number,
+/**
+ * How long the held keys have to be down before the phone counts the key, milliseconds of its own time. Omitted
+ * where it needs none.
+ */
+lead_ms?: number, };
 
 /**
  * The table ([`crate::protocol::Event::Firmware`]).
@@ -8142,6 +8147,42 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "mods": 4,
       "target": "hook",
       "text": "Alt+K"
+    },
+    {
+      "code": "ArrowUp",
+      "mods": 1,
+      "target": "mark-up",
+      "text": "Shift+Up"
+    },
+    {
+      "code": "ArrowDown",
+      "mods": 1,
+      "target": "mark-down",
+      "text": "Shift+Down"
+    },
+    {
+      "code": "ArrowLeft",
+      "mods": 1,
+      "target": "mark-left",
+      "text": "Shift+Left"
+    },
+    {
+      "code": "ArrowRight",
+      "mods": 1,
+      "target": "mark-right",
+      "text": "Shift+Right"
+    },
+    {
+      "code": "F1",
+      "mods": 1,
+      "target": "copy",
+      "text": "Shift+F1"
+    },
+    {
+      "code": "F2",
+      "mods": 1,
+      "target": "paste",
+      "text": "Shift+F2"
     },
     {
       "code": "Digit0",

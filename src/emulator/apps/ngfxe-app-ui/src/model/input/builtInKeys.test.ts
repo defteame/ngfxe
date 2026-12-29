@@ -58,9 +58,16 @@ describe("the built-in key map", () => {
       const all = [...phone, ...shortcuts].map(chord);
       expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual([]);
     }
-    // the page's own keys are all held with Ctrl or the Command key, the phone's with nothing or with Alt
+    // the page's own keys are all held with Ctrl or the Command key, the phone's with nothing, with Alt or, to mark and
+    // copy text, with Shift
     expect(PAGE_KEYS.every((k) => k.mod === true)).toBe(true);
-    expect(keys.filter((k) => k.mods !== 0 && k.mods !== MODS.alt)).toEqual([]);
+    expect(keys.filter((k) => ![0, MODS.alt, MODS.shift].includes(k.mods))).toEqual([]);
+    const shifted = keys.filter((k) => k.mods === MODS.shift).map((k) => [k.code, k.target]);
+    expect(shifted).toEqual([
+      ...["Up", "Down", "Left", "Right"].map((d) => [`Arrow${d}`, `mark-${d.toLowerCase()}`]),
+      ["F1", "copy"],
+      ["F2", "paste"],
+    ]);
   });
 
   it("types a figure with its own key and the numeric keypad's, and with no letter", () => {

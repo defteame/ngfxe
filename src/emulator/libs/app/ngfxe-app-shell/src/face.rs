@@ -279,6 +279,7 @@ fn stroke_of(s: &ngfxe_catalogue::face::FaceStroke) -> Stroke {
         held: s.held.clone(),
         key: s.key,
         times: s.times,
+        lead_ms: s.lead_ms,
     }
 }
 

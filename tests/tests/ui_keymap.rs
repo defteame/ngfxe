@@ -173,6 +173,9 @@ fn the_built_in_keys() {
         (Code::KeyB, "app2"),
         (Code::KeyK, "hook"),
     ];
+    for (code, does) in [(Code::ArrowUp, "mark-up"), (Code::F1, "copy"), (Code::F2, "paste")] {
+        assert_eq!(m.lookup(KeySpec::new(code, Mods::SHIFT)), Some(does), "Shift+{code}");
+    }
     for (code, key) in with_alt {
         assert_eq!(m.lookup(KeySpec::new(code, Mods::ALT)), Some(key), "Alt+{code}");
         assert_eq!(m.lookup(k(code)), None, "{code}");
