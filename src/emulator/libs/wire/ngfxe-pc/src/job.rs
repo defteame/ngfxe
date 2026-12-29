@@ -272,6 +272,9 @@ pub enum Job {
         stores: Vec<String>,
         /// What the PC calls itself and its stores when it begins.
         names: Box<ngfxe_syncml::Names>,
+        /// The phone needs a hardware version for it ([`crate::sync`]): it is asked for one first, over USB and infrared
+        /// where it can say it, over the cable always.
+        versioned: bool,
         /// The largest OBEX packet; the phone's limit also applies.
         obex_max: usize,
         /// How long to look for the phone.
@@ -1013,6 +1016,7 @@ fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
             names,
             obex_max,
             timeout,
+            ..
         } => Box::pin(async move {
             pipe::synchronise(l, service, &stores, &names, timeout, obex_max)
                 .await
@@ -1156,11 +1160,12 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
             service,
             stores,
             names,
+            versioned,
             obex_max,
             timeout,
         } => Box::pin(async move {
             let mut p = station(io, seed);
-            ir::synchronise(&mut p, service, &stores, &names, timeout, obex_max)
+            ir::synchronise(&mut p, service, (&stores, &names), versioned, timeout, obex_max)
                 .await
                 .map(Outcome::Synced)
                 .map_err(JobError::Irda)
@@ -1286,11 +1291,12 @@ fn cable(io: Io, job: Job) -> Waiting<'static, Result<Outcome, JobError>> {
             service,
             stores,
             names,
+            versioned,
             obex_max,
             timeout,
             ..
         } => Box::pin(async move {
-            usb::session::synchronise(&io, service, &stores, &names, timeout, obex_max)
+            usb::session::synchronise(&io, service, (&stores, &names), versioned, timeout, obex_max)
                 .await
                 .map(Outcome::Synced)
                 .map_err(JobError::Link)

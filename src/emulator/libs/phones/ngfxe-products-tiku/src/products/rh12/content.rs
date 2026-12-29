@@ -204,6 +204,7 @@ static SYNCS: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Usb,
     notes: true,
     version: Some("0660"),
+    unversioned: false,
     names: None,
     quiet: false,
     ev: Ev::c(SYNCED),

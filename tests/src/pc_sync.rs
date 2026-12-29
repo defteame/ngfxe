@@ -69,6 +69,7 @@ pub fn job_as(names: Names, pc: &Service, on: Transport, stores: &[&str]) -> Job
         service: Box::new(pc.clone()),
         stores: stores.iter().map(|s| String::from(*s)).collect(),
         names: Box::new(names),
+        versioned: true,
         obex_max: if on == Transport::Usb { 0x2000 } else { 0x400 },
         timeout: LOOK,
     }

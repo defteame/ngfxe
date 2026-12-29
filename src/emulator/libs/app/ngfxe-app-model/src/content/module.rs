@@ -233,7 +233,8 @@ impl PcModule {
                 service: n.pc,
                 stores: n.stores,
             });
-            all.over(transport_of(s.transport), s.notes, names.unwrap_or_default())
+            let all = all.over(transport_of(s.transport), s.notes, names.unwrap_or_default());
+            if s.unversioned { all.unversioned() } else { all }
         });
         let mut pcs = [const { None }; cable::LINKS];
         let mut received = Received::default();

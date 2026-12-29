@@ -105,6 +105,8 @@ pub struct Interface {
     pub subclass: u8,
     /// Its protocol.
     pub protocol: u8,
+    /// The number of the text that names it; 0 for none.
+    pub name: u8,
     /// The interfaces a union descriptor of its names: the controlling one, then the others.
     pub union: Vec<u8>,
     /// Its endpoints.
@@ -148,6 +150,8 @@ pub struct Function {
     pub from_phone: Endpoint,
     /// The endpoint to the phone.
     pub to_phone: Endpoint,
+    /// The number of the text that names it, its control interface's; 0 for none.
+    pub name: u8,
 }
 
 impl Configuration {
@@ -174,13 +178,25 @@ impl Configuration {
             let (d, after) = rest.split_at_checked(usize::from(len)).filter(|_| len >= 2)?;
             rest = after;
             match *d {
-                [_, kind::INTERFACE, number, setting, _, class, subclass, protocol, ..] => {
+                [
+                    _,
+                    kind::INTERFACE,
+                    number,
+                    setting,
+                    _,
+                    class,
+                    subclass,
+                    protocol,
+                    name,
+                    ..,
+                ] => {
                     c.interfaces.push(Interface {
                         number,
                         setting,
                         class,
                         subclass,
                         protocol,
+                        name,
                         ..Interface::default()
                     });
                 }
@@ -218,6 +234,7 @@ impl Configuration {
                         rest,
                         from_phone: i.endpoint(BULK, true)?,
                         to_phone: i.endpoint(BULK, false)?,
+                        name: control.name,
                     })
                 })
             })

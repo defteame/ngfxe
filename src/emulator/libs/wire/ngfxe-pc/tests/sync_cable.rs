@@ -115,6 +115,7 @@ fn synchronise(lacks: Lacks) -> (Result<Outcome, JobError>, Vec<u8>, Vec<Vec<u8>
             service: Box::default(),
             stores: vec![String::from("contacts")],
             names: Box::default(),
+            versioned: true,
             obex_max: 0x400,
             timeout: Duration::from_secs(10),
         })

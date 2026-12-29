@@ -216,6 +216,7 @@ static SYNCS_0634: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Irda,
     notes: false,
     version: Some("0901"),
+    unversioned: false,
     names: None,
     quiet: false,
     ev: Ev::c(

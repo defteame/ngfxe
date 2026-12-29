@@ -287,6 +287,7 @@ static SYNCS_0352: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Irda,
     notes: true,
     version: None,
+    unversioned: false,
     names: None,
     quiet: false,
     ev: Ev::c(
@@ -299,6 +300,7 @@ const CABLE_SYNC_0522: SyncCaps = SyncCaps {
     transport: Transport::Fbus,
     notes: true,
     version: None,
+    unversioned: false,
     names: None,
     quiet: false,
     ev: Ev::c(
@@ -313,6 +315,7 @@ const INFRARED_SYNC_0522: SyncCaps = SyncCaps {
     transport: Transport::Irda,
     notes: true,
     version: None,
+    unversioned: false,
     names: None,
     quiet: false,
     ev: Ev::c(

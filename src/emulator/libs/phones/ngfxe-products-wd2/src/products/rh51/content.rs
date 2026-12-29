@@ -139,6 +139,7 @@ static SYNCS: [SyncCaps; 2] = [
         notes: true,
         // its cable has no function that says one, and it synchronises without
         version: None,
+        unversioned: false,
         names: Some(PC_SUITE),
         quiet: true,
         ev: Ev::c(
@@ -151,6 +152,7 @@ static SYNCS: [SyncCaps; 2] = [
         transport: Transport::Bluetooth,
         notes: true,
         version: None,
+        unversioned: false,
         names: Some(PC_SUITE),
         quiet: true,
         ev: Ev::c(

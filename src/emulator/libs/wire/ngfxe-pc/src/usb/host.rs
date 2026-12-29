@@ -10,7 +10,7 @@ use core::time::Duration;
 use ngfxe_usb::bus::{PACKET_MAX, SETUP_LEN};
 use ngfxe_usb::cable::{self, Outcome, Pipe, RESYNC, Report, Request};
 
-use super::descriptor::{self, Configuration, Device, kind};
+use super::descriptor::{self, Configuration, Device, Function, kind};
 use crate::error::{Error, repr, timed_out};
 use crate::io::{Io, Wake, secs};
 
@@ -57,6 +57,8 @@ pub struct Phone {
     pub device: Device,
     /// Its maker, itself and its serial number in words, those it gives.
     pub texts: [Option<String>; 3],
+    /// The language of its texts, the first it has; `None`: it has none.
+    pub language: Option<u16>,
     /// Its configuration.
     pub configuration: Configuration,
 }
@@ -294,23 +296,35 @@ impl Host {
         let b = self.descriptor((kind::CONFIGURATION, 0), 0, len, packet).await?;
         let configuration = Configuration::read(&b).ok_or_else(|| odd("its configuration's descriptor"))?;
         // the texts are for people: a phone without them works
+        let mut language = None;
         let mut texts = [const { None }; 3];
         if device.texts != [0; 3]
             && let Ok(l) = self.descriptor((kind::STRING, 0), 0, 255, packet).await
             && let Some(&[_, _, low, high]) = l.first_chunk()
         {
-            let language = u16::from_le_bytes([low, high]);
-            for (to, n) in texts.iter_mut().zip(device.texts).filter(|(_, n)| *n != 0) {
-                if let Ok(b) = self.descriptor((kind::STRING, n), language, 255, packet).await {
-                    *to = descriptor::text(&b);
-                }
-            }
+            language = Some(u16::from_le_bytes([low, high]));
+        }
+        for (to, n) in texts.iter_mut().zip(device.texts) {
+            *to = self.text(language, n, packet).await;
         }
         Ok(Phone {
             device,
             texts,
+            language,
             configuration,
         })
+    }
+
+    /// The phone's text of number `n`, where it has it.
+    async fn text(&mut self, language: Option<u16>, n: u8, packet: u8) -> Option<String> {
+        let language = language.filter(|_| n != 0)?;
+        let b = self.descriptor((kind::STRING, n), language, 255, packet).await.ok()?;
+        descriptor::text(&b)
+    }
+
+    /// What `p` calls its function `f`, where it says it.
+    pub async fn name(&mut self, p: &Phone, f: &Function) -> Option<String> {
+        self.text(p.language, f.name, p.device.packet).await
     }
 }
 

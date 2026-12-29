@@ -683,7 +683,8 @@ async fn has_version(p: &mut Peer) -> Result<Option<bool>, Error> {
     Ok(has)
 }
 
-/// Synchronises `stores` of `service` with the phone. `timeout` bounds the discovery.
+/// Synchronises `stores` of `service` with the phone, once it has said that it has a hardware version where it is a
+/// `versioned` one, which needs it. `timeout` bounds the discovery.
 ///
 /// # Errors
 ///
@@ -691,19 +692,19 @@ async fn has_version(p: &mut Peer) -> Result<Option<bool>, Error> {
 pub async fn synchronise(
     p: &mut Peer,
     service: Box<ngfxe_syncml::Service>,
-    stores: &[String],
-    names: &ngfxe_syncml::Names,
+    asked: (&[String], &ngfxe_syncml::Names),
+    versioned: bool,
     timeout: Duration,
     obex_max: usize,
 ) -> Result<Synced, Error> {
     let found = link(p, timeout).await?;
-    if has_version(p).await? == Some(false) {
+    if versioned && has_version(p).await? == Some(false) {
         p.disconnect().await?;
         return Ok(Synced::NoVersion);
     }
     let mut s = obex_to(p, found, Some(sync::TARGET)).await?;
     let client = s.client.clone();
-    let done = sync::run(&mut s.over(p).0, client, service, (stores, names), obex_max).await?;
+    let done = sync::run(&mut s.over(p).0, client, service, asked, obex_max).await?;
     leave(p, &s).await?;
     Ok(done)
 }

@@ -73,6 +73,8 @@ struct Way {
     stores: Vec<String>,
     /// What the computer calls itself and its stores to this phone.
     names: Names,
+    /// It needs a hardware version for it.
+    versioned: bool,
 }
 
 /// The synchronisations a person asked for (module head).
@@ -108,7 +110,17 @@ impl Syncs {
             link,
             stores: stores.map(|s| (*s).to_owned()).collect(),
             names,
+            versioned: true,
         });
+        self
+    }
+
+    /// These, the phone synchronising over the link added last without a hardware version too.
+    #[must_use]
+    pub fn unversioned(mut self) -> Syncs {
+        if let Some(w) = self.ways.last_mut() {
+            w.versioned = false;
+        }
         self
     }
 
@@ -211,6 +223,7 @@ impl Syncs {
                     service: service.clone(),
                     stores: way.stores.clone(),
                     names: Box::new(way.names),
+                    versioned: way.versioned,
                     obex_max: JobOptions::default().obex_max,
                     timeout: LOOKS,
                 }

@@ -303,6 +303,9 @@ pub struct SyncCaps {
     /// The hardware version of its board, where a document at hand has it: for a phone that has none, which would not
     /// synchronise.
     pub version: Option<&'static str>,
+    /// It synchronises without a hardware version too, so it isn't asked whether it has one.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "core::ops::Not::not"))]
+    pub unversioned: bool,
     /// What the PC has to call itself and its stores, where the phone goes by it; `None`: any names will do.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub names: Option<SyncNames>,

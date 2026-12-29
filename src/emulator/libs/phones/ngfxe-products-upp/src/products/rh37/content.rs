@@ -200,6 +200,7 @@ static SYNCS_0622: [SyncCaps; 1] = [SyncCaps {
     transport: Transport::Fbus,
     notes: true,
     version: Some("6253"),
+    unversioned: false,
     names: None,
     quiet: false,
     ev: Ev::c(

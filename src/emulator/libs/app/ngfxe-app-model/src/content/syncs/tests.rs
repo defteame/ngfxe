@@ -128,6 +128,19 @@ fn a_phone_is_asked_under_its_names() {
     assert!(matches!(port.jobs.pop(), Some(Job::Sync { names: n, stores, .. }) if *n == names && stores.len() == 3));
 }
 
+/// Only a phone that needs a hardware version for it is asked for one.
+#[test]
+fn a_phone_that_needs_no_hardware_version_is_not_asked_for_one() {
+    let usb = || Syncs::default().over(Transport::Usb, true, Names::default());
+    for (mut s, needs) in [(usb(), true), (usb().unversioned(), false)] {
+        let mut port = Port::default();
+        s.ask(false, false, None);
+        s.lent(&service().octets());
+        s.pump(&mut port);
+        assert!(matches!(port.jobs.pop(), Some(Job::Sync { versioned, .. }) if versioned == needs));
+    }
+}
+
 #[test]
 fn an_end_before_the_end_keeps_what_the_phone_has_said() {
     // the phone is in the middle of the service's entries

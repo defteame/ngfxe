@@ -386,6 +386,7 @@ fn synchronisation() -> Job {
         service: Box::default(),
         stores: vec![String::from("contacts")],
         names: Box::default(),
+        versioned: true,
         obex_max: 0x2000,
         timeout: LOOK,
     }
@@ -417,6 +418,22 @@ fn a_phone_without_nokias_function_is_not_asked_for_its_version() {
     let mut plug = Plug::new(Box::new(phone));
     plug.own = false;
     let (_, result) = work(&mut plug, synchronisation());
+    assert!(
+        matches!(&result, Err(JobError::Link(Error::Protocol(w))) if w.contains("no OBEX")),
+        "{result:?}"
+    );
+    assert_eq!((plug.heard, plug.open), (vec![], false));
+}
+
+/// One that synchronises without a hardware version isn't asked either, though it could say that it has none.
+#[test]
+fn a_phone_that_needs_no_hardware_version_is_not_asked_for_it() {
+    let mut plug = Plug::new(Box::new(phone));
+    let mut job = synchronisation();
+    if let Job::Sync { versioned, .. } = &mut job {
+        *versioned = false;
+    }
+    let (_, result) = work(&mut plug, job);
     assert!(
         matches!(&result, Err(JobError::Link(Error::Protocol(w))) if w.contains("no OBEX")),
         "{result:?}"

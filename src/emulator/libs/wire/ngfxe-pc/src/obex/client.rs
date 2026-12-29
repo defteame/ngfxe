@@ -48,6 +48,8 @@ pub trait Carrier {
 #[derive(Debug)]
 pub struct OnLine<L> {
     line: L,
+    /// How long the phone may take over one answer, in seconds.
+    patience: f64,
     stream: ObexStream,
     packets: VecDeque<Vec<u8>>,
 }
@@ -58,8 +60,18 @@ impl<L: Line> OnLine<L> {
     pub fn new(line: L) -> OnLine<L> {
         OnLine {
             line,
+            patience: ANSWER,
             stream: ObexStream::new(),
             packets: VecDeque::new(),
+        }
+    }
+
+    /// The same, for a phone that may take `seconds` over one answer, not [`ANSWER`].
+    #[must_use]
+    pub fn patient(self, seconds: f64) -> OnLine<L> {
+        OnLine {
+            patience: seconds,
+            ..self
         }
     }
 
@@ -82,7 +94,7 @@ impl<L: Line> Carrier for OnLine<L> {
     async fn exchange(&mut self, packet: &[u8]) -> Result<Vec<u8>, Error> {
         self.line.send(packet)?;
         let mut left = self.line.waiting();
-        let mut deadline = self.io().now() + secs(ANSWER);
+        let mut deadline = self.io().now() + secs(self.patience);
         loop {
             if let Some(p) = self.packets.pop_front() {
                 return Ok(p);
@@ -93,7 +105,7 @@ impl<L: Line> Carrier for OnLine<L> {
             } else if self.line.waiting() < left {
                 // a long packet takes its time on a slow line before the phone can answer it
                 left = self.line.waiting();
-                deadline = self.io().now() + secs(ANSWER);
+                deadline = self.io().now() + secs(self.patience);
             } else {
                 return Err(timed_out("the phone did not answer"));
             }

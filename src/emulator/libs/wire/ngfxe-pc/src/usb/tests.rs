@@ -23,7 +23,12 @@ const DEVICE: [u8; 18] = [18, 1, 0, 2, 2, 0, 0, 64, 0x21, 4, 0x11, 4, 0, 1, 1, 2
 
 /// An interface's descriptor, one setting of it.
 fn interface(n: u8, setting: u8, ends: u8, class: [u8; 3]) -> Vec<u8> {
-    vec![9, 4, n, setting, ends, class[0], class[1], class[2], 0]
+    named(n, setting, ends, class, 0)
+}
+
+/// The same with the number of the text that names it.
+fn named(n: u8, setting: u8, ends: u8, class: [u8; 3], text: u8) -> Vec<u8> {
+    vec![9, 4, n, setting, ends, class[0], class[1], class[2], text]
 }
 
 /// A bulk endpoint's.
@@ -38,14 +43,19 @@ fn functional(control: u8, data: u8) -> Vec<u8> {
 
 /// The phone's configuration: a modem at interfaces 0 and 1, OBEX at 2 and 3 and at 4 and 5.
 fn configuration() -> Vec<u8> {
+    configuration_of([0; 2])
+}
+
+/// The same with the numbers of the texts that name the OBEX functions.
+fn configuration_of(texts: [u8; 2]) -> Vec<u8> {
     let mut b = vec![9, 2, 0, 0, 6, 1, 0, 0xC0, 0];
     b.extend(interface(0, 0, 1, [2, 2, 1]));
     b.extend(functional(0, 1));
     b.extend([7, 5, 0x81, 3, 16, 0, 10]);
     b.extend(interface(1, 0, 2, [0x0A, 0, 0]));
     b.extend([bulk(0x82), bulk(0x02)].concat());
-    for (n, e) in [(2, 3), (4, 4)] {
-        b.extend(interface(n, 0, 0, [2, 0x0B, 0]));
+    for ((n, e), text) in [(2, 3), (4, 4)].into_iter().zip(texts) {
+        b.extend(named(n, 0, 0, [2, 0x0B, 0], text));
         b.extend(functional(n, n + 1));
         b.extend(interface(n + 1, 0, 0, [0x0A, 0, 0]));
         b.extend(interface(n + 1, 1, 2, [0x0A, 0, 0]));
@@ -60,6 +70,8 @@ fn string(n: u8) -> Vec<u8> {
     let units: Vec<u16> = match n {
         0 => vec![0x0409],
         1 => "Maker".encode_utf16().collect(),
+        3 => "SYNCML-SYNC-CLIENT-INIT".encode_utf16().collect(),
+        4 => "PC Suite Services".encode_utf16().collect(),
         _ => "Phone".encode_utf16().collect(),
     };
     let mut b = vec![2 + 2 * units.len() as u8, 3];
@@ -74,11 +86,15 @@ struct Plug {
     address: u8,
     configuration: u8,
     settings: [u8; 6],
+    /// The numbers of its OBEX functions' texts.
+    texts: [u8; 2],
     /// Resets and, with their SETUP packets, the control transfers it has seen.
     resets: usize,
     seen: Vec<[u8; 8]>,
     /// The first control transfers that get no answer.
     deaf: usize,
+    /// The first packets its files' program loses.
+    loses: usize,
     frame: Vec<u8>,
     /// The length of each request to an endpoint, in order.
     outs: Vec<(u8, usize)>,
@@ -99,9 +115,11 @@ impl Plug {
             address: 0,
             configuration: 0,
             settings: [0; 6],
+            texts: [0; 2],
             resets: 0,
             seen: Vec::new(),
             deaf: 0,
+            loses: 0,
             frame: Vec::new(),
             outs: Vec::new(),
             got: Default::default(),
@@ -201,7 +219,7 @@ impl Plug {
     fn control(&mut self, s: [u8; 8]) -> Option<Vec<u8>> {
         Some(match s {
             [0x80, 6, _, 1, ..] => DEVICE.to_vec(),
-            [0x80, 6, _, 2, ..] => configuration(),
+            [0x80, 6, _, 2, ..] => configuration_of(self.texts),
             [0x80, 6, n, 3, ..] => string(n),
             [0x80, 8, ..] => vec![self.configuration],
             [0, 9, n, ..] => {
@@ -235,6 +253,10 @@ impl Plug {
             {
                 assert_eq!(self.settings[2 * n - 3], 1, "the data interface is open");
                 let packet: Vec<u8> = self.got[n].drain(..len).collect();
+                if n == 4 && self.loses > 0 {
+                    self.loses -= 1;
+                    continue;
+                }
                 let answer = if n == 4 {
                     self.files.answer(&packet)
                 } else {
@@ -359,6 +381,33 @@ fn files_each_way_over_the_cable() {
     assert_eq!(a, [FileAnswer::Bytes(big)]);
     assert_eq!(plug.resets, 1, "found as it was set up");
     assert_eq!(io.connected(), Some(true));
+}
+
+/// The function whose text names the service is asked for it before the others, which may never say a word.
+#[test]
+fn the_function_of_the_services_name_is_asked_first() {
+    for (texts, asked) in [([3, 4], false), ([4, 3], true), ([0, 0], true), ([3, 0], true)] {
+        let io = Io::new(Duration::ZERO);
+        let mut plug = Plug::new();
+        plug.texts = texts;
+        let a = files(&io, &mut plug, vec![FileStep::Drives]).unwrap();
+        assert!(matches!(&a[0], FileAnswer::Drives(d) if d.len() == 2));
+        assert_eq!(plug.outs.iter().any(|(e, _)| *e == 3), asked, "{texts:?}");
+    }
+}
+
+/// A phone that lost the CONNECT gets another, its function opened anew each time.
+#[test]
+fn a_function_that_lost_the_connect_is_opened_again() {
+    let io = Io::new(Duration::ZERO);
+    let mut plug = Plug::new();
+    plug.texts = [3, 4];
+    plug.loses = 2;
+    let a = files(&io, &mut plug, vec![FileStep::Drives]).unwrap();
+    assert!(matches!(&a[0], FileAnswer::Drives(d) if d.len() == 2));
+    let opened = plug.seen.iter().filter(|s| s[..5] == [1, 11, 1, 0, 5]);
+    assert_eq!(opened.count(), 3);
+    assert!(io.now() < Duration::from_secs(60), "{:?}", io.now());
 }
 
 #[test]
