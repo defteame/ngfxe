@@ -49,7 +49,8 @@ part-<sha256>.json    the index's part that lists those images; only where there
 The [profile](registry.md#a-translators-profile) is the file `dsp-xlat.xlp` beside the die in the factory's cache. Only
 the images of a WD2 phone and of a phone with an application engine bring one. Where there is none
 [the factory makes it](../architecture/phones-as-data.md#the-factory), but not with `--no-build`. An image is published
-without one that cannot be made.
+without one that cannot be made. With `--require-profile` it fails instead, and `--upload` then sends nothing; the
+images' build server publishes that way.
 
 Each file is written whole through a rename. The members, stamps and profiles come first, then `manifest.json`, the
 index part if present and finally `registry.json`.

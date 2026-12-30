@@ -180,6 +180,10 @@ pub(crate) enum Cmd {
         /// Publish only what the cache holds: build nothing
         #[arg(long)]
         no_build: bool,
+        /// Fail an image that is to bring a translator's profile and has none, instead of publishing it without; with
+        /// --upload nothing is then sent
+        #[arg(long, conflicts_with = "from")]
+        require_profile: bool,
         /// Images built at once (default: NGFXE_JOBS, else 3)
         #[arg(long, value_name = "N")]
         jobs: Option<usize>,
@@ -1325,6 +1329,7 @@ pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
             from,
             dry_run,
             no_build,
+            require_profile,
             jobs,
             roots,
         } => {
@@ -1354,7 +1359,12 @@ pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
                 // clap refuses a run with neither --out nor --s3, and --s3 without --index
                 _ => unreachable!("clap: --out DIR, or --s3 URL with --index URL"),
             };
-            publish::main(builds, &dest, upload.as_deref(), *no_build, *jobs, roots, con)
+            let how = publish::How {
+                no_build: *no_build,
+                require_profile: *require_profile,
+                jobs: *jobs,
+            };
+            publish::main(builds, &dest, upload.as_deref(), &how, roots, con)
         }
     }
 }

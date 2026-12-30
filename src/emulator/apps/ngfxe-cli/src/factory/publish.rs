@@ -21,7 +21,8 @@
 //! - The translator's profile beside such a die goes with it where its procedure's images bring one
 //!   (`ngfxe_emu_proto::factory::brings_profile`), as a file its entry marks optional. Where the cache has none that
 //!   checks, a session of the finished die makes it (`ngfxe_emu_factory::profile`; not with `--no-build`), of a die
-//!   that can't be built here too. An image without one is published all the same, and its line says so.
+//!   that can't be built here too. An image without one is published all the same, and its line says so; with
+//!   `--require-profile` it fails instead, and nothing is sent.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
 //!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
 //! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
@@ -275,13 +276,22 @@ fn open_sink(dest: &Dest<'_>, con: &mut Console) -> Result<(Sink, Vec<String>, S
     }
 }
 
+/// How the images are had, and which are refused.
+pub(crate) struct How {
+    /// Only what the cache holds (`--no-build`).
+    pub(crate) no_build: bool,
+    /// An image without the profile it is to bring fails (`--require-profile`).
+    pub(crate) require_profile: bool,
+    /// Images built at once (`--jobs`).
+    pub(crate) jobs: Option<usize>,
+}
+
 /// The command (module docs): `upload`, with a folder, the presigned links it is then sent through.
 pub(crate) fn main(
     builds: &[String],
     dest: &Dest<'_>,
     upload: Option<&Path>,
-    no_build: bool,
-    jobs: Option<usize>,
+    how: &How,
     roots: &Roots,
     con: &mut Console,
 ) -> u8 {
@@ -312,7 +322,7 @@ pub(crate) fn main(
         Ok(x) => x,
         Err(code) => return code,
     };
-    let r = match factory::resolve(&roots.given(), !no_build) {
+    let r = match factory::resolve(&roots.given(), !how.no_build) {
         Ok(r) => r,
         Err(e) => {
             con.line(To::Err, &format!("ngfxe factory publish: {e}"));
@@ -346,8 +356,8 @@ pub(crate) fn main(
         con.flush();
     }
     let n = list.len();
-    let jobs = jobs.unwrap_or_else(factory::jobs_default).clamp(1, n.max(1));
-    let found = dies(&list, &r, no_build, jobs, &mut |l| {
+    let jobs = how.jobs.unwrap_or_else(factory::jobs_default).clamp(1, n.max(1));
+    let found = dies(&list, &r, how.no_build, jobs, &mut |l| {
         if !roots.json {
             con.line(To::Out, l);
             con.flush();
@@ -356,6 +366,11 @@ pub(crate) fn main(
     let (mut failed, mut skipped, mut same, mut rows): (usize, usize, usize, Vec<Value>) = (0, 0, 0, Vec::new());
     let alone = upload.is_none() && matches!(sink, Sink::Folder(_));
     for (rec, got) in list.iter().zip(found) {
+        let got = if how.require_profile {
+            got.and_then(|d| with_profile(rec, d))
+        } else {
+            got
+        };
         match publish_one(rec, got, &mut sink, alone, roots.json, con, &mut rows) {
             Outcome::Published => {}
             Outcome::Same => same += 1,
@@ -612,6 +627,17 @@ pub(crate) fn line_of(img: &ngfxe_images::manifest::Image) -> String {
 /// Whether the images of `recipe`'s procedure bring a translator's profile.
 fn brings_profile(recipe: &BuildRecipe) -> bool {
     ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0)
+}
+
+/// `d`, the die of `recipe`, with the profile its procedure's images bring; one without fails (`--require-profile`).
+fn with_profile(recipe: &BuildRecipe, d: Die) -> Result<Die, (bool, String)> {
+    if brings_profile(recipe) && d.profile.is_none() {
+        return Err((
+            false,
+            "its translator's profile is missing (--require-profile)".to_owned(),
+        ));
+    }
+    Ok(d)
 }
 
 /// What an image's line says of its translator's profile: its size as it is sent, or that there is none where its

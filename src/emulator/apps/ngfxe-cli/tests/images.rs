@@ -74,7 +74,8 @@ fn a_bring_up_die_booted_for_its_factory_state_is_published() {
 }
 
 /// A cached WD2 image that can't be built here gets its translator's profile like one just built: the session is tried,
-/// and why there is none is said. With `--no-build` none is tried.
+/// and why there is none is said. With `--no-build` none is tried. With `--require-profile` the image fails for want of
+/// one.
 #[cfg(feature = "wd2")]
 #[test]
 fn a_cached_image_s_profile_is_made_where_it_cannot_be_built() {
@@ -118,6 +119,13 @@ fn a_cached_image_s_profile_is_made_where_it_cannot_be_built() {
     assert!(o.contains(&tried) || e.contains(&tried), "{o}{e}");
     let (_, o, e) = ngfxe(&[&args[..], &["--no-build"]].concat());
     assert!(!o.contains(&tried) && !e.contains(&tried), "{o}{e}");
+    let missing = "its translator's profile is missing";
+    assert!(!o.contains(missing) && !e.contains(missing), "{o}{e}");
+    for more in [&["--require-profile"][..], &["--require-profile", "--no-build"]] {
+        let (code, o, e) = ngfxe(&[&args[..], more].concat());
+        assert_eq!(code, exit::FAILURE, "{o}{e}");
+        assert!(o.contains("FAIL ") && o.contains(missing), "{o}{e}");
+    }
 }
 
 /// A cached image whose stamp marks it a bring-up image laid with nothing booted is refused (`--no-build`): nothing is

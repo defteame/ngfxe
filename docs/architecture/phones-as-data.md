@@ -293,7 +293,8 @@ has none, by one more session of the finished die. It does what the product's ru
 minutes (`FirstStartRule::first_use`: on a 7710 the desk scrolled, a photo and a film taken, the film played), or goes
 from power-on through a text, a call and the menu. The die is only read. The profile holds addresses, sizes, flags,
 hashes of code and register values. One that shares 16 bytes in a row with a medium of the die, four or more of them
-different, is refused. A session that goes another way costs the image its profile, not the image.
+different, is refused. A session that goes another way costs the image its profile, not the image, unless
+`--require-profile` asks for one.
 
 The factory runs natively and in the browser (`ngfxe-web-factory`). `ngfxe factory verify` checks each cached die
 against its reference die.

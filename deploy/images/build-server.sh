@@ -131,7 +131,7 @@ jq '{schema: "ngfxe.links/1", method: "PUT", until: "",
      links: (.put | with_entries(select(.key | test("\\.([a-z0-9]{1,16}\\.gz|stamp\\.json)$|^manifest\\.json$"))))}' \
   "$W/links.json" >"$W/upload.json"
 mapfile -t builds < <(jq -r '.builds[]' "$W/links.json")
-(cd "$W" && "$ngfxe" factory publish --out "$W/out" --upload "$W/upload.json" "${builds[@]}") || fail "the factory"
+(cd "$W" && "$ngfxe" factory publish --require-profile --out "$W/out" --upload "$W/upload.json" "${builds[@]}") || fail "the factory"
 
 step "the program, for the publish step"
 put ngfxe "$ngfxe" || fail "the program's upload"
