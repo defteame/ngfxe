@@ -15,6 +15,7 @@ import {
   askFrame,
   atSwipeEdge,
   boxOf,
+  clearOf,
   elementAt,
   footSaid,
   frameNow,
@@ -92,6 +93,30 @@ describe("the page's turn", () => {
 
   it("is none over the system's keyboard", () => {
     expect(pageTurn(90, { ...RIGHT, typing: true, turned: true }, 90)).toBe(0);
+  });
+});
+
+describe("a page the browser keeps clear of the glass's edges itself", () => {
+  // Chrome on an iPhone 14 Pro Max on its side, the camera at the left, as the phone gave it
+  const beside = { page: 805, view: 864, seen: 805, left: 59, right: 0 };
+
+  it("is known by the part of its view the browser leaves beside it, and by how far it has slid back into that", () => {
+    expect(clearOf(beside)).toEqual({ kept: 59, slid: 0 });
+    expect(clearOf({ ...beside, seen: 864 })).toEqual({ kept: 59, slid: 59 });
+    expect(clearOf({ ...beside, seen: 834 })).toEqual({ kept: 59, slid: 29 });
+  });
+
+  it("is known with both edges kept free, and with an edge that is not a whole number", () => {
+    expect(clearOf({ page: 814, view: 932, seen: 873, left: 59, right: 59 })).toEqual({ kept: 118, slid: 59 });
+    expect(clearOf({ ...beside, page: 804, seen: 804, left: 59.7 })).toEqual({ kept: 60, slid: 0 });
+  });
+
+  it("is not one that fills its view, whatever the edges need, nor one beside a scrollbar", () => {
+    // Safari on the same phone; a window with no such edges; a scrollbar of 15
+    expect(clearOf({ page: 932, view: 932, seen: 932, left: 59, right: 59 })).toBeNull();
+    expect(clearOf({ page: 852, view: 852, seen: 852, left: 0, right: 0 })).toBeNull();
+    expect(clearOf({ page: 917, view: 932, seen: 932, left: 0, right: 0 })).toBeNull();
+    expect(clearOf({ page: 917, view: 932, seen: 932, left: 59, right: 0 })).toBeNull();
   });
 });
 
@@ -223,6 +248,7 @@ describe("a page kept in its frame", () => {
     off?.();
     off = null;
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     root.removeAttribute("style");
     for (const name of ["clientWidth", "clientHeight", "getBoundingClientRect"]) Reflect.deleteProperty(root, name);
   });
@@ -420,6 +446,65 @@ describe("a page kept in its frame", () => {
     expect([root.dataset.turned, root.dataset.foot]).toEqual(["right", undefined]);
   });
 
+  /** Chrome on an iPhone on its side: its view is 864 wide, the page 805 beside the camera's 59; `seen`, what is in
+   *  sight of the view, 805, or 864 where the page has slid under the camera. */
+  const beside = (seen: number, view = Object.assign(new EventTarget(), { scale: 1 })) => {
+    windowOf(805, 368);
+    vi.stubGlobal("screen", { width: 430, height: 932, orientation: { angle: 90 } });
+    vi.stubGlobal("innerWidth", seen);
+    vi.stubGlobal("visualViewport", view);
+    const scrolled = vi.fn();
+    vi.stubGlobal("scrollTo", scrolled);
+    vi.spyOn(HTMLDivElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 864, 0));
+    vi.stubGlobal("getComputedStyle", () => ({ paddingLeft: "59px", paddingRight: "0px" }));
+    off?.();
+    off = keepFrame();
+    return { view, scrolled };
+  };
+  const clear = () => [root.dataset.clear, at("--kept"), at("--slid")];
+
+  it("keeps nothing free a second time where the browser has laid it beside the camera", () => {
+    const { scrolled } = beside(805);
+    expect(clear()).toEqual(["", "59px", "0px"]);
+    expect(scrolled).not.toHaveBeenCalled();
+    // it measures and leaves nothing behind
+    expect(root.querySelectorAll(":scope > div")).toHaveLength(0);
+    windowOf(430, 751);
+    window.dispatchEvent(new Event("resize"));
+    expect(clear()).toEqual([undefined, "", ""]);
+  });
+
+  it("goes back beside the camera where it has slid under it, and is clear of it meanwhile", () => {
+    const { view, scrolled } = beside(864);
+    expect(clear()).toEqual(["", "59px", "59px"]);
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith(0, 1);
+    vi.stubGlobal("innerWidth", 805);
+    view.dispatchEvent(new Event("resize"));
+    expect(clear()).toEqual(["", "59px", "0px"]);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it("sees a page a finger has slid under the camera, of which the browser says nothing", () => {
+    const { scrolled } = beside(805);
+    vi.stubGlobal("innerWidth", 864);
+    document.dispatchEvent(event("touchend", 0, { touches: [] }));
+    expect(clear()).toEqual(["", "59px", "59px"]);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the page where it is while the system still turns it, or the browser's own pinch has it larger", () => {
+    const { view, scrolled } = beside(805);
+    vi.stubGlobal("screen", { width: 430, height: 932, orientation: { angle: 0 } });
+    vi.stubGlobal("innerWidth", 834);
+    view.dispatchEvent(new Event("resize"));
+    expect(clear()).toEqual(["", "59px", "29px"]);
+    expect(scrolled).not.toHaveBeenCalled();
+    view.scale = 1.5;
+    vi.stubGlobal("innerWidth", 537);
+    view.dispatchEvent(new Event("resize"));
+    expect(clear()).toEqual(["", "59px", "29px"]);
+  });
+
   it("says while the browser's own pinch has the page larger", () => {
     off?.();
     const view = Object.assign(new EventTarget(), { scale: 1 });
@@ -490,6 +575,15 @@ describe("the style sheet", () => {
       expect(said).toContain(`--safe-${foot}: min( ${at}, max(0.75rem, ${at} - ${far}) );`);
       expect(said).not.toContain(`--safe-${head}`);
     }
+  });
+
+  it("keeps no edge free that the browser has kept already, but for what the page has slid under it", () => {
+    const clear = rule(":root[data-clear]");
+    expect(clear).toContain("--view-w: calc(100vw - var(--kept));");
+    expect(clear).toContain("--safe-left: var(--slid);");
+    expect(clear).toContain("--safe-right: 0px;");
+    // over the foot's, which has as much weight
+    expect(css.indexOf(":root[data-clear]")).toBeGreaterThan(css.indexOf(':root[data-foot="left"]'));
   });
 
   it("lays the turned page out by what the frame sets", () => {

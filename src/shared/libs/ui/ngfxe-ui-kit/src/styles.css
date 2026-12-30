@@ -245,6 +245,15 @@
     );
   }
 
+  /* a page the browser has laid beside the glass's edges itself and still tells to keep clear of them (Chrome on an
+     iPhone, whose `100vw` is its view and not the page): its sides need no more, except where the page has slid back
+     under the edge (`--slid`) */
+  :root[data-clear] {
+    --view-w: calc(100vw - var(--kept));
+    --safe-left: var(--slid);
+    --safe-right: 0px;
+  }
+
   :root[data-turned] > body {
     width: var(--app-w);
     height: var(--app-h);

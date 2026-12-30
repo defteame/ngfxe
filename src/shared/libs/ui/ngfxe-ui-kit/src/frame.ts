@@ -116,6 +116,35 @@ export const footSaid = (
     ? footOf(turn, win, angle)
     : null;
 
+/** A page on its side in a browser's view, CSS pixels: how wide the page is laid out, how wide the whole view is
+ *  (`100vw`), how much of it is in sight (`innerWidth`), and the room the glass's edges need at the view's left and
+ *  right (`env()`). */
+export interface InView {
+  page: number;
+  view: number;
+  seen: number;
+  left: number;
+  right: number;
+}
+
+/** Where a browser lays the page out beside the glass's edges by itself and still tells it to keep clear of them, as
+ *  Chrome on an iPhone does with the camera's: how much of its view it keeps free beside the page (`kept`), and how far
+ *  the page has slid back into that at its left (`slid`), CSS pixels. Null where the page fills the view, and the
+ *  browser's word on the edges stands.
+ *
+ *  It is WebKit's own reckoning (`UIProcess/API/ios/WKWebViewIOS.mm`): a scroll view that insets its content by the
+ *  safe areas takes them off the page's width (`activeViewLayoutSize`) and leaves the viewport's units the whole view
+ *  (`_dispatchSetActiveUnobscuredSizes`). What is in sight is the part of the view that has page in it
+ *  (`_createVisibleContentRectUpdate`): the page's own width while it lies clear of the edge, more by what it has slid. */
+export function clearOf(at: InView): { kept: number; slid: number } | null {
+  const kept = at.view - at.page;
+  const need = at.left + at.right;
+  // the browser rounds the page's width and what is in sight to whole pixels
+  if (need < 1 || Math.abs(kept - need) > 1) return null;
+  const slid = at.seen - at.page;
+  return { kept, slid: slid > 1 ? Math.min(slid, at.left) : 0 };
+}
+
 /** A length as whole device pixels, CSS pixels: a page moved by a part of one is drawn blurred. */
 export function wholePixels(length: number, ratio: number): number {
   const r = ratio > 0 ? ratio : 1;
@@ -214,6 +243,19 @@ const matches = (win: Window, query: string): boolean | null =>
 /** The primary pointer is a finger's. */
 const FINGER = "(pointer: coarse)";
 
+/** The view a page is laid out in, as the browser's own units and safe areas have it. */
+function inView(win: Window, page: number): InView {
+  const probe = win.document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;visibility:hidden;pointer-events:none;box-sizing:border-box;width:100vw;" +
+    "padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)";
+  win.document.documentElement.append(probe);
+  const { paddingLeft, paddingRight } = win.getComputedStyle(probe);
+  const view = probe.getBoundingClientRect().width;
+  probe.remove();
+  return { page, view, seen: win.innerWidth, left: parseFloat(paddingLeft) || 0, right: parseFloat(paddingRight) || 0 };
+}
+
 /** `now`, as the frame `old` where the two say the same (a follower compares frames by identity). */
 const same = (old: Frame, now: Frame): Frame =>
   (["turn", "laid", "foot", "width", "height", "raised"] as const).every((k) => old[k] === now[k]) ? old : now;
@@ -287,10 +329,12 @@ export function useFrame(): Frame {
 
 /** Keeps the page in its frame, from before its first picture on: the window's height on the root (`--window-h`), and
  *  while the page is turned `data-turned`, where its head is (`right`, `left`), with the page's size and its transform
- *  (`./styles.css` lays `body` out by them); on one the system turned `data-foot`, the device's foot (`footSaid`); on
- *  one the browser's own pinch has made larger `data-zoomed`. The sensor is followed only while the page is turned and seen. It follows the
- *  window by the root's own box, which says every change of it: at a page's start a browser can give another
- *  `innerHeight` first and send no resize. Returns its removal. */
+ *  (`./styles.css` lays `body` out by them); on one the system turned `data-foot`, the device's foot (`footSaid`), and
+ *  `data-clear` where the browser has laid it beside the glass's edges itself, with `--kept` and `--slid` (`clearOf`); on
+ *  one the browser's own pinch has made larger `data-zoomed`. The sensor is followed only while the page is turned and
+ *  seen. It follows the window by the root's own box, which says every change of it: at a page's start a browser can give
+ *  another `innerHeight` first and send no resize. A page that slides in its view says so by the visual viewport alone.
+ *  Returns its removal. */
 export function keepFrame(win: Window = window): () => void {
   const root = win.document.documentElement;
   const set = (name: string, value: string | null) => {
@@ -302,8 +346,11 @@ export function keepFrame(win: Window = window): () => void {
   let unfollow: (() => void) | null = null;
   /** When a finger was on the glass last, ms; on it now: none has left yet. */
   let touched = -Infinity;
+  /** What was in sight of the view across when the frame was last laid out: a page a finger slides says nothing of it. */
+  let seen = win.innerWidth;
   const fingers = (e: TouchEvent) => {
     touched = e.touches.length > 0 ? Infinity : e.timeStamp;
+    if (e.touches.length === 0 && win.innerWidth !== seen) place();
   };
   /** Follows the sensor, or no longer. */
   const follow = (on: boolean) => {
@@ -344,6 +391,18 @@ export function keepFrame(win: Window = window): () => void {
     const foot = footSaid(turn, { ...size, finger }, angleOf(win));
     if (foot === null) delete root.dataset.foot;
     else root.dataset.foot = foot;
+    // a page the browser's own pinch has larger shows less of itself: what was measured before stands
+    if (!pageZoomed(win)) {
+      const clear = turn === 0 && finger && size.width > size.height ? clearOf(inView(win, size.width)) : null;
+      if (clear === null) delete root.dataset.clear;
+      else root.dataset.clear = "";
+      set("--kept", clear === null ? null : `${String(clear.kept)}px`);
+      set("--slid", clear === null ? null : `${String(clear.slid)}px`);
+      seen = win.innerWidth;
+      // back beside the edge, once the turn has ended: a page that was opened on its side begins under it. The browser puts
+      // its view right at any scroll that is asked for, also of a page that has nothing to scroll; not at one to 0, 0
+      if (clear !== null && clear.slid > 0 && foot !== null) win.scrollTo(0, 1);
+    }
     const heeded = lies !== 0 && asked.follow;
     // not known any more once nothing lies: the device may be stood up meanwhile, unheard
     if (!heeded) held = { ...held, way: 0, fresh: true };
@@ -376,6 +435,7 @@ export function keepFrame(win: Window = window): () => void {
   place();
   zoomed();
   win.visualViewport?.addEventListener("resize", zoomed);
+  win.visualViewport?.addEventListener("resize", place);
   win.addEventListener("resize", place);
   win.addEventListener("orientationchange", place);
   win.document.addEventListener("visibilitychange", place);
@@ -387,6 +447,7 @@ export function keepFrame(win: Window = window): () => void {
   box?.observe(root);
   return () => {
     win.visualViewport?.removeEventListener("resize", zoomed);
+    win.visualViewport?.removeEventListener("resize", place);
     win.removeEventListener("resize", place);
     win.removeEventListener("orientationchange", place);
     win.document.removeEventListener("visibilitychange", place);

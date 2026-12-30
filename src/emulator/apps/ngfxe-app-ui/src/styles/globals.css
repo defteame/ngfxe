@@ -495,8 +495,10 @@
     height: var(--app-h);
   }
 
-  /* what the browser shows past the page of a phone that has the whole screen is its stage's ground */
-  body:has([data-shell="phone"][data-immersive]) {
+  /* what the browser shows past the page of a phone that has the whole screen is its stage's ground, and so is what it
+     keeps free beside a page on its side (`data-clear`) */
+  body:has([data-shell="phone"][data-immersive]),
+  :root[data-clear] body:has([data-shell="phone"]) {
     background-color: var(--stage);
   }
 

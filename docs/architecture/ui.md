@@ -722,6 +722,13 @@ of the two the glass's foot is (`footSaid`, `data-foot` on `html`), and there th
 corners need. Where the browser doesn't say how it was turned, both sides stay as the browser has them. The stage ends
 above the home indicator, and what lies round it has its colour.
 
+Chrome on an iPhone lays such a page beside the notch itself and still gives it the notch as a safe area. The frame
+measures which of the two a page has (`clearOf`): `100vw` is the browser's whole view there and the root's own width the
+page's, and they differ by just the safe areas. Such a page (`data-clear`) keeps no room of its own at its sides, and the
+strip the browser leaves beside it has the stage's colour. It can still slide back under the notch, as it does where it
+was opened on its side. What is in sight is wider than the page then, by as much as it has slid: that much is its safe
+area, and the frame brings the page back.
+
 Three things follow the page's sides by themselves, so a component writes them as for an upright page:
 
 - the variants `landscape:`, `portrait:`, `sm:`, `md:`, `max-sm:` and `max-md:` go by the page, and so does the layout's
