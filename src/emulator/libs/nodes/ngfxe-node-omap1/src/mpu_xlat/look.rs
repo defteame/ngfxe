@@ -20,6 +20,8 @@ pub(super) struct NodeSrc<'a> {
     pub(super) arena: &'a [u8],
     pub(super) segs: &'a [Seg],
     pub(super) windows: &'a [Window],
+    /// The pages the software may write that are code while the core runs in them, sorted ([`MpuXlat::ran`]).
+    pub(super) ran: &'a [u32],
 }
 
 impl NodeSrc<'_> {
@@ -59,9 +61,10 @@ impl Src for NodeSrc<'_> {
         self.part(pc, 1).is_some()
     }
 
-    /// Another program can lie there then.
-    fn lasts(&self, _: u32) -> bool {
-        false
+    /// A page User may not write holds the software's image or a program it loaded, at the next start as at this one;
+    /// where another lies there then, the hash of a listed block's code tells.
+    fn lasts(&self, pc: u32) -> bool {
+        self.ran.binary_search(&(pc & !(SIZE - 1))).is_err()
     }
 
     fn literal(&self, a: u32) -> Option<u32> {
@@ -323,6 +326,21 @@ mod tests {
             seg(0x8000, 0x9000, 0x20_0000),
         ];
         assert_eq!(gone(&old, &new), [(0x3000, 0x5000), (0x9000, 0xA000)]);
+    }
+
+    /// Code in a page the software may write is gone at the next start, that in every other page is not.
+    #[test]
+    fn code_lasts_where_the_software_may_not_write_it() {
+        let src = NodeSrc {
+            arena: &[],
+            segs: &[],
+            windows: &[],
+            ran: &[0x1000, 0x5000],
+        };
+        assert_eq!(
+            [0x0FFE, 0x1000, 0x1FFE, 0x2000, 0x5ABC, 0x6000].map(|pc| src.lasts(pc)),
+            [true, false, false, true, false, true]
+        );
     }
 
     #[test]

@@ -110,7 +110,10 @@ impl Omap1Node {
     pub fn set_dsp_xlat(&mut self, on: bool) -> Result<(), String> {
         self.fab.late.unwatched();
         if !on {
-            self.fab.dsp_xlat = None;
+            // its profile goes to the next one
+            if let Some(x) = self.fab.dsp_xlat.take() {
+                self.dsp_ahead.profile = x.profile();
+            }
         } else if self.fab.dsp_xlat.is_none()
             && let Some(core) = self.fab.dsp.as_deref()
         {

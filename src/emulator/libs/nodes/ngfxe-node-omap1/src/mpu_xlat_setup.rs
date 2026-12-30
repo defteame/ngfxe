@@ -26,6 +26,9 @@ pub struct MpuXlatSetup {
     pub follow: u8,
     /// Resume points: a key inside a live block's code enters it there.
     pub resumes: bool,
+    /// The makings away at the most while a block that a kept profile names ([`crate::Omap1Node::warm_xlat`]) is made
+    /// ahead of its first meeting; 0: each is made at its first.
+    pub ahead: u8,
     /// Count where the runs leave and why none starts, by address, for the report.
     pub sites: bool,
 }
@@ -37,6 +40,7 @@ impl Default for MpuXlatSetup {
             here: false,
             follow: 2,
             resumes: true,
+            ahead: 0,
             sites: false,
         }
     }

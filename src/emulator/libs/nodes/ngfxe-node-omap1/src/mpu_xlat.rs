@@ -36,7 +36,8 @@
 //! The interpreter's result stands.
 //!
 //! Parts: `look` (the windows, the front end's view of the machine, the TLB's fills), `port` (the waits), `run` (the runs
-//! and their landing), `check` (the lockstep), `carry` (the blocks between machines and between runs).
+//! and their landing), `check` (the lockstep), `carry` (the blocks between machines and between runs, and the lists of
+//! them).
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -91,6 +92,11 @@ const ASKED: usize = 16;
 /// software changes them a word at a time, and a look at all of them costs more than the interpreter takes for
 /// thousands of instructions.
 const SETTLE: u64 = 4096;
+
+/// How long after one block made ahead of its first meeting the next has its turn, in the core's count (eighths of a
+/// cycle): some 300 a second at the clocks the software sets. A list then comes in over the phone's start, beside the
+/// blocks it meets there.
+const AHEAD_EVERY: u64 = 1 << 22;
 
 /// The domains' register values a side keeps a TLB for: more than the software comes back to.
 const CONTEXTS: usize = 16;
@@ -286,6 +292,10 @@ pub(crate) struct MpuXlat {
     reachable: port::Reachable,
     /// Blocks came from another machine or a store: each may lie in pages no look has found yet.
     brought: bool,
+    /// The makings away at the most while a kept list's next block is made ahead ([`MpuXlatSetup::ahead`]), and the
+    /// core's count at the last one's turn.
+    ahead: usize,
+    ahead_at: u64,
     stats: XStats,
     /// Runs checked and differing, the first differences.
     checks: (u64, u64),
@@ -465,6 +475,8 @@ impl MpuXlat {
             held: Held::default(),
             reachable: port::Reachable::NONE,
             brought: false,
+            ahead: usize::from(setup.ahead),
+            ahead_at: 0,
             stats: XStats::default(),
             checks: (0, 0),
             first: Vec::new(),
@@ -500,7 +512,7 @@ impl MpuXlat {
                 "mpuxlat   {name}: {} window(s) of {} KiB, {} block(s) made ({} away, {} instruction(s)), {} refused, \
                  {} dropped, {} stale; {} run(s) over {} instruction(s), {} hop(s) ({} by the lookup), {} side \
                  exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed), {} carried in, {} \
-                 from a store\n",
+                 from a store, {} from the list ({} of them ahead, {} of other code)\n",
                 side.windows.len(),
                 side.windows.iter().map(|w| (w.end - w.base) >> 10).sum::<u32>(),
                 s.made,
@@ -519,6 +531,9 @@ impl MpuXlat {
                 s.changed,
                 s.carried,
                 s.loaded,
+                s.listed,
+                s.ahead,
+                s.unlike,
             ));
             // a string takes every write
             let _ = side.dispatcher.exec.report(&mut out);
@@ -593,12 +608,14 @@ impl MpuXlat {
 
 impl Omap1Node {
     /// Sets the MPU's translator to `mode`, its blocks made as `setup` says: a new translator whatever there was, and
-    /// off drops it with its code's marks. It takes what another machine or a store left for it.
+    /// off drops it with its code's marks. It takes what another machine or a store left for it, and the lists of the
+    /// one before.
     ///
     /// # Errors
     ///
     /// No executor for this host, or no arena of the translator's span.
     pub fn set_mpu_xlat(&mut self, mode: MpuXlatMode, setup: MpuXlatSetup) -> Result<(), String> {
+        self.mpu_leave_lists();
         self.mpu_xlat = None;
         let f = &mut *self.fab;
         f.code.off(&mut f.stores);

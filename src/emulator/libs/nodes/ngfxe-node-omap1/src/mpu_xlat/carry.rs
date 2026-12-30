@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The translator's part between machines and between runs ([`crate::xlat_carry`]): its blocks for another machine, and
-//! their records for a store. While it is off, what is there for it waits in [`Ahead`].
+//! The translator's part between machines and between runs ([`crate::xlat_carry`]): its blocks for another machine,
+//! their records for a store, and the lists of them. While it is off, what is there for it waits in [`Ahead`].
 
 use ngfxe_emu_core::xlat::store;
+use ngfxe_xlat_arm::dispatch::listed::{lists_bytes, lists_of};
 use ngfxe_xlat_arm::dispatch::{Record, records_bytes, records_of};
 
 use super::look::NodeSrc;
@@ -18,6 +19,8 @@ pub(crate) struct Ahead {
     records: [Vec<Record>; SIDES],
     /// It keeps a record of each block it makes.
     recording: bool,
+    /// The lists of the blocks earlier sessions made ([`MpuXlat::lists`]).
+    lists: Vec<u8>,
 }
 
 impl MpuXlat {
@@ -33,9 +36,10 @@ impl MpuXlat {
             return Err(x);
         }
         for (s, from) in self.sides.iter_mut().zip(x.sides) {
-            let opts = s.dispatcher.opts;
+            let (opts, list) = (s.dispatcher.opts, s.dispatcher.list());
             s.dispatcher = from.dispatcher;
             s.dispatcher.opts = opts;
+            s.dispatcher.keep_list(&list);
             s.dispatcher.carried_in();
             // no page of the other machine's is known here, so none of them is found gone
             s.segs.clear();
@@ -62,6 +66,20 @@ impl MpuXlat {
             s.dispatcher.record(on);
         }
     }
+
+    /// The sides' lists of the blocks they made and of those on the lists they were given, as a profile's part
+    /// (`ngfxe_xlat_arm::dispatch::listed`).
+    fn lists(&self) -> Vec<u8> {
+        let d: [_; SIDES] = core::array::from_fn(|i| &self.sides[i].dispatcher);
+        lists_bytes(&d.map(Dispatcher::list), d.map(Dispatcher::listed_keys).iter().sum())
+    }
+
+    /// Keeps such lists from here on, those of `part` on them already.
+    fn keep_lists(&mut self, part: &[u8]) {
+        for (s, l) in self.sides.iter_mut().zip(lists_of::<SIDES>(part)) {
+            s.dispatcher.keep_list(&l);
+        }
+    }
 }
 
 impl Omap1Node {
@@ -75,6 +93,31 @@ impl Omap1Node {
         }
         x.take_records(core::mem::take(&mut a.records));
         x.record(a.recording);
+        // with none given too: the first session's blocks are a list's
+        x.keep_lists(&core::mem::take(&mut a.lists));
+    }
+
+    /// The translator leaves its lists to the next one, or to a later session.
+    pub(super) fn mpu_leave_lists(&mut self) {
+        if let Some(x) = self.mpu_xlat.as_deref() {
+            self.mpu_ahead.lists = x.lists();
+        }
+    }
+
+    /// The translator's lists, or those that wait for one.
+    pub(crate) fn mpu_lists(&self) -> Vec<u8> {
+        match self.mpu_xlat.as_deref() {
+            Some(x) => x.lists(),
+            None => self.mpu_ahead.lists.clone(),
+        }
+    }
+
+    /// Keeps earlier sessions' lists, for the translator while it is off.
+    pub(crate) fn mpu_keep_lists(&mut self, part: &[u8]) {
+        match self.mpu_xlat.as_deref_mut() {
+            Some(x) => x.keep_lists(part),
+            None => self.mpu_ahead.lists = part.to_vec(),
+        }
     }
 
     /// The translator given up, or what another machine left for it.
@@ -115,6 +158,7 @@ impl Omap1Node {
                 arena: f.stores.arena(x.owner),
                 segs: &s.segs,
                 windows: &s.windows,
+                ran: &x.ran,
             });
             for (lo, hi) in s.dispatcher.take_fresh_spans() {
                 run::mark(f, &s.segs, lo, hi);

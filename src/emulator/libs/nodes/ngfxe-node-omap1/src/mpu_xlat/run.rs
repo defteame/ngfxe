@@ -336,8 +336,15 @@ impl Omap1Node {
                 arena: self.fab.stores.arena(x.owner),
                 segs: &side.segs,
                 windows: &side.windows,
+                ran: &x.ran,
             };
             d.collect(&src);
+            // the turn of the kept list's next: put off while as many are away, over whether or not one is made
+            let now = self.cpu.count();
+            if now.wrapping_sub(x.ahead_at) >= AHEAD_EVERY && d.in_flight() < x.ahead {
+                x.ahead_at = now;
+                d.ahead(&src, x.ahead);
+            }
             if hot {
                 d.make_hot(pc, thumb, &src).map(|r| (r, 0))
             } else {

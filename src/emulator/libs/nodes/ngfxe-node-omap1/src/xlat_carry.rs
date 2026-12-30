@@ -45,6 +45,8 @@ pub(crate) struct DspAhead {
     records: Vec<u8>,
     /// It keeps a record of each block it makes.
     recording: bool,
+    /// The profile of the blocks earlier sessions made ([`crate::xlat_profile`]).
+    pub(crate) profile: Vec<u8>,
 }
 
 impl DspAhead {
@@ -61,6 +63,10 @@ impl DspAhead {
             let _ = x.take_store(&records);
         }
         x.keep_records(self.recording);
+        let profile = core::mem::take(&mut self.profile);
+        if !profile.is_empty() {
+            let _ = x.warm_from(&profile);
+        }
     }
 }
 

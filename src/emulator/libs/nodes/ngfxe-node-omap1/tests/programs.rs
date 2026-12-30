@@ -37,14 +37,19 @@ const TABLE: u32 = SDRAM_BASE + 0x4000;
 
 /// A node that starts at [`CODE`], `words` there and `more` laid.
 fn node(words: &[u32], more: Vec<(u32, Box<[u8]>)>) -> Omap1Node {
+    support::node_of(started(words, more))
+}
+
+/// The start of such a node.
+fn started(words: &[u32], more: Vec<(u32, Box<[u8]>)>) -> Start {
     let mut pieces = vec![(CODE, bytes(words))];
     pieces.extend(more);
-    support::node_of(Start {
+    Start {
         pieces,
         entry: CODE,
         regs: Vec::new(),
         at_reset: false,
-    })
+    }
 }
 
 /// Runs `n` to `h`.
@@ -1019,6 +1024,11 @@ const DATA: u32 = SDRAM_BASE + 0x20_0000;
 /// read, and a call of the privileged mode that changes a domain, sends 16 sets of the data cache outside, now and then
 /// writes the loop's code and empties the TLB; under timer 1's interrupts, ten times a millisecond.
 fn busy() -> Omap1Node {
+    support::node_of(busy_start())
+}
+
+/// The start of [`busy`]'s node.
+fn busy_start() -> Start {
     const PRIV: u32 = 0x800;
     const THUMB: u32 = 0xC00;
     // the handler, at the IRQ vector: ends the interrupt at level 1, adds one to the count
@@ -1128,7 +1138,7 @@ fn busy() -> Omap1Node {
     table[0x500] = TEXT_AT | 0x812 | 1 << 5 | 0xC;
     table[0xFFF] = section(0xFFF0_0000);
     let data: Vec<u32> = (0..0x1000u32).map(|k| k.wrapping_mul(0x9E37_79B9)).collect();
-    node(
+    started(
         &a.done(),
         vec![
             (SDRAM_BASE, bytes(&vectors)),
@@ -1472,6 +1482,104 @@ fn blocks_from_another_run_leave_the_state_of_the_interpreted_one() {
         let ran = n.mpu_xlat_ran().unwrap();
         assert!(ran > 1000, "{ran} instructions\n{}", n.mpu_xlat_report().unwrap());
     }
+}
+
+/// The profile one run leaves makes a later run's blocks at their first meeting, where none would be made without it,
+/// and leaves the interpreter's state; whether it comes before the translator is on or after. A translator turned off
+/// leaves its lists to the next, and another firmware's profile or a cut one is none.
+#[test]
+fn a_kept_profile_s_blocks_leave_the_state_of_the_interpreted_one() {
+    let hot = |hot| MpuXlatSetup {
+        hot,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    // no key is ever met often enough: what runs is on a list
+    let never = hot(u32::MAX);
+    let mut from = busy();
+    assert!(from.xlat_profile(FLASH, vec![]).is_none(), "nothing is translated");
+    from.set_mpu_xlat(MpuXlatMode::On, hot(2)).unwrap();
+    run(&mut from, ms(20));
+    let kept = from.xlat_profile(FLASH, b"the modem's".to_vec()).unwrap();
+    let (mut plain, mut early, mut late, mut junk) = (busy(), busy(), busy(), busy());
+    assert_eq!(early.warm_xlat(FLASH, &kept).as_deref(), Some(&b"the modem's"[..]));
+    assert!(junk.warm_xlat(FLASH, &kept[..kept.len() - 1]).is_none(), "cut short");
+    assert!(junk.warm_xlat(b"another modem", &kept).is_none());
+    for n in [&mut early, &mut late, &mut junk] {
+        n.set_mpu_xlat(MpuXlatMode::On, never).unwrap();
+    }
+    assert!(late.warm_xlat(FLASH, &kept).is_some());
+    for t in 1..=12 {
+        if t == 8 {
+            let ran = early.mpu_xlat_ran().unwrap();
+            assert!(ran > 1000, "{ran} instructions\n{}", early.mpu_xlat_report().unwrap());
+            early.set_mpu_xlat(MpuXlatMode::Off, never).unwrap();
+            early.set_mpu_xlat(MpuXlatMode::On, never).unwrap();
+        }
+        run(&mut plain, ms(t));
+        let want = saved(&mut plain);
+        for (name, n) in [("early", &mut early), ("late", &mut late), ("junk", &mut junk)] {
+            run(n, ms(t));
+            assert!(
+                saved(n) == want,
+                "{name} differs at {t} ms\n{}",
+                n.mpu_xlat_report().unwrap()
+            );
+        }
+    }
+    for n in [&early, &late] {
+        let ran = n.mpu_xlat_ran().unwrap();
+        assert!(ran > 1000, "{ran} instructions\n{}", n.mpu_xlat_report().unwrap());
+    }
+    assert_eq!(junk.mpu_xlat_ran(), Some(0), "no profile of its firmware");
+    // the blocks it was given stay on a session's own
+    let again = late.xlat_profile(FLASH, vec![]).unwrap();
+    let mut third = busy();
+    assert!(again[4..8] != [0; 4] && third.warm_xlat(FLASH, &again).is_some());
+}
+
+/// The start of a modem's flash.
+const FLASH: &[u8] = b"a modem's firmware";
+
+/// A kept profile's blocks are made ahead of their first meetings where the setup says so, and the state is the
+/// interpreter's.
+#[test]
+fn a_kept_profile_s_blocks_are_made_ahead() {
+    let mut from = busy();
+    let hot = MpuXlatSetup {
+        hot: 2,
+        here: true,
+        ..MpuXlatSetup::default()
+    };
+    from.set_mpu_xlat(MpuXlatMode::On, hot).unwrap();
+    run(&mut from, ms(20));
+    let kept = from.xlat_profile(FLASH, vec![]).unwrap();
+    let ahead = |n: &Omap1Node| {
+        let report = n.mpu_xlat_report().unwrap();
+        let of = |side: &str| side.rsplit(['(', ' ']).next().and_then(|n| n.parse::<u64>().ok());
+        let sides: Vec<u64> = report.split(" of them ahead").filter_map(of).collect();
+        assert_eq!(sides.len(), 2, "{report}");
+        sides.iter().sum::<u64>()
+    };
+    let (mut plain, mut n) = (busy(), support::node_with_threads(busy_start()));
+    assert!(n.warm_xlat(FLASH, &kept).is_some());
+    n.set_mpu_xlat(
+        MpuXlatMode::On,
+        MpuXlatSetup {
+            hot: u32::MAX,
+            ahead: 2,
+            ..MpuXlatSetup::default()
+        },
+    )
+    .unwrap();
+    for t in 1..=200 {
+        run(&mut plain, ms(t));
+        run(&mut n, ms(t));
+        if t % 20 == 0 {
+            assert!(saved(&mut n) == saved(&mut plain), "differs at {t} ms");
+        }
+    }
+    assert!(ahead(&n) > 0, "{}", n.mpu_xlat_report().unwrap());
 }
 
 /// The lockstep's blocks write a journal: no other machine takes them, and no store has them.

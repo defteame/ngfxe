@@ -89,6 +89,11 @@ mod xlat_carry;
     any(test, all(target_arch = "wasm32", target_os = "unknown"))
 ))]
 pub mod xlat_maker;
+#[cfg(mpu_xlat)]
+mod xlat_profile;
+#[cfg(not(mpu_xlat))]
+#[path = "xlat_profile_none.rs"]
+mod xlat_profile;
 
 pub use board::{
     BluetoothFacts, BoardFacts, CameraFacts, CameraSensor, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts,
