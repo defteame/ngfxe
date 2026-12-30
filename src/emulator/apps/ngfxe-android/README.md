@@ -11,7 +11,7 @@ mid-range device ringing and calls run at 40 to 80 % of full speed, depending on
 | `src/` | the library `libngfxe_android.so`: the process's one core (`Program`), the one place for a picture on its way to the page (`Pictures`), the core's file dialogs over the shell's pickers (`Pickers`), the Java class's methods (`java`). All but the last run and are tested on any computer |
 | `java/com/ngfxe/` | the shell: the process (`NgfxeApp`), the window (`MainActivity`), the web view with the page's files (`PageHost`), which address is whose (`Addresses`), the page's port to the core (`Bridge`), the library's methods (`Core`), the sounds as files (`Sounds`), the file pickers (`Documents`, `FileNames`), the phone's sound beside the device's (`Speaker`, `SoundRules`), what newer Androids do differently (`Since30`, `Since33`) |
 | `tests/` | the library's own, with a core and no phone, and that `Core` and `java` name the same methods; in `tests/java/` those of `Addresses`, `FileNames` and `SoundRules`, which need nothing of Android's (`cargo xtask android test`) |
-| `AndroidManifest.xml`, `res/` | what the app asks of Android; its colours and icon |
+| `AndroidManifest.xml`, `res/` | what the app asks of Android; its colours, its icon and its start screen, the wordmark |
 
 - The core belongs to the process. A page or a window that Android ends takes no phone with it: the next page's core
   goes on from the moment the last one was left in.

@@ -54,6 +54,9 @@ final class PageHost {
 
   /** What the shell is told. */
   interface Owner {
+    /** The page has drawn its first view. */
+    void pageDrawn();
+
     /** The page's process is gone, and its web view with it. */
     void pageGone(boolean crashed);
 
@@ -108,6 +111,7 @@ final class PageHost {
     WebViewCompat.addWebMessageListener(
         web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> {
           if (!mainFrame) return;
+          if (shell == null) view.postVisualStateCallback(0, new Drawn());
           shell = proxy;
           said(message.getData());
         });
@@ -160,6 +164,14 @@ final class PageHost {
   /** Back was pressed, and it is the page's. */
   void back() {
     if (shell != null) shell.postMessage("!back");
+  }
+
+  /** The page speaks once its first view is made; this is called when that view is what the web view draws next. */
+  private final class Drawn extends WebView.VisualStateCallback {
+    @Override
+    public void onComplete(long request) {
+      owner.pageDrawn();
+    }
   }
 
   private final class Client extends WebViewClient {

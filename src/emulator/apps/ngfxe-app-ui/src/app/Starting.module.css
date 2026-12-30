@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The wordmark as the Android app's own start screen draws it: 27 cells wide and 8 high, 6 px a cell
+   (`apps/ngfxe-android/res/drawable/wordmark.xml`; `Starting.test.tsx` holds the two together). */
+.mark {
+  width: 162px;
+  height: 48px;
+}

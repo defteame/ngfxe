@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Nokia-Cellphone-FC -->
+<!-- ngfxe's wordmark as the app starts: a copy of the brand's path (@ngfxe/brand/wordmark), which a test of the page
+     holds it to, in the page's text colour. Android draws a start screen's picture 288 dp wide and shows a circle of 192
+     of it: 6 dp a cell, 162 by 48 in all, lie inside. The page's own start has the same size at the same place
+     (src/emulator/apps/ngfxe-app-ui/src/app/Starting.tsx). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+  <group
+      android:scaleX="6"
+      android:scaleY="6"
+      android:translateX="63"
+      android:translateY="120">
+    <path
+        android:fillColor="#e1e1e1"
+        android:pathData="M0 2h4v1h-4zM0 3h2v1h-2zM3 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM0 5h2v1h-2zM3 5h2v1h-2zM0 6h2v1h-2zM3 6h2v1h-2zM7 2h4v1h-4zM6 3h2v1h-2zM9 3h2v1h-2zM6 4h2v1h-2zM9 4h2v1h-2zM7 5h4v1h-4zM9 6h2v1h-2zM7 7h3v1h-3zM13 0h2v1h-2zM12 1h2v1h-2zM12 2h3v1h-3zM12 3h2v1h-2zM12 4h2v1h-2zM12 5h2v1h-2zM12 6h2v1h-2zM16 2h2v1h-2zM19 2h2v1h-2zM16 3h2v1h-2zM19 3h2v1h-2zM17 4h3v1h-3zM16 5h2v1h-2zM19 5h2v1h-2zM16 6h2v1h-2zM19 6h2v1h-2zM23 2h3v1h-3zM22 3h2v1h-2zM25 3h2v1h-2zM22 4h5v1h-5zM22 5h2v1h-2zM23 6h4v1h-4z" />
+  </group>
+</vector>

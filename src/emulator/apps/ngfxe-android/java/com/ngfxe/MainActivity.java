@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -55,6 +56,9 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   private static final String EXTRA_TURN = "turn";
   private static final String EXTRA_VARIABLES = "env";
 
+  /** The wordmark lies over a page that says nothing no longer than this: it may have something to say in its place. */
+  private static final long COVER_MS = 8_000;
+
   private FrameLayout root;
   private PageHost page;
   private Documents documents;
@@ -73,6 +77,8 @@ public final class MainActivity extends Activity implements PageHost.Owner {
 
   private final Runnable screenRests = () -> root.setKeepScreenOn(false);
 
+  private final Runnable uncover = this::uncover;
+
   /** Android's bars are away, as from the start, unless the page says otherwise ({@link #bars}). */
   private boolean barsAway = true;
 
@@ -86,6 +92,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     root = new FrameLayout(this);
     root.setOnApplyWindowInsetsListener((v, insets) -> clear(insets));
     setContentView(root);
+    if (Build.VERSION.SDK_INT >= 31) Since31.leaveAtOnce(this);
     layBars();
     documents = new Documents(this);
     Core.files = documents;
@@ -210,6 +217,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     if (Core.files == documents) Core.files = null;
     documents.close();
     root.removeCallbacks(screenRests);
+    root.removeCallbacks(uncover);
     if (page != null) page.close();
     page = null;
   }
@@ -273,6 +281,33 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     }
   }
 
+  /**
+   * The picture of Android's start screen over the page until the page has drawn its own start, which has the wordmark
+   * at the same place: a web view draws an empty page first.
+   */
+  private void cover() {
+    root.setForeground(getDrawable(ofTheme(android.R.attr.windowBackground).resourceId));
+    root.postDelayed(uncover, COVER_MS);
+  }
+
+  private void uncover() {
+    root.removeCallbacks(uncover);
+    root.setForeground(null);
+    // the ground alone from now on: it shows beside a page that is turned or makes room for the keyboard
+    root.setBackgroundColor(ofTheme(android.R.attr.colorBackground).data);
+  }
+
+  private TypedValue ofTheme(int attribute) {
+    TypedValue v = new TypedValue();
+    getTheme().resolveAttribute(attribute, v, true);
+    return v;
+  }
+
+  @Override
+  public void pageDrawn() {
+    uncover();
+  }
+
   private void newPage() {
     String no = NgfxeApp.broken != null
         ? "ngfxe cannot run on this device. It needs a 64-bit ARM processor and Android 10 or later."
@@ -282,11 +317,13 @@ public final class MainActivity extends Activity implements PageHost.Owner {
         Bridge bridge = new Bridge(getApplicationContext(), image(), !given(EXTRA_SILENT));
         page = new PageHost(this, this, bridge, debuggable() && !given(EXTRA_VIBRATES));
         root.addView(page.web);
+        cover();
         return;
       } catch (IOException e) {
         no = "ngfxe's own files do not read. Install it again. (" + e.getMessage() + ")";
       }
     }
+    uncover();
     say(no, false);
   }
 

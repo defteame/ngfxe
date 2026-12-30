@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- What the window shows until the page has drawn itself, as Android's own start screen before it: the wordmark in the
+     middle of the ground. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/ground" />
+  <item android:drawable="@drawable/wordmark" android:gravity="center" android:width="288dp" android:height="288dp" />
+</layer-list>

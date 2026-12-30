@@ -7,10 +7,14 @@
   <!-- the tile behind the mark, as every app of ngfxe has it -->
   <color name="icon_ground">#101010</color>
   <style name="Dark" parent="@android:style/Theme.Material.NoActionBar">
-    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:colorBackground">@color/ground</item>
+    <item name="android:windowBackground">@drawable/start</item>
     <item name="android:statusBarColor">@color/ground</item>
     <item name="android:navigationBarColor">@color/ground</item>
+    <!-- Android 12 and later draw a start screen of their own: the wordmark in it too, and not the launcher's icon -->
     <item name="android:windowSplashScreenBackground">@color/ground</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/wordmark</item>
+    <item name="android:windowSplashScreenBehavior">icon_preferred</item>
     <!-- no status bar in the first picture either, which Android draws before the app runs -->
     <item name="android:windowFullscreen">true</item>
     <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
