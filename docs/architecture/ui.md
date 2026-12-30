@@ -386,6 +386,8 @@ So it never touches them. Where a list's edge would cut it, it stands inside.
 A link with brackets or other marks right beside its words, as in "(pull request #110)", takes it on its words' edge
 instead (`TextLink`'s `ring="edge"`), so it never paints over them.
 
+A step of a size or a zoom that can go no further is grey and does nothing, and keeps the keyboard.
+
 A search field's clear button lays its ring over the field's own edge where they meet. An invalid field's ring is the
 destructive colour.
 

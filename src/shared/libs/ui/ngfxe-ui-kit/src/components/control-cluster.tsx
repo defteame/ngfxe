@@ -5,7 +5,8 @@
 //
 // A split button is a flat cluster of two: its switch (`aria-pressed` shows it on) and its menu's ▾ (`shape="menu"`:
 // narrow under a mouse, a target under a finger). The zoom (`ZoomCluster`) is one unit on every stage:
-// − [Fit, or the figure in force, opening its choices] +.
+// − [Fit, or the figure in force, opening its choices] +. Its steps (`ClusterStep`, a sheet's stepper's too) keep the
+// keyboard at their last size.
 
 import { cva, type VariantProps } from "class-variance-authority";
 import { MinusIcon, PlusIcon } from "lucide-react";
@@ -34,6 +35,8 @@ const clusterButtonVariants = cva(
   [
     interactive({ focus: "inside", hit: true, fill: "quiet" }),
     "inline-flex items-center justify-center gap-1.5 font-control text-foreground transition-colors duration-(--dur-fast) select-none not-first:hairline-l aria-expanded:bg-hover aria-pressed:bg-selected aria-pressed:text-foreground aria-pressed:not-first:[box-shadow:inset_1px_0_0_var(--border),inset_0_0_0_1px_var(--selected-border)] aria-pressed:first:[box-shadow:inset_0_0_0_1px_var(--selected-border)] data-[state=open]:bg-hover",
+    // a step that can go no further, which keeps the keyboard: grey as a disabled one, no step under the pointer
+    "aria-disabled:dim-off aria-disabled:not-disabled:hover:bg-none",
   ],
   {
     variants: {
@@ -92,6 +95,23 @@ function ClusterButton({
   );
 }
 
+/** A step at a cluster's end, smaller (-1) or larger (1). One that can go no further (`off`) does nothing and keeps the
+ *  keyboard: a button disabled under the focus drops it on the page, and the next key, Escape, misses the sheet it is
+ *  in. */
+function ClusterStep({
+  step,
+  off = false,
+  onClick,
+  ...props
+}: Omit<ComponentProps<typeof ClusterButton>, "children" | "disabled"> & { step: 1 | -1; off?: boolean }) {
+  const Sign = step < 0 ? MinusIcon : PlusIcon;
+  return (
+    <ClusterButton aria-disabled={off ? true : undefined} onClick={off ? undefined : onClick} {...props}>
+      <Sign aria-hidden="true" />
+    </ClusterButton>
+  );
+}
+
 /** A zoom step: its words (its name; the button shows its sign), what it does, whether it can. */
 interface ZoomStep {
   label: string;
@@ -109,15 +129,11 @@ function ZoomCluster({
 }: { out: ZoomStep; in: ZoomStep; children: ReactNode } & ComponentProps<typeof ControlCluster>) {
   return (
     <ControlCluster data-zoom="" {...props}>
-      <ClusterButton aria-label={out.label} disabled={out.disabled === true} onClick={out.onClick}>
-        <MinusIcon aria-hidden="true" />
-      </ClusterButton>
+      <ClusterStep step={-1} aria-label={out.label} off={out.disabled === true} onClick={out.onClick} />
       {children}
-      <ClusterButton aria-label={closer.label} disabled={closer.disabled === true} onClick={closer.onClick}>
-        <PlusIcon aria-hidden="true" />
-      </ClusterButton>
+      <ClusterStep step={1} aria-label={closer.label} off={closer.disabled === true} onClick={closer.onClick} />
     </ControlCluster>
   );
 }
 
-export { ClusterButton, ControlCluster, ZoomCluster };
+export { ClusterButton, ClusterStep, ControlCluster, ZoomCluster };

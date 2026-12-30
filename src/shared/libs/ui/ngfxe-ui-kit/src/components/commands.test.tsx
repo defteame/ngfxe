@@ -115,6 +115,31 @@ describe("a sheet's rows", () => {
     expect(run).toHaveBeenCalledTimes(6);
   });
 
+  it("keep the keyboard on a stepper's step at its last size, where it does nothing", () => {
+    run.mockClear();
+    const size = (last: boolean) =>
+      placed({
+        id: "size",
+        kind: "choice",
+        label: "Screen size",
+        compact: "stepper",
+        items: [
+          { id: "Fit", words: "Fit", on: true, run },
+          { id: "more", words: "Larger", step: 1, disabled: last, run },
+        ],
+      });
+    const { rerender } = render(<SheetBlocks blocks={[size(false)]} />);
+    const more = screen.getByRole<HTMLButtonElement>("button", { name: "Larger" });
+    more.focus();
+    fireEvent.click(more);
+    rerender(<SheetBlocks blocks={[size(true)]} />);
+    expect(screen.getByRole("button", { name: "Larger" })).toBe(more);
+    expect([more.getAttribute("aria-disabled"), more.disabled]).toEqual(["true", false]);
+    expect(document.activeElement).toBe(more);
+    fireEvent.click(more);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("have beside a name what is in force in one line with it, out of sight where the row has no room", () => {
     const size = placed({
       id: "size",

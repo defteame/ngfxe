@@ -192,6 +192,11 @@ describe("a split", () => {
     expect(screen.getByRole("button", { name: "Fit" }).className.split(/\s+/)).toContain("tabular-nums");
     await user.click(screen.getByRole("button", { name: "Zoom out" }));
     expect(steps).toEqual(["out"]);
-    expect(screen.getByRole("button", { name: "Zoom in" }).hasAttribute("disabled")).toBe(true);
+    // at its last size a step does nothing and keeps the keyboard
+    const last = screen.getByRole<HTMLButtonElement>("button", { name: "Zoom in" });
+    expect([last.getAttribute("aria-disabled"), last.disabled]).toEqual(["true", false]);
+    await user.click(last);
+    expect(steps).toEqual(["out"]);
+    expect(document.activeElement).toBe(last);
   });
 });

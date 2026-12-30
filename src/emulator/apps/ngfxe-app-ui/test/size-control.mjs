@@ -42,7 +42,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         return {
           item: x.dataset.item,
           name: x.getAttribute("aria-label"),
-          disabled: x.disabled,
+          disabled: x.disabled || x.getAttribute("aria-disabled") === "true",
           pressed: x.getAttribute("aria-checked"),
           h: r.height + 2 * hit,
           w: r.width + 2 * hit,

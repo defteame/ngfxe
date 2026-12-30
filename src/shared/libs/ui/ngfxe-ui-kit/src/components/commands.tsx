@@ -13,13 +13,13 @@
 // What cannot act now is greyed and says why (`reasonOf`): a sheet's row in place of its control, a menu's block beside
 // its name, an item that is grey alone under its words.
 
-import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { createContext, Fragment, useContext, useId, type ReactNode } from "react";
 
 import { reasonOf, type Item, type Placed } from "../registry";
 import { cn } from "../utils";
 import { Button } from "./button";
-import { ClusterButton, ControlCluster } from "./control-cluster";
+import { ClusterStep, ControlCluster } from "./control-cluster";
 import {
   MenubarCheckboxItem,
   MenubarItem,
@@ -393,15 +393,23 @@ function Stepper({ g, labelled }: { g: Placed; labelled: string }) {
   return (
     <ControlCluster size="field" lift="flat" aria-labelledby={labelled}>
       {less ? (
-        <ClusterButton aria-label={less.words} disabled={less.disabled === true} onClick={less.run} data-item={less.id}>
-          <MinusIcon />
-        </ClusterButton>
+        <ClusterStep
+          step={-1}
+          aria-label={less.words}
+          off={less.disabled === true}
+          onClick={less.run}
+          data-item={less.id}
+        />
       ) : null}
       <Segments items={choices} labelled={labelled} className="rounded-none bg-transparent hairline-l" />
       {more ? (
-        <ClusterButton aria-label={more.words} disabled={more.disabled === true} onClick={more.run} data-item={more.id}>
-          <PlusIcon />
-        </ClusterButton>
+        <ClusterStep
+          step={1}
+          aria-label={more.words}
+          off={more.disabled === true}
+          onClick={more.run}
+          data-item={more.id}
+        />
       ) : null}
     </ControlCluster>
   );
