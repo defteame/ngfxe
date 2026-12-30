@@ -4,7 +4,7 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## 0.5.0 — 2026-12-31
+## 0.5.0 — 2026-12-30
 
 Two more phones, the Nokia 9500 Communicator and the Nokia 7710, in the web app, the desktop app and on the command
 line. Each has a skin of its own, and ngfxe builds the flash image of each from Nokia's packages.
@@ -87,7 +87,10 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
   now.
 - One arrow in the corner hides the bar and brings it back: on a phone always, on a computer in full screen.
 - What you press right after *Start* reaches the phone. In the browser it was lost until the phone's image was read.
+- When a snapshot can't be continued, the window says that the phone itself is still there, with its memory as last
+  saved.
 - The 7610's power key is where the phone has it.
+- The Nokia 7610 is found as a smartphone over Bluetooth, as its own software says.
 - On an iPhone, the card that explains *Add to Home Screen* is shown in Chrome and Firefox too, and says what it is good
   for.
 - On a small phone screen a phone is drawn as large as it fits. Some stood there at half that size before.

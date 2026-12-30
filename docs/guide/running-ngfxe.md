@@ -187,11 +187,12 @@ phone start as fast as your computer can. It is off until you switch it on, and 
 ### The 9500 and the 7710
 
 You hold these two sideways, so the apps can also show only their screen and keys, both larger. Choose between *Screen
-and keys* and *Whole phone* at the top of *View*. Your choice is kept for that phone.
+and keys* and *Whole phone* at the top of *View*. Your choice is kept for that phone, on a phone's screen once for
+upright and once for sideways.
 
 - On a phone's screen the page lies on its side: turn your phone as well. The open 9500 starts with *Screen and keys*
-  there, since the keys of its picture are too small for a finger. *Upright* in *View* puts the display in the
-  middle and the keys under it.
+  there, since the keys of its picture are too small for a finger. The 7710 starts whole, and with *Screen and keys*
+  once your phone is on its side. *Upright* in *View* puts the display in the middle and the keys under it.
 - Spread two fingers on the display to make it larger, or turn the mouse wheel over it with Ctrl held. The keys stay as
   they are. Two fingers move the larger display, and one finger presses it as before. *Fit* in *View* brings it back.
 - On a computer, the mouse wheel over the display presses the up and down keys. Once the display is larger than its
@@ -222,8 +223,11 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
 - A finger or the mouse is the 7710's pen. For small things turn on *View › Precise pen*: a glass over your finger shows
   the display under it larger, and the pen taps where you lift. Keep the finger still until a ring comes, and the pen is
   down: now it draws.
-- Menu and then Zoom, the upper key right of the display, lock the 7710's keys and pen. Its bar then has a padlock. The
-  same two keys unlock it. The 7710 also locks itself, about two minutes after the last touch.
+- Menu and then Zoom, the upper key right of the display, lock the 7710's keys and pen, and the same two keys unlock
+  it. The 7710 also locks itself, about two minutes after the last touch. Locked, it has a small padlock at the top of
+  its display. A tap then switches the light on, and the 7710 shows for a moment which two keys unlock it.
+- The 7710 answers the pen faster without its touch sounds: *Desk › Profiles › General › Personalise*, then *Touch
+  screen tones*: *Off*, and *Done*.
 - About four minutes after its first start, the 7710 gets a message with the operator's settings. Tap *Save* to keep
   them.
 
