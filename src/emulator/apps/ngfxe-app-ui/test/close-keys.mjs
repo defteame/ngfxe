@@ -12,6 +12,13 @@
 //   low one the letters have a part of the display's height), and the bar on a page that stands; no touch moves a key, nor
 //   does the bar that goes by itself in full screen.
 //
+// The communicator's own words: `named`, its command keys have names of their own, the same while a program fills the
+// display and shows no word; `beside`, there the four places at the display's right edge press them all the same, on a
+// page on its side; `silent`, on the whole phone and on an upright page, which have the keys, these places press nothing;
+// `copied`, with *Display's words on the command keys* they have the display's, and nothing moves. And
+// `own`: the keys that change the keys have the keyboard's sign and no ground, no other key is without one, and the one
+// at the lower left is under the same finger with the letters and without.
+//
 // Over them, `larger`: the display is on no side smaller than upright. And by one finger that stays down, `rocked`: the
 // five-way key from its middle to each arm and back presses each alone, in turn, and leaves none down; on the display
 // that takes touch, `pen`: a tap near each of its corners is at its own pixel.
@@ -74,6 +81,8 @@ const READ = `(() => {
     display: { ...boxOf(lcd), glass: glassOf(lcd) },
     keys: keys.map((e) => ({
       name: e.dataset.key ?? e.dataset.swap ?? "pad",
+      own: e.dataset.own !== undefined && e.querySelector("svg.lucide-keyboard") !== null,
+      bare: e.dataset.pad === undefined && getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)",
       ...boxOf(e),
       glass: glassOf(e),
     })),
@@ -151,6 +160,14 @@ function gapsWrong({ way, keys, display }) {
   );
   return wrong;
 }
+
+/** The keys of the page's own that do not look so, and the phone's that do. */
+const looksWrong = ({ keys }) =>
+  keys.flatMap((k) =>
+    k.bare === ["letters", "arrows", "programs", "numbers"].includes(k.name) && k.bare === k.own
+      ? []
+      : [`${k.name} ${k.bare ? "has no" : "has a"} ground${k.own ? " and the keyboard's sign" : ""}`],
+  );
 
 /** What is wrong with the keys' sizes and where they and the display lie on the glass. */
 function placesWrong({ keys, display }, held, letters) {
@@ -319,6 +336,97 @@ export async function closeKeys({ page, url, opt }) {
         await names("");
       }
     };
+    /** The command keys that are drawn, with what is on them. */
+    const commands = () =>
+      p.eval(`[...document.querySelectorAll('[data-phone-keys] > [data-key^="cba"]')].map((e) => {
+        const r = e.getBoundingClientRect();
+        const c = e.querySelector("canvas");
+        const px = c === null ? [] : [...c.getContext("2d").getImageData(0, 0, c.width, c.height).data];
+        return { name: e.dataset.key, look: e.dataset.look, words: e.textContent, copied: px.some((v) => v !== 0),
+          x: r.left + r.width / 2, y: r.top + r.height / 2, box: [r.left, r.top, r.width, r.height].join(" ") };
+      })`);
+    /** The display as a program that fills it leaves it: one ground, no word at its right. */
+    const filled = () =>
+      p.eval(`(() => {
+        const c = document.querySelector("[data-phone-keys] [data-lcd] canvas");
+        const g = c.getContext("2d");
+        g.fillStyle = "#335577";
+        g.fillRect(0, 0, c.width, c.height);
+      })()`);
+    /** Presses of the four places at the display's right edge where its words stand, by a finger or the mouse: no key. */
+    const silent = async (label, press = tap) => {
+      const quarters = await p.eval(QUARTERS);
+      const at = await p.eval(`(() => {
+        const r = document.querySelector("[data-phone-keys] [data-lcd]").getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      })()`);
+      const edges = (await state(p)).core?.keyEdges;
+      for (const v of [0.125, 0.375, 0.625, 0.875]) {
+        const u = 0.93;
+        await press(
+          ...(quarters === 1
+            ? [at.x + (1 - v) * at.w, at.y + u * at.h]
+            : quarters === -1
+              ? [at.x + v * at.w, at.y + (1 - u) * at.h]
+              : [at.x + u * at.w, at.y + v * at.h]),
+        );
+      }
+      await sleep(200);
+      if ((await state(p)).core?.keyEdges !== edges) bad.push({ at: label, why: "a word on the display is a key" });
+      const there = await p.eval(`document.querySelectorAll('[data-phone-keys] [data-look="word"]').length`);
+      if (there > 0) bad.push({ at: label, why: `${String(there)} places on the display` });
+    };
+    /** The command keys while a program fills the display. */
+    const command = async (label, way) => {
+      const names = ["cba1", "cba2", "cba3", "cba4"];
+      const wrong = (why, found) => bad.push({ at: label, why, found });
+      const before = await commands();
+      if (before.map((k) => k.name).join(" ") !== names.join(" ")) return wrong("not four command keys", before);
+      await filled();
+      await sleep(400);
+      if (JSON.stringify(await commands()) !== JSON.stringify(before)) wrong("a program changed the command keys");
+      for (const k of before) {
+        await filled();
+        await touch("touchStart", fingerAt(k.x, k.y));
+        await until(async () => (await drawnDown(p)) === k.name || null, 2000, k.name).catch(() =>
+          wrong(`${k.name} not pressed`),
+        );
+        const { phone: now } = await state(p);
+        if (now.keys_down.map((n) => now.names[n]).join(" ") !== k.name) wrong(`the phone has no ${k.name}`);
+        await touch("touchEnd");
+        await until(async () => (await drawnDown(p)) === "" || null, 2000, "let go").catch(() => wrong("still down"));
+      }
+      if (way !== "upright") {
+        if (before.some((k) => k.look !== "word")) wrong("keys beside the display's words", before);
+        return undefined;
+      }
+      await silent(label);
+      if (before.some((k, i) => k.words !== `Command ${String(i + 1)}` || k.look !== "cap")) wrong("not named", before);
+      const row = async () => {
+        const sheet = await openView(p);
+        await p.eval(
+          `document.querySelector(${JSON.stringify(`${sheet} [data-sheet-row="command-words"] [role="switch"]`)}).click()`,
+        );
+        await closeView(p);
+        await sleep(600);
+        return commands();
+      };
+      const copied = await row();
+      if (copied.some((k) => k.look !== "copy" || k.words !== "")) wrong("no words of the display's", copied);
+      await p.eval(`(() => {
+        const c = document.querySelector("[data-phone-keys] [data-lcd] canvas");
+        const g = c.getContext("2d");
+        g.fillStyle = "#ffffff";
+        g.fillRect(c.width * 0.9, c.height * 0.1, c.width * 0.06, c.height * 0.04);
+      })()`);
+      const shows = async () => ((await commands())[0]?.copied ? true : null);
+      await until(shows, 3000, "a word on the first key").catch(() => wrong("the display's word is on no key"));
+      const after = await row();
+      const boxes = (all) => all.map((k) => k.box).join();
+      if (boxes(copied) !== boxes(before) || boxes(after) !== boxes(before)) wrong("moved by the switch");
+      if (after.some((k, i) => k.words !== `Command ${String(i + 1)}`)) wrong("not named again", after);
+      return undefined;
+    };
     let rounds = 0;
     /** A tap near each corner of the display: a dot there at its own pixel, and no key. */
     const pen = async (label) => {
@@ -381,7 +489,7 @@ export async function closeKeys({ page, url, opt }) {
           let first = null;
           for (const turn of ["first", "bar turned"]) {
             if (turn !== "first") await bar();
-            let still = null;
+            let [still, changes] = [null, null];
             for (const [open, letters] of [
               ["keys", false],
               ["letters", true],
@@ -391,7 +499,14 @@ export async function closeKeys({ page, url, opt }) {
               if (open !== "keys" && !(await own(open))) continue;
               const now = await settled();
               taken++;
-              for (const why of [...gapsWrong(now), ...placesWrong(now, held, letters)]) bad.push({ at: label, why });
+              for (const why of [...gapsWrong(now), ...placesWrong(now, held, letters), ...looksWrong(now)])
+                bad.push({ at: label, why });
+              const change = now.keys.find((k) => k.name === (letters ? "arrows" : "letters"));
+              changes ??= change;
+              if (change !== undefined) {
+                const by = apart(change, { x: changes.x + changes.w / 2, y: changes.y + changes.h / 2, w: 0, h: 0 });
+                if (Math.max(...by) > 0) bad.push({ at: label, why: "the key that changes the keys went elsewhere" });
+              }
               await shot(label);
               const box = ["x", "y", "w", "h"].map((k) => now.display[k]);
               const moved = (from) => from.some((v, i) => Math.abs(v - box[i]) > HALF);
@@ -408,6 +523,7 @@ export async function closeKeys({ page, url, opt }) {
               if (open === "keys") {
                 if (turn === "first") await rock(label, now.pads);
                 if (phone.pen) await pen(label);
+                else if (turn === "first") await command(label, now.way);
                 // nothing moves by a touch, nor as full screen's bar goes a while after it
                 if (turn === "first" && held !== "upright") await sleep(4300);
                 const { keys, display } = await settled();
@@ -421,12 +537,26 @@ export async function closeKeys({ page, url, opt }) {
                   });
               }
             }
-            if (await own("programs")) await sleep(100);
+            if (await own("numbers")) await sleep(100);
             await own("arrows");
           }
           await bar();
         }
       }
+      // the whole phone's picture has the command keys: its display presses none, by a finger or by the mouse
+      if (!phone.pen)
+        for (const held of ["left", "upright"]) {
+          label = `${id} ${held} whole`;
+          await hold(held);
+          await choose("as-whole");
+          await sleep(700);
+          await silent(label);
+          await silent(`${label} mouse`, async (x, y) => {
+            for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
+              await p.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, clickCount: 1 });
+            await sleep(80);
+          });
+        }
       for (const held of ["left", "right"])
         if (widest[held] < widest.upright - HALF) bad.push({ at: id, why: "smaller on its side", widest });
       if (errors.length > 0) bad.push({ at: id, errors });

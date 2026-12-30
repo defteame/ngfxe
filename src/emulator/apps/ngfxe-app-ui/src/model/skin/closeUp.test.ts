@@ -17,6 +17,7 @@ import {
   closeUpLayout,
   closeUpScene,
   opensWide,
+  wordKeys,
   type CloseUpAsk,
   type CloseUpFacts,
   type CloseUpLayout,
@@ -99,6 +100,7 @@ const ask = (w: number, h: number, more: Partial<CloseUpAsk> = {}): CloseUpAsk =
   arrangement: "drawn",
   letters: false,
   programs: false,
+  copied: false,
   photo: null,
   ends: [0, 0],
   corner: null,
@@ -325,6 +327,24 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         expect(pressed(0.5, 0.5)).toBe("centre");
       }
     }
+  });
+
+  it("makes the middle of the five-way key 44 points wide and high as far as the arms beside it keep 28", () => {
+    for (const [where, , l] of all)
+      for (const b of l.pads) {
+        const { shape } = l.keys.find((k) => k.look === "centre") ?? {};
+        if (shape === undefined) throw new Error(`no middle, ${where}`);
+        const m = shapeBox(shape);
+        for (const [own, whole] of [
+          [m.w, b.w],
+          [m.h, b.h],
+        ] as const) {
+          expect(own, where).toBeGreaterThanOrEqual(Math.min(44, whole - 56) - 0.01);
+          expect(own, where).toBeLessThan(whole * 0.62);
+        }
+        expect(m.x + m.w / 2, where).toBeCloseTo(b.x + b.w / 2, 5);
+        expect(m.y + m.h / 2, where).toBeCloseTo(b.y + b.h / 2, 5);
+      }
   });
 
   it("has one gap between any two keys, without a hole, and every key on the lines of the others", () => {
@@ -677,7 +697,7 @@ describe("a close up's display", () => {
     expect(display.w).toBe(1280);
   });
 
-  it("has its words for keys where it says them, and again under it on an upright page", () => {
+  it("has its words for keys where it says them, and the keys beside them under it on an upright page", () => {
     const sideways = closeUpLayout(lidded, board, ask(796, 390));
     const words = sideways.keys.filter((k) => board.words.includes(k.key));
     expect(words.map((k) => [k.key, k.look])).toEqual(board.words.map((k) => [k, "word"]));
@@ -687,10 +707,54 @@ describe("a close up's display", () => {
       expect(b.x + b.w).toBeCloseTo(sideways.display.x + sideways.display.w, 6);
       expect(b.y).toBeCloseTo(sideways.display.y + (i * sideways.display.h) / words.length, 6);
     });
-    const upright = closeUpLayout(lidded, board, ask(390, 664, { arrangement: "upright" }));
-    const copies = upright.keys.filter((k) => k.look === "copy");
-    expect(copies.map((k) => k.part?.y)).toEqual([0, 50, 100, 150]);
+    // drawn keys like the others, or with a copy of the display's word, at the same place
+    const upright = (more: Partial<CloseUpAsk> = {}) =>
+      closeUpLayout(lidded, board, ask(390, 664, { arrangement: "upright", ...more })).keys.filter((k) =>
+        board.words.includes(k.key),
+      );
+    expect(upright().map((k) => [k.key, k.look, k.part])).toEqual(board.words.map((k) => [k, "cap", undefined]));
+    const copies = upright({ copied: true });
+    expect(copies.map((k) => [k.look, k.part?.y])).toEqual([0, 50, 100, 150].map((y) => ["copy", y]));
     expect(copies.every((k) => k.part?.x === 555 && k.part.w === 85)).toBe(true);
+    expect(copies.map((k) => shapeBox(k.shape))).toEqual(upright().map((k) => shapeBox(k.shape)));
+  });
+
+  it("has a word pressed for its key where the layout has none of these keys, and nowhere else", () => {
+    const own = (l: CloseUpLayout) => l.keys.filter((k) => board.words.includes(k.key)).map((k) => k.look);
+    for (const a of asksOf(board)) {
+      const looks = own(closeUpLayout(lidded, board, a));
+      expect(looks, why(a)).toEqual(board.words.map(() => (a.arrangement === "upright" ? "cap" : "word")));
+    }
+    // of the whole phone the same: a picture with one of them has them all by its keys
+    const [first = 0, ...others] = board.words;
+    expect(wordKeys(board, new Set(board.programs))).toEqual(board.words);
+    expect([wordKeys(board, new Set(board.words)), wordKeys(board, new Set([first]))]).toEqual([[], []]);
+    expect(others).toHaveLength(3);
+    expect(wordKeys(factsOf(wide), new Set())).toEqual([]);
+  });
+
+  it("has the key that changes its keys under the same finger in every set of them, at the lower left", () => {
+    let there = 0;
+    const missed: string[] = [];
+    for (const a of asksOf(board).filter((o) => !o.letters && !o.mouse && o.w < 1000)) {
+      const { swap } = closeUpLayout(lidded, board, a);
+      if (swap === null) continue;
+      there++;
+      const l = closeUpLayout(lidded, board, { ...a, letters: true });
+      const [b, at] = [l.swap ?? { x: 0, y: 0, w: 0, h: 0 }, why(a)];
+      const [x, y] = [swap.x + swap.w / 2, swap.y + swap.h / 2];
+      if (!contains({ rect: b }, x, y)) missed.push(`${at} ${JSON.stringify([swap, b])}`);
+      for (const [own, set] of [
+        [swap, closeUpLayout(lidded, board, a)],
+        [b, l],
+      ] as const)
+        for (const k of caps(set)) {
+          const o = shapeBox(k.shape);
+          expect(o.x >= own.x - 0.5 && o.y + o.h <= own.y + own.h + 0.5, at).toBe(true);
+        }
+    }
+    expect(missed.join("\n")).toBe("");
+    expect(there).toBeGreaterThan(20);
   });
 });
 

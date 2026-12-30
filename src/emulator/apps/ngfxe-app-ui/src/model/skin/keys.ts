@@ -76,9 +76,12 @@ interface KeyInfo {
   line?: string;
   /** Its name in a sentence where its title in lower case does not read as one (`volume up key`). */
   words?: string;
+  /** Of a key beside a display that shows what it does: its name where it is drawn away from that word, and which of
+   *  them it is from the top, of how many. */
+  away?: { readonly word: string; readonly nth: number; readonly of: number };
 }
 
-type More = Pick<KeyInfo, "sub" | "mark" | "rim" | "signs" | "withChr" | "line" | "words">;
+type More = Pick<KeyInfo, "sub" | "mark" | "rim" | "signs" | "withChr" | "line" | "words" | "away">;
 
 const key = (name: string, title: string, place: KeyInfo["place"], label = "", more: More = {}): KeyInfo => ({
   name,
@@ -108,7 +111,12 @@ const digit = (d: string, signs: Signs): KeyInfo => typed(d, `Keyboard ${d}`, d,
 
 /** The keys of a phone with a keyboard, row by row, after the command buttons beside its display. */
 const KEYBOARD: readonly KeyInfo[] = [
-  ...["1", "2", "3", "4"].map((n) => key(`cba${n}`, `Command button ${n}`, undefined, "", { mark: "bar" })),
+  ...["1", "2", "3", "4"].map((n, nth, all) =>
+    key(`cba${n}`, `Command button ${n}`, undefined, "", {
+      mark: "bar",
+      away: { word: `Command ${n}`, nth, of: all.length },
+    }),
+  ),
   worked("desk", "Desk key", "Desk"),
   worked("telephone", "Telephone key", "Telephone"),
   worked("messaging", "Messaging key", "Messaging"),

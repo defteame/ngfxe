@@ -45,6 +45,17 @@ function Signed({ mark, name, title, w, h }: { mark: KeyMark; name: string; titl
   );
 }
 
+/** Which of the keys beside the display a key is, from the top: a stroke for each, its own the bright one. */
+function Nth({ nth, of }: { nth: number; of: number }) {
+  return (
+    <svg className={styles.nth} width={8} height={2.75 * of - 1} aria-hidden="true">
+      {Array.from({ length: of }, (_, i) => (
+        <rect key={i} data-nth={i === nth ? "" : undefined} y={2.75 * i} width={8} height={1.75} rx={0.875} />
+      ))}
+    </svg>
+  );
+}
+
 /** The key's own sign or word: `size` the largest its word is printed. */
 function Own({ name, title, size, w, h }: { name: string; title: string; size: number; w: number; h: number }) {
   const info = keyInfo(name);
@@ -116,7 +127,7 @@ function printed(name: string, title: string): string {
 }
 
 /** The size a word is printed on a key `w` wide, `size` at most: a little over half its size a letter. */
-export function fitted(word: string, size: number, w: number): number {
+function fitted(word: string, size: number, w: number): number {
   if (word.length <= 1) return Math.min(18, size + 3);
   return Math.max(8, Math.min(size, (w - Math.min(10, w * 0.12)) / (word.length * 0.58)));
 }
@@ -160,6 +171,17 @@ export function KeyPrint({
         <KeySign mark={info.mark} size={Math.min(24, h - 8)} />
       </span>
     );
+  if (info?.away !== undefined) {
+    const { word, nth, of } = info.away;
+    return (
+      <>
+        <span className={styles.own}>
+          <Word word={word} size={size} w={w} h={h} />
+        </span>
+        <Nth nth={nth} of={of} />
+      </>
+    );
+  }
   const chr = info?.withChr === undefined ? undefined : WITH_CHR[info.withChr];
   // while Chr is held for the next key, what an arrow does with it in the arrow's place
   if (withChr && chr !== undefined && info?.mark !== undefined && info.mark !== "bar")

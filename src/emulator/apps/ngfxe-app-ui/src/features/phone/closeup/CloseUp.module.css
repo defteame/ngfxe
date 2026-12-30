@@ -81,7 +81,7 @@
 }
 
 .board,
-.key[data-swap],
+.ownKey,
 .onWhole {
   /* a cap a step above the stage, its print nearly the text's own: read at a glance, by a finger's side */
   --cap: color-mix(in oklab, var(--foreground) 6%, var(--drawn-key));
@@ -139,6 +139,10 @@
 @media (hover: hover) {
   .key:hover:not([data-down], [data-look="word"], [data-look="photo"]) {
     background: color-mix(in oklab, var(--foreground) 14%, var(--cap));
+  }
+
+  .key.ownKey:hover:not([data-down]) {
+    background: color-mix(in oklab, var(--foreground) 7%, transparent);
   }
 
   .key[data-look="word"]:hover::after {
@@ -220,6 +224,18 @@
   bottom: 3px;
 }
 
+/* which of the keys beside the display a key is, in its corner */
+.nth {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  fill: color-mix(in oklab, var(--print) 28%, transparent);
+}
+
+.nth > [data-nth] {
+  fill: var(--print);
+}
+
 .bar {
   height: 2px;
   border-radius: 1px;
@@ -291,12 +307,22 @@
   text-anchor: middle;
 }
 
-/* the key of the layout that changes the keys: a cap as theirs, no key of the phone */
-.key[data-swap] {
+/* a key of the layout that changes the keys: a control of the page's as its bar's are, no cap and no key of the phone */
+.ownKey {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 26%, transparent);
   touch-action: manipulation;
-  color: var(--print);
 }
 
-.key[data-swap]:active::after {
+.ownKey:active::after {
   opacity: 1;
+}
+
+.beside {
+  gap: var(--spacing);
+}
+
+.stacked {
+  flex-direction: column;
+  gap: var(--spacing);
 }

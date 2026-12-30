@@ -32,6 +32,17 @@ describe("a key's print", () => {
     expect(printed("app1", "Zoom key", "dot_high", 30, 30)).toEqual({ sign: markLines("dot_high"), words: "" });
   });
 
+  it("is a name of its own on a key beside the display's words, and which of them it is from the top", () => {
+    const { container } = render(<KeyPrint name="cba3" title="Command button 3" size={13} w={100} h={50} />);
+    expect(container.textContent).toBe("Command 3");
+    expect([...container.querySelectorAll("rect")].map((r) => r.hasAttribute("data-nth"))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
   it("is in no way what the key is called: a sign is hidden from who hears the page", () => {
     const { container } = render(<KeyPrint name="home" title="Desk key" size={13} w={56} h={48} mark="programs" />);
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");

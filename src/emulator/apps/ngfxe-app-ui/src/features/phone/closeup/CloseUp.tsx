@@ -7,18 +7,8 @@
 // (`../PhoneUi.tsx`), so a key pressed here is that key of the phone. The page's controls lie beside the element whose
 // keys are the phone's.
 
-import {
-  memo,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-  type RefObject,
-} from "react";
+import { memo, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { KeyboardIcon } from "lucide-react";
 
 import type { Hands } from "../../../model/input/latch";
 import {
@@ -67,7 +57,7 @@ import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
-import { fitted, KeyPrint, printSize, together } from "./KeyPrint";
+import { KeyPrint, printSize, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
 import { KeyboardPicture } from "./KeyboardPicture";
 import type { KeyboardPhoto } from "./photo";
@@ -82,7 +72,7 @@ import { WordCopy } from "./WordCopy";
 /** What the view decides of a close up beside its room. */
 export type CloseUpChoice = Omit<
   CloseUpAsk,
-  "w" | "h" | "dpr" | "letters" | "programs" | "photo" | "ends" | "corner" | "foot" | "away"
+  "w" | "h" | "dpr" | "letters" | "programs" | "copied" | "photo" | "ends" | "corner" | "foot" | "away"
 >;
 
 interface CloseUpProps {
@@ -158,6 +148,7 @@ export function CloseUp({
   const room = useMemo(() => heldRoom(lies, free), [lies, free]);
   const [letters, setLetters] = useState(false);
   const [programs, setPrograms] = useState(false);
+  const copied = useApp((s) => s.commandWords[phone.key] === true);
   const cardOff = useCardOff();
   const silent = useStorageSilent();
   const rail = useRail();
@@ -193,13 +184,14 @@ export function CloseUp({
         dpr: room.dpr,
         letters,
         programs,
+        copied,
         photo: photo?.photo ?? null,
         ends,
         corner,
         foot: kept.foot,
         away: atFoot > 0 ? Math.max(0, bars().line - atFoot) : 0,
       }),
-    [face, facts, choice, room, atFoot, letters, programs, photo, ends, corner, kept],
+    [face, facts, choice, room, atFoot, letters, programs, copied, photo, ends, corner, kept],
   );
 
   // the canvas a whole number of times the display's own pixels, at least as large as it is shown: drawn smaller than
@@ -246,7 +238,7 @@ export function CloseUp({
   }, [stageCame]);
   useTyping(box);
 
-  // the programs' names in one size
+  // the programs' names in one size, and the command keys' beside them
   const words = useMemo(
     () =>
       together(
@@ -259,11 +251,6 @@ export function CloseUp({
       ),
     [layout, facts, face],
   );
-  // the layout's own keys too, as the programs' beside them, or as both of them over the letters
-  const ownSize =
-    layout.programs === null
-      ? words
-      : Math.min(...["Arrows", "Programs"].map((word) => fitted(word, 13, layout.programs?.w ?? 0)));
   const down = (key: number) => isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
   const chr = face.typing?.third;
   const withChr = chr !== undefined && down(chr);
@@ -427,33 +414,25 @@ export function CloseUp({
             </div>
             {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
             {layout.swap === null ? null : (
-              <OwnKey
+              <BoardKey
                 at={layout.swap}
-                size={ownSize}
-                data-swap={letters ? "arrows" : "letters"}
+                to={letters ? "arrows" : "letters"}
                 onClick={() => {
                   setLetters(!letters);
                   setPrograms(false);
                   ui.focusStage();
                 }}
-              >
-                {letters ? "Arrows" : "ABC 123"}
-              </OwnKey>
+              />
             )}
             {layout.programs === null ? null : (
-              <OwnKey
+              <BoardKey
                 at={layout.programs}
-                size={ownSize}
-                data-swap="programs"
-                data-down={programs ? "" : undefined}
-                aria-pressed={programs}
+                to={programs ? "numbers" : "programs"}
                 onClick={() => {
                   setPrograms(!programs);
                   ui.focusStage();
                 }}
-              >
-                Programs
-              </OwnKey>
+              />
             )}
           </HeldBox>
         </NoteStripContext>
@@ -471,24 +450,50 @@ export function CloseUp({
   );
 }
 
-/** A key of the layout itself, in the look of the phone's. */
-function OwnKey({
-  at,
-  size,
-  children,
-  ...button
-}: { at: Box; size: number; children: string } & ComponentProps<"button">) {
+/** The keys that a press of the layout's own ones has: the word on the key, and all of them in the tip and read out. */
+const BOARDS = {
+  letters: { word: "ABC 123", all: "Letters and numbers" },
+  arrows: { word: "Arrows", all: "Arrows and programs" },
+  programs: { word: "Programs", all: "Programs" },
+  numbers: { word: "Numbers", all: "Numbers and signs" },
+} as const;
+
+/** Such a key's sign, the room between it and the word and at their ends, and the word's sizes, CSS pixels: a key too
+ *  narrow for the least of them beside the sign has the word under it. */
+const BOARD_SIGN = 16;
+const BOARD_ROOM = 13;
+const BOARD_WORD = { most: 12, least: 10.5 };
+/** How wide the widest of the words is, in its size: one for all of them, so they are one size. */
+const BOARD_WIDE = 4.4;
+
+/** A key of the layout itself, which changes the keys: no key of the phone, so in the look of the page's bar, a sign and
+ *  a word in a hairline, no cap. The word says where it leads. */
+function BoardKey({ at, to, onClick }: { at: Box; to: keyof typeof BOARDS; onClick: () => void }) {
+  const { word, all } = BOARDS[to];
+  const fits = (w: number) => Math.min(BOARD_WORD.most, w / BOARD_WIDE);
+  const beside = fits(at.w - BOARD_SIGN - BOARD_ROOM);
+  const under = fits(at.w - BOARD_ROOM / 2);
+  const over = beside < BOARD_WORD.least && at.h >= BOARD_SIGN + under + BOARD_ROOM / 2;
   return (
-    <button
-      type="button"
-      className={styles.key}
-      style={{ ...placed(at), ...printSize(size) }}
-      data-look="cap"
-      data-own=""
-      {...button}
-    >
-      <span className={cn(styles.own, styles.sized)}>{children}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className={cn(styles.key, styles.ownKey)}
+          style={{ ...placed(at), ...printSize(over ? under : beside) }}
+          data-own=""
+          data-swap={to}
+          aria-label={all.includes(word) ? all : `${word}, ${all.toLowerCase()}`}
+          onClick={onClick}
+        >
+          <span className={cn(styles.own, styles.sized, over ? styles.stacked : styles.beside)}>
+            <KeyboardIcon size={BOARD_SIGN} strokeWidth={1.75} aria-hidden="true" />
+            {word}
+          </span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">{all}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -546,7 +551,7 @@ const Key = memo(function Key({
         <KeyPrint
           name={name}
           title={face.titles?.[k.key] ?? title}
-          size={facts.programs.includes(k.key) ? words : b.h >= 60 ? 15 : 13}
+          size={facts.programs.includes(k.key) || facts.words.includes(k.key) ? words : b.h >= 60 ? 15 : 13}
           w={b.w}
           h={b.h}
           mark={mark}
@@ -649,7 +654,14 @@ const Pads = memo(function Pads({
         const [cx, cy] = [own.x + own.w / 2, own.y + own.h / 2];
         if (at === "centre")
           return b.w < 20 ? null : (
-            <text key={name} className={styles.ok} x={cx} y={cy} dy="0.36em" fontSize={Math.min(17, b.w * 0.46)}>
+            <text
+              key={name}
+              className={styles.ok}
+              x={cx}
+              y={cy}
+              dy="0.36em"
+              fontSize={Math.min(17, Math.min(b.w, b.h) * 0.46)}
+            >
               OK
             </text>
           );

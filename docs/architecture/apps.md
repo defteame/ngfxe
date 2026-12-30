@@ -604,11 +604,14 @@ kept for the phone in all of its positions, until another way is chosen.
   the display or at both its sides as on the case, whichever leaves the display larger. None is under 44 px but a
   letter's, and the page held on its side shows the display no smaller than the page that stands, where the window has
   the room.
-- The keys beside a display that shows their words stand beside those words. On an upright page they are under the
-  display, each with a copy of its word, taken from the display's picture (`features/phone/closeup/words.ts`).
-- On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. The buttons *ABC 123*
-  and *Arrows* go from one to the other. On an upright page *Programs* has the programs' keys in the place of two rows
-  of the letters' page.
+- Beside a display that shows what the keys at its side do, the display's words are these keys. An upright page draws
+  the keys themselves, *Command 1* to *Command 4*, since a program that fills the display shows no words. *Display's
+  words on the command keys* in *View* puts a copy of each word there, taken from the display's picture
+  (`features/phone/closeup/words.ts`).
+- On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. *ABC 123* and *Arrows* go
+  from one to the other, at the lower left of both. With the letters *Programs* and *Numbers* change some of the rows
+  for the programs' keys and back. These keys are the page's own: a sign of a keyboard and a word in a thin line, no
+  ground of a key. The word says what comes.
 - The picture of the keyboard is a view of the skin, whose side is `keyboard`
   ([the format](../formats/skin.md#a-keyboard-by-itself)). Without it the arrangement is not offered.
 - Before a picture with a whole keyboard, a screen reader has a button that goes past its keys

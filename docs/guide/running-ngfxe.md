@@ -193,6 +193,8 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
   middle and the keys under it.
 - *ABC 123* shows the 9500's letters, and *Arrows* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
   to keep it down for the next key.
+- The four buttons beside the 9500's display do what the words next to them say. With *Screen and keys*, tap the words
+  themselves. In *Upright* they are the keys *Command 1* to *Command 4*, and *View* can put the display's words on them.
 - *Close lid* and *Open lid* close and open the 9500, and so does F8. Closed, it is a telephone with a small display and
   its own keys: letters are typed with the lid open.
 - Every start of the 9500 begins closed, and ngfxe switches the telephone on for you. The small display stays dark for

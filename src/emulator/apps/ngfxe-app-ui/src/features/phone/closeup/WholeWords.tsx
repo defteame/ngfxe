@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The words a display shows for the keys beside it, on the whole phone: each is that key too, as in the close up.
+// The words a display shows for the keys beside it, on a whole phone whose picture has none of these keys: each is its
+// key, as in the close up (`wordKeys` in `../../../model/skin/closeUp.ts`).
 
 import { useEffect, useState, type RefObject } from "react";
 
@@ -10,9 +11,6 @@ import type { PhoneSession } from "../../../store/store";
 import { holdHandlers, isShownDown, usePhoneUi } from "../PhoneUi";
 import { seenScreen } from "../stage/stageGeometry";
 import styles from "./CloseUp.module.css";
-
-/** The place of a key at its word on the display, where the key itself is shown too (`isShownDown`). */
-const WORD = "word";
 
 /** The display's place in the phone's box, in the box's own pixels. */
 function displayIn(box: HTMLElement): Box | null {
@@ -26,10 +24,13 @@ function displayIn(box: HTMLElement): Box | null {
 export function WholeWords({
   phone,
   facts,
+  keys,
   box,
 }: {
   phone: PhoneSession;
   facts: CloseUpFacts;
+  /** The keys that are their words here. */
+  keys: readonly number[];
   box: RefObject<HTMLElement | null>;
 }) {
   const ui = usePhoneUi();
@@ -49,7 +50,7 @@ export function WholeWords({
   }, [box]);
   if (at === null) return null;
   const [kx, ky] = [at.w / facts.display.w, at.h / facts.display.h];
-  return facts.words.map((key, i) => {
+  return keys.map((key, i) => {
     const { x, y, w, h } = wordPart(facts, i);
     return (
       <div
@@ -63,8 +64,7 @@ export function WholeWords({
         }}
         data-key={phone.face.names[key] ?? ""}
         data-look="word"
-        data-place={WORD}
-        data-down={isShownDown(ui, phone.status, key, WORD, true) ? "" : undefined}
+        data-down={isShownDown(ui, phone.status, key) ? "" : undefined}
         aria-hidden="true"
         {...holdHandlers(ui.hands, ui, key, false)}
       />

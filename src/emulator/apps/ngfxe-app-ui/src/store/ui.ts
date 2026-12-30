@@ -130,6 +130,10 @@ export const SHOWN_AS_KEY = "ngfxe.shown-as";
 /** The key the phones whose page is kept upright are kept under, per browser: JSON, a phone's key to `true`. */
 export const UPRIGHT_KEY = "ngfxe.upright";
 
+/** The key the phones whose command keys have the display's words are kept under, per browser: JSON, their keys to
+ *  `true`. */
+export const COMMAND_WORDS_KEY = "ngfxe.command-words";
+
 /** The key the page's turn is kept under, per browser: JSON (`PageTurn`). */
 export const PAGE_TURN_KEY = "ngfxe.page-turn";
 
@@ -216,6 +220,12 @@ export const shownAsOf = (kept: string | null | undefined): ShownAsKept =>
 export const saidOf = (kept: string | null | undefined): Readonly<Record<string, true>> =>
   keptBy(kept, (v) => (v === true ? true : null));
 
+/** The same with `key` said, or no more. */
+function saidAnew(before: Readonly<Record<string, true>>, key: string, on: boolean): Readonly<Record<string, true>> {
+  const { [key]: _, ...others } = before;
+  return on ? { ...others, [key]: true } : others;
+}
+
 /** The key a phone's fast start is kept under, per browser: `on`, else off. */
 export const FAST_START_KEY = "ngfxe.start.fast";
 
@@ -284,6 +294,9 @@ export interface UiState {
   keyboardPictured: boolean;
   /** The phones the person keeps the page upright for on a phone's window, whatever the pose, kept in this browser. */
   upright: Readonly<Record<string, true>>;
+  /** The phones whose command keys, drawn on an upright page, have the words of their display, not names of their own,
+   *  kept in this browser; none unless chosen. */
+  commandWords: Readonly<Record<string, true>>;
   /** How the page lies with a phone held sideways, kept in this browser. */
   pageTurn: PageTurn;
   /** The phones, by their keys, on whose display a finger aims before the pen touches (`../model/input/aim.ts`), kept
@@ -368,6 +381,8 @@ export interface UiSlice extends UiState {
   noteShown(shown: ShownAs | null, pictured?: boolean): void;
   /** The page upright under the phone on it, or turned with it, kept in this browser. */
   setUpright(on: boolean): void;
+  /** The display's words on the command keys of the phone on the page, or their names, kept in this browser. */
+  setCommandWords(on: boolean): void;
   setPageTurn(part: Partial<PageTurn>): void;
   /** On this phone a finger aims first from now on, or touches at once, kept in this browser. */
   setPrecisePen(key: string, on: boolean): void;
@@ -449,6 +464,7 @@ export function uiSlice(
     shownNow: null,
     keyboardPictured: false,
     upright: saidOf(prefs.get(UPRIGHT_KEY)),
+    commandWords: saidOf(prefs.get(COMMAND_WORDS_KEY)),
     pageTurn: pageTurnOf(prefs.get(PAGE_TURN_KEY)),
     precisePens: precisePensOf(prefs.get(PRECISE_PEN_KEY)),
     turnSeen: prefs.get(TURN_KEY) !== null,
@@ -548,10 +564,17 @@ export function uiSlice(
     setUpright(on) {
       const { phone, upright: before } = get();
       if (phone === null) return;
-      const { [phone.key]: _, ...others } = before;
-      const upright = on ? { ...others, [phone.key]: true as const } : others;
+      const upright = saidAnew(before, phone.key, on);
       prefs.set(UPRIGHT_KEY, JSON.stringify(upright));
       set({ upright });
+    },
+
+    setCommandWords(on) {
+      const { phone, commandWords: before } = get();
+      if (phone === null) return;
+      const commandWords = saidAnew(before, phone.key, on);
+      prefs.set(COMMAND_WORDS_KEY, JSON.stringify(commandWords));
+      set({ commandWords });
     },
 
     setPageTurn(part) {

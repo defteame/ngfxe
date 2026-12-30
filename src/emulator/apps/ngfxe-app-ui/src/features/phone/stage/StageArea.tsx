@@ -44,7 +44,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { laidBoxOf, laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
 
 import type { Core } from "../../../core/types";
-import type { CloseUpFacts } from "../../../model/skin/closeUp";
+import { wordKeys, type CloseUpFacts } from "../../../model/skin/closeUp";
 import { shownPose, shownViews } from "../../../model/skin/views";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
@@ -509,6 +509,14 @@ export function StageArea({
     () => (shownDpr === room.dpr ? sceneAt(phone.scale) : layAt(phone.scale, shownDpr)),
     [sceneAt, layAt, phone.scale, shownDpr, room.dpr],
   );
+  // the keys that are their words on the display, where the phone is shown without them
+  const words = useMemo(
+    () =>
+      facts === null
+        ? []
+        : wordKeys(facts, new Set(scene.items.flatMap((i) => i.places.flatMap((p) => ("key" in p ? [p.key] : []))))),
+    [facts, scene],
+  );
   // on a larger window, and for what the phone wants on every one, the strip's room is the phone's until it would lie
   // on it, then its own for as long as it stands
   const line = heldBox(lies, free, {
@@ -700,8 +708,8 @@ export function StageArea({
                     <EdgePills phone={phone} scene={scene} />
                     <KeyNames phone={phone} scene={scene} room={room} />
                     {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
-                    {facts !== null && facts.words.length > 0 && facts.pose === pose ? (
-                      <WholeWords phone={phone} facts={facts} box={box} />
+                    {facts !== null && words.length > 0 && facts.pose === pose ? (
+                      <WholeWords phone={phone} facts={facts} keys={words} box={box} />
                     ) : null}
                     <StartLine at={scene.items[scene.anchor]?.screens[0]?.box} />
                     {facts !== null && facts.pose === pose && !facts.display.touch ? (

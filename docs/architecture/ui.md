@@ -756,8 +756,9 @@ always stays.
 
 *View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
 shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
-screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Turn with my
-phone*, *Turn the menus*, whose words say what its next press turns), then *Appearance*. The View menus of the top bar
+screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Display's
+words on the command keys*, *Turn with my phone*, *Turn the menus*, whose words say what its next press turns), then
+*Appearance*. The View menus of the top bar
 and at the bar's end have the same order. What a state forbids now (a closed lid, *Screen and keys*, a window that lies
 on its side) stays in its place, grey, with its reason where its control was. What a phone can never use is left out, so
 such a row stands after those every phone has. The app's sheet has five tabs, *Actions*, *Content*, *Config*, *Snaps*
@@ -837,10 +838,13 @@ reads, along its lower edge and beside the words at its side (`closeup/Untouched
 or at the next press anywhere, and has no press of its own. A display lower than 120 px on the page says *No touch
 here*.
 
-Only the place that is pressed lights up. A key of the phone may be there twice, on its case and as a word on its
-display. A pointer lights the one it presses. A key of the computer's lights the case's, or the word where no case is
-shown (`isShownDown`). Nothing of the page is drawn on a display at rest: a word there has a grey shade under the mouse
-and a deeper one while it is pressed.
+Only the place that is pressed lights up. A key of the phone may be there twice, on its case and at the page's button
+beside it. A pointer lights the one it presses, a key of the computer's both (`isShownDown`).
+
+A word that a display shows for the key beside it is that key only where the layout has none of these keys, as with the
+9500's display large (`wordKeys`, `src/model/skin/closeUp.ts`). There each of its places presses its key whatever the
+phone shows. Nothing of the page is drawn on a display at rest: such a place has a grey shade under the mouse and a
+deeper one while it is pressed.
 
 No key stays down under a question of the browser's. Every held key is let go of just before `getUserMedia` where the
 browser may ask, because the finger's lift may go to its question and never reach the page. Where the browser has kept

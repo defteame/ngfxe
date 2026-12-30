@@ -14,7 +14,7 @@ import type { SkinRect, SkinView } from "../../../core/types";
 import { emptyStatus } from "../../../model/status/status";
 import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
-import { BAR_KEY, SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui";
+import { BAR_KEY, COMMAND_WORDS_KEY, SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui";
 import { untouchedWords } from "./untouchedWords";
 import { page } from "../../../test/page";
 import { photoSkin } from "../../../test/skins";
@@ -58,7 +58,7 @@ const one = (selector: string): HTMLElement => {
 /** The bar's controls, and the layout's own key that changes the letters for the others. */
 const view = () => one("[data-phone-controls] [data-stage-view]");
 const lid = () => one("[data-phone-controls] [data-pose-switch]");
-const swap = () => one("[data-swap]:not([data-swap=programs])");
+const swap = () => one("[data-swap=letters], [data-swap=arrows]");
 
 /** What the core is told of its keys, by their names. */
 function sent(h: Harness) {
@@ -282,79 +282,75 @@ describe("the keys of a close up", () => {
   });
 });
 
-describe("a key that stands at two places of the page", () => {
-  /** The places of the communicator's second command button: beside the display, and at the display's word for it. */
-  const places = () => {
-    const all = document.querySelectorAll<HTMLElement>('[data-phone-keys] [data-key="cba2"]');
-    const word = [...all].find((k) => k.dataset.look === "word");
-    const own = [...all].find((k) => k !== word);
-    if (word === undefined || own === undefined) throw new Error("not at two places");
-    return { word, own };
-  };
-  const lit = () => {
-    const { word, own } = places();
-    return [own.hasAttribute("data-down"), word.hasAttribute("data-down")];
+describe("the display's words for the command keys", () => {
+  /** The places of the communicator's second command button. */
+  const places = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-phone-keys] [data-key="cba2"]')].map((k) => [
+      k.dataset.look ?? "key",
+      k.hasAttribute("data-down"),
+    ]);
+  /** A press of the display at each of its four words, of 200 lines 85 columns from its right edge. */
+  const pressWords = (pointerType: "mouse" | "touch") => {
+    const lcd = one("[data-phone-keys] [data-lcd]");
+    vi.spyOn(lcd, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 640, 200));
+    for (const [i, y] of [25, 75, 125, 175].entries()) {
+      const at = { clientX: 10 + 600, clientY: 10 + y, pointerId: 20 + i, button: 0, pointerType };
+      fireEvent.pointerDown(lcd, at);
+      fireEvent.pointerUp(lcd, at);
+    }
   };
   /** The phone says it has the button down, or no more. */
   const says = async (h: Harness, down: boolean) => {
     const at = h.store.getState().phone?.face.names.indexOf("cba2") ?? -1;
+    act(() => {
+      h.core.pressKey(at, down);
+    });
     await waitFor(() => {
       expect(h.store.getState().phone?.status.keys_down.includes(at)).toBe(down);
     });
-    return at;
-  };
-  const whole = async () => {
-    page(1440, 900);
-    return running(LID, { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "whole" } }) });
   };
 
-  it("lights only where a pointer presses it", async () => {
-    const h = await whole();
-    for (const [at, only] of [
-      ["own", [true, false]],
-      ["word", [false, true]],
-    ] as const) {
-      expect(lit()).toEqual([false, false]);
-      fireEvent.pointerDown(places()[at], { pointerId: 1, button: 0, pointerType: "mouse" });
-      expect(lit()).toEqual(only);
-      await says(h, true);
-      expect(lit()).toEqual(only);
-      fireEvent.pointerUp(places()[at], { pointerId: 1, button: 0, pointerType: "mouse" });
-      await says(h, false);
-    }
+  it.each([
+    ["at a computer", 1440, 900, false, "mouse"],
+    ["by a finger", 852, 393, true, "touch"],
+  ] as const)("press nothing on the whole phone, whose picture has the keys: %s", async (_, w, h, finger, by) => {
+    page(w, h, finger);
+    const run = await running(LID, { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "whole" } }) });
+    expect(places()).toEqual([["key", false]]);
+    const said = sent(run);
+    pressWords(by);
+    expect(said()).toEqual([]);
+    click("cba2");
+    expect(said()).toEqual(["+cba2", "-cba2"]);
+    // the computer's own key lights the button
+    await says(run, true);
+    expect(places()).toEqual([["key", true]]);
+    await says(run, false);
   });
 
-  it("is still the one pressed place while a slow phone has yet to let go of it", () => {
+  it.each([
+    ["at a computer", 1440, 900, false],
+    ["on a page on its side", 844, 390, true],
+  ])("are the keys where the display is large and has none beside it: %s", async (_, w, h, finger) => {
+    page(w, h, finger);
+    const run = await running(LID, LARGE);
+    expect(places()).toEqual([["word", false]]);
+    const said = sent(run);
+    for (const n of ["cba1", "cba2", "cba3", "cba4"]) click(n);
+    expect(said()).toEqual(["cba1", "cba2", "cba3", "cba4"].flatMap((n) => [`+${n}`, `-${n}`]));
+    await says(run, true);
+    expect(places()).toEqual([["word", true]]);
+    await says(run, false);
+  });
+});
+
+describe("a key that stands at two places of the page", () => {
+  it("is down only where a pointer pressed it, and at both for a key of the computer's", () => {
     const status = { ...emptyStatus(), keys_down: [7] };
-    const ui = { held: new Set<number>(), rocked: new Set<number>(), pressedAt: new Map([[7, "word"]]) };
-    expect(isShownDown(ui, status, 7)).toBe(false);
-    expect(isShownDown(ui, status, 7, "word", true)).toBe(true);
-  });
-
-  it("lights at the button alone for a key of the computer's, whatever a pointer pressed before", async () => {
-    const h = await whole();
-    const { word } = places();
-    fireEvent.pointerDown(word, { pointerId: 1, button: 0, pointerType: "mouse" });
-    const at = await says(h, true);
-    fireEvent.pointerUp(word, { pointerId: 1, button: 0, pointerType: "mouse" });
-    await says(h, false);
-    fireEvent.keyDown(window, { key: "F2", code: "F2" });
-    act(() => {
-      h.core.pressKey(at, true);
-    });
-    await says(h, true);
-    expect(lit()).toEqual([true, false]);
-  });
-
-  it("lights at its word for a key of the computer's where no button is shown", async () => {
-    page(1440, 900);
-    const h = await running(LID, LARGE);
-    act(() => {
-      h.core.pressKey(h.store.getState().phone?.face.names.indexOf("cba2") ?? -1, true);
-    });
-    await says(h, true);
-    const all = document.querySelectorAll<HTMLElement>('[data-phone-keys] [data-key="cba2"]');
-    expect([...all].map((k) => [k.dataset.look, k.hasAttribute("data-down")])).toEqual([["word", true]]);
+    const ui = { held: new Set<number>(), rocked: new Set<number>(), pressedAt: new Map([[7, "edge"]]) };
+    expect([isShownDown(ui, status, 7), isShownDown(ui, status, 7, "edge")]).toEqual([false, true]);
+    const none = { ...ui, pressedAt: new Map<number, string>() };
+    expect([isShownDown(none, status, 7), isShownDown(none, status, 7, "edge")]).toEqual([true, true]);
   });
 });
 
@@ -443,10 +439,9 @@ describe("a phone held sideways in a phone's window", () => {
     const h = await running(LID, LARGE);
     const user = userEvent.setup();
     await user.click(swap());
-    const programs = () => one("[data-swap=programs]");
     expect(key("kb-1")).toBeInTheDocument();
-    await user.click(programs());
-    expect(programs()).toHaveAttribute("aria-pressed", "true");
+    await user.click(one("[data-swap=programs]"));
+    expect(one("[data-swap=numbers]")).toHaveAccessibleName("Numbers and signs");
     expect(document.querySelector('[data-phone-keys] [data-key="kb-1"]')).toBeNull();
     const said = sent(h);
     click("kb-desk");
@@ -457,13 +452,36 @@ describe("a phone held sideways in a phone's window", () => {
     expect(key("kb-q")).toBeInTheDocument();
   });
 
+  it("has keys of its own that look like none of the phone's, by a word and all that is behind it", async () => {
+    page(844, 390, true);
+    await running(LID, LARGE);
+    const own = () => [...document.querySelectorAll<HTMLElement>("[data-own]")];
+    /** Each of them by its word and its name; every one with the keyboard's sign, and none in the phone's keys. */
+    const said = () => {
+      for (const k of own()) {
+        expect(k.querySelector("svg.lucide-keyboard")).not.toBeNull();
+        expect(k).not.toHaveAttribute("data-look");
+        expect(k.closest("[data-phone-keys]")).toBeNull();
+      }
+      return own().map((k) => [k.textContent, k.getAttribute("aria-label")]);
+    };
+    const arrows = ["Arrows", "Arrows and programs"];
+    expect(said()).toEqual([["ABC 123", "ABC 123, letters and numbers"]]);
+    fireEvent.click(swap());
+    expect(said()).toEqual([arrows, ["Programs", "Programs"]]);
+    fireEvent.click(one("[data-swap=programs]"));
+    expect(said()).toEqual([arrows, ["Numbers", "Numbers and signs"]]);
+    // no other control of the page's is among the keys
+    expect(document.querySelectorAll("[data-close-up] [data-swap]")).toHaveLength(own().length);
+  });
+
   it("leaves the programs there while nothing is pressed, and takes them away at another key or their own", async () => {
     page(844, 390, true);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       await running(LID, LARGE);
       fireEvent.click(swap());
-      const programs = () => one("[data-swap=programs]");
+      const programs = () => one("[data-swap=programs], [data-swap=numbers]");
       const there = () => document.querySelector('[data-phone-keys] [data-key="kb-1"]') === null;
       fireEvent.click(programs());
       await act(() => vi.advanceTimersByTimeAsync(20_000));
@@ -704,6 +722,33 @@ describe("a phone held sideways in a window that stands", () => {
     });
     expect([shown(), ...lies()]).toEqual([null, 90, false]);
     expect(JSON.parse(h.deps.stored.get(UPRIGHT_KEY) ?? "{}")).toEqual({});
+  });
+
+  it("has names of its own on the command keys, whatever the display shows, or its words for who wants them", async () => {
+    const h = await standing(LID);
+    act(() => {
+      h.store.getState().setUpright(true);
+    });
+    expect(shown()).toBe("upright");
+    const command = () => [1, 2, 3, 4].map((n) => key(`cba${String(n)}`));
+    const words = () => command().map((k) => [k.textContent, k.querySelector("canvas") !== null]);
+    const named = [1, 2, 3, 4].map((n) => [`Command ${String(n)}`, false]);
+    expect(words()).toEqual(named);
+    // and these alone press them: no place on the display does
+    expect(document.querySelector('[data-phone-keys] [data-look="word"]')).toBeNull();
+    expect(command().map((k) => k.getAttribute("aria-label"))).toEqual(
+      [1, 2, 3, 4].map((n) => `Command button ${String(n)}`),
+    );
+    act(() => {
+      h.store.getState().setCommandWords(true);
+    });
+    expect(words()).toEqual(named.map(() => ["", true]));
+    expect(JSON.parse(h.deps.stored.get(COMMAND_WORDS_KEY) ?? "{}")).toEqual({ [LID]: true });
+    act(() => {
+      h.store.getState().setCommandWords(false);
+    });
+    expect(words()).toEqual(named);
+    expect(JSON.parse(h.deps.stored.get(COMMAND_WORDS_KEY) ?? "{}")).toEqual({});
   });
 
   it("stands with its page from a form's first field on until the form is gone, whatever has the keyboard", async () => {

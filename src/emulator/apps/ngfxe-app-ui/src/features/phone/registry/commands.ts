@@ -47,6 +47,7 @@ import {
   PackagePlusIcon,
   PaletteIcon,
   PanelLeftIcon,
+  PanelRightIcon,
   PauseIcon,
   PhoneIcon,
   PhoneOffIcon,
@@ -181,6 +182,9 @@ function popPortOf(p: PhoneSession): { choices: { value: string; label: string }
 /** What the finger that aims first is called wherever it is switched on. */
 export const PRECISE_PEN = "Precise pen";
 
+/** What the display's words on the keys drawn for them are called. */
+export const COMMAND_WORDS = "Display's words on the command keys";
+
 /** A command as a placement shows it now. */
 export type Item = KitItem<Placement>;
 export type Registration = KitRegistration<Ctx, Placement, Menu>;
@@ -270,6 +274,15 @@ function turnWaits(ctx: Ctx, p: PhoneSession): string | null {
   if (large !== null) return large;
   if (windowLies(ctx) === "lies") return STANDS_ONLY;
   return ways.some((w) => w.id === "upright" && w.on) ? `${WAYS.upright} is on` : "Not in this position";
+}
+
+/** Why a phone's command keys have no word of their own to choose now: only a page that stands draws them; elsewhere
+ *  the word on the display is the key. */
+function commandsWait(ctx: Ctx, p: PhoneSession): string | null {
+  const lid = waysNow(ctx, p).find((w) => w.id === "large")?.waits ?? null;
+  if (lid !== null) return lid;
+  if (windowLies(ctx) === "lies") return STANDS_ONLY;
+  return isLarge(ctx.s.shownNow) && frameNow().turn === 0 ? null : `${WAYS.upright} only`;
 }
 
 /** The running phone's registrations, in menu order. */
@@ -1226,6 +1239,32 @@ const PHONE: readonly PhoneRegistration[] = [
           on,
           run: () => {
             ctx.s.setPrecisePen(p.key, !on);
+          },
+        },
+      ];
+    },
+  },
+  {
+    // on the keys an upright page draws for the display's words, those words as they are now, for a person who wants them
+    // there: a program that fills the display has none (`../closeup/WordCopy.tsx`)
+    id: "command-words",
+    menu: "View",
+    kind: "ticks",
+    compact: "switch",
+    at: ["palette", "view"],
+    items: (ctx, p) => {
+      if (!ctx.narrow || !hasWays(p.face) || !p.face.displays.some((d) => d.commands !== undefined)) return [];
+      const on = ctx.s.commandWords[p.key] === true;
+      return [
+        {
+          id: "command-words",
+          words: COMMAND_WORDS,
+          keywords: ["labels", "copy", "softkeys", "buttons", "upright"],
+          icon: PanelRightIcon,
+          on,
+          ...greyed(commandsWait(ctx, p)),
+          run: () => {
+            ctx.s.setCommandWords(!on);
           },
         },
       ];

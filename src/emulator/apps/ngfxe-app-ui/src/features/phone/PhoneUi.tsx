@@ -118,20 +118,18 @@ export function usePhoneUi(): PhoneUi {
  *  that rocks it are the pointer's alone: the machine lets go of the last direction a moment later (much later on a
  *  slow phone), and two would show down.
  *
- *  A key may stand at more than one place of the page: a button beside the display and the word the display shows for
- *  it. Only the place that is pressed shows it, never its twin: `place`, this one's name (its element's `data-place`).
- *  A key pressed at no place, by the computer's keyboard, is shown at the key itself and not at a word that `stands
- *  for` it. */
+ *  A key may stand at more than one place of the page: on the phone's picture and at the page's button beside it. Only
+ *  the place that is pressed shows it, never its twin: `place`, this one's name (its element's `data-place`). A key
+ *  pressed at no place, by the computer's keyboard, is shown at each. */
 export function isShownDown(
   ui: Pick<PhoneUi, "held" | "rocked" | "pressedAt">,
   status: SteadyStatus,
   key: number,
   place = "",
-  standsFor = false,
 ): boolean {
   if (!ui.held.has(key) && (!keyDown(status, key) || ui.rocked.has(key))) return false;
   const at = ui.pressedAt.get(key);
-  return at === undefined ? !standsFor : at === place;
+  return at === undefined || at === place;
 }
 
 /** The place a pointer's target is a key at; undefined: a key's only one, or beside a key. */

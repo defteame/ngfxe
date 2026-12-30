@@ -531,6 +531,22 @@ describe("the commands' registry", () => {
     expect(ids("view", ctx(await phone(), { finger: true }))).not.toContain("precise-pen");
   });
 
+  it("offers the display's words on the command keys to a phone's window, for a phone with such keys alone", async () => {
+    const s = await phone("phone:communicator", { tickMs: 20, skins: "communicator" });
+    const row = (more: Partial<Ctx>) =>
+      itemsFor("view", ctx(s, more))
+        .flatMap((g) => g.items)
+        .find((i) => i.id === "command-words");
+    expect(row({ narrow: false })).toBeUndefined();
+    expect(row({ narrow: true })).toMatchObject({ words: "Display's words on the command keys", on: false });
+    row({ narrow: true })?.run();
+    expect(row({ narrow: true })).toMatchObject({ on: true });
+    expect(s.store.getState().commandWords).toEqual({ "phone:communicator": true });
+    s.store.getState().stop(true);
+    const other = await phone("phone:wide", { tickMs: 20, skins: "wide" });
+    expect(ids("view", ctx(other, { narrow: true }))).not.toContain("command-words");
+  });
+
   it("offers a registration added to the list in every placement it names, with nothing else to edit", async () => {
     const s = await phone();
     const added: Registration = {

@@ -55,6 +55,7 @@ const ROWS: readonly (readonly [string, string])[] = [
   ["pose", "Pose"],
   ["views", "Views"],
   ["precise-pen", "Precise pen"],
+  ["command-words", "Display's words on the command keys"],
   ["turn-with", "Turn with my phone"],
   ["turn-round", "Turn the menus"],
 ];
@@ -193,6 +194,7 @@ describe("View", () => {
           immersive: undefined,
           size: large ? "Fills the screen" : undefined,
           look: large ? "Whole phone only" : undefined,
+          "command-words": lid ?? flat ?? (large ? undefined : "Upright only"),
           "turn-with": lid ?? flat ?? (across ? "Upright is on" : undefined),
           "turn-round": lid ?? flat ?? (across ? "Upright is on" : undefined),
         };

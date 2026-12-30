@@ -21,6 +21,7 @@ import { DEV_DETAILS_KEY } from "./log";
 import { STAGE_KEY, stageKey } from "./store";
 import {
   BAR_KEY,
+  COMMAND_WORDS_KEY,
   DEVELOPER_KEY,
   DITHER_AMOUNT_KEY,
   DITHER_KIND_KEY,
@@ -50,6 +51,7 @@ describe("the kept settings' keys", () => {
       BAR_KEY,
       BUZZ_KEY,
       BUZZ_LEVEL_KEY,
+      COMMAND_WORDS_KEY,
       COUNTS_KEY,
       DENSITY_KEY,
       DEV_DETAILS_KEY,
@@ -89,6 +91,7 @@ describe("the kept settings' keys", () => {
       BAR_KEY: "ngfxe.bar",
       BUZZ_KEY: "ngfxe.vibra.buzz",
       BUZZ_LEVEL_KEY: "ngfxe.vibra.buzz.level",
+      COMMAND_WORDS_KEY: "ngfxe.command-words",
       COUNTS_KEY: "ngfxe.counts",
       DENSITY_KEY: "ngfxe.density",
       DEV_DETAILS_KEY: "ngfxe.log.developer",
