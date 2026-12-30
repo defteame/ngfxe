@@ -1230,7 +1230,8 @@ allow = [
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-second-wd2.ts", hits = 2, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-wd2.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-wd2.ts", hits = 1, until = "the web modules named by data, not by family" },
-  { path = "src/emulator/libs/app/ngfxe-core/src/worker-upp-omap1.ts", hits = 3, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-upp-omap1.ts", hits = 5, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-second-upp-omap1.ts", hits = 3, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-upp-omap1.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-upp-omap1.ts", hits = 1, until = "the web modules named by data, not by family" },
 ]

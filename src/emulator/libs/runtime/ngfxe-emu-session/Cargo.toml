@@ -25,7 +25,7 @@ wd2 = ["ngfxe-assembly/wd2", "dep:ngfxe-fw-facade", "second-core"]
 second-core = ["ngfxe-assembly/second-core"]
 # The `upp-omap1` family, in bring-up, in no default bundle: the joined machine and the catalogue's family. Selects
 # crates, never behaviour.
-upp-omap1 = ["ngfxe-assembly/upp-omap1"]
+upp-omap1 = ["ngfxe-assembly/upp-omap1", "second-core"]
 dsp-lle = ["ngfxe-assembly/dsp-lle"]
 xlat-wasm = ["dsp-lle", "ngfxe-assembly/xlat-wasm"]
 # The MCU's translator in the browser executor, through the web core's LLE module (the page's `?mcuxlat=off` turns it

@@ -41,7 +41,7 @@ second-core = []
 joined = ["node-upp", "dep:ngfxe-links", "ngfxe-node-upp?/line-out"]
 #
 # The OMAP1 node crate, which builds an application engine beside a UPP step node.
-node-omap1 = ["joined", "dep:ngfxe-node-omap1"]
+node-omap1 = ["joined", "dep:ngfxe-node-omap1", "second-core"]
 #
 # The `upp-omap1` family, in bring-up, in no default bundle: two-node boards, a UPP modem beside an OMAP1 application
 # engine.

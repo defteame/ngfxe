@@ -46,6 +46,8 @@ const onRing = (tail: number, head: number) => (tail < head ? tail - head + TURN
 /** The longest order (a start: the DSP's memories, a window of the SDRAM and one of the flash) and the longest state. */
 const ORDER_BYTES = 6 << 20;
 const BODY_BYTES = 1 << 20;
+/** The longest order of a DSP whose window shows 8 MB of the flash. */
+export const WHOLE_DIE = 10 << 20;
 
 /** What the second worker sleeps for besides an order (`Until`): nothing, a step passed, room for an item. */
 const FOR_ORDER = 1;
@@ -70,7 +72,8 @@ const WATCH_MS = 1000;
 const SLEEP_MS = 50;
 const SLEEPS = 200;
 
-const BYTES = WORDS * 4 + RING * 4 + ORDER_BYTES + BODY_BYTES;
+/** The buffer's bytes without its orders, which it ends in. */
+const BYTES = WORDS * 4 + RING * 4 + BODY_BYTES;
 
 class Line {
   readonly h: Int32Array;
@@ -80,8 +83,8 @@ class Line {
   constructor(sab: SharedArrayBuffer) {
     this.h = new Int32Array(sab, 0, WORDS);
     this.ring = new Uint32Array(sab, WORDS * 4, RING);
-    this.orders = new Uint8Array(sab, (WORDS + RING) * 4, ORDER_BYTES);
-    this.bodies = new Uint8Array(sab, (WORDS + RING) * 4 + ORDER_BYTES, BODY_BYTES);
+    this.bodies = new Uint8Array(sab, (WORDS + RING) * 4, BODY_BYTES);
+    this.orders = new Uint8Array(sab, BYTES);
   }
 
   /** Waits while word `k` is `was`: a while awake, then asleep, at most `ms`. Whether it slept that long for nothing. */
@@ -211,9 +214,10 @@ export class FarEnd {
   #words: Uint32Array;
   /** The order taken last. All of them use this one buffer: the module's glue copies an order into the module's memory
    *  before the module goes on, and only `order` writes here, which the module calls when it is done with the one before. */
-  #order = new Uint8Array(ORDER_BYTES);
+  #order: Uint8Array<ArrayBuffer>;
   constructor(sab: SharedArrayBuffer, memory: WebAssembly.Memory) {
     this.#l = new Line(sab);
+    this.#order = new Uint8Array(this.#l.orders.length);
     this.#memory = memory;
     this.#words = new Uint32Array(memory.buffer);
   }
@@ -361,8 +365,9 @@ function hold(lock: string): Promise<boolean> {
   });
 }
 
-/** Leaves the hook on this scope: the second worker is started by `spawn` when a phone first asks for it. */
-export function secondCore(spawn: () => Worker): SecondCore | null {
+/** Leaves the hook on this scope: the second worker is started by `spawn` when a phone first asks for it. No order is
+ *  longer than `orders` bytes. */
+export function secondCore(spawn: () => Worker, orders = ORDER_BYTES): SecondCore | null {
   if (typeof Worker !== "function" || !canShare() || navigator.hardwareConcurrency < CORES) return null;
   let sab: SharedArrayBuffer | null = null;
   let worker: Worker | null = null;
@@ -383,7 +388,7 @@ export function secondCore(spawn: () => Worker): SecondCore | null {
   const hook: SecondCore = {
     near(module) {
       if (sab === null) {
-        sab = new SharedArrayBuffer(BYTES);
+        sab = new SharedArrayBuffer(BYTES + orders);
         const h = new Int32Array(sab, 0, WORDS);
         try {
           const w = spawn();

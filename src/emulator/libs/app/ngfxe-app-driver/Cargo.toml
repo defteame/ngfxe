@@ -67,7 +67,13 @@ wd2 = ["ngfxe-emu-session/wd2", "ngfxe-app-shell/wd2", "ngfxe-emu-factory?/wd2",
 # the shell, its models offered beside the table's (the desktop's table, the shell's intake) and its application engine's
 # DiskOnChip read beside the modem's NOR; the native layer builds both from Nokia's package. `ngfxe-desktop`'s
 # `upp-omap1` turns it on. Selects crates and code, never what a phone of one node does.
-upp-omap1 = ["ngfxe-emu-session/upp-omap1", "ngfxe-app-shell/upp-omap1", "ngfxe-emu-factory?/upp-omap1", "watch"]
+upp-omap1 = [
+  "ngfxe-emu-session/upp-omap1",
+  "ngfxe-app-shell/upp-omap1",
+  "ngfxe-emu-factory?/upp-omap1",
+  "second-core",
+  "watch",
+]
 # The page's second worker for a processor of the phone (`src/web/second.rs`): a family whose phones can use one turns it
 # on.
 second-core = ["ngfxe-emu-session/second-core"]

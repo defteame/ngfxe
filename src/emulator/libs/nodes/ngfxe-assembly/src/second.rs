@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A processor of a phone run ahead on a processor core the host lends, in a module of its own (`ngfxe_node_tiku::line`,
-//! `ngfxe_node_wd2::serve`): the service at the far end of the line, over the catalogue's boards. An order's first byte
-//! names the family whose second node it makes.
+//! `ngfxe_node_wd2::serve`, `ngfxe_node_upp::serve_second`): the service at the far end of the line, over the
+//! catalogue's boards. An order's first byte names the family whose second node it makes.
 
 #[cfg(all(feature = "node-wd2", not(target_arch = "wasm32")))]
 use alloc::boxed::Box;
@@ -17,7 +17,7 @@ use ngfxe_emu_core::{build::Spawner, line::NearLine};
 
 /// One service at the far end of `l`; false where the phone asked for cannot be served.
 pub fn serve(l: &mut dyn FarLine) -> bool {
-    #[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
+    #[cfg(any(feature = "node-tiku", feature = "node-wd2", feature = "node-upp"))]
     let find = |id: &str| {
         let b = ngfxe_catalogue::CATALOGUE.board(id)?;
         ResolvedNode::of(b, b.step_node.id)
@@ -27,6 +27,10 @@ pub fn serve(l: &mut dyn FarLine) -> bool {
     #[cfg(feature = "node-wd2")]
     if order.first() == Some(&ngfxe_node_wd2::MAKE) {
         return ngfxe_node_wd2::serve(l, &order, find, |b| Some(ngfxe_vnet::Vnet::of_facts(b)?));
+    }
+    #[cfg(feature = "node-upp")]
+    if order.first() == Some(&ngfxe_node_upp::MAKE_UPP) {
+        return ngfxe_node_upp::serve_second(l, &order, find, |b| Some(ngfxe_vnet::Vnet::of_facts(b)?));
     }
     #[cfg(feature = "node-tiku")]
     return ngfxe_node_tiku::line::serve(&mut Again(l, Some(order)), find);

@@ -12,6 +12,7 @@ import {
   type SecondHeld,
   type SecondStart,
   watchSecond,
+  WHOLE_DIE,
 } from "../src/second.ts";
 import { installLocks } from "./locks.ts";
 
@@ -89,7 +90,7 @@ class Far {
 const AT = 64;
 
 /** Both ends of a line whose second worker runs, its header, and what makes that worker be gone. */
-function line(): {
+function line(orders?: number): {
   near: NearEnd;
   far: Far;
   h: Int32Array;
@@ -98,7 +99,7 @@ function line(): {
   again: () => NearEnd | undefined;
 } {
   const { sent, spawn, ended } = scope(8);
-  const hook = secondCore(spawn);
+  const hook = secondCore(spawn, orders);
   expect(hook?.near(MODULE)).toBeUndefined();
   const { sab } = must(sent[0]);
   const h = new Int32Array(sab);
@@ -259,6 +260,19 @@ describe("the line", () => {
     expect([...far.order()]).toEqual([1, 2, 3]);
     far.body(Uint8Array.of(9, 8));
     expect([...near.body()]).toEqual([9, 8]);
+  });
+
+  it("carries an order as long as a whole die's window where it was asked to, beside a state", () => {
+    const { near, far } = line(WHOLE_DIE);
+    const long = new Uint8Array(WHOLE_DIE);
+    long[0] = 1;
+    long[WHOLE_DIE - 1] = 2;
+    far.body(Uint8Array.of(9, 8));
+    near.order(long);
+    const got = far.order();
+    expect([got.length, got[0], got[WHOLE_DIE - 1]]).toEqual([WHOLE_DIE, 1, 2]);
+    expect([...near.body()]).toEqual([9, 8]);
+    expect(() => line().near.order(long)).toThrow(RangeError);
   });
 
   it("has one buffer for all orders, and goes on in a memory that grew", () => {
