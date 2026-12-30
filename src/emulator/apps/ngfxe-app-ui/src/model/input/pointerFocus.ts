@@ -15,10 +15,12 @@ const DONE_WITH =
  *  which has the keyboard while it is open; the phone's own. */
 const KEEPS = `[aria-haspopup], [data-row], [data-files], [role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], ${STAGE}`;
 
-/** A menu section's body, which has the keyboard where its section was asked for (Tab goes on from there). A browser
- *  gives it the keyboard too for a click on its ground or its words, and Safari for one on a button, which it never
- *  focuses. */
-const GROUND = "[data-section-body]";
+/** What has the keyboard after a click beside every control. A menu section's body, which has it where its section was
+ *  asked for too (Tab goes on from there): a browser gives it the keyboard for a click on its ground or its words, and
+ *  Safari for one on a button, which it never focuses. And a group the arrow keys walk (choices, tabs, the menus'
+ *  titles), for a click between two of its controls: a key goes on to one of them at once, so the group itself has the
+ *  keyboard by a pointer alone. */
+const GROUND = '[data-section-body], [role="radiogroup"], [role="tablist"], [role="menubar"]';
 
 /** A control that is off, which a browser sends no click. */
 const OFF = ":is(button, input, select, textarea):disabled";
@@ -45,7 +47,7 @@ export function leftWith(from: readonly Element[], at: Element | null): boolean 
   return from.some((e) => !e.isConnected);
 }
 
-/** Whether the keyboard came to `at` by a press on a control that is off: to the ground of the menu's panel around it,
+/** Whether the keyboard came to `at` by a press on a control that is off: to the ground around it (`GROUND`),
  *  with no click to follow that would hand it on. The press was on `pressed` or, where the browser tells the page of
  *  none on such a control (Firefox), on the one the pointer is over. */
 export function pressedOff(pressed: EventTarget | null, at: EventTarget | null): boolean {

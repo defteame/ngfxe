@@ -1090,6 +1090,11 @@ describe("the menu's panel under a mouse", () => {
     // a control that is off gets no click, and its press moves the keyboard to the ground around it
     await user.click(must(body.querySelector<HTMLElement>("button:disabled")));
     expect(keys).toHaveFocus();
+    // between two choices, and between two menus' titles
+    await user.click(must(body.querySelector<HTMLElement>('[role="radiogroup"]')));
+    expect(keys).toHaveFocus();
+    await user.click(screen.getByRole("menubar"));
+    expect(keys).toHaveFocus();
     const status = within(screen.getByRole("navigation", { name: "Menu sections" })).getByRole("button", {
       name: "Status",
     });

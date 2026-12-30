@@ -886,8 +886,9 @@ lost at the control (`model/input/pointerFocus.ts`). It does so within the click
 no key comes between. A slider, a text field, the browser of the phone's files and a row the arrow keys walk keep it,
 and so does every control worked by the keyboard. Where the control opens a window or moves the keyboard itself, it
 stays there. A window whose script loads the first time it opens (`features/chrome/lateWindow.tsx`) leaves the keyboard
-at the control until it is there, so that no key goes astray meanwhile. A click on an empty place of the panel, or on a
-control there that is off, hands it to the phone too, but where it selected words, which the next key may copy.
+at the control until it is there, so that no key goes astray meanwhile. A click on an empty place of the panel, one
+between two choices or two menus' titles, or one on a control that is off hands it to the phone too, but where it
+selected words, which the next key may copy.
 
 A menu that stands over the page goes once something is sent to the phone from it: a file, a message, a call, the
 operator's settings (`showPhone`). What the phone shows of it, or asks, is in view.

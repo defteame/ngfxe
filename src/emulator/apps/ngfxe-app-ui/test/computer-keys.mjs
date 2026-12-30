@@ -7,7 +7,8 @@
 //   soon as the page shows the phone that starts reaches it.
 // - Then with the built-in map, on a phone closed or of one position: each line of `[keys]` presses its key; the
 //   digits, `*`, `#` and `+` go by the sign on a US, a German and a French keyboard; a sign that the phone lacks
-//   presses nothing, and neither does a letter by itself.
+//   presses nothing, and neither does a letter by itself. In a wide window a digit reaches the phone after a click
+//   between two choices of the menu's panel, or between two menus' titles.
 // - Where the phone has an Edit key, Shift with an arrow marks text, and with F1 and F2 it copies and inserts: Edit goes
 //   down first and alone until the phone takes it for held, three arrows at once are three, and Edit is up for a digit.
 // - A phone with a keyboard inside, closed until then, is opened by F8: each line of `[keys.keyboard]` presses the
@@ -504,6 +505,24 @@ export async function computerKeys({ page, importDie, steps, at, browser }) {
     });
   };
 
+  /** Clicks a place of the group `selector` that none of its controls covers, which gives the group itself the keyboard
+   *  in the browser. The phone has it back, for the digit that comes next. */
+  const beside = async (selector) => {
+    const at = await p.eval(`(() => {
+      for (const group of document.querySelectorAll(${JSON.stringify(selector)})) {
+        group.scrollIntoView({ block: "center" });
+        const { left, top, right, bottom } = group.getBoundingClientRect();
+        for (let y = top + 0.5; y < bottom; y++)
+          for (let x = left + 0.5; x < right; x++) if (document.elementFromPoint(x, y) === group) return { x, y };
+      }
+      return null;
+    })()`);
+    if (at === null) throw new Error(`no place between the controls of ${selector}`);
+    await p.click(at.x, at.y);
+    if ((await focused()) !== "phone") say(selector, { expected: "the keyboard on the phone", now: await focused() });
+    await presses("Digit5", ["5"]);
+  };
+
   /** The phone brought into the position `pose` by the key that moves its lid. */
   const lid = async (pose) => {
     if ((await state(p)).phone.pose === pose) return;
@@ -775,6 +794,11 @@ export async function computerKeys({ page, importDie, steps, at, browser }) {
     await menuAway(p);
     if ((await focused()) !== "phone") say("Save", { expected: "the keyboard on the phone", now: await focused() });
     await p.eval("document.activeElement?.blur()");
+    if (chrome) {
+      await menuSection(p, "actions");
+      await beside('[data-section-body="actions"] [role="radiogroup"]');
+      await beside('[role="menubar"]');
+    }
     await nothing("KeyG");
     await onNumberKeys(names);
     if (names.includes("kb-a")) {

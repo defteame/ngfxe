@@ -62,6 +62,20 @@ describe("the keyboard after a click", () => {
     expect(click(panel('<button data-row="" id="x">Photo</button>'), 1, ground)).toBe(false);
   });
 
+  it("goes to the phone from a group the arrow keys walk, for a click between two of its controls", () => {
+    const group = (role: string, inside = "") => `<div role="${role}" tabindex="0" id="x">${inside}</div>`;
+    for (const role of ["radiogroup", "tablist", "menubar"]) {
+      const had = `[role="${role}"]`;
+      expect(click(group(role), 1, had)).toBe(true);
+      // the group did not have it, or a window has the group
+      expect(click(group(role), 1)).toBe(false);
+      expect(click(`<div role="dialog">${group(role)}</div>`, 1, had)).toBe(false);
+      // a control that is off sends no click
+      document.body.innerHTML = group(role, "<button disabled></button>");
+      expect(pressedOff(document.querySelector("button"), document.querySelector(had))).toBe(true);
+    }
+  });
+
   it("goes to the phone from the ground a press on a control that is off gave it to, no click following", () => {
     const at = (html: string) => {
       document.body.innerHTML = html;
