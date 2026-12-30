@@ -312,6 +312,22 @@ describe("Phone content of a stopped phone", () => {
     });
   });
 
+  it("closes at the second Escape in a search that holds words: the first clears them", async () => {
+    const { h, user } = await fromHome("Phone content…");
+    const dialog = within(await screen.findByRole("dialog", { name: "Content of Everyday phone" }));
+    await user.click(await dialog.findByRole("button", { name: /^All files/ }));
+    const search = await dialog.findByRole("searchbox", { name: "Find a file" });
+    await user.type(search, "chess");
+    await user.keyboard("{Escape}");
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(h.store.getState().phoneFiles).not.toEqual({});
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
   it("are offered nowhere where the host reads none", async () => {
     const h = await started({ tickMs: 20, phoneFiles: "off" });
     renderIn(h, <App />);

@@ -2,10 +2,14 @@
 // A field that filters a list (a tree's rows, a gallery): a magnifier before the text and, while it holds words, a
 // clear button at its end (`clearLabel`) that empties it and keeps the focus, its ring over the field's own edge where
 // they meet. The browser's own clear mark is hidden.
-// The caller handles Escape.
+//
+// Escape typed in it clears its words before it closes or leaves anything: while it holds words it takes the key ahead
+// of the page and of the dialog, sheet or menu around it (Radix hears Escape at the document, on its way down to the
+// field, so a handler on the field itself comes too late). The next Escape is theirs. An overlay closed from elsewhere
+// by an Escape of its own (Android's Back) is not the field's.
 
 import { SearchIcon, XIcon } from "lucide-react";
-import { useRef, type ComponentProps } from "react";
+import { useEffect, useEffectEvent, useRef, type ComponentProps } from "react";
 
 import { cn } from "../utils";
 import { Input } from "./form";
@@ -27,6 +31,21 @@ function SearchField({
   className?: string;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const escape = useEffectEvent((e: KeyboardEvent) => {
+    // one that ends a word being composed is the input method's
+    if (e.key !== "Escape" || e.isComposing || e.target !== field.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onValueChange("");
+  });
+  const holds = value !== "";
+  useEffect(() => {
+    if (!holds) return undefined;
+    window.addEventListener("keydown", escape, true);
+    return () => {
+      window.removeEventListener("keydown", escape, true);
+    };
+  }, [holds]);
   return (
     <div data-slot="search-field" className={cn("relative flex min-w-0 items-center", className)}>
       <SearchIcon

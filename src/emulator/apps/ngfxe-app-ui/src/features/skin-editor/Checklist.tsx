@@ -540,12 +540,6 @@ export function Checklist({ readOnly = false }: { readOnly?: boolean }) {
             value={filter}
             data-skin-filter=""
             onValueChange={setFilter}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape" || filter === "") return;
-              // Escape clears the filter first (the editor's Escape is not for it)
-              e.stopPropagation();
-              setFilter("");
-            }}
           />
         </div>
       )}
