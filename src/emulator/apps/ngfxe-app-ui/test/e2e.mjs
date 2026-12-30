@@ -153,10 +153,11 @@
 //            and on
 //   world    (--die the 5140's, --region X,Y,W,H) the thermometer at 37.0 °C (`test_world`)
 //   headset  (--die a phone with a Pop-Port and an FM receiver) the headset and the radio (`test_headset`)
-//   stage-layers, diag, photo-held, browser-needs, key-highlight, pop-port, vibra-heard  (`./stage-layers.mjs`,
-//            `./diag.mjs`, `./photo-held.mjs`, `./browser-needs.mjs`, `./key-highlight.mjs`, `./pop-port.mjs`,
-//            `./vibra-heard.mjs`; vibra-heard takes --buzz-level DB, --latency-hint S and --no-probe, or
-//            `NGFXE_E2E_BUZZ_LEVEL`, `NGFXE_E2E_LATENCY_HINT` and `NGFXE_E2E_NO_PROBE=1`)
+//   stage-layers, size-memory, diag, photo-held, browser-needs, key-highlight, pop-port, vibra-heard
+//            (`./stage-layers.mjs`, `./size-memory.mjs` with --die the 7710's, `./diag.mjs`, `./photo-held.mjs`,
+//            `./browser-needs.mjs`, `./key-highlight.mjs`, `./pop-port.mjs`, `./vibra-heard.mjs`; vibra-heard takes
+//            --buzz-level DB, --latency-hint S and --no-probe, or `NGFXE_E2E_BUZZ_LEVEL`, `NGFXE_E2E_LATENCY_HINT` and
+//            `NGFXE_E2E_NO_PROBE=1`)
 //   skin     (--skin FILE: the tiers' test package of four views) imported by the skin picker, chosen, the phone on it;
 //            the views' journeys (`drive.mjs`'s `viewsJourney`); the skin removed, the phone back on its default skin
 //            with the notice
@@ -285,6 +286,7 @@ import { phoneSizeControl } from "./size-control.mjs";
 import { bars } from "./bars.mjs";
 import { cardQueue } from "./card-queue.mjs";
 import { cardStill } from "./card-still.mjs";
+import { sizeMemory } from "./size-memory.mjs";
 import { stageScenes } from "./stage-layers.mjs";
 import { diagScenes } from "./diag.mjs";
 import { photoHeldScenes } from "./photo-held.mjs";
@@ -5765,6 +5767,7 @@ const all = {
   "card-still": () => cardStill({ page, url }),
   "card-queue": () => cardQueue({ page, url, browser }),
   "stage-layers": stage.test_stage_layers,
+  "size-memory": () => sizeMemory({ page, importDie, steps, browser }),
   diag: diag.test_diag,
   "photo-held": photoHeld.test_photo_held,
   "browser-needs": needs.test_browser_needs,

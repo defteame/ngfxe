@@ -119,6 +119,10 @@ async function opened(context, url, { preload = null, log = () => {} } = {}) {
       if (method === "Input.insertText") return tab.keyboard.insertText(params.text);
       if (method === "Page.navigate") return go(params.url);
       if (method === "Page.bringToFront") return tab.bringToFront();
+      if (method === "HeapProfiler.collectGarbage") return tab.requestGC();
+      // the window's size alone: its pixels and its touch are the context's
+      if (method === "Emulation.setDeviceMetricsOverride")
+        return tab.setViewportSize({ width: params.width, height: params.height });
       if (method === "Page.captureScreenshot") {
         const clip = params.clip && {
           x: params.clip.x,

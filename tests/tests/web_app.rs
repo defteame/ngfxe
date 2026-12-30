@@ -952,6 +952,29 @@ fn the_3220s_stage_keeps_its_layers_small_lit_and_easing() {
     let _ = on_this_die(test, &dist, &die, &node, "", &[], &["stage-layers"]);
 }
 
+/// The 7710's RM-12 2.30.0 die on an iPhone's window (430 × 932 at 3 dppx; `test/size-memory.mjs`): twenty steps of its
+/// size between *Fit* and the largest there is. The photo, what is drawn of it through a filter and the canvases together
+/// at most 26 MB at *Fit* and 105 at the largest, the display there no larger than the glass; back at *Fit* the same as
+/// before, the core's memory grown by at most 2 MB.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_wide_phones_sizes_keep_the_page_small() {
+    let test = "web_app::a_wide_phones_sizes_keep_the_page_small";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rm12-v02300") else {
+        return;
+    };
+    let _ = on_this_die(test, &dist, &die, &node, "", &[], &["size-memory"]);
+}
+
 /// The RH-20 04.08 die's photos on an iPhone's window (430 × 932 at 3 dppx; `test/photo-held.mjs`): while the picture's
 /// bytes are held (the DevTools' Fetch) until the screen is lit, nothing of the photo is drawn; let through, the face
 /// settles at ≥ 0.85 of its unheld lightness. `NGFXE_PHOTO_HELD_SKINS` (default `rh-20/grey,rh-20/pink`) and
