@@ -949,7 +949,7 @@ mod tests {
             if is_tiku(&b) || has_engine(&b) {
                 want.push("img.nand.gz");
             }
-            if soc_of(&b) == ngfxe_desc::SocKind::Wd2 {
+            if soc_of(&b) == ngfxe_desc::SocKind::Wd2 || has_engine(&b) {
                 want.push("img.xlp.gz");
             }
             assert_eq!(names, want, "{b}");

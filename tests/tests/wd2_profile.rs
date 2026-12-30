@@ -127,12 +127,13 @@ fn brings(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     ));
     c.ok(
         "the profile lies beside the die, in its plain form and without a run of the die's bytes",
-        host.read(&profile_path(build)).as_deref() == Some(&made[..]) && profile::check(r.board, &die, &made).is_ok(),
+        host.read(&profile_path(build)).as_deref() == Some(&made[..])
+            && profile::check(r.board, &[&die[..]], &made).is_ok(),
     )?;
     let shares = sharing(&die, &made).ok_or_else(|| fail("no sixteen bytes with four different values"))?;
     c.ok(
         "a profile with sixteen bytes of the die's, four of them different, is refused",
-        profile::check(r.board, &shares, &made).is_err_and(|e| e.ends_with("are the die's too")),
+        profile::check(r.board, &[&shares[..]], &made).is_err_and(|e| e.ends_with("are the die's too")),
     )?;
     let (without, state) = first_call(&die, None)?;
     let (with, same) = first_call(&die, Some(made))?;
