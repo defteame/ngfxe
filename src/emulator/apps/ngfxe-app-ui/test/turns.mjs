@@ -433,8 +433,8 @@ const ARROW = `(() => {
 const STILL_OWN = 500;
 
 /** That key pressed twice at one place in each of `PAGES`, with the keys beside the display and below it, by a finger and by
- *  a mouse: soon after the first press anywhere on it, and a while later in its middle. A second tap that a busy machine
- *  brought to the page too late for the place says nothing, and is made again. */
+ *  a mouse: soon after the first press anywhere on it, and a while later where a mouse still is, or in its middle. A
+ *  second tap that a busy machine brought to the page too late for the place says nothing, and is made again. */
 async function twice(p, only) {
   const out = { pages: 0, places: {}, late: 0, wrong: [] };
   await p.eval(`(() => {
@@ -500,8 +500,11 @@ async function twice(p, only) {
         if (keys === "beside" || arrow.wide) arrows.push(arrow.x);
       }
       const corners = [0.06, 0.94].flatMap((v) => [0.06, 0.94].map((u) => [u, v, 150]));
-      for (const how of ["touch", "mouse"])
-        for (const [u, v, wait] of [[0.5, 0.5, 150], ...corners, [0.5, 0.5, 1100]]) {
+      for (const how of ["touch", "mouse"]) {
+        // the mouse comes to the key from elsewhere: to the page the finger that left it was the last thing on it
+        if (how === "mouse") await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+        const later = how === "mouse" ? corners[0].slice(0, 2) : [0.5, 0.5];
+        for (const [u, v, wait] of [[0.5, 0.5, 150], ...corners, [...later, 1100]]) {
           const [x, y] = [own.x + u * own.w, own.y + v * own.h];
           const where = `${at}, the keys ${keys}, ${how} at ${String(u)} ${String(v)}, ${String(wait)} ms`;
           for (let left = 5; ; left--) {
@@ -534,6 +537,7 @@ async function twice(p, only) {
             break;
           }
         }
+      }
       await placed(p);
       await sleep(550);
     }
