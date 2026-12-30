@@ -221,9 +221,7 @@ export const FULL_SCREEN = { words: "Full screen", leave: "Leave full screen" } 
 /** An item greyed for a reason, where there is one. */
 const greyed = (waits: string | null) => (waits === null ? {} : { disabled: true, hint: waits });
 
-/** What the large display takes from a phone for as long as it is shown: a size of its own, and the whole phone's
- *  looks and views. */
-const FILLS = "Fills the screen";
+/** What the large display takes from a phone for as long as it is shown: the whole phone's looks and views. */
 const WHOLE_ONLY = "Whole phone only";
 const inLarge = (ctx: Ctx, why: string) => greyed(isLarge(ctx.s.shownNow) ? why : null);
 
@@ -978,7 +976,6 @@ const PHONE: readonly PhoneRegistration[] = [
         icon: PlusIcon,
         shortcut: sc(ctx, "zoom-in"),
         disabled: p.scale >= mostOf(p.measure),
-        ...inLarge(ctx, FILLS),
         run: run(ctx, "zoom-in"),
       },
       {
@@ -987,7 +984,6 @@ const PHONE: readonly PhoneRegistration[] = [
         icon: MinusIcon,
         shortcut: sc(ctx, "zoom-out"),
         disabled: isLeast(p.size, p.scale, p.measure),
-        ...inLarge(ctx, FILLS),
         run: run(ctx, "zoom-out"),
       },
     ],
@@ -1013,10 +1009,10 @@ const PHONE: readonly PhoneRegistration[] = [
     },
     at: ["menubar", "palette", "view"],
     items: (ctx, p) => {
-      const fills = inLarge(ctx, FILLS);
       const real = p.measure?.real ?? null;
       const fit = p.size === "fit";
-      const steps = ctx.narrow ? [] : Array.from({ length: mostOf(p.measure) }, (_, i) => i + 1);
+      const least = p.measure?.least ?? 1;
+      const steps = ctx.narrow ? [] : Array.from({ length: mostOf(p.measure) - least + 1 }, (_, i) => least + i);
       return [
         // a sheet's stepper: its steps at its ends (the menus have Larger and Smaller screen)
         {
@@ -1024,7 +1020,6 @@ const PHONE: readonly PhoneRegistration[] = [
           words: "Smaller screen",
           step: -1 as const,
           disabled: isLeast(p.size, p.scale, p.measure),
-          ...fills,
           at: ["view"] as const,
           run: run(ctx, "zoom-out"),
         },
@@ -1038,7 +1033,6 @@ const PHONE: readonly PhoneRegistration[] = [
           icon: MonitorIcon,
           shortcut: sc(ctx, "zoom-fit"),
           on: fit,
-          ...fills,
           run: () => {
             ctx.s.setScale("fit");
           },
@@ -1054,7 +1048,6 @@ const PHONE: readonly PhoneRegistration[] = [
           keywords: ["actual", "physical", "1:1"],
           disabled: real === null,
           on: p.size === "real",
-          ...fills,
           run: () => {
             ctx.s.setScale("real");
           },
@@ -1064,7 +1057,6 @@ const PHONE: readonly PhoneRegistration[] = [
           words: "Larger screen",
           step: 1 as const,
           disabled: p.scale >= mostOf(p.measure),
-          ...fills,
           at: ["view"] as const,
           run: run(ctx, "zoom-in"),
         },
@@ -1072,7 +1064,6 @@ const PHONE: readonly PhoneRegistration[] = [
           id: `scale-${String(n)}`,
           words: `Screen ${String(n)}×`,
           on: p.size !== "fit" && p.size !== "real" && p.scale === n,
-          ...fills,
           at: ["menubar"] as const,
           run: () => {
             ctx.s.setScale(n);

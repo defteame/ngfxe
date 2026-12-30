@@ -362,13 +362,14 @@ schema to the Rust reader.
   holds its own key, and a finger presses the key whose enlarged touch area holds it. One finger
   [rocks the navigation key](#the-navigation-key) without lifting. On a display that takes touch a finger, or the
   mouse, is the pen (`src/model/input/pen.ts`): one at a time, in the display's own pixels. A finger's tap lifts where
-  it came down: a finger's first small moves are not told to the phone until they are a stroke's. With *Precise pen*
-  (`src/model/input/aim.ts`) a finger aims first, under a glass that shows the display there larger, and the phone is
-  touched where it lifts, or where it rests. The core gives the pen's places to the phone at the pace the phone's
-  software reads them, a fact of its board, so a quick tap or a fast stroke is not lost on a slow machine. A key's press,
-  the phone's vibra and its lights are felt and shown where the device can. *Full screen* gives every phone the whole
-  screen: the bars go until their arrow brings them back ([how they stand](ui.md#the-shells)), and on a computer the menu with
-  them, back as it was afterwards.
+  it came down: a finger's first small moves are not told to the phone until they are a stroke's. Two fingers are never
+  the pen: they change the size, so a finger's touch waits 40 ms for a second one, or until it moves on or lifts. With
+  *Precise pen* (`src/model/input/aim.ts`) a finger aims first, under a glass that shows the display there larger, and
+  the phone is touched where it lifts, or where it rests. The core gives the pen's places to the phone at the pace the
+  phone's software reads them, a fact of its board, so a quick tap or a fast stroke is not lost on a slow machine. A
+  key's press, the phone's vibra and its lights are felt and shown where the device can. *Full screen* gives every phone
+  the whole screen: the bars go until their arrow brings them back ([how they stand](ui.md#the-shells)), and on a
+  computer the menu with them, back as it was afterwards.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
   screen's density. A phone held sideways has a wide display, and its next crisp scale is a long way up, so *Fit*
   stands between two scales where that is a tenth larger, and names what it comes to (1.7×). A closed communicator
@@ -590,7 +591,7 @@ driver again as it presses it (`ngfxe_app_model::input`), by one rule.
 
 The whole picture of a communicator, or of a phone with a wide display, leaves its display small on a computer and its
 keys too small for a finger on a phone's screen. So such a phone is also shown close up: its display as large as the
-stage lets it be, and its keys laid out again round it. It has that one size, so the size control is off meanwhile.
+stage lets it be, and its keys laid out again round it. The size control and its gestures then change the display alone.
 
 | Shown as | Where | What it is |
 | --- | --- | --- |
@@ -618,6 +619,12 @@ kept for the phone in all of its positions, until another way is chosen.
   letter's; the middle of a five-way key is a key too, and the four arms have what it leaves. The page held on its side
   shows the display no smaller than the page that stands, where the window has the room, but for the few points a key
   needs for these 44 (`sided`).
+- The display is as large as it fits (*Fit*) until a person makes it larger or smaller: the whole phone's sizes and
+  ways to them, from about half of *Fit* to four times that, 8 device pixels for each of its own at most
+  (`useDisplayZoom.ts`). The keys stay where they are. A larger display fills the room free between them, is cut off
+  there, and two fingers or the wheel move it (`src/model/skin/displayZoom.ts`). One finger is the pen at every size, on
+  the pixel under it, or presses the word it is on. The size is kept for each way the phone is shown, upright and on its
+  side apart.
 - Beside a display that shows what the keys at its side do, the display's words are these keys. An upright page draws
   the keys themselves, *Command 1* to *Command 4*, since a program that fills the display shows no words. *Words on
   command keys* in *View* puts a copy of each word there, taken from the display's picture

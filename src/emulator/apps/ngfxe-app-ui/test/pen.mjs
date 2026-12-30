@@ -2,8 +2,8 @@
 // e2e.mjs's `pen` scene, on the demo core's phone of one wide display that takes touch (`skins=wide`), which draws
 // where it is touched: a finger in an upright phone's window, a sideways one and a tablet's, the mouse in a desktop's.
 // The four places a phone asks for to measure its film each leave a dot at their own pixel; a line drawn off the
-// display goes on along its edge and presses none of the keys there; two fingers change no size while the first one
-// draws; on a phone larger than the stage a line scrolls nothing; and with *Precise pen* the phone is touched where a
+// display goes on along its edge and presses none of the keys there; two fingers are no pen, they change the phone's
+// size; on a phone larger than the stage a line scrolls nothing; and with *Precise pen* the phone is touched where a
 // finger lifts, not on its way there. A key beside the display is still a key. The phone starts whole, and lies on its
 // side in the window that stands; in a phone's sideways window it starts with its keys drawn beside the display. A
 // finger is the pen where the display is then, and so in *Screen and keys*.
@@ -13,7 +13,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { closeView, keyCentre, openView, QUARTERS, settledCentre, sizeStep, state, stateWhen } from "./drive.mjs";
+import {
+  closeView,
+  keyCentre,
+  openView,
+  QUARTERS,
+  settledCentre,
+  sizeFit,
+  sizeStep,
+  state,
+  stateWhen,
+} from "./drive.mjs";
 import { fingerAt } from "./haptics.mjs";
 
 const WINDOWS = {
@@ -197,6 +207,8 @@ export async function penScene({ page, url, tap, shots }) {
       if (viewport.mobile) {
         const two = (type, a, b) =>
           p.send("Input.dispatchTouchEvent", { type, touchPoints: [fingerAt(a.x, a.y, 0), fingerAt(b.x, b.y, 1)] });
+        const round = () => ink(p, 250, 180, 390, 220);
+        const had = await round();
         const [a, z] = [on(300, 200), on(340, 200)];
         await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [fingerAt(a.x, a.y, 0)] });
         await two("touchStart", a, z);
@@ -205,12 +217,18 @@ export async function penScene({ page, url, tap, shots }) {
           await sleep(20);
         }
         await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-        await sleep(300);
+        await sleep(500);
         const now = await facts(p);
-        steps.push({ name: "two fingers", ok: now === before, before, now });
+        const [[edges, scale], [edgesNow, scaleNow]] = [before, now].map((f) => JSON.parse(f));
+        const drawn = (await round()).n - had.n;
+        await sizeFit(p);
+        await sleep(400);
+        const [, , size] = JSON.parse(await facts(p));
+        const ok = edgesNow === edges && scaleNow > scale && drawn === 0 && size === "fit";
+        steps.push({ name: "two fingers", ok, before, now, drawn, size });
       }
 
-      // larger than the stage: the display's own middle in it; close up it has one size
+      // larger than the stage: the display's own middle in it (close up: `display-zoom.mjs`)
       if (LARGE.has(w)) {
         for (let i = 0; i < 3; i++) await sizeStep(p, "Larger");
         await sleep(400);

@@ -31,7 +31,6 @@ import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { Pen, penAt } from "../../model/input/pen";
 import { doneWith } from "../../model/input/pointerFocus";
-import type { Rock } from "../../model/input/rock";
 import type { AppState } from "../../store/state";
 import type { PhoneSession } from "../../store/store";
 import { windowComing } from "../chrome";
@@ -156,7 +155,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const [held, setHeldState] = useState<ReadonlySet<number>>(() => new Set());
   const [pressedAt, setPressedAt] = useState<ReadonlyMap<number, string>>(() => new Map());
   // the pointers rocking the navigation key, and the keys a tap shows down for a moment
-  const [rocks] = useState(() => new Map<number, Rock>());
+  const [rocks] = useState<PhoneUi["rocks"]>(() => new Map());
   // the pen on a display that takes touch
   const [pen] = useState(
     () =>
@@ -445,6 +444,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         area={area}
         box={box}
         onTouchAt={onTouchAt}
+        views={views}
         bars={stageBars}
       />
     ) : (

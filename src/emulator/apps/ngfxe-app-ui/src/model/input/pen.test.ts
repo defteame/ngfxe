@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FaceDisplay } from "../../core/types";
 import { PHONE, type Scene, type SceneItem, type ScreenPlace } from "../skin/scene";
 import { type Moment, PRESS_AFTER_MS } from "./aim";
-import { Pen, penAt, type PenPlace, pixelAt, STILL } from "./pen";
+import { Pen, penAt, type PenPlace, pixelAt, SECOND_MS, STILL } from "./pen";
 
 const screen = (over: Partial<ScreenPlace> = {}): ScreenPlace => ({
   display: 0,
@@ -33,6 +33,15 @@ describe("the pixel under the pen", () => {
     expect(at(s, wide, 419.9, 209.9)).toEqual([639, 319]);
     expect(at(s, wide, -500, 130)).toEqual([0, 160]);
     expect(at(s, wide, 9000, 9000)).toEqual([639, 319]);
+  });
+
+  it("is that of the whole display where a part of it is seen, and none past that part", () => {
+    // twice as large as its frame, scrolled to its right end
+    const s = screen({ box: { x: 100, y: 50, w: 320, h: 160 }, whole: { x: -220, y: -30, w: 640, h: 320 } });
+    expect(at(s, wide, 100, 50)).toEqual([320, 80]);
+    expect(at(s, wide, 419.9, 130)).toEqual([639, 160]);
+    expect(at(s, wide, 0, 0)).toEqual([320, 80]);
+    expect(at(s, wide, 9000, 9000)).toEqual([639, 240]);
   });
 
   it("is read back from a display that lies turned", () => {
@@ -81,12 +90,26 @@ describe("where a pointer meets a display that takes touch", () => {
 describe("the pen", () => {
   const place = (x: number, y = 0): PenPlace => ({ display: 0, x, y });
   const at = (x: number, ms: number, y = 0): Moment => ({ x, y, ms });
+  /** A pen, and the time over in which a second finger may come. */
   const made = () => {
     const told: [number, boolean][] = [];
-    const pen = new Pen((at, down) => {
-      told.push([at.x, down]);
-    });
-    return { pen, told };
+    let due: (() => void) | null = null;
+    const pen = new Pen(
+      (at, down) => {
+        told.push([at.x, down]);
+      },
+      {
+        set: (f, ms) => {
+          expect(ms).toBe(SECOND_MS);
+          due = f;
+          return 1;
+        },
+        clear: () => {
+          due = null;
+        },
+      },
+    );
+    return { pen, told, alone: () => due?.() };
   };
 
   it("comes down and moves at once, says a place once, and lifts where it is", () => {
@@ -139,11 +162,12 @@ describe("the pen", () => {
   });
 
   it("a finger's stroke goes on to where the finger is, once it has left the first place or its time is over", () => {
-    const { pen, told } = made();
+    const { pen, told, alone } = made();
     const waits = () => {
       pen.put(1, place(100), at(50, 0));
       pen.move(place(104), at(52, 10));
       pen.move(place(108), at(54, 20));
+      alone();
       expect(told.splice(0)).toEqual([[100, true]]);
     };
     waits();
@@ -169,12 +193,48 @@ describe("the pen", () => {
     ]);
   });
 
+  it("a finger is down for the phone once no second one came, or as it goes on or lifts before; one of two never is", () => {
+    const { pen, told, alone } = made();
+    pen.put(1, place(100), at(50, 0));
+    expect([told.length, pen.display, pen.byFinger]).toEqual([0, 0, true]);
+    alone();
+    alone();
+    expect(told.splice(0)).toEqual([[100, true]]);
+    pen.up(place(100), at(50, 300));
+    expect(told.splice(0)).toEqual([[100, false]]);
+    // on its way, then lifted by the second finger
+    pen.put(1, place(100), at(50, 0));
+    pen.move(place(130), at(65, 20));
+    pen.lift();
+    expect(told.splice(0)).toEqual([
+      [100, true],
+      [130, true],
+      [130, false],
+    ]);
+    pen.put(1, place(100), at(50, 0));
+    pen.up(place(100), at(50, 40));
+    expect(told.splice(0)).toEqual([
+      [100, true],
+      [100, false],
+    ]);
+    // the second finger, before anything was told
+    pen.put(1, place(100), at(50, 0));
+    pen.lift();
+    alone();
+    expect([told, pen.display, pen.byFinger]).toEqual([[], null, false]);
+    // the mouse is down at once
+    pen.put(1, place(100));
+    expect([told, pen.byFinger]).toEqual([[[100, true]], false]);
+  });
+
   it("a finger taken away before its moves are told lifts where it came down", () => {
-    const { pen, told } = made();
+    const { pen, told, alone } = made();
     pen.put(1, place(100), at(50, 0));
     pen.move(place(104), at(52, 10));
+    alone();
     pen.lift();
     pen.put(2, place(200), at(100, 20));
+    alone();
     expect(told).toEqual([
       [100, true],
       [100, false],

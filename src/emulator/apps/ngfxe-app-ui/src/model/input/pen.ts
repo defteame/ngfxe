@@ -10,6 +10,10 @@
 // on from there to where the finger is. The way between, a millimetre at most, is left out: on a machine slower than the
 // real one its places would keep the later ones waiting, and the curve after it would be cut. A finger can also aim
 // first (`./aim.ts`). The mouse and a real pen do neither. The events are `../../features/phone/PhoneUi.tsx`'s.
+//
+// Two fingers are no pen: they change the size the phone or its display is shown at. The second comes down a moment
+// after the first, so the pen of a finger goes down for the phone only `SECOND_MS` later, or as the finger moves on or
+// lifts before. Lifted meanwhile (`lift`), it was never down. A stroke the phone has begins no less well: it ends there.
 
 import { PAGE_CLOCK, type Clock } from "@ngfxe/ui-kit/tap";
 
@@ -24,11 +28,12 @@ export interface PenPlace {
   readonly y: number;
 }
 
-/** The pixel of a display of `w` x `h` under a point of the scene that has it at `screen`: the nearest one where the
- *  point is beside it. */
+/** The pixel of a display of `w` x `h` under a point of the scene that has it at `screen`: the nearest one to be seen
+ *  where the point is beside it. */
 export function pixelAt(screen: ScreenPlace, size: Pick<FaceDisplay, "w" | "h">, x: number, y: number): PenPlace {
-  const across = (x - screen.box.x) / screen.box.w;
-  const down = (y - screen.box.y) / screen.box.h;
+  const { box, whole = box } = screen;
+  const across = (Math.min(Math.max(x, box.x), box.x + box.w) - whole.x) / whole.w;
+  const down = (Math.min(Math.max(y, box.y), box.y + box.h) - whole.y) / whole.h;
   // the picture lies turned clockwise in its box: back to its own directions
   const [u, v] =
     screen.rotate === 90
@@ -67,6 +72,10 @@ export function penAt(
  *  screen), and for how long its moves are not told at most. */
 export const STILL = { px: 6, ms: 120 } as const;
 
+/** How long after a finger a second one may come down for the two never to be a pen, ms. Every touch a finger makes comes
+ *  this much later, so it is short: of a second finger that comes later still, the first has made a tap where it was. */
+export const SECOND_MS = 40;
+
 /** A finger that aims, as the glass over it shows it: the pen's place, down there or not yet, and the finger's. */
 export interface Tip {
   readonly at: PenPlace;
@@ -84,6 +93,9 @@ export class Pen {
   #at: PenPlace | null = null;
   /** While a finger's moves are not told: where it came down. */
   #still: Moment | null = null;
+  /** While the phone has not been told that a finger is down: the wait for a second one. */
+  #second: unknown = null;
+  #finger = false;
   /** A finger that aims, until the pen presses. */
   #aim: Aim<PenPlace> | null = null;
   #press: unknown = null;
@@ -114,6 +126,11 @@ export class Pen {
     };
   };
 
+  /** Whether the pen is a finger, not the mouse or a real pen. */
+  get byFinger(): boolean {
+    return this.#pointer !== null && this.#finger;
+  }
+
   /** Whether `pointer` is the pen. */
   is(pointer: number): boolean {
     return this.#pointer === pointer;
@@ -127,7 +144,20 @@ export class Pen {
     this.#pointer = pointer;
     this.#at = at;
     this.#still = finger;
-    this.#tell(at, true);
+    this.#finger = finger !== null;
+    if (finger === null) this.#tell(at, true);
+    else
+      this.#second = this.#clock.set(() => {
+        this.#down();
+      }, SECOND_MS);
+  }
+
+  /** The phone is told that the pen is down where it came down, if it was not yet. */
+  #down(): void {
+    if (this.#second === null) return;
+    this.#clock.clear(this.#second);
+    this.#second = null;
+    if (this.#at !== null) this.#tell(this.#at, true);
   }
 
   /** `finger` comes down at a place and aims; while another pointer is the pen, nothing. `pressed`: the pen went down
@@ -136,6 +166,7 @@ export class Pen {
     if (this.#pointer !== null && this.#pointer !== pointer) return;
     this.lift();
     this.#pointer = pointer;
+    this.#finger = true;
     this.#aim = new Aim(at, finger);
     this.#pressed = pressed;
     this.#rests();
@@ -152,6 +183,7 @@ export class Pen {
     const from = this.#still;
     if (from !== null && wandered(from, now) && now.ms - from.ms < STILL.ms) return;
     this.#still = null;
+    this.#down();
     this.#go(at);
   }
 
@@ -164,6 +196,7 @@ export class Pen {
       return;
     }
     if (this.#still === null || !wandered(this.#still, now)) this.move(at, now);
+    this.#down();
     this.lift();
   }
 
@@ -195,9 +228,12 @@ export class Pen {
     for (const f of [...this.#seen]) f();
   }
 
-  /** The pen lifts, where the phone has it; a finger that only aimed was never down. */
+  /** The pen lifts, where the phone has it; a finger that only aimed, or that the phone was not told of, was never
+   *  down. */
   lift(): void {
-    const at = this.#at;
+    const at = this.#second === null ? this.#at : null;
+    if (this.#second !== null) this.#clock.clear(this.#second);
+    this.#second = null;
     this.#pointer = null;
     this.#at = null;
     this.#still = null;

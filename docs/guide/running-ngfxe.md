@@ -191,6 +191,8 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
 - On a phone's screen the page lies on its side: turn your phone as well. The open 9500 starts with *Screen and keys*
   there, since the keys of its picture are too small for a finger. *Upright* in *View* puts the display in the
   middle and the keys under it.
+- Spread two fingers on the display to make it larger, or turn the mouse wheel over it with Ctrl held. The keys stay as
+  they are. Two fingers move the larger display, and one finger presses it as before. *Fit* in *View* brings it back.
 - *ABC 123* shows the 9500's letters, and *Arrows* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
   to keep it down for the next key.
 - The four buttons beside the 9500's display do what the words next to them say. With *Screen and keys*, tap the words

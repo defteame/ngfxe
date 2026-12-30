@@ -3,9 +3,10 @@
 // pixels, by a finger and by the mouse, and every way the pen is lifted. The pixels' own rules are
 // `../../model/input/pen.test.ts`'s; the scene with a browser's touch, `test/pen.mjs`'s.
 
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { SECOND_MS } from "../../model/input/pen";
 import { runningPhone } from "../../test/app";
 import { shownScene } from "./stage/SceneView";
 
@@ -35,12 +36,15 @@ async function phone(key = "phone:wide", skins: "wide" | "communicator" = "wide"
 
 type At = { clientX: number; clientY: number };
 const finger = (id: number, at: At) => ({ button: 0, buttons: 1, pointerId: id, pointerType: "touch", ...at });
+/** No second finger came. */
+const alone = () => act(() => new Promise<void>((done) => setTimeout(done, SECOND_MS + 20)));
 const mouse = (at: At, buttons = 1) => ({ button: 0, buttons, pointerId: 1, pointerType: "mouse", ...at });
 
 describe("a finger on a display that takes touch", () => {
   it("is the pen: down at its pixel, on as it moves, up where it lifts, and presses no key", async () => {
     const { at, stage, said, pressKey } = await phone();
     fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
+    await alone();
     expect(said()).toEqual([[64, 32, true]]);
     fireEvent.pointerMove(stage(), finger(5, at(100, 40)));
     fireEvent.pointerMove(stage(), finger(5, at(120, 50)));
@@ -75,12 +79,75 @@ describe("a finger on a display that takes touch", () => {
     }
   });
 
-  it("is one at a time, and a key beside the display still takes another finger", async () => {
+  it("is no pen with a second one there: never down, or up again, until both have gone", async () => {
+    const { at, stage, said } = await phone();
+    for (const long of [false, true]) {
+      fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
+      if (long) await alone();
+      fireEvent.pointerDown(stage(), finger(6, at(300, 100)));
+      expect(said()).toEqual(
+        long
+          ? [
+              [64, 32, true],
+              [64, 32, false],
+            ]
+          : [],
+      );
+      for (const id of [5, 6]) fireEvent.pointerMove(stage(), finger(id, at(200, 200)));
+      fireEvent.pointerUp(stage(), finger(6, at(200, 200)));
+      fireEvent.pointerMove(stage(), finger(5, at(220, 200)));
+      fireEvent.pointerUp(stage(), finger(5, at(220, 200)));
+      expect(said()).toEqual([]);
+    }
+    fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
+    fireEvent.pointerUp(stage(), finger(5, at(64, 32)));
+    expect(said()).toHaveLength(2);
+    // the mouse is, whatever finger comes down
+    fireEvent.pointerDown(stage(), mouse(at(64, 32)));
+    fireEvent.pointerDown(stage(), finger(6, at(300, 100)));
+    fireEvent.pointerUp(stage(), finger(6, at(300, 100)));
+    expect(said()).toEqual([[64, 32, true]]);
+  });
+
+  it("lifts where it was as a second one comes after its wait, and the two change the size", async () => {
+    const { h, at, stage, said } = await phone();
+    const { size, scale } = h.store.getState().phone ?? {};
+    expect(size).toBe("fit");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      for (const long of [SECOND_MS - 1, SECOND_MS + 1]) {
+        fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
+        act(() => {
+          vi.advanceTimersByTime(long);
+        });
+        const down = long > SECOND_MS;
+        expect(said()).toEqual(down ? [[64, 32, true]] : []);
+        fireEvent.pointerDown(stage(), finger(6, at(300, 100)));
+        expect(said()).toEqual(down ? [[64, 32, false]] : []);
+        // from 40 pixels apart to 100
+        const two = (apart: number) =>
+          [100, 100 + apart].map((x, i) => ({ identifier: 5 + i, target: stage(), clientX: x, clientY: 100 }));
+        for (const apart of [40, 70, 100]) fireEvent.touchMove(stage(), { touches: two(apart) });
+        for (const id of [5, 6]) fireEvent.pointerUp(stage(), finger(id, at(300, 100)));
+        fireEvent.touchEnd(stage(), { touches: [] });
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+        expect(h.store.getState().phone?.scale).toBeGreaterThan(scale ?? 0);
+        expect(said()).toEqual([]);
+        act(() => {
+          h.store.getState().runCommand("zoom-fit");
+        });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a key beside the display to another finger", async () => {
     const { h, at, stage, said, pressKey } = await phone();
     fireEvent.pointerDown(stage(), finger(5, at(64, 32)));
-    fireEvent.pointerDown(stage(), finger(6, at(300, 100)));
-    fireEvent.pointerMove(stage(), finger(6, at(310, 100)));
-    fireEvent.pointerUp(stage(), finger(6, at(310, 100)));
+    await alone();
     expect(said()).toEqual([[64, 32, true]]);
     const names = h.store.getState().phone?.face.names ?? [];
     const key = document.querySelector('[data-phone-keys] [data-key="back"]');
@@ -95,8 +162,10 @@ describe("a finger on a display that takes touch", () => {
   it("lifts where it is as the browser takes the finger, or the window loses the focus", async () => {
     const { at, stage, said } = await phone();
     fireEvent.pointerDown(stage(), finger(5, at(10, 20)));
+    await alone();
     fireEvent.pointerCancel(stage(), finger(5, at(10, 20)));
     fireEvent.pointerDown(stage(), finger(6, at(30, 40)));
+    await alone();
     fireEvent.blur(window);
     // the finger is no pen any more, wherever it goes
     fireEvent.pointerMove(stage(), finger(6, at(50, 60)));

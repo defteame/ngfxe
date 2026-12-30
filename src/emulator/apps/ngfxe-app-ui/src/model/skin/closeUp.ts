@@ -10,9 +10,10 @@
 // the page's own controls.
 
 import type { Face } from "../../core/types";
+import { displayRoom, within, type DisplaySeen } from "./displayZoom";
 import { BOARD, boardKey, keyInfo, keyPlaces, navPart, placeOrder, type KeyPlace } from "./keys";
 import { seenDisplay } from "./layout";
-import { PHONE, type Box, type Scene, type Shape } from "./scene";
+import { PHONE, shapeBox, type Box, type Scene, type Shape } from "./scene";
 
 /** How the phone held sideways is shown. */
 export type Arrangement = "drawn" | "whole" | "upright";
@@ -167,7 +168,9 @@ export interface CloseUpLayout {
   readonly arrangement: Exclude<Arrangement, "whole">;
   readonly w: number;
   readonly h: number;
+  /** The display at Fit, and all the room there is for a larger one between the keys (`./displayZoom.ts`). */
   readonly display: Box;
+  readonly room: Box;
   readonly keys: readonly CloseUpKey[];
   /** The five-way keys, each one key from edge to edge. */
   readonly pads: readonly Box[];
@@ -380,10 +383,9 @@ class Sheet {
 
   /** The words' places on the display `d` where they are the keys. */
   words(d: Box): CloseUpKey[] {
-    const k = d.w / this.facts.display.w;
     return wordKeys(this.facts, new Set(this.keys.map((o) => o.key))).map((key, i) => {
       const part = wordPart(this.facts, i);
-      return { key, look: "word", shape: rect(d.x + part.x * k, d.y + part.y * k, part.w * k, part.h * k), part };
+      return { key, look: "word", shape: { rect: partBox(this.facts, part, d) }, part };
     });
   }
 }
@@ -422,6 +424,12 @@ export function wordPart({ display, words }: Pick<CloseUpFacts, "display" | "wor
   return { x: display.w - display.commands, y: i * h, w: display.commands, h };
 }
 
+/** Where a part of the display (its own pixels) is with the display at `d`. */
+export function partBox({ display }: Pick<CloseUpFacts, "display">, part: Box, d: Box): Box {
+  const k = d.w / display.w;
+  return { x: d.x + part.x * k, y: d.y + part.y * k, w: part.w * k, h: part.h * k };
+}
+
 /** The keys whose word on the display is pressed for them: all of those beside it in a layout that has none of them, so a
  *  person has one place for each. `there`: the layout's other keys, a close up's or the whole phone's. */
 export function wordKeys({ words }: Pick<CloseUpFacts, "words">, there: ReadonlySet<number>): readonly number[] {
@@ -436,17 +444,28 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
     w: ask.w,
     h: ask.h,
     display,
+    room: display,
     keys: [...sheet.words(display), ...sheet.keys],
     pads: sheet.pads,
     swap: sheet.swap,
     programs: sheet.programs,
   });
   const board = facts.cells.length > 0;
-  if (ask.arrangement === "upright") return (board ? uprightBoard : uprightPad)(face, sheet, ask, done);
-  if (ask.mouse) return large(face, sheet, ask, done);
-  if (!board) return widePad(face, sheet, ask, done);
-  const [left, right] = ask.ends;
-  return moved(wideBoard(face, sheet, { ...ask, w: ask.w - left - right, h: ask.h - ask.foot }, done), left);
+  const laid = (): CloseUpLayout => {
+    if (ask.arrangement === "upright") return (board ? uprightBoard : uprightPad)(face, sheet, ask, done);
+    if (ask.mouse) return large(face, sheet, ask, done);
+    if (!board) return widePad(face, sheet, ask, done);
+    const [left, right] = ask.ends;
+    return moved(wideBoard(face, sheet, { ...ask, w: ask.w - left - right, h: ask.h - ask.foot }, done), left);
+  };
+  const layout = laid();
+  const { keys, pads, swap, programs } = layout;
+  const taken = [
+    ...keys.flatMap((k) => (k.look === "word" ? [] : [shapeBox(k.shape)])),
+    ...pads,
+    ...[swap, programs].filter((b) => b !== null),
+  ];
+  return { ...layout, room: displayRoom(layout.display, taken, { ...ask, gap: ask.mouse ? AIR : G }) };
 }
 
 /** A shape `by` further right. */
@@ -901,9 +920,16 @@ function uprightPad(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseU
 }
 
 /** The scene of a close up, which the pointer's part of the page reads: one item, the phone, its keys where they are
- *  shown. */
-export function closeUpScene(facts: CloseUpFacts, layout: CloseUpLayout, scale: number, dpr: number): Scene {
-  const { w, h, display } = layout;
+ *  shown, and its display as it is seen (`display`: at Fit), with those of its words that are. */
+export function closeUpScene(
+  facts: CloseUpFacts,
+  layout: CloseUpLayout,
+  scale: number,
+  dpr: number,
+  display: DisplaySeen = { whole: layout.display, seen: layout.display },
+): Scene {
+  const { w, h } = layout;
+  const { whole, seen } = display;
   const body = { x: 0, y: 0, w, h };
   return {
     pose: facts.pose,
@@ -922,13 +948,18 @@ export function closeUpScene(facts: CloseUpFacts, layout: CloseUpLayout, scale: 
         screens: [
           {
             display: facts.display.index,
-            box: display,
-            centre: [display.x + display.w / 2, display.y + display.h / 2],
+            box: seen,
+            whole,
+            centre: [seen.x + seen.w / 2, seen.y + seen.h / 2],
             exact: null,
             rotate: 0,
           },
         ],
-        places: layout.keys.map(({ key, shape }) => ({ key, shape })),
+        places: layout.keys.flatMap(({ key, look, shape, part }) => {
+          if (look !== "word" || part === undefined) return [{ key, shape }];
+          const shown = within(partBox(facts, part, whole), seen);
+          return shown === null ? [] : [{ key, shape: { rect: shown } }];
+        }),
         picture: null,
       },
     ],

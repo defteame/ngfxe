@@ -83,6 +83,7 @@ const pressDisplay = () => {
   const at = { clientX: 200, clientY: 100, pointerId: 1, button: 0, pointerType: "mouse" };
   fireEvent.pointerDown(lcd, at);
   fireEvent.pointerUp(lcd, at);
+  fireEvent.click(lcd, at);
 };
 
 let unkept: (() => void) | null = null;
@@ -111,8 +112,8 @@ describe("a phone held sideways on a computer", () => {
     await choose("Screen and keys");
     expect(shown()).toBe("drawn");
     expect(JSON.parse(h.deps.stored.get(SHOWN_AS_KEY) ?? "{}")).toEqual({ [LID]: { open: "large" } });
-    // the size is the page's then: its control stands where it was, off
-    expect(screen.getByRole("button", { name: "Size: Fit" })).toBeDisabled();
+    // the size is the display's then, by the same control where it was
+    expect(screen.getByRole("button", { name: /^Size: Fit/ })).toBeEnabled();
     await choose("Whole phone");
     expect(shown()).toBeNull();
     expect(screen.getByRole("button", { name: /^Size: / })).toBeEnabled();
@@ -345,6 +346,102 @@ describe("the display's words for the command keys", () => {
   });
 });
 
+describe("the size of a display between its keys", () => {
+  const boxOf = (el: HTMLElement) =>
+    ["left", "top", "width", "height"].map((k) => parseFloat(el.style.getPropertyValue(k)));
+  const frame = () => boxOf(one("[data-phone-scroll]"));
+  const display = () => boxOf(one("[data-scene-host]"));
+  const others = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-phone-keys] [data-look]:not([data-look=word])")].map((k) =>
+      k.getAttribute("style"),
+    );
+  const size = (h: Harness, c: "zoom-in" | "zoom-out" | "zoom-fit") => {
+    act(() => {
+      h.store.getState().runCommand(c);
+    });
+  };
+  const wide = `ngfxe.size.${LID}.wide`;
+
+  it("is changed by itself, between half of Fit and four times it, its words with it and every key where it was", async () => {
+    page(1440, 900);
+    const h = await running(LID, LARGE);
+    const [fit, room, keys] = [display(), frame(), others()];
+    const word = () => boxOf(key("cba4"));
+    const at = word();
+    expect(keys.length).toBeGreaterThan(50);
+    size(h, "zoom-in");
+    const larger = display();
+    expect(larger[2]).toBeGreaterThan(fit[2] ?? 0);
+    expect((larger[2] ?? 0) % 640).toBe(0);
+    const k = (larger[2] ?? 0) / (fit[2] ?? 1);
+    expect(word()[0]).toBeCloseTo((at[0] ?? 0) * k, 3);
+    for (let i = 0; i < 9; i++) size(h, "zoom-in");
+    expect((display()[2] ?? 0) / (fit[2] ?? 1)).toBeGreaterThan(3);
+    for (let i = 0; i < 9; i++) size(h, "zoom-out");
+    const least = (display()[2] ?? 0) / (fit[2] ?? 1);
+    expect(least).toBeGreaterThan(0.3);
+    expect(least).toBeLessThan(0.7);
+    // about the middle it has at Fit
+    const middle = ([x = 0, , w = 0]: number[]) => x + w / 2;
+    expect(middle(display())).toBeCloseTo(middle(fit), 3);
+    expect([frame(), others()]).toEqual([room, keys]);
+    size(h, "zoom-fit");
+    expect([display(), word()]).toEqual([fit, at]);
+  });
+
+  it("is kept for these keys beside the whole phone's, and Fit until one is chosen, whatever the options say", async () => {
+    page(1440, 900);
+    const h = await running(LID, LARGE);
+    const now = () => h.store.getState().phone?.size;
+    act(() => {
+      h.store.getState().showAs("whole");
+    });
+    act(() => {
+      h.store.getState().setScale(1);
+    });
+    const whole = now();
+    act(() => {
+      h.store.getState().showAs("large");
+    });
+    expect(now()).toBe("fit");
+    size(h, "zoom-in");
+    const own = now();
+    expect(own).toMatchObject({ above: true });
+    expect(h.deps.stored.get(wide)).toMatch(/^open=1 close-up-drawn=\d\+$/);
+    for (const [as, want] of [
+      ["whole", whole],
+      ["large", own],
+    ] as const) {
+      act(() => {
+        h.store.getState().showAs(as);
+      });
+      expect(now(), as).toEqual(want);
+    }
+  });
+
+  it("is what two fingers change: neither is a press of the word it lies on", async () => {
+    page(844, 390, true);
+    const run = await running(LID, LARGE);
+    const said = sent(run);
+    const el = key("cba1");
+    // where the word is on the stage
+    const [x = 0, y = 0] = [one("[data-phone-scroll]"), one("[data-scene-host]"), el]
+      .map(boxOf)
+      .reduce(([a = 0, b = 0], [c = 0, d = 0]) => [a + c, b + d], [5, 5]);
+    const at = { clientX: x, clientY: y, button: 0, pointerType: "touch", isPrimary: true };
+    fireEvent.pointerDown(el, { ...at, pointerId: 31 });
+    // lit at once, pressed as it lifts
+    expect([said(), el.hasAttribute("data-down")]).toEqual([[], true]);
+    fireEvent.pointerUp(el, { ...at, pointerId: 31 });
+    expect(said()).toEqual(["+cba1", "-cba1"]);
+    fireEvent.pointerDown(el, { ...at, pointerId: 32 });
+    fireEvent.pointerDown(el, { ...at, pointerId: 33, isPrimary: false, clientY: y + 20 });
+    fireEvent.pointerUp(el, { ...at, pointerId: 33, isPrimary: false });
+    fireEvent.pointerUp(el, { ...at, pointerId: 32 });
+    expect(said()).toEqual([]);
+  });
+});
+
 describe("a key that stands at two places of the page", () => {
   it("is down only where a pointer pressed it, and at both for a key of the computer's", () => {
     const status = { ...emptyStatus(), keys_down: [7] };
@@ -488,6 +585,14 @@ describe("a phone held sideways in a phone's window", () => {
     await waitFor(() => {
       expect(shown()).toBeNull();
     });
+  });
+});
+
+describe("a display that takes touch", () => {
+  it("takes a click too, or Chrome gives a finger beside the page's bar to the button there", async () => {
+    page(844, 390, true);
+    await running(FRONT, { [SHOWN_AS_KEY]: JSON.stringify({ [FRONT]: { front: "large" } }) });
+    expect(one("[data-close-up] [data-lcd]").parentElement?.onclick).toBeTruthy();
   });
 });
 

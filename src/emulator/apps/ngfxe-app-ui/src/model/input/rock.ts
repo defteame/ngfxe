@@ -92,6 +92,8 @@ export function directionAt(x: number, y: number, now: Direction | null): Direct
 
 /** One pointer on the navigation key, from its down to its up or its loss. */
 export class Rock {
+  /** The browser scrolls nothing with this finger. */
+  readonly scrolls = false;
   readonly #keys: DirectionKeys;
   readonly #start: RockStart;
   readonly #on: RockActions;

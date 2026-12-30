@@ -1,22 +1,35 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone held sideways, close up (`../../../model/skin/closeUp.ts` lays it out): in place of the stage with the whole
 // phone (`../stage/StageArea.tsx`), its display as large as the page lets it be and its keys drawn at a finger's
-// size, with the page's own controls among them where no bar has them.
+// size, with the page's own controls among them where no bar has them. The display alone can be made larger and smaller,
+// in its frame between the keys (`./useDisplayZoom.ts`).
 //
 // A finger, the mouse, the pen and a rocked five-way key find their keys by the same scene as on the whole phone
 // (`../PhoneUi.tsx`), so a key pressed here is that key of the phone. The page's controls lie beside the element whose
 // keys are the phone's.
 
-import { memo, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import type { Hands } from "../../../model/input/latch";
 import {
   closeUpLayout,
-  closeUpScene,
+  partBox,
   type CloseUpAsk,
   type CloseUpFacts,
   type CloseUpKey,
   type CloseUpLayout,
+  closeUpScene,
 } from "../../../model/skin/closeUp";
 import { keyTip } from "../../../model/skin/keycaps";
 import { keyInfo, keyTitle, ownMark } from "../../../model/skin/keys";
@@ -31,8 +44,8 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, frameNow, laidBoxOf, useLaid } from "@ngfxe/ui-kit/frame";
 import { noteTabWide, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
-import { bars as pageBars, safeInsets, standsAt, useStageRoom } from "../../../shared/layout/room";
-import { useApp, useAppStore } from "../../../store/context";
+import { bars as pageBars, safeInsets, useStageRoom } from "../../../shared/layout/room";
+import { useApp } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { Lcd } from "../face/Lcd";
@@ -59,6 +72,7 @@ import styles from "./CloseUp.module.css";
 import { KeyPrint, printSize, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
 import { SignLines } from "./SignLines";
+import { useDisplayZoom } from "./useDisplayZoom";
 import { useFullScreen } from "./useFullScreen";
 import { WayOut } from "./WayOut";
 import { WordCopy } from "./WordCopy";
@@ -77,6 +91,7 @@ interface CloseUpProps {
   caps: number | null;
   phone: PhoneSession;
   presenter: Presenter;
+  views: readonly string[];
   facts: CloseUpFacts;
   choice: CloseUpChoice;
   /** A phone's window. */
@@ -104,6 +119,7 @@ export function CloseUp({
   caps,
   phone,
   presenter,
+  views,
   facts,
   choice,
   own,
@@ -114,7 +130,6 @@ export function CloseUp({
   onTouchAt,
   bars,
 }: CloseUpProps) {
-  const store = useAppStore();
   const ui = usePhoneUi();
   const { face, status } = phone;
   const panelOpen = useApp((s) => s.menu.panelOpen);
@@ -181,44 +196,67 @@ export function CloseUp({
     return clear ? whole : lay(stowedTab.h);
   }, [face, facts, choice, room, own, foot, stowedTab, letters, programs, copied, ends, corner, kept]);
 
-  // the canvas a whole number of times the display's own pixels, at least as large as it is shown: drawn smaller than
-  // that it is filtered (`../face/Lcd.tsx`)
-  const { display } = layout;
-  const fit = Math.max(1, Math.ceil((display.w * room.dpr) / facts.display.w - 0.01));
   const { arrangement } = choice;
-  useLayoutEffect(() => {
-    store
-      .getState()
-      .placeScale({ fit, real: null, tall: room.height > room.width, pose: `close-up-${arrangement}` }, true);
-  }, [store, fit, arrangement, room]);
-  const scale = phone.scale;
-
-  const scene = useMemo(() => closeUpScene(facts, layout, scale, room.dpr), [facts, layout, scale, room.dpr]);
+  const density = useDensity(room.dpr);
+  const reach = useMemo(() => reachOf(density.perMm / Math.max(room.dpr, 1)), [density, room.dpr]);
+  const unsaid = useRef<() => void>(undefined);
+  const tell = useCallback(
+    (scene: Scene) => {
+      onTouchAt({ scene, reach });
+      unsaid.current?.();
+      unsaid.current = sayShown(presenter, scene);
+    },
+    [onTouchAt, reach, presenter],
+  );
+  useEffect(() => () => unsaid.current?.(), []);
+  const frame = useRef<HTMLDivElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const parts = useCallback(() => movingParts(box.current, screen.current), [box]);
+  const {
+    on: shown,
+    scene,
+    scale,
+    fits,
+    scrolled,
+  } = useDisplayZoom({
+    phone,
+    presenter,
+    views,
+    facts,
+    layout,
+    room,
+    whole,
+    transition,
+    hands,
+    ui,
+    area,
+    board: box,
+    frame,
+    holder,
+    screen,
+    parts,
+    tell,
+  });
+  // the display as far as it is seen, and its words, which go with it
+  const display = scene.items[0]?.screens[0]?.box ?? layout.display;
+  const { w: across, h: down } = shown.at;
+  const wordKeys = useMemo(
+    () =>
+      layout.keys.flatMap((k) =>
+        k.look === "word" && k.part !== undefined
+          ? [{ ...k, shape: { rect: partBox(facts, k.part, { x: 0, y: 0, w: across, h: down }) } }]
+          : [],
+      ),
+    [layout, facts, across, down],
+  );
   const line = heldBox(lies, free, { x: 0, y: free.height - notes.height, w: free.width, h: notes.height });
   const on = notes.height > 0 && notes.gives === "clear" && (meets || lineOnPhone(scene, room, line, false));
   if (on !== meets) setMeets(on);
-  const density = useDensity(room.dpr);
-  const reach = useMemo(() => reachOf(density.perMm / Math.max(room.dpr, 1)), [density, room.dpr]);
-  useEffect(() => {
-    onTouchAt({ scene, reach });
-  }, [onTouchAt, scene, reach]);
-  useEffect(() => sayShown(presenter, scene), [presenter, scene]);
   const tabClear = own && keysClear(scene, room, heldBox(lies, free, cornerBox(free, tabReach(rail), rail)));
   useEffect(() => {
     noteTabWide(tabClear);
   }, [tabClear]);
-
-  // the bar come or gone, a turn drawn out: the display and each key move into their new places with it
-  useLayoutEffect(() => {
-    transition.motion.attach(box.current, null, undefined, () => movingParts(box.current));
-    return () => {
-      transition.motion.attach(null);
-    };
-  }, [transition, box]);
-  // (the bar's end of the page is laid out before the room it leaves is known: the ease is into the last of the two)
-  useLayoutEffect(() => {
-    if (standsAt(area.current, whole)) transition.after();
-  }, [transition, layout, area, whole]);
 
   // the keys leave with what holds them: no key stays down in the phone
   const latest = useRef(ui);
@@ -251,9 +289,10 @@ export function CloseUp({
     [layout, facts, face],
   );
   const board = boardPrint([layout.swap, layout.programs], words);
-  const down = (key: number) => isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
+  const isDown = (key: number) =>
+    isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
   const chr = face.typing?.third;
-  const withChr = chr !== undefined && down(chr);
+  const withChr = chr !== undefined && isDown(chr);
   const bindings = useApp((s) => s.keymap?.bindings);
   const tipOf = ({ key, look }: CloseUpKey) => {
     const name = face.names[key] ?? "";
@@ -264,7 +303,7 @@ export function CloseUp({
     <Key
       key={`${String(k.key)}-${k.look}-${String(i)}`}
       k={k}
-      down={down(k.key)}
+      down={isDown(k.key)}
       hands={hands}
       acts={ui.acts}
       face={face}
@@ -375,28 +414,54 @@ export function CloseUp({
                 ui.focusStage();
               }}
             >
-              <div className={styles.window} style={placed(display)}>
-                <Lcd
-                  widthPx={facts.display.w * scale}
-                  heightPx={facts.display.h * scale}
-                  dpr={(facts.display.w * scale) / display.w}
-                  dim={dimFactor(status.powered, status.display_light)}
-                  at={{ left: 0, top: 0 }}
-                />
+              <div
+                ref={frame}
+                className={cn(styles.frame, !facts.display.touch && styles.panned, !choice.mouse && styles.fingers)}
+                style={{
+                  ...placed(shown.frame),
+                  overflowX: shown.larger.x ? "auto" : "hidden",
+                  overflowY: shown.larger.y ? "auto" : "hidden",
+                }}
+                data-phone-scroll=""
+                onScroll={scrolled}
+              >
+                <div className="relative" style={{ width: `${shown.content.w}px`, height: `${shown.content.h}px` }}>
+                  <div ref={holder} className="absolute" style={placed(shown.at)} data-scene-host="">
+                    <div ref={screen} className="absolute inset-0">
+                      <div
+                        className={styles.window}
+                        // nothing by itself: Chrome gives the pen's finger beside a button (the page's bar) to that
+                        // button, unless what lies under it takes a click as well
+                        onClick={facts.display.touch ? () => undefined : undefined}
+                      >
+                        <Lcd
+                          widthPx={facts.display.w * scale}
+                          heightPx={facts.display.h * scale}
+                          dpr={(facts.display.w * scale) / shown.at.w}
+                          dim={dimFactor(status.powered, status.display_light)}
+                          at={{ left: 0, top: 0 }}
+                          // at another size it lies on the glass's pixels as it is laid out
+                          snap={fits}
+                        />
+                      </div>
+                      {wordKeys.map(cap)}
+                    </div>
+                  </div>
+                </div>
               </div>
               <StartLine at={display} />
               {layout.pads.length > 0 ? (
                 <Pads
                   layout={layout}
                   down={layout.keys
-                    .map((k) => ((k.look === "arm" || k.look === "centre") && down(k.key) ? "1" : "0"))
+                    .map((k) => ((k.look === "arm" || k.look === "centre") && isDown(k.key) ? "1" : "0"))
                     .join("")}
                   hands={hands}
                   acts={ui.acts}
                   face={face}
                 />
               ) : null}
-              {layout.keys.filter((k) => k.look !== "arm" && k.look !== "centre").map(cap)}
+              {layout.keys.filter((k) => k.look !== "word" && k.look !== "arm" && k.look !== "centre").map(cap)}
             </div>
             {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
             {layout.swap === null ? null : (
@@ -588,13 +653,16 @@ const rounded = ({ x, y, w, h }: Box, r: number): string => {
   );
 };
 
-/** What moves on the board (`at`) and beside it when its room changes: each key, the display, and the pads' drawing,
- *  whose own box is the whole board, by the pads in it. */
-function movingParts(at: HTMLElement | null): MovingPart[] {
+/** What moves on the board (`at`) and beside it when its room changes: each key, the display's frame by the display in
+ *  it (`screen`), and the pads' drawing, whose own box is the whole board, by the pads in it. */
+function movingParts(at: HTMLElement | null, screen: HTMLElement | null): MovingPart[] {
   const all = [...(at?.children ?? []), ...(at?.parentElement?.children ?? [])];
   return all.flatMap((el): MovingPart[] => {
     if (el === at) return [];
-    if (el instanceof HTMLElement) return [{ el, box: () => laidBoxOf(el) }];
+    if (el instanceof HTMLElement) {
+      const seen = screen !== null && el.contains(screen) ? screen : el;
+      return [{ el, box: () => laidBoxOf(seen) }];
+    }
     const pads = [...el.querySelectorAll("[data-pad]")];
     return el instanceof SVGElement && pads.length > 0
       ? [{ el, box: () => around(pads.map((x) => laidBoxOf(x))) }]

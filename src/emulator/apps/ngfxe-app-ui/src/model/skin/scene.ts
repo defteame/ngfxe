@@ -71,6 +71,8 @@ export interface ScreenPlace {
   /** The display's index in the device's `Face.displays`. */
   display: number;
   box: Box;
+  /** The whole of it, where `box` is only the part of it that is seen (`./displayZoom.ts`). */
+  whole?: Box;
   /** Its centre as laid out (the presenter's own arithmetic: what the stage's light is centred on). */
   centre: [number, number];
   /** Where it is pixel-exact (only the anchor's main display, where the screen's canvas is drawn): its size in
@@ -230,7 +232,12 @@ export function shifted(item: SceneItem, dx: number, dy: number): SceneItem {
     ...(item.reach && { reach: b(item.reach) }),
     ...(item.marks && { marks: item.marks.map(b) }),
     floor: item.floor + dy,
-    screens: item.screens.map((s) => ({ ...s, box: b(s.box), centre: [s.centre[0] + dx, s.centre[1] + dy] })),
+    screens: item.screens.map((s) => ({
+      ...s,
+      box: b(s.box),
+      ...(s.whole === undefined ? {} : { whole: b(s.whole) }),
+      centre: [s.centre[0] + dx, s.centre[1] + dy],
+    })),
     places: item.places.map((p) => ({
       ...p,
       shape: moved(p.shape, dx, dy),

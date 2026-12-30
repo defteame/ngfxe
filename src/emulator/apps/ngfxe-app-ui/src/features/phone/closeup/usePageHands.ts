@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // What a computer's mouse wheel and its F6 key do before a phone held sideways. The wheel over its display is its up
-// and down keys, a press a notch. F6, as in other programs of several parts, takes the keyboard from the phone, which
-// keeps Tab for itself, to the app's bars, and back, in a window of any width; with Shift to the phone's keys on the
-// page, and back. Who presses Tab a second time in a row is told so once: a person who gets about by it is in the phone
-// with no way out that they know.
+// and down keys, a press a notch; over one that is larger than its frame it scrolls that. F6, as in other programs of
+// several parts, takes the keyboard from the phone, which keeps Tab for itself, to the app's bars, and back, in a window
+// of any width; with Shift to the phone's keys on the page, and back. Who presses Tab a second time in a row is told so
+// once: a person who gets about by it is in the phone with no way out that they know.
 
 import { useEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -58,6 +58,8 @@ export function useWheelKeys(
       const lcd = laidBoxOf(seenScreen(box.current));
       const { x, y } = laidPointOf(e);
       if (lcd === undefined || x < lcd.left || x > lcd.right || y < lcd.top || y > lcd.bottom) return;
+      const frame = e.target instanceof Element ? e.target.closest("[data-phone-scroll]") : null;
+      if (frame === null || frame.scrollHeight > frame.clientHeight) return;
       e.preventDefault();
       const px = e.deltaMode === 0 ? e.deltaY : Math.sign(e.deltaY) * NOTCH;
       if (Math.sign(px) !== Math.sign(rolled)) rolled = 0;

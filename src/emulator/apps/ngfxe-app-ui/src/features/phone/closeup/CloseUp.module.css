@@ -12,13 +12,35 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* all the room between the keys that a larger display has: the display lies in it, cut off at its edges, over the
+   stage's ground */
+.frame {
+  position: absolute;
+  overscroll-behavior: contain;
+}
+
+/* a display that takes no touch is moved by one finger too, as a phone larger than the stage is */
+.panned {
+  touch-action: pan-x pan-y;
+}
+
+/* under a finger no bar beside the display: it would take of its room */
+.fingers {
+  scrollbar-width: none;
+}
+
+.fingers::-webkit-scrollbar {
+  display: none;
+}
+
 /* a page that the browser has zoomed (over a sheet) is moved and brought back here too */
-:global(:root[data-zoomed]) .board {
+:global(:root[data-zoomed]) :is(.board, .panned) {
   touch-action: manipulation;
 }
 
 .window {
   position: absolute;
+  inset: 0;
   /* the display's own layer stays in it, under the words' keys */
   isolation: isolate;
   overflow: hidden;

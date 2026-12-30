@@ -12,8 +12,11 @@
 //
 // A finger on a key (in its touch area, `../../../model/skin/touch.ts`) is the key's, whatever other fingers do: two
 // fingers on two keys hold both. A second finger down off the keys begins a pinch, which lets go of every held key and
-// takes the fingers that come down while it lasts; the stage keeps the page's pinch-zoom from it (the bars keep
-// theirs). A finger rocking the navigation key (`../PhoneUi.tsx`) doesn't scroll a phone larger than the stage.
+// of the pen, if that is a finger, and takes the fingers that come down while it lasts; the stage keeps the page's
+// pinch-zoom from it (the bars keep theirs). A word on a phone's display that is a key is no key for a second finger.
+// Where the display alone changes its size (`../closeup/useDisplayZoom.ts`) the fingers on its frame alone pinch: those
+// on the keys round it hold them on. A finger rocking the navigation key (`../PhoneUi.tsx`) doesn't scroll a phone
+// larger than the stage.
 
 import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
@@ -33,9 +36,9 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { laidPointOf, pageZoomed } from "@ngfxe/ui-kit/frame";
 import { inDesktop, monitorDpi } from "../../../core/env";
-import type { Core, WindowCommand } from "../../../core/types";
-import { isLarge } from "../../../model/skin/shownAs";
+import type { WindowCommand } from "../../../core/types";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
+import type { Hands } from "../../../model/input/latch";
 import { phoneHasCtrl, phoneHasLetters, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
@@ -52,7 +55,7 @@ import {
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { closedEscape, useBarMenu } from "../menu/useBarMenu";
-import { letGoAll, usePhoneUi, type PhoneUi } from "../PhoneUi";
+import { letGoAll, usePhoneUi, WORD, type PhoneUi } from "../PhoneUi";
 import type { Room } from "../../../shared/layout/room";
 import type { SizeMotion } from "./sizeMotion";
 
@@ -117,21 +120,36 @@ export function useRealStep(
   return useMemo(() => (perMm === null ? null : realStep(density.perMm / perMm, measured(density))), [perMm, density]);
 }
 
+/** The sizes a pinch goes from, the times shown, and to: the least and the largest scale. */
+export interface PinchSizes {
+  from: number;
+  least: number;
+  most: number;
+}
+
+/** The sizes of a phone's, or its display's, shown now. */
+export const pinchSizes = ({ size, scale, measure }: Pick<PhoneSession, "size" | "scale" | "measure">): PinchSizes => ({
+  from: shownTimes(size, scale, measure),
+  least: measure?.least ?? 1,
+  most: mostOf(measure),
+});
+
 /** The gestures over the stage's area: `step` a size smaller (-1) or larger (1) (the wheel's); a pinch stepped by
- *  `motion` from `scale`, up to `most`; `ui` the phone view's (held keys let go when a pinch begins). While the
- *  browser's own zoom has the page larger, two fingers and the wheel are the browser's: they bring the page back. */
+ *  `motion` through `sizes`; `ui` the phone view's (held keys let go when a pinch begins). `frame`: what the fingers of a
+ *  pinch are on, where that is not all of the area. While the browser's own zoom has the page larger, two fingers and the
+ *  wheel are the browser's: they bring the page back. */
 export function useSizeGestures(
   area: RefObject<HTMLElement | null>,
   step: (dir: 1 | -1) => void,
-  core: Core,
+  core: Hands,
   ui: PhoneUi,
   motion: SizeMotion,
-  scale: number,
-  most: number,
+  sizes: PinchSizes,
+  frame: RefObject<HTMLElement | null> = area,
 ): void {
-  const latest = useRef({ step, ui, scale, most });
+  const latest = useRef({ step, ui, sizes });
   useEffect(() => {
-    latest.current = { step, ui, scale, most };
+    latest.current = { step, ui, sizes };
   });
   useEffect(() => {
     const el = area.current;
@@ -140,15 +158,18 @@ export function useSizeGestures(
     // keys begins a pinch, during which no finger presses a key
     const fingers = new Set<number>();
     let pinching = false;
+    const inFrame = (at: { readonly target: EventTarget | null }) =>
+      at.target instanceof Node && frame.current?.contains(at.target) === true;
     const down = (e: PointerEvent) => {
-      if (e.pointerType !== "touch") return;
+      if (e.pointerType !== "touch" || !inFrame(e)) return;
       fingers.add(e.pointerId);
       const { ui } = latest.current;
-      // while one is the pen on the phone's display, the others change no size
-      const pen = ui.pen.display !== null;
+      // while the mouse or a real pen is on the phone's display, fingers change no size
+      const pen = ui.pen.display !== null && !ui.pen.byFinger;
       const p = laidPointOf(e);
       const at = [p.x, p.y, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
-      const onKey = ui.keyAt(...at) !== null || ui.navAt(...at) !== null;
+      const word = e.target instanceof Element && e.target.closest(WORD) !== null;
+      const onKey = !word && (ui.keyAt(...at) !== null || ui.navAt(...at) !== null);
       if (!pinching && (fingers.size < 2 || onKey || pen || pageZoomed())) return;
       e.preventDefault();
       e.stopPropagation();
@@ -164,12 +185,7 @@ export function useSizeGestures(
       // and with it every word of that touch
       motion.end();
     };
-    // the pinch: the two touches' distance is the size's (`motion`), wherever they are
-    const apart = (t: TouchList) => {
-      const a = t[0] && laidPointOf(t[0]);
-      const b = t[1] && laidPointOf(t[1]);
-      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-    };
+    const inFrameOf = (e: TouchEvent) => [...e.touches].filter(inFrame);
     // the stage scrolls (a phone larger than it)
     const scrolls = () => {
       const s = el.querySelector("[data-phone-scroll]");
@@ -179,24 +195,29 @@ export function useSizeGestures(
       // a finger that rocks the navigation key or is the pen scrolls nothing; where nothing scrolls a rocking one's
       // moves are left alone, or an iPhone's tap that wanders a little would give no click, so no tick
       const { rocks, pen } = latest.current.ui;
-      const keeps = pen.display !== null || (rocks.size > 0 && scrolls());
+      const keeps = pen.display !== null || ([...rocks.values()].some((r) => !r.scrolls) && scrolls());
       if (e.type === "touchmove" && e.cancelable && keeps) e.preventDefault();
       if (e.touches.length < 2 || pageZoomed()) return;
       // neither the stage scrolled nor the page zoomed by two fingers on the stage; two on keys hold them, no pinch
       if (e.cancelable) e.preventDefault();
-      if (!pinching) return;
+      const [one, two, more] = inFrameOf(e);
+      if (!pinching || one === undefined || two === undefined) return;
       // a third finger ends the pinch at the step it reached: the two that stay begin another from their own distance
-      if (e.touches.length > 2) {
+      if (more !== undefined) {
         motion.end();
         return;
       }
-      const d = apart(e.touches);
-      if (!motion.pinching) motion.begin(d, latest.current.scale, 1, latest.current.most);
-      else motion.follow(d);
+      // the pinch: the two touches' distance is the size's (`motion`), wherever they are
+      const [a, b] = [laidPointOf(one), laidPointOf(two)];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const { from, least, most } = latest.current.sizes;
+      if (!motion.pinching) motion.begin(d, from, least, most, middle);
+      else motion.follow(d, middle);
     };
     // the fingers lifted (or taken from the stage): the size is the pinch's step
     const ended = (e: TouchEvent) => {
-      if (e.touches.length >= 2 || !motion.pinching) return;
+      if (!motion.pinching || inFrameOf(e).length >= 2) return;
       motion.end();
     };
     // the page left with the fingers down (another app, a call's own window): no word of them comes any more
@@ -247,7 +268,7 @@ export function useSizeGestures(
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("gesturestart", gesture);
     };
-  }, [area, core, motion]);
+  }, [area, frame, core, motion]);
 }
 
 /** What the menu says of the real size where the screen's density is not measured. */
@@ -267,15 +288,12 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
     return key === undefined ? null : <MenuShortcut>{key}</MenuShortcut>;
   };
   const real = phone.measure?.real ?? null;
-  // close up the display is always as large as its page lets it be: the control says so and stays where it is, so that
-  // the bar's other controls do too
-  const fixed = useApp((s) => isLarge(s.shownNow));
   // the real size measured: the desktop app's monitor gave its DPI
   const exact = useApp((s) => s.monitorDpi !== null);
   const times = shownTimes(phone.size, phone.scale, phone.measure);
   const least = isLeast(phone.size, phone.scale, phone.measure);
   const most = mostOf(phone.measure);
-  const words = fixed ? "Fit" : sizeWords(phone.size, times, real);
+  const words = sizeWords(phone.size, times, real);
   const act = () => store.getState();
   const bar = useBarMenu();
   const tip = (what: string, key: string | undefined) => (key === undefined ? what : `${what} (${key})`);
@@ -300,7 +318,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Smaller screen"
             data-size-step="-1"
-            disabled={fixed || least}
+            disabled={least}
             onClick={(e) => {
               act().runCommand("zoom-out");
               // a pointer's click: the keyboard back to the phone
@@ -317,8 +335,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
           <Button
             variant="ghost"
             size="bar"
-            disabled={fixed}
-            aria-label={`Size: ${words}${phone.size === "fit" && !fixed ? ` (${times}×)` : ""}`}
+            aria-label={`Size: ${words}${phone.size === "fit" ? ` (${times}×)` : ""}`}
             data-size-words={words}
             data-size-compact={compact ? "" : undefined}
             {...bar.button}
@@ -400,7 +417,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Larger screen"
             data-size-step="1"
-            disabled={fixed || phone.scale >= most}
+            disabled={phone.scale >= most}
             onClick={(e) => {
               act().runCommand("zoom-in");
               if (e.detail > 0) ui.focusStage();

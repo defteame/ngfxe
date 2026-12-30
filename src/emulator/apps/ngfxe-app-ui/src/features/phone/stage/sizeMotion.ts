@@ -15,12 +15,16 @@
 //   centre), a layer of its own that the browser moves and does not draw again; as they lift it is laid out once, at the
 //   step they reached, and eased into it from where it was seen. Laid out at every step on the way, a large photo was
 //   drawn anew each time, and an iPhone ended the page for its memory. Nothing of it is left on its holder. A layout
-//   the window makes meanwhile (turned, resized) ends the pinch where it is: the fingers begin another from there.
+//   the window makes meanwhile (turned, resized) ends the pinch where it is: the fingers begin another from there. From
+//   a fit between two scales the first step each way is the scale beside it.
+// - Where the display alone changes its size (`PinchHold`: `../closeup/useDisplayZoom.ts`) the two fingers move it as
+//   well: what lies between them stays there, and as they lift, the display is laid out with it in that place, or as near
+//   it as its frame allows.
 // - A room changed by a person (the menu expanded or collapsed: `expect`): the same ease over the layout changes that
 //   follow. A change the window alone makes (resized, turned) is immediate.
-// - A box as large as its stage, whose display and keys are laid out in it (the drawn keys: `../closeup/CloseUp.tsx`),
-//   gives these as its `parts`: each eases from its own old place, so the display grows while the keys beside it keep
-//   their size.
+// - A stage whose display and keys are laid out each in its place (the drawn keys: `../closeup/CloseUp.tsx`) gives these
+//   as its `parts`: as its room changes each eases from its own old place, so the display grows while the keys beside it
+//   keep their size. A size chosen there is the display's alone.
 // - While the box eases it is marked (`data-easing`) and the stage's dither is hidden, so the ease's layer is the
 //   phone's size rather than the dither's (with the lights lit, on the 3220 at an iPhone's Fit, a 136 MiB layer at DPR
 //   3). The dither's mean is the stage's colour, so nothing looks lighter or darker meanwhile.
@@ -37,11 +41,21 @@ export const PINCH_GIVE = 0.04;
 const HOLD_MS = 250;
 
 /** The step a pinch's scale `s` stands at, from `step`: one step on past each threshold (half way to the next step,
- *  plus PINCH_MARGIN), within `lo`..`hi`. */
-export function pinchStep(s: number, step: number, lo: number, hi: number): number {
+ *  plus PINCH_MARGIN of the way), within `lo`..`hi`. The steps are the whole scales and `own`, the size it began at
+ *  (from below 1 on: 1 shows what is shown). */
+export function pinchStep(s: number, step: number, lo: number, hi: number, own = step): number {
+  const next = (n: number, dir: 1 | -1) => {
+    const whole = dir > 0 ? Math.max(2, Math.floor(n) + 1) : Math.ceil(n) - 1;
+    return (own - n) * dir > 0 && (whole - own) * dir > 0 ? own : whole;
+  };
+  const past = (n: number, dir: 1 | -1) => {
+    const to = next(n, dir);
+    if (dir > 0 ? to > hi : to < lo) return false;
+    return (s - (n + (to - n) * (0.5 + PINCH_MARGIN))) * dir >= -1e-9;
+  };
   let n = step;
-  while (n < hi && s >= n + 0.5 + PINCH_MARGIN) n++;
-  while (n > lo && s <= n - 0.5 - PINCH_MARGIN) n--;
+  while (past(n, 1)) n = next(n, 1);
+  while (past(n, -1)) n = next(n, -1);
   return n;
 }
 
@@ -56,6 +70,16 @@ export function pinchShown(s: number, base: number, lo: number, hi: number): num
 export interface Point {
   x: number;
   y: number;
+}
+
+/** What two fingers hold of a display that moves with them. The points are the fingers' middle, in the page. */
+export interface PinchHold {
+  /** They took hold there: that place on the holder, its own pixels; null: nothing to hold. */
+  takes(mid: Point): Point | null;
+  /** They are there now: how far the place has gone with them, the holder's own pixels. */
+  moved(mid: Point): Point;
+  /** Lays the display out so that the place is where they had it last. */
+  lays(): void;
 }
 
 /** The phone's display in its box: its centre and its size, the box's own pixels. */
@@ -114,10 +138,13 @@ export class SizeMotion {
   #host: HTMLElement | null = null;
   #display: () => DisplayAt | null = () => null;
   #parts: (() => MovingPart[]) | null = null;
+  #hold: PinchHold | null = null;
   #pinch: Pinch | null = null;
   #first: Shown | null = null;
   /** The parts' places, taken with the box's. */
   #places = new Map<Element, DOMRect>();
+  /** What is about to be laid out is a size, not a room. */
+  #sized = false;
   #anims: Animation[] = [];
   /** The layout just done had its display put in the stage's middle by `after`. */
   #centred = false;
@@ -134,18 +161,20 @@ export class SizeMotion {
     this.#onStep = onStep;
   }
 
-  /** The phone's box and its holder (null: none); `display`: where its display is in it; `parts`: what moves in the box,
-   *  where the box itself is as large as its stage. */
+  /** The phone's box and its holder (null: none); `display`: where its display is in it, about whose middle a pinch goes;
+   *  or `hold`: it goes with the fingers. `parts`: what moves as the room changes, where that is not the box as a whole. */
   attach(
     el: HTMLElement | null,
     host: HTMLElement | null = null,
     display: () => DisplayAt | null = () => null,
     parts: (() => MovingPart[]) | null = null,
+    hold: PinchHold | null = null,
   ): void {
     this.#el = el;
     this.#host = host;
     this.#display = display;
     this.#parts = parts;
+    this.#hold = hold;
   }
 
   /** The box and its display as shown now. */
@@ -188,9 +217,12 @@ export class SizeMotion {
     return performance.now() < this.#until;
   }
 
-  /** A size or room change is about to be laid out: the box's place now, as shown. */
-  before(): void {
-    if (!this.#el || this.#first !== null) return;
+  /** A size (`sized`) or room change is about to be laid out: the box's place now, as shown. Of both it is the room's. */
+  before(sized = false): void {
+    if (!this.#el) return;
+    if (this.#first === null) this.#sized = sized;
+    else this.#sized &&= sized;
+    if (this.#first !== null) return;
     this.#first = this.#drawn ?? this.#shown();
     this.#places = new Map(this.#parts?.().map((p) => [p.el, p.box()]));
   }
@@ -215,7 +247,7 @@ export class SizeMotion {
     if (!el || this.#still()) return;
     const last = this.#shown();
     const eased =
-      this.#parts === null
+      this.#parts === null || this.#sized
         ? [last && flip(el, overDisplay(first, last), { last: last.box })]
         : flipParts(this.#parts(), this.#places);
     this.#anims = eased.filter((a) => a !== null);
@@ -247,13 +279,14 @@ export class SizeMotion {
     anim.addEventListener("cancel", done);
   }
 
-  /** A pinch begins: the fingers' distance, the scale shown, and the smallest and largest. */
-  begin(d: number, from: number, lo: number, hi: number): void {
+  /** A pinch begins: the fingers' distance, the times shown, the smallest and largest scale, and the fingers' middle. */
+  begin(d: number, from: number, lo: number, hi: number, mid: Point | null = null): void {
     if (d <= 0) return;
     if (this.#waits !== null) this.#release();
-    this.#pinch = { d, base: from, step: from, lo, hi };
+    this.#pinch = { d, base: from, step: from, lo: Math.min(lo, from), hi: Math.max(hi, from) };
     const host = this.#host;
-    const at = this.#display();
+    if (this.#hold !== null) for (const a of this.#anims.splice(0)) a.cancel();
+    const at = this.#hold === null || mid === null ? this.#display() : this.#hold.takes(mid);
     if (!host || !at || this.#still()) return;
     for (const a of this.#anims.splice(0)) a.cancel();
     host.style.transition = "none";
@@ -264,18 +297,20 @@ export class SizeMotion {
   }
 
   /** The fingers moved: a step where their scale passed a threshold, the phone after them. */
-  follow(d: number): void {
+  follow(d: number, mid: Point | null = null): void {
     const p = this.#pinch;
     if (!p || d <= 0) return;
     const s = (p.base * d) / p.d;
-    const next = pinchStep(s, p.step, p.lo, p.hi);
+    const next = pinchStep(s, p.step, p.lo, p.hi, p.base);
     const stepped = next !== p.step;
     p.step = next;
+    const by = this.#hold === null || mid === null ? null : this.#hold.moved(mid);
     if (this.#still()) {
       if (stepped) this.#onStep?.(next);
+      else this.#hold?.lays();
       return;
     }
-    this.#show(pinchShown(s, p.base, p.lo, p.hi));
+    this.#show(pinchShown(s, p.base, p.lo, p.hi), by);
   }
 
   /** The fingers lifted: the pinch's step (null: no pinch), laid out now, the phone eased into it from where the fingers
@@ -285,8 +320,17 @@ export class SizeMotion {
     this.#pinch = null;
     if (!p) return null;
     if (this.#still()) return p.step;
+    const hold = this.#hold;
     if (p.step === p.base) {
-      this.#back();
+      if (hold === null) this.#back();
+      else {
+        // no larger or smaller, but moved perhaps
+        this.before(true);
+        this.#release();
+        this.after(() => {
+          hold.lays();
+        });
+      }
       return p.step;
     }
     this.#waits = setTimeout(() => {
@@ -300,12 +344,13 @@ export class SizeMotion {
   /** The holder eased back to the phone's own size, then as it was. */
   #back(): void {
     const host = this.#host;
-    if (!host || host.style.scale === "") {
+    if (!host || (host.style.scale === "" && host.style.translate === "")) {
       this.#release();
       return;
     }
-    host.style.transition = "scale var(--dur) var(--ease-out)";
+    host.style.transition = "scale var(--dur) var(--ease-out), translate var(--dur) var(--ease-out)";
     host.style.scale = "";
+    host.style.translate = "";
     host.addEventListener(
       "transitionend",
       () => {
@@ -320,12 +365,16 @@ export class SizeMotion {
     if (this.#waits !== null) clearTimeout(this.#waits);
     this.#waits = null;
     const host = this.#host;
-    if (host) for (const k of ["scale", "transition", "transform-origin", "will-change"]) host.style.removeProperty(k);
+    if (host)
+      for (const k of ["scale", "translate", "transition", "transform-origin", "will-change"])
+        host.style.removeProperty(k);
     this.#el?.removeAttribute("data-easing");
   }
 
-  #show(k: number): void {
+  #show(k: number, by: Point | null): void {
     const host = this.#host;
-    if (host) host.style.scale = Math.abs(k - 1) < 0.0005 ? "" : String(k);
+    if (!host) return;
+    host.style.scale = Math.abs(k - 1) < 0.0005 ? "" : String(k);
+    if (by !== null) host.style.translate = `${String(by.x)}px ${String(by.y)}px`;
   }
 }

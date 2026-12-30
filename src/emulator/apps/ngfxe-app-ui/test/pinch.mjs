@@ -321,14 +321,23 @@ export async function pinchScene({ page, url, browser }) {
     await spread(1.4);
     const pinched = await ended(lift("touchend", 1, 2));
     const q = await p.eval(QUARTERS);
-    const [x, y, w, h] = pinched.then.display;
-    const on = (px, py) =>
+    /** A pixel of the display on the page, its box `[x, y, w, h]`. */
+    const on = (px, py, [x, y, w, h] = pinched.then.display) =>
       q === 1
         ? { x: x + w - ((py + 0.5) * w) / H, y: y + ((px + 0.5) * h) / W }
         : { x: x + ((px + 0.5) * w) / W, y: y + ((py + 0.5) * h) / H };
     const stage = await p.eval(
       `(() => { const r = document.querySelector("[data-phone-scroll]").getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()`,
     );
+    /** What is drawn round a pixel of the display, each from it. */
+    const inkAt = (px, py) =>
+      p.eval(`(() => {
+        const c = document.querySelector("[data-phone-keys] [data-lcd] canvas");
+        const { data } = c.getContext("2d").getImageData(${px - 12}, ${py - 12}, 25, 25);
+        const at = [];
+        for (let i = 0; i < 625; i++) if (data[4 * i] + data[4 * i + 1] + data[4 * i + 2] < 200) at.push([(i % 25) - 12, Math.floor(i / 25) - 12]);
+        return at;
+      })()`);
     const dots = [];
     for (const [px, py] of [
       [320, 200],
@@ -342,13 +351,7 @@ export async function pinchScene({ page, url, browser }) {
       await sleep(60);
       await hands(`up("touchend", 1)`);
       await sleep(120);
-      const ink = await p.eval(`(() => {
-        const c = document.querySelector("[data-phone-keys] [data-lcd] canvas");
-        const { data } = c.getContext("2d").getImageData(${px - 12}, ${py - 12}, 25, 25);
-        const at = [];
-        for (let i = 0; i < 625; i++) if (data[4 * i] + data[4 * i + 1] + data[4 * i + 2] < 200) at.push([(i % 25) - 12, Math.floor(i / 25) - 12]);
-        return at;
-      })()`);
+      const ink = await inkAt(px, py);
       const mean = (k) => ink.reduce((a, v) => a + v[k], 0) / Math.max(1, ink.length);
       dots.push({ at: [px, py], n: ink.length, off: [mean(0), mean(1)] });
     }
@@ -358,6 +361,50 @@ export async function pinchScene({ page, url, browser }) {
       scale: pinched.then.scale,
       dots,
     });
+    // two fingers on the display itself are no pen, whenever the second comes: before the first is told as the pen (it
+    // then never was, and draws nothing), or after (its stroke ends there: a dot under the first, none under the second)
+    for (const [name, wait, py] of [
+      ["two fingers on the display at once", 15, 40],
+      ["two fingers on the display, the second late", 150, 280],
+    ]) {
+      const from = await small(first.scale);
+      const [a, b] = [
+        [180, py],
+        [460, py],
+      ];
+      const [pa, pb] = [a, b].map(([px, y]) => on(px, y, from.display));
+      const inks = async () => [(await inkAt(...a)).length, (await inkAt(...b)).length];
+      const were = await inks();
+      const move = (k) => {
+        const [mx, my] = [(pa.x + pb.x) / 2, (pa.y + pb.y) / 2];
+        const at = (id, c) => ({ id, x: mx + (c.x - mx) * k, y: my + (c.y - my) * k });
+        return hands(`move(${j(at(1, pa))}, ${j(at(2, pb))})`);
+      };
+      await hands(`down(${j({ id: 1, ...pa })})`);
+      await sleep(wait);
+      await hands(`down(${j({ id: 2, ...pb })})`);
+      for (const k of [1.1, 1.3, 1.6]) {
+        await move(k);
+        await sleep(16);
+      }
+      const e = await ended(lift("touchend", 1, 2));
+      await sleep(150);
+      const are = await inks();
+      steps.push({
+        name,
+        ok:
+          e.clean &&
+          e.joins &&
+          whole(e.then) &&
+          e.then.scale > from.scale &&
+          e.then.keys === 0 &&
+          are[1] === were[1] &&
+          (wait < 40 ? are[0] === were[0] : are[0] - were[0] <= 25),
+        were,
+        are,
+        ...e,
+      });
+    }
     // a call that comes while the fingers are down: its window asked for over the stage, then the phone ringing
     await small(first.scale);
     const calls = await spread(1.4);

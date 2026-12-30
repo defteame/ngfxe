@@ -196,6 +196,7 @@ export function Lcd({
       window.removeEventListener("resize", snap);
       stage?.removeEventListener("scroll", snap);
       ro?.disconnect();
+      el.style.translate = "";
     };
   }, [dpr, widthPx, heightPx, at?.left, at?.top, ownSnap]);
 

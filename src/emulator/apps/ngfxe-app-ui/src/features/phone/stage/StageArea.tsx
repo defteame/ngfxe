@@ -62,7 +62,7 @@ import {
   type Scene,
 } from "../../../model/skin/scene";
 import { routeFor } from "../../../model/input/keyRoute";
-import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure, mostOf } from "../../../model/skin/size";
+import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure } from "../../../model/skin/size";
 import { CLOSE_GAIN, pillWays, withPills, type Takes } from "../../../model/skin/edgePills";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, standsAt, useStageRoom } from "../../../shared/layout/room";
@@ -102,7 +102,7 @@ import { MediaNote } from "./MediaNote";
 import { SoundNote } from "./SoundNote";
 import { NoteStripContext, useNoteStrip } from "./NoteStrip";
 import { HeldBox, heldBox, heldRoom } from "./held";
-import { useDensity, useGlass, useRealStep, useSizeGestures } from "./SizeControl";
+import { pinchSizes, useDensity, useGlass, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
 import { seenScreen } from "./stageGeometry";
 import { LidEdge } from "./LidEdge";
@@ -482,7 +482,7 @@ export function StageArea({
       transition.motion.attach(null);
     };
   }, [transition, box]);
-  useSizeGestures(area, stepSize, core, phoneUi, transition.motion, phone.scale, mostOf(phone.measure));
+  useSizeGestures(area, stepSize, core, phoneUi, transition.motion, pinchSizes(phone));
   // the keyboard's focus on the phone as drawn, with where typing goes marked on it
   const { stageCame } = phoneUi;
   useEffect(() => {

@@ -11,6 +11,10 @@
 // the fit where the phone would stand in the stage. Kept per phone and per orientation in this browser (`sizeKey`), a
 // communicator's per pose too; with none kept, the options' (`PhoneOptions.scale`, 0: Fit). A larger scale waits while
 // the window is dragged (`nextScale`).
+//
+// Close up (`./closeUp.ts`) the size is the display's alone (`Measure.least`), the keys round it stay as they are. It is
+// one of these sizes too, kept beside the whole phone's; its Fit is what its place there gives it, and the options say
+// nothing of it.
 
 import type { Face } from "../../core/types";
 import { clampScale, MAX_SCALE } from "./layout";
@@ -33,12 +37,14 @@ export interface Between {
 }
 
 /** What the view measured: the fit's crisp scale and, where Fit stands above it, `between`; the largest scale offered
- *  (`./scene.ts`'s `mostScale`; `MAX_SCALE` where not given); the real size's step (null: no measured size), whether the
- *  stage is tall, and the pose's id where each pose has a size of its own (a communicator's). */
+ *  (`./scene.ts`'s `mostScale`; `MAX_SCALE` where not given); the least, where the display alone changes its size (else
+ *  1); the real size's step (null: no measured size), whether the stage is tall, and the id of the pose, or of the keys
+ *  shown with the display alone, where each has a size of its own. */
 export interface Measure {
   fit: number;
   between?: Between;
   most?: number;
+  least?: number;
   real: RealStep | null;
   tall: boolean;
   pose?: string;
@@ -94,14 +100,16 @@ export function mostOf(m: Pick<Measure, "fit" | "between" | "most"> | null): num
 }
 
 /** The scale a size shows at: the fit's (between two scales, the one drawn), the real size's step (the fit where there
- *  is none), a ceiling's at most the fit, a scale chosen above it as chosen; none larger than is offered. */
-export function shownScale(size: Size, m: Pick<Measure, "fit" | "between" | "most" | "real">): number {
+ *  is none), a ceiling's at most the fit, a scale chosen above it as chosen; none larger or smaller than is offered. */
+export function shownScale(size: Size, m: Pick<Measure, "fit" | "between" | "most" | "least" | "real">): number {
   const fit = m.between?.n ?? m.fit;
   if (size === "fit") return fit;
   if (size === "real") return Math.min(m.real?.n ?? fit, mostOf(m));
   if (size.above) return Math.min(clampScale(size.n), mostOf(m));
   // a fit below the least scale is under every ceiling
-  return m.between !== undefined && m.between.times < 1 ? fit : Math.min(clampScale(size.n), fit);
+  return m.between !== undefined && m.between.times < 1
+    ? fit
+    : Math.min(Math.max(clampScale(size.n), m.least ?? 1), fit);
 }
 
 /** How many times its own pixels Fit shows the display at. */
@@ -122,13 +130,15 @@ export function shownTimes(size: Size, scale: number, m: Pick<Measure, "between"
 }
 
 /** Whether no size is smaller than the one shown at `scale`: the least scale, or the fit below it. */
-export function isLeast(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null): boolean {
-  return shownTimes(size, scale, m) <= 1;
+export function isLeast(size: Size, scale: number, m: Pick<Measure, "between" | "least" | "real"> | null): boolean {
+  return shownTimes(size, scale, m) <= (m?.least ?? 1);
 }
 
 /** The scale a step larger (`1`) or smaller (`-1`) than the size shown at `scale`: from between two, to either. */
 export function stepped(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null, dir: 1 | -1): number {
-  return clampScale(dir > 0 && shownBetween(size, scale, m) ? scale : scale + dir);
+  const times = shownTimes(size, scale, m);
+  // 1 is no size above a fit below it: it shows the fit
+  return clampScale(dir > 0 ? Math.max(2, Math.floor(times) + 1) : Math.ceil(times) - 1);
 }
 
 /** The scale shown after a measure: the target at once where it is smaller (the phone never stands larger than its
@@ -174,31 +184,32 @@ export function sizeOf(text: string | null): Size | null {
   return n > MAX_SCALE ? null : { n, above: m[2] === "+" };
 }
 
-/** The size kept in `text`; where each pose has its own (`open=fit closed=3`), that of `pose`. Null: none. */
+/** The size kept in `text`; where a pose has its own (`open=fit closed=3`), that of `pose`. Null: none. */
 export function keptSize(text: string | null, pose?: string): Size | null {
-  if (pose === undefined || text === null) return sizeOf(text);
-  const own = text.split(" ").find((t) => t.startsWith(`${pose}=`));
-  return sizeOf(own?.slice(pose.length + 1) ?? null);
+  const sizes = (text ?? "").split(" ");
+  const own = sizes.find((t) => (pose === undefined ? !t.includes("=") : t.startsWith(`${pose}=`)));
+  return sizeOf(own?.slice(pose === undefined ? 0 : pose.length + 1) ?? null);
 }
 
-/** `size` as it is kept in place of `text`; where each pose has its own, that of `pose`, the others' as they were. */
+/** `size` as it is kept in place of `text`: that of `pose`, where it has its own, beside the others as they were. */
 export function keptText(text: string | null, size: Size, pose?: string): string {
-  if (pose === undefined) return sizeText(size);
-  const others = (text ?? "").split(" ").filter((t) => t.includes("=") && !t.startsWith(`${pose}=`));
-  return [...others, `${pose}=${sizeText(size)}`].join(" ");
+  const own = (t: string) => (pose === undefined ? !t.includes("=") : t.startsWith(`${pose}=`));
+  const others = (text ?? "").split(" ").filter((t) => t !== "" && !own(t));
+  return [...others, `${pose === undefined ? "" : `${pose}=`}${sizeText(size)}`].join(" ");
 }
 
 /** The size a phone's options give (`PhoneOptions.scale`: 0, as large as fits; else a scale, chosen with the fit as
- *  it is). */
-export function optionsSize(scale: number, fit: number): Size {
-  return scale === 0 ? "fit" : chosen(scale, fit);
+ *  it is). They are the whole phone's: the display alone is as large as fits. */
+export function optionsSize(scale: number, m: Pick<Measure, "fit" | "least">): Size {
+  return scale === 0 || m.least !== undefined ? "fit" : chosen(scale, m.fit);
 }
 
 export function sameMeasure(a: Measure, b: Measure): boolean {
   const r = (x: RealStep | null, y: RealStep | null) =>
     x === null || y === null ? x === y : x.n === y.n && x.exact === y.exact && x.sure === y.sure;
   const between = a.between?.n === b.between?.n && a.between?.times === b.between?.times;
-  return a.fit === b.fit && between && a.most === b.most && sameKept(a, b) && r(a.real, b.real);
+  const ends = a.most === b.most && a.least === b.least;
+  return a.fit === b.fit && between && ends && sameKept(a, b) && r(a.real, b.real);
 }
 
 export function sameSize(a: Size, b: Size): boolean {

@@ -461,6 +461,54 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
   });
 });
 
+describe.each(PHONES)("the frame of a larger display of %s", (_, face) => {
+  const facts = factsOf(face);
+  const outer = (w: number, h: number): Box => ({ x: -0.01, y: -0.01, w: w + 0.02, h: h + 0.02 });
+
+  it("is in the stage round the display, clear of every key and of what the page has there", () => {
+    const wrong = asksOf(facts).flatMap((a) => {
+      const l = closeUpLayout(face, facts, a);
+      const { room, display } = l;
+      const taken = [
+        ...caps(l).map((k) => shapeBox(k.shape)),
+        ...l.pads,
+        ...turns(l).map(([, b]) => b),
+        ...(a.corner === null ? [] : [a.corner]),
+      ];
+      const whole = { x: room.x - 0.01, y: room.y - 0.01, w: room.w + 0.02, h: room.h + 0.02 };
+      return [
+        ...(inside(whole, display) ? [] : [`${why(a)}: not round the display`]),
+        ...(inside(outer(a.w, a.h), room) ? [] : [`${why(a)}: past the stage`]),
+        ...taken.flatMap((b) => (over(room, b) && !over(display, b) ? [`${why(a)}: over ${JSON.stringify(b)}`] : [])),
+      ];
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("the scene of a display larger than its frame", () => {
+  it("has the display as it is seen, and of its words what is", () => {
+    const board = factsOf(lidded);
+    const l = closeUpLayout(lidded, board, ask(814, 430, { dpr: 3, ends: [2, 2] }));
+    const words = l.keys.flatMap((k) => (k.look === "word" ? [k.key] : []));
+    expect(words).toHaveLength(4);
+    const { display: at } = l;
+    const [w, h] = [2 * at.w, 2 * at.h];
+    const scene = (whole: Box, seen: Box) => closeUpScene(board, l, 4, 3, { whole, seen }).items[0];
+    const boxes = (item: ReturnType<typeof scene>) =>
+      item?.places.flatMap((p) => ("key" in p && words.includes(p.key) ? [shapeBox(p.shape)] : []));
+    // its left half: no word is there
+    const left = scene({ x: at.x, y: at.y, w, h }, at);
+    expect([left?.screens[0]?.box, boxes(left)]).toEqual([at, []]);
+    // its lower right quarter: the lower two, twice as large
+    const right = scene({ x: at.x - at.w, y: at.y - at.h, w, h }, at);
+    const wide = (2 * at.w * board.display.commands) / board.display.w;
+    expect(boxes(right)?.map((b) => [b.x, b.y, b.w, b.h].map(Math.round))).toEqual(
+      [0, 1].map((i) => [at.x + at.w - wide, at.y + (i * at.h) / 2, wide, at.h / 2].map(Math.round)),
+    );
+  });
+});
+
 describe("a close up's display", () => {
   const board = factsOf(lidded);
 

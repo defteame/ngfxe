@@ -29,8 +29,11 @@ export class StageTransition implements RoomKeeper {
   /** Whether the menu is docked beside the stage (its panel's change is then the room's). */
   #docked = false;
 
-  constructor(setScale: (n: number) => void, still: () => boolean = reducedMotion) {
-    this.motion = new SizeMotion(still, setScale);
+  constructor(setScale: (n: number | "fit") => void, still: () => boolean = reducedMotion) {
+    // a step between two scales is the fit's own
+    this.motion = new SizeMotion(still, (n) => {
+      setScale(Number.isInteger(n) ? n : "fit");
+    });
   }
 
   /** The menu docked beside the stage, or not (the stage says so as it lays itself out). */
@@ -60,7 +63,7 @@ export class StageTransition implements RoomKeeper {
     const b = was.phone;
     const times = (p: PhoneSession) => shownTimes(p.size, p.scale, p.measure);
     if (a && a.session === b?.session && times(a) !== times(b) && (a.measure === b.measure || this.motion.expecting))
-      this.motion.before();
+      this.motion.before(!roomBy && a.measure === b.measure);
   }
 
   /** The layout is done: the phone eases from where it stood (`recentre`: a size larger than the stage scrolled to its

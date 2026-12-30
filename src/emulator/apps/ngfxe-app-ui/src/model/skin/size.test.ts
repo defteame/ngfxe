@@ -27,6 +27,7 @@ import {
   sizeText,
   sizeWords,
   stepped,
+  type Size,
 } from "./size";
 
 describe("the phone's size", () => {
@@ -173,15 +174,47 @@ describe("the phone's size", () => {
     expect(keptSize(keptText(both, "real", "open"), "closed")).toBe("fit");
     // none kept, forgotten, or one of a phone of one size: none
     for (const text of [null, "", "fit"]) expect(keptSize(text, "open"), String(text)).toBeNull();
-    expect(keptText("fit", three, "open")).toBe("open=3+");
-    // a phone of one size: the text is its size's
+    // the whole phone's one size, and beside it that of its display alone
     expect([keptText("4", three), keptSize("3+")]).toEqual(["3+", three]);
+    const alone = keptText("fit", three, "close-up-drawn");
+    expect([keptSize(alone), keptSize(alone, "close-up-drawn"), keptSize(open)]).toEqual(["fit", three, null]);
+    const again = keptText(alone, { n: 2, above: false });
+    expect([keptSize(again), keptSize(again, "close-up-drawn")]).toEqual([{ n: 2, above: false }, three]);
+  });
+
+  it("of the display alone goes down to half of Fit, and is not the options'", () => {
+    const m = { fit: 5, between: { n: 6, times: 5.4 }, most: 8, least: 3, real: null };
+    const sizes = (dir: 1 | -1) => {
+      const all: number[] = [];
+      let size: Size = "fit";
+      for (let at = shownScale(size, m); ; at = shownScale(size, m)) {
+        all.push(shownTimes(size, at, m));
+        if (dir < 0 ? isLeast(size, at, m) : at >= mostOf(m)) return all;
+        size = chosen(stepped(size, at, m, dir), m.fit);
+      }
+    };
+    expect([sizes(-1), sizes(1)]).toEqual([
+      [5.4, 5, 4, 3],
+      [5.4, 6, 7, 8],
+    ]);
+    // one kept from a smaller room
+    expect(shownScale(chosen(1, m.fit), m)).toBe(3);
+    expect([optionsSize(2, m), optionsSize(0, m)]).toEqual(["fit", "fit"]);
+    expect(sameMeasure({ ...m, tall: true }, { ...m, least: 2, tall: true })).toBe(false);
+  });
+
+  it("steps from a fit between two scales to the next one either way that looks another", () => {
+    const at = (n: number, times: number) => ({ between: { n, times }, real: null });
+    expect([stepped("fit", 4, at(4, 3.2), 1), stepped("fit", 4, at(4, 3.2), -1)]).toEqual([4, 3]);
+    // as good as 3x
+    expect(stepped("fit", 4, at(4, 3), -1)).toBe(2);
+    expect(stepped("fit", 1, at(1, 0.9), -1)).toBe(1);
   });
 
   it("follows the options where none is kept, and compares", () => {
-    expect(optionsSize(0, 4)).toBe("fit");
-    expect(optionsSize(2, 4)).toEqual({ n: 2, above: false });
-    expect(optionsSize(6, 4)).toEqual({ n: 6, above: true });
+    expect(optionsSize(0, { fit: 4 })).toBe("fit");
+    expect(optionsSize(2, { fit: 4 })).toEqual({ n: 2, above: false });
+    expect(optionsSize(6, { fit: 4 })).toEqual({ n: 6, above: true });
     expect(sameSize("fit", "fit")).toBe(true);
     expect(sameSize("fit", { n: 1, above: false })).toBe(false);
     expect(sameSize({ n: 2, above: false }, { n: 2, above: true })).toBe(false);

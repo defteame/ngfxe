@@ -25,7 +25,9 @@
 // comes down again.
 //
 // On a display that takes touch a pointer is the pen (`Pen`, `../../model/input/pen.ts`), whatever key's area reaches in
-// there: a finger and the mouse alike, one at a time, lifted wherever a pointer's key is let go.
+// there: a finger and the mouse alike, one at a time, lifted wherever a pointer's key is let go. A word there that is a
+// key is pressed by a finger that rests or lifts on it (`WordPress`, `../../model/input/word.ts`): two fingers on a
+// display change its size.
 //
 // A key in the menu (a connector, a key the face has no place for) is in a scrolling list, so a finger there follows
 // the kit's rule (`@ngfxe/ui-kit/tap`'s `FingerPress`): held once still a moment, a tap if lifted sooner, nothing if it
@@ -38,7 +40,8 @@ import { laidPointOf } from "@ngfxe/ui-kit/frame";
 import type { Hands } from "../../model/input/latch";
 import type { Moment } from "../../model/input/aim";
 import type { Pen, PenPlace } from "../../model/input/pen";
-import { Rock } from "../../model/input/rock";
+import { Rock, type RockActions } from "../../model/input/rock";
+import { WordPress } from "../../model/input/word";
 import type { NavDown } from "../../model/skin/nav";
 import type { SteadyStatus } from "../../model/status/pulse";
 import { keyDown } from "../../model/status/status";
@@ -80,8 +83,8 @@ export interface PhoneUi {
   pen: Pen;
   /** Whether a finger there aims before the pen touches ("Precise pen"). */
   aims: () => boolean;
-  /** The pointers rocking the navigation key now. */
-  rocks: Map<number, Rock>;
+  /** The pointers rocking the navigation key now, and the fingers on a word of the display. */
+  rocks: Map<number, Rock | WordPress>;
   /** Where the keys go: the core, past the keys kept for the next one (`../../model/input/latch.ts`). */
   hands: Hands;
   /** The keys such a pointer decides alone, as last drawn (`isShownDown`): the navigation key's while one rocks it. */
@@ -189,6 +192,39 @@ function press(core: Hands, ui: PhoneActs, e: PointerEvent, key: number, keep = 
   core.pressKey(key, true);
 }
 
+/** What a rock of `pointer`, or its finger on a word, does with the keys. */
+function rockActs(core: Hands, ui: PhoneActs, pointer: number, finger: boolean): RockActions {
+  const tick = () => {
+    if (finger) ui.tick();
+  };
+  return {
+    hold(key) {
+      ui.setAwaited(null);
+      ui.setHeld(pointer, key);
+      core.pressKey(key, true);
+      tick();
+    },
+    release() {
+      letGo(core, ui, pointer);
+    },
+    tap(key) {
+      // the core holds it the least the phone reads
+      core.pressKey(key, true);
+      core.pressKey(key, false);
+      ui.flash(key);
+      tick();
+    },
+  };
+}
+
+/** A finger comes down on a word of the display that is `key`, lit from here on. */
+function beginWord(core: Hands, ui: PhoneActs, e: PointerEvent, key: number): void {
+  take(core, ui, e, ui.lift);
+  ui.rocks.get(e.pointerId)?.cancel();
+  ui.rocks.set(e.pointerId, new WordPress(key, laidPointOf(e), rockActs(core, ui, e.pointerId, true)));
+  ui.setAwaited(key);
+}
+
 /** A pointer comes down on the navigation key (`nav`) and rocks it until it lifts, a finger with a tick at each press.
  *  Another that comes down on the key meanwhile presses nothing. */
 function beginRock(core: Hands, ui: PhoneActs, e: PointerEvent, nav: NavDown): void {
@@ -199,31 +235,11 @@ function beginRock(core: Hands, ui: PhoneActs, e: PointerEvent, nav: NavDown): v
   if (e.isPrimary) endRocks(ui);
   ui.rocks.get(pointer)?.cancel();
   ui.rocks.delete(pointer);
-  if (ui.rocks.size > 0) return;
-  const tick = () => {
-    if (finger) ui.tick();
-  };
+  if ([...ui.rocks.values()].some((rock) => rock instanceof Rock)) return;
   const rock = new Rock(
     nav.keys,
     { ...laidPointOf(e), key: nav.key, wait: nav.wait },
-    {
-      hold(key) {
-        ui.setAwaited(null);
-        ui.setHeld(pointer, key);
-        core.pressKey(key, true);
-        tick();
-      },
-      release() {
-        letGo(core, ui, pointer);
-      },
-      tap(key) {
-        // the core holds it the least the phone reads
-        core.pressKey(key, true);
-        core.pressKey(key, false);
-        ui.flash(key);
-        tick();
-      },
-    },
+    rockActs(core, ui, pointer, finger),
   );
   ui.rocks.set(pointer, rock);
   if (nav.key !== null && nav.wait > 0) ui.setAwaited(nav.key);
@@ -240,6 +256,9 @@ function contactOf(e: PointerEvent): number {
 /** A finger on the stage area's own controls (the size control, the panel, a menu) is theirs, never a key's. */
 const CONTROLS =
   "button, a, input, select, textarea, [role='menu'], [role='menuitem'], [role='group'], [role='dialog']";
+
+/** A word of the phone's display that is a key. */
+export const WORD = "[data-look='word']";
 
 /** Where a pointer comes down on the navigation key that rocks, or null (`PhoneUi.navAt`). */
 function navOf(ui: PhoneActs, e: PointerEvent): NavDown | null {
@@ -297,6 +316,10 @@ function stageTouch(core: Hands, ui: PhoneActs) {
       if (e.pointerType !== "touch") return;
       const key = ui.keyAt(x, y, contactOf(e), e.target);
       if (key === null) return;
+      if (el?.closest(WORD) != null) {
+        beginWord(core, ui, e, key);
+        return;
+      }
       press(core, ui, e, key, ui.lift);
       if (!ui.plug(key)) ui.tick();
     },

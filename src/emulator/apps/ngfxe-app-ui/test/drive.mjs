@@ -595,6 +595,31 @@ export async function sizeStep(p, which) {
   await stepped("menus.length === 0");
 }
 
+/** The phone's size, or its display's, brought back to Fit: by the bar's size control, on a phone's window by View's row.
+ *  (Its shortcut is no way on a phone with a Ctrl key of its own.) */
+export async function sizeFit(p) {
+  const bar = await p.eval(`!!document.querySelector("[data-size-control]")`);
+  const at = bar ? '[role="menu"]' : await openView(p);
+  if (bar) await click(p, "[data-size-control] [data-size-words]", "");
+  const item = await settledCentre(p, bar ? `${at} [role="menuitemradio"]` : `${at} [data-item="fit"]`, "Fit");
+  await p.click(item.x, item.y);
+  await stateWhen(p, (s) => s.phone?.size === "fit", 5000, "Fit");
+  await closeView(p);
+}
+
+/** The control in the corner of a phone window's bars, that sends them away and brings them back: its middle. */
+export async function barsCorner(p) {
+  const reached = `(() => {
+    for (const e of document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")) {
+      const r = e.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      if (e.contains(document.elementFromPoint(x, y))) return { x, y };
+    }
+    return null;
+  })()`;
+  return until(() => p.eval(reached), 5000, "the control in the bar's corner");
+}
+
 /** A key typed with the DevTools' keyboard: `code`, and what `key`, `text` and the Windows key code are. */
 export async function key(p, k, down, modifiers = 0) {
   await p.key(k, down, { modifiers });

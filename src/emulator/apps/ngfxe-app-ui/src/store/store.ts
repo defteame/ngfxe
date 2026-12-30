@@ -1688,7 +1688,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (!p) return;
         // before the stage is measured: the scale shown stands for the fit
         const m = p.measure ?? { fit: p.scale, real: null };
-        const size: Size = scale === "fit" || scale === "real" ? scale : chosen(scale, m.fit);
+        const size: Size =
+          scale === "fit" || scale === "real" ? scale : options ? optionsSize(scale, m) : chosen(scale, m.fit);
         if (options) get().forgetSizes(p.key);
         else {
           const at = sizeKey(p.key, p.measure?.tall ?? true);
@@ -1703,7 +1704,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         // first laid out, or turned, or a communicator opened or closed: the size kept for this, else the options'
         const turned = !sameKept(p.measure, m);
         const size = turned
-          ? (keptSize(deps.prefs.get(sizeKey(p.key, m.tall)), m.pose) ?? optionsSize(p.options.scale, m.fit))
+          ? (keptSize(deps.prefs.get(sizeKey(p.key, m.tall)), m.pose) ?? optionsSize(p.options.scale, m))
           : p.size;
         const scale = nextScale(p.scale, shownScale(size, m), grow || turned);
         if (p.measure !== null && sameMeasure(p.measure, m) && sameSize(size, p.size) && scale === p.scale) return;

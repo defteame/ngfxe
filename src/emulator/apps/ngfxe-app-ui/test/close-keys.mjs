@@ -28,7 +28,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { closeView, drawnDown, openView, QUARTERS, state } from "./drive.mjs";
+import { barsCorner, closeView, drawnDown, openView, QUARTERS, state } from "./drive.mjs";
 import { fingerAt } from "./haptics.mjs";
 
 const PHONES = {
@@ -88,7 +88,13 @@ const READ = `(() => {
       ...boxOf(e),
       glass: glassOf(e),
     })),
-    middles: [...stage.querySelectorAll('[data-look="centre"]')].map(boxOf),
+    // the five-way key's middle is the one of its parts that lies about its centre
+    middles: keys.filter((e) => e.dataset.pad !== undefined).map((e) => {
+      const about = ({ x, y, w, h }) => [x + w / 2, y + h / 2];
+      const [x, y] = about(boxOf(e));
+      const own = [...e.parentElement.querySelectorAll("[data-key]")].map(boxOf);
+      return own.find((b) => Math.hypot(about(b)[0] - x, about(b)[1] - y) < 1) ?? { w: 0, h: 0 };
+    }),
     pads: keys.filter((e) => e.dataset.pad !== undefined).map((e) => {
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
@@ -270,16 +276,8 @@ export async function closeKeys({ page, url, opt }) {
     };
     /** The bar sent away or brought back, by the control in its corner. */
     const bar = async () => {
-      const reached = `(() => {
-        for (const e of document.querySelectorAll("[data-bars-handle], [data-bar-toggle]")) {
-          const r = e.getBoundingClientRect();
-          const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-          if (e.contains(document.elementFromPoint(x, y))) return [x, y];
-        }
-        return null;
-      })()`;
-      const corner = await until(() => p.eval(reached), 5000, "the control in the bar's corner");
-      await tap(...corner);
+      const corner = await barsCorner(p);
+      await tap(corner.x, corner.y);
       await sleep(900);
     };
     const own = async (swap) => {
@@ -344,7 +342,7 @@ export async function closeKeys({ page, url, opt }) {
     };
     /** The command keys that are drawn, with what is on them. */
     const commands = () =>
-      p.eval(`[...document.querySelectorAll('[data-phone-keys] > [data-key^="cba"]')].map((e) => {
+      p.eval(`[...document.querySelectorAll('[data-phone-keys] [data-key^="cba"]')].map((e) => {
         const r = e.getBoundingClientRect();
         const c = e.querySelector("canvas");
         const px = c === null ? [] : [...c.getContext("2d").getImageData(0, 0, c.width, c.height).data];
@@ -397,8 +395,12 @@ export async function closeKeys({ page, url, opt }) {
         await until(async () => (await drawnDown(p)) === k.name || null, 2000, k.name).catch(() =>
           wrong(`${k.name} not pressed`),
         );
-        const { phone: now } = await state(p);
-        if (now.keys_down.map((n) => now.names[n]).join(" ") !== k.name) wrong(`the phone has no ${k.name}`);
+        // a word on the display is lit at once, and pressed once the finger rests on it
+        const pressed = async () => {
+          const { phone: now } = await state(p);
+          return now.keys_down.map((n) => now.names[n]).join(" ") === k.name || null;
+        };
+        await until(pressed, 2000, k.name).catch(() => wrong(`the phone has no ${k.name}`));
         await touch("touchEnd");
         await until(async () => (await drawnDown(p)) === "" || null, 2000, "let go").catch(() => wrong("still down"));
       }

@@ -193,7 +193,7 @@ describe("View", () => {
           "as-whole": undefined,
           "as-upright": lid ?? flat,
           immersive: undefined,
-          size: large ? "Fills the screen" : undefined,
+          size: undefined,
           look: large ? "Whole phone only" : undefined,
           "command-words": lid ?? flat ?? (large ? undefined : "Upright only"),
           "turn-with": lid ?? flat ?? (across ? "Upright is on" : undefined),

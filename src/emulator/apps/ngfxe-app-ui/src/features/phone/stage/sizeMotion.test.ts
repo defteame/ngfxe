@@ -72,6 +72,10 @@ describe("a pinch's steps", () => {
   });
 
   it("does not step back at the threshold it just passed (a hand's tremor)", () => {
+    // from between two scales: either one beside it, and back to where it began
+    expect([3.2, 3.6, 3.68, 3.1, 3.07].map((s) => pinchStep(s, 3.2, 2, 8))).toEqual([3.2, 3.2, 4, 3.2, 3]);
+    expect([3.55, 3.3].map((s) => pinchStep(s, 4, 2, 8, 3.2))).toEqual([4, 3.2]);
+    expect(pinchStep(5.6, 3.2, 2, 8)).toBe(6);
     const up = pinchStep(4.62, 4, 1, 8);
     expect(up).toBe(5);
     expect(pinchStep(4.55, up, 1, 8)).toBe(5);
@@ -214,6 +218,63 @@ describe("the phone box's motion", () => {
     expect(Number(b.host.style.scale)).toBeCloseTo(2, 9);
     expect(m.end()).toBe(4);
     expect(steps).toEqual([4]);
+  });
+
+  it("goes with the two fingers where they hold the display, laid out as they lift, larger or only moved", () => {
+    const b = box(100, 200, 300);
+    const said: string[] = [];
+    const m: SizeMotion = new SizeMotion(
+      () => false,
+      (n) => {
+        said.push(`step ${String(n)}`);
+        m.before();
+        b.layout(new DOMRect(40, 100, 400, 800));
+        m.after();
+      },
+    );
+    let from = { x: 0, y: 0 };
+    m.attach(b.el, b.host, undefined, null, {
+      takes: (mid) => (from = mid),
+      moved: (mid) => ({ x: mid.x - from.x, y: mid.y - from.y }),
+      lays: () => said.push("lays"),
+    });
+    m.begin(100, 3, 2, 8, { x: 70, y: 50 });
+    expect(b.host.style.transformOrigin).toBe("70px 50px");
+    m.follow(140, { x: 90, y: 45 });
+    expect(Number(b.host.style.scale)).toBeCloseTo(1.4, 9);
+    expect([b.host.style.translate, said]).toEqual(["20px -5px", []]);
+    expect(m.end()).toBe(4);
+    expect(said.splice(0)).toEqual(["step 4"]);
+    expect(b.host.getAttribute("style") ?? "").toBe("");
+    // moved alone: scrolled there, and eased over what the frame has not
+    b.animate.mockClear();
+    m.begin(100, 4, 2, 8, { x: 70, y: 50 });
+    m.follow(101, { x: 130, y: 50 });
+    b.layout(new DOMRect(100, 100, 400, 800));
+    expect(m.end()).toBe(4);
+    expect(said).toEqual(["lays"]);
+    expect(b.host.getAttribute("style") ?? "").toBe("");
+    expect(b.el.hasAttribute("data-easing")).toBe(false);
+  });
+
+  it("scrolls the display after the fingers under reduced motion, a step at once", () => {
+    const b = box(100, 200, 300);
+    const said: string[] = [];
+    const m = new SizeMotion(
+      () => true,
+      (n) => said.push(`step ${String(n)}`),
+    );
+    m.attach(b.el, b.host, undefined, null, {
+      takes: (mid) => mid,
+      moved: () => ({ x: 9, y: 9 }),
+      lays: () => said.push("lays"),
+    });
+    m.begin(100, 3, 2, 8, { x: 70, y: 50 });
+    m.follow(100, { x: 90, y: 45 });
+    m.follow(150, { x: 90, y: 45 });
+    expect(m.end()).toBe(4);
+    expect(said).toEqual(["lays", "step 4"]);
+    expect(b.host.getAttribute("style") ?? "").toBe("");
   });
 
   it("eases a change of size in from where the phone stood, the stage re-centred first", () => {
@@ -371,6 +432,30 @@ describe("the phone box's motion", () => {
     m.after();
     const first = display.animate.mock.results[0]?.value as ReturnType<typeof animation>;
     expect([first.cancels(), stage.el.hasAttribute("data-easing")]).toEqual([1, true]);
+  });
+
+  it("moves the display alone at a size chosen, and each part as the room changes, or both do", () => {
+    const [display, key] = [box(100, 0, 200), box(680, 100, 48)];
+    const own = ({ el }: ReturnType<typeof box>) => ({ el, box: () => el.getBoundingClientRect() });
+    const m = new SizeMotion(() => false);
+    m.attach(display.el, null, undefined, () => [own(display), own(key)]);
+    const eased = () => [display.animate.mock.calls.length, key.animate.mock.calls.length];
+    m.before(true);
+    display.layout(new DOMRect(0, 0, 400, 800));
+    key.layout(new DOMRect(690, 100, 48, 96));
+    m.after();
+    expect(eased()).toEqual([1, 0]);
+    m.before();
+    display.layout(new DOMRect(100, 0, 200, 400));
+    key.layout(new DOMRect(680, 100, 48, 96));
+    m.after();
+    expect(eased()).toEqual([2, 1]);
+    m.before(true);
+    m.before();
+    display.layout(new DOMRect(0, 0, 400, 800));
+    key.layout(new DOMRect(690, 100, 48, 96));
+    m.after();
+    expect(eased()).toEqual([3, 2]);
   });
 
   it("changes at once under reduced motion: no ease, each of a pinch's steps laid out, the phone not after the fingers", () => {
