@@ -562,6 +562,29 @@ fn a_picture_under_way_is_saved_and_no_cut_changes_it() {
     assert_eq!(taken(&mut a), taken(&mut b));
 }
 
+/// The phases that look at the camera and the DMA alone leave what whole ones do.
+#[test]
+fn near_phases_leave_what_whole_ones_do() {
+    let seven = || {
+        let mut n = waiting();
+        assert!(set(&mut n, tsb_mx::reg::PICTURE, 3));
+        arm_from_its_start(&mut n);
+        n
+    };
+    for make in [under_way as fn() -> Omap1Node, seven] {
+        let (mut near, mut whole) = (make(), make());
+        whole.fab_mut().quiet = false;
+        let (from, mut t) = (near.fab().d.dma.n_elements, near.now().0);
+        for k in 0..60 {
+            t += 1 + (k * 7_919_011) % (ms(1).0 / 4);
+            run(&mut near, Time(t));
+            run(&mut whole, Time(t));
+            same(&mut near, &mut whole);
+        }
+        assert!(near.fab().d.dma.n_elements > from + 100, "the DMA stands");
+    }
+}
+
 /// The words of a piece go to memory together. Between two pieces the machine is as if each request had been served by
 /// itself, as a trace that sees each access has it, but for the time the DMA's last transfer ended and the count of the
 /// requests made inside a device's callback.

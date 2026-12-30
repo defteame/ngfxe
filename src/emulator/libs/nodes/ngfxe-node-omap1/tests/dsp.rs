@@ -1065,6 +1065,23 @@ fn the_cuts_of_a_run_do_not_change_the_two() {
     }
 }
 
+/// A phase that looks at few of the chip's blocks, or brings the DSP to an access and no more, leaves what a whole one
+/// at each access does.
+#[test]
+fn near_phases_leave_what_whole_ones_do() {
+    for start in starts() {
+        let (mut near, mut whole) = (start(), start());
+        whole.fab_mut().quiet = false;
+        let mut t = near.now().0;
+        for k in 0..40 {
+            t += 1 + (k * 7_919_011) % (ms(3).0 / 20);
+            run(&mut near, Time(t));
+            run(&mut whole, Time(t));
+            same(&mut near, &mut whole);
+        }
+    }
+}
+
 /// The words of [`PAST_THE_PAGE`] are the RAM's, for the interpreter and for the translated blocks, which reach them
 /// themselves.
 #[test]

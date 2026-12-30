@@ -187,6 +187,8 @@ impl Fab {
             self.late.n += 1;
         }
         self.late.until = until;
+        // the port's side of the board is the next phase's
+        self.d.stirred = true;
         self.d.side.at = at;
         self.dsp_moved = moved;
         if touched {

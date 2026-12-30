@@ -10,6 +10,8 @@ use ngfxe_xlat::frame::{CYCLES, STEPS};
 use ngfxe_xlat_arm::dispatch::Probe;
 use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 
+use crate::fabric::Needs;
+
 use super::check::Before;
 use super::look::{ANYWHERE, Met, NodeSrc, SIZE, entry, gone, look, met, open, windows};
 use super::port::{Port, Tables};
@@ -82,7 +84,9 @@ impl Omap1Node {
             let from = (self.cpu.pc(), self.xlat_side());
             let how = self.cpu.run_stretch(&mut *self.fab, to, heads);
             if let Tried::Miss(va, ask) = tried {
-                self.xlat_left(&mut x, from, va, !ask && how != Stretch::Yield);
+                // the DSP brought to the access is no phase of the devices'
+                let quiet = how != Stretch::Yield || self.fab.needs == Needs::Dsp;
+                self.xlat_left(&mut x, from, va, !ask && quiet);
             }
             if let Some(va) = miss {
                 self.xlat_fill(&mut x, va);

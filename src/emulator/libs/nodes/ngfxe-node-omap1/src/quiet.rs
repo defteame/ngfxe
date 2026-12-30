@@ -23,9 +23,12 @@
 //! Every effect a model queues, a net's edge among them, is seen beside these.
 //!
 //! **Exact.** The access lies before the end of the batch, which is no later than the next due, so the phase left out
-//! would have found no model due; the DSP does not run, so there is nothing to bring to the access's time; and an
-//! instrument that wants to see each access has every phase. The state is the same byte for byte
-//! (`tests/programs.rs`).
+//! would have found no model due, and an instrument that wants to see each access has every phase. The state is the same
+//! byte for byte (`tests/programs.rs`).
+//!
+//! **Beside a DSP that runs** such an access ends the batch, for the DSP to be brought to its time, and that is all the
+//! phase does ([`Needs::Dsp`]). An access to one of the blocks most phases have to do with leaves it a near phase
+//! ([`Needs::Near`], [`Fab::device_phase`]).
 
 #[cfg(mpu_xlat)]
 use ngfxe_emu_core::Width;
@@ -36,7 +39,7 @@ use ngfxe_ip_omap::omap1::{clocks, uart};
 use crate::devs::Devs;
 #[cfg(mpu_xlat)]
 use crate::devs::answer;
-use crate::fabric::Fab;
+use crate::fabric::{Fab, Needs};
 use crate::map::Answer;
 
 /// What a device phase looks at of a model an access reached.
@@ -99,15 +102,23 @@ impl Fab {
     /// Whether an access now may end nothing. What an earlier one left behind is forgotten: this one may reach no model.
     #[inline]
     pub(crate) fn may_rest(&mut self) -> bool {
-        self.d.rested = false;
-        self.quiet && self.reached() < self.until && !self.cx.fx.touched() && !self.d.side.runs() && self.clear()
+        (self.d.rested, self.d.near) = (false, false);
+        self.quiet && self.reached() < self.until && !self.cx.fx.touched() && self.clear()
     }
 
-    /// After an access that might ([`Fab::may_rest`]): the batch goes on where it moved nothing.
+    /// After an access that might ([`Fab::may_rest`]): the batch goes on where it moved nothing and the DSP doesn't run,
+    /// and the phase has little to do where it does or a block was reached that a near phase looks at.
     #[inline]
     pub(crate) fn rests(&mut self) {
-        if core::mem::take(&mut self.d.rested) && self.clear() {
-            let _ = self.cx.fx.take_touched();
+        let needs = if self.d.rested && self.clear() {
+            if self.d.side.runs() { Needs::Dsp } else { Needs::Nothing }
+        } else if self.d.near && self.cx.fx.pending_abort().is_none() {
+            Needs::Near
+        } else {
+            return;
+        };
+        if self.cx.fx.take_touched() {
+            self.needs = self.needs.max(needs);
         }
     }
 
@@ -118,6 +129,10 @@ impl Fab {
         let Some(r) = self.view.region_at(pa).and_then(|i| self.view.region(i)) else {
             return false;
         };
+        if self.d.side.runs() && crate::map::shared(pa) {
+            // the DSP is brought to the access first, and needs the memories the run has
+            return false;
+        }
         let off = pa.wrapping_sub(r.base);
         let rests = |dev| match answer(dev).1 {
             Answer::BootDevice => self.d.doc.is_some(),
@@ -144,7 +159,7 @@ mod tests {
     use ngfxe_ip_omap::omap1::clocks::Orders;
     use ngfxe_ip_omap::omap1::intc::{self, IRQ};
 
-    use super::Fab;
+    use super::{Fab, Needs};
     use crate::boot::Boot;
     use crate::builder::{GEOMETRY, map};
     use crate::map::{Answer, BLOCKS, row};
@@ -189,9 +204,13 @@ mod tests {
         f.d.level1.pulse(5);
         assert!(!f.cx.fx.touched());
         f.write32(handler, !0x20, &Origin::default());
-        assert!(f.cx.fx.take_touched() && f.d.level1.out(IRQ));
+        let near = |f: &mut Fab| core::mem::take(&mut f.needs) == Needs::Near && !f.cx.fx.touched();
+        assert!(
+            near(&mut f) && f.d.level1.out(IRQ),
+            "a handler's output is a near phase's"
+        );
         f.d.level2.pulse(5);
         f.write32(base(Answer::Level2) + intc::MIR, !0x20, &Origin::default());
-        assert!(f.cx.fx.take_touched() && f.d.level2.out(IRQ));
+        assert!(near(&mut f) && f.d.level2.out(IRQ));
     }
 }

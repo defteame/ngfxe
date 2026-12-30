@@ -51,7 +51,7 @@ use crate::camera::{self, CameraPins};
 use crate::config::Start;
 use crate::devs::Devs;
 use crate::dsp;
-use crate::fabric::Fab;
+use crate::fabric::{Fab, Needs};
 use crate::infrared::{self, Infrared};
 use crate::keys::{self, KeyLine};
 use crate::levers;
@@ -354,6 +354,8 @@ impl Omap1Node {
 
     /// The fabric, mutably.
     pub fn fab_mut(&mut self) -> &mut Fab {
+        // whoever asks may change a model
+        self.fab.d.stirred = true;
         &mut self.fab
     }
 
@@ -710,7 +712,7 @@ impl Node for Omap1Node {
     }
 
     fn next_due(&self) -> Time {
-        if self.fab.cx.fx.touched() {
+        if self.fab.cx.fx.touched() || self.fab.needs != Needs::Nothing {
             self.fab.now()
         } else {
             self.fab.due
@@ -1034,7 +1036,7 @@ impl Omap1Node {
         if self.port_names().nth(port) != Some(crate::IR_PORT) {
             return None;
         }
-        self.fab.d.infrared.as_deref_mut()
+        self.fab_mut().d.infrared.as_deref_mut()
     }
 
     /// The Bluetooth controller whose air the host port `port` is.
@@ -1042,7 +1044,11 @@ impl Omap1Node {
         if self.port_names().nth(port) != Some(crate::BT_PORT) {
             return None;
         }
-        self.fab.d.bluetooth.as_deref_mut().map(|b| &mut b.chip.controller)
+        self.fab_mut()
+            .d
+            .bluetooth
+            .as_deref_mut()
+            .map(|b| &mut b.chip.controller)
     }
 
     /// The PC's end of the USB cable, if it is what the host port `port` is.
@@ -1050,7 +1056,7 @@ impl Omap1Node {
         if self.port_names().nth(port) != Some(crate::USB_PORT) {
             return None;
         }
-        self.fab.d.socket.as_deref_mut()
+        self.fab_mut().d.socket.as_deref_mut()
     }
 }
 

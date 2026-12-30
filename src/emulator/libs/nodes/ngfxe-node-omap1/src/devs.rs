@@ -107,10 +107,10 @@ macro_rules! on {
     };
 }
 
-/// Runs `$body` on each model with a time of its own, in the node's fixed order.
+/// Runs `$body` on each model with a time of its own but the camera's module, in the node's fixed order.
 macro_rules! each_timed {
     ($d:expr, [$($r:tt)+], $m:ident => $body:expr) => { each_timed!($d, [$($r)+], $m => $body, $body) };
-    // the codec's port apart
+    // the codec's port and the system DMA apart
     ($d:expr, [$($r:tt)+], $m:ident => $body:expr, $port:stmt) => {
         for $m in $($r)+ $d.timers { $body }
         { let $m = $($r)+ $d.timer32k; $body }
@@ -126,7 +126,7 @@ macro_rules! each_timed {
         for $m in $($r)+ $d.mcbsps[1..] { $body }
         for $m in $($r)+ *$d.mcsis { $body }
         { let $m = $($r)+ $d.lcd; $body }
-        { let $m = $($r)+ $d.dma; $body }
+        { let $m = $($r)+ $d.dma; $port }
         if let Some($m) = $($r)+ $d.doc { $body }
         if let Some($m) = $($r)+ $d.keyboard { $body }
         if let Some(w) = $($r)+ $d.wlan { let $m = $($r)+ w.chip; $body }
@@ -231,6 +231,13 @@ pub struct Devs {
     pub asked: Asked,
     /// The last access moved nothing a device phase looks at (`crate::quiet`): nothing between two accesses.
     pub(crate) rested: bool,
+    /// It reached a model that a near phase looks at ([`Fab::device_phase`](crate::fabric::Fab::device_phase)): as
+    /// little.
+    pub(crate) near: bool,
+    /// Another model was reached since a whole phase last looked at them all.
+    pub(crate) stirred: bool,
+    /// A timer's due moved since the models' were last asked.
+    pub(crate) retimed: bool,
     /// The MPU waits for an interrupt and the timers' clock stands with its own: after a load worked out from the core
     /// and the registers.
     pub(crate) waits: bool,
@@ -378,6 +385,9 @@ impl Devs {
             catch: CatchAll::new(),
             asked: Asked::default(),
             rested: false,
+            near: false,
+            stirred: false,
+            retimed: false,
             waits: false,
         }
     }
@@ -392,10 +402,10 @@ impl Devs {
         }
     }
 
-    /// The earliest time a model but the codec's port, McBSP1, changes by itself.
+    /// The earliest time a model changes by itself that is none of those a near phase looks at nor the codec's port.
     #[must_use]
     #[inline(never)]
-    pub fn next_due_beside(&self) -> Time {
+    pub(crate) fn next_due_far(&self) -> Time {
         let mut due = Time::NEVER;
         each_timed!(self, [&], m => due = due.min(m.next_due()), let _ = m);
         if let Some(b) = self.bluetooth.as_deref() {
@@ -407,13 +417,19 @@ impl Devs {
         if let Some(s) = self.socket.as_deref() {
             due = due.min(s.next_due(&self.usb));
         }
+        due
+    }
+
+    /// The earliest time a model but the codec's port, McBSP1, changes by itself, `far` as [`Devs::next_due_far`] says.
+    pub(crate) fn next_due_beside(&self, far: Time) -> Time {
+        let due = far.min(self.dma.next_due());
         self.camera.as_deref().map_or(due, |c| due.min(c.due()))
     }
 
     /// The earliest time a model changes by itself.
     #[must_use]
     pub fn next_due(&self) -> Time {
-        self.next_due_from(self.next_due_beside())
+        self.next_due_from(self.next_due_beside(self.next_due_far()))
     }
 
     /// The same, `beside` what the codec's port leaves.
@@ -439,6 +455,33 @@ impl Devs {
             };
         }
         each_timed!(self, [&mut], m => turn!(m));
+    }
+
+    /// The system DMA alone brought to `now`, where nothing else is due.
+    pub(crate) fn advance_dma(&mut self, now: Time, view: &mut View<Le>, cx: &mut Ctx) {
+        if self.dma.next_due() <= now {
+            self.dma.advance(now, cx);
+            let nets = self.nets();
+            cx.drain(&mut Sink { view, nets });
+        }
+    }
+
+    /// An access reached the model `what`, `rested` as [`Devs::rest`] has it: what it leaves for a device phase.
+    #[inline]
+    fn reached(&mut self, what: Answer, rested: bool) {
+        self.rested = rested;
+        match what {
+            _ if rested => {}
+            Answer::Timer(_) | Answer::Timer32k => (self.near, self.retimed) = (true, true),
+            Answer::Camera
+            | Answer::Dma
+            | Answer::Level1
+            | Answer::Level2
+            | Answer::Mailbox
+            | Answer::DspMmu
+            | Answer::CatchAll => self.near = true,
+            _ => self.stirred = true,
+        }
     }
 
     /// The clocks the registers give now.
@@ -717,7 +760,7 @@ impl DeviceSet for Devs {
         let (row, what) = answer(dev);
         let rest = self.rest(what, a.off, false, fx);
         let v = on!(self, [&mut], what, m => Device::read(m, a, fx), else self.catch.access(row, a, 0, fx));
-        self.rested = rest.is_some() && rest == self.rest(what, a.off, false, fx);
+        self.reached(what, rest.is_some() && rest == self.rest(what, a.off, false, fx));
         v
     }
 
@@ -727,7 +770,7 @@ impl DeviceSet for Devs {
         on!(self, [&mut], what, m => Device::write(m, a, value, fx), else {
             self.catch.access(row, a, value, fx);
         });
-        self.rested = rest.is_some() && rest == self.rest(what, a.off, true, fx);
+        self.reached(what, rest.is_some() && rest == self.rest(what, a.off, true, fx));
         if self.rested && what == Answer::Clkm {
             // the register as it stood: the clocks it orders are the tree's
             let _ = self.clkm.take_orders();

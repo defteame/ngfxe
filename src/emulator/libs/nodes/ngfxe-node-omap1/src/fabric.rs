@@ -86,6 +86,21 @@ struct FetchCache {
     offset: u32,
 }
 
+/// What the MPU's last instruction left for a device phase, beside what [`Effects::touched`] says: that a whole one is
+/// due.
+///
+/// [`Effects::touched`]: ngfxe_emu_core::Effects::touched
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+pub(crate) enum Needs {
+    /// Nothing.
+    #[default]
+    Nothing,
+    /// The DSP is to be brought to the access's time, no more.
+    Dsp,
+    /// A near phase: the access reached a block that one looks at.
+    Near,
+}
+
 /// The MPU's fabric.
 pub struct Fab {
     /// The MPU's view, the DMA's too.
@@ -104,6 +119,10 @@ pub struct Fab {
     pub(crate) devs_due: Time,
     /// That without the codec's port, McBSP1, either.
     pub(crate) rest_due: Time,
+    /// That without the blocks a near phase looks at.
+    far_due: Time,
+    /// What the last accesses left for the next phase.
+    pub(crate) needs: Needs,
     /// The port's words that may be late ([`crate::late_words`]).
     pub(crate) late: Late,
     /// The DSP did more than run its core on its memories since a phase last asked.
@@ -183,6 +202,8 @@ impl Fab {
             due: Time::ZERO,
             devs_due: Time::ZERO,
             rest_due: Time::ZERO,
+            far_due: Time::ZERO,
+            needs: Needs::Nothing,
             late: Late::default(),
             dsp_moved: false,
             dsp_turn: Turn::None,
@@ -416,23 +437,30 @@ impl Fab {
     // --- the device phase ----------------------------------------------------------------------------------------
 
     /// The devices brought to `now`.
+    ///
+    /// Most phases of a phone that takes a picture or runs its DSP have to do with few blocks: the camera's interface, the
+    /// system DMA, the interrupt handlers, the timers, the mailboxes. **A near phase** looks at those alone. The others
+    /// are what the last whole phase left, which found nothing more to do for them: none is due, and no access, no effect
+    /// and nobody outside the chip has reached one ([`Devs::stirred`]). Where a turn reaches one, the next turn is whole.
     #[inline(never)]
     pub fn device_phase(&mut self, now: Time) {
         self.cx.now = now.0;
         self.cx.steps = now.0 / crate::TIME_BASE.ticks_per_step();
+        let needs = core::mem::take(&mut self.needs);
         if self.held() {
             // in reset nothing of the chip runs
             let _ = self.cx.fx.take_touched();
             self.due = Time::NEVER;
             return;
         }
-        if now < self.due && !self.cx.fx.touched() {
+        let touched = self.cx.fx.touched();
+        if now < self.due && !touched && needs == Needs::Nothing {
             return;
         }
-        let touched = self.cx.fx.touched();
-        if touched || now >= self.dsp_due() {
+        if touched || needs != Needs::Nothing || now >= self.dsp_due() {
             self.run_dsp(now);
-            if !touched && now < self.devs_due && !core::mem::take(&mut self.dsp_moved) {
+            let asked = touched || needs == Needs::Near;
+            if !asked && now < self.devs_due && !core::mem::take(&mut self.dsp_moved) {
                 // a beat of the DSP's alone, in which its core reached memory only: nothing else is due or was asked
                 self.due = self.devs_due.min(self.dsp_due());
                 return;
@@ -440,10 +468,23 @@ impl Fab {
         }
         self.orders(now);
         self.idle_timers(now);
+        if core::mem::take(&mut self.d.retimed) {
+            self.far_due = self.d.next_due_far();
+        }
+        let mut whole = touched || !self.quiet || now >= self.d.next_due_from(self.far_due);
         let mut turns = 0;
         loop {
-            self.d.advance(now, &mut self.view, &mut self.cx);
-            let more = self.board_side() | self.requests(now) | self.dma_moves(now) | self.dsp_dma_moves(now);
+            whole |= core::mem::take(&mut self.d.stirred) || self.d.retimed;
+            let sent = if whole {
+                self.d.advance(now, &mut self.view, &mut self.cx);
+                self.board_side()
+            } else {
+                self.d.advance_dma(now, &mut self.view, &mut self.cx);
+                let sent = self.camera_side();
+                self.drain();
+                sent
+            };
+            let more = sent | self.requests(now) | self.dma_moves(now) | self.dsp_dma_moves(now);
             let bitten = core::mem::take(&mut self.d.asked.bite);
             if bitten {
                 self.restart(Some(status::ARM_WDRST), "the watchdog reset the chip");
@@ -474,7 +515,14 @@ impl Fab {
         self.dsp_after_phase(now);
         let _ = self.cx.fx.take_touched();
         self.dsp_moved = false;
-        self.rest_due = self.d.next_due_beside();
+        if whole | core::mem::take(&mut self.d.retimed) {
+            self.far_due = self.d.next_due_far();
+        }
+        debug_assert!(
+            self.far_due == self.d.next_due_far(),
+            "a near phase left a model's due behind"
+        );
+        self.rest_due = self.d.next_due_beside(self.far_due);
         self.devs_due = self.d.next_due_from(self.rest_due);
         self.due = self.devs_due.min(self.dsp_due());
     }
@@ -499,6 +547,7 @@ impl Fab {
         if timers != self.tree.timers {
             self.tree.timers = timers;
             self.d.set_timers(&self.tree, now, &mut self.cx.fx);
+            self.d.retimed = true;
             self.drain();
         }
     }
@@ -538,6 +587,7 @@ impl Fab {
             let _ = self.lay(*at, bytes);
         }
         self.boot = boot;
+        self.d.stirred = true;
         self.rows = Rows::NONE;
         self.d.start(warm, &mut self.cx);
         self.drain();
@@ -579,6 +629,7 @@ impl Fab {
     #[inline(never)]
     fn orders(&mut self, now: Time) {
         let o = self.d.clkm.take_orders();
+        self.d.stirred |= o != Orders::NONE;
         if o.has(Orders::RESET_CHIP) {
             self.restart(Some(status::GLOB_SWRST), "the software reset the chip (ARM_RSTCT1)");
             return;
@@ -600,10 +651,12 @@ impl Fab {
             self.dsp_port_order(self.d.kept[MPUI].get(MPUI_CTRL));
         }
         if self.d.kept[DSP_CLKM].take_any_written() {
+            self.d.stirred = true;
             self.dsp_clocks(now);
         }
         let moved = self.d.dpll.take_moved() || o.has(Orders::CLOCKS);
         if moved || self.d.kept[CONFIG].take_written(MOD_CONF_CTRL_0) {
+            self.d.stirred = true;
             self.retune(now);
         }
     }
@@ -926,7 +979,9 @@ impl Fab {
                 core::mem::swap(a, b);
             }
         }
-        (self.due, self.devs_due) = (Time::ZERO, Time::ZERO);
+        (self.due, self.devs_due, self.far_due) = (Time::ZERO, Time::ZERO, Time::ZERO);
+        self.needs = Needs::Nothing;
+        self.d.stirred = true;
         self.late.unwatched();
         self.fetch.id = u32::MAX;
     }
@@ -948,7 +1003,7 @@ impl StepCrossing for Fab {
     /// The core returns after an instruction that reached a model, and once the run must stop.
     #[inline(always)]
     fn yield_after_step(&mut self) -> bool {
-        self.cx.fx.touched() || self.stop.is_some()
+        self.cx.fx.touched() || self.needs != Needs::Nothing || self.stop.is_some()
     }
 
     /// Each of the DSP's bundles is a step of one tick, so the fabric knows when it starts. The MPU has no steps.

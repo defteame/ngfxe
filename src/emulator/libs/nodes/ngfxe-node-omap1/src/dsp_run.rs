@@ -169,13 +169,14 @@ impl Fab {
     fn dsp_runs(&mut self, to: Time, alone: bool) {
         // out of the fabric while it runs on it
         let Some(mut core) = self.dsp.take() else { return };
-        let touched = self.cx.fx.take_touched();
+        let (touched, needs) = (self.cx.fx.take_touched(), core::mem::take(&mut self.needs));
         self.dsp_sees(&mut core);
         self.dsp_turn = if alone { Turn::Alone } else { Turn::Beat };
         self.dsp_to(&mut core, to);
         self.dsp_turn = Turn::None;
         self.dsp = Some(core);
         self.dsp_moved |= self.cx.fx.take_touched();
+        self.needs = needs;
         if touched {
             self.cx.fx.touch();
         }

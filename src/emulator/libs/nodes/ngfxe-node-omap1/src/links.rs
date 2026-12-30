@@ -246,6 +246,10 @@ pub(crate) fn pending(d: &Devs) -> bool {
 
 /// What changed at the node's ports since the last call, into `out`.
 pub(crate) fn sends(d: &mut Devs, out: &mut Vec<(PortId, LinkItem)>) {
+    if pending(d) {
+        // the UART's next character may start
+        d.stirred = true;
+    }
     let Some(l) = d.links.as_deref() else { return };
     let (rts, wake, char_time) = shown(d, l);
     if !l.told || l.rts != rts {
