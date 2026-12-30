@@ -78,7 +78,8 @@ frames of at most 32 KiB (`src/relay.rs`).
 
 - Before the upgrade: the path and method; the `Origin`, exactly the app's and required (a WebSocket has no
   preflight); a blocked client; the gate; the handshake; the relay's sockets (32 at once, 8 a client, 16 a network) and
-  the client's rate.
+  the client's rate. A page that has answered the relay's pings and is silent for 20 s after one keeps its place until
+  another finds none free: then the longest silent goes, in the asker's own network first.
 - Ports: TCP `NGFXE_GW_RELAY_TCP` (by default the web's 80, 443 and 8080 and mail reading's 110, 143, 993 and 995;
   never mail sending, a remote shell, a desktop or a file share) and UDP `NGFXE_GW_RELAY_UDP` (none by default), to
   public addresses under the hosted guard. A refusal's words name the port, never an address.

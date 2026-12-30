@@ -35,7 +35,11 @@
 //! `try again in N s` ([`wait_reason`]), which the page waits before reopening. UDP also has \[S\]: at most
 //! [`DATAGRAMS_PER_S`] datagrams and [`FLOW_OCTETS_PER_S`] octets a second a flow and [`DATAGRAM_MAX`] octets a
 //! datagram; the rest is dropped and counted, so the gateway amplifies no flood. A socket with no link and nothing
-//! sent for the connections' idle time closes `1000`.
+//! sent for the connections' idle time closes `1000`. A page may be gone without a word (its device asleep, its network
+//! lost): the relay pings each page, and one that has answered before and sends nothing for [`PONG_WITHIN_MS`] after a
+//! ping is silent. It keeps its place while there is room, for it may come back; when another finds none free, the
+//! longest silent makes room ([`crate::limits`]) and its socket closes `1013`. A page that never answered a ping is not
+//! judged by them: something on the way may keep them.
 //!
 //! Back-pressure: a link stops reading its far end while [`crate::far::BACKLOG_MAX`] (64 KiB) of answers wait to be
 //! written to the socket ([`crate::far::Backlog`]). The log: one line a link ([`crate::log::Log::link`]), never the
@@ -87,8 +91,12 @@ pub(crate) const CLOSE_GRACE: Duration = Duration::from_secs(5);
 /// A close for a policy's sake (RFC 6455 §7.4.1): the client is blocked.
 const POLICY: u16 = 1008;
 
-/// The relay pings the page this often while a link is open, ms \[S\]: under the edge's idle close (about 100 s).
+/// The relay pings the page as its socket opens and then this often, ms \[S\]: under the edge's idle close (about 100 s).
 pub(crate) const PING_EVERY_MS: u64 = 30_000;
+
+/// A page that answers pings has this long for one before it is silent, ms \[S\]: more than a phone's change of network
+/// takes.
+pub(crate) const PONG_WITHIN_MS: u64 = 20_000;
 
 /// The page's pings answered a second at most \[S\]; past them a ping goes unanswered, as RFC 6455 §5.5.3 allows.
 pub(crate) const PONGS_PER_S: u32 = 4;
@@ -213,6 +221,38 @@ struct Out {
     pongs: (u64, u32),
 }
 
+/// The relay's pings and what came back.
+#[derive(Debug, Default)]
+struct Pings {
+    /// When it last pinged the page, ms (none yet).
+    sent: Option<u64>,
+    /// The first ping since the page's octets last came, ms: any of them answer it.
+    out: Option<u64>,
+    /// The page has answered a ping, so they reach it.
+    answered: bool,
+    /// The limits know the page as silent.
+    silent: bool,
+}
+
+impl Pings {
+    /// Whether a ping is due at `now`; if so it counts as sent.
+    fn due(&mut self, now: u64) -> bool {
+        let due = self.sent.is_none_or(|t| now.saturating_sub(t) >= PING_EVERY_MS);
+        if due {
+            self.sent = Some(now);
+            self.out.get_or_insert(now);
+        }
+        due
+    }
+
+    /// Since when the page is silent at `now`, ms: it has answered a ping before, and nothing has come for
+    /// [`PONG_WITHIN_MS`] since this one.
+    fn silent_since(&self, now: u64) -> Option<u64> {
+        self.out
+            .filter(|t| self.answered && now.saturating_sub(*t) >= PONG_WITHIN_MS)
+    }
+}
+
 /// A UDP flow's count this second.
 #[derive(Debug, Default)]
 struct Meter {
@@ -293,8 +333,10 @@ struct Session {
     broken: AtomicBool,
     st: Mutex<State>,
     backlog: Arc<Backlog>,
-    /// When the relay last pinged the page, ms.
-    pinged: Mutex<u64>,
+    pings: Mutex<Pings>,
+    /// Its place among the relay's sockets, and the word that another has it.
+    place: u64,
+    evicted: Arc<tokio::sync::Notify>,
 }
 
 /// A `1013`'s reason: the refusal's `words` (without their own wait), then `; try again in N s` in whole seconds, all
@@ -462,18 +504,43 @@ impl Session {
         }
     }
 
-    /// A ping to the page when one is due at `now` (ms): a link open and [`PING_EVERY_MS`] since the last, so the edge's
-    /// idle close never takes a socket whose links are quiet.
+    fn pings(&self) -> MutexGuard<'_, Pings> {
+        self.pings.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The page's octets came (`pong`: an answer to a ping): it is not silent.
+    fn heard(&self, pong: bool) {
+        let mut p = self.pings();
+        p.out = None;
+        p.answered |= pong;
+        if core::mem::take(&mut p.silent) {
+            self.gw.limiter().silent(self.place, None);
+        }
+    }
+
+    /// The limits told once that the page is silent, if it is at `now` (ms).
+    fn listen(&self, now: u64) {
+        let mut p = self.pings();
+        let since = p.silent_since(now);
+        if since.is_some() && !p.silent {
+            p.silent = true;
+            self.gw.limiter().silent(self.place, since);
+        }
+    }
+
+    /// A ping to the page when one is due at `now` (ms), so the edge's idle close never takes a socket whose links are
+    /// quiet, and a silent page is known.
     fn ping(&self, now: u64) {
-        let due = {
-            let st = self.lock();
-            !st.ended && !st.links.is_empty()
-        };
-        let mut last = self.pinged.lock().unwrap_or_else(PoisonError::into_inner);
-        if due && now.saturating_sub(*last) >= PING_EVERY_MS {
-            *last = now;
-            drop(last);
+        if self.pings().due(now) {
             let _ = self.send(ngfxe_ws::frame(Opcode::Ping, b""), 0);
+        }
+    }
+
+    /// The silent page's place is another's: every open link ended, then the socket closed `1013`.
+    fn makes_room(&self) {
+        let words = "Busy: this page did not answer for a while, and another phone has its place";
+        if self.fail_links(RelayFailure::Limit, words, "gone") {
+            self.close(close::TRY_LATER, &wait_reason(words, 1));
         }
     }
 
@@ -721,8 +788,8 @@ impl Session {
         self.backlog.close();
     }
 
-    /// Once a second: closes a socket with no link and nothing sent for the connections' idle time (`1000`); else pings
-    /// the page when due.
+    /// Once a second: closes a socket with no link and nothing sent for the connections' idle time (`1000`); else tells
+    /// the limits of a silent page and pings the page when due.
     fn tick(&self) {
         let now = self.now();
         let idle = crate::ms(self.gw.config().limits.idle);
@@ -735,6 +802,7 @@ impl Session {
         if quiet {
             self.close(close::NORMAL, "idle");
         } else {
+            self.listen(now);
             self.ping(now);
         }
     }
@@ -788,7 +856,9 @@ where
                 last: now,
                 ended: false,
             }),
-            pinged: Mutex::new(now),
+            pings: Mutex::new(Pings::default()),
+            place: socket.place(),
+            evicted: socket.evicted(),
         }
     });
     let (mut rd, wr) = tokio::io::split(io);
@@ -880,7 +950,9 @@ where
     // the page's frames joined: a message, whole or of fragments, at most 32 KiB
     let mut joined = Reassembler::new(FRAME_MAX);
     let mut stop_gone = false;
-    // an idle socket closed, the page pinged while a link is open
+    // the page pinged before anything is read of it
+    s.ping(s.now());
+    // an idle socket closed, the page pinged again
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
@@ -902,7 +974,8 @@ where
                     s.close(close::PROTOCOL, "a frame the relay does not read");
                     return true;
                 }
-                Ok(None | Some(Event::Pong)) => {}
+                Ok(None) => {}
+                Ok(Some(Event::Pong)) => s.heard(true),
                 // the page's close, answered with its code (RFC 6455 §5.5.1)
                 Ok(Some(Event::Close(payload))) => {
                     s.closing(ngfxe_ws::close_reply(&payload));
@@ -928,7 +1001,7 @@ where
         }
         tokio::select! {
             got = more(rd, buf) => match got {
-                Some(true) => {}
+                Some(true) => s.heard(false),
                 // the connection ended: the relay's doing if it had closed the socket
                 Some(false) => return s.is_closed(),
                 None => {
@@ -943,6 +1016,10 @@ where
                     return true;
                 }
             }
+            () = s.evicted.notified() => {
+                s.makes_room();
+                return true;
+            }
             changed = stop.changed(), if !stop_gone => match changed {
                 Ok(()) if *stop.borrow() => {
                     s.going_away();
@@ -955,13 +1032,15 @@ where
     }
 }
 
-/// After the relay's close: drops the page's frames until its close, the connection's end or the grace's.
+/// After the relay's close: drops what the page sends until its close, the connection's end or the grace's. Past a frame
+/// the relay does not read no other is told apart: every octet is dropped.
 async fn drain<R>(s: &Session, rd: &mut R, buf: &mut Vec<u8>)
 where
     R: AsyncRead + Unpin,
 {
+    let mut lost = false;
     loop {
-        loop {
+        while !lost {
             match ngfxe_ws::parse_frame(buf, FRAME_MAX) {
                 Ok(Some((h, _))) => {
                     buf.drain(..h.header_len + h.len);
@@ -970,17 +1049,14 @@ where
                     }
                 }
                 Ok(None) => break,
-                Err(_) => return,
+                Err(_) => lost = true,
             }
         }
-        match more(rd, buf).await {
-            Some(true) => {}
-            Some(false) => return,
-            None => {
-                if s.given_up() {
-                    return;
-                }
-            }
+        if lost {
+            buf.clear();
+        }
+        if more(rd, buf).await == Some(false) || s.given_up() {
+            return;
         }
     }
 }

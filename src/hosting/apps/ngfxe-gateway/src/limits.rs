@@ -19,10 +19,12 @@
 //! the rate, the scan pause and the days ([`Limiter::admit_open`]); the octets carried both ways count against the
 //! days ([`Limiter::count`]); a refused, timed-out or blocked open counts toward the scan pause, its far address as the
 //! site ([`Limiter::failed`]). Relay sockets are bounded apart from fetches: `relay_sockets` at once,
-//! `client_relay_sockets` per client, `network_relay_sockets` per network ([`Limiter::open_socket`]). A client's links
-//! reach at most `relay_destinations` far addresses in `scan_window` ([`Limiter::admit_far`]), pages asked by address
-//! included: a fetch of `http://2.28.44.4/` is a far address just as a link to it is, so stepping through addresses
-//! meets one bound either way.
+//! `client_relay_sockets` per client, `network_relay_sockets` per network ([`Limiter::open_socket`]). A socket whose page
+//! is silent ([`Limiter::silent`]) counts as any other, and is the first to go when a newcomer finds no place: the
+//! longest silent of those whose going makes the room, its own network's before another's. A client's links reach at
+//! most `relay_destinations` far addresses in `scan_window` ([`Limiter::admit_far`]), pages asked by address included: a
+//! fetch of `http://2.28.44.4/` is a far address just as a link to it is, so stepping through addresses meets one bound
+//! either way.
 //!
 //! A client ([`Key`]) is an IPv4 address or an IPv6 /64 (a subscriber holds a /64 at least, so its 2^64 addresses are
 //! one client, never 2^64 fresh buckets), from the connection's peer or the edge's `CF-Connecting-IP`; its network is
@@ -35,7 +37,7 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore};
 
 use crate::config::Limits;
 use crate::ms;
@@ -371,13 +373,25 @@ struct State {
     day: u64,
     bytes: u64,
     in_flight: usize,
-    sockets: usize,
+    /// The relay's sockets open, by their places' numbers, and the next number.
+    open: BTreeMap<u64, Open>,
+    next_place: u64,
     /// The clients with a fetch in flight (the fair share's divisor).
     active: usize,
     clients: BTreeMap<String, Client>,
     networks: BTreeMap<String, Net>,
     /// The sites (the asked hosts) with a fetch in flight or waiting.
     hosts: BTreeMap<String, Site>,
+}
+
+/// A relay socket's place.
+#[derive(Debug)]
+struct Open {
+    key: Key,
+    /// Since when its page is silent, ms (none: it is not).
+    silent: Option<u64>,
+    /// Told when another has the place.
+    evicted: Arc<Notify>,
 }
 
 /// A site's share: its places (`host_in_flight`, handed out first come first served), and who holds or waits for one.
@@ -424,6 +438,18 @@ impl Drop for Waiter<'_> {
 }
 
 impl State {
+    /// The socket at `place` is no longer counted; what it was, unless it had left already.
+    fn leave(&mut self, place: u64) -> Option<Open> {
+        let o = self.open.remove(&place)?;
+        if let Some(c) = self.clients.get_mut(&o.key.client) {
+            c.sockets = c.sockets.saturating_sub(1);
+        }
+        if let Some(n) = self.networks.get_mut(&o.key.network) {
+            n.sockets = n.sockets.saturating_sub(1);
+        }
+        Some(o)
+    }
+
     /// The day's turn at `now`: the days' counts begin again, an idle client or network is forgotten.
     fn turn(&mut self, now: u64) {
         let today = now / DAY_MS;
@@ -508,23 +534,31 @@ pub enum SiteTurn {
     TimedOut,
 }
 
-/// A relay socket admitted: it counts as open until dropped.
+/// A relay socket admitted: it counts as open until dropped, or until another has its place.
 #[derive(Debug)]
 pub struct Socket {
     limiter: Arc<Limiter>,
-    key: Key,
+    place: u64,
+    evicted: Arc<Notify>,
+}
+
+impl Socket {
+    /// Its place's number, for [`Limiter::silent`].
+    #[must_use]
+    pub fn place(&self) -> u64 {
+        self.place
+    }
+
+    /// Told once another has the place: the socket is to close.
+    #[must_use]
+    pub fn evicted(&self) -> Arc<Notify> {
+        Arc::clone(&self.evicted)
+    }
 }
 
 impl Drop for Socket {
     fn drop(&mut self) {
-        let mut st = self.limiter.lock();
-        st.sockets = st.sockets.saturating_sub(1);
-        if let Some(c) = st.clients.get_mut(&self.key.client) {
-            c.sockets = c.sockets.saturating_sub(1);
-        }
-        if let Some(n) = st.networks.get_mut(&self.key.network) {
-            n.sockets = n.sockets.saturating_sub(1);
-        }
+        self.limiter.lock().leave(self.place);
     }
 }
 
@@ -618,37 +652,80 @@ impl Limiter {
     }
 
     /// Admits the opening of a relay socket of client `key` at `now` (ms): a request of its rate, and a socket of the
-    /// relay's bound, the client's and its network's.
+    /// relay's bound, the client's and its network's. Past one of them it has a silent page's place, if there is one
+    /// ([`Limiter::silent`]).
     ///
     /// # Errors
     ///
     /// The refusal.
     pub fn open_socket(self: &Arc<Self>, key: &Key, now: u64) -> Result<Socket, Refusal> {
-        let l = &self.limits;
         let mut st = self.lock();
-        self.enter(&mut st, key, now, &|st, c, n| {
-            if st.sockets >= l.relay_sockets {
-                return Err(Refusal::Sockets);
-            }
-            if c.sockets >= l.client_relay_sockets {
-                return Err(Refusal::ClientSockets);
-            }
-            if n.sockets >= l.network_relay_sockets {
-                return Err(Refusal::NetworkSockets);
-            }
-            Ok(())
-        })?;
+        self.enter(&mut st, key, now, &|st, _, _| self.room(st, key).map(|_| ()))?;
+        if let Some(o) = self.room(&st, key)?.and_then(|place| st.leave(place)) {
+            o.evicted.notify_one();
+        }
         if let Some(c) = st.clients.get_mut(&key.client) {
             c.sockets += 1;
         }
         if let Some(n) = st.networks.get_mut(&key.network) {
             n.sockets += 1;
         }
-        st.sockets += 1;
+        let place = st.next_place;
+        st.next_place += 1;
+        let evicted = Arc::new(Notify::new());
+        st.open.insert(
+            place,
+            Open {
+                key: key.clone(),
+                silent: None,
+                evicted: Arc::clone(&evicted),
+            },
+        );
         Ok(Socket {
             limiter: Arc::clone(self),
-            key: key.clone(),
+            place,
+            evicted,
         })
+    }
+
+    /// Whether client `key` finds a place on the relay: a free one, or the silent page's whose going makes the room (the
+    /// longest silent; of the client where its own bound is met, of its network where that is, else of its network
+    /// before another's).
+    fn room(&self, st: &State, key: &Key) -> Result<Option<u64>, Refusal> {
+        let l = &self.limits;
+        let all = st.open.len() >= l.relay_sockets;
+        let client = st
+            .clients
+            .get(&key.client)
+            .is_some_and(|c| c.sockets >= l.client_relay_sockets);
+        let network = st
+            .networks
+            .get(&key.network)
+            .is_some_and(|n| n.sockets >= l.network_relay_sockets);
+        if !(all || client || network) {
+            return Ok(None);
+        }
+        st.open
+            .iter()
+            .filter(|(_, o)| (!client || o.key.client == key.client) && (!network || o.key.network == key.network))
+            .filter_map(|(place, o)| Some((o.key.network != key.network, o.silent?, *place)))
+            .min()
+            .map(|(_, _, place)| Some(place))
+            .ok_or(if all {
+                Refusal::Sockets
+            } else if client {
+                Refusal::ClientSockets
+            } else {
+                Refusal::NetworkSockets
+            })
+    }
+
+    /// The page of the socket at `place` is silent `since` then (ms), or not (none). A silent page keeps its place until
+    /// another finds none free.
+    pub fn silent(&self, place: u64, since: Option<u64>) {
+        if let Some(o) = self.lock().open.get_mut(&place) {
+            o.silent = since;
+        }
     }
 
     /// Admits a relay link of client `key` to the far address `addr` at `now` (ms), or a page it asks by that address
@@ -822,7 +899,7 @@ impl Limiter {
     /// The relay's sockets open now.
     #[must_use]
     pub fn sockets(&self) -> usize {
-        self.lock().sockets
+        self.lock().open.len()
     }
 
     /// The clients the table holds now.
@@ -1299,6 +1376,62 @@ mod tests {
         );
         drop(held);
         assert!(l.open_socket(&k("2001:db8:2:ff::1"), next).is_ok());
+    }
+
+    /// A silent page keeps its place while there is room. A newcomer past a bound has the place of the longest silent
+    /// whose going makes the room, its own network's first; none silent, it is refused.
+    #[test]
+    fn the_longest_silent_page_makes_room_for_a_newcomer() {
+        let l = Limiter::new(Limits::of(Env::Prod));
+        let t = 9_000_000;
+        let there = |s: &Socket| l.lock().open.contains_key(&s.place());
+        let mut held: Vec<Socket> = (0..32)
+            .map(|n| l.open_socket(&k(&format!("203.0.{}.{n}", n / 2)), t).unwrap())
+            .collect();
+        l.silent(held[9].place(), Some(t - 5));
+        l.silent(held[5].place(), Some(t - 9));
+        l.silent(held[20].place(), Some(t - 1));
+        assert_eq!(l.sockets(), 32, "silent, each has its place");
+        // 203.0.10.0/24 has a silent page of its own, the least silent of the three
+        let near = l.open_socket(&k("203.0.10.99"), t).unwrap();
+        assert!(!there(&held[20]) && there(&held[5]) && there(&held[9]));
+        let first = l.open_socket(&k("192.0.2.1"), t).unwrap();
+        assert!(!there(&held[5]) && there(&held[9]), "the longest silent of the others");
+        assert_eq!(l.sockets(), 32);
+        // the page is heard again
+        l.silent(held[9].place(), None);
+        assert_eq!(l.open_socket(&k("192.0.2.2"), t).unwrap_err(), Refusal::Sockets);
+        // a page whose place went gives none back at its end
+        drop(held.remove(20));
+        drop(held.remove(5));
+        assert_eq!(l.sockets(), 32);
+        drop((held, near, first));
+        assert_eq!(l.sockets(), 0);
+        // past the client's own bound, or its network's, only their own pages make room
+        let elsewhere = l.open_socket(&k("192.0.2.1"), t).unwrap();
+        l.silent(elsewhere.place(), Some(t - 100));
+        let line: Vec<Socket> = (0..16)
+            .map(|n| l.open_socket(&k(&format!("2001:db8:1:{:x}::1", n / 8)), t).unwrap())
+            .collect();
+        assert_eq!(
+            l.open_socket(&k("2001:db8:1::1"), t).unwrap_err(),
+            Refusal::ClientSockets
+        );
+        assert_eq!(
+            l.open_socket(&k("2001:db8:1:9::1"), t).unwrap_err(),
+            Refusal::NetworkSockets
+        );
+        l.silent(line[8].place(), Some(t));
+        assert_eq!(
+            l.open_socket(&k("2001:db8:1::1"), t).unwrap_err(),
+            Refusal::ClientSockets
+        );
+        let _new = l.open_socket(&k("2001:db8:1:9::1"), t).unwrap();
+        assert!(!there(&line[8]) && there(&elsewhere));
+        l.silent(line[0].place(), Some(t));
+        let _new = l.open_socket(&k("2001:db8:1::1"), t).unwrap();
+        assert!(!there(&line[0]) && there(&elsewhere));
+        assert_eq!(l.sockets(), 17);
     }
 
     #[test]

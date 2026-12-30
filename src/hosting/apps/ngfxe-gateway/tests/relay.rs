@@ -123,6 +123,21 @@ impl Ws {
         }
     }
 
+    /// Answers the relay's next ping (what comes before it dropped) as a browser does, and waits until the relay has
+    /// taken the answer.
+    fn answers_a_ping(&mut self) {
+        let read = |ws: &mut Ws, want: Opcode| loop {
+            let (op, body) = ngfxe_ws::read_frame(&mut ws.0, 1 << 20).unwrap();
+            if op == want {
+                return body;
+            }
+        };
+        let ping = read(self, Opcode::Ping);
+        self.raw(Opcode::Pong, &ping);
+        self.raw(Opcode::Ping, b"up?");
+        read(self, Opcode::Pong);
+    }
+
     fn answers(&mut self, n: usize) -> Vec<RelayAnswer> {
         (0..n)
             .map(|_| match self.next() {
@@ -291,6 +306,120 @@ fn a_shared_address_has_eight_sockets_and_a_network_never_all() {
     drop(home.pop());
     assert!(open_when_closed(&r, &line(16)).is_ok(), "the closed socket's place");
     drop((held, home));
+}
+
+/// The relay's sockets open, as the metrics say.
+fn sockets_open(r: &Running) -> usize {
+    r.gw.render_metrics(true)
+        .lines()
+        .find_map(|l| l.strip_prefix("ngfxe_gw_relay_sockets_open "))
+        .and_then(|n| n.parse().ok())
+        .unwrap()
+}
+
+/// A hundred phones come and go: a page closed as a browser closes it, a connection ended without a close, one reset
+/// (its answers unread), one that only stops sending; half of them with a link open. Every place is free at once, by no
+/// clock, and thirty-two phones find one.
+#[test]
+fn a_hundred_connections_dropped_leave_every_place_free() {
+    let r = start(prod());
+    let mut kept = Vec::new();
+    for wave in 0..4 {
+        let mut open_now: Vec<Ws> = (0..25)
+            .map(|n| open(&r, &opening(&format!("203.0.{}.1", wave * 25 + n))).ok().unwrap())
+            .collect();
+        assert_eq!(sockets_open(&r), 25);
+        for (n, mut ws) in open_now.drain(..).enumerate() {
+            ws.answers_a_ping();
+            if n % 2 == 0 {
+                ws.ask(&tcp(1, [1, 2, 3, 4], 7000));
+                if n % 4 != 2 {
+                    assert_eq!(ws.answers(1), [RelayAnswer::Opened { id: 1 }]);
+                }
+            }
+            match n % 4 {
+                0 => {
+                    ws.raw(Opcode::Close, &1000u16.to_be_bytes());
+                    assert!(matches!(ws.next(), Got::Close(1000, _)));
+                }
+                // the link's answer not read: the connection is reset
+                2 => std::thread::sleep(Duration::from_millis(20)),
+                3 => {
+                    ws.0.shutdown(std::net::Shutdown::Write).unwrap();
+                    kept.push(ws);
+                }
+                _ => {}
+            }
+        }
+        wait_for("every place free", || sockets_open(&r) == 0);
+    }
+    let all: Vec<Ws> = (0..32)
+        .map(|n| open(&r, &opening(&format!("203.0.{n}.1"))).ok().unwrap())
+        .collect();
+    let (st, _, words) = open(&r, &opening("192.0.2.1")).err().unwrap();
+    assert_eq!(
+        (st, words.contains("as many phones' own connections")),
+        (429, true),
+        "{words}"
+    );
+    drop((all, kept));
+}
+
+/// A page that sleeps keeps its place while there is room, and longer. Another phone that finds none has it at once,
+/// one of its own network's first; the page hears why when it wakes. A page heard again in time stays, and so does one
+/// that never answered a ping.
+#[test]
+fn a_sleeping_page_makes_room_only_when_a_place_is_wanted() {
+    let r = start(prod());
+    let mut all: Vec<Ws> = (0..32)
+        .map(|n| {
+            let ip = if n < 4 {
+                format!("2001:db8:1:{n:x}::1")
+            } else {
+                format!("203.0.{n}.1")
+            };
+            open(&r, &opening(&ip)).ok().unwrap()
+        })
+        .collect();
+    let (near, far, back, mute) = (2, 10, 20, 30);
+    for (n, ws) in all.iter_mut().enumerate() {
+        if n != mute {
+            ws.answers_a_ping();
+        }
+    }
+    // the next pings: three pages sleep, one never answered any
+    r.clock.add(30_000);
+    for (n, ws) in all.iter_mut().enumerate() {
+        if ![near, far, back, mute].contains(&n) {
+            ws.answers_a_ping();
+        }
+    }
+    let asks = |ip: &str| open(&r, &opening(ip));
+    let refused = |ip: &str| asks(ip).err().map(|(st, _, _)| st);
+    r.clock.add(19_000);
+    std::thread::sleep(Duration::from_millis(2500));
+    assert_eq!(refused("192.0.2.1"), Some(429), "19 s: they may answer yet");
+    r.clock.add(1_000);
+    std::thread::sleep(Duration::from_millis(2500));
+    assert_eq!(sockets_open(&r), 32, "asleep, each has its place");
+    all[back].answers_a_ping();
+    let _line = asks("2001:db8:1:99::1").ok().unwrap();
+    let _other = asks("192.0.2.1").ok().unwrap();
+    assert_eq!(refused("192.0.2.2"), Some(429), "none left that sleeps");
+    assert_eq!(sockets_open(&r), 32);
+    for n in [near, far] {
+        match all[n].next() {
+            Got::Close(1013, words) => assert!(
+                words.ends_with("another phone has its place; try again in 1 s"),
+                "{words}"
+            ),
+            g => panic!("{g:?}"),
+        }
+    }
+    for n in [back, mute, 5] {
+        all[n].ask(&tcp(1, [1, 2, 3, 4], 7000));
+        assert_eq!(all[n].answers(1), [RelayAnswer::Opened { id: 1 }], "{n} is open");
+    }
 }
 
 /// The metrics count a blocked opening's refusal (and a limit's, in the limits' tests), never a malformed opening's.
@@ -467,6 +596,21 @@ fn messages_the_relay_does_not_take_close_the_socket() {
     }
 }
 
+/// A page that talks on after the relay's close is let go once the grace is over, as a silent one is.
+#[test]
+fn a_page_that_talks_on_past_the_relays_close_is_let_go() {
+    let r = start(prod());
+    let mut ws = open(&r, &opening("198.51.100.32")).ok().unwrap();
+    ws.raw(Opcode::Binary, &vec![0; 40 * 1024]);
+    assert!(matches!(ws.next(), Got::Close(1009, _)));
+    let t0 = std::time::Instant::now();
+    while sockets_open(&r) > 0 {
+        assert!(t0.elapsed() < Duration::from_secs(60), "its place is still held");
+        let _ = ws.0.write_all(&[0; 64]);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 #[test]
 fn the_links_and_the_flows_are_bounded() {
     let r = start(prod());
@@ -633,7 +777,7 @@ fn an_idle_socket_closes() {
     std::thread::sleep(Duration::from_millis(1500));
     ws.ask(&RelayAsk::Close { id: 1 });
     assert_eq!(ws.answers(1), [RelayAnswer::Closed { id: 1 }]);
-    assert_eq!(ws.1, 1, "one ping, answered");
+    assert_eq!(ws.1, 2, "a ping as it opened and one since, answered");
     // nothing open and nothing said for the idle time: closed 1000
     r.clock.add(6_000);
     match ws.next() {
@@ -655,9 +799,8 @@ fn a_page_that_ignores_the_relays_close_is_let_go() {
     busy.ask(&tcp(1, [1, 2, 3, 4], 7000));
     assert_eq!(busy.answers(1), [RelayAnswer::Opened { id: 1 }]);
     let mut silent = open(&r, &opening(ip)).ok().unwrap();
-    // its session running (a ping answered: a ping is nothing said) before the hand clock moves past the idle time
-    silent.raw(Opcode::Ping, b"up?");
-    assert_eq!(ngfxe_ws::read_frame(&mut silent.0, 1024).unwrap().0, Opcode::Pong);
+    // its session running (a ping is nothing said) before the hand clock moves past the idle time
+    silent.answers_a_ping();
     // nothing open and nothing said past the idle time: the relay closes the silent socket, which never answers
     r.clock.add(6_000);
     // its place comes back once the grace is over, though the page sent nothing: the idle close within a second, then
@@ -697,6 +840,7 @@ fn a_flood_of_pings_is_answered_a_few_a_second() {
         let (op, body) = ngfxe_ws::read_frame(&mut ws.0, 1 << 20).unwrap();
         match op {
             Opcode::Pong => pongs += 1,
+            Opcode::Ping => {}
             Opcode::Binary => {
                 let a: RelayAnswer = ngfxe_emu_proto::decode_value(&body).unwrap();
                 assert_eq!(a, RelayAnswer::Opened { id: 1 });
