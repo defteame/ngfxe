@@ -24,6 +24,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::{ResultCode, Visit, VisitError, Visitor};
 
+use crate::packed::{Packed, Packer, Room};
 use crate::visitors::{Loader, Saver, Sizer};
 
 /// A name must be shorter than this (40 bytes with a terminating NUL).
@@ -281,6 +282,21 @@ impl Registry {
         })
     }
 
+    /// [`Registry::save`] into `out`, in place of what it held: the same bytes, those of empty pages left out.
+    ///
+    /// # Errors
+    ///
+    /// As [`Registry::save`].
+    pub fn save_packed<S: SectionSource + ?Sized>(&self, m: &mut S, out: Packed) -> Result<Packed, VisitError> {
+        let mut out = self.framed(out, |i, e, out| {
+            let mut s = Packer::appending(&e.name, out);
+            m.visit_section(i, &mut s);
+            s.into_parts()
+        })?;
+        out.trim();
+        Ok(out)
+    }
+
     /// Frames a registry buffer for every save ([`Registry::save`], [`record`](crate::schema::record)): the section
     /// count, then each section's name, version and length around the payload `visit` appends, in place of what `buf`
     /// held.
@@ -289,27 +305,27 @@ impl Registry {
     /// # Errors
     ///
     /// The first visit's failure, worded `"saving <name>: <why>"`.
-    pub(crate) fn framed(
+    pub(crate) fn framed<B: Room>(
         &self,
-        mut buf: Vec<u8>,
-        mut visit: impl FnMut(usize, &Entry, Vec<u8>) -> (Vec<u8>, Option<VisitError>),
-    ) -> Result<Vec<u8>, VisitError> {
-        buf.clear();
-        buf.extend_from_slice(&(self.entries.len() as u32).to_le_bytes());
+        mut buf: B,
+        mut visit: impl FnMut(usize, &Entry, B) -> (B, Option<VisitError>),
+    ) -> Result<B, VisitError> {
+        buf.empty();
+        buf.put(&(self.entries.len() as u32).to_le_bytes());
         for (i, e) in self.entries.iter().enumerate() {
-            buf.extend_from_slice(&(e.name.len() as u16).to_le_bytes());
-            buf.extend_from_slice(e.name.as_bytes());
-            buf.extend_from_slice(&e.version.to_le_bytes());
-            let len_at = buf.len();
-            buf.extend_from_slice(&[0u8; 8]);
-            let start = buf.len();
+            buf.put(&(e.name.len() as u16).to_le_bytes());
+            buf.put(e.name.as_bytes());
+            buf.put(&e.version.to_le_bytes());
+            let len_at = buf.written();
+            buf.put(&[0u8; 8]);
+            let start = buf.written();
             let (b, failed) = visit(i, e, buf);
             buf = b;
             if let Some(f) = failed {
                 return Err(unsaved(e, &f));
             }
-            let len = (buf.len() - start) as u64;
-            buf[len_at..start].copy_from_slice(&len.to_le_bytes());
+            let len = (buf.written() - start) as u64;
+            buf.patch(len_at, &len.to_le_bytes());
         }
         Ok(buf)
     }

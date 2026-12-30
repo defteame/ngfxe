@@ -30,7 +30,7 @@ use ngfxe_emu_core::{
 };
 use ngfxe_emu_state::d4sn::{self, D4snVersion, SnapId, SnapInfo};
 use ngfxe_emu_state::schema::{self, Schema};
-use ngfxe_emu_state::{Registry, SectionSource};
+use ngfxe_emu_state::{Packed, Registry, SectionSource};
 
 use crate::config::{Audit, Cadences, Layout, MachineConfig, StepClock};
 use crate::horizon::{MAX_POINTS, Point, PointId, RUNNER_STATE_VERSION, RunnerState};
@@ -987,6 +987,19 @@ impl<N: StepNode> Machine<N> {
             n.settle();
         }
         self.with_registry(|reg, m| reg.save_into(&mut With { m, x: extras }, buf))
+    }
+
+    /// [`Machine::save_with`] into `out`, in place of what it held, empty pages kept as one byte: a capture of the rewind
+    /// ring. A refusal drops it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Machine::save`].
+    pub fn save_packed(&mut self, extras: &mut dyn SectionSource, out: Packed) -> Result<Packed, VisitError> {
+        for n in &mut self.nodes {
+            n.settle();
+        }
+        self.with_registry(|reg, m| reg.save_packed(&mut With { m, x: extras }, out))
     }
 
     /// Loads a registry buffer in two phases. The whole buffer is checked before any section is touched (unknown,

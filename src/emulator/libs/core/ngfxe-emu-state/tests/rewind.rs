@@ -15,7 +15,7 @@ use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64_of, fnv1a64_u32_le};
 use ngfxe_emu_core::{CTX_STATE_VERSION, CallbackId, Ctx, Deferred, NetId, ResultCode, VisitError};
 use ngfxe_emu_state::d4sn::{self, SnapId};
 use ngfxe_emu_state::rewind::{MAX_SLOTS, Rewind};
-use ngfxe_emu_state::{Registry, SectionSource, SlotRef};
+use ngfxe_emu_state::{Packed, Registry, SectionSource, SlotRef};
 use ngfxe_emu_state::{Visit, Visitor};
 
 const RAM_SIZE: usize = 0x1_0000;
@@ -206,8 +206,8 @@ fn step_once(m: &mut Mach) {
 /// A capture as the session takes one: measured, saved into the ring's buffer, pushed; a refusal is counted and returned.
 fn take(rr: &mut Rewind, f: &mut Fix) -> Result<(), VisitError> {
     let (step, tick) = (f.m.ctx.steps, f.m.ctx.now);
-    let len = f.reg.measure(&mut f.m);
-    match len.and_then(|len| f.reg.save_into(&mut f.m, rr.take_buffer(len))) {
+    let asked = f.reg.measure(&mut f.m);
+    match asked.and_then(|_| f.reg.save_packed(&mut f.m, rr.take_buffer())) {
         Ok(buf) => {
             rr.push(buf, step, tick);
             Ok(())
@@ -222,7 +222,7 @@ fn take(rr: &mut Rewind, f: &mut Fix) -> Result<(), VisitError> {
 /// Restores a capture into `m` (the ring's machine or one built the same way) with the registry's load, as a snapshot
 /// file would.
 fn restore<S: SectionSource + ?Sized>(rr: &Rewind, h: SlotRef, reg: &Registry, m: &mut S) -> Result<(), VisitError> {
-    reg.load(m, &rr.slot(h).expect("a capture of this ring").buf)
+    reg.load(m, &rr.slot(h).expect("a capture of this ring").buf.to_vec())
 }
 
 /// Whether `step` has reached the ring's next automatic capture, as the machine's step asks it.
@@ -397,32 +397,52 @@ fn a_written_slot_is_a_snapshot() {
     assert_eq!(fold_state(&e.m), fold_state(&a.m));
 }
 
-/// A capture in a used buffer is the bytes of a fresh one, over one as long and over a longer one; a buffer with far more
-/// room than it needs is given up.
+/// A capture in a used buffer is the bytes of a fresh one, over one whose memory was full and over one whose was empty, and
+/// takes no more room than a fresh one.
 #[test]
 fn a_used_buffer_holds_what_a_fresh_one_does() {
     let mut a = build("used");
     start(&mut a);
     step_once(&mut a.m);
-    let fresh = a.reg.save(&mut a.m).unwrap();
-    let len = fresh.len();
-    assert!(a.reg.save_into(&mut a.m, vec![0xA5; 9]).unwrap() == fresh);
-    for (before, kept) in [(len, true), (len + len / 10, true), (len / 2, false), (3 * len, false)] {
+    let empty = *a.m.ram.bytes;
+    let mut full = empty;
+    for (i, b) in full.iter_mut().enumerate() {
+        *b = (i * 7 + i / 251) as u8;
+    }
+    for (before, now) in [(&full, &empty), (&empty, &full), (&full, &full)] {
         let mut rr = Rewind::new(K_ID, 2).unwrap();
+        *a.m.ram.bytes = *before;
         for _ in 0..2 {
-            rr.push(vec![0xA5; before], 0, 0);
+            take(&mut rr, &mut a).unwrap();
         }
-        let at = rr.slot(rr.oldest().unwrap()).unwrap().buf.as_ptr();
+        *a.m.ram.bytes = *now;
+        let fresh = a.reg.save_packed(&mut a.m, Packed::default()).unwrap();
         take(&mut rr, &mut a).unwrap();
         let held = &rr.slot(rr.newest().unwrap()).unwrap().buf;
-        assert!(*held == fresh, "over {before} bytes");
-        assert!(!kept || held.as_ptr() == at, "over {before} bytes: the same buffer");
-        assert!(
-            held.capacity() <= len + len / 8,
-            "over {before} bytes: {}",
-            held.capacity()
-        );
+        assert!(*held == fresh && held.to_vec() == a.reg.save(&mut a.m).unwrap());
+        assert_eq!(held.held() / RAM_SIZE, fresh.held() / RAM_SIZE);
     }
+}
+
+/// A capture takes the memory its machine has written, not the memory it has.
+#[test]
+fn an_empty_page_takes_no_room() {
+    let mut a = build("empty");
+    start(&mut a);
+    let len = a.reg.measure(&mut a.m).unwrap();
+    let mut held = |fill: usize| {
+        a.m.ram.bytes.fill(0xFF);
+        for (i, b) in a.m.ram.bytes[..fill].iter_mut().enumerate() {
+            *b = (i * 7 + i / 251) as u8;
+        }
+        let p = a.reg.save_packed(&mut a.m, Packed::default()).unwrap();
+        assert_eq!((p.len(), p.to_vec() == a.reg.save(&mut a.m).unwrap()), (len, true));
+        p.kept()
+    };
+    let (empty, half, full) = (held(0), held(RAM_SIZE / 2), held(RAM_SIZE));
+    assert!(empty <= 0x2000, "{empty}");
+    assert!((half - empty).abs_diff(RAM_SIZE / 2) <= 0x1000, "{half}");
+    assert!((full - empty).abs_diff(RAM_SIZE) <= 0x1000, "{full}");
 }
 
 /// Over many captures the ring makes a buffer a slot and no more: each save stays in the one it was given, which is new
@@ -436,19 +456,19 @@ fn a_ring_makes_a_buffer_for_each_slot_and_keeps_it() {
     let mut made = 0;
     for k in 0..10 * SLOTS {
         step_once(&mut a.m);
-        let oldest = rr.oldest().map(|h| rr.slot(h).unwrap().buf.as_ptr());
+        let oldest = rr.oldest().map(|h| rr.slot(h).unwrap().buf.held());
         let (step, tick) = (a.m.ctx.steps, a.m.ctx.now);
         let len = a.reg.measure(&mut a.m).unwrap();
-        let given = rr.take_buffer(len);
-        let (at, room) = (given.as_ptr(), given.capacity());
-        assert!(given.is_empty() && room >= len);
-        made += u32::from(Some(at) != oldest);
-        let buf = a.reg.save_into(&mut a.m, given).unwrap();
-        assert_eq!(
-            (buf.as_ptr(), buf.capacity(), buf.len()),
-            (at, room, len),
-            "capture {k}"
-        );
+        let given = rr.take_buffer();
+        let room = given.held();
+        assert!(given.is_empty());
+        if room == 0 {
+            made += 1;
+        } else {
+            assert_eq!(Some(room), oldest, "capture {k}: the oldest one's room");
+        }
+        let buf = a.reg.save_packed(&mut a.m, given).unwrap();
+        assert_eq!((buf.len(), room == 0 || buf.held() == room), (len, true), "capture {k}");
         rr.push(buf, step, tick);
     }
     assert_eq!(made, SLOTS);
@@ -551,11 +571,10 @@ fn a_failed_save_costs_the_oldest_capture_at_most() {
     // a fourth section, which the machine does not have, after its memory: refused when asked, and half way
     let mut late = registry(4);
     late.register("late", 1).unwrap();
-    let len = a.reg.measure(&mut a.m).unwrap();
     for e in [late.measure(&mut a.m).unwrap_err(), {
-        let given = rr.take_buffer(len);
+        let given = rr.take_buffer();
         holds(&rr, &states[1..]);
-        late.save_into(&mut a.m, given).unwrap_err()
+        late.save_packed(&mut a.m, given).unwrap_err()
     }] {
         assert_eq!(
             (e.code, e.why.as_str()),
@@ -582,7 +601,7 @@ fn a_ring_of_one_keeps_its_capture_until_the_next_is_whole() {
         step_once(&mut a.m);
         take(&mut rr, &mut a).unwrap();
         let state = [(a.m.ctx.steps, fold_state(&a.m))];
-        drop(rr.take_buffer(100));
+        drop(rr.take_buffer());
         holds(&rr, &state);
     }
     assert_eq!((rr.n_taken, rr.n_evicted), (3, 2));
@@ -605,7 +624,8 @@ fn callbacks_survive_a_rebuild() {
 
     let mut rr = Rewind::new(K_ID, 2).unwrap();
     let (step, tick) = (p.steps, p.now);
-    rr.push(reg.save(&mut [&mut p as &mut dyn Visit][..]).unwrap(), step, tick);
+    let buf = reg.save_packed(&mut [&mut p as &mut dyn Visit][..], Packed::default());
+    rr.push(buf.unwrap(), step, tick);
     let n = rr.newest().unwrap();
     assert_eq!((rr.slot(n).unwrap().step, rr.slot(n).unwrap().tick), (42, 100));
     restore(&rr, n, &reg, &mut [&mut q as &mut dyn Visit][..]).unwrap();

@@ -2,11 +2,12 @@
 
 //! The rewind ring.
 //!
-//! A slot is a whole machine: the registry's save, kept in memory. It restores exactly what a snapshot file would, and
-//! the registry's refusals apply (a capture off an instruction boundary; a restore into a machine with another model
-//! set, version or build fact). [`Rewind::write`] writes a slot out as a snapshot file. The ring never touches the
-//! run: the caller saves the machine and hands the buffer to [`Rewind::push`]. The ring is an instrument, not part of
-//! a snapshot. Libraries read no clocks, so the caller passes a capture's host time to [`Rewind::report`].
+//! A slot is a whole machine: the registry's save, kept in memory, its empty pages as one byte each ([`Packed`]). It
+//! restores exactly what a snapshot file would, and the registry's refusals apply (a capture off an instruction
+//! boundary; a restore into a machine with another model set, version or build fact). [`Rewind::write`] writes a slot
+//! out as a snapshot file. The ring never touches the run: the caller saves the machine and hands the buffer to
+//! [`Rewind::push`]. The ring is an instrument, not part of a snapshot. Libraries read no clocks, so the caller passes a
+//! capture's host time to [`Rewind::report`].
 //!
 //! The ring makes a buffer for each slot and keeps it: the caller saves into [`Rewind::take_buffer`]'s, and once the ring
 //! is full that is the oldest capture's own. From then until the push the ring holds one capture less, and its oldest is
@@ -20,13 +21,14 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::{ResultCode, VisitError};
 
-use crate::d4sn::{SnapId, SnapInfo, VERSION_2, write_v};
+use crate::d4sn::{HEADER_BYTES, SnapId, SnapInfo, VERSION_2, header_v};
+use crate::packed::{Packed, Room};
 
 /// Slots a ring may hold: a slot is a whole machine (~2.4 MB on RH-20).
 pub const MAX_SLOTS: u32 = 64;
 
 /// What the ring an app gives a phone of more than one node may hold, about ([`Rewind::fit`]): one capture of a phone
-/// whose application engine has 64 MB of memory is over 64.
+/// whose application engine has 64 MB of memory is over 64, had it no empty page.
 pub const APP_BYTES: u64 = 128 << 20;
 
 /// One capture.
@@ -43,7 +45,7 @@ pub struct Slot {
     /// Already written out.
     pub written: bool,
     /// The registry buffer.
-    pub buf: Vec<u8>,
+    pub buf: Packed,
 }
 
 /// A handle to one capture of one ring: it names the slot, its capture and its buffer, so a handle from another ring
@@ -124,15 +126,16 @@ impl Rewind {
     }
 
     /// Makes the ring hold about `bytes` at most, judged by its first capture while that is its only one; later it
-    /// changes nothing. Until the ring fits, its slots halve and its interval doubles, so it reaches about as far back.
-    /// Two slots stay whatever they take: a ring of one holds its old capture while the next is saved, so it needs as
-    /// much.
+    /// changes nothing. The capture counts with its empty pages, which a machine that has just started may fill later.
+    /// Until the ring fits, its slots halve and its interval doubles, so it reaches about as far back. Two slots stay
+    /// whatever they take: a ring of one holds its old capture while the next is saved, so it needs as much.
     pub fn fit(&mut self, bytes: u64) {
         if self.n_taken != 1 {
             return;
         }
         let mut n = self.nslots();
-        while n > 2 && self.held.saturating_mul(u64::from(n)) > bytes {
+        let whole = self.slots[0].buf.len() as u64;
+        while n > 2 && whole.saturating_mul(u64::from(n)) > bytes {
             n = (n / 2).max(2);
             self.interval = self.interval.saturating_mul(2);
         }
@@ -149,22 +152,16 @@ impl Rewind {
         self.slots.len() as u32
     }
 
-    /// The buffer to save the next capture into, of `len` bytes ([`crate::Registry::measure`]): the next slot's own, whose
-    /// capture, the oldest once the ring is full, is evicted here; in a ring of one a new buffer. The capture then goes to
+    /// The buffer to save the next capture into ([`crate::Registry::save_packed`]): the next slot's own, whose capture, the
+    /// oldest once the ring is full, is evicted here; in a ring of one a new buffer. The capture then goes to
     /// [`Rewind::push`].
-    pub fn take_buffer(&mut self, len: usize) -> Vec<u8> {
+    pub fn take_buffer(&mut self) -> Packed {
         if self.slots.len() == 1 {
-            return Vec::with_capacity(len);
+            return Packed::default();
         }
         self.evict();
         let mut buf = core::mem::take(&mut self.slots[self.cursor as usize].buf);
-        if !(len..=len + len / 8).contains(&buf.capacity()) {
-            // the old room is let go first, so that the new one may lie there; as much more as is let stand, for a longer
-            // capture later: the first one, of a phone that has written nothing yet, is a good deal shorter than the next
-            drop(buf);
-            buf = Vec::with_capacity(len + len / 8);
-        }
-        buf.clear();
+        buf.empty();
         buf
     }
 
@@ -174,15 +171,15 @@ impl Rewind {
         if core::mem::take(&mut e.valid) {
             self.n_evicted += 1;
             self.nvalid -= 1;
-            self.held -= e.buf.len() as u64;
+            self.held -= e.buf.held() as u64;
         }
     }
 
     /// Stores a registry buffer the caller saved at an instruction boundary ([`Rewind::take_buffer`]'s), with the
     /// context's `steps` and `now` at the save, in the next slot; evicts the oldest when full.
-    pub fn push(&mut self, buf: Vec<u8>, step: u64, tick: u64) {
+    pub fn push(&mut self, buf: Packed, step: u64, tick: u64) {
         self.evict();
-        let len = buf.len() as u64;
+        let held = buf.held() as u64;
         self.nvalid += 1;
         self.capture_seq += 1;
         self.slots[self.cursor as usize] = Slot {
@@ -193,7 +190,7 @@ impl Rewind {
             written: false,
             buf,
         };
-        self.held += len;
+        self.held += held;
         self.held_peak = self.held_peak.max(self.held);
         self.cursor = (self.cursor + 1) % self.nslots();
         self.n_taken += 1;
@@ -218,7 +215,7 @@ impl Rewind {
         SlotRef {
             index: index as u8,
             capture: s.capture,
-            key: s.buf.as_ptr() as usize,
+            key: s.buf.place(),
         }
     }
 
@@ -251,7 +248,7 @@ impl Rewind {
     #[must_use]
     pub fn slot(&self, r: SlotRef) -> Option<&Slot> {
         let s = self.slots.get(usize::from(r.index))?;
-        (s.valid && s.capture == r.capture && s.buf.as_ptr() as usize == r.key).then_some(s)
+        (s.valid && s.capture == r.capture && s.buf.place() == r.key).then_some(s)
     }
 
     /// The file [`Rewind::write`] would write of the capture `number` ([`Slot::capture`]), the ring as it was: for a host
@@ -259,17 +256,21 @@ impl Rewind {
     #[must_use]
     pub fn file(&self, number: u64) -> Option<Vec<u8>> {
         let s = self.slots.iter().find(|s| s.valid && s.capture == number)?;
-        Some(write_v(self.version, &self.info(s), &s.buf))
+        Some(self.file_of(s))
     }
 
-    /// The head of the capture `s`'s file.
-    fn info(&self, s: &Slot) -> SnapInfo {
-        SnapInfo {
+    /// The capture `s` as a snapshot file, its empty pages whole again.
+    fn file_of(&self, s: &Slot) -> Vec<u8> {
+        let info = SnapInfo {
             id: self.id,
             tick: s.tick,
             steps: s.step,
             payload_len: s.buf.len() as u64,
-        }
+        };
+        let mut out = Vec::with_capacity(HEADER_BYTES + s.buf.len());
+        out.extend_from_slice(&header_v(self.version, &info, info.payload_len));
+        s.buf.write_to(&mut out);
+        out
     }
 
     /// Sets the D4SN version of the ring's files (2 by default) to the machine's, so a capture written out is the file
@@ -290,7 +291,7 @@ impl Rewind {
                 why: String::from("not a capture of this ring"),
             });
         };
-        let out = write_v(self.version, &self.info(s), &s.buf);
+        let out = self.file_of(s);
         self.slots[usize::from(r.index)].written = true;
         self.n_written += 1;
         Ok(out)

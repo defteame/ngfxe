@@ -171,13 +171,16 @@ fn every_capture_of_a_full_ring_holds_what_was_elsewhere() {
         want.push(one.save().expect("a save"));
         assert!(!two.nodes()[0].out.is_empty(), "work is elsewhere at step {step}");
         let len = two.measure(&mut NoExtras).expect("a length");
-        let buf = two.save_into(&mut NoExtras, ring.take_buffer(len)).expect("a save");
+        let buf = two.save_packed(&mut NoExtras, ring.take_buffer()).expect("a save");
         assert_eq!(buf.len(), len, "as measured");
         ring.push(buf, step, step);
         let newest = ring.newest().and_then(|r| ring.slot(r)).expect("the capture");
-        assert!(newest.buf == want[step as usize - 1], "the capture at step {step}");
+        assert!(
+            newest.buf.to_vec() == want[step as usize - 1],
+            "the capture at step {step}"
+        );
     }
     let oldest = ring.oldest().and_then(|r| ring.slot(r)).expect("the ring is full");
     assert_eq!((oldest.step, ring.n_evicted), (7, 6));
-    assert!(oldest.buf == want[6], "the oldest is whole after six went");
+    assert!(oldest.buf.to_vec() == want[6], "the oldest is whole after six went");
 }

@@ -271,8 +271,8 @@ impl Session {
             let tick = a.machine.tick();
             let saved = {
                 let mut x = ScnSection(drv.scenario.as_deref_mut());
-                let len = a.machine.measure(&mut x);
-                len.and_then(|len| a.machine.save_into(&mut x, rw.take_buffer(len)))
+                let asked = a.machine.measure(&mut x);
+                asked.and_then(|_| a.machine.save_packed(&mut x, rw.take_buffer()))
             };
             match saved {
                 Ok(buf) => rw.push(buf, steps, tick),

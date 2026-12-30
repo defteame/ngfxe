@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64};
 use ngfxe_emu_core::{ResultCode, Visit, VisitError, Visitor};
 
-fn record(err: &mut Option<VisitError>, code: ResultCode, why: String) {
+pub(crate) fn record(err: &mut Option<VisitError>, code: ResultCode, why: String) {
     if err.is_none() {
         *err = Some(VisitError { code, why });
     }

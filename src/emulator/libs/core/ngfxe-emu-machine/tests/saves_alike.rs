@@ -146,13 +146,15 @@ fn every_capture_of_a_full_ring_is_the_plain_save() {
     for step in 1..=9 {
         m.node_mut(0).work(step as usize * 3_700 % 10_000);
         want.push(m.save().expect("a save"));
-        let len = m.measure(&mut NoExtras).expect("a length");
-        let buf = m.save_into(&mut NoExtras, ring.take_buffer(len)).expect("a save");
+        let buf = m.save_packed(&mut NoExtras, ring.take_buffer()).expect("a save");
         ring.push(buf, step, step);
         let newest = ring.newest().and_then(|r| ring.slot(r)).expect("the capture");
-        assert!(newest.buf == want[step as usize - 1], "the capture at step {step}");
+        assert!(
+            newest.buf.to_vec() == want[step as usize - 1],
+            "the capture at step {step}"
+        );
     }
     let oldest = ring.oldest().and_then(|r| ring.slot(r)).expect("the ring is full");
     assert_eq!((oldest.step, ring.n_evicted), (7, 6));
-    assert!(oldest.buf == want[6], "the oldest is whole after six went");
+    assert!(oldest.buf.to_vec() == want[6], "the oldest is whole after six went");
 }

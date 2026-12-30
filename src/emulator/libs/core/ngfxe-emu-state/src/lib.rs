@@ -57,6 +57,7 @@ extern crate alloc;
 
 pub mod d4sn;
 pub mod diff;
+pub mod packed;
 pub mod registry;
 pub mod rewind;
 pub mod schema;
@@ -65,6 +66,7 @@ pub mod visitors;
 pub use d4sn::{SnapId, SnapInfo};
 pub use ngfxe_emu_core::visit::{Fact, Skip, Visit, VisitElem, VisitError, Visitor, WholeBuffer, Wire};
 pub use ngfxe_emu_state_derive::Visit;
+pub use packed::Packed;
 pub use registry::{Entry, Framed, Framing, Registry, SectionSource};
 pub use rewind::{Rewind, Slot, SlotRef};
 pub use visitors::{Hasher, Loader, Saver, Sizer, hash, load, save};

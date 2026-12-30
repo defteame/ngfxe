@@ -724,8 +724,8 @@ impl Session {
         let m = &mut self.assembled.machine;
         let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
         // the machine is asked first, as the buffer given may be the oldest capture's
-        let len = m.measure(&mut x);
-        match len.and_then(|len| m.save_into(&mut x, rw.take_buffer(len))) {
+        let asked = m.measure(&mut x);
+        match asked.and_then(|_| m.save_packed(&mut x, rw.take_buffer())) {
             Ok(buf) => rw.push(buf, steps, tick),
             Err(e) => {
                 self.drivers.events.push(line_event(

@@ -124,7 +124,7 @@ fn err(code: ResultCode, why: String) -> VisitError {
 
 /// The header of `version` ([`VERSION_2`], [`VERSION_3`] or [`VERSION_4`]) for `info` over a payload of `payload_len`
 /// bytes.
-fn header_v(version: u32, info: &SnapInfo, payload_len: u64) -> [u8; HEADER_BYTES] {
+pub(crate) fn header_v(version: u32, info: &SnapInfo, payload_len: u64) -> [u8; HEADER_BYTES] {
     let mut h = [0u8; HEADER_BYTES];
     // the values in the order of HEADER_FIELDS
     let values: [u64; 9] = [
