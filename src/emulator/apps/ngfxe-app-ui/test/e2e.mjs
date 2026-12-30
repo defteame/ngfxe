@@ -35,6 +35,8 @@
 //            its display or its keys, in every way it is shown (`./one-page.mjs`)
 //   bars     (--phones; --shots DIR) a phone's bar comes back at one press and goes at the next, in every state of the
 //            page and after every other (`./bars.mjs`)
+//   turns    (--phones; --windows; --parts; --shots DIR; --dies DIRS) a phone's window turned, in each browser's own
+//            size: the display is never smaller on its side (`./turns.mjs`)
 //   close-keys  (--phones; --shots DIR) the keys drawn beside a display held on its side: one gap, no hole, in line and
 //            of a finger's size, clear of the camera; the five-way key rocked, the pen at the corners (`./close-keys.mjs`)
 //   side-sheets  (--phones, --windows, --parts, --scheme; --shots DIR) App and View on a page on its side: a panel over the
@@ -275,6 +277,7 @@ import { touchApp } from "./touch.mjs";
 import { touchKeys, twoFingers } from "./fingers.mjs";
 import { closeKeys } from "./close-keys.mjs";
 import { onePage } from "./one-page.mjs";
+import { turns } from "./turns.mjs";
 import { sideSheets } from "./side-sheets.mjs";
 import { phoneSizeControl } from "./size-control.mjs";
 import { bars } from "./bars.mjs";
@@ -5927,6 +5930,7 @@ const all = {
   "home-cards": () => homeCards({ page, shots: opt("--shots", null) }),
   bars: () => bars({ page, url, opt }),
   "one-page": () => onePage({ page, url, opt }),
+  turns: () => turns({ page, url, opt }),
   "close-keys": () => closeKeys({ page, url, opt }),
   "side-sheets": () => sideSheets({ page, url, opt }),
   live: test_live,

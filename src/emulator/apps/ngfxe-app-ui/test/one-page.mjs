@@ -932,7 +932,7 @@ async function steady(p, { finger }) {
 
 /** The phone started: the demo core's from its card, made first where there is only its flash image; a real one made
  *  from its flash image, or at a later visit from the card that left. */
-async function start(p, { die, name }) {
+export async function start(p, { die, name }) {
   const home = () =>
     until(
       async () => {
@@ -974,7 +974,7 @@ async function start(p, { die, name }) {
 }
 
 /** The phone in the position `pose`, by the bar's Lid. */
-async function toPose(p, pose) {
+export async function toPose(p, pose) {
   if (await p.eval(`document.querySelector("[data-pose-switch]")?.dataset.poseSwitch !== ${JSON.stringify(pose)}`))
     return;
   await p.eval(`document.querySelector("[data-pose-switch]").click()`);
@@ -989,7 +989,7 @@ async function toPose(p, pose) {
 }
 
 /** A way of View's, by its row's id. */
-async function choose(p, way) {
+export async function choose(p, way) {
   const at = await openView(p);
   await p.eval(`document.querySelector(${JSON.stringify(`${at} [data-item="${way}"]`)}).click()`);
   await sleep(300);
