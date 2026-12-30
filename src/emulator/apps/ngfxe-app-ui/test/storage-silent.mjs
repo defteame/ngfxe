@@ -7,7 +7,7 @@
 // as the words come and go. With the phones kept in files, as nearly every browser keeps them, the same database held
 // says nothing: the page starts, and the phone runs.
 //
-// A phone's Start says it in one of two places, by its DSP: over the phone, which opens at once; or on Home, where the
+// A phone's Start says it in one of two places, by its DSP: with the phone, which opens at once; or on Home, where the
 // phone's DSP is not the page's (`apart`), since the core's other module has to open the same database first. The test
 // runs a phone of each kind.
 //
@@ -59,14 +59,15 @@ const ANSWERS = `new Promise((ok) => {
   setTimeout(() => ok(false), 2000);
 })`;
 
-/** The line as the page shows it: its words, whether it is over the phone and keeps to the window; null for none. */
+/** The line as the page shows it: its words, whether it is the phone's (in the strip at its stage's foot) and keeps to
+ *  the window; null for none. */
 const LINE = `(() => {
   const e = document.querySelector("[data-storage-silent]");
   if (!e) return null;
   const r = e.getBoundingClientRect();
   return {
     words: e.textContent.trim(),
-    phone: e.closest("[data-phone-keys]") !== null,
+    phone: e.closest("[data-stage-area]") !== null,
     within: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
     starting: document.body.textContent.includes("Starting the emulator"),
   };
