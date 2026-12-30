@@ -68,7 +68,7 @@ use ngfxe_emu_bus::kind;
 use ngfxe_emu_core::{AgentId, RegionKind, RunExit, StepNode, StoreId, Time, Width};
 use ngfxe_emu_instruments::polldet::PollLevel;
 
-use crate::fabric::{Fab, in_rom};
+use crate::fabric::{Fab, Moved, in_rom};
 use crate::node::{UppNode, ticks};
 
 mod drive;
@@ -467,16 +467,32 @@ impl Cells {
         true
     }
 
-    /// Whether memory holds the bytes taken.
+    /// Whether memory holds the bytes taken. A word at a time: a slice's own comparison is a call, which goes byte by
+    /// byte in WebAssembly.
     fn same(&self, f: &Fab) -> bool {
         let mut left = &self.bytes[..];
         self.parts.iter().all(|&(store, off, n)| {
             let (then, rest) = left.split_at(n as usize);
             left = rest;
             let at = off as usize;
-            f.stores.bytes(store).get(at..at + n as usize) == Some(then)
+            f.stores
+                .bytes(store)
+                .get(at..at + n as usize)
+                .is_some_and(|now| same_bytes(now, then))
         })
     }
+}
+
+/// Whether two slices of one length hold the same bytes, compared a word at a time.
+#[inline]
+fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+    let ((wa, ta), (wb, tb)) = (a.as_chunks::<8>(), b.as_chunks::<8>());
+    a.len() == b.len()
+        && wa
+            .iter()
+            .zip(wb)
+            .all(|(x, y)| u64::from_ne_bytes(*x) == u64::from_ne_bytes(*y))
+        && ta.iter().zip(tb).all(|(x, y)| x == y)
 }
 
 /// Where the view backs MCU address `a` (through an alias, as the bus resolves it): the store, the offset there, and
@@ -624,6 +640,9 @@ pub(crate) struct McuWait {
     room: u64,
     /// The MCU is virtual: the steps passed since the confirming visit.
     virt: Option<u64>,
+    /// ... and every step since the world was last looked at (`McuWait::world_ok`) had agent 1 gated and at most a
+    /// device phase that moved nothing of it (`McuWait::untouched_by`).
+    seen: bool,
     /// Heads that showed differences (a slot whose `fails` is 0 is free).
     failing: [Failing; HEADS],
     /// The slots' clock.

@@ -376,14 +376,14 @@ impl UppNode {
             let j = d.wrapping_sub(now0);
             self.fab.cx.steps = s + j;
             self.fab.cx.now = d;
-            let before = lcd.then(|| (self.fab.brain.dma[0].done, self.fab.d.ctsi.outputs()));
+            let before = lcd.then(|| (self.fab.brain.dma[0].done, self.fab.d.ctsi.commands()));
             self.fab.device_phase(false);
             self.mcu_wait.external();
             x.stats.phases += 1;
-            let held = match &before {
-                Some((done, out)) => {
+            let held = match before {
+                Some((done, irqs)) => {
                     x.stats.lcd_units += 1;
-                    self.fab.lcd_unit_held(*done, out)
+                    self.fab.lcd_unit_held(done, irqs)
                 }
                 None => self.fab.runs.phase == crate::census::RunWhy::CtsiQuiet,
             };

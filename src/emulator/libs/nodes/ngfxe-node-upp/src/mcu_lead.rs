@@ -56,7 +56,7 @@ use ngfxe_emu_instruments::probe::Probe;
 use ngfxe_part_mem::nor::ReadMark;
 
 use crate::devs::id;
-use crate::fabric::{Fab, in_rom};
+use crate::fabric::{Fab, Moved, in_rom};
 use crate::node::{UppNode, ticks};
 
 /// The longest lead, in steps.
@@ -515,8 +515,9 @@ impl UppNode {
         let f = &mut *self.fab;
         f.cx.now = f.cx.now.wrapping_add(1);
         let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
+        let mut by = Moved::Any;
         if moved {
-            f.device_phase(false);
+            by = f.device_phase(false);
             if WAIT {
                 self.mcu_wait.external();
             }
@@ -530,7 +531,7 @@ impl UppNode {
             return Lead::End(false);
         }
         if moved {
-            self.refresh_agents();
+            self.refresh_after(by);
         }
         if halt.is_some() {
             return Lead::End(false);

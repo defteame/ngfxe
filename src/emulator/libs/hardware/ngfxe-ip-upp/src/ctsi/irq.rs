@@ -32,6 +32,14 @@ impl Ctsi {
 
     // --- queries -----------------------------------------------------------------------------------------------------
 
+    /// The raises and lowers that reached the controller: while neither counts on and the block is neither ticked nor
+    /// accessed, no output of it moves.
+    #[inline]
+    #[must_use]
+    pub const fn commands(&self) -> (u64, u64) {
+        (self.n_raise, self.n_lower)
+    }
+
     /// The pending word as the controller sees it: the latched bits, and group 2's four level-high software
     /// interrupts.
     #[must_use]

@@ -37,6 +37,10 @@
 //! MCU does not read inside a run (an MMIO access is a side exit), raises, prints or traces nothing and moves none of
 //! the CTSI's outputs; a run never writes the API RAM's cursors, so the DSP's inputs are as they were. The landing
 //! checks each unit (`Fab::lcd_unit_held`).
+//!
+//! In or out of a run, a unit's device phase ticks BRAIN alone (`Fab::lcd_only_phase`, under the same switch): the
+//! whole phase, with every other model asked, was most of what a game that waits for its picture cost \[C:run: 13.8
+//! million phases in 520 million steps of the 6610i's Bounce, 9.1 million with the MCU waiting\].
 
 use crate::fabric::Fab;
 
@@ -88,6 +92,8 @@ pub struct PhaseStats {
     pub lcd_armed: u64,
     /// Those units predicted.
     pub lcd_units: u64,
+    /// The screen refresh's units taken alone, in or out of a run (`Fab::lcd_only_phase`).
+    pub lcd_alone: u64,
 }
 
 impl Default for QuietPhases {
@@ -356,14 +362,15 @@ impl Fab {
     }
 
     /// Whether a screen refresh unit was taken as predicted: after its device phase, the channel is one unit on and
-    /// still active, the CTSI's outputs are as `before`, nothing was printed, raised or traced, and the next due is the
-    /// next predicted one (after the last, the horizon's or later).
-    pub(crate) fn lcd_unit_held(&self, done: u32, before: &ngfxe_ip_upp::ctsi::Outputs) -> bool {
+    /// still active, nothing reached the CTSI since `irqs` ([`ngfxe_ip_upp::ctsi::Ctsi::commands`]; its own due is past
+    /// the horizon), nothing was printed, raised or traced, and the next due is the next predicted one (after the last,
+    /// the horizon's or later).
+    pub(crate) fn lcd_unit_held(&self, done: u32, irqs: (u64, u64)) -> bool {
         let c0 = &self.brain.dma[0];
         let next = self.qp.next_or_until();
         c0.active
             && c0.done == done.wrapping_add(1)
-            && self.d.ctsi.outputs() == *before
+            && self.d.ctsi.commands() == irqs
             && !self.cx.fx.has_diags()
             && !self.cx.fx.has_trace()
             && self.d.lines.is_empty()

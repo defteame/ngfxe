@@ -409,6 +409,14 @@ impl Ctsi {
         }
     }
 
+    /// The part of [`Ctsi::outputs`] a tick can move, asked on both sides of one: the pending words and the timing
+    /// engine's lines and pulses. The rest hangs on these and on registers only an access or the MCU's step writes.
+    #[inline]
+    #[must_use]
+    pub fn ticked(&self) -> ([u16; GROUPS], Option<(u8, [u32; 2])>) {
+        (self.pending, self.tdma_outputs())
+    }
+
     /// The ticks that will move nothing (LLE mode; the node's quiet device phases), written into `out` up to its
     /// length. The first is `from`; each next is the block's due after the one before plus `late` (the audit's
     /// control), or `others` when sooner. A tick qualifies while it only takes input edges: no MCU timer match, no

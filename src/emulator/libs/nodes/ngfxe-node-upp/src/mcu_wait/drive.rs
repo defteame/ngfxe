@@ -86,6 +86,7 @@ impl UppNode {
         w.counted = m;
         w.parked = None;
         w.virt = Some(m);
+        w.seen = false;
         w.head = None;
         w.stats.resumed += 1;
         f.watch.on = false;
@@ -134,6 +135,7 @@ impl UppNode {
             return false;
         }
         self.mcu_wait.virt = Some(0);
+        self.mcu_wait.seen = false;
         self.mcu_wait.stats.entered += 1;
         true
     }
@@ -205,6 +207,7 @@ impl UppNode {
             let crossed = self.run_lle_ahead(b, h, crate::census::RunWhy::McuWait, halt);
             *n += crossed;
             self.mcu_wait.virt = Some(v + crossed + 1);
+            self.mcu_wait.seen = false;
             self.mcu_wait.stats.joint += 1;
         }
         // the step's end as in `crate::plain`; the MCU's pc is in its loop, in the boot ROM only
@@ -212,10 +215,10 @@ impl UppNode {
         let f = &mut *self.fab;
         f.cx.now = f.cx.now.wrapping_add(1);
         let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
-        let mut kept = true;
+        let (mut kept, mut by) = (true, Moved::Any);
         if moved {
             self.mcu_wait.show(f);
-            f.device_phase(false);
+            by = f.device_phase(false);
             kept = self.mcu_wait.unshow(f);
         }
         *n += 1;
@@ -226,16 +229,19 @@ impl UppNode {
             return Virt::End(false);
         }
         if moved {
-            self.refresh_agents();
+            self.refresh_after(by);
         }
         if halt.is_some() {
             return Virt::End(false);
         }
-        // a device phase may have moved the loop's world
-        if moved && !(kept && self.mcu_wait.world_ok(&self.cpu, &mut self.fab)) {
-            self.mcu_wait.stats.woken += 1;
-            self.mcu_wake();
-            return Virt::Woken;
+        // a device phase may have moved the loop's world, unless it moved nothing the look at it reads
+        if moved && !(kept && self.mcu_wait.untouched_by(by)) {
+            if !(kept && self.mcu_wait.world_ok(&self.cpu, &mut self.fab)) {
+                self.mcu_wait.stats.woken += 1;
+                self.mcu_wake();
+                return Virt::Woken;
+            }
+            self.mcu_wait.seen = gated;
         }
         Virt::Continue
     }

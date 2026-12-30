@@ -52,7 +52,7 @@ use ngfxe_part_trace::osmo::{self, OsmoConfig};
 use crate::board::KeyLine;
 use crate::bootrom::{self, BootRomState};
 use crate::devs::CpuDevs;
-use crate::fabric::{Fab, Lst1Window, SpacePeek, StepCache, UppCounters, in_rom};
+use crate::fabric::{Fab, Lst1Window, Moved, SpacePeek, StepCache, UppCounters, in_rom};
 use crate::lle::crates::{agent, megacell};
 use crate::lle::one_fabric;
 use crate::ports::uem_peers;
@@ -471,6 +471,33 @@ impl UppNode {
         // LLE mode: agent 1's inputs (one null-pointer test otherwise)
         if self.lle.is_some() {
             self.sample_lle(t);
+        }
+    }
+
+    /// [`UppNode::refresh_agents`] after a device phase that moved `by`, or after steps passed over
+    /// ([`Moved::Edges`]). Where nothing it reads moved since it last ran, only the agents' times go on and agent 1's
+    /// gate is followed ([`UppNode::follow_lle`]): sampled again, the same inputs change nothing. The whole of it after
+    /// any other phase, when the ARM is owed code and when agent 1's wait ends.
+    pub(crate) fn refresh_after(&mut self, by: Moved) {
+        let now = self.fab.cx.now;
+        let same = by != Moved::Any
+            && self.lle.as_deref().is_some_and(|a| a.park.is_none_or(|end| now < end))
+            && self.fab.dsp.as_deref().is_some_and(|d| !d.arm_code.owed());
+        if !same {
+            self.refresh_agents();
+            return;
+        }
+        self.agents[0].local = Time(ticks(now));
+        self.follow_lle();
+        #[cfg(debug_assertions)]
+        {
+            let at = |n: &Self| (n.agents, n.lle.as_deref().map(|a| (a.agent.lines(), *a.agent.stats())));
+            let followed = at(self);
+            self.refresh_agents();
+            assert!(
+                followed == at(self),
+                "agent 1's inputs moved without a word: {followed:?}"
+            );
         }
     }
 

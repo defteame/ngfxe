@@ -561,6 +561,20 @@ impl McuWait {
             && self.devices_hold(f)
     }
 
+    /// Whether a device phase that moved `moved` leaves what [`McuWait::world_ok`] reads as it was: it is looked at
+    /// after every other phase, and agent 1, gated since, changed no memory. A screen refresh's unit moves neither the
+    /// CTSI nor memory. The CTSI's quiet input edges move none of its outputs, but a register the iteration reads may
+    /// hold their count.
+    #[inline]
+    pub(super) fn untouched_by(&self, moved: Moved) -> bool {
+        self.seen
+            && match moved {
+                Moved::Unit => true,
+                Moved::Edges => self.dlog.is_empty(),
+                Moved::Any => false,
+            }
+    }
+
     /// Sets the bytes the iteration changes and puts back to row `r`.
     fn lay(&self, f: &mut Fab, r: usize) {
         let m = self.trans.len();

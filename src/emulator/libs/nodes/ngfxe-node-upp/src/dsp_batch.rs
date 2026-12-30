@@ -157,8 +157,8 @@ impl UppNode {
             f.cx.now = f.cx.now.wrapping_add(1);
             let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
             if moved {
-                f.device_phase(false);
-                self.refresh_agents();
+                let by = f.device_phase(false);
+                self.refresh_after(by);
                 look = true;
             }
             // the run census: why the next run will begin

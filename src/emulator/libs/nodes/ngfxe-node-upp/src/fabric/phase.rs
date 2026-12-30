@@ -6,17 +6,29 @@
 use super::*;
 use crate::census::{DueModel, RunWhy};
 
+/// What a device phase may have moved, for the runner's looks after it.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) enum Moved {
+    /// Anything.
+    Any,
+    /// Input edges the CTSI took, none of its outputs.
+    Edges,
+    /// One unit of the screen refresh: BRAIN's channel, the UIF's data register and the panel, nothing the DSP's inputs
+    /// or a line hangs on.
+    Unit,
+}
+
 impl Fab {
     /// The device phase at the context's `now`: nothing inside the quiet window with nothing touched (unless `forced`,
-    /// audit mode).
-    pub(crate) fn device_phase(&mut self, forced: bool) {
+    /// audit mode). Returns what it may have moved.
+    pub(crate) fn device_phase(&mut self, forced: bool) -> Moved {
         let now = self.cx.now;
         if !forced && now < self.st.quiet_until && !self.cx.fx.touched() {
-            return;
+            return Moved::Any;
         }
         self.device_phases += 1;
-        if !forced && self.ctsi_only_phase(now) {
-            return;
+        if !forced && let Some(moved) = self.ctsi_only_phase(now).or_else(|| self.lcd_only_phase(now)) {
+            return moved;
         }
         // the run census: the model whose due this phase served
         self.runs.phase = if self.runs.on && !self.cx.fx.touched() {
@@ -27,6 +39,7 @@ impl Fab {
         self.chipset_tick(now);
         self.lle_phase(now);
         self.phase_end();
+        Moved::Any
     }
 
     /// The DSP's tick (in LLE mode the DSP runs in item 16b), then LLE mode's blocks.
@@ -98,25 +111,25 @@ impl Fab {
     /// touched and every other model's due past `now` ([`StepCache::others_due`]). A model ticked before its due
     /// changes nothing while its inputs are unchanged (the contract's rules 1 and 2), so the CTSI ticks alone. If it
     /// changed no output another model or an agent reads and raised, printed or traced nothing, the phase ends there;
-    /// otherwise the rest of the phase runs. `false` when this is no such phase.
-    fn ctsi_only_phase(&mut self, now: u64) -> bool {
+    /// otherwise the rest of the phase runs. `None` when this is no such phase.
+    fn ctsi_only_phase(&mut self, now: u64) -> Option<Moved> {
         if self.cx.fx.touched()
             || now < self.st.quiet_until
             || self.st.others_due <= now
             || self.d.lle.is_none()
             || !matches!(self.d.dsp, crate::slot::DspSlot::Lle)
         {
-            return false;
+            return None;
         }
-        let before = self.d.ctsi.outputs();
+        let before = self.d.ctsi.ticked();
         self.ctsi_tick(now);
-        if self.d.ctsi.outputs() != before || self.cx.fx.touched() || !self.nothing_pending() {
+        if self.d.ctsi.ticked() != before || self.cx.fx.touched() || !self.nothing_pending() {
             // the rest of the order after the CTSI's tick
             self.runs.phase = RunWhy::CtsiMoved;
             self.chipset_after_ctsi(now);
             self.lle_phase(now);
             self.phase_end();
-            return true;
+            return Some(Moved::Any);
         }
         // no scheduler event is due (the others' due includes it) and nothing else ran, so only the CTSI's due is
         // found again
@@ -127,7 +140,63 @@ impl Fab {
             .others_due
             .min(self.d.ctsi.tick_due().saturating_add(self.ctsi_due_late));
         self.take_trace();
-        true
+        Some(Moved::Edges)
+    }
+
+    /// A device phase only a unit of the screen refresh is due at (LLE mode; one a byte-time while a frame goes to the
+    /// panel): BRAIN's channel 0 sends the LCD's data register its next byte or halfword, channel 1 is idle, nothing is
+    /// touched and every other model's due is past `now` ([`StepCache::rest_due`]; the CTSI's and agent 1's wait's are
+    /// asked here). As in [`Fab::ctsi_only_phase`] the others' ticks would change nothing, so BRAIN ticks alone, and
+    /// only its due is found again: the unit moves the channel, the data register and the panel, which no other due
+    /// asks. If it raised, printed or noted anything, the rest of the phase runs. `None` when this is no such phase; the
+    /// transfer's last unit, whose completion raises the channel's line, is none. Behind the quiet phases' switch
+    /// (`crate::phases`).
+    fn lcd_only_phase(&mut self, now: u64) -> Option<Moved> {
+        let c0 = &self.brain.dma[0];
+        if !(c0.active && c0.to_io && c0.io == LCDTDR)
+            || self.brain.dma[1].active
+            || c0.total.saturating_sub(c0.done) <= 1
+            || !self.qp.on
+            || self.cx.fx.touched()
+            || !self.nothing_pending()
+            || self.st.others_due == 0
+            || self.st.rest_due <= now
+            || self.d.uif.byte_ticks == 0
+            || self.d.uif.lcd_dreq_due(c0.start) > now
+            || self.d.lle.is_none()
+            || !matches!(self.d.dsp, crate::slot::DspSlot::Lle)
+        {
+            return None;
+        }
+        let ctsi = self.d.ctsi.tick_due().saturating_add(self.ctsi_due_late);
+        let wait = self.dsp.as_deref().map_or(u64::MAX, |d| d.nop_park);
+        if ctsi.min(wait) <= now {
+            return None;
+        }
+        let (done, irqs) = (c0.done, self.d.ctsi.commands());
+        self.runs.phase = if self.runs.on {
+            RunWhy::Phase(DueModel::Brain)
+        } else {
+            RunWhy::Cut
+        };
+        self.brain_tick(now);
+        self.drain();
+        let c0 = &self.brain.dma[0];
+        if !c0.active || c0.done != done.wrapping_add(1) || self.d.ctsi.commands() != irqs || !self.nothing_pending() {
+            // the rest of the order after BRAIN's tick
+            self.chipset_after_brain(now);
+            self.lle_phase(now);
+            self.phase_end();
+            return Some(Moved::Any);
+        }
+        self.qp.stats.lcd_alone += 1;
+        // the mark of the unit's own access
+        let _ = self.cx.fx.take_touched();
+        let others = self.st.rest_due.min(wait).min(self.brain_due());
+        self.st.others_due = others;
+        self.st.quiet_until = others.min(ctsi);
+        self.take_trace();
+        Some(Moved::Unit)
     }
 
     /// The CTSI's tick at `now` (only the DSP's registered event bound), then a drain.
@@ -198,6 +267,11 @@ impl Fab {
         self.wave_tick(now);
         self.brain_tick(now);
         self.drain();
+        self.chipset_after_brain(now);
+    }
+
+    /// [`Fab::chipset_after_ctsi`] after BRAIN's tick.
+    fn chipset_after_brain(&mut self, now: u64) {
         self.d.accif.tick(&mut self.cx.fx, now);
         self.drain();
         // the accessory line's engine, where an identified accessory is fitted
@@ -401,21 +475,29 @@ impl Fab {
         )
     }
 
-    /// The earliest of [`Fab::each_due`]'s dues; the earliest but the CTSI's goes to [`StepCache::others_due`]. Always
-    /// inlined: with two callers it would otherwise be a call at every device phase.
+    /// The earliest of [`Fab::each_due`]'s dues; the earliest but the CTSI's goes to [`StepCache::others_due`], and
+    /// but BRAIN's and agent 1's wait's too to [`StepCache::rest_due`]. Always inlined: with two callers it would
+    /// otherwise be a call at every device phase.
     #[inline(always)]
     pub(crate) fn tick_due(&mut self) -> u64 {
-        let (mut others, mut ctsi) = (u64::MAX, u64::MAX);
+        let (mut rest, mut own, mut ctsi) = (u64::MAX, u64::MAX, u64::MAX);
         let _ = self.each_due(|model, due| {
-            if model == DueModel::Ctsi {
-                ctsi = due;
-            } else {
-                others = others.min(due);
+            match model {
+                DueModel::Ctsi => ctsi = due,
+                DueModel::Brain | DueModel::NopPark => own = own.min(due),
+                _ => rest = rest.min(due),
             }
             ControlFlow::Continue(())
         });
+        let others = rest.min(own);
+        self.st.rest_due = rest;
         self.st.others_due = others;
         others.min(ctsi)
+    }
+
+    /// BRAIN's due. Nothing moves.
+    pub(crate) fn brain_due(&self) -> u64 {
+        self.brain.tick_due(Some(&Lines { d: &self.d }))
     }
 
     /// Drops the repeated-NOP wait's due (`crate::lle`) as agent 1 is released. A quiet window or others' due the park
@@ -460,11 +542,6 @@ impl Fab {
 // the dues the screen refresh's prediction asks for a translated MCU run (`crate::phases`), with the translator built
 #[cfg(mcu_xlat)]
 impl Fab {
-    /// BRAIN's due. Nothing moves.
-    pub(crate) fn brain_due(&self) -> u64 {
-        self.brain.tick_due(Some(&Lines { d: &self.d }))
-    }
-
     /// The earliest due of every model but BRAIN ([`Fab::each_due`]'s). Nothing moves.
     pub(crate) fn due_but_brain(&mut self) -> u64 {
         let mut due = u64::MAX;

@@ -93,6 +93,43 @@ fn refreshed_alike(prog: &[u32], units: u16, k: u64) -> Box<UppNode> {
     a
 }
 
+/// The MCU waiting in a loop while the panel's frame goes out: each unit is a device phase of BRAIN's alone, and with
+/// the quiet phases off a whole one. Every section is the same at every cut and after the transfer's end, with the
+/// loop passed over and interpreted.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn a_screen_refresh_s_unit_is_brain_s_alone() {
+    // b .; and 1: ldr r1, [r2]; b 1b (r2 is 0 after the reset: the boot ROM)
+    for (prog, wait) in [
+        (vec![0xEAFF_FFFEu32], true),
+        (vec![0xEAFF_FFFE], false),
+        (vec![0xE592_1000, 0xEAFF_FFFD], true),
+    ] {
+        let (mut a, mut b) = (refreshing(&prog, 600, false), refreshing(&prog, 600, false));
+        b.set_quiet_phases(false);
+        a.set_mcu_wait(wait);
+        b.set_mcu_wait(wait);
+        let (mut left, mut j) = (30_000u64, 997);
+        while left != 0 {
+            let s = left.min(j);
+            interleaved_steps(&mut a, s);
+            interleaved_steps(&mut b, s);
+            assert!(
+                sections_of(&mut a) == sections_of(&mut b),
+                "{prog:08X?}, {} steps left: every section the whole phases'",
+                left - s
+            );
+            left -= s;
+            j = if j == 1_003 { 997 } else { j + 1 };
+        }
+        let d = &a.fab().brain().dma[0];
+        assert!(!d.active && d.n_completed == 1, "the transfer completed ({d:?})");
+        assert!(a.quiet_phases().lcd_alone > 500, "{:?}", a.quiet_phases());
+        assert_eq!(b.quiet_phases().lcd_alone, 0);
+        assert_eq!(a.device_phases(), b.device_phases());
+    }
+}
+
 /// Translated runs go past the screen refresh's units (one every 36 steps), each taken in its place when the run lands;
 /// every section matches the interpreted MCU's.
 #[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]

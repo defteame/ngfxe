@@ -30,8 +30,8 @@ impl Node for UppNode {
 
     fn device_phase(&mut self, now: Time) {
         self.fab.cx.now = now.0 / TPS;
-        self.fab.device_phase(false);
-        self.refresh_agents();
+        let by = self.fab.device_phase(false);
+        self.refresh_after(by);
     }
 
     fn next_due(&self) -> Time {
@@ -571,7 +571,8 @@ impl StepNode for UppNode {
         if why == Jump::Sleep && f.sw.irq_deliver {
             f.run.i_prev = i32::from(self.cpu.cpsr() & ngfxe_cpu_arm::psr::I != 0);
         }
-        self.refresh_agents();
+        // only the time moved
+        self.refresh_after(Moved::Edges);
     }
 
     fn next_general_step(&self, from: u64) -> Option<u64> {

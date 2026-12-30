@@ -64,6 +64,9 @@ pub(crate) struct StepCache {
     /// LLE mode: the earliest due of every model but the CTSI, as the last device phase found it (`0`: unknown), for
     /// `Fab::ctsi_only_phase`.
     pub others_due: u64,
+    /// ... and of every model but the CTSI, BRAIN and agent 1's wait, for `Fab::lcd_only_phase`; it holds where
+    /// `others_due` is known.
+    pub rest_due: u64,
 }
 
 /// The UPP's reset counters (the `upp` section).
@@ -348,6 +351,7 @@ mod armbus;
 mod dma;
 mod held;
 mod phase;
+pub(crate) use phase::Moved;
 mod reset;
 
 impl Fab {

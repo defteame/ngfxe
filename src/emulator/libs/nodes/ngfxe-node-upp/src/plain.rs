@@ -28,6 +28,7 @@
 use ngfxe_cpu_arm::StepResult;
 use ngfxe_emu_core::{AgentId, Plain, RunExit, StepNode};
 
+use crate::fabric::Moved;
 use crate::mcu_lead::Lead;
 use crate::mcu_wait::Virt;
 use crate::node::{UppNode, nor_tripwire, report_cpu_abort, step_deliver, step_ibit};
@@ -194,8 +195,9 @@ impl UppNode {
             f.cx.now = f.cx.now.wrapping_add(1);
             // the device phase's own test, asked here so a quiet step skips the call
             let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
+            let mut by = Moved::Any;
             if moved {
-                f.device_phase(false);
+                by = f.device_phase(false);
                 // the world outside the MCU moved: a waiting loop's recording starts again
                 if WAIT {
                     self.mcu_wait.external();
@@ -218,7 +220,7 @@ impl UppNode {
                 if once.interleave {
                     // agent 1's inputs sampled as after item 18; a stop from item 16b is reported at the next top
                     if moved {
-                        self.refresh_agents();
+                        self.refresh_after(by);
                     }
                     if halt.is_some() {
                         break;
