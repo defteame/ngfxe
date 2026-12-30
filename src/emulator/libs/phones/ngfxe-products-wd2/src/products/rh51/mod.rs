@@ -1065,6 +1065,7 @@ pub static PRODUCT: Product = Product {
              loaded again after that, in 15 of 15; converted, those of 10 and 20 KB in none of 18 [C:run]",
         ),
         pages_slow: Fact::Unknown("not measured"),
+        long_start_s: Fact::Unknown("no start of a minute was seen"),
         files: Fact::c(
             true,
             unit!(

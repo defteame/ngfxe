@@ -557,6 +557,12 @@ describe("the client", () => {
     fake.answer(second, { type: "state", state: { refused: ["no", "way"] } });
     await expect(refused).rejects.toThrow("no\nway");
     expect(core.face).toBeNull();
+    // a fast start chosen off is said too: left out, the phone's own default counts
+    const plain = core.open("images/y.nor", DEFAULT_OPTIONS, "kept", false);
+    const third = await fake.next("open");
+    expect(third.command.fast).toBe(false);
+    fake.answer(third, { type: "state", state: { refused: ["no"] } });
+    await expect(plain).rejects.toThrow("no");
   });
 
   it("makes a phone from a snapshot of another version, which no phone goes on from", async () => {

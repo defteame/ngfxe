@@ -245,6 +245,9 @@ pub struct FaceAbilities {
     pub pages_end_browser: bool,
     /// An article as served shows no text for a minute ([`Abilities::pages_slow`]); not where nobody has measured it.
     pub pages_slow: bool,
+    /// How long it takes to start, seconds of its own time, where that is a minute and longer
+    /// ([`Abilities::long_start_s`]); `None` where nobody has seen it.
+    pub long_start_s: Option<u8>,
     /// Files ([`Abilities::files`]).
     pub files: bool,
     /// The lists it gives a computer over its cable ([`Abilities::lists`]).
@@ -285,6 +288,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
             .and_then(|p| p.abilities.pages_end_browser.value())
             .unwrap_or(false),
         pages_slow: product.and_then(|p| p.abilities.pages_slow.value()).unwrap_or(false),
+        long_start_s: product.and_then(|p| p.abilities.long_start_s.value()),
         files: able(|a| a.files),
         lists: product
             .and_then(|p| p.abilities.lists.value())

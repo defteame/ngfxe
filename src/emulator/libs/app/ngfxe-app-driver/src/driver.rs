@@ -609,6 +609,7 @@ impl<E: Opens> Phone<E> {
         launch.inputs.sounds = h.sounds_given();
         let lying = crate::kept::Lying::of(&launch.inputs);
         let restoring = options.snapshots.restore.is_some();
+        let long_start_s = face.abilities.long_start_s;
         let quiet = options.outputs.quiet;
         let mut s = open_session(launch.options, launch.inputs)?;
         if !own_ring {
@@ -669,6 +670,7 @@ impl<E: Opens> Phone<E> {
             fast: false,
             start: FastStart::new(
                 fast_start.filter(|_| !restoring),
+                long_start_s,
                 Moment {
                     guest: s.status().guest_us,
                     wall: h.wall_us(),

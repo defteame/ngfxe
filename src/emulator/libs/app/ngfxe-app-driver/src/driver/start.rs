@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The fast start ([`super::Launch::fast_start`], a person's setting, off unless they turn it on): from its first slice
-//! a phone runs as fast as the computer can while it makes no sound, and at real time while its sound plays or its motor
-//! runs, so what is heard and felt of a start is as long as ever.
+//! The fast start ([`super::Launch::fast_start`], a person's setting; where they have not chosen, on for a phone whose
+//! start takes a minute and longer, `FaceAbilities::starts_fast`): from its first slice a phone runs as fast as the
+//! computer can while it makes no sound, and at real time while its sound plays or its motor runs, so what is heard and
+//! felt of a start is as long as ever.
 //!
 //! - A sound begins with a sample above the floor of LLE mode's whole sounds ([`super::takes::FLOOR`]) and is over once
 //!   [`QUIET_US`] of machine time pass without one: a rest within a tune is played at its own length.
@@ -14,6 +15,8 @@
 //! - The start is over, for good, at the first of these: the phone rests for [`RESTED_US`] on end without a sound (its
 //!   processor asleep for [`REST`] per mille of the last second, the session's quiet signal), a key goes down, a pause, a
 //!   PC's link, a snapshot loaded, a speed the person chose, or [`LONGEST_US`] of machine time.
+//! - A phone whose product says how long it starts (`FaceAbilities::long_start_s`) goes on for that long, whether it rests
+//!   or not. The 7710 rests for seconds halfway to its desk, and the 9500 works on for half a minute behind its own.
 //! - Nothing of it reaches the machine: its slices are the paced ones, so it runs the same steps as without it.
 //! - The machine's clock is ahead of the wall's by what the start gained ([`FastStart::ahead_s`]): it is kept as of the
 //!   time it has reached, so a phone started again is on time.
@@ -26,8 +29,8 @@ pub(super) const REST: u32 = 500;
 /// The rest that ends a start, microseconds of machine time. A phone rests while it plays its tune, and for 2 s at most
 /// before its idle screen stands (fifteen builds'); asleep, these seconds take a computer next to no time.
 pub(super) const RESTED_US: u64 = 3_000_000;
-/// The longest a start is taken to last, microseconds of machine time: about twice the slowest phone's, the
-/// 9500's, whose desk stands after 61 s.
+/// The longest a start is taken to last, microseconds of machine time, where the product doesn't say how long it does: no
+/// such phone was seen to take a minute.
 pub(super) const LONGEST_US: u64 = 120_000_000;
 
 /// What becomes of the sound made while a start runs fast: the output fills its queue for a sound that began, and still
@@ -79,6 +82,8 @@ pub(super) struct FastStart {
     began: Option<Moment>,
     /// The phone runs as fast as the computer can.
     fast: bool,
+    /// How long it goes on, microseconds of machine time, where the phone's product says so: no rest ends it then.
+    lasts: Option<u64>,
     /// The machine time of the last thing heard or felt.
     heard: Option<u64>,
     /// The machine time since which it rests without a sound.
@@ -92,11 +97,13 @@ pub(super) struct FastStart {
 impl FastStart {
     /// A start from `now` on, fast where the person asked for it: with the seconds its clock is `ahead` by already, a
     /// start's at most.
-    pub(super) fn new(ahead: Option<u64>, now: Moment) -> FastStart {
+    /// `long_s`: how long the phone takes to start, where its product says so (`FaceAbilities::long_start_s`).
+    pub(super) fn new(ahead: Option<u64>, long_s: Option<u8>, now: Moment) -> FastStart {
         let before = ahead.unwrap_or(0).saturating_mul(1_000_000).min(LONGEST_US);
         FastStart {
             began: ahead.map(|_| now),
             fast: ahead.is_some(),
+            lasts: long_s.map(|s| u64::from(s) * 1_000_000),
             before,
             ahead: before,
             ..FastStart::default()
@@ -132,7 +139,9 @@ impl FastStart {
         }
         self.rests = (said.rests && !said.heard).then(|| self.rests.unwrap_or(now.guest));
         let rested = self.rests.is_some_and(|t| now.guest.saturating_sub(t) >= RESTED_US);
-        if said.done || rested || now.guest.saturating_sub(began.guest) >= LONGEST_US {
+        let ran = now.guest.saturating_sub(began.guest);
+        let stands = self.lasts.map_or(rested || ran >= LONGEST_US, |t| ran >= t);
+        if said.done || stands {
             return self.over(now);
         }
         self.count(began, now);
@@ -186,7 +195,7 @@ mod tests {
 
     #[test]
     fn a_start_nobody_asked_to_be_fast_is_at_real_time_throughout() {
-        let mut f = FastStart::new(None, at(0, 0));
+        let mut f = FastStart::new(None, None, at(0, 0));
         assert!(!f.going() && !f.fast());
         for said in [QUIET, HEARD, DONE] {
             assert_eq!(f.after(at(S, S), said), None);
@@ -197,7 +206,7 @@ mod tests {
 
     #[test]
     fn it_is_fast_while_quiet_real_while_heard_and_over_for_good() {
-        let mut f = FastStart::new(Some(0), at(0, 0));
+        let mut f = FastStart::new(Some(0), None, at(0, 0));
         assert!(f.fast(), "from the first slice");
         assert_eq!(f.after(at(4 * S, S), QUIET), None);
         assert_eq!(f.ahead_s(), 3, "counted while it goes on");
@@ -222,7 +231,7 @@ mod tests {
     #[test]
     fn it_is_fast_until_the_output_plays_and_where_that_ran_dry() {
         let waits = Said { plays: false, ..HEARD };
-        let mut f = FastStart::new(Some(0), at(0, 0));
+        let mut f = FastStart::new(Some(0), None, at(0, 0));
         assert_eq!(f.after(at(S, 0), waits), None, "a sound's queue is filled fast");
         assert_eq!(f.after(at(2 * S, 0), HEARD), Some(Turn::Real));
         assert_eq!(f.after(at(3 * S, 2 * S), waits), Some(Turn::Fast), "it ran dry");
@@ -231,7 +240,7 @@ mod tests {
 
     #[test]
     fn a_rest_ends_it_once_it_lasts_and_nothing_is_heard() {
-        let mut f = FastStart::new(Some(0), at(0, 0));
+        let mut f = FastStart::new(Some(0), None, at(0, 0));
         // it rests within its tune, and shortly before its screen stands
         let tune = Said { heard: true, ..RESTS };
         assert_eq!(f.after(at(S, S), tune), Some(Turn::Real));
@@ -247,13 +256,29 @@ mod tests {
     }
 
     #[test]
+    fn a_long_start_lasts_as_long_as_its_product_says() {
+        let mut f = FastStart::new(Some(0), Some(104), at(S, 0));
+        // it rests for longer than ends another phone's
+        for t in 40..60 {
+            assert_eq!(f.after(at(t * S, S), RESTS), None, "{t} s");
+        }
+        // and is at work when it is over
+        assert_eq!(f.after(at(105 * S - 1, 2 * S), QUIET), None);
+        assert_eq!(f.after(at(105 * S, 2 * S), QUIET), Some(Turn::Real));
+        assert_eq!((f.going(), f.ahead_s()), (false, 102));
+        // what ends any start ends it too
+        let mut f = FastStart::new(Some(0), Some(104), at(0, 0));
+        assert_eq!(f.after(at(S, 0), DONE), Some(Turn::Real));
+    }
+
+    #[test]
     fn a_phone_started_again_at_once_is_still_ahead() {
-        let mut f = FastStart::new(Some(5), at(0, 0));
+        let mut f = FastStart::new(Some(5), None, at(0, 0));
         assert_eq!(f.ahead_s(), 5);
         assert_eq!(f.over(at(4 * S, S)), Some(Turn::Real));
         assert_eq!(f.ahead_s(), 8);
         assert_eq!(
-            FastStart::new(Some(u64::MAX), at(0, 0)).ahead_s(),
+            FastStart::new(Some(u64::MAX), None, at(0, 0)).ahead_s(),
             120,
             "a start's at most"
         );
@@ -261,10 +286,10 @@ mod tests {
 
     #[test]
     fn it_ends_after_a_minute_and_while_a_sound_plays() {
-        let mut f = FastStart::new(Some(0), at(S, 0));
+        let mut f = FastStart::new(Some(0), None, at(S, 0));
         assert_eq!(f.after(at(LONGEST_US, 9 * S), QUIET), None);
         assert_eq!(f.after(at(S + LONGEST_US, 9 * S), QUIET), Some(Turn::Real));
-        let mut f = FastStart::new(Some(0), at(0, 0));
+        let mut f = FastStart::new(Some(0), None, at(0, 0));
         assert_eq!(f.after(at(S, 0), HEARD), Some(Turn::Real));
         assert_eq!(f.over(at(2 * S, S)), None, "real already, and over");
         assert_eq!(f.after(at(9 * S, 8 * S), QUIET), None);
@@ -272,11 +297,11 @@ mod tests {
 
     #[test]
     fn a_computer_slower_than_the_phone_gains_nothing() {
-        let mut f = FastStart::new(Some(0), at(0, 0));
+        let mut f = FastStart::new(Some(0), None, at(0, 0));
         assert_eq!(f.over(at(5 * S, 9 * S)), Some(Turn::Real));
         assert_eq!(f.ahead_s(), 0);
         // and one slower than the phone's tune alone loses what that took
-        let mut f = FastStart::new(Some(0), at(0, 0));
+        let mut f = FastStart::new(Some(0), None, at(0, 0));
         assert_eq!(f.after(at(6 * S, S), HEARD), Some(Turn::Real));
         assert_eq!(f.after(at(8 * S, 5 * S), HEARD), None);
         assert_eq!(f.ahead_s(), 3);

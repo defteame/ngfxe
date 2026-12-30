@@ -180,12 +180,15 @@ ends a call.
 
 ### Fast start
 
-A phone starts at its own speed, as a real one does. *Fast start*, in *Configuration* under *Look and feel*, makes every
-phone start as fast as your computer can. It is off until you switch it on, and counts from the next start.
+A phone starts at its own speed, as a real one does. With *Fast start*, in *Configuration* under *Look and feel*, it
+starts as fast as your computer can. It is on for the 9500 and the 7710, which take a minute or more to start, and off
+for the other phones. Once you switch it on or off, that counts for every phone, from its next start.
 
 - The start tune and every other sound keep their normal speed. The screen can be a little ahead of them.
-- The phone goes on at its own speed once it is ready, and at once when you press a key, pause it or connect a PC tool.
-- It helps most with the 7610 and the 6600, which are silent for most of their start. The other phones gain less.
+- The phone goes on at its own speed once it is ready, and at once when you press a key, touch its screen, pause it or
+  connect a PC tool.
+- It helps most with the 9500, the 7710, the 7610 and the 6600, which are silent for most of their start. The other
+  phones gain less.
 - The phone's clock is ahead by the time you saved, until you stop the phone for at least that long.
 - A phone that goes on from a snapshot does not start, so nothing changes for it.
 

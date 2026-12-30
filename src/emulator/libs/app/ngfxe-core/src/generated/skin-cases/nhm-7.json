@@ -1349,6 +1349,7 @@
           "infrared": true,
           "java": false,
           "lists": {"calendar":true,"calls":true,"contacts":true,"messages":true},
+          "long_start_s": null,
           "mail": "no",
           "multimedia": false,
           "packet_data": true,

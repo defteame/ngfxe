@@ -995,21 +995,25 @@ describe("power on", () => {
     expect(store.getState().phoneLog[0]).toMatch(/test pattern/);
   });
 
-  it("starts a phone fast, and again at a restart, only where that is chosen", async () => {
+  it("hands on whether phones start fast, chosen or not, at a start and a restart", async () => {
     const core = createMockCore({ tickMs: 20 });
     const open = vi.spyOn(core, "open");
     const store = createAppStore(core, fakeDeps());
     await store.getState().start();
     for (let i = 0; i < 200 && store.getState().library === null; i++) await wait(10);
     const fast = () => open.mock.calls.at(-1)?.[3];
+    // nobody chose: the core goes by the phone
     await store.getState().startPhone("phone:everyday");
-    expect(fast()).toBe(false);
+    expect(fast()).toBeUndefined();
     // the phone that runs is left as it is
     store.getState().setFastStart(true);
     expect(open).toHaveBeenCalledTimes(1);
     await store.getState().restart("kept");
     expect(open).toHaveBeenCalledTimes(2);
     expect(fast()).toBe(true);
+    store.getState().setFastStart(false);
+    await store.getState().restart("kept");
+    expect(fast()).toBe(false);
   });
 
   it("stops the phone: Home back, its files said written once the core lists the library again", async () => {
@@ -1080,7 +1084,7 @@ describe("power on", () => {
       "images/crash.nor",
       expect.any(Object),
       { snapshot: ph?.rewind?.path },
-      false,
+      undefined,
       undefined,
     );
     expect(h.store.getState().phone?.session).toBe(session + 1);
@@ -1360,7 +1364,7 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
         "phone:everyday",
         expect.anything(),
         { snapshot: newest?.file },
-        false,
+        undefined,
         undefined,
       );
     });

@@ -2,7 +2,8 @@
 
 //! A phone of two nodes, the 9500, in the desktop app's native core (the `upp-omap1` feature), by the page's own
 //! messages: its image started from its file, a picture of each of its two displays sent under the display's number, a
-//! key past the 64th down and up in its status, its lid moved both ways, and the phone closed.
+//! key past the 64th down and up in its status, its lid moved both ways, and the phone closed. And how it starts: fast
+//! where nobody chose, as its start takes a minute, and as the page says where somebody did.
 //!
 //! No firmware: the modem's image is the synthetic test program under the identity block the phone's has, and the file of
 //! the DiskOnChip its application engine starts from has nothing on it.
@@ -20,6 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ngfxe_app_driver::native::{NativeCore, Options, Outlet, Roots};
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::PROTOCOL;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_card::disk::{BLOCKS_MAX, Disk};
@@ -95,9 +97,9 @@ fn synthetic_die() -> Vec<u8> {
     die
 }
 
-#[test]
-fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
-    let scratch = TempDir::new("native-two-nodes").expect("a scratch directory");
+/// The core with the phone's image in its library, and the `open` that starts it as the page does, `fast` where somebody
+/// chose; its files are in `scratch`.
+fn listed(scratch: &TempDir, fast: Option<bool>) -> (App, Face, Value) {
     let die = scratch.path().join("final.nor");
     let bytes = synthetic_die();
     std::fs::write(&die, &bytes).unwrap();
@@ -106,7 +108,6 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
     let mut image = PhoneImage::at(&die);
     identify_file(&mut image, &bytes);
     let face = image.machine.expect("its machine").face;
-    let names = face.names;
     let roots = Roots::under(&scratch.path().join("app"));
     std::fs::create_dir_all(&roots.config).unwrap();
     std::fs::create_dir_all(&roots.caches[0]).unwrap();
@@ -127,10 +128,42 @@ fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
     let mut options = all.iter().find(|o| o[0] == json!(key)).expect("the image's options")[1].clone();
     options["keep_state"] = json!(false);
     options["sound"] = json!(false);
+    let mut open = json!({ "type": "open", "key": key, "options": options, "from": "kept", "dsp": "lle" });
+    if let Some(fast) = fast {
+        open["fast"] = json!(fast);
+    }
+    (app, face, open)
+}
+
+/// Where nobody chose, the phone's own start says: it takes a minute, so it is fast. A choice counts, either way.
+#[test]
+fn it_starts_fast_unless_somebody_chose_otherwise() {
+    for (chose, fast) in [(None, true), (Some(false), false), (Some(true), true)] {
+        let scratch = TempDir::new("native-two-nodes-fast").expect("a scratch directory");
+        let (app, face, open) = listed(&scratch, chose);
+        assert_eq!(face.abilities.starts_fast(chose), fast, "{chose:?}");
+        app.send(open);
+        app.next("the start", |e| e["type"] == "state" && e["state"] == "running");
+        // a pause ends a fast start, and the log says so before the status does
+        app.send(json!({ "type": "phone", "cmd": "pause" }));
+        let ended = |e: &Value| e["type"] == "log" && e["lines"].to_string().contains("fast start  over at ");
+        let first = app.next("the pause", |e| {
+            ended(e) || e["type"] == "status" && e["paused"] == true
+        });
+        assert_eq!(ended(&first), fast, "{chose:?}: {first}");
+        app.core.stop();
+    }
+}
+
+#[test]
+fn the_desktop_s_core_runs_a_phone_of_two_nodes() {
+    let scratch = TempDir::new("native-two-nodes").expect("a scratch directory");
+    let (app, face, open) = listed(&scratch, None);
+    let names = &face.names;
     for (n, ..) in DISPLAYS {
         app.send(json!({ "type": "display", "display": n, "scale": 1, "dim": true }));
     }
-    app.send(json!({ "type": "open", "key": key, "options": options, "from": "kept", "dsp": "lle" }));
+    app.send(open);
     app.next("the start", |e| e["type"] == "state" && e["state"] == "running");
     let status = app.next("a status", |e| {
         e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s > 0)

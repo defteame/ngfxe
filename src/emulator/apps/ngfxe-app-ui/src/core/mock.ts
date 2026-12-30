@@ -656,6 +656,7 @@ function face(
       html: true,
       pages_end_browser: false,
       pages_slow: false,
+      long_start_s: null,
       files: true,
       lists: { contacts: true, messages: true, calendar: true, calls: true },
       content: true,

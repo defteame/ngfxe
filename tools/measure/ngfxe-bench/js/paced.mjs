@@ -414,9 +414,10 @@ try {
   const logs = [];
   const p = await openPage(b.cdp, "about:blank", (l) => logs.push(l));
   // what the page keeps per browser before it loads: the family whose module its core runs (`ngfxe.family`: a browser
-  // that holds a 6230 starts the TIKU module at once, which takes the die in and runs it), and the sound queue as a
-  // person chose it
+  // that holds a 6230 starts the TIKU module at once, which takes the die in and runs it), the sound queue as a person
+  // chose it, and no fast start, which a phone whose start is slow has by itself: a day goes at the phone's own speed
   const kept = {
+    "ngfxe.start.fast": "off",
     ...(family === "upp" ? {} : { "ngfxe.family": family }),
     ...(queue === null ? {} : { "ngfxe.audioQueue": queue === "adaptive" ? "adaptive" : String(Number(queue)) }),
   };

@@ -320,6 +320,7 @@ pub static PRODUCT: Product = Product {
              of 10 [C:run]",
         ),
         pages_slow: Fact::Unknown("not measured"),
+        long_start_s: Fact::Unknown("no start of a minute was seen"),
         files: Fact::c(true, "doc:nhl10/Repair_Hints_3.0 p. 9 (C: drive on flash)"),
         lists: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),
         contacts_in: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),

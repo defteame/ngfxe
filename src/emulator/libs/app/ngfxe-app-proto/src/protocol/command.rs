@@ -794,12 +794,15 @@ pub enum Command {
         /// A module without LLE mode refuses `lle` (the page loads the LLE module for it).
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         dsp: Option<DspMode>,
-        /// It starts as fast as the host can while it makes no sound, then goes at a phone's own speed: the page's
-        /// choice for every phone, never kept in the phone's options. Left out: at a phone's own speed from the
-        /// first. A start from a snapshot takes no notice of it.
-        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
-        fast: bool,
+        /// It starts as fast as the host can while it makes no sound, then goes at a phone's own speed; false: at a
+        /// phone's own speed from the first. The page's choice for every phone, never kept in the phone's options.
+        /// Left out: nobody chose, and the phone's face says which ([`FaceAbilities::starts_fast`]). A start from a
+        /// snapshot takes no notice of it.
+        ///
+        /// [`FaceAbilities::starts_fast`]: crate::face::FaceAbilities::starts_fast
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        fast: Option<bool>,
         /// How the phone was, where this start goes on from it with nobody touching it. Left out: a start from
         /// switched off. A start from a snapshot takes no notice of it.
         #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -902,6 +902,11 @@ pub static PRODUCT: Product = Product {
              BBC News (401 KB), as their sites send them, show their first text after 69 s each, converted after 6 to \
              9 s [C:run]",
         ),
+        long_start_s: Fact::c(
+            73,
+            "survey:runs: 4.55.01: from switched on, its cover's idle screen stands after 64 to 69 s and its desk after 71 \
+             to 73 s [C:run]",
+        ),
         download_slots: Fact::c(
             4,
             "survey:runs: 4.55.01 names GPRS multislot class 10 as it attaches; in coding scheme CS-4 a page of 122 KB \

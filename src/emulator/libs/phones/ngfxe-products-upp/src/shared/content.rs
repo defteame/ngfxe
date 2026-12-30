@@ -60,6 +60,7 @@ pub(crate) const fn all_abilities(
         html: Fact::c(true, html),
         pages_end_browser: Fact::Unknown("nobody has looked for such a page; no page of its runs ended it"),
         pages_slow: Fact::Unknown("not measured"),
+        long_start_s: Fact::Unknown("no start of a minute was seen"),
         files: Fact::c(
             true,
             "ngfxe:tests/tests/phone_files.rs (on the model's builds: the files read from the flash are those the phone \

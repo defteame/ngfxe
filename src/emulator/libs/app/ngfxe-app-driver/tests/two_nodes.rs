@@ -858,6 +858,45 @@ fn a_finger_reaches_the_touch_screen() {
     assert_eq!(told, [" touch at (320,160)", " touch ends"]);
 }
 
+/// A fast start ends at the first touch of the pen and the first press of a command button, as at any key's. The lid opened
+/// or closed meanwhile leaves it as it is.
+#[test]
+fn a_touch_or_a_command_button_ends_a_fast_start_and_the_lid_does_not() {
+    let dir = TempDir::new("two-nodes-fast").expect("a scratch directory");
+    for identity in [IDENTITY, IDENTITY_7710] {
+        let mut h = Watching::default();
+        let mut launch = launch(Path::new("final.nor"), die_that_says(identity), None, &dir);
+        launch.fast_start = Some(0);
+        let glass = launch.face.touch_screen();
+        let button = launch.face.names.iter().position(|n| n == "cba1");
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        let mut over_after = |c: PhoneCmd| {
+            p.command(c, &mut h);
+            for _ in 0..10 {
+                slice(&mut p, &mut h);
+            }
+            h.log.iter().any(|l| l.starts_with("fast start  over at "))
+        };
+        let ends = if let Some(display) = glass {
+            PhoneCmd::Touch(Touch {
+                display,
+                x: 320,
+                y: 160,
+                down: true,
+            })
+        } else {
+            for pose in [1, 0, 1] {
+                assert!(!over_after(PhoneCmd::Pose(pose)), "the lid in position {pose}");
+            }
+            PhoneCmd::Pointer {
+                key: Some(button.expect("a command button")),
+                down: true,
+            }
+        };
+        assert!(over_after(ends.clone()), "{ends:?}");
+    }
+}
+
 /// The captures a phone keeps against a failure: one node four, two nodes with a large memory two, twice as far apart.
 #[test]
 fn a_phone_of_two_nodes_keeps_fewer_captures() {

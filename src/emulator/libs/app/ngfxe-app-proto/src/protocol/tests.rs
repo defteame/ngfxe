@@ -361,19 +361,19 @@ fn commands_read_from_the_json_a_page_writes() {
         options: PhoneOptions::default(),
         from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
         dsp: Some(DspMode::Lle),
-        fast: false,
+        fast: None,
         left: None,
     };
     let j = page_json(&open).to_string();
     assert!(j.contains(r#""from":{"snapshot":"phones/p/snapshots/a.snap"}"#), "{j}");
     assert!(j.contains(r#""dsp":"lle""#), "{j}");
     assert_eq!(Command::from_json(&j), Ok(open));
-    // a page that names no DSP starts the stand-in, at a phone's own speed
+    // a page that names no DSP starts the stand-in, and as fast as the phone's face says where nobody chose
     assert!(matches!(
         Command::from_json(r#"{"type":"open","key":"k","options":{},"from":"kept"}"#),
         Ok(Command::Open {
             dsp: None,
-            fast: false,
+            fast: None,
             left: None,
             ..
         })
@@ -942,7 +942,7 @@ fn every_command() -> Vec<Command> {
             options: options.clone(),
             from: RestartFrom::Kept,
             dsp: None,
-            fast: true,
+            fast: Some(true),
             left: Some(PhoneLeft {
                 pose: Some(1),
                 telephone: Some(false),
@@ -953,7 +953,7 @@ fn every_command() -> Vec<Command> {
             options: options.clone(),
             from: RestartFrom::NewestSnapshot,
             dsp: Some(DspMode::Hle),
-            fast: false,
+            fast: Some(false),
             left: Some(PhoneLeft::default()),
         },
         Command::Open {
@@ -961,7 +961,7 @@ fn every_command() -> Vec<Command> {
             options: options.clone(),
             from: RestartFrom::Resume,
             dsp: None,
-            fast: false,
+            fast: None,
             left: Some(PhoneLeft::default()),
         },
         Command::Open {
@@ -969,7 +969,7 @@ fn every_command() -> Vec<Command> {
             options: options.clone(),
             from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
             dsp: Some(DspMode::Lle),
-            fast: false,
+            fast: None,
             left: None,
         },
         Command::Display {

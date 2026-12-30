@@ -458,6 +458,7 @@ pub static PRODUCT: Product = Product {
         html: Fact::c(false, TASKS),
         pages_end_browser: Fact::c(false, TASKS),
         pages_slow: Fact::Unknown("not measured: it has no browser"),
+        long_start_s: Fact::Unknown("no start of a minute was seen"),
         files: Fact::c(false, TASKS),
         lists: shared::content::CONTACTS_ALONE,
         contacts_in: Fact::c(

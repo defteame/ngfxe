@@ -126,9 +126,7 @@ pub async fn folder_facts(
     }
     let stamp = stamp_of(store, &d).await;
     let die = if has_die {
-        let mut img = identify(&d.die()).await;
-        slug.clone_into(&mut img.name);
-        Some(img)
+        Some(*own_die(&d, slug, identify).await)
     } else {
         None
     };
@@ -141,6 +139,14 @@ pub async fn folder_facts(
         snapshots: snapshot_count(store, &d).await,
         cards: card_slot(store, &d).await,
     })
+}
+
+/// A phone folder's own die as `identify` makes it, named by the folder. Boxed: an awaited value is moved several times,
+/// and [`folder_facts`] holds many large ones already.
+async fn own_die(dir: &PhoneDir, slug: &str, identify: impl AsyncFnOnce(&str) -> PhoneImage) -> Box<PhoneImage> {
+    let mut img = Box::new(identify(&dir.die()).await);
+    slug.clone_into(&mut img.name);
+    img
 }
 
 /// A phone folder's memory card and the one taken out.

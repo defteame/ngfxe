@@ -966,6 +966,11 @@ pub static PRODUCT: Product = Product {
              shows its first text after about 135 s, the front page of BBC News (401 KB) after 93 s; converted, each \
              after 9 s [C:run]",
         ),
+        long_start_s: Fact::c(
+            104,
+            "survey:runs: 2.30.0: from switched on, its desk stands after 101 to 104 s at its first start and after 94 s \
+             later [C:run]",
+        ),
         download_slots: Fact::c(
             4,
             "survey:runs: 4.10.0 names GPRS multislot class 10 as it attaches; in coding scheme CS-4 a page of 122 KB \

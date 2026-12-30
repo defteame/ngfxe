@@ -653,6 +653,7 @@
           "infrared": false,
           "java": false,
           "lists": {"calendar":false,"calls":false,"contacts":true,"messages":false},
+          "long_start_s": null,
           "mail": "no",
           "multimedia": false,
           "packet_data": false,

@@ -1137,7 +1137,13 @@ export class Client implements NgfxeCore {
     this.send({ type: "dsp", dsp });
   }
 
-  open(key: string, options: PhoneOptions, from: RestartFrom = "kept", fast = false, left?: PhoneLeft): Promise<Face> {
+  open(
+    key: string,
+    options: PhoneOptions,
+    from: RestartFrom = "kept",
+    fast?: boolean,
+    left?: PhoneLeft,
+  ): Promise<Face> {
     // a core that is gone answers nothing: rejected at once (`race`)
     let face: Face | null = null;
     this.started = key;
@@ -1147,7 +1153,7 @@ export class Client implements NgfxeCore {
     return this.race<Face>((ok, fail) => {
       // its answer: the phone opened (its face), or its refusal: a phone runs already (stop it first), or a refusal
       // before it opened (its image or options: the state's words)
-      const asked = { ...(fast ? { fast } : {}), ...(left === undefined ? {} : { left }) };
+      const asked = { ...(fast === undefined ? {} : { fast }), ...(left === undefined ? {} : { left }) };
       this.ask({ type: "open", key, options, from, dsp: this.dsp, ...asked }, (e) => {
         const why = e.type === "state" ? failure(e.state) : null;
         if (e.type === "opened") face = e.face;

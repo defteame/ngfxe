@@ -129,7 +129,7 @@ impl Core {
         options: PhoneOptions,
         from: RestartFrom,
         web_dsp: DspMode,
-        start: (bool, Option<PhoneLeft>),
+        start: (Option<bool>, Option<PhoneLeft>),
     ) {
         self.open_from(key, options, from, web_dsp, start, None);
     }
@@ -146,7 +146,7 @@ impl Core {
         options: PhoneOptions,
         from: RestartFrom,
         web_dsp: DspMode,
-        (fast_start, left): (bool, Option<PhoneLeft>),
+        (fast, left): (Option<bool>, Option<PhoneLeft>),
         again: Option<Unusable>,
     ) {
         if let Some(p) = &self.phone {
@@ -460,7 +460,7 @@ impl Core {
             buzzer: o.buzzer,
             ota: kept_suites(&dir),
             mailbox: kept_mailbox(&dir),
-            fast_start: fast_start.then(|| {
+            fast_start: face.abilities.starts_fast(fast).then(|| {
                 let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
                 let kept = std::fs::read(dir.rtc()).ok().filter(|_| o.keep_state);
                 kept.and_then(|b| ngfxe_host::rtc::parse(&b).ok())
@@ -532,7 +532,7 @@ impl Core {
                     let why = Unusable::Refused(e.lines.join("; "));
                     self.starts_again(&why);
                     drop(from_image);
-                    return self.open_from(key, o, RestartFrom::Kept, web_dsp, (fast_start, left), Some(why));
+                    return self.open_from(key, o, RestartFrom::Kept, web_dsp, (fast, left), Some(why));
                 }
                 // another version's snapshot: the memory in it is offered as a phone of its own
                 let file = snap.as_deref().filter(|_| e.taken_by.is_some());

@@ -139,6 +139,7 @@ import { asksWhere, hostCan } from "../../store/can";
 import { useApp, useAppStore, usePicks, useWhere } from "../../store/context";
 import { itemOf } from "../../store/phones";
 import type { LiveKind, LiveSide } from "../../store/state";
+import { startsFast } from "../../store/ui";
 import { CreditsLink } from "../credits";
 import { DeleteSkin } from "../skin-delete";
 import { FieldControl } from "./FieldControl";
@@ -505,7 +506,7 @@ export function ConfigForm({
   const feel = useApp((s) => s.feel);
   const haptics = useApp((s) => s.haptics);
   const navSlide = useApp((s) => s.navSlide);
-  const fastStart = useApp((s) => s.fastStart);
+  const fastChosen = useApp((s) => s.fastStart);
   const vibraVibrate = useApp((s) => s.vibraVibrate);
   const vibraLook = useApp((s) => s.vibraLook);
   const vibraBuzz = useApp((s) => s.vibraBuzz);
@@ -633,6 +634,9 @@ export function ConfigForm({
   const infrared = face?.abilities.infrared !== false;
   const packetData = face?.abilities.packet_data !== false;
   const batteryCharge = face?.abilities.battery_charge !== false;
+  // how this phone starts next: as chosen for every phone, else as its own start asks for, which the row then says
+  const fastStart = startsFast(fastChosen, face?.abilities);
+  const fastByItself = fastStart && fastChosen === null;
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
   // them; no section where the host has none (the Android app)
   const linksHere = useApp((s) => pcToolsHere(s.info));
@@ -1706,7 +1710,9 @@ export function ConfigForm({
             <CheckRow
               id={f("fast-start")}
               data-option="fast_start"
-              note={`The phone starts as fast as ${thisMachine()} can. Its sounds keep their normal speed.`}
+              note={`The phone starts as fast as ${thisMachine()} can. Its sounds keep their normal speed.${
+                fastByItself ? " On by default for this phone, as it takes a minute or more to start." : ""
+              }`}
               checked={fastStart}
               onCheckedChange={(on) => {
                 store.getState().setFastStart(on === true);

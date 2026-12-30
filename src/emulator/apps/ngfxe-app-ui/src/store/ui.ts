@@ -235,8 +235,20 @@ function saidAnew(before: Readonly<Record<string, true>>, key: string, on: boole
   return on ? { ...others, [key]: true } : others;
 }
 
-/** The key a phone's fast start is kept under, per browser: `on`, else off. */
+/** The key a phone's fast start is kept under, per browser: `on` or `off`; none before a person chose. */
 export const FAST_START_KEY = "ngfxe.start.fast";
+
+/** The choice kept there, or null. */
+const fastStartOf = (kept: string | null): boolean | null => (kept === "on" ? true : kept === "off" ? false : null);
+
+/** Whether a phone with these `abilities` starts fast (the core's `FaceAbilities::starts_fast`): as the person `chose`,
+ *  else where its start takes a minute and longer. One not known yet starts as most do. */
+export function startsFast(
+  chose: boolean | null,
+  abilities: Pick<Face["abilities"], "long_start_s"> | undefined,
+): boolean {
+  return chose ?? (abilities?.long_start_s ?? null) !== null;
+}
 
 /** The keys the skin editor's side panels are kept under, per browser: `open` or `folded` (none: open). */
 export const SKIN_PANEL_KEYS = { left: "ngfxe.skin-editor.checklist", right: "ngfxe.skin-editor.properties" } as const;
@@ -323,9 +335,10 @@ export interface UiState {
   /** One finger, or the mouse, rocks a phone's navigation key without lifting (`../model/input/rock.ts`), kept per
    *  browser for every phone; on unless switched off. */
   navSlide: boolean;
-  /** A phone starts as fast as the computer can while it makes no sound, then goes at its own speed; kept per browser
-   *  for every phone; off unless switched on, and read as a phone starts. */
-  fastStart: boolean;
+  /** A phone starts as fast as the computer can while it makes no sound, then goes at its own speed, or not; kept per
+   *  browser for every phone, and read as a phone starts. Null: nobody chose, and each phone starts as its face says
+   *  (`startsFast`). */
+  fastStart: boolean | null;
   /** The skin editor's side panels (the checklist at its left, the properties at its right), open unless folded, kept
    *  per browser; the editor lays them out as its width allows (`../features/skin-editor/Panels.tsx`). */
   skinPanels: { readonly left: boolean; readonly right: boolean };
@@ -494,7 +507,7 @@ export function uiSlice(
     precisePens: precisePensOf(prefs.get(PRECISE_PEN_KEY)),
     used: saidOf(prefs.get(USED_KEY)),
     navSlide: prefs.get(NAV_SLIDE_KEY) !== "off",
-    fastStart: prefs.get(FAST_START_KEY) === "on",
+    fastStart: fastStartOf(prefs.get(FAST_START_KEY)),
     skinPanels: {
       left: prefs.get(SKIN_PANEL_KEYS.left) !== "folded",
       right: prefs.get(SKIN_PANEL_KEYS.right) !== "folded",

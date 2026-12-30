@@ -646,14 +646,20 @@ pub(in crate::web) async fn row(w: &Shared, store: &Store, key: &str) -> Option<
         if !matches!(Box::pin(kept_die(store, &d.die())).await, KeptDie::Die(_)) {
             return None;
         }
-        let mut img = Box::pin(identify(w, store, &d.die())).await;
-        img.name = slug.to_owned();
-        return Some((img, d));
+        let mut img = Box::pin(identified(w, store, &d.die())).await;
+        slug.clone_into(&mut img.name);
+        return Some((*img, d));
     }
     if !store.exists(key).await {
         return None;
     }
-    let img = Box::pin(identify(w, store, key)).await;
+    let img = Box::pin(identified(w, store, key)).await;
     let d = PhoneDir::of(&img.slug());
-    Some((img, d))
+    Some((*img, d))
+}
+
+/// The image at `path`, identified, for [`row`]. Boxed: an awaited value is moved several times, and an image is large
+/// (`clippy::large_stack_frames`).
+async fn identified(w: &Shared, store: &Store, path: &str) -> Box<PhoneImage> {
+    Box::new(identify(w, store, path).await)
 }

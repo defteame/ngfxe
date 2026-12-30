@@ -576,7 +576,7 @@ pub(in crate::web) async fn power_on(
     options: PhoneOptions,
     from: RestartFrom,
     web_dsp: DspMode,
-    (fast_start, left): (bool, Option<PhoneLeft>),
+    (fast, left): (Option<bool>, Option<PhoneLeft>),
 ) {
     let Some(store) = store_of(w) else { return };
     if w.borrow().phone.is_some() {
@@ -1016,7 +1016,7 @@ pub(in crate::web) async fn power_on(
         buzzer: o.buzzer,
         ota: kept_suites(&store, &dir).await,
         mailbox: kept_mailbox(&store, &dir).await,
-        fast_start: fast_start.then_some(clock_ahead),
+        fast_start: face.abilities.starts_fast(fast).then_some(clock_ahead),
         ports,
     };
     answer(

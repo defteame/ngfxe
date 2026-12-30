@@ -481,6 +481,10 @@ pub struct FaceAbilities {
     /// An article of today's web, as its site sends it, shows no text for a minute and longer, so a new phone with it
     /// starts with pages converted. Not measured counts as no.
     pub pages_slow: bool,
+    /// How long it takes from switched on until its idle screen stands, seconds of its own time, where that is a minute and
+    /// longer. It then starts fast where the person has not chosen ([`FaceAbilities::starts_fast`]), and that long.
+    /// `None`: no such start was seen.
+    pub long_start_s: Option<u8>,
     /// It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
     pub files: bool,
     /// The lists it gives a computer over its cable. An app leaves the others out, and says so.
@@ -560,6 +564,15 @@ impl Default for CableLists {
     }
 }
 
+impl FaceAbilities {
+    /// Whether the phone starts as fast as the host can: as its person `chose` for every phone, else as this phone's own
+    /// start asks for ([`FaceAbilities::long_start_s`]).
+    #[must_use]
+    pub fn starts_fast(&self, chose: Option<bool>) -> bool {
+        chose.unwrap_or(self.long_start_s.is_some())
+    }
+}
+
 impl Default for FaceAbilities {
     fn default() -> FaceAbilities {
         FaceAbilities {
@@ -569,6 +582,7 @@ impl Default for FaceAbilities {
             html: true,
             pages_end_browser: false,
             pages_slow: false,
+            long_start_s: None,
             files: true,
             lists: CableLists::default(),
             content: true,

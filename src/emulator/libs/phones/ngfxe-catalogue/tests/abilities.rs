@@ -23,6 +23,7 @@ const ALL: FaceAbilities = FaceAbilities {
     html: true,
     pages_end_browser: false,
     pages_slow: false,
+    long_start_s: None,
     files: true,
     lists: CableLists::ALL,
     content: true,
@@ -184,6 +185,33 @@ fn the_models_whose_articles_come_slowly() {
     }
 }
 
+/// The models whose idle screen takes a minute and longer to stand, which the apps start as fast as the computer can
+/// unless a person chose otherwise.
+#[test]
+fn the_models_that_take_long_to_start() {
+    let long = |p: &Product| p.abilities.long_start_s.value();
+    let mut with: Vec<&str> = CATALOGUE
+        .products()
+        .filter(|p| long(p).is_some())
+        .map(|p| p.designator)
+        .collect();
+    with.sort_unstable();
+    let want: &[&str] = if cfg!(feature = "upp-omap1") {
+        &["RA-2", "RM-12"]
+    } else {
+        &[]
+    };
+    assert_eq!(with, want);
+    // and its faces say so
+    for p in CATALOGUE.products() {
+        for b in p.boards {
+            let says = board_face(&CATALOGUE, b).unwrap().abilities.long_start_s;
+            assert_eq!(says, long(p), "{}", b.id);
+            assert!(says.is_none_or(|s| s >= 60), "{}: a minute and longer", b.id);
+        }
+    }
+}
+
 /// A model with a build whose folders are known keeps files.
 #[test]
 fn a_model_with_folders_keeps_files() {
@@ -215,6 +243,7 @@ fn a_face_carries_its_model_s_abilities() {
         html: false,
         pages_end_browser: false,
         pages_slow: false,
+        long_start_s: None,
         files: false,
         lists: CableLists::ALL,
         content: false,

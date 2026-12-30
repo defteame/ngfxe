@@ -1031,6 +1031,26 @@ describe("Start", () => {
       cleanup();
     }
   });
+
+  it("is on for a phone that takes a minute to start, and says why, until it is chosen for every phone", async () => {
+    const slow = { ...barFace(), abilities: { ...barFace().abilities, long_start_s: 73 } };
+    const why =
+      /Its sounds keep their normal speed\. On by default for this phone, as it takes a minute or more to start\.$/;
+    await formOf(slow, {}, "stopped");
+    expect(box()).toBeChecked();
+    expect(box()).toHaveAccessibleDescription(why);
+    // nothing is kept until somebody chooses
+    expect(h0().store.getState().fastStart).toBeNull();
+    expect(h0().deps.stored.get("ngfxe.start.fast")).toBeUndefined();
+    fireEvent.click(box());
+    expect(box()).not.toBeChecked();
+    expect(box()).toHaveAccessibleDescription(/normal speed\.$/);
+    expect(h0().deps.stored.get("ngfxe.start.fast")).toBe("off");
+    fireEvent.click(box());
+    expect(box()).toBeChecked();
+    expect(box()).toHaveAccessibleDescription(/normal speed\.$/);
+    expect(h0().deps.stored.get("ngfxe.start.fast")).toBe("on");
+  });
 });
 
 describe("Bluetooth headset", () => {

@@ -1685,6 +1685,7 @@
           "infrared": true,
           "java": true,
           "lists": {"calendar":true,"calls":true,"contacts":true,"messages":true},
+          "long_start_s": null,
           "mail": "sent",
           "multimedia": true,
           "packet_data": true,

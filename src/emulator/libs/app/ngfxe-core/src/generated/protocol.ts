@@ -843,9 +843,12 @@ from: RestartFrom,
  */
 dsp?: DspMode | null,
 /**
- * It starts as fast as the host can while it makes no sound, then goes at a phone's own speed: the page's
- * choice for every phone, never kept in the phone's options. Left out: at a phone's own speed from the
- * first. A start from a snapshot takes no notice of it.
+ * It starts as fast as the host can while it makes no sound, then goes at a phone's own speed; false: at a
+ * phone's own speed from the first. The page's choice for every phone, never kept in the phone's options.
+ * Left out: nobody chose, and the phone's face says which ([`FaceAbilities::starts_fast`]). A start from a
+ * snapshot takes no notice of it.
+ *
+ * [`FaceAbilities::starts_fast`]: crate::face::FaceAbilities::starts_fast
  */
 fast?: boolean,
 /**
@@ -2620,6 +2623,12 @@ pages_end_browser: boolean,
  * starts with pages converted. Not measured counts as no.
  */
 pages_slow: boolean,
+/**
+ * How long it takes from switched on until its idle screen stands, seconds of its own time, where that is a minute and
+ * longer. It then starts fast where the person has not chosen ([`FaceAbilities::starts_fast`]), and that long.
+ * `None`: no such start was seen.
+ */
+long_start_s: number | null,
 /**
  * It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
  */
