@@ -84,6 +84,70 @@ impl DirtyMap {
     }
 }
 
+/// The pages of a store [`Watches`] tells apart, as a shift: 4 KiB, by which the nodes watch their processors' code.
+const WATCH_PAGE: u32 = 12;
+
+/// A store's watched ranges, and which of its pages hold one: a write to another page meets none, however many there
+/// are. A phone whose program lies in its RAM watches many, and each of its writes there asks.
+#[derive(Clone, Debug)]
+struct Watches {
+    /// `(offset, length)`, in registration order.
+    ranges: Vec<(u32, u32)>,
+    /// A bit for each page a range reaches into, up to the last such page.
+    pages: Vec<u64>,
+}
+
+impl Watches {
+    const fn new() -> Watches {
+        Watches {
+            ranges: Vec::new(),
+            pages: Vec::new(),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.ranges.clear();
+        self.pages.clear();
+    }
+
+    fn add(&mut self, off: u32, len: u32) {
+        self.ranges.push((off, len));
+        let first = (off >> WATCH_PAGE) as usize;
+        let last = (off.saturating_add(len.saturating_sub(1)) >> WATCH_PAGE) as usize;
+        let (from, to) = (first / 64, last / 64);
+        if self.pages.len() <= to {
+            self.pages.resize(to + 1, 0);
+        }
+        for (i, w) in self.pages.iter_mut().enumerate().take(to + 1).skip(from) {
+            let low = if i == from { first % 64 } else { 0 };
+            let high = if i == to { last % 64 } else { 63 };
+            *w |= u64::MAX >> (63 - (high - low)) << low;
+        }
+    }
+
+    /// Whether `[off, off + len)` overlaps a range.
+    #[inline(always)]
+    fn meet(&self, off: u32, len: u32) -> bool {
+        if self.ranges.is_empty() {
+            return false;
+        }
+        let page = off >> WATCH_PAGE;
+        let within = off.saturating_add(len.saturating_sub(1)) >> WATCH_PAGE == page;
+        if within
+            && self
+                .pages
+                .get(page as usize / 64)
+                .is_none_or(|w| w >> (page % 64) & 1 == 0)
+        {
+            return false;
+        }
+        let end = u64::from(off) + u64::from(len);
+        self.ranges
+            .iter()
+            .any(|&(o, l)| u64::from(o) < end && u64::from(off) < u64::from(o) + u64::from(l))
+    }
+}
+
 /// Where a store's bytes lie.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Home {
@@ -114,7 +178,7 @@ pub struct Store {
     boxed: u16,
     at: usize,
     dirty: Option<DirtyMap>,
-    watches: Vec<(u32, u32)>,
+    watches: Watches,
 }
 
 impl Store {
@@ -217,7 +281,7 @@ impl Stores {
             boxed,
             at: 0,
             dirty: None,
-            watches: Vec::new(),
+            watches: Watches::new(),
         });
         StoreId((self.stores.len() - 1) as u16)
     }
@@ -556,25 +620,16 @@ impl Stores {
         }
     }
 
-    /// Whether `[off, off + len)` overlaps one of `watches`.
-    #[inline]
-    fn watched(watches: &[(u32, u32)], off: u32, len: u32) -> bool {
-        let end = u64::from(off) + u64::from(len);
-        watches
-            .iter()
-            .any(|&(o, l)| u64::from(o) < end && u64::from(off) < u64::from(o) + u64::from(l))
-    }
-
     /// Whether any store is watched.
     #[must_use]
     pub fn any_watched(&self) -> bool {
-        self.stores.iter().any(|s| !s.watches.is_empty())
+        self.stores.iter().any(|s| !s.watches.ranges.is_empty())
     }
 
     /// The watched ranges of a store, `(offset, length)`, in registration order (empty for an unknown id).
     #[must_use]
     pub fn watches(&self, id: StoreId) -> &[(u32, u32)] {
-        self.stores.get(usize::from(id.0)).map_or(&[], |s| &s.watches)
+        self.stores.get(usize::from(id.0)).map_or(&[], |s| &s.watches.ranges)
     }
 
     /// Whether a watch hit waits to be taken.
@@ -587,7 +642,7 @@ impl Stores {
     /// ([`Stores::take_hits`]).
     pub fn watch(&mut self, id: StoreId, off: u32, len: u32) {
         if let Some(s) = self.stores.get_mut(usize::from(id.0)) {
-            s.watches.push((off, len));
+            s.watches.add(off, len);
         }
     }
 
@@ -595,7 +650,9 @@ impl Stores {
     pub fn set_watches(&mut self, id: StoreId, ranges: &[(u32, u32)]) {
         if let Some(s) = self.stores.get_mut(usize::from(id.0)) {
             s.watches.clear();
-            s.watches.extend_from_slice(ranges);
+            for &(off, len) in ranges {
+                s.watches.add(off, len);
+            }
         }
     }
 
@@ -715,7 +772,7 @@ fn note(s: &mut Store, hits: &mut Vec<WatchHit>, id: StoreId, off: u32, len: u32
     if let Some(d) = &mut s.dirty {
         d.mark(off, len);
     }
-    if !s.watches.is_empty() && Stores::watched(&s.watches, off, len) {
+    if s.watches.meet(off, len) {
         hits.push((id, off, len));
     }
 }
@@ -850,6 +907,62 @@ mod tests {
         s.take_hits(|h| hits.push(h));
         assert_eq!(hits, [(die, 0x7FF, 2), (die, 0x8FE, 2)]);
         assert!(!s.has_hits());
+    }
+
+    /// However many ranges are watched and wherever they lie, a write is noted where it overlaps one and nowhere else:
+    /// each compared with every range.
+    #[test]
+    fn a_write_is_noted_where_it_meets_a_watch_alone() {
+        const LEN: u32 = 0x9_0000;
+        let mut r = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = |n: u32| {
+            r ^= r << 13;
+            r ^= r >> 7;
+            r ^= r << 17;
+            (r >> 20) as u32 % n
+        };
+        let mut s = Stores::new();
+        let ram = s.add_zeroed("ram", LEN as usize);
+        let (mut met, mut missed) = (0, 0);
+        for round in 0..60u32 {
+            let mut ranges: Vec<(u32, u32)> = (0..round % 20)
+                .map(|_| match next(3) {
+                    0 => (next(LEN >> 12) << 12, (1 + next(70)) << 12),
+                    1 => (next(LEN), 1 + next(64)),
+                    _ => (next(LEN), next(0x3000)),
+                })
+                .collect();
+            s.set_watches(ram, &ranges);
+            if round % 3 == 0 {
+                let one = (next(LEN), 1 + next(0x2000));
+                s.watch(ram, one.0, one.1);
+                ranges.push(one);
+            }
+            assert_eq!(s.watches(ram), ranges);
+            for _ in 0..400 {
+                // most writes at a range's edge
+                let near = match ranges.get(next(24) as usize) {
+                    Some(&(o, l)) => {
+                        let edge = if next(2) == 0 { o } else { o + l };
+                        (edge + next(12)).saturating_sub(6)
+                    }
+                    None => next(LEN),
+                };
+                let len = [1, 2, 4, 32, 0x1001][next(5) as usize];
+                s.mark_dirty(ram, near, len);
+                let want = ranges.iter().any(|&(o, l)| o < near + len && near < o + l);
+                let mut hits = Vec::new();
+                s.take_hits(|h| hits.push(h));
+                let noted: &[WatchHit] = if want { &[(ram, near, len)] } else { &[] };
+                assert_eq!(hits, noted, "{near:#x}, {len}: {ranges:x?}");
+                if want {
+                    met += 1;
+                } else {
+                    missed += 1;
+                }
+            }
+        }
+        assert!(met > 1_000 && missed > 1_000, "{met} and {missed}");
     }
 
     /// Four stores: `nor` to own an arena, `a` and `c` its members (out of id order; `c` with a dirty map and a
