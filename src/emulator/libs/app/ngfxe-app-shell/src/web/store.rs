@@ -1574,7 +1574,7 @@ impl Store {
             Ok(false) => Err(format!("{path}: another file than it was")),
             Err(e) => Err(e),
         };
-        f.close();
+        self.close_asked(path, &f).await;
         r
     }
 
@@ -1593,8 +1593,21 @@ impl Store {
             Ok(()) => f.flush_begun().await,
             Err(e) => Err(e),
         };
-        f.close();
+        self.close_asked(path, &f).await;
         r
+    }
+
+    /// Closes `f`, the file at `path` a few bytes were added to, the browser asked for it first however short it was open
+    /// (`OpfsFile::close`): a running phone's log is added to every second, so a deletion of the site's files meets such
+    /// a write sooner or later. Ends once it is closed, or left as it is.
+    async fn close_asked(&self, path: &str, f: &SyncFile) {
+        match (self, f) {
+            (Store::Opfs(o), SyncFile::Opfs(file)) => {
+                file.close(0.0);
+                let _ = o.closed(path).await;
+            }
+            _ => f.close(),
+        }
     }
 
     /// An open file, made with its folders when missing: read and written synchronously until [`SyncFile::close`]. In
@@ -2440,7 +2453,8 @@ impl OpfsFile {
     /// the browser answers, unless the answer is that there is none: that one is left as it is, and its handle goes with
     /// the worker. Nothing here opens the path again before that ([`Opfs::closed`]), and what was written is in the file
     /// already, whatever the answer. Left open to chance: a file deleted between the answer and the close (about 1 ms),
-    /// and one deleted within `look_from` of its opening, which is closed unasked.
+    /// and one deleted within `look_from` of its opening, which is closed unasked; what a running phone adds to its files
+    /// again and again is asked for each time (`Store::close_asked`).
     fn close(&self, look_from: f64) {
         if self.closed.replace(true) {
             return;

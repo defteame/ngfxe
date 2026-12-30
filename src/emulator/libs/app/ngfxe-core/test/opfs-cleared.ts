@@ -3,8 +3,8 @@
 // clears the site's data: the web core under Node on the OPFS stand-in (test/opfs.ts, `clearOpfs`). The phone goes on
 // and its page is told that its state is not kept; then it is stopped (`--then stop`), after an export made from the
 // phone itself, which a page loaded anew takes in and starts; or another tab that still lists it takes it over (`--then
-// taken`). No file the browser has deleted is closed: Chrome never comes back from that, and the phone would stand still
-// for good.
+// taken`), the files deleted in the middle of a write to the phone's log. No file the browser has deleted is closed:
+// Chrome never comes back from that, and the phone would stand still for good.
 //
 // The core asks for a file before it closes it. Where nothing is deleted and the browser refuses that (`--then
 // refused`), or takes two seconds over it (`--then late`), every save of the running phone is kept as ever, and once it
@@ -48,7 +48,12 @@ installLocks();
 /** Each file asked for while it was open, and whether the browser's trouble with that has begun. */
 const asked: string[] = [];
 let trouble = false;
+/** Called at the next write to the phone's log, while its file is open. */
+let atLog: (() => void) | null = null;
 const tally = installOpfs(new Map(), {
+  changed: (_tab, what, path) => {
+    if (what === "write" && path.endsWith("/session.log")) atLog?.();
+  },
   askedOpen: async (path) => {
     asked.push(path);
     if (!trouble) return;
@@ -91,7 +96,15 @@ try {
   a.command({ cmd: "full_speed", on: true });
   await until("the phone running", () => guest > RUNS_MS);
   if (deleted) {
-    clearOpfs();
+    let cleared = false;
+    const clear = () => {
+      atLog = null;
+      clearOpfs();
+      cleared = true;
+    };
+    if (then === "taken") atLog = clear;
+    else clear();
+    await until("a write to the phone's log", () => cleared);
     await until("its page told", unkept);
     const from = guest;
     await until("the phone going on", () => guest > from + RUNS_MS);

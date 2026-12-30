@@ -2149,9 +2149,10 @@ fn options_kept_as_a_phone_stops_are_in_the_listing_after_it() {
 
 /// The browser deletes the site's files while a phone runs from them (`opfs-cleared.ts`): it goes on, its page is told,
 /// it is exported from its own memory, so that a page loaded anew takes it in and starts it, and it stops; or another tab
-/// takes it over. No file the browser has deleted is closed, since Chrome never comes back from that. The core asks for a
-/// file before it closes it: where the browser refuses that for another reason, or takes its time, every save is kept as
-/// ever and the files are closed, so another tab starts the phone.
+/// takes it over, the files deleted in the middle of a write to its log. No file the browser has deleted is closed, since
+/// Chrome never comes back from that. The core asks for a file before it closes it: where the browser refuses that for
+/// another reason, or takes its time, every save is kept as ever and the files are closed, so another tab starts the
+/// phone.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn no_file_the_browser_has_deleted_is_closed() {
