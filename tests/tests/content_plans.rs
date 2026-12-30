@@ -543,12 +543,13 @@ fn no_route_over_the_links_at_hand_is_refused_in_words() {
         let why = &r[0].as_ref().unwrap_err().why;
         assert!(routes_for(c, k, FBUS).is_empty(), "{}", c.id);
         if c.takes(k) {
-            // only the inbox takes one, by infrared, by Bluetooth or by either
+            // only the inbox takes one, by infrared, by Bluetooth or by either, the link its build takes first named first
             let over: Vec<Transport> = c.routes_of(k).map(|r| r.transport).collect();
             let by = match over[..] {
                 [Transport::Irda] => "infrared",
                 [Transport::Bluetooth] => "Bluetooth",
                 [Transport::Irda, Transport::Bluetooth] => "infrared or Bluetooth",
+                [Transport::Bluetooth, Transport::Irda] => "Bluetooth or infrared",
                 _ => panic!("{}: {over:?}", c.id),
             };
             let irda = usize::from(over.contains(&Transport::Irda));
