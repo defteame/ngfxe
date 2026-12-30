@@ -32,6 +32,8 @@ body:
         - Nokia 6230 (RH-12)
         - Nokia 7610 (RH-51)
         - Nokia 6600 (NHL-10)
+        - Nokia 9500 (RA-2)
+        - Nokia 7710 (RM-12)
         - Not about one phone
     validations:
       required: true

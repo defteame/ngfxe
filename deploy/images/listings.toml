@@ -107,7 +107,9 @@ prod = true
 # the 9500 (RA-2)
 [builds."ra2-v4.55.01"]
 dev = true
+prod = true
 
 # the 7710 (RM-12)
 [builds.rm12-v02300]
 dev = true
+prod = true

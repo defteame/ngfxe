@@ -67,7 +67,13 @@ describe("the families of models still being brought up", () => {
   it("reach Home and the quick guide where their family's flag is on, every model of every family", () => {
     const apart = FAMILIES.flatMap((f) => f.table.models);
     const released = familiesOffered((flag) => flag === "models.early").flatMap((f) => f.table.models);
-    expect(released.map((m) => m.model)).toEqual(["Nokia 6230", "Nokia 6600", "Nokia 7610"]);
+    expect(released.map((m) => m.model)).toEqual([
+      "Nokia 6230",
+      "Nokia 6600",
+      "Nokia 7610",
+      "Nokia 7710",
+      "Nokia 9500 Communicator",
+    ]);
     const shown = (address: string) => {
       const offered = offeredFamilies(resolveFlags(address, null, null), false);
       const support = withFamilies(DEMO_SUPPORT, offered);
@@ -83,7 +89,7 @@ describe("the families of models still being brought up", () => {
     };
     const where = (on: (m: (typeof apart)[number]) => boolean) =>
       apart.map((m) => ({ home: on(m), guide: on(m), family: on(m) }));
-    // of itself, the released phones; one still being made where it is switched on
+    // of itself, the released phones; one of a family with none in a release yet where it is switched on
     expect(shown("")).toEqual(where((m) => released.includes(m)));
     expect(shown("?flag.models.next=on")).toEqual(where(() => true));
     expect(shown("?flag.models.early=off")).toEqual(where(() => false));

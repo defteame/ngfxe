@@ -7,6 +7,8 @@
 
 import contract from "@ngfxe/core/counts.json" with { type: "json" };
 
+import { tryIdOf } from "../library/tryPhones";
+
 /** The setting in the Settings menu, offered where the page's environment names ngfxe's gateway. */
 export const COUNTS_LABEL = "Share anonymous counts";
 
@@ -46,14 +48,10 @@ export function speedBand(pct: number): SpeedBand {
   return "realtime";
 }
 
-/** A model as the counts name it: its short name (`Nokia 6220 (RH-20)` → `6220`) where the gateway lists it, else
- *  `other`. */
+/** A model as the counts name it: the word of its name with its number (`Nokia 6220 (RH-20)` → `6220`), as its address
+ *  under `/try/` has it, where the gateway lists it, else `other`. */
 export function modelKey(model: string): string {
-  const short = model
-    .replace(/\s*\(.*\)\s*$/, "")
-    .replace(/^Nokia\s+/i, "")
-    .trim()
-    .toLowerCase();
+  const short = tryIdOf(model.replace(/\s*\(.*\)\s*$/, ""));
   return contract.models.find((m) => m.toLowerCase() === short) ?? contract.other;
 }
 

@@ -66,10 +66,11 @@ pub static HELD_BACK: &[HeldBack] = &[
     },
 ];
 
-/// The families of [`HELD_BACK`] with no phone in a release yet, by name: the apps offer their models only where the flag
-/// `models.next` is on (`docs/reference/flags.md`), as it is on a development site, and no text for people counts them.
+/// The families of [`HELD_BACK`] with no phone in a release yet, by name (none today): the apps offer their models only
+/// where the flag `models.next` is on (`docs/reference/flags.md`), as it is on a development site, and no text for
+/// people counts them.
 /// The commit that releases a family's first phone takes the family off, and gives it the flag of the released ones.
-pub static UNRELEASED: &[&str] = &["upp-omap1"];
+pub static UNRELEASED: &[&str] = &[];
 
 /// The models of a supported family the apps hold back until they are verified at real time, in the catalogue's
 /// order. The commit that records a model's verified real-time figures takes it off.

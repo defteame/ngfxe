@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone families whose web modules a page loads only for them: today the TIKU family (the Nokia 6230), the WD2
-// family (the Nokia 7610 and 6600) and the UPP-OMAP1 family (the Nokia 9500), being brought up. Each has its models as
+// family (the Nokia 7610 and 6600) and the UPP-OMAP1 family (the Nokia 9500 and 7710). Each has its models as
 // the factory's table would list them (`cargo xtask gen ts` writes them, ./generated/firmware-<family>.json), the
 // worker of its machine module (the LLE module's core with the family: it holds the whole library and runs every phone,
 // so a page switches to it while it holds or makes one of the family's phones) and the worker of its factory module (the
@@ -56,7 +56,7 @@ export const FAMILIES: readonly Family[] = [
     secondIn: ["android", "safari", "firefox"],
   },
   { name: "wd2", table: wd2 as Support, flag: "models.early", nand: null, secondIn: ["firefox"] },
-  { name: "upp-omap1", table: uppOmap1 as Support, flag: "models.next", nand: "system", secondIn: [] },
+  { name: "upp-omap1", table: uppOmap1 as Support, flag: "models.early", nand: "system", secondIn: [] },
 ];
 
 /** The families a page offers: each whose flag is on, as `on` says. */

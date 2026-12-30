@@ -37,10 +37,12 @@ On this page:
 - [Nokia 6230 (RH-12)](#nokia-6230-rh-12)
 - [Nokia 7610 (RH-51)](#nokia-7610-rh-51)
 - [Nokia 6600 (NHL-10)](#nokia-6600-nhl-10)
+- [Nokia 9500 Communicator (RA-2)](#nokia-9500-communicator-ra-2)
+- [Nokia 7710 (RM-12)](#nokia-7710-rm-12)
 
 ## On every phone
 
-Only the 6230, the 7610 and the 6600 have [Bluetooth](../guide/running-ngfxe.md#bluetooth) and a
+Only the 6230, the 7610, the 6600, the 9500 and the 7710 have [Bluetooth](../guide/running-ngfxe.md#bluetooth) and a
 [memory card](../guide/phone-content.md#the-memory-card).
 
 With the DSP's own code, the two apps give every phone with packet data coding scheme CS-4, more than twice as fast as
@@ -672,3 +674,89 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
 | Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program, and outside the gate on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | works | the alarm is set, changed, rings and is stopped; contacts, the calendar, to-do, notes, profiles, folders and the clock's settings are used as a person uses them. The voice recorder records the microphone and plays it back. Outside the gate, the calculator works |
+
+## Nokia 9500 Communicator (RA-2)
+
+- Build tested: 5.22, its telephone's software 4.55.01, for Europe in English (product code 0516733). Its image is built
+  from two installers: the 9500's own and one of the Nokia 9300, which has the program that writes the phone's disk.
+- The DSPs, one in each of its two processors: their own code in full (LLE), the only mode.
+- What it lacks here is in [the 9500's limits](known-limitations.md#the-nokia-9500-communicator).
+- Symbian OS 7.0s with Series 80. A new phone takes its time and date from the network
+  ([date and time](../guide/running-ngfxe.md#date-and-time)).
+- The screens: colour, 640 × 200 dots inside and 128 × 128 on the cover.
+- Its keys: inside a keyboard, the four command buttons, the buttons of the programs and the five-way key; on the cover
+  the call keys, the five-way key, two selection keys and the keypad. The lid opens and closes.
+- Its flash image is two files with one name, the memory of its telephone and the disk of the rest.
+- A memory card sits in its slot from the start, as on the 7610.
+- Its Bluetooth finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device. Its WLAN finds no network.
+- It has no FM radio.
+- Its skin is made of Nokia's press pictures, closed and open, in silver. The keyboard in it is straightened to lie flat.
+- On a slow device, keys react faster with the keyboard sound off: *Desk › Tools › Control panel › Telephone › Profile
+  settings › General › Edit › Notifications*, then *Keyboard tone*: *Off*, *OK* and *Done*.
+
+| Feature | On the 9500 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | partial | its first start, as the factory makes it, answered key by key to the desk. Outside the gate, every program of the desk and its folders opened, with the telephone on and off; the cover's menu walked; the phone restarted by itself after a new language and after a restore |
+| Lights | untested | outside the gate, the large display dims half a minute after the last key and goes black some minutes later |
+| Vibra | untested | |
+| Tones and ringtones | untested | outside the gate, an incoming call rings, a text arrives with its tone, and the ringing tones play |
+| Calls with voice | untested | outside the gate, in and out, with the lid open and closed, both ends heard; a second call waiting and held; a call diverted, and one barred ([Speech in a call](known-limitations.md#by-feature)) |
+| Text messages | untested | outside the gate, received, opened and sent |
+| Multimedia messages | untested | outside the gate, one with a picture received and passed on |
+| The browser and GPRS | untested | outside the gate, the operator's pages and pages from the web, with page conversion on and off. The operator's settings arrive over the air |
+| Java apps | untested | outside the gate, installed over the USB cable, by Bluetooth, by infrared and from a card, and started |
+| Camera | untested | outside the gate, a picture and a video clip taken, the clip played with its sound |
+| FM radio | not on this phone | |
+| Infrared | untested | outside the gate, cards, files and a program received, a contact and a document sent ([Infrared](known-limitations.md#by-feature)) |
+| Bluetooth | untested | outside the gate, files of every kind received, a contact sent, contacts and calendar synchronised with *ngfxe PC* ([Bluetooth](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | untested | outside the gate, over a USB cable ngfxe's own PC copies files both ways and synchronises contacts and calendar, and a `.sis` and a `.jar` it hands over are installed. PC tools are untested |
+| Memory card | untested | outside the gate, read and written in its File manager, and a backup made on it and restored ([Memory card](known-limitations.md#by-feature)) |
+| Phone content | untested | outside the gate, its files and those on its memory card are listed, saved and exported, and files are put in and deleted. Its contacts, messages, calendar, to-do list and notes and its lists of calls are read ([phone content](../guide/phone-content.md#the-9500-and-the-7710)) |
+| SIM | untested | outside the gate, the phone registers on the built-in network with the built-in test SIM, also with one that asks for its PIN; it starts without a card |
+| Battery and charger | untested | |
+| Accessories | untested | |
+| Snapshots | untested | outside the gate, one restored with the lid as it was |
+| Rewind | untested | |
+| The phone's own extras | untested | outside the gate, a contact, a calendar entry, a note, a document, a sheet and slides written and there after a new start; the voice recorder records and plays; music and films play |
+
+## Nokia 7710 (RM-12)
+
+- Build tested: 4.10.0, its telephone's software 2.300, for Europe (Euro 1, product code 0630809), started in English.
+- The DSPs, one in each of its two processors: their own code in full (LLE), the only mode.
+- What it lacks here is in [the 7710's limits](known-limitations.md#the-nokia-7710).
+- Symbian OS 7.0s with Series 90. A new phone takes its time and date from the network
+  ([date and time](../guide/running-ngfxe.md#date-and-time)).
+- The screen: colour, 640 × 320 dots, touched with a pen: a finger or the mouse here.
+- Its keys: the five-way key, Menu, Desk and Esc, two Zoom keys, the call keys, the voice key and the power key.
+- Its flash image is two files with one name, the memory of its telephone and the disk of the rest.
+- A memory card sits in its slot from the start, as on the 7610.
+- Its Bluetooth finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device.
+- It has no infrared.
+- Its skin is Nokia's press photograph of the front, in silver.
+- On a slow device, taps react faster with the phone's touch sounds off: *Desk › Profiles › General › Personalise*, then
+  *Touch screen tones* and *Key tones*: *Off*, and *Done*.
+
+| Feature | On the 7710 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | partial | its first start, as the factory makes it, answered with pen and keys to the desk. Outside the gate, 28 programs opened with the telephone on and off, the keys and the pen locked and unlocked |
+| Lights | untested | outside the gate, the display goes dark 30 seconds after the last key or touch |
+| Vibra | untested | |
+| Tones and ringtones | untested | outside the gate, an incoming call rings |
+| Calls with voice | untested | outside the gate, in and out, both ends heard; two calls at once, one held; a call diverted, and one barred ([Speech in a call](known-limitations.md#by-feature)) |
+| Text messages | untested | outside the gate, received and sent, also during a call |
+| Multimedia messages | untested | outside the gate, one with a picture received, answered and passed on |
+| The browser and GPRS | untested | outside the gate, the operator's pages and pages from the web, with page conversion on and off. The operator's settings arrive over the air |
+| Java apps | untested | outside the gate, one installed over the USB cable, by Bluetooth and from a card, and started |
+| Camera | untested | outside the gate, a picture and a video clip taken, the clip played with its sound |
+| FM radio | untested | outside the gate, *Visual Radio*, with a headset plugged in: stations searched and saved, volume and mute, heard in the headset or the loudspeaker, in mono ([the 7710's limits](known-limitations.md#the-nokia-7710)) |
+| Infrared | not on this phone | |
+| Bluetooth | untested | outside the gate, files of every kind received, a contact sent, contacts and calendar synchronised with *ngfxe PC* ([Bluetooth](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | untested | outside the gate, over a USB cable ngfxe's own PC copies files both ways and synchronises contacts and calendar, and a `.sis` and a `.jar` it hands over are installed. PC tools are untested |
+| Memory card | untested | outside the gate, music, sounds and a film played from it ([Memory card](known-limitations.md#by-feature)) |
+| Phone content | untested | outside the gate, its files and those on its memory card are listed, saved and exported, and files are put in and deleted. Its contacts, messages, calendar and to-do list are read; it has no notes ([phone content](../guide/phone-content.md#the-9500-and-the-7710)) |
+| SIM | untested | outside the gate, the phone registers on the built-in network with the built-in test SIM, also with one that asks for its PIN; it starts without a card |
+| Battery and charger | untested | |
+| Accessories | untested | |
+| Snapshots | untested | |
+| Rewind | untested | |
+| The phone's own extras | untested | outside the gate, the voice recorder records and plays, and music and films play |

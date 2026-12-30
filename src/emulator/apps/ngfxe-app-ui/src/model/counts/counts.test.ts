@@ -29,6 +29,8 @@ describe("the app's opt-in counts", () => {
   it("names a model by its short name where the gateway lists it, else other", () => {
     expect(modelKey(`Nokia ${listed} (XX-1)`)).toBe(listed);
     expect(modelKey(`Nokia ${listed.toUpperCase()}`)).toBe(listed);
+    // a word after the number is no part of it
+    expect(modelKey(`Nokia ${listed} Communicator (XX-1)`)).toBe(listed);
     expect(modelKey("Nokia 0000 (XX-0)")).toBe("other");
     expect(modelKey("")).toBe("other");
   });

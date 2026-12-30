@@ -44,7 +44,7 @@ it needs and how to use it.
 
 ## The firmware you bring
 
-ngfxe knows the firmware builds of fourteen phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
+ngfxe knows the firmware builds of sixteen phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
 files, its factory builds the phone's flash image: the phone's whole flash memory in one file.
 
 | You bring | Taken |
@@ -58,9 +58,10 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 
 - Files are identified by their content, whatever their names.
 - Of a package's files you need one variant's: the phone's software, a language pack, and the content pack that goes
-  with it. The 1100, the 1600, the 2300, the 6600, the 7610 and the 8310 have no content pack, but the 1600 also needs
-  its NAI file, which holds the main menu. It has the letters of its language pack: `rh640_nai7.02ed` goes with
-  `rh64_07.02ed`. The version's card names the file that is missing.
+  with it. The 1100, the 1600, the 2300, the 6600, the 7610, the 7710 and the 8310 have no content pack, but the 1600
+  also needs its NAI file, which holds the main menu. It has the letters of its language pack: `rh640_nai7.02ed` goes
+  with `rh64_07.02ed`. The 9500's is its user disk (`.u01`), named like its language file (`.l01`). The version's card
+  names the file that is missing.
 - A content pack is the one file whose name matters, so don't rename it: it ends in the letter of its language pack
   (`.ucp_e`), on the 3100 between `x` and `1` (`.ucp_xb1` goes with `b`). An operator's pack ends in another name
   (`.ucp_ora_pl`), which doesn't say its language pack, so its variant isn't built from loose files.
@@ -141,11 +142,11 @@ firmware*, then those *Imported*. On an image:
 |---|---|
 | *Start* | starts a new phone instance from the image |
 | *Download and start* | downloads the image first, checked byte for byte. × cancels, and a later try resumes |
-| *Export flash image* | saves the image as a file. The 6230's image is two files, its NOR and its NAND, with one name (`.nor` and `.nand`): import both together |
+| *Export flash image* | saves the image as a file. The images of the 6230, the 7710 and the 9500 are two files with one name (`.nor` and `.nand`): import both together |
 | *Remove*, or *Delete* for an imported image | takes the image away. A phone instance made from it needs it only until its first run |
 
 A snapshot's ⋯ menu has *Export flash image* too. There it saves the phone's flash memory as it was when the snapshot
-was taken, the 6230's NAND beside it (`ngfxe snapshot media` on the command line).
+was taken, the second file of a 6230, a 7710 or a 9500 beside it (`ngfxe snapshot media` on the command line).
 
 A version reads as its build's card spells it (*V 04.07*). Where the phone spells it another way (*V a4.07*), the
 version's tooltip says so.
@@ -193,6 +194,8 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
   middle and the keys under it.
 - Spread two fingers on the display to make it larger, or turn the mouse wheel over it with Ctrl held. The keys stay as
   they are. Two fingers move the larger display, and one finger presses it as before. *Fit* in *View* brings it back.
+- On a computer, the mouse wheel over the display presses the up and down keys. Once the display is larger than its
+  place, the wheel scrolls it.
 - *ABC 123* shows the 9500's letters, and *Arrows* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
   to keep it down for the next key.
 - The four buttons beside the 9500's display do what the words next to them say. With *Screen and keys*, tap the words
@@ -210,11 +213,19 @@ and keys* and *Whole phone* at the top of *View*. Your choice is kept for that p
   leaves. In a browser that can't give it to the phone, Esc leaves at once.
 - On a phone, a 7710 or an open 9500 takes the whole screen by itself once you turn your phone on its side, and the bar
   goes until you tap the arrow.
+- The 9500 dims its large display when you leave it alone, and after some minutes the display goes black, as on the
+  phone. Any key lights it again.
+- The operator's settings message opens over whatever is on the 9500's display and takes the keys until you close it.
+- Images and Music player open on a folder of their own. For the files on a memory card, choose *Change folder* there.
+  In the 7710's Music player it is in *Menu › Track*, and a song you sent is in *Sounds* on the card.
+- Another memory card restarts the 9500 at once. Its lid and its telephone stay as they were.
 - A finger or the mouse is the 7710's pen. For small things turn on *View › Precise pen*: a glass over your finger shows
   the display under it larger, and the pen taps where you lift. Keep the finger still until a ring comes, and the pen is
   down: now it draws.
 - Menu and then Zoom, the upper key right of the display, lock the 7710's keys and pen. Its bar then has a padlock. The
-  same two keys unlock it.
+  same two keys unlock it. The 7710 also locks itself, about two minutes after the last touch.
+- About four minutes after its first start, the 7710 gets a message with the operator's settings. Tap *Save* to keep
+  them.
 
 ### Installing content
 
@@ -267,19 +278,24 @@ anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (eac
 - A waiting file can still change its way: press its row.
 - What waits for infrared does not hold up what goes by cable.
 
-The 7610 and the 6600 have no *Send by*: the file goes by what the phone has on. Press its row to see which way.
+The 7610, the 6600, the 9500 and the 7710 have no *Send by*: the file goes by what the phone has on. Press its row to
+see which way.
 
-- The 7610 takes the USB cable, with nothing to turn on. A business card or a calendar entry goes over Bluetooth: the row
-  asks you to turn it on.
+- The 7610, the 9500 and the 7710 take the USB cable, with nothing to turn on. A business card or a calendar entry goes
+  over Bluetooth, and to the 9500 by infrared too: the row asks you to turn it on.
 - The 6600 takes infrared or Bluetooth, whichever is on in the phone, and infrared if both are. With neither on, the row
   asks for infrared; turn Bluetooth on instead, and the file goes that way.
 - Over Bluetooth the phone asks whether the file from "ngfxe PC" may come.
 - Another way is tried only if the first did not come up at all. Once the phone has answered or asked you something, the
   file is not sent by another way: the row says why it stopped, and *Send again* goes the same way.
 
-The 7610 takes files and apps over its USB cable. ngfxe puts the cable into the phone by itself and takes it out again
-afterwards. A headset comes out for it and goes back in. An app brings up the phone's own installer: answer its
-questions on the phone. The row says when the app is installed.
+The 7610, the 9500 and the 7710 take files and apps over their USB cable. ngfxe puts the cable into the phone by itself
+and takes it out again afterwards. A headset comes out for it and goes back in. An app brings up the phone's own
+installer: answer its questions on the phone. The row says when the app is installed.
+
+- On the 9500 and the 7710 a file goes onto the memory card, into *Images*, *Sounds* or *Videos*, or to its top. With no
+  card in, or no room on it, the file goes into *My files*. An app always does, into *Downloaded* there.
+- The 9500's installer asks for a group at *Add to Desk*: press *Select* first, then *OK*.
 
 *Java app over the air…*, in the *Network* group, puts a `.jad` and its `.jar` on the operator's home page, as an
 operator offered apps in 2004. To install the app from there:
@@ -305,7 +321,7 @@ real PC. The card beside the phone opens with the file's name and size, and a sm
   each other directly.
 - The 6610i sends a contact this way (*Send bus. card*). *Send* in its Gallery makes a picture message instead.
 - On these phones the menu's entry is *Send and receive files*, for both ways. They are the phones with infrared (the
-  6220, 6610i, 5140, 7250i, 8310, 6020, 6230 and 6600) and, over Bluetooth, the 7610.
+  6220, 6610i, 5140, 7250i, 8310, 6020, 6230, 6600 and 9500) and, over Bluetooth, the 7610 and the 7710.
 
 The 7610 and the 6600 also upload pictures, with the *Image uploader* of their Gallery. They go to a place inside ngfxe
 that reaches nobody else, and come to the same card. Save the operator's settings on the phone first. Then choose
@@ -415,9 +431,12 @@ window: it needs no Sync settings, and the entries are the same ones. At the end
 there before the next time. The 7610 shows none. If the phone stops halfway, choose it again: nothing is doubled. The
 5140, the 3220 and the 6020 have to restart once before the first time, and the window asks you before it does that.
 
-The 7610 can do it over Bluetooth too. Turn its Bluetooth on, set its clock, leave it at its start screen and choose
-*Synchronise over Bluetooth*. The first time, the phone asks for a code: enter 1234. Each time, it asks whether
-*ngfxe PC* may connect: answer *Yes*.
+The 9500 and the 7710 synchronise their contacts and calendar this way alone, over the USB cable, and show no result.
+Leave the phone at its desk and choose *Synchronise over the cable*. Their notes are not synchronised.
+
+The 7610, the 9500 and the 7710 can do it over Bluetooth too. Turn the phone's Bluetooth on, set its clock, leave it at
+its start screen or its desk and choose *Synchronise over Bluetooth*. The first time, the phone asks for a code: enter
+1234. Each time, it asks whether *ngfxe PC* may connect: answer *Yes*, or *Accept* on the 9500 and the 7710.
 
 Of the 6220, only software 6.34 synchronises here. With 4.08, a phone switched off in the middle of a synchronisation
 may not synchronise its contacts again until they are all deleted; other versions are treated the same.
@@ -467,6 +486,8 @@ What these codes do when typed at the idle screen:
 | `*#06#` | Shows question marks: the IMEI is not emulated. | all |
 | `*#92702689#` | Shows the warranty screen, its fields empty: not emulated. | all |
 
+The 9500 and the 7710 are not checked with any of them, though they count to "all" here.
+
 Type them without the call key. On a phone not listed for a code, the code stays on the screen as typed. With the
 call key the 6610i and the 7250i then say "Check network services" (the 6610i says "Request not completed" in its
 first minute).
@@ -503,7 +524,7 @@ The other phones' Pop-Port takes one accessory at a time. It is one choice, in b
 
 - *None*;
 - *Headset*, the basic one;
-- *USB cable*, on the Nokia 7610: a PC is at its other end. It does not charge the phone;
+- *USB cable*, on the Nokia 7610, 9500 and 7710: a PC is at its other end. Here it does not charge the phone;
 - an identified accessory the phone's build takes: an identified headset, a loopset, a handsfree, a car kit or a music
   stand.
 
@@ -655,7 +676,8 @@ Infrared has to be switched on in the phone each time:
 | 6610i, 7250i | *Menu › Connectivity › Infrared* |
 | 8310 | *Menu › Infrared* |
 | 6600 | *Menu › Connect. › Infrared* |
-| 3220, 3100, 7610 | they have none |
+| 9500 | Chr with the right arrow |
+| 3220, 3100, 7610, 7710 | they have none |
 
 The phone switches it off again about two minutes after the last connection, the 6600 after about one.
 
@@ -675,8 +697,14 @@ Gammu's `proxyobex` does not work with these phones.
 
 ### Bluetooth
 
-A phone with Bluetooth finds a computer around it, *ngfxe PC*, as soon as its Bluetooth is on. So far these are the 6600
-and the 7610 (*Menu › Connect. › Bluetooth* on both), and the 6230 (*Menu › Settings › Connectivity › Bluetooth*).
+A phone with Bluetooth finds a computer around it, *ngfxe PC*, as soon as its Bluetooth is on. So far these are:
+
+| Phone | Where |
+|---|---|
+| 6600, 7610 | *Menu › Connect. › Bluetooth* |
+| 6230 | *Menu › Settings › Connectivity › Bluetooth* |
+| 9500 | Chr with the left arrow |
+| 7710 | *Desk › Control panel › Bluetooth*, then *Switch Bluetooth on* and *OK* |
 
 - Files go to the phone by it [as any content does](#installing-content), and come from it with *Send › Via Bluetooth*
   ([received from the phone](#received-from-the-phone)).
@@ -684,7 +712,8 @@ and the 7610 (*Menu › Connect. › Bluetooth* on both), and the 6230 (*Menu �
 - *Bluetooth headset*, in the phone's Configuration, puts a second device beside it, *ngfxe Headset*. Its passcode is
   0000. The phone finds it, pairs with it and connects to it as to a real one (on the 6600, *Bluetooth › Paired
   devices*; on the 6230, *Bluetooth › Search for audio enhancements*). Once it is connected, *Press the Bluetooth
-  headset button* in *Actions* takes a call and ends one; with no call, it dials the last number.
+  headset button* in *Actions* takes a call and ends one; with no call, it dials the last number. On the 9500 and the
+  7710 a call is not heard in it.
 - Your computer's own Bluetooth is not used. PC tools reach the phone by its cable or infrared, not by Bluetooth.
 - On the command line, `ngfxe run --bluetooth STEP:WHAT` does the same at a given step (`ngfxe run --help`).
 
@@ -705,8 +734,8 @@ network the phone is on and, when that is on in the phone's *Configuration*, on 
 
 The phone gives the PC its address and the name servers. One program at a time.
 
-ngfxe's own trials make such a call on every phone with infrared and fetch a picture from the operator's site. No
-system's own dialler has been tried.
+ngfxe's own trials make such a call on every phone with infrared but the 9500 and fetch a picture from the operator's
+site. No system's own dialler has been tried.
 
 ### When a tool gets no answer
 
@@ -944,10 +973,11 @@ The Windows download has it, as `ngfxe.exe` beside the desktop app: open a termi
 it:
 
 ```sh
-cargo build --release -p ngfxe-cli --features tiku,wd2      # the program: target/release/ngfxe
+cargo build --release -p ngfxe-cli --features tiku,wd2,upp-omap1      # the program: target/release/ngfxe
 ```
 
-Without the two features it has neither the 6230 (`tiku`) nor the 6600 and the 7610 (`wd2`).
+Without the three features it lacks the 6230 (`tiku`), the 6600 and the 7610 (`wd2`), and the 9500 and the 7710
+(`upp-omap1`).
 
 `ngfxe run IMAGE` runs a phone with no window:
 

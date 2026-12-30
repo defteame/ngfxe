@@ -20,7 +20,8 @@ holds two processors:
   speech codecs and the audio.
 
 The 6230 is built around Nokia's TIKU instead, which holds a TI925T and two Lead3 DSPs, and the 6600 and the 7610
-around UPP_WD2, which holds an ARM9 and one Lead3 DSP.
+around UPP_WD2, which holds an ARM9 and one Lead3 DSP. The 7710 and the 9500 have a UPP for the telephone and, beside it,
+TI's OMAP1510 for everything else: an ARM9 that runs Symbian and a C55x DSP of its own.
 
 Beside the UPP sit its companion chip, the UEM (power, the audio codec, the converters), and the board's parts:
 memory, display, keys, battery, SIM. ngfxe models each of them so that the firmware sees the hardware it expects.

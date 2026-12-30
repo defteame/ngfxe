@@ -58,9 +58,9 @@ const USAGE: &str = "usage: cargo xtask desktop [--app | --studio] [--release] [
 
 /// The phone families the emulator's app and its command line are built with beside the default one: the features of
 /// both that add them (their `Cargo.toml`s). The browser app has the same families in modules of their own
-/// (`crate::ship::web::modules`), and those with no phone in a release yet (`ngfxe_catalogue::held::UNRELEASED`), which
-/// it offers by a flag.
-pub(crate) const FAMILIES: &str = "tiku,wd2";
+/// (`crate::ship::web::modules`), and besides those with no phone in a release yet
+/// (`ngfxe_catalogue::held::UNRELEASED`), which it offers by a flag of theirs.
+pub(crate) const FAMILIES: &str = "tiku,wd2,upp-omap1";
 
 /// A desktop program: its package (and binary), its crate's folder, the page it embeds, its downloads' names.
 #[derive(Clone, Copy)]

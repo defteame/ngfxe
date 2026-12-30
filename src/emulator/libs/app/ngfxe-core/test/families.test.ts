@@ -39,7 +39,7 @@ describe("the families a page offers", () => {
   it("are those whose flag is on, in the catalogue's order", () => {
     expect(familiesOffered(() => true)).toEqual(FAMILIES);
     expect(familiesOffered(() => false)).toEqual([]);
-    expect(familiesOffered((f) => f === "models.early").map((f) => f.name)).toEqual(["tiku", "wd2"]);
+    expect(familiesOffered((f) => f === "models.early").map((f) => f.name)).toEqual(["tiku", "wd2", "upp-omap1"]);
   });
 
   it("say what a model's second flash memory holds, null for a model of one", () => {

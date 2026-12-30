@@ -4,7 +4,7 @@
 
 ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. It is a low-level emulator: it
 runs each phone's own firmware, unmodified, on emulated hardware, in the browser and on the desktop. Among its phones
-are the Nokia 6220, 6230, 6600 and 7610. Try it at [ngfxe.com](https://ngfxe.com).
+are the Nokia 6220, 6230, 6600, 7610 and 7710 and the Nokia 9500 Communicator. Try it at [ngfxe.com](https://ngfxe.com).
 
 A lot of ngfxe's work is inspired by [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator) by djr-747,
 who also contributed ngfxe's Nokia 8310 support.
@@ -13,10 +13,13 @@ who also contributed ngfxe's Nokia 8310 support.
 
 - The emulation is low-level (LLE): the processors and the chips around them are emulated, and the phone's own code
   runs on them. The main processor is an ARM7TDMI, in the 6230, the 6600 and the 7610 an ARM9. The DSP, which does the
-  phone's sound, speech and radio, is Nokia's Lead3, an early Texas Instruments C55x; the 6230 has two of them.
+  phone's sound, speech and radio, is Nokia's Lead3, an early Texas Instruments C55x; the 6230 has two of them. The 7710
+  and the 9500 are a telephone and a computer in one: beside those two they have TI's OMAP1510, an ARM9 and a C55x of its
+  own, which runs Symbian.
 - ngfxe's C55x core is its own implementation, written in Rust from TI's public manuals, with its own translator to
   native code and WebAssembly and a separate reference model that checks it.
-- The 6600 and the 7610 run Symbian OS 7.0s with Series 60, and install Symbian apps (`.sis`) and Java apps (`.jar`).
+- The 6600 and the 7610 run Symbian OS 7.0s with Series 60, the 9500 with Series 80 and the 7710 with Series 90. They
+  install Symbian apps (`.sis`) and Java apps (`.jar`).
 - The operator's network is emulated too. Calls, text and multimedia messages, push-to-talk and the internet go over
   an emulated radio link to an emulated base station, and the phone's own GSM and GPRS software runs unchanged.
 - One Rust core is behind both the web app and the desktop app.
@@ -32,11 +35,12 @@ opened but never run or installed, or the unpacked firmware files.
 
 ## What runs today
 
-ngfxe runs fourteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 on the TIKU chip, and the Nokia 7610 and
-the Nokia 6600, two Symbian phones, on the WD2 chip. Each is tested end to end on the firmware builds named below.
-Other builds of these phones may run too, untested.
+ngfxe runs sixteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 on the TIKU chip, the Nokia 7610 and the
+Nokia 6600, two Symbian phones, on the WD2 chip, and the Nokia 9500 Communicator and the Nokia 7710, Symbian too, on the
+UPP chip with TI's OMAP1510 beside it. Each is tested end to end on the firmware builds named below. Other builds of
+these phones may run too, untested.
 
-![ngfxe's desktop app with the fourteen phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6230, 6600, 6610i, 7250i, 7610 and 8310](docs/images/desktop-home.png)
+![ngfxe's desktop app with the sixteen phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6230, 6600, 6610i, 7250i, 7610, 7710, 8310 and 9500](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
@@ -54,6 +58,8 @@ Other builds of these phones may run too, untested.
 | Nokia 6230 (RH-12) | 05.50 | in full | camera, FM radio, music player, memory card, Bluetooth, infrared |
 | Nokia 7610 (RH-51) | 4.0421.4 | in full | Symbian; camera, music player, memory card, Bluetooth, USB cable |
 | Nokia 6600 (NHL-10) | 5.53.0 | in full | Symbian; camera, memory card, Bluetooth, infrared |
+| Nokia 9500 Communicator (RA-2) | 4.55.01 | in full | Symbian; two displays and a keyboard, camera, music player, memory card, Bluetooth, infrared, USB cable |
+| Nokia 7710 (RM-12) | 2.300 | in full | Symbian; touch screen, camera, FM radio, music player, memory card, Bluetooth, USB cable |
 
 On every one of them:
 
@@ -65,7 +71,7 @@ On all but the 1600, the 2300 and the 1100, which have no browser and where the 
 part:
 
 - the browser, over GPRS;
-- PC tools over the cable (FBUS), which the 7610 and the 6600 don't have;
+- PC tools over the cable (FBUS), which the 6600, the 7610, the 7710 and the 9500 don't have;
 - the phone's content: its contacts, messages, calendar and calls can be looked at, saved and exported
   ([phone content](docs/guide/phone-content.md));
 - accessories;
@@ -78,9 +84,9 @@ On all but the 8310, the 1600, the 2300 and the 1100, which have none of these:
 
 Notes:
 
-- Only the 6230, the 7610 and the 6600 have Bluetooth. They find a computer and a headset of ngfxe's own, not the
-  devices around you.
-- These three need a faster computer than the others. In Firefox, in Safari and in every browser on an iPhone they can
+- Only the 6230, the 6600, the 7610, the 7710 and the 9500 have Bluetooth. They find a computer and a headset of ngfxe's
+  own, not the devices around you.
+- These five need a faster computer than the others. In Firefox, in Safari and in every browser on an iPhone they can
   fall behind real time, for example while they ring. In Firefox the 6230 can do so for a whole call, and its sound
   breaks off: use Chrome, Edge or the desktop app for it.
 - In the web app, PC tools reach the cable and infrared through `ngfxe bridge`, a program you run on your computer
@@ -97,7 +103,7 @@ Notes:
 
 ### In the works
 
-More phones on the UPP, TIKU and WD2 chips follow.
+More phones follow, on these chips and on later ones.
 
 ## Roadmap and voting
 
@@ -211,7 +217,7 @@ Nokia 8310 support was contributed by djr-747 ([pull request #110](https://githu
 | [OpenCORE AMR](https://sourceforge.net/projects/opencore-amr/) | two AMR silence frames its encoder made, as data in the DSP stand-in |
 | "Nokia Cellphone FC" by Zeh Fernando, read from [HaxeFlixel's copy](https://github.com/HaxeFlixel/flixel) | five letters, drawn as ngfxe's wordmark |
 | Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)) | "Sneaky Snitch", "Monkeys Spinning Monkeys" and "Scheming Weasel (faster version)", as built-in sounds; [their credits](https://github.com/defteame/ngfxe-assets/blob/main/sounds/CREDITS.md) say what was changed. ngfxe generates every other built-in sound itself |
-| Nokia's press photographs and product pictures, most from archived copies of Nokia's pages | the skins' and the product catalog's pictures ([the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md)); each picture's source is in the assets' `ATTRIBUTION.yaml`. The skins' pictures are cut out, with a window for the live screen. The 8310's was changed further: enlarged to twice its size, the window shaded at its edges, and the keypad's light, which is on in the photograph, taken out for the phone with its light off. The 1600's is the cover picture of its user guide for Hong Kong: its colours turned from CMYK to sRGB, the marks for Chinese input painted out, the keys 1, 2, 3 and # lettered as on the European keypad, enlarged to twice its size, and the display's field round its cells painted as the frame. The 2300's is the front picture of its user guide for China: its colours turned from CMYK to sRGB, its white balanced to Nokia's press photo of the white phone, and the six marks of the Chinese edition painted out. The 1100's and the 7610's are their press photographs at their own sizes, their colours unchanged, and the 6600's is its press photograph reduced to half its size, from [PhoneDB's copy](https://phonedb.net/index.php?m=gallery&id=1100&c=nokia_6600_front) of the full-size file, its colours unchanged. The 9500's two are its press photographs, closed at half its size and open at two thirds, their colours unchanged. The 7710's is its press photograph at half its size: its colours turned from CMYK to sRGB, and the glass beside the live screen painted black |
+| Nokia's press photographs and product pictures, most from archived copies of Nokia's pages | the skins' and the product catalog's pictures ([the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md)); each picture's source is in the assets' `ATTRIBUTION.yaml`. The skins' pictures are cut out, with a window for the live screen. The 8310's was changed further: enlarged to twice its size, the window shaded at its edges, and the keypad's light, which is on in the photograph, taken out for the phone with its light off. The 1600's is the cover picture of its user guide for Hong Kong: its colours turned from CMYK to sRGB, the marks for Chinese input painted out, the keys 1, 2, 3 and # lettered as on the European keypad, enlarged to twice its size, and the display's field round its cells painted as the frame. The 2300's is the front picture of its user guide for China: its colours turned from CMYK to sRGB, its white balanced to Nokia's press photo of the white phone, and the six marks of the Chinese edition painted out. The 1100's and the 7610's are their press photographs at their own sizes, their colours unchanged, and the 6600's is its press photograph reduced to half its size, from [PhoneDB's copy](https://phonedb.net/index.php?m=gallery&id=1100&c=nokia_6600_front) of the full-size file, its colours unchanged. The 9500's two fronts are its press photographs, closed at half its size and open at two thirds, their colours unchanged, and the keyboard under its large display is the open one's by itself, straightened to lie flat. The 7710's is its press photograph at half its size: its colours turned from CMYK to sRGB, and the glass beside the live screen painted black |
 | Photo: DYVER, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nokia_1600,_Silber_-_2.jpg) | the Nokia 1600's second look, *Silver, worn*: a used 1600, cut out, the display's glass round its cells painted as the frame, reduced, with a window for the live screen. The picture made from it is under the same licence |
 | Nokia Design Team, Eero Miettinen, Nokia Oy: Nokia 8310, 2001. Photo: Frode Larsen / [The National Museum](https://www.nasjonalmuseet.no/samlingen/objekt/NMK.2008.0028.003) (Nasjonalmuseet), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the Nokia 8310's second look, *Blue, museum photo*: one of the photo's fourteen phones, its colours converted to sRGB, straightened, its height stretched by 2.8 %, and cut out with a window for the live screen, shaded at its edges. The light of its keypad is ngfxe's own, made after Nokia's press photo of a lit 8310 |
 

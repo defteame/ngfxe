@@ -264,8 +264,8 @@ to its own size budget.
 | `ngfxe_web_factory_tiku` | `ngfxe-web-factory` (`tiku`, `dsp-lle`) | to identify a 6230 package and build its die by the package's first boot: the NOR and the NAND beside it |
 | `ngfxe_web_machine_wd2` | `ngfxe-app-driver` (`wd2`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 7610 or a 6600: the LLE module's core with the WD2 family, so it runs every phone; once more in a second worker where the phone's DSP is given a processor core of its own |
 | `ngfxe_web_factory_wd2` | `ngfxe-web-factory` (`wd2`, `dsp-lle`) | to identify a 7610 or 6600 installer and build its die: laid from the installer, then booted for its factory state and its first boot |
-| `ngfxe_web_machine_upp_omap1` | `ngfxe-app-driver` (`upp-omap1`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 9500: the LLE module's core with the UPP-OMAP1 family, so it runs every UPP phone too |
-| `ngfxe_web_factory_upp_omap1` | `ngfxe-web-factory` (`upp-omap1`, `dsp-lle`) | to identify a 9500 package and build its image: the modem's memory and the application engine's disk beside it |
+| `ngfxe_web_machine_upp_omap1` | `ngfxe-app-driver` (`upp-omap1`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 9500 or a 7710: the LLE module's core with the UPP-OMAP1 family, so it runs every UPP phone too |
+| `ngfxe_web_factory_upp_omap1` | `ngfxe-web-factory` (`upp-omap1`, `dsp-lle`) | to identify a 9500 or 7710 package and build its image: the modem's memory and the application engine's disk beside it |
 
 #### The 6230's family
 
@@ -328,10 +328,8 @@ judges it by.
 
 #### The 9500's family
 
-The family of the Nokia 9500 (UPP-OMAP1) is still being made. A page offers it where the flag `models.next` is on,
-as on a development site. `ngfxe_catalogue::held::UNRELEASED` names such a family: no text for people counts its
-phones, and `cargo xtask release` leaves them out. The commit that releases its first phone takes the name off that
-list and gives the family the flag `models.early` (`Family.flag` in `families.ts`).
+The family of the Nokia 9500 and the 7710 (UPP-OMAP1) is offered as the 6230's is, by the flag `models.early`, its two
+modules loaded only for its phones. The desktop app has it through its feature `upp-omap1`.
 
 Its image is the modem's memory, a UPP image like the 6220's, with no marks of the family's at its start, so a page
 cannot tell it beforehand. The module that runs identifies the image and leaves it out, naming the family

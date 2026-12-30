@@ -132,9 +132,9 @@ mod tests {
     }
 
     /// The models the gateway lists for the web app's opt-in counts are the phones the apps offer, those of the families
-    /// with modules of their own among them, each by its short name (`Nokia 6220` → `6220`): a phone the list leaves out
-    /// would be counted as `other`. So is one of a family with no phone in a release yet, which is not listed
-    /// (`ngfxe_catalogue::held::UNRELEASED`).
+    /// with modules of their own among them, each by the word of its name with its number (`Nokia 6220` → `6220`): a
+    /// phone the list leaves out would be counted as `other`. So is one of a family with no phone in a release yet, which
+    /// is not listed (`ngfxe_catalogue::held::UNRELEASED`).
     #[test]
     #[allow(
         clippy::disallowed_methods,
@@ -172,7 +172,10 @@ mod tests {
             .iter()
             .map(|m| m.model.as_str())
             .chain(own)
-            .map(|m| m.strip_prefix("Nokia ").unwrap_or(m))
+            .map(|m| {
+                let mut words = m.split(' ');
+                words.find(|w| w.contains(|c: char| c.is_ascii_digit())).unwrap_or(m)
+            })
             .collect();
         offered.sort_unstable();
         offered.dedup();

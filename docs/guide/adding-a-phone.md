@@ -6,7 +6,8 @@ How to add a new phone, a board revision or user hardware to a family the emulat
 touches. This page is for contributors.
 
 The family is `upp`, Nokia's DCT-4 phones on the UPP8M chip, with its products in `ngfxe-products-upp`. The families
-`tiku` (the 6230) and `wd2` (the 6600 and the 7610) are each behind a feature of that name.
+`tiku` (the 6230), `wd2` (the 6600 and the 7610) and `upp-omap1` (the 7710 and the 9500) are each behind a feature of
+that name.
 
 A phone whose chips the family does not all model needs a part model, a SoC revision or a family first
 ([data, not code](../architecture/overview.md#data-not-code)). A new core has [its own guide](adding-a-processor.md).

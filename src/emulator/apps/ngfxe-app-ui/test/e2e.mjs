@@ -5738,14 +5738,13 @@ const all = {
   asks: () => asksScene({ page, url, shots: opt("--shots", null) }),
   restore: () => restoreScene({ page, url, tap, shots: opt("--shots", null) }),
   opens: () => opensScene({ page, url, tap, shots: opt("--shots", null) }),
-  communicator: () =>
-    communicatorScene({ page, die, at: withQuery(url, "flag.models.next", "on") }, { shots: opt("--shots", null) }),
+  communicator: () => communicatorScene({ page, die, at: url }, { shots: opt("--shots", null) }),
   "lid-near": () =>
     lidNearScene({
       page,
       importDie,
       tap,
-      at: withQuery(url, "flag.models.next", "on"),
+      at: url,
       preload: SOUND_TAP,
       shots: opt("--shots", null),
     }),
@@ -5759,7 +5758,7 @@ const all = {
   "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "phone-lists": () => phoneListsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "start-copy-cut": () => startCopyCut({ page, importDie, at: url }),
-  "disk-cut": () => diskCut({ page, importDie, at: withQuery(url, "flag.models.next", "on") }),
+  "disk-cut": () => diskCut({ page, importDie, at: url }),
   "stopped-save": () => stoppedSave({ page, importDie, downloads, withoutNetwork, dragAndDrop, steps }),
   "fast-start": () => fastStart({ page, importDie }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
