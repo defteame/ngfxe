@@ -143,13 +143,19 @@ describe("a snug scroll's watching", () => {
     nextFrame();
     expect(sizes.watched.get(box)).toEqual({ box: "border-box" });
     expect(sizes.watched.size).toBe(3);
-    // the content shrinks: its padding given back (a dialog's body grows by it), the watching again put off a frame
+    // the content shrinks: its padding, by which a dialog's body grows, is given back from the next frame, never
+    // within the delivery, where whoever watches the dialog has been told its size already
     content = 200;
     sizes.deliver();
-    expect(box.style.paddingBottom).toBe("");
+    expect(box.style.paddingBottom).toBe(`${String(PAD - 5)}px`);
     expect(sizes.watched.size).toBe(0);
+    expect(frames.size).toBe(1);
     nextFrame();
+    expect(box.style.paddingBottom).toBe("");
     expect(sizes.watched.size).toBe(3);
+    // told again as it is watched afresh: nothing left to change, nothing put off
+    sizes.deliver();
+    expect(frames.size).toBe(0);
   });
 
   it("follows the window's height, and gives its padding back when let go", () => {
@@ -204,6 +210,23 @@ describe("a snug scroll's watching", () => {
     expect(box.style.paddingBottom).toBe(`${String(BAND)}px`);
     expect(box.scrollHeight - box.clientHeight).toBe(0);
     expect(box.hasAttribute("data-overflow")).toBe(false);
+  });
+
+  it("keeps the height of a box whose room is no whole number of pixels: the part taken too much goes back", () => {
+    // the box as tall as its content and its padding up to a cap; its sizes are told in whole pixels
+    const CAP = 400.25;
+    content = CAP - PAD + 2.75;
+    const pad = () => parseFloat(box.style.paddingBottom === "" ? String(PAD) : box.style.paddingBottom);
+    const height = () => Math.min(CAP, content + pad());
+    vi.stubGlobal("getComputedStyle", () => ({ paddingBottom: `${String(pad())}px`, height: `${String(height())}px` }));
+    Object.defineProperty(box, "clientHeight", { get: () => Math.round(height()) });
+    Object.defineProperty(box, "scrollHeight", { get: () => Math.round(Math.max(height(), content + pad())) });
+    renderHook(() => {
+      useSnugScroll(box);
+    });
+    expect(box.scrollHeight - box.clientHeight).toBe(0);
+    expect(height()).toBe(CAP);
+    expect(pad()).toBe(PAD - 2.75);
   });
 
   it("scrolls where neither giving way nor growing ends an overflow", () => {

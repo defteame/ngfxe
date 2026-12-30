@@ -73,14 +73,14 @@ describe("a scrolling area that keeps the focus ring in view", () => {
 describe("an area that takes another size", () => {
   it("brings the field being typed in back into view, and nothing where the focus is elsewhere", () => {
     let resized: () => void = () => undefined;
-    const left = vi.fn();
+    const [watched, left] = [vi.fn(), vi.fn()];
     vi.stubGlobal(
       "ResizeObserver",
       class {
         constructor(f: () => void) {
           resized = f;
         }
-        observe = vi.fn();
+        observe = watched;
         disconnect = left;
       },
     );
@@ -97,6 +97,8 @@ describe("an area that takes another size", () => {
       );
     }
     const { unmount } = render(<Area />);
+    // its outer size: a scrollbar taken away as sizes are told changes the inner one too late
+    expect(watched.mock.calls).toEqual([[document.querySelector("main"), { box: "border-box" }]]);
     const field = (name: string) => {
       const at = screen.getByRole("textbox", { name });
       const scroll = vi.fn();

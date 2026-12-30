@@ -21,7 +21,8 @@ export function keepRingInView(el: Element): void {
 }
 
 /** Brings the control that has the keyboard back into the view of `el`, a scrolling area, when `el` takes another
- *  size. */
+ *  size: its outer one, which a scrollbar coming or going leaves alone (`./snug-scroll.ts` may take one away while
+ *  sizes are being told, and a size told late is the browser's "ResizeObserver loop" error). */
 export function useFocusKept(el: HTMLElement | null): void {
   useEffect(() => {
     if (el === null || typeof ResizeObserver !== "function") return;
@@ -29,7 +30,7 @@ export function useFocusKept(el: HTMLElement | null): void {
       const at = el.ownerDocument.activeElement;
       if (at !== null && at !== el && el.contains(at)) keepRingInView(at);
     });
-    box.observe(el);
+    box.observe(el, { box: "border-box" });
     return () => {
       box.disconnect();
     };

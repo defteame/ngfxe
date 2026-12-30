@@ -8,8 +8,10 @@
 //
 // Sizes are watched without tripping the browser's loop check ("ResizeObserver loop completed with undelivered
 // notifications"): the box by its border box (which its padding changes leave alone), its children by their content.
-// Where a change made during a delivery moves what is watched (the box's height where its content sets it; children's
-// width where a scrollbar came or went), it is watched afresh from the next frame, not in that delivery.
+// Within a delivery only a box that overflows is changed, or a scrollbar would show for a frame. One that fits (its
+// content shorter, its padding to be given back) waits for the next frame: the dialog around it grows by that padding,
+// and whoever watches the dialog has been told its size already. What a change moves of what is watched here (the
+// children's width where a scrollbar came or went) is watched afresh from the next frame too.
 
 import { useLayoutEffect } from "react";
 
@@ -40,9 +42,18 @@ function holdSnug(box: HTMLElement): () => void {
       else box.style.paddingBottom = `${String(px)}px`;
     };
     const fits = () => box.scrollHeight - box.clientHeight <= 0;
+    // its height to the fraction, whatever the frame around it is scaled by as it comes in
+    const height = () => parseFloat(getComputedStyle(box).height);
     let scrolls = over > padding;
     if (over > 0 && !scrolls) {
-      set(snugPadding(over, padding));
+      const cap = height();
+      const snug = snugPadding(over, padding);
+      set(snug);
+      // the overflow comes in whole pixels, the room rarely does: the part of a pixel taken too much goes back, or the
+      // box, and the dialog with it, would be that much lower than it was. A browser lays out in 64ths of a pixel,
+      // rounded down, and tells them to three places
+      const short = cap - height();
+      if (short > 0 && short < 1) set(Math.ceil((snug + short) * 64 - 0.1) / 64);
       if (!fits()) {
         // the overflow is a hit band's (the box shrank with its padding): take its room into the padding where the box
         // grows with it; else leave it scrolling
@@ -64,11 +75,20 @@ function holdSnug(box: HTMLElement): () => void {
     for (const c of box.children) sizes.observe(c);
   };
   const sizes = new ResizeObserver(() => {
+    const held = box.style.paddingBottom;
+    const over = box.scrollHeight - box.clientHeight > 0;
     if (!fit()) return;
+    // nothing to be seen of it before the next frame, and the box, higher or lower by it, is watched from outside too
+    if (!over) box.style.paddingBottom = held;
     // the change made here may have moved what is watched: watch afresh from the next frame, never within this
     // delivery
     sizes.disconnect();
-    if (again === 0) again = requestAnimationFrame(watch);
+    if (again === 0) {
+      again = requestAnimationFrame(() => {
+        fit();
+        watch();
+      });
+    }
   });
   const kids = new MutationObserver(() => {
     watch();
