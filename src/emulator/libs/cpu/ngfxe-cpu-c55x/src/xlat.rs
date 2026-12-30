@@ -575,6 +575,13 @@ impl<B: C55xBus> Lead3<B> {
         self.cache.pages()
     }
 
+    /// How many pages of [`Lead3::code_pages`] were marked so far, one marked again after a flush counted again: while
+    /// neither this nor [`Lead3::code_epoch`] moves, the pages of a core are the same.
+    #[must_use]
+    pub fn code_marks(&self) -> u64 {
+        self.cache.marks()
+    }
+
     /// How often code was dropped: the writes that met a page of [`Lead3::code_pages`] (the core's own, and
     /// [`ngfxe_emu_core::Processor::invalidate_code`]'s), and the cache's flushes, each of which clears the pages.
     #[must_use]

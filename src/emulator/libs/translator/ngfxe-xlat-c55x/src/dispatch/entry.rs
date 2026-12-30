@@ -123,12 +123,22 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.cache_seen = ic.changes;
     }
 
-    /// Syncs the frame's code pages and the cache with the core's code: the pages copied when they grew; where the
-    /// core's cache was flushed (a restore, a reset, the translator taken to another core: [`Dispatcher::rebind`]),
-    /// every block kept, checked by content at its next entry, its pages marked in the core again (a flush cleared
-    /// them).
+    /// Syncs the frame's code pages and the cache with the core's code, where something of it moved since the last time:
+    /// the pages copied when they grew; where the core's cache was flushed (a restore, a reset, the translator taken to
+    /// another core: [`Dispatcher::rebind`]), every block kept, checked by content at its next entry, its pages marked in
+    /// the core again (a flush cleared them).
     pub(super) fn sync<B: C55xBus>(&mut self, core: &mut Lead3<B>) {
         let e = core.code_epoch();
+        if e == self.epoch && core.code_marks() == self.marks {
+            debug_assert!(
+                core.code_pages()
+                    .iter()
+                    .zip(self.code_bits.cells())
+                    .all(|(p, w)| p == w),
+                "the pages moved and neither count did"
+            );
+            return;
+        }
         if e.flushes != self.epoch.flushes {
             self.cache.unverify_all();
             self.stats.flushes += 1;
@@ -154,6 +164,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.drop_links();
         }
         self.epoch = e;
+        // after the marks a flush had set again above
+        self.marks = core.code_marks();
         let pages = core.code_pages();
         for (i, w) in self.code_bits.cells_mut().iter_mut().enumerate() {
             let now = pages.get(i).copied().unwrap_or(0);

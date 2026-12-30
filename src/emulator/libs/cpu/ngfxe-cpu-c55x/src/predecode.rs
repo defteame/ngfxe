@@ -604,6 +604,8 @@ pub(crate) struct Cache<B: C55xBus> {
     /// Each set's way to replace next: the least recently used.
     victim: Box<[u8]>,
     pages: Box<[u64]>,
+    /// The pages marked, each time one was not ([`crate::Lead3::code_marks`]).
+    marks: u64,
     /// Bundles decoded (a miss each).
     pub(crate) misses: u64,
     /// The writes that met a marked page and the flushes ([`CodeEpoch`]).
@@ -629,6 +631,7 @@ impl<B: C55xBus> Cache<B> {
             entries: vec![empty; ENTRIES].into_boxed_slice(),
             victim: vec![0u8; SETS].into_boxed_slice(),
             pages: vec![0u64; PAGES / 64].into_boxed_slice(),
+            marks: 0,
             misses: 0,
             epoch: CodeEpoch::default(),
         }
@@ -700,6 +703,11 @@ impl<B: C55xBus> Cache<B> {
         &self.pages
     }
 
+    /// [`crate::Lead3::code_marks`].
+    pub(crate) const fn marks(&self) -> u64 {
+        self.marks
+    }
+
     /// [`crate::Lead3::code_epoch`].
     pub(crate) const fn epoch(&self) -> CodeEpoch {
         self.epoch
@@ -708,7 +716,9 @@ impl<B: C55xBus> Cache<B> {
     fn mark(&mut self, lo: u32, hi: u32) {
         let mut p = lo >> 8;
         while p <= (hi - 1) >> 8 && (p as usize) < PAGES {
-            self.pages[p as usize / 64] |= 1 << (p % 64);
+            let (word, bit) = (&mut self.pages[p as usize / 64], 1 << (p % 64));
+            self.marks += u64::from(*word & bit == 0);
+            *word |= bit;
             p += 1;
         }
     }
@@ -855,6 +865,25 @@ mod tests {
         compare_invalidation(&mut c, 0x100, 0x100);
         compare_invalidation(&mut c, 0x105, 0x106);
         compare_invalidation(&mut c, 0xF8, 0x200);
+    }
+
+    /// The count of marks moves with each page newly marked and with no other; one marked again after a flush counts.
+    #[test]
+    fn a_page_counts_when_it_is_marked_anew() {
+        let mut c = Cache::<BareBus>::new();
+        let marked = |c: &mut Cache<BareBus>, lo, hi| {
+            let was = (c.marks(), c.pages().to_vec());
+            c.mark_span(lo, hi);
+            let new = c.pages().iter().zip(&was.1).map(|(a, b)| (a ^ b).count_ones());
+            assert_eq!(c.marks() - was.0, u64::from(new.sum::<u32>()));
+            c.marks()
+        };
+        assert_eq!(marked(&mut c, 0x100, 0x102), 1);
+        assert_eq!(marked(&mut c, 0x110, 0x1F0), 1, "the same page");
+        assert_eq!(marked(&mut c, 0x1F0, 0x301), 3, "two more beside it");
+        assert_eq!(marked(&mut c, SPACE - 2, SPACE + 2), 5, "the last page and the first");
+        c.flush();
+        assert_eq!(marked(&mut c, 0x100, 0x102), 6);
     }
 
     /// The compile-time table gives the pattern scan's fields: every row's letters, and each field's width and value

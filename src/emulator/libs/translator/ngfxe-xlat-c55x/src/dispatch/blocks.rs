@@ -135,6 +135,7 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
             writes: u64::MAX,
             flushes: u64::MAX,
         };
+        self.marks = u64::MAX;
         self.cfg_ok = None;
         self.cache_seen = u64::MAX;
         self.forget_entries();

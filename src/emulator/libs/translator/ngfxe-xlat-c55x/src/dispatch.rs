@@ -338,6 +338,8 @@ pub struct Dispatcher<E: Executor<C55x<R>>, R: Geometry = Ram64K> {
     code_bits: R::CodeBits,
     /// The core's code epoch as last met.
     epoch: CodeEpoch,
+    /// The core's count of marked pages as last met (`Lead3::code_marks`); [`u64::MAX`]: none yet of this core.
+    marks: u64,
     /// The entry records ([`RECS`], [`Rec`]): one cache line per (pc, key), so an offer reads one line.
     recs: Vec<Rec>,
     /// The entry record whose [`Rec::handle`] the next run fills (`usize::MAX`: none).
@@ -639,6 +641,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             why: Vec::new(),
             code_bits: R::CodeBits::made(|_| 0),
             epoch: CodeEpoch::default(),
+            marks: u64::MAX,
             recs: alloc::vec![Rec::EMPTY; RECS],
             fill_handle: usize::MAX,
             whys: Vec::new(),
