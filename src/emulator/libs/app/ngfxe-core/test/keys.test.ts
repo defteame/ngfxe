@@ -133,6 +133,23 @@ describe("the rule's parts", () => {
     expect(press(true)).toEqual({ prevent: true, shortcut: null, send: [key] });
     expect(press(false)).toEqual({ prevent: true, shortcut: null, send: [{ ...key, typed: "@" }] });
   });
+
+  it("leaves a letter to a person's own line for it on number keys too, a closed phone's cover among them", () => {
+    const line = { code: "KeyQ", mods: 0, target: "send", text: "Q", own: true };
+    const mine = { ...WEB_DEFAULT_KEYS, keys: [...WEB_DEFAULT_KEYS.keys, line] };
+    const faces = EVERY_KEY_FACE.map((f) => ({ ...f, poses: f.poses ?? [] })).filter((f) => f.names.includes("5"));
+    const closed = faces.filter((f) => f.poses.length > 0);
+    expect([faces.length >= 15, closed.length]).toEqual([true, 1]);
+    for (const f of faces.filter((f) => f.names.includes("send"))) {
+      const at = f.poses.findIndex((p) => p.id === "closed");
+      const reached = reachedOn(f, at < 0 ? undefined : at);
+      const press = (b: KeyBindings) => verdict(b, new Held(), "KeyQ", true, false, reached, false, null, "q");
+      const send = [{ cmd: "key", code: "KeyQ", mods: 0, down: true, repeat: false }];
+      expect(press(mine), f.product).toEqual({ prevent: true, shortcut: null, send });
+      // without it the letter presses nothing, and the page says where letters are typed
+      expect(press(WEB_DEFAULT_KEYS), f.product).toMatchObject({ lacks: "q" });
+    }
+  });
 });
 
 /** A key event's fields that tell what it types. */
