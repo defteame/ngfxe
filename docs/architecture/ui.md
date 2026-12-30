@@ -814,7 +814,13 @@ Where nothing of the phone lies past the strip a finger has 44 px there, and the
 as far from the edge as in the bar, or in line with the column of drawn keys at that side. It stays there when these go
 into a row below the display, where the display leaves it the room (`noteTabAxis`). Nothing else brings a bar back: no
 time that passes, no tap on the stage. A bar that shows has its own row, so it never covers a key or a display.
-One rule says when it shows (`barsOf` in `shared/layout/shell.ts`):
+
+The arrow covers no key, no sign beside the case and no display either, and hiding the bar never makes a phone smaller
+(a drawn one, whose parts are laid on whole pixels, to 3 in 1000).
+A phone held on its side whose case runs over the stage's edges stands in the stage's middle, or beside the strip
+of the arrow where it is larger there (`largerBeside` in `stage/fitRoom.ts`).
+
+One rule says when the bar shows (`barsOf` in `shared/layout/shell.ts`):
 
 - on a phone's window as the person last left it, one choice for all phones, kept in the browser;
 - beside a phone held on its side, hidden each time the page turns with it (`useLying`), so that the phone has the whole

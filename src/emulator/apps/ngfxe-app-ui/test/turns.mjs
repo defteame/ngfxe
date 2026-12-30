@@ -3,10 +3,10 @@
 // sizes with their safe areas, in every way each phone is shown. A phone held on its side never has a smaller display on
 // a page that lies than on one that stands, in the same browser and shown the same way, whether the system turned the page
 // or the page itself did by the device's sensor (a whole phone that lies along the upright page: no smaller than the
-// other page's height makes it); it is the whole of a phone's screen there by itself, and the bar is one
-// press away. No key lies in the home indicator's room or past the page, and of the large display's own keys none is
-// under a finger's breadth, whether they are beside it or below it (the page's own key for that, where it has one). A
-// phone held upright has its bar as before. Turned back, everything is as it was.
+// other page's height makes it); it is the whole of a phone's screen there by itself, and the bar is one press away and
+// makes no display larger. No key lies in the home indicator's room or past the page, and of the large display's own
+// keys none is under a finger's breadth, whether they are beside it or below it (the page's own key for that, where it
+// has one). A phone held upright has its bar as before. Turned back, everything is as it was.
 //
 // Then the turn in the middle of something (`changes`): a key or the pen held, the menu open, the lid just pressed, turned
 // again within half a second, the browser's own bar coming and going, another app over the browser meanwhile. The page ends as
@@ -36,6 +36,10 @@ const PHONES = {
   wide: { skins: "wide", name: "Wide phone", lies: true },
   communicator: { skins: "communicator", name: "Communicator", lies: true, opens: true },
 };
+
+/** By how much of its length a drawn phone may be smaller in one window than in another with no more room: its parts are
+ *  laid on whole pixels, so it grows by steps. A phone's photo has none. */
+const STEP = 0.003;
 
 /** A glass, its page upright and on its side, CSS pixels, and the safe areas as its browser gives them: at the page's
  *  foot, and at both sides of a page the system turned (`ends`: the notch's and the other). The iPhones' of 430 px are
@@ -358,6 +362,9 @@ export async function turns({ page, url, opt }) {
                 await sleep(500);
                 const barred = await look(w, `${set}, its bar shown`, way, name);
                 if (barred.now.full) barred.wrong.push("the bar stays away");
+                const step = phone.die === undefined ? STEP * barred.long : 0;
+                if (barred.long - step > now.long + 0.5)
+                  barred.wrong.push(`larger than with its bar hidden: ${String(barred.long)}, ${String(now.long)}`);
                 if (other !== null && barred.row.least < 43.5)
                   barred.wrong.push(`a key of ${String(barred.row.least)} px`);
                 say(`${set}, its bar shown`, barred.wrong);

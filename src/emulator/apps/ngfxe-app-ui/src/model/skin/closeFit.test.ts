@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone that takes all of a phone's window (`./edgePills.ts`'s `Takes`): as large as it can be with itself and every
 // sign beside it whole, in every such window, upright and on its side, with the browser's bars and without; one held
-// sideways with its display, its keys and the signs whole, its case over the window's edges.
+// sideways with its display, its keys and the signs whole, its case over the window's edges, and with the bar hidden no
+// smaller than beside it.
 
 import { describe, expect, it } from "vitest";
 
-import { fitRoomOf } from "../../features/phone/stage/fitRoom";
+import { betweenEnds, fitRoomOf, largerBeside, NO_ENDS, withEnds, type Ends } from "../../features/phone/stage/fitRoom";
 import { largePhones, type LargePhone } from "../../test/largePhones";
 import { CLOSE, CLOSE_GAIN, OVER, withPills, type Takes } from "./edgePills";
-import { betweenFit, caseBox, posesFit, shapeBox, standing, type Box, type PosesFit, type Scene } from "./scene";
+import {
+  allClear,
+  betweenFit,
+  caseBox,
+  posesFit,
+  shapeBox,
+  standing,
+  type Box,
+  type PosesFit,
+  type Scene,
+} from "./scene";
 import { edgeOf } from "./silhouette";
 
 /** A phone's bar under the page or beside it, and the strip for a message over it, CSS pixels. */
@@ -65,18 +76,24 @@ const PHONES = largePhones();
 
 const takesOf = (q: LargePhone): Takes => (q.face.poses[q.pose]?.hold === "right" ? "over" : "close");
 
-function shown(q: LargePhone, room: ReturnType<typeof roomIn>) {
-  const at = (scale: number, dpr: number) =>
-    withPills(q.p.layout({ pose: q.pose, views: q.p.shown(q.pose), scale, dpr }), q.face, room, q.cases, takesOf(q));
+/** `arrow`: the hidden bar's, where it lies on the stage. */
+function shown(q: LargePhone, room: ReturnType<typeof roomIn>, arrow?: Box) {
+  const beside = (ends: Ends) => (scale: number, dpr: number) => {
+    const scene = q.p.layout({ pose: q.pose, views: q.p.shown(q.pose), scale, dpr });
+    return withEnds(withPills(scene, q.face, betweenEnds(room, ends), q.cases, takesOf(q)), ends);
+  };
   const none = { top: 0, right: 0, bottom: 0, left: 0 };
   const keeps = { beside: none, drawn: false, sideways: false, alone: false, across: false, down: false };
   const fitRoom = fitRoomOf(room, { ...keeps, takes: takesOf(q) });
-  const crisp = posesFit(fitRoom, [at]);
-  const between = betweenFit(fitRoom, [at], crisp, [], CLOSE_GAIN);
+  const clear = arrow === undefined ? [] : [[arrow]];
+  const ends = takesOf(q) === "over" ? largerBeside(fitRoom, clear, beside) : NO_ENDS;
+  const at = beside(ends);
+  const crisp = posesFit(fitRoom, [at], clear);
+  const between = betweenFit(fitRoom, [at], crisp, clear, CLOSE_GAIN);
   const fit: PosesFit = between ?? crisp;
   // a drawn phone's parts are laid on whole pixels: it grows by steps
   const more = between === null ? CLOSE_GAIN + 0.005 : q.p.kind === "generic" ? 1.02 : 1.004;
-  return { at, fitRoom, fit, more, scene: at(fit.scale, fit.dpr) };
+  return { at, ends, fitRoom, fit, more, scene: at(fit.scale, fit.dpr) };
 }
 
 const seen = PHONES.flatMap((q) => [
@@ -205,6 +222,67 @@ describe("a phone that takes all of a phone's window", () => {
       const fits =
         larger.kept === undefined ? Math.min(...free) >= CLOSE : Math.min(free[0] ?? 0, free[2] ?? 0) >= CLOSE;
       expect(fits && larger.cramped !== true, title).toBe(false);
+    }
+  });
+});
+
+describe("a phone held sideways whose window's bar is hidden", () => {
+  /** The bar's arrow at the glass's end of a page turned either way, as the phone has it: over at its right, under at
+   *  its left. */
+  const arrows = ({ width, height }: { width: number; height: number }) => [
+    { x: width - 24, y: 0, w: 24, h: 51 },
+    { x: 0, y: height - 51, w: 24, h: 51 },
+  ];
+  const wide = (scene: Scene) => scene.items[0]?.screens[0]?.box.w ?? 0;
+  const over = PHONES.filter((q) => takesOf(q) === "over");
+  /** A drawn phone's parts are laid on whole pixels: between two windows as good as alike it is a step apart. */
+  const step = ({ p }: LargePhone) => (p.kind === "generic" ? 0.997 : 1);
+  // those stages, and three windows of a glass that keeps nothing for itself
+  const rooms = [...SIDEWAYS, [640, 360] as const, [667, 375] as const, [915, 412] as const].map(([width, height]) => ({
+    width,
+    height,
+    dpr: 3,
+  }));
+
+  // a test for each phone: it is laid out anew at many sizes for each of the stages, long on a busy host
+  it.each(over.map((q) => [q.title, q] as const))(
+    "is no smaller than beside the bar, with nothing of it under the arrow: %s",
+    (_, q) => {
+      for (const room of rooms) {
+        const barred = wide(shown(q, { ...room, width: room.width - BAR }).scene);
+        for (const arrow of arrows(room)) {
+          const { scene, ends } = shown(q, room, arrow);
+          const title = `${String(room.width)}x${String(room.height)}, arrow at ${String(arrow.x)}`;
+          expect(wide(scene), title).toBeGreaterThan(barred * step(q) - 0.5);
+          expect(allClear(scene, room, [arrow]), title).toBe(true);
+          const beside = arrow.x > 0 ? { left: 0, right: 24 } : { left: 24, right: 0 };
+          expect([NO_ENDS, beside], title).toContainEqual(ends);
+        }
+      }
+    },
+  );
+
+  it("stands beside the arrow where it is larger there, else in the stage's middle", () => {
+    const [atRight, atLeft] = [
+      { left: 0, right: 24 },
+      { left: 24, right: 0 },
+    ];
+    const cases = [
+      ["rm-12 front generic", 814, 345, [atRight, atLeft]],
+      ["rm-12 front generic", 932, 430, [NO_ENDS, NO_ENDS]],
+      ["ra-2 open picture", 734, 372, [atRight, NO_ENDS]],
+      ["rm-12 front picture", 734, 372, [NO_ENDS, NO_ENDS]],
+    ] as const;
+    expect(over.length).toBeGreaterThan(1);
+    for (const [title, width, height, ends] of cases) {
+      const q = over.find((o) => o.title === title);
+      // a picture needs the assets checked out
+      if (q === undefined) continue;
+      const room = { width, height, dpr: 3 };
+      expect(
+        arrows(room).map((arrow) => shown(q, room, arrow).ends),
+        title,
+      ).toEqual(ends);
     }
   });
 });

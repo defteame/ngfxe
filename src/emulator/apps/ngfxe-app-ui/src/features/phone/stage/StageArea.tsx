@@ -96,7 +96,7 @@ import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { lineOnPhone, sameDocks, useWhenQuiet } from "./docks";
 import { useDrawnHeight } from "./drawnHeight";
 import { EmptyBattery } from "./EmptyBattery";
-import { betweenSteps, fitRoomOf } from "./fitRoom";
+import { betweenEnds, betweenSteps, fitRoomOf, largerBeside, NO_ENDS, withEnds, type Ends } from "./fitRoom";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { MediaNote } from "./MediaNote";
@@ -319,32 +319,22 @@ export function StageArea({
     [phoneShell, presenter.face],
   );
   const layPose = useCallback(
-    (p: number, shown: readonly string[]) => (scale: number, dpr: number) =>
-      withPills(
-        presenter.layout({ pose: p, views: shown, scale, dpr, corner: drawnCorner }),
-        presenter.face,
-        room,
-        cases,
-        takesIn(p),
+    (p: number, shown: readonly string[], ends: Ends) => (scale: number, dpr: number) =>
+      withEnds(
+        withPills(
+          presenter.layout({ pose: p, views: shown, scale, dpr, corner: drawnCorner }),
+          presenter.face,
+          betweenEnds(room, ends),
+          cases,
+          takesIn(p),
+        ),
+        ends,
       ),
     [presenter, room, cases, drawnCorner, takesIn],
   );
-  const layAt = useMemo(() => layPose(pose, views), [layPose, pose, views]);
-  const sceneAt = useCallback((scale: number) => layAt(scale, room.dpr), [layAt, room.dpr]);
   // the room "as large as fits" reads: the drawn phone keeps clear of the bars and the menu (its lights and glow reach
   // past its body); a picture keeps its crisp size
   const beside = useStageKeep(!bars.shown);
-  const drawn = presenter.kind === "generic";
-  // held sideways in this position, its display across the stage: clear of the stage's edges, and at Fit between two
-  // crisp scales where that is larger (`betweenFit`); upright and between two, clear of them by more
-  const sideways = presenter.face.poses[pose]?.hold === "right";
-  const alone = sizedByPose(presenter.face);
-  // the ways that the buttons beside its case stand in: such a phone has the room for one at both ends
-  const { across, down } = useMemo(() => pillWays(sceneAt(1)), [sceneAt]);
-  const fitRoom = useMemo(
-    () => fitRoomOf(room, { beside, drawn, sideways, alone, takes: takesIn(pose), across, down }),
-    [room, beside, drawn, sideways, alone, takesIn, pose, across, down],
-  );
   // what floats on the stage, in its possible shapes, the first leaving every key and screen clear: the hidden bars' tab
   // as measured where drawn (`../../../shared/layout/occluders.ts`); else on an upright phone's window the toasts' lane
   // above the bar or along the top (the controls are the bars')
@@ -359,6 +349,27 @@ export function StageArea({
       }).map((set) => set.map((b) => heldBox(lies, free, b))),
     [free, lies, tab, band, bars.shown, rail, takesIn, pose],
   );
+  // one whose case runs over the stage's edges leaves the arrow's end free where it is larger so
+  const ends = useMemo(
+    () =>
+      takesIn(pose) === "over"
+        ? largerBeside({ ...room, keep: beside }, corners, (at) => layPose(pose, views, at))
+        : NO_ENDS,
+    [takesIn, pose, room, beside, corners, layPose, views],
+  );
+  const layAt = useMemo(() => layPose(pose, views, ends), [layPose, pose, views, ends]);
+  const sceneAt = useCallback((scale: number) => layAt(scale, room.dpr), [layAt, room.dpr]);
+  const drawn = presenter.kind === "generic";
+  // held sideways in this position, its display across the stage: clear of the stage's edges, and at Fit between two
+  // crisp scales where that is larger (`betweenFit`); upright and between two, clear of them by more
+  const sideways = presenter.face.poses[pose]?.hold === "right";
+  const alone = sizedByPose(presenter.face);
+  // the ways that the buttons beside its case stand in: such a phone has the room for one at both ends
+  const { across, down } = useMemo(() => pillWays(sceneAt(1)), [sceneAt]);
+  const fitRoom = useMemo(
+    () => fitRoomOf(room, { beside, drawn, sideways, alone, takes: takesIn(pose), across, down }),
+    [room, beside, drawn, sideways, alone, takesIn, pose, across, down],
+  );
   // as large as every pose fits (each with its ticked views), so a phone keeps one size as it opens and closes; the
   // tallest pose decides, laid out below the least scale where even that overflows (`posesFit`), so at Fit the stage
   // never scrolls; a communicator is as large as the pose shown fits
@@ -371,8 +382,8 @@ export function StageArea({
     [presenter, pose, alone, phone.options.views, phone.lostViews],
   );
   const everyPose = useMemo(
-    () => [{ p: pose, views }, ...otherPoses].map((o) => layPose(o.p, o.views)),
-    [pose, views, otherPoses, layPose],
+    () => [layAt, ...otherPoses.map((o) => layPose(o.p, o.views, NO_ENDS))],
+    [layAt, otherPoses, layPose],
   );
   const posed = useMemo(() => posesFit(fitRoom, everyPose, corners), [fitRoom, everyPose, corners]);
   const fit = posed.scale;
