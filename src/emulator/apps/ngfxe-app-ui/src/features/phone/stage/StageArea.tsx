@@ -64,7 +64,7 @@ import { routeFor } from "../../../model/input/keyRoute";
 import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure } from "../../../model/skin/size";
 import { CLOSE_GAIN, pillWays, withPills, type Takes } from "../../../model/skin/edgePills";
 import { reachOf, type Reach } from "../../../model/skin/touch";
-import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "../../../shared/layout/room";
+import { midDrag, type Room, type RoomChange, SETTLE_MS, standsAt, useStageRoom } from "../../../shared/layout/room";
 import {
   chromeInset,
   noteTabWide,
@@ -412,12 +412,14 @@ export function StageArea({
     [store],
   );
   // a change laid out (scale, room, menu, full screen): the phone eased in from where it stood (before "as large as
-  // fits" takes the new room below, whose own change eases on from there)
+  // fits" takes the new room below, whose own change eases on from there). The bar's end of the page is laid out before
+  // the room it leaves is known: the ease is into the last of the two
   useLayoutEffect(() => {
+    if (!standsAt(area.current, whole)) return;
     transition.after(() => {
       centreDisplay(area.current, box.current);
     });
-  }, [transition, area, box, phone.scale, shownDpr, room, panelOpen, bars.shown]);
+  }, [transition, area, box, phone.scale, shownDpr, whole, room, panelOpen, bars.shown]);
   // the device turned, which is no change of a person's: a size larger than the stage has its display in the middle
   // again, once the stage is turned and once it has the size kept for it so
   const wide = free.width > free.height;
