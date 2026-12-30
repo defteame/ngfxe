@@ -565,16 +565,36 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
       const idle = { idle: first, note: takesSettingsNote("RH-20") };
       const road = await toStation(p, "RH-20", idle, finger, STATION_LOUDER);
       /** A tap that only gives the page the person's activation: View, on every shell's bar for a finger and a mouse
-       *  alike; its menu opened by the tap and closed by a second one, its sheet by one above it. No key: one cuts what
+       *  alike; its menu opened by the tap and closed by a second one, its sheet by one beside it. No key: one cuts what
        *  the sound's output holds, so a return after it would not show what a new output is given. */
       const layers = `document.querySelectorAll('[role="menu"], [role="dialog"]').length`;
+      /** A point beside View's sheet or menu once it stands: above one at the page's foot, else on the wider side of one as tall
+       *  as the page, which a page on its side has. */
+      const beside = async () => {
+        let last = null;
+        return until(
+          async () => {
+            const at = await p.eval(`(() => {
+              const r = document.querySelector('[data-view-sheet], [role="menu"]').getBoundingClientRect();
+              if (r.top > 16) return { x: r.left + r.width / 2, y: r.top / 2 };
+              return { x: r.left > innerWidth - r.right ? r.left / 2 : (r.right + innerWidth) / 2, y: r.top + r.height / 2 };
+            })()`);
+            const stands = last !== null && last.x === at.x && last.y === at.y;
+            last = at;
+            return stands ? at : null;
+          },
+          5000,
+          "View to stand",
+        );
+      };
       const touch = async () => {
         const before = await p.eval(layers);
         const at = await settledCentre(p, "[data-stage-view]");
-        const tap = (y) => (finger ? fingerTap(p, at.x, y) : p.click(at.x, y));
-        await tap(at.y);
+        const tap = (x, y) => (finger ? fingerTap(p, x, y) : p.click(x, y));
+        await tap(at.x, at.y);
         await until(async () => ((await p.eval(layers)) > before ? true : null), 5000, "View opened by the tap");
-        await tap(finger ? 8 : at.y);
+        const off = finger ? await beside() : at;
+        await tap(off.x, off.y);
         await until(async () => ((await p.eval(layers)) <= before ? true : null), 5000, "View closed again");
       };
       const sign = async (want, ms) =>
