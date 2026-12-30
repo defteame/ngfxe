@@ -3,7 +3,7 @@
 // `cargo xtask bench --wasm` builds (src/wasm.rs's Phone).
 //
 //   node phone.mjs --dist DIR [--profile PREFIX --windows FROM-TO,...] phone NOR NAND --to SECONDS [--keys LIST] [--slice MS]
-//     [--card FILE] [--rtc CLOCK] [--copies SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off]
+//     [--card FILE] [--rtc CLOCK] [--copies SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD[:full]]]] [--dsp-xlat on|off]
 //     [--warm FILE] [--keep FILE]
 //
 // Each second of the phone's time is run in slices of --slice milliseconds (8, about a page's turn).

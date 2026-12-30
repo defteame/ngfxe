@@ -530,6 +530,48 @@ impl PageMmu {
         Some(held)
     }
 
+    /// What the TLB holds for the 4 KiB around `va` as the tables said it, whatever the domains' register lets through
+    /// ([`PageMmu::lets`]); `None` as for [`PageMmu::held_page`], and where its four KiB differ for either privilege. It
+    /// stands while the TLB drops and replaces no entry ([`PageMmu::counts`]) and c1 stays as it is.
+    #[must_use]
+    pub fn held_entry(&self, va: u32) -> Option<TablePage> {
+        if !self.enabled() {
+            return None;
+        }
+        let first = self.modify(va & !0xFFF);
+        let page = self.says(self.cached(first)?, first);
+        (1..4u32)
+            .map(|k| k << 10)
+            .all(|off| {
+                let want = TablePage {
+                    pa: page.pa.wrapping_add(off),
+                    ..page
+                };
+                self.cached(first + off)
+                    .is_some_and(|e| self.says(e, first + off) == want)
+            })
+            .then_some(page)
+    }
+
+    /// `page` ([`PageMmu::held_entry`]) checked with the domains' register as it stands for `privileged`: what
+    /// [`PageMmu::held_page`] answers for it.
+    #[must_use]
+    #[inline]
+    pub fn lets(&self, page: &TablePage, privileged: bool) -> Option<HeldPage> {
+        let (read, write) = match (self.dacr >> (2 * u32::from(page.domain))) & 3 {
+            // manager: no permission check
+            3 => (true, true),
+            1 if privileged => (page.reads[1], page.writes[1]),
+            1 => (page.reads[0], page.writes[0]),
+            _ => return None,
+        };
+        (read || write).then_some(HeldPage {
+            pa: page.pa,
+            read,
+            write,
+        })
+    }
+
     /// What the tables say of the 4 KiB around `va`, read through `read` as [`PageMmu::peek_pa`] reads them (never the
     /// TLB), and the entries' physical addresses; `None` with the MMU off, for a fault entry, and for a page whose
     /// sub-pages differ or that is smaller than 4 KiB.
@@ -1576,6 +1618,51 @@ mod tests {
         }
         t.set(0x401, section(0x123, 1, 4));
         t
+    }
+
+    #[test]
+    fn a_held_entry_is_the_held_page_of_every_regime() {
+        let mut t = every_kind();
+        let mut m = on(0);
+        let pages = [
+            0x4000_0000,
+            0x4000_1000,
+            0x4000_2000,
+            0x4000_3000,
+            0x4001_0000,
+            0x4001_4000,
+            0x401F_F000,
+            0x5000_0000,
+        ];
+        assert_eq!(m.held_entry(0x4000_0000), None, "nothing walked yet");
+        m.set_dacr(u32::MAX);
+        for va in pages {
+            for k in 0..4 {
+                assert!(m.data(&mut t, va + k * 0x400, R).is_ok(), "{va:#x}");
+            }
+        }
+        let held = pages.map(|va| m.held_entry(va).is_some());
+        assert_eq!(
+            held,
+            [true, true, true, false, true, true, true, true],
+            "one's quarters differ"
+        );
+        let plain = m.control();
+        // no access, a client, the reserved value, a manager
+        for dacr in [0, 0x5555_5555, 0xAAAA_AAAA, u32::MAX] {
+            for bits in [0, C1_S, C1_R] {
+                m.set_dacr(dacr);
+                m.set_control(plain | bits);
+                for (va, privileged) in pages.into_iter().flat_map(|va| [(va, false), (va, true)]) {
+                    if let Some(p) = m.held_entry(va) {
+                        let want = m.held_page(va, privileged);
+                        assert_eq!(m.lets(&p, privileged), want, "{va:#x} {dacr:#x} {bits:#x} {privileged}");
+                    }
+                }
+            }
+        }
+        m.invalidate(0x4000_1000);
+        assert_eq!(m.held_entry(0x4000_1000), None, "dropped");
     }
 
     #[test]

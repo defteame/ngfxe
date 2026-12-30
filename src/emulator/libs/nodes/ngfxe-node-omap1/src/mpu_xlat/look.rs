@@ -286,17 +286,23 @@ pub(super) fn look(f: &Fab, mmu: &PageMmu, domains: u16, ran: &[u32]) -> Look {
 /// writes too where nothing watches the page (the stores watch the pages that hold code). `None`: a device, a hole, a
 /// memory outside the arena, a page the regime does not let be read.
 pub(super) fn entry(f: &Fab, va: u32, held: HeldPage) -> Option<TlbEntry> {
-    let page = va & !(SIZE - 1);
     let (at, _) = page_place(f, held.pa).filter(|_| held.read)?;
-    Some(TlbEntry {
+    Some(entry_at(f, va & !(SIZE - 1), at, held.write))
+}
+
+/// [`entry`] of the page at `page` that lies at the arena's place `at`, which the regime lets be read, and (`write`)
+/// written.
+#[inline]
+pub(super) fn entry_at(f: &Fab, page: u32, at: u32, write: bool) -> TlbEntry {
+    TlbEntry {
         read: u64::from(page),
-        write: if held.write && !f.code.watched(at) {
+        write: if write && !f.code.watched(at) {
             u64::from(page)
         } else {
             TlbEntry::NONE
         },
         addend: u64::from(at).wrapping_sub(u64::from(page)),
-    })
+    }
 }
 
 #[cfg(test)]

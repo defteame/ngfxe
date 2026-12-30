@@ -1207,10 +1207,16 @@ fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
         ..MpuXlatSetup::default()
     };
     let mut plain = busy();
-    let mut others = [MpuXlatMode::On, MpuXlatMode::Check].map(|mode| {
+    let full = MpuXlatSetup { quick: false, ..setup };
+    let ways = [
+        (MpuXlatMode::On, setup),
+        (MpuXlatMode::On, full),
+        (MpuXlatMode::Check, setup),
+    ];
+    let mut others = ways.map(|(mode, setup)| {
         let mut n = busy();
         n.set_mpu_xlat(mode, setup).unwrap();
-        (mode, n)
+        ((mode, setup.quick), n)
     });
     let names: Vec<String> = plain.sections().iter().map(|s| s.name.to_string()).collect();
     let mut t = 0;
@@ -1231,16 +1237,16 @@ fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
     }
     let (rounds, irqs) = (word(&plain, RESULT + 8), word(&plain, RESULT));
     assert!(rounds > 32 && irqs > 32, "{rounds} rounds, {irqs} interrupts");
-    // each emptying of the TLB empties both values' of the domains' register: the second has what the first asked for
-    let report = others[0].1.mpu_xlat_report().unwrap();
-    let brought = report
-        .split(" entry(s) brought")
-        .next()
-        .and_then(|s| s.rsplit(' ').next());
-    let brought: u64 = brought.unwrap().parse().unwrap();
-    assert!(brought > 4, "{report}");
-    let report = others[1].1.mpu_xlat_report().unwrap();
-    let (ran, differ) = others[1].1.mpu_xlat_checks().unwrap();
+    // each emptying of the TLB empties both values' of the domains' register: the second has what the first asked for,
+    // and each has what the other asks for later where the short ways are taken
+    let brought = [0, 1].map(|i| {
+        let report = others[i].1.mpu_xlat_report().unwrap();
+        let (before, _) = report.split_once(" entry(s) brought").unwrap();
+        before.rsplit(' ').next().unwrap().parse::<u64>().unwrap()
+    });
+    assert!(brought[1] > 4 && brought[0] > brought[1], "{brought:?}");
+    let report = others[2].1.mpu_xlat_report().unwrap();
+    let (ran, differ) = others[2].1.mpu_xlat_checks().unwrap();
     assert!(ran > 500 && differ == 0, "{ran} runs, {differ} differ\n{report}");
 }
 

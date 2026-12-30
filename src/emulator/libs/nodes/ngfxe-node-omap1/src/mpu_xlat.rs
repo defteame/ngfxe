@@ -202,11 +202,18 @@ struct Stamp {
 }
 
 /// The pages runs asked entries of since the core's TLB last lost one, whichever side and context asked: it holds them
-/// all, so a context that empties has their entries at once and not each after a run that left for it.
+/// all, so a context has their entries as it is taken up and not each after a run that left for it.
 #[derive(Default)]
 struct Held {
     stamp: Stamp,
-    pages: Vec<u32>,
+    pages: Vec<HeldAt>,
+}
+
+/// One of them: its first byte's virtual address, its place in the arena, and what the core's TLB holds for it.
+struct HeldAt {
+    va: u32,
+    at: u32,
+    page: TablePage,
 }
 
 /// A page a context's TLB makes no entry of: a device's, a hole's, or one the regime does not let be read; with the
@@ -222,6 +229,8 @@ struct Context {
     /// The entries made since its TLB was empty, by place: the software empties the core's often, with a few pages used
     /// between.
     filled: Vec<u16>,
+    /// How many of [`Held::pages`] it has the entries of.
+    brought: usize,
     /// The pages with no entry to make, direct-mapped.
     none: [Apart; 64],
     clears: u32,
@@ -296,6 +305,8 @@ pub(crate) struct MpuXlat {
     /// core's count at the last one's turn.
     ahead: usize,
     ahead_at: u64,
+    /// [`MpuXlatSetup::quick`].
+    quick: bool,
     stats: XStats,
     /// Runs checked and differing, the first differences.
     checks: (u64, u64),
@@ -365,6 +376,7 @@ impl Side {
                         stamp: Stamp::default(),
                         regs: Regs::boxed(),
                         filled: Vec::new(),
+                        brought: 0,
                         // no page begins at 1
                         none: [(1, 0); 64],
                         clears: 0,
@@ -397,6 +409,7 @@ impl Side {
         let empties = c.stamp != stamp;
         if empties {
             c.stamp = stamp;
+            c.brought = 0;
             c.clears = c.clears.wrapping_add(1);
             st.emptied += 1;
             if check {
@@ -477,6 +490,7 @@ impl MpuXlat {
             brought: false,
             ahead: usize::from(setup.ahead),
             ahead_at: 0,
+            quick: setup.quick,
             stats: XStats::default(),
             checks: (0, 0),
             first: Vec::new(),

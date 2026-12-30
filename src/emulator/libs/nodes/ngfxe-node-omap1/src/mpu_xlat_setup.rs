@@ -29,6 +29,9 @@ pub struct MpuXlatSetup {
     /// The makings away at the most while a block that a kept profile names ([`crate::Omap1Node::warm_xlat`]) is made
     /// ahead of its first meeting; 0: each is made at its first.
     pub ahead: u8,
+    /// The short ways to a run's start: a context takes the page entries another found, and cold code is passed over
+    /// before the checks of a run. Off, to compare: only a context that empties takes them, and each start is checked.
+    pub quick: bool,
     /// Count where the runs leave and why none starts, by address, for the report.
     pub sites: bool,
 }
@@ -41,6 +44,7 @@ impl Default for MpuXlatSetup {
             follow: 2,
             resumes: true,
             ahead: 0,
+            quick: true,
             sites: false,
         }
     }

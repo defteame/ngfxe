@@ -13,7 +13,7 @@ use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 use crate::fabric::Needs;
 
 use super::check::Before;
-use super::look::{ANYWHERE, Met, NodeSrc, SIZE, entry, gone, look, met, open, windows};
+use super::look::{ANYWHERE, Met, NodeSrc, SIZE, entry, entry_at, gone, look, met, open, windows};
 use super::port::{Port, Tables};
 use super::*;
 
@@ -29,6 +29,9 @@ enum Tried {
     /// instruction.
     Miss(u32, bool),
 }
+
+/// The reason ([`MpuXlat::why`]) that the key is one still cold.
+const COLD: u8 = 10;
 
 /// What became of the TLB's entry for an access ([`Omap1Node::xlat_fill`]).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -52,6 +55,8 @@ impl Omap1Node {
         // written by the DMA, the DSP or a debugger since the last batch
         self.fab.note_code();
         let last = self.cpu.count_by(limit);
+        // the last try met a key still cold: where it goes on is likely one too, so that is asked first
+        let mut cold = false;
         let exit = loop {
             if self.cpu.waiting() {
                 break RunOn::run(&mut *self.cpu, &mut *self.fab, limit);
@@ -59,7 +64,12 @@ impl Omap1Node {
             if self.cpu.count() >= last {
                 break RunExit::Limit;
             }
-            let tried = self.xlat_run(&mut x, last);
+            let tried = if cold && self.xlat_cold(&mut x) {
+                Tried::No
+            } else {
+                self.xlat_run(&mut x, last)
+            };
+            cold = x.quick && x.why == COLD && matches!(tried, Tried::No);
             if let Some(m) = &mut x.sites {
                 let at = match tried {
                     Tried::No => Some((x.why, last.wrapping_sub(self.cpu.count()).min(99) as u32)),
@@ -126,6 +136,18 @@ impl Omap1Node {
     #[inline]
     fn xlat_side(&self) -> usize {
         usize::from(self.cpu.cpsr() & psr::MODE != mode::USER)
+    }
+
+    /// Whether the key here is one still cold, its meeting counted: no run.
+    #[inline]
+    fn xlat_cold(&self, x: &mut MpuXlat) -> bool {
+        let d = &mut x.sides[self.xlat_side()].dispatcher;
+        let cold = d.cold_meet(self.cpu.pc(), self.cpu.is_thumb());
+        if cold {
+            x.why = COLD;
+            x.stats.cold += 1;
+        }
+        cold
     }
 
     /// Why no run may start here ([`NO`]).
@@ -221,7 +243,8 @@ impl Omap1Node {
             look: x.look,
         };
         let check = x.mode == MpuXlatMode::Check;
-        if x.sides[i].take_up(mmu.dacr(), stamp, check, &mut x.stats) && !check {
+        let empty = x.sides[i].take_up(mmu.dacr(), stamp, check, &mut x.stats);
+        if !check && (empty || x.quick) {
             self.xlat_bring(x, i, stamp);
         }
         let now = self.xlat_standing();
@@ -291,17 +314,12 @@ impl Omap1Node {
     /// The block to run from here on side `i`, and its entry, after every check: the key's heat, the core, what changed
     /// under the blocks, the code's pages; made where the key has just turned hot.
     fn xlat_try(&mut self, x: &mut MpuXlat, i: usize, pc: u32, thumb: bool) -> Result<(Ref, u16), Tried> {
-        {
-            let d = &mut x.sides[i].dispatcher;
-            if d.cold_meet(pc, thumb) {
-                x.why = 10;
-                x.stats.cold += 1;
-                return Err(Tried::No);
-            }
-            if d.refused(pc, thumb) {
-                x.stats.refused += 1;
-                return Err(Tried::Side);
-            }
+        if self.xlat_cold(x) {
+            return Err(Tried::No);
+        }
+        if x.sides[i].dispatcher.refused(pc, thumb) {
+            x.stats.refused += 1;
+            return Err(Tried::Side);
         }
         if let Some(why) = self.xlat_refused() {
             x.stats.no[why] += 1;
@@ -468,27 +486,26 @@ impl Omap1Node {
         }
     }
 
-    /// Side `i`'s context is empty as of `stamp`: the entries of the pages the core's TLB is known to hold ([`Held`]), as
-    /// [`Omap1Node::xlat_fill`] makes them.
+    /// Side `i`'s context stands as of `stamp`: the entries it lacks of the pages the core's TLB is known to hold
+    /// ([`Held`]), as [`Omap1Node::xlat_fill`] makes them.
     fn xlat_bring(&self, x: &mut MpuXlat, i: usize, stamp: Stamp) {
         if x.held.stamp != stamp {
             x.held.stamp = stamp;
             x.held.pages.clear();
-            return;
         }
         let side = &mut x.sides[i];
         let Some(c) = side.contexts.get_mut(side.at) else {
             return;
         };
-        for &va in &x.held.pages {
-            let held = self.cpu.mmu().held_page(va, i == 1);
-            if let Some(e) = held.and_then(|h| entry(&self.fab, va, h)) {
-                let k = tlb_index(va);
-                side.dispatcher.regs.tlb[k] = e;
+        for p in x.held.pages.iter().skip(c.brought) {
+            if let Some(h) = self.cpu.mmu().lets(&p.page, i == 1).filter(|h| h.read) {
+                let k = tlb_index(p.va);
+                side.dispatcher.regs.tlb[k] = entry_at(&self.fab, p.va, p.at, h.write);
                 c.filled.push(k as u16);
                 x.stats.brought += 1;
             }
         }
+        c.brought = x.held.pages.len();
     }
 
     /// The TLB's entry for the access at `va` a run left at, from what the core's TLB holds. A page found to have none (a
@@ -525,8 +542,20 @@ impl Omap1Node {
         *was = e;
         c.filled.push(k as u16);
         x.stats.fills += 1;
-        if x.held.pages.len() < HELD && !x.held.pages.contains(&page) {
-            x.held.pages.push(page);
+        let known = x.held.pages.len();
+        if known < HELD
+            && x.held.pages.iter().all(|p| p.va != page)
+            && let Some(p) = mmu.held_entry(va)
+        {
+            x.held.pages.push(HeldAt {
+                va: page,
+                at: e.addend.wrapping_add(e.read) as u32,
+                page: p,
+            });
+            // this context has it
+            if c.brought == known {
+                c.brought += 1;
+            }
         }
         Fill::Made
     }

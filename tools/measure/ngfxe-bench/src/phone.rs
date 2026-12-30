@@ -209,9 +209,11 @@ impl Timed {
 
     /// The engine's MPU runs translated blocks (`on`), or translated and interpreted runs compared (`check`), or the
     /// interpreter alone (`off`). After it, by colons, the meetings before a block is made and the makings away at the
-    /// most while one of a profile's is made ahead (`on:1024:0`, the node's own).
+    /// most while one of a profile's is made ahead (`on:1024:0`, the node's own), and `full` for every run's start
+    /// checked ([`MpuXlatSetup::quick`]).
     pub(crate) fn mpu_xlat(&mut self, mode: &str) -> Result<(), String> {
-        let (mode, setup) = mpu_mode(mode).ok_or(format!("--mpu-xlat {mode}: on, off or check, then :HOT:AHEAD"))?;
+        let (mode, setup) =
+            mpu_mode(mode).ok_or(format!("--mpu-xlat {mode}: on, off or check, then :HOT:AHEAD:full"))?;
         match self.a.machine.node_mut(1) {
             AnyNode::Omap1(e) => e.set_mpu_xlat(mode, setup),
             _ => Err(String::from("no engine")),
@@ -448,6 +450,11 @@ fn mpu_mode(words: &str) -> Option<(MpuXlatMode, MpuXlatSetup)> {
     if let Some(n) = w.next() {
         setup.ahead = n.parse().ok()?;
     }
+    match w.next() {
+        None => {}
+        Some("full") => setup.quick = false,
+        Some(_) => return None,
+    }
     w.next().is_none().then_some((mode, setup))
 }
 
@@ -515,8 +522,8 @@ fn seconds(name: &str, list: Option<String>, to: u64) -> Result<Vec<u64>, String
 }
 
 /// `phone NOR NAND --to SECONDS [--card FILE] [--rtc "SECONDS MAR HAR CAL"] [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
-/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off] [--modem SWITCH,...] [--engine SWITCH,...]
-/// [--warm FILE] [--keep FILE]`:
+/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD[:full]]]] [--dsp-xlat on|off] [--modem SWITCH,...]
+/// [--engine SWITCH,...] [--warm FILE] [--keep FILE]`:
 /// each second of the phone's time with the host's clock at its end, the machine's thread's and the whole process's
 /// processor time, and the counts. The pictures are kept and the copies of the machine timed between the seconds, three
 /// at each of `--copies`, with the sum of its whole state.
