@@ -92,6 +92,10 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - The bar under the phone and the *View* menu are the same for every phone. *Immersive view* is called *Full screen*
   now.
 - One arrow in the corner hides the bar and brings it back: on a phone always, on a computer in full screen.
+- The signs in the bar stand evenly on every phone and in every window. Nothing else in it moves when the speed changes
+  or when the phone takes the camera or the microphone.
+- The vibration and the sound are no longer in the bar. *Status* in the menu shows both, and says when the sound is off.
+- The speed in the bar is the average of the last four seconds. *Status* in the menu has the last second's.
 - What you press right after *Start* reaches the phone. In the browser it was lost until the phone's image was read.
 - When a snapshot can't be continued, the window says that the phone itself is still there, with its memory as last
   saved.

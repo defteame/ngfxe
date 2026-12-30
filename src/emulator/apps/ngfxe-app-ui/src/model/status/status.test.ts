@@ -78,6 +78,8 @@ describe("the status card", () => {
     ]);
     expect(rows[6]?.bars).toBe(4);
     expect(statusRows({ ...s, speed_pct: 73 })[8]).toMatchObject({ value: "73 % of real time", tone: "warn" });
+    // the last second's own figure, also over 100
+    expect(statusRows({ ...s, speed_pct: 111 })[8]).toMatchObject({ value: "Realtime (111 %)", tone: "text" });
     expect(statusRows({ ...s, speed_pct: 73, fast: true })[8]?.value).toBe("Unlimited (73 %)");
     // a failed phone has none: the last one measured would look as if it ran on
     expect(statusRows({ ...s, speed_pct: 73 }, null, false, false, true)[8]).toMatchObject({ value: "—", tone: "dim" });

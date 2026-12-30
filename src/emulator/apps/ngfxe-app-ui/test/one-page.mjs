@@ -46,11 +46,12 @@ import {
   state,
 } from "./drive.mjs";
 
-const MOUSE = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
+export const MOUSE =
+  "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
 
 /** The demo core's phones: the skins each is there with (`?skins=`), its card, whether it opens, and whether
  *  it has *Screen and keys* then. */
-const PHONES = {
+export const PHONES = {
   drawn: { skins: null, name: "Everyday phone" },
   photo: { skins: null, name: "Photo Phone" },
   poses: { skins: "poses", name: "Two-pose phone", opens: true },
@@ -69,11 +70,11 @@ const WINDOWS = {
   "1440x900": { width: 1440, height: 900, finger: false },
 };
 
-/** The bar's items by their marks, in the one order; the lid's is not on every phone. */
+/** The bar's items by their marks, in the one order; the lid's is not on every phone. The speed stands beside the bar's
+ *  free room: that lies before the status on a computer and after it on a phone, where the network is the first. */
 const ITEMS = {
   speed: "[data-speed]",
   network: "[data-net]",
-  sound: "[data-sound]",
   lid: "[data-pose-switch]",
   view: "[data-stage-view]",
   size: "[data-size-control]",
@@ -240,15 +241,25 @@ function wrongWith(at, { opens, finger, lies = 0 }) {
   const bad = [];
   const { bar, items } = at;
   if (bar === null) return [{ bar: "none" }];
-  // along the bar as it is read: a rail at the right begins at the page's foot
-  const along = (i) => (bar.rail === null ? i.x : bar.rail === "right" ? -(i.y + i.h) : i.y);
+  // along the bar as it is read: a rail at the right begins at the page's foot, which on a page turned clockwise in its
+  // window is at the window's left
+  const along = (i) => {
+    if (bar.rail === null) return i.x;
+    if (lies !== 0) return (lies === 90) === (bar.rail === "right") ? i.x : -(i.x + i.w);
+    return bar.rail === "right" ? -(i.y + i.h) : i.y;
+  };
   const order = [...items].sort((a, b) => along(a) - along(b)).map((i) => i.id);
   const due = Object.keys(ITEMS).filter((id) =>
     id === "lid" ? opens : id === "size" ? !finger : ["app", "hide"].includes(id) ? finger : true,
   );
+  if (finger) due.unshift(...due.splice(1, 1));
   if (order.join() !== due.join()) bad.push({ bar: "its items", are: order.join(" "), due: due.join(" ") });
   for (const [n, a] of items.entries()) {
-    for (const b of items.slice(n + 1)) if (meet(a, b)) bad.push({ bar: `${a.id} over ${b.id}`, a: say(a), b: say(b) });
+    // the arrow has a finger's breadth, over the end of the room beside the last item: none of what that says is under
+    // it, but for the edge of a letter at the narrowest
+    for (const b of items.slice(n + 1))
+      if (b.id === "hide" ? a.words.some((w) => meet(w, b, 2)) : meet(a, b))
+        bad.push({ bar: `${a.id} over ${b.id}`, a: say(a), b: say(b) });
     if (!bar.boxes.some((b) => within(a, b, 0.5)))
       bad.push({ bar: `${a.id} past its end`, is: say(a), of: bar.boxes.map(say) });
     // a line of words is measured with the room beside its first and last letter
@@ -460,7 +471,7 @@ export async function onePage({ page, url, opt }) {
 }
 
 /** The demo core's page with a phone's `skins`, held still; a real phone's is the app's own. */
-function address(url, { die, skins }) {
+export function address(url, { die, skins }) {
   const at = new URL(url);
   if (die !== undefined) return at.href;
   at.search = "";
@@ -469,7 +480,7 @@ function address(url, { die, skins }) {
 }
 
 /** The page's window made so large, as a phone's held so or a computer's. */
-async function sized(p, { width, height, finger }) {
+export async function windowOf(p, { width, height, finger }) {
   await p.send("Emulation.setDeviceMetricsOverride", {
     width,
     height,
@@ -478,6 +489,11 @@ async function sized(p, { width, height, finger }) {
     screenOrientation: width > height ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 },
   });
   if (finger) await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+}
+
+/** The same, once the page has settled in it, with its bar. */
+async function sized(p, window) {
+  await windowOf(p, window);
   await sleep(900);
   await barred(p);
 }

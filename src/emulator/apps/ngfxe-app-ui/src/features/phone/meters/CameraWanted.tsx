@@ -9,7 +9,7 @@ import { MeterItem, TONE } from "./MeterItem";
 
 export function CameraWanted({ ask }: { ask: AskSign }) {
   return (
-    <MeterItem said={ask.title} opens="config" again={ask.folded ? "camera" : null} data-camera-wanted="">
+    <MeterItem said={ask.title} opens="config" again={ask.folded ? ["camera"] : []} data-camera-wanted="">
       <span className={`inline-flex ${TONE.warn}`}>
         <CameraOffIcon aria-hidden="true" />
       </span>

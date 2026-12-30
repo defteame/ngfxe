@@ -594,16 +594,15 @@ const HOST_AUDIO_MS = 5000;
 
 /** The page's sound (page expression): `attached` once the phone's output is on the page's context
  *  (`window.__ngfxe.state().sound.out`), set in the same turn as the store hands the context over and judges it, so
- *  from then on the item says what the context does; `held`, the context held back. */
+ *  from then on it says what the context does; `held`, the context held back. */
 const SOUND = `(() => {
   const s = window.__ngfxe?.state().sound ?? null;
-  const item = !!document.querySelector('[data-indicator="sound"][data-sound="held"]');
-  return { attached: s !== null && s.out !== null, held: item || (s !== null && s.held) };
+  return { attached: s !== null && s.out !== null, held: s !== null && s.held };
 })()`;
 
 /** Starts the Demo phone from Home and waits for it to run and its sound to settle: Start's click makes the audio
- *  context, held until Chrome runs it (*Held*, *Tap anywhere for sound*), then *Silent*. It waits for the sound to be
- *  attached (`SOUND`; before then the item already reads *on*), then not held. Neither is masked: past
+ *  context, held until Chrome runs it (*Tap anywhere for sound*). It waits for the sound to be attached (`SOUND`),
+ *  then not held. Neither is masked: past
  *  `SOUND_SETTLES_MS` the screen fails in words, after checking that the host renders sound at all (`hostAudioRuns`).
  */
 async function startDemo(d, which = "Demo phone") {
@@ -3093,12 +3092,10 @@ function keySpread(png, dpr, pts) {
   return spreadAt(pngPixels(png), pts, at) ?? 0;
 }
 
-/** A hold of the page's sound showing on the page, the page's expression: the status's sound item held
- *  (`[data-indicator="sound"][data-sound="held"]`), or the note of it (*Click for sound*, *Tap anywhere for sound*:
- *  `src/model/status/heldWords.ts`). The signs any screen's shot would wait to be gone, waited on
+/** A hold of the page's sound showing on the page, the page's expression: the note of it (*Click for sound*, *Tap
+ *  anywhere for sound*: `src/model/status/heldWords.ts`). The signs any screen's shot would wait to be gone, waited on
  *  here for this screen's shots alone (`keysShot`) until `d.shot` waits on them for every screen. */
 const HOLD_SHOWS = `(() => {
-  if (document.querySelector('[data-indicator="sound"][data-sound="held"]')) return true;
   const text = document.body.innerText;
   return text.includes("Click for sound") || text.includes("Tap anywhere for sound");
 })()`;

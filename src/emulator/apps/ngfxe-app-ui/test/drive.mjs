@@ -481,6 +481,8 @@ export function stageFacts(p) {
       return copy.textContent.replace(/\\s+/g, " ").trim();
     };
     const text = (s) => { const el = group.querySelector(s); return el ? shown(el) : null; };
+    // the network is a sign: what it says is its name
+    const said = (el) => (el === null ? null : (el.getAttribute("aria-label") ?? ""));
     const bar = () => {
       const fb = foot.getBoundingClientRect();
       const gb = group.getBoundingClientRect();
@@ -489,8 +491,7 @@ export function stageFacts(p) {
         height: Math.round(fb.height),
         dsp: text("[data-dsp]"),
         speed: text("[data-speed]"),
-        net: text("[data-net]"),
-        lamps: [...group.querySelectorAll("[data-indicator]")].map((e) => (e.hasAttribute("data-lit") ? "*" : "") + shown(e)),
+        net: said(group.querySelector("[data-net]")),
         live: text("[data-live]"),
         buttons: group.querySelectorAll("button:not([data-relay])").length,
         relay: group.querySelector("button[data-relay]")?.dataset.relay ?? null,
@@ -504,7 +505,7 @@ export function stageFacts(p) {
       shell: document.querySelector("[data-shell]")?.dataset.shell ?? null,
       things: [...phone.parentElement.children].filter((c) => !c.matches("[inert][aria-hidden='true']")).length,
       on_stage: area.querySelectorAll(
-        "[data-status-panel], [data-panel-toggle], [data-dsp], [data-speed], [data-net], [data-indicator], [data-live]",
+        "[data-status-panel], [data-panel-toggle], [data-dsp], [data-speed], [data-net], [data-live]",
       ).length,
       // what stands beside the phone: the install queue while it is open, and in the strip of notes that it waits for a
       // restart and what it wants of this device (the stage's controls are the bar's)
@@ -525,8 +526,8 @@ export function stageFacts(p) {
 }
 
 /** Whether the stage is the phone alone and the bar a status bar (`stageFacts`), as every journey with a phone expects:
- *  none of its status on the stage or in the top bar, the bar one line with its five buttons (32 px high, 40 in the
- *  comfortable density; a phone's status line its three, 44 px high), whole, nothing scrolling sideways. The gateway's
+ *  none of its status on the stage or in the top bar, the bar one line with its three buttons (32 px high, 40 in the
+ *  comfortable density; a phone's status line its two, 44 px high), whole, nothing scrolling sideways. The gateway's
  *  sign may stand among them: a test's browser reaches no site, a person's may. */
 export function stageAlone(f) {
   const line = f.shell === "phone";
@@ -536,7 +537,7 @@ export function stageAlone(f) {
     f.keys === 0 &&
     f.in_top_bar === 0 &&
     f.bar !== null &&
-    f.bar.buttons === (line ? 3 : 5) &&
+    f.bar.buttons === (line ? 2 : 3) &&
     f.bar.one_line &&
     f.bar.whole &&
     !f.bar.sideways &&

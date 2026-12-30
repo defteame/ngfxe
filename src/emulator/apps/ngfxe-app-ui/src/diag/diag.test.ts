@@ -517,31 +517,42 @@ describe("the mark", () => {
     }
   });
 
-  it("opens its words above itself, kept on the window, and closes them at the next tap", () => {
+  it("opens its words above its bar, or beside one that stands upright, and closes them at the next tap", () => {
     const { footer } = bar();
     const off = showMark(document);
     const b = mark();
     if (!b) throw new Error("no mark");
-    const at = (left: number, top: number) => {
-      vi.spyOn(b, "getBoundingClientRect").mockReturnValue(
-        DOMRect.fromRect({ x: left, y: top, width: 80, height: 16 }),
-      );
+    const at = (e: Element, x: number, y: number, width: number, height: number) => {
+      vi.spyOn(e, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x, y, width, height }));
     };
     try {
-      // just above it, from its left edge, moved left as far as the window's right edge needs: the mark's place and the
-      // words' width (0 here: no layout) go to the words' own rule, which says it in the page's terms with no window
+      // just above the bar, from the mark's left edge, moved left as far as the window's right edge needs: the place and
+      // the words' width (0 here: no layout) go to the words' own rule, which says it in the page's terms with no window
       // size read
       const placed = () => ["--mark-top", "--mark-left", "--note-width"].map((p) => note()?.style.getPropertyValue(p));
-      at(10, 500);
+      at(footer, 0, 496, 800, 32);
+      at(b, 10, 500, 80, 24);
       b.click();
       expect(note()?.hidden).toBe(false);
-      expect(placed()).toEqual(["500px", "10px", "0px"]);
+      expect(placed()).toEqual(["496px", "10px", "0px"]);
       b.click();
       expect(note()?.hidden).toBe(true);
       // opened again where it stands now
-      at(300, 200);
+      at(footer, 0, 196, 800, 32);
+      at(b, 300, 200, 80, 24);
       b.click();
-      expect(placed()).toEqual(["200px", "300px", "0px"]);
+      expect(placed()).toEqual(["196px", "300px", "0px"]);
+      b.click();
+      // a page on its side, its bar at the right and at the left: over the stage, never over the bar's items
+      at(footer, 760, 0, 44, 368);
+      at(b, 764, 200, 36, 30);
+      b.click();
+      expect(placed()).toEqual(["234px", "756px", "0px"]);
+      b.click();
+      at(footer, 0, 0, 44, 368);
+      at(b, 4, 140, 36, 30);
+      b.click();
+      expect(placed()).toEqual(["174px", "48px", "0px"]);
     } finally {
       off();
       footer.remove();

@@ -83,7 +83,7 @@ export function outOfBand(rows, at, ms) {
 
 /** The scenes, over e2e.mjs's helpers: its page (`page`), waits and readings, the sound tap's script, the run's options
  *  and the app's address. */
-export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation, audible, SOUND_TAP, opt, url }) {
+export function soundScenes({ page, stillScreen, soundGoes, fingerTap, toStation, audible, SOUND_TAP, opt, url }) {
   /** WebKit's interruptions of a page's sound (Safari and every iOS browser) played on the page's real AudioContexts
    *  (`page`'s `preload`). When the page is hidden, the newest context goes as `window.__webkit.next` says, the real
    *  one suspended under it:
@@ -598,11 +598,9 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
         await until(async () => ((await p.eval(layers)) <= before ? true : null), 5000, "View closed again");
       };
       const sign = async (want, ms) =>
-        until(
-          async () => ((await soundItem(p))?.out === want ? true : null),
-          ms,
-          `the status bar's sound ${want}`,
-        ).catch(() => false);
+        until(async () => ((await soundGoes(p)) === want ? true : null), ms, `the phone's sound ${want}`).catch(
+          () => false,
+        );
       const returns = [];
       for (const how of ["frozen", "suspended", "interrupted", "interrupted-still", "dead", "silent"]) {
         await tuneAhead(p);

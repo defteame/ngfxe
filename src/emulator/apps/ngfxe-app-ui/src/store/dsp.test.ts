@@ -76,9 +76,13 @@ describe("the DSP", () => {
     const p = h.store.getState().phone;
     expect(p).not.toBeNull();
     if (!p) return;
-    const title = (now: Pick<PhoneStatus, "speed_pct" | "paused">, state: PhoneState = "running") =>
-      titleOf(p.face.title, { state, status: now }, now.speed_pct);
+    type Now = Pick<PhoneStatus, "speed_pct" | "paused"> & { fast?: boolean };
+    const title = ({ speed_pct, paused, fast = false }: Now, state: PhoneState = "running") =>
+      titleOf(p.face.title, { state, status: { paused, fast } }, speed_pct);
     expect(title({ speed_pct: 24, paused: false })).toBe(`${phoneTitle(p.face.title)} · 24 %`);
+    // at real time no more than that; more is an unlimited phone's
+    expect(title({ speed_pct: 111, paused: false })).toBe(`${phoneTitle(p.face.title)} · 100 %`);
+    expect(title({ speed_pct: 111, paused: false, fast: true })).toBe(`${phoneTitle(p.face.title)} · 111 %`);
     // the core's title in the page's words: the em dash, not the program's name at its head
     expect(phoneTitle("ngfxe -- Nokia 6220 (RH-20) -- RH-20 V a4.08")).toBe("Nokia 6220 (RH-20) — RH-20 V a4.08");
     // the DSP is named nowhere in the title now; paused, the title says so in place of the speed

@@ -19,7 +19,7 @@ const fail = (why) => {
 function holdPage(held) {
   const captures = [];
   const said = [];
-  const shown = () => (held() ? "the sound sign held; the note: Tap anywhere for sound" : null);
+  const shown = () => (held() ? "the note: Tap anywhere for sound" : null);
   return {
     captures,
     said,
@@ -96,7 +96,7 @@ test("a hold that comes back into every capture fails the state in words, after 
 test("a hold that stays fails the state before any capture, as before", async () => {
   const p = holdPage(() => true);
   await assert.rejects(unheldCapture(p, "phone-diag__1024__finger__light", p.capture, { fail, say: p.say }), (e) => {
-    assert.match(e.message, /^the page's sound held at the shot: the sound sign held/);
+    assert.match(e.message, /^the page's sound held at the shot: the note: /);
     return true;
   });
   assert.equal(p.captures.length, 0);

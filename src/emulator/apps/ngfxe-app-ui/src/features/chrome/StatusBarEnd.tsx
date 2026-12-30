@@ -8,14 +8,15 @@ import type { ReactNode } from "react";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { BarSep } from "./BarSep";
 import { BAR_GROUND } from "./StatusBar";
+import styles from "./StatusBar.module.css";
 
 export function StatusBarEnd({ children }: { children: ReactNode }) {
   return (
     <div
-      className={cn(BAR_GROUND, "gap-0.5 pr-[max(calc(var(--spacing)*0.5),var(--safe-right))] text-foreground")}
+      className={cn(BAR_GROUND, styles.end, "pr-[max(calc(var(--spacing)*0.5),var(--safe-right))] text-foreground")}
       data-status-bar-end=""
     >
-      <BarSep edge />
+      <BarSep />
       {children}
     </div>
   );

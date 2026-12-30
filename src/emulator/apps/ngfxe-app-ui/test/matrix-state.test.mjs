@@ -24,7 +24,7 @@ function piece({ heldAt = [] } = {}) {
   });
   /** The matrix's shot: refused while the sound holds (`Lost`, as the matrix's), else the page recorded as shot. */
   const shot = async (name) => {
-    if (heldAt.includes(name)) throw new Lost("the page's sound held at the shot: the sound sign held");
+    if (heldAt.includes(name)) throw new Lost("the page's sound held at the shot: the note: Tap anywhere for sound");
     shots.push({ name, ...page });
   };
   /** The diagnostics mark put on the page, and what takes it off (`diagMark`'s). */
@@ -44,7 +44,9 @@ test("a state lost at its shot still undoes what it changed: the state after it 
     await p.shot("phone-diag");
   });
   await p.run.state("phone-palette", () => p.shot("phone-palette"));
-  assert.deepEqual(p.lost, ["phone-diag__1024__finger__light: the page's sound held at the shot: the sound sign held"]);
+  assert.deepEqual(p.lost, [
+    "phone-diag__1024__finger__light: the page's sound held at the shot: the note: Tap anywhere for sound",
+  ]);
   assert.deepEqual(
     p.shots.map((s) => [s.name, s.diag]),
     [["phone-palette", false]],

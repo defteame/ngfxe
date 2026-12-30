@@ -12,6 +12,7 @@ import { DSP_RUNNING } from "@ngfxe/core";
 import { DEFAULT_DSP } from "../../core/dsp";
 import type { DspMode, PhoneState, PhoneStatus } from "../../core/types";
 import { dashes } from "../../shared/lib/text";
+import { pctSaid } from "../status/meterWords";
 import { failed } from "../status/status";
 
 /** The launcher's offers in order, LLE (the default) then HLE: each its name, then what it lacks after the colon. */
@@ -67,10 +68,16 @@ export function phoneTitle(title: string): string {
  *  once the phone has failed). */
 export function titleOf(
   title: string,
-  { state, status }: { state: PhoneState; status: Pick<PhoneStatus, "paused"> },
+  { state, status }: { state: PhoneState; status: Pick<PhoneStatus, "paused" | "fast"> },
   speed_pct: number,
 ): string {
-  const speed = failed(state) ? "" : status.paused ? " · paused" : speed_pct === 0 ? "" : ` · ${speed_pct} %`;
+  const speed = failed(state)
+    ? ""
+    : status.paused
+      ? " · paused"
+      : speed_pct === 0
+        ? ""
+        : ` · ${pctSaid({ speed_pct, fast: status.fast })} %`;
   return `${phoneTitle(title)}${speed}`;
 }
 

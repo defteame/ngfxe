@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the phone view shows of the machine, in words (`ngfxe_app_proto::status`: the status card's rows, the
-// connectors, the vibra's and sound's indicators, the screen's dimming), and the step count under the machine time.
+// connectors, where the sound goes, the screen's dimming), and the step count under the machine time.
 
 import type { OldSnapshot, PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
 import { ALL_PHONES } from "../home/words";
@@ -60,13 +60,15 @@ export function statusSeen(s: PhoneStatus): PhoneStatus {
 /** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
  *  beside the internet's line while a problem lasts). `secondCore`: a second core was asked for (`?secondcore=on`), so
  *  how long the phone has run on it is a row. `dark`: it charges a battery too empty to start (`./emptyBattery.ts`),
- *  so it is off, whatever its power says. `stands`: the phone has failed, so it has no speed. */
+ *  so it is off, whatever its power says. `stands`: the phone has failed, so it has no speed. `sound`: the sound's row
+ *  (`soundRow`), which says where it goes too. */
 export function statusRows(
   s: PhoneStatus,
   relay: RelayHealth | null = null,
   secondCore = false,
   dark = false,
   stands = false,
+  sound = soundRow(s),
 ): StatusRow[] {
   const rows: StatusRow[] = [];
   const on = s.powered && !dark;
@@ -82,8 +84,7 @@ export function statusRows(
       ? { label: "Vibra", value: `Running (level ${s.vibra_level})`, tone: "warn" }
       : { label: "Vibra", value: "Off", tone: "text" },
   );
-  const sound = s.sound && s.sound_hz !== 0 ? `Tone ${s.sound_hz} Hz` : s.sound ? "Playing" : "Silent";
-  rows.push({ label: "Sound", value: sound, tone: "text" });
+  rows.push(sound);
   if (s.dsp_left_out !== undefined) rows.push(LEFT_OUT_ROW);
   let battery: string;
   if (s.battery_cell) {
@@ -135,6 +136,9 @@ export function statusRows(
   } else if (s.speed_pct !== 0 && s.speed_pct < 97) {
     // this computer cannot keep up: shown, not hidden
     rows.push({ label: speed, value: `${s.speed_pct} % of real time`, tone: "warn" });
+  } else if (s.speed_pct !== 0) {
+    // the last second's own figure: over 100 the phone makes up for a moment it lost
+    rows.push({ label: speed, value: `${SPEED.realtime} (${s.speed_pct} %)`, tone: "text" });
   } else {
     rows.push({ label: speed, value: s.fast ? SPEED.unlimited : SPEED.realtime, tone: "text" });
   }
@@ -195,17 +199,6 @@ export function plugState(
   }
 }
 
-type IndicatorKind = "vibra" | "sound";
-
-/** One status bar indicator (the phone's vibra and sound): its value in a few words whose width its slot keeps,
- *  whether it is lit, and its whole state (tooltip and accessible name). */
-export interface Indicator {
-  kind: IndicatorKind;
-  value: string;
-  lit: boolean;
-  said: string;
-}
-
 /** Where the phone's sound goes on this page: through the speakers (`on`), nowhere because the phone's option says so
  *  (`off`) or because the computer has no sound output (`none`), or held back by the browser until a click or key
  *  (`held`: the autoplay rule). */
@@ -218,46 +211,15 @@ export function soundOut(s: Pick<PhoneStatus, "no_sound">, sound: boolean, held:
   return held ? "held" : "on";
 }
 
-/** The indicator's value and words where the sound is not heard. */
-const UNHEARD: Readonly<Record<Exclude<SoundOut, "on" | "held">, readonly [value: string, said: string]>> = {
-  off: ["Off", "Sound: off"],
-  none: ["None", `Sound: ${NO_OUTPUT.charAt(0).toLowerCase()}${NO_OUTPUT.slice(1)}`],
-};
-
-/** The status bar's indicators: vibra, sound; a phone that is off lights neither. The sound shows what the phone plays and, where it is not heard (`out`), that it is off or held and how to hear it (a tap
- *  under touch, `touch`; a click elsewhere): a silent phone with its sound on is not muted. */
-export function indicators(s: SteadyStatus, out: SoundOut = "on", touch = false): Indicator[] {
-  const on = s.powered;
-  const off = on ? "" : " (the phone is off)";
-  const vibra = on && s.vibra;
-  const sound = on && s.sound;
-  const pitch = sound && s.sound_hz !== 0;
-  return [
-    {
-      kind: "vibra",
-      value: vibra ? "On" : "Off",
-      lit: vibra,
-      said: `Vibra: ${vibra ? `running (level ${s.vibra_level})` : "off"}${off}`,
-    },
-    out === "on"
-      ? {
-          kind: "sound",
-          value: pitch ? `${s.sound_hz} Hz` : sound ? "Playing" : "Silent",
-          lit: sound,
-          said: `Sound: ${pitch ? `tone ${s.sound_hz} Hz` : sound ? "playing" : "silent"}${off}`,
-        }
-      : {
-          kind: "sound",
-          value: out === "held" ? "Held" : UNHEARD[out][0],
-          lit: false,
-          said:
-            out !== "held"
-              ? UNHEARD[out][1]
-              : touch
-                ? `Sound held: ${TAP_FOR_SOUND.toLowerCase()}`
-                : "Sound held: click to hear it",
-        },
-  ];
+/** The status card's row of the sound: what the phone plays, or, where it is not heard (`out`), that it is off, that
+ *  the computer has no output, or that it is held and how to hear it (a tap under touch, `touch`; a click elsewhere): a
+ *  silent phone with its sound on is not muted. */
+export function soundRow(s: Pick<PhoneStatus, "sound" | "sound_hz">, out: SoundOut = "on", touch = false): StatusRow {
+  const row = (value: string, tone: StatusRow["tone"]): StatusRow => ({ label: "Sound", value, tone });
+  if (out === "off") return row("Off", "dim");
+  if (out === "none") return row(NO_OUTPUT, "warn");
+  if (out === "held") return row(`Held: ${touch ? TAP_FOR_SOUND.toLowerCase() : "click to hear it"}`, "warn");
+  return row(s.sound && s.sound_hz !== 0 ? `Tone ${s.sound_hz} Hz` : s.sound ? "Playing" : "Silent", "text");
 }
 
 /** The screen as its light fades (the core's rule): the percent the face's views dim it to; screenshots are never
@@ -321,6 +283,11 @@ export function emptyStatus(): PhoneStatus {
     },
     compass: "none",
   };
+}
+
+/** This device's camera or microphone is the phone's now. */
+export function liveNow(s: Pick<PhoneStatus, "live_camera" | "live_mic">): boolean {
+  return s.live_camera !== null || s.live_mic !== null;
 }
 
 /** A failure the window shows with the log's tail and the recovery it offers. */

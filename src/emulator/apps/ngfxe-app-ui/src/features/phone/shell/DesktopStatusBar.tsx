@@ -4,10 +4,11 @@
 // pointer, its name (a connector's: that it plugs in or out) then its PC keys, whole or not at all; else, until a
 // person has typed on a phone's keyboard, that theirs types on it, with the way to all its keys
 // (`../names/TypeHint.tsx`). The phone's state is the top bar's alone. The hint takes the room the rest leaves, never
-// less than its floor (`data-hint-floor`: the longest key name, 11rem); below that the meters and a development build's
-// mark give way; its whole text is its tooltip. At its right the phone's status (`../meters/StatusItems.tsx`): DSP,
-// speed, network, vibra, sound, LIVE and *Not saved*, as the window's width (`barShape`) and the bar's room
-// (`./useBarFit.ts`) allow, never on two lines. While the menu's drawer stands over the
+// less than its floor (`data-hint-floor`: the longest key name, 11rem, and less while something is live or wrong, whose
+// words stand there then); below that the meters and a development build's mark give way; its whole text is its tooltip.
+// At its right the phone's status (`../meters/StatusItems.tsx`): the speed, beside the hint's room, LIVE and *Not
+// saved*, DSP and network, as the window's width (`barShape`) and the bar's room (`./useBarFit.ts`) allow, never on two
+// lines. While the menu's drawer stands over the
 // bar's start (a narrower window's), the hint's words start past the drawer's edge, never under it; the meters keep
 // their place, and where the hint has no room past the drawer, its words give way.
 
@@ -118,17 +119,11 @@ export function DesktopStatusBar({
   // whole where what it holds may have grown (shape, state word, density, the meters' set)
   const relay = phone?.status.internet != null && gateway !== null ? (relayItem(gateway)?.text ?? "") : "";
   const held = phone
-    ? [
-        phone.status.net,
-        phone.status.net_name,
-        phone.status.telephone,
-        phone.status.live_camera,
-        phone.status.live_mic,
-        asks.camera !== null,
-        notKept(phone.status),
-      ]
+    ? [phone.status.live_camera, phone.status.live_mic, asks.camera !== null, asks.mic !== null, notKept(phone.status)]
     : [];
   const shape = useBarFit(bar, table, JSON.stringify([table, density, relay, held]));
+  // what comes and goes takes its room from the hint's first: the items that are always there keep their words
+  const comes = relay !== "" || held.some(Boolean);
   const typeHint = useTypeHint(phone);
   // what is said: a key's name apart from its keys (`tail`), which give way first
   let text: string | null;
@@ -177,7 +172,11 @@ export function DesktopStatusBar({
           data-tone={tone}
           data-hint=""
         >
-          <span aria-hidden="true" className="invisible absolute inset-y-0 left-0 w-44" data-hint-floor="" />
+          <span
+            aria-hidden="true"
+            className={cn("invisible absolute inset-y-0 left-0", comes ? "w-20" : "w-44")}
+            data-hint-floor=""
+          />
           {/* the drawer over the bar's start: the words past its edge, cut where the hint ends before it */}
           {drawer === null ? null : (
             <span aria-hidden="true" className={cn("shrink-0", PAST_DRAWER[drawer])} data-hint-past={drawer} />
@@ -216,11 +215,11 @@ export function DesktopStatusBar({
         <>
           {/* where the hint is not shown, the status keeps to the bar's right end */}
           {shape.hint ? null : <span className="flex-1" aria-hidden="true" />}
-          <StatusItems status={phone.status} dsp={dsp} shape={shape} sound={out} failed={failed(phone.state)} />
+          <StatusItems status={phone.status} dsp={dsp} shape={shape} failed={failed(phone.state)} />
         </>
       ) : null}
       {/* a development build's diagnostics mark: the bar's last item, before what joins its end */}
-      <DiagSlot />
+      <DiagSlot words={shape.mark || !phone} />
       <div className="sr-only" role="status" aria-live="polite">
         {notice?.text ?? switching ?? ""}
       </div>

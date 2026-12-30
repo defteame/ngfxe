@@ -86,6 +86,11 @@ export function relayItem(h: RelayHealth): RelayItem | null {
   }
 }
 
+/** The gateway fails a phone that uses it (`internet`, its status's): what the bar says then. */
+export function relayFails(internet: unknown, h: RelayHealth | null): boolean {
+  return internet != null && h !== null && relayItem(h) !== null;
+}
+
 /** The Status tab's words for `h` beside the internet's line, or null while it works. */
 export function relayStatus(h: RelayHealth): string | null {
   const item = relayItem(h);

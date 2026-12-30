@@ -9,6 +9,8 @@
   --row: var(--spacing-control);
   /* how far from the glass's edge the sign's middle is: in the middle of the bar, or of the place that is left */
   --in: calc(var(--row) / 2);
+  /* what the sign keeps from the glass's end besides half a finger's target */
+  --aside: 0px;
 
   position: absolute;
   z-index: var(--z-chrome);
@@ -20,6 +22,9 @@
 
 .corner[data-row="status"] {
   --row: max(calc(var(--spacing) * 8), var(--spacing-control-sm));
+  /* a pointer's smaller target: the sign ends as far from the window's edge as the bar's last item does without it
+     (`../../chrome/StatusBar.module.css`) */
+  --aside: max(0px, calc(1.125rem - var(--spacing-target) / 2));
 }
 
 .corner[data-away] {
@@ -29,9 +34,9 @@
 .corner[data-at="foot"] {
   right: 0;
   bottom: 0;
-  width: calc(var(--spacing-target) + var(--safe-right));
+  width: calc(var(--spacing-target) + var(--aside) + var(--safe-right));
   height: calc(var(--row) + var(--safe-bottom));
-  padding-right: var(--safe-right);
+  padding-right: calc(var(--aside) + var(--safe-right));
   padding-bottom: var(--safe-bottom);
 }
 
@@ -147,11 +152,11 @@
 
 /* down to the glass's edge, as the hidden bar's place is: a second press at the first one's point undoes it */
 .corner[data-at="foot"]:not([data-away]) > button::after {
-  inset: -0.25rem 0 calc(-0.25rem - var(--safe-bottom));
+  inset: -0.25rem calc(-1 * var(--aside)) calc(-0.25rem - var(--safe-bottom)) 0;
 }
 
 .corner[data-at="foot"][data-wide] > button::after {
-  inset: calc(var(--deep) - var(--spacing-target)) 0 0;
+  inset: calc(var(--deep) - var(--spacing-target)) calc(-1 * var(--aside)) 0 0;
 }
 
 .corner[data-at="right"][data-wide] > button::after {
@@ -170,7 +175,7 @@
 }
 
 .corner[data-at="foot"] > .sign {
-  right: calc(var(--safe-right) + var(--spacing-target) / 2);
+  right: calc(var(--safe-right) + var(--aside) + var(--spacing-target) / 2);
   bottom: var(--safe-bottom);
   translate: 50% calc(50% - var(--in));
 }
@@ -253,6 +258,8 @@
   border-radius: 0.5625rem;
   background: var(--live);
   color: var(--live-foreground);
+  /* the stage's colour round it, as the chevron's rim: a silver case is nearly as bright as the mark */
+  box-shadow: 0 0 0 1px var(--stage);
 }
 
 .live svg {
@@ -277,14 +284,27 @@
   margin-top: 0.875rem;
 }
 
-/* how many notices wait, beside the sign: along a side towards the phone, whose keys begin under the arrow there */
+/* how many notices wait: beside the sign, and along a side past it towards the glass's end, where nothing of the phone
+   is. Two signs of what is live reach nearly to that end: there the app's button alone has the count */
 .sign [data-held-notices] {
   top: 50%;
   right: calc(100% + 0.125rem);
   translate: 0 -50%;
 }
 
-.corner[data-at="left"] [data-held-notices] {
+.corner:is([data-at="right"], [data-at="left"]) [data-held-notices] {
+  top: auto;
   right: auto;
-  left: calc(100% + 0.125rem);
+  bottom: calc(100% + 0.375rem);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.corner[data-at="left"] [data-held-notices] {
+  top: calc(100% + 0.375rem);
+  bottom: auto;
+}
+
+.corner:is([data-at="right"], [data-at="left"]) .live:has(svg + svg) ~ [data-held-notices] {
+  display: none;
 }

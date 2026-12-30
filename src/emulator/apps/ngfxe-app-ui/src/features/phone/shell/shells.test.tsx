@@ -100,8 +100,8 @@ describe("the desktop's shell", () => {
     expect(document.querySelector("[data-shell]")).toHaveAttribute("data-shell", "desktop");
     expect(screen.getByRole("menubar", { name: "The phone's menus" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Menu sections" })).toBeInTheDocument();
-    // the status bar: the meters registered for the bar — the speed, the network and the sound the phone's status
-    // line has too —, and at its end the View menu and the size control; no phone's controls
+    // the status bar: the meters registered for the bar — the speed and the network the phone's status line has
+    // too —, and at its end the View menu and the size control; no phone's controls
     const bar = screen.getByRole("contentinfo");
     // the way Home first, as the other pages' bars have it (← All phones, no title); no Stop in the bar
     const banner = screen.getByRole("banner");
@@ -114,7 +114,7 @@ describe("the desktop's shell", () => {
     const meters = within(bar)
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, ""));
-    expect(meters).toEqual(expect.arrayContaining(["Speed", "Network", "Sound"]));
+    expect(meters).toEqual(expect.arrayContaining(["Speed", "Network"]));
     expect(document.querySelector("[data-status-bar-end] [data-stage-view]")).not.toBeNull();
     expect(document.querySelector("[data-status-bar-end] [data-size-control]")).not.toBeNull();
     expect(document.querySelector("[data-stage-corner] button")).toBeNull();
@@ -363,22 +363,21 @@ describe("the phone's shell", () => {
     // what hides it is over its end, the page's own
     expect(screen.getByRole("button", { name: "Hide bar" })).toHaveAttribute("aria-expanded", "true");
     expect(within(line).queryByRole("button", { name: "Hide bar" })).toBeNull();
-    // the meters in the toasts' band, before the controls: the speed, the network's bars and the sound at every
-    // width; the time and the cell's name where all the rest has its room (`line.test.ts`)
+    // the meters in the toasts' band, before the controls: the speed and the network's bars at every
+    // width (`line.test.ts`)
     const band = must(line.querySelector<HTMLElement>("[data-toast-band]"));
     expect(band).not.toContainElement(controls);
     expect(
       within(band)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, "")),
-    ).toEqual(["Speed", "Network", "Sound"]);
-    // the line keeps its live status whatever needs the person (a toast says that over it): the sound held back, its
-    // meter says so, the speed still there; a notice read out, never in the status's place
+    ).toEqual(["Network", "Speed"]);
+    // the line keeps its live status whatever needs the person (a toast says that over it): the sound held back, a
+    // notice read out, never in the status's place
     act(() => {
       h.store.setState({ soundHeld: true });
     });
     expect(line.querySelector("[data-hint]")).toBeNull();
-    expect(must(line.querySelector('[data-indicator="sound"]'))).toHaveAttribute("data-sound", "held");
     expect(line.querySelector("[data-speed]")).not.toBeNull();
     act(() => {
       h.store.setState({ soundHeld: false });
@@ -387,7 +386,7 @@ describe("the phone's shell", () => {
     expect(line.querySelector("[data-hint]")).toBeNull();
     expect(line.querySelector("[data-speed]")).not.toBeNull();
     expect(within(line).getByRole("status")).toHaveTextContent("Saved");
-    // your camera and your microphone in use: a lamp each after the three; gone with them
+    // your camera and your microphone in use: a lamp each beside the speed, in one item; gone with them
     const running = h.store.getState().phone;
     if (!running) throw new Error("no phone");
     const status = running.status;
@@ -400,12 +399,12 @@ describe("the phone's shell", () => {
       within(band)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")?.replace(/:.*$/, "")),
-    ).toEqual(["Speed", "Network", "Sound", "Camera in use", "Microphone in use"]);
+    ).toEqual(["Network", "Camera and microphone in use", "Speed"]);
     act(() => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
     });
     expect(band.querySelector("[data-live-lamp]")).toBeNull();
-    // a phone that isn't being saved: the mark whole after them
+    // a phone that isn't being saved: its mark there, a sign where there is no room for its words
     act(() => {
       h.store.setState((s) => ({
         phone: s.phone && { ...s.phone, status: { ...status, not_kept: "the disk is full" } },
@@ -415,7 +414,8 @@ describe("the phone's shell", () => {
       within(band)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual([expect.stringContaining("%"), "", "", "Not saved"]);
+    ).toEqual(["", "", expect.stringContaining("%")]);
+    expect(band.querySelector("[data-not-kept] svg")).not.toBeNull();
     act(() => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
     });
@@ -888,7 +888,7 @@ describe("the phone's bar hidden", () => {
     const names = within(line)
       .getAllByRole("button")
       .map((b) => (b.getAttribute("aria-label") ?? b.textContent).replace(/:.*$/, ""));
-    expect(names).toEqual(["Speed", "Network", "Sound", "View", APP_WORD]);
+    expect(names).toEqual(["Network", "Speed", "View", APP_WORD]);
     const tab = must(document.querySelector<HTMLElement>("[data-bar-corner]"));
     expect(tab).toHaveAttribute("data-at", "right");
     const toggle = screen.getByRole("button", { name: "Hide bar" });
@@ -1149,7 +1149,6 @@ describe("the meters' registry", () => {
     if (p === null) throw new Error("no phone");
     const added: Meter = {
       id: "added",
-      group: "live",
       at: ["bar", "line"],
       View: () => <span data-added="">A meter added once</span>,
     };
@@ -1231,11 +1230,7 @@ describe("a phone that opens", () => {
       });
       expect(names(controls())).toEqual([pose(h) === 0 ? "Open lid" : "Close lid", "View", APP_WORD]);
       expect(controls().querySelectorAll("svg")).toHaveLength(3);
-      expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual([
-        "Speed",
-        "Network",
-        "Sound",
-      ]);
+      expect(names(must(document.querySelector<HTMLElement>("[data-toast-band]")))).toEqual(["Network", "Speed"]);
       return button().textContent;
     };
     expect([393, 360, 320].map(at)).toEqual(["Open lid", "Open lid", "Lid"]);

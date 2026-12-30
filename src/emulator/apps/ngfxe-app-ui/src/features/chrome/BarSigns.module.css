@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The signs in the bars under and beside the stage (`./StatusBar.tsx`, `../phone/shell/PhoneStatusLine.tsx`). A sign is
+   drawn in the middle of a square, and what of that it leaves empty is another part for each: an eye is wide, a plus is
+   not. In a bar a sign takes only the length that it fills, so that the gaps are the same to the eye, from what one item
+   draws to what the next does. How much is empty at either side (`--at-sides`) and over and under it (`--at-ends`), in
+   parts of 24, is the drawing's own. */
+.row svg,
+.rail svg {
+  --at-sides: 1;
+  --at-ends: 1;
+}
+
+.row :global(:is(.lucide-minus, .lucide-plus, .lucide-mic, .lucide-pause, .lucide-hourglass)) {
+  --at-sides: 4;
+}
+
+.row :global(:is(.lucide-menu, .lucide-zap)) {
+  --at-sides: 3;
+}
+
+.row :global(.lucide-chevron-down) {
+  --at-sides: 5;
+}
+
+.rail :global(:is(.lucide-eye, .lucide-menu)) {
+  --at-ends: 4;
+}
+
+.rail :global(:is(.lucide-gauge, .lucide-lid)) {
+  --at-ends: 3.5;
+}
+
+.rail :global(.lucide-camera) {
+  --at-ends: 3;
+}
+
+.rail :global(.lucide-pause) {
+  --at-ends: 2;
+}
+
+.row svg {
+  margin-inline: calc(var(--spacing-icon-xs) * var(--at-sides) / -24);
+}
+
+.rail svg {
+  margin-block: calc(var(--spacing-icon-xs) * var(--at-ends) / -24);
+}

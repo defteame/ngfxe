@@ -52,7 +52,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
     if (wide && form && open) store.getState().setSheet(false);
   }, [store, wide, form, open]);
   const section = useSectionShown();
-  const title = useApp((s) => phoneName(s, phone.key) ?? titleOf(phone.face.title, phone, s.pulse.speed_pct));
+  const title = useApp((s) => phoneName(s, phone.key) ?? titleOf(phone.face.title, phone, s.pulse.pace.pct));
   const tabs = sheetTabs(useSections());
   const tab = tabs.some((t) => t.id === section);
   // the tab shown before a sub-page (a section from the ⋯): where its way back goes

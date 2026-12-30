@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The items of a larger window's bar under its page (`./StatusBar.tsx`, `./StatusBarEnd.tsx`): each is as long as what it
+   draws (a sign as what it fills, `./BarSigns.module.css`) and has the same room on either side, so there is one gap
+   between any two, and a rule (`./BarSep.tsx`) stands in the middle of one. The room is what a sign alone needs for a
+   target, at least 10 px. */
+.bar {
+  --half: max(0.625rem, calc((var(--spacing-target) - var(--spacing-icon-xs)) / 2));
+}
+
+.bar :is([data-meters], [data-diag-slot]) > button,
+.end button {
+  min-width: 0;
+  padding-inline: var(--half);
+}
+
+/* what has a ground of its own has the room round it */
+.bar [data-meters] > :is([data-live], [data-not-kept]) {
+  margin-inline: var(--half);
+}
+
+/* the place of the bars' arrow, which stands over it (`../phone/shell/BarCorner.tsx`): the arrow's sign as far from the
+   last item as that is from its neighbour. The arrow is measured from the glass's edge, so the end's own padding is no
+   part of it */
+.end [data-bar-end] {
+  --aside: max(0px, calc(1.125rem - var(--spacing-target) / 2));
+
+  width: calc(var(--aside) + var(--spacing-target) / 2 + 0.5rem + var(--half));
+  margin-inline-end: min(0px, calc(var(--safe-right) - 0.125rem));
+}

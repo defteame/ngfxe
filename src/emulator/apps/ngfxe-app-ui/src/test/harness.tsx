@@ -192,7 +192,8 @@ export function handCore(opts: MockOptions = { tickMs: 20 }): {
 export function reportOf(h: Harness, now: Partial<PhoneStatus>): PhoneStatus {
   const { phone, pulse } = h.store.getState();
   if (phone === null) throw new Error("no phone runs");
-  return { ...phone.status, ...pulse, ...now };
+  const { pace: _, ...moving } = pulse;
+  return { ...phone.status, ...moving, ...now };
 }
 
 /** A started store with its phone `key` (none: the store's selected one) powered on and running; no page rendered. */

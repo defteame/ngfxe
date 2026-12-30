@@ -35,6 +35,8 @@
 //            network item opening Status and its speed item Actions, the phone's box unchanged)
 //   one-page  (--phones, --windows; --shots DIR) one bar, one View and one App for every phone, and nothing of the app over
 //            its display or its keys, in every way it is shown (`./one-page.mjs`)
+//   bar-even  (--phones; --windows; --shots DIR) the bar round a running phone is even: one gap between any two items, the
+//            signs on one line, nothing outside it or under its arrow, nothing moved by a figure (`./bar-even.mjs`)
 //   bars     (--phones; --shots DIR) a phone's bar comes back at one press and goes at the next, in every state of the
 //            page and after every other (`./bars.mjs`)
 //   turns    (--phones; --windows; --parts; --shots DIR; --dies DIRS) a phone's window turned, in each browser's own
@@ -271,6 +273,7 @@ import { cardExport } from "./card-export.mjs";
 import { drivesExport } from "./drives-export.mjs";
 import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
+import { barEven } from "./bar-even.mjs";
 import { barWidths } from "./bar-widths.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
 import { clearedScenes } from "./cleared.mjs";
@@ -704,7 +707,7 @@ async function test_log_burst() {
     });
     await powerOn(p, 1);
     // the stage and status bar on a desktop's window: the phone alone on the stage (a kept panel in the profile is
-    // ignored), the bar one line with every item in words; clicking an item opens its menu section, the phone keeping
+    // ignored), the bar one line of its items; clicking an item opens its menu section, the phone keeping
     // its place and size each time
     await p.eval(`localStorage.setItem("ngfxe.panel", "collapsed")`);
     const first = await stageFacts(p);
@@ -717,7 +720,6 @@ async function test_log_burst() {
     const fromNet = await opened("[data-net]", "status");
     const atStatus = await stageFacts(p);
     const fromSpeed = await opened("[data-speed]", "actions");
-    const fromVibra = await opened('[data-indicator="vibra"]', "status");
     const fromDsp = await opened("[data-dsp]", "config");
     const again = await stageFacts(p);
     const same = (a, b) => JSON.stringify([a.phone, a.scale]) === JSON.stringify([b.phone, b.scale]);
@@ -727,19 +729,16 @@ async function test_log_burst() {
         first.corner === 0 &&
         first.bar.dsp === "HLE" &&
         first.bar.speed === "100 %" &&
-        first.bar.net.length > 0 &&
-        first.bar.lamps.length === 2 &&
-        first.bar.lamps.every((l) => l.replace("*", "").length > 0) &&
+        /^Network: ./.test(first.bar.net) &&
         first.bar.live === null &&
         first.bar.hint > 100 &&
         fromNet === "status" &&
         fromSpeed === "actions" &&
-        fromVibra === "status" &&
         fromDsp === "config" &&
         same(first, atStatus) &&
         same(first, again),
       first,
-      opened: { net: fromNet, speed: fromSpeed, vibra: fromVibra, dsp: fromDsp },
+      opened: { net: fromNet, speed: fromSpeed, dsp: fromDsp },
     };
     await menuSection(p, "logs");
     await click(p, '[role="menuitem"]', "Emulator");
@@ -1128,13 +1127,12 @@ async function test_phone_size() {
         lcd.left + lcd.width <= lcd.vw &&
         !!down &&
         stageAlone(stage) &&
-        // the phone's bar: the signs of the speed, the network and the sound beside its controls; no DSP
+        // the phone's bar: the signs of the speed and the network beside its controls; no DSP
         stage.shell === "phone" &&
         stage.bar.dsp === null &&
-        stage.bar.net !== null &&
+        /^Network: ./.test(stage.bar.net) &&
         speed.sign >= 12 &&
         /^Speed: ./.test(speed.said) &&
-        stage.bar.lamps.every((l) => l.replace("*", "") === "") &&
         stage.bar.hint <= 1 &&
         generic.ok &&
         errors.length === 0,
@@ -4982,13 +4980,24 @@ async function contextsRun(p) {
   return now.map(([st]) => st);
 }
 
-/** The status bar's sound item as it stands: where the sound goes (`data-sound`: on, off, held) and its name. */
-async function soundItem(p) {
+/** Where the phone's sound goes: `held` back by the browser, `on` once its output is on a context that plays, else null. */
+async function soundGoes(p) {
   return p.eval(`(() => {
-    const it = document.querySelector('[data-indicator="sound"]');
-    return it ? { out: it.dataset.sound ?? null, said: it.getAttribute("aria-label") } : null;
+    const s = window.__ngfxe?.state().sound ?? null;
+    if (s === null) return null;
+    return s.held ? "held" : s.out === null ? null : "on";
   })()`);
 }
+
+/** Before the page's own code: every note of a held sound the page shows, kept in `__heldNotes` (it stands for its first
+ *  seconds alone). */
+const HELD_NOTES = `(() => {
+  window.__heldNotes = [];
+  new MutationObserver(() => {
+    const words = document.querySelector('[data-hint="sound"]')?.textContent.trim();
+    if (words && !window.__heldNotes.includes(words)) window.__heldNotes.push(words);
+  }).observe(document, { childList: true, subtree: true });
+})()`;
 
 /** A finger's tap at `x`, `y` (the page emulating a touch screen): its touchstart and touchend, no mouse. */
 async function fingerTap(p, x, y) {
@@ -5184,7 +5193,7 @@ async function test_radio_journey() {
     const first = await stillScreen(p, 3000, 300000);
     const startUp = await heard(p, t0);
     const run = await startedRunning(p, t0);
-    const sign = await soundItem(p);
+    const goes = await soundGoes(p);
     const idle = { idle: first, note: takesSettingsNote(row.product) };
     const road = await toStation(p, row.product, idle, false, STATION_LOUDER);
     return {
@@ -5192,7 +5201,7 @@ async function test_radio_journey() {
         fetched.end.kind === "done" &&
         startUp.loud > 0 &&
         ranFromStart(run, START_RUNNING_MS) &&
-        sign?.out === "on" &&
+        goes === "on" &&
         road.plugged &&
         road.searched &&
         audible(road.music) &&
@@ -5201,7 +5210,7 @@ async function test_radio_journey() {
       clock: { start_up: startUp.clock, station: road.music.clock },
       start_up: startUp,
       start_run: run,
-      sound_item: sign,
+      sound_goes: goes,
       ...road,
       speed_pct: (await state(p)).phone.speed_pct,
       errors,
@@ -5212,13 +5221,13 @@ async function test_radio_journey() {
 }
 
 /** *Try it* opened with no click (--good ID: the 6220's image; the browser's autoplay rule): the page's sound held (the
- *  context suspended, the item "held", the page saying how to hear it), then let through by the person's first touch
+ *  context suspended, the page saying how to hear it), then let through by the person's first touch
  *  (Actions' Headset: a click, or a finger's tap with `--finger on`); Radio, and the station heard. */
 async function test_radio_try() {
   const good = opt("--good");
   if (!good) throw new Error("the radio-try test needs --good ID (the 6220's image of the registry)");
   const finger = opt("--finger", "off") === "on";
-  const { b, p, errors } = await page({ dsp: null, preload: SOUND_TAP });
+  const { b, p, errors } = await page({ dsp: null, preload: `${SOUND_TAP};${HELD_NOTES}` });
   try {
     if (finger) await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await p.send("Page.navigate", { url: new URL("try/6220", url).href });
@@ -5231,36 +5240,27 @@ async function test_radio_try() {
       "Try it's phone running",
     );
     const first = await stillScreen(p, 3000, 300000);
-    const held = { contexts: await contexts(p), item: await soundItem(p) };
-    // the RM-37's settings note is not this phone's. The note says how to hear for its first seconds, the
-    // sound item's name for as long as it is held: a tap on a touch screen (a coarse pointer), else a click
+    const held = { contexts: await contexts(p), goes: await soundGoes(p) };
+    // the RM-37's settings note is not this phone's. The note said how to hear in its first seconds: a tap on a touch
+    // screen (a coarse pointer), else a click
     const coarse = finger || (await p.eval(`matchMedia("(pointer: coarse)").matches`));
-    const words = coarse ? "Sound held: tap anywhere for sound" : "Sound held: click to hear it";
-    const said = `(document.querySelector('[data-indicator="sound"]')?.getAttribute("aria-label") ?? "")`;
-    const says = (t) => t.toLowerCase().includes(words.toLowerCase());
-    const hint = await until(
-      async () => {
-        const t = await p.eval(said);
-        return says(t) ? t : null;
-      },
-      30000,
-      "the page saying how to hear the sound",
-    ).catch(() => p.eval(said));
+    const words = coarse ? "Tap anywhere for sound" : "Click for sound";
+    const notes = await p.eval("window.__heldNotes");
     const idle = { idle: first, note: takesSettingsNote("RH-20") };
     const road = await toStation(p, "RH-20", idle, finger, STATION_LOUDER);
     // let through by the first touch itself (a finger's tap carries the activation at its end)
-    const after = { first: road.afterOpen, contexts: road.afterTap, run: road.touch_run, item: await soundItem(p) };
+    const after = { first: road.afterOpen, contexts: road.afterTap, run: road.touch_run, goes: await soundGoes(p) };
     return {
       ok:
         held.contexts.length > 0 &&
         held.contexts.every((c) => c === "suspended") &&
-        held.item?.out === "held" &&
-        says(hint) &&
+        held.goes === "held" &&
+        notes.includes(words) &&
         after.first.length > 0 &&
         after.first.every((c) => c === "running") &&
         after.contexts.every((c) => c === "running") &&
         keptRunning(after.run) &&
-        after.item?.out === "on" &&
+        after.goes === "on" &&
         road.plugged &&
         road.searched &&
         audible(road.music) &&
@@ -5269,7 +5269,7 @@ async function test_radio_try() {
       clock: road.music.clock,
       phone: s0.phone.state,
       held,
-      hint,
+      notes,
       after,
       music: road.music,
       errors,
@@ -5662,7 +5662,7 @@ const { test_vibra_heard } = vibraScenes({ page, importDie, buzzLevel, latencyHi
 const { test_sound_return } = soundScenes({
   page,
   stillScreen,
-  soundItem,
+  soundGoes,
   fingerTap,
   toStation,
   audible,
@@ -5706,6 +5706,7 @@ const all = {
   narrower: design.narrower,
   "other-emulators": design.otherEmulators,
   "bar-widths": () => barWidths({ page, url, opt }),
+  "bar-even": () => barEven({ page, url, opt }),
   scheme: design.scheme,
   "press-fill": design.pressFill,
   boot: test_boot,

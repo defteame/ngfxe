@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
-// How long each item of the phone's bar is (`../../features/phone/shell/PhoneStatusLine.tsx`), from the length of the
-// glass's edge the bar lies on: one table for the row under the stage, one for the rail along the side of a page on its
-// side, for every phone alike. The bar is drawn with these lengths (`../../features/phone/shell/PhoneBar.module.css`),
-// so what is counted here is what stands there.
+// What the phone's bar holds (`../../features/phone/shell/PhoneStatusLine.tsx`), from the length of the glass's edge it
+// lies on: one rule for the row under the stage and for the rail along the side of a page on its side, for every phone
+// alike.
 //
-// Nothing of the bar is ever left out from 320 px up: the speed, the network's bars and the sound, then the lid of a
-// phone that opens, View, the app's button and the toggle, each control with its sign. A short edge first takes the same
-// share of its room from every item; where that is not enough the gauge beside the speed's figure goes. A long one has
-// the cell's name too. Only what is live or wrong and has no place of its own (the camera and the microphone in use,
-// *Not saved*, a gateway that fails) takes the room of the network's bars, then of the sound and of the speed; a sound
-// the browser holds back stays, whatever else goes.
+// Each item is as long as what it draws, and no room is kept for words that are not there. The status stands at the
+// bar's start, as far from the glass's end as the arrow's sign is from the other, and the controls stand before the
+// arrow. One gap is between any two neighbours, the arrow included, and what the edge has more is free, between the two
+// groups. There the speed stands, the last of the status: its figure changes its length, and nothing moves with it. The
+// style sheet does that (`../../features/phone/shell/PhoneBar.module.css`); here is what the bar holds and how large the
+// gap is: `MOST` where there is the room, and never less than `LEAST`.
+//
+// Where it would be less, something of the bar goes, whole and in one order: the gauge beside the speed's figure, the
+// speed, the network's bars, all of which the menu's Status says too. What comes and goes (the camera and the microphone
+// in use or refused, a gateway that fails, *Not saved*) stands before the speed and leaves the gap as it is: where the
+// free room is too little for it the network's bars go, and it has their place. It never goes itself, nor do the lid of
+// a phone that opens, View, the app's button and the arrow.
 
 import type { BarShape } from "./shell";
 
@@ -19,74 +24,60 @@ export const APP_WORD = "App";
 /** How the bar lies: the row under the stage, or the rail along the side. */
 export type LineForm = "row" | "rail";
 
-/** An item of the bar by its registration's id (`../../features/phone/registry/meters.tsx`, `stage.tsx`), and what
- *  stands between the items: what is free before the first (`start`), the gap within a group, the rule between the
- *  groups. `number` is the speed without its gauge, `told` the lid that says in full what it does, `lamp` a sign of what
- *  is live or wrong, `unsaved` *Not saved* in words and `mark` its sign alone. */
+/** An item of the bar by its registration's id (`../../features/phone/registry/meters.tsx`, `stage.tsx`). `number` is the
+ *  speed without its gauge, `signs` what is live or wrong, `told` the lid that says in full what it does, `unsaved` *Not
+ *  saved* in words and `mark` its sign alone, `diag` a development build's diagnostics mark. */
 type LineItem =
-  | "start"
-  | "gap"
-  | "rule"
-  | "speed"
-  | "number"
-  | "network"
-  | "sound"
-  | "lamp"
-  | "unsaved"
-  | "mark"
-  | "move"
-  | "told"
-  | "view"
-  | "app"
-  | "hide";
+  "speed" | "number" | "network" | "signs" | "unsaved" | "mark" | "diag" | "move" | "told" | "view" | "app";
 
-/** Each item's length along the glass, CSS pixels: with all its room, and the least. */
-const LENGTHS: Readonly<Record<LineForm, Readonly<Record<LineItem, readonly [full: number, least: number]>>>> = {
+/** How long what each item draws is along the glass, CSS pixels, with a pixel or two to spare for another font: in the
+ *  row its sign beside its word, in the rail over it, a word there as high as its capitals. */
+const DRAWN: Readonly<Record<LineForm, Readonly<Record<LineItem, number>>>> = {
   row: {
-    start: [10, 4],
-    gap: [2, 0],
-    rule: [5, 5],
-    speed: [72, 72],
-    number: [44, 44],
-    network: [44, 32],
-    sound: [44, 32],
-    lamp: [44, 32],
-    unsaved: [72, 72],
-    mark: [44, 32],
-    move: [56, 47],
-    told: [88, 79],
-    view: [64, 57],
-    app: [60, 54],
-    hide: [44, 44],
+    speed: 60,
+    number: 39,
+    network: 18,
+    signs: 16,
+    unsaved: 62,
+    mark: 16,
+    diag: 16,
+    move: 41,
+    told: 78,
+    view: 52,
+    app: 46,
   },
-  // what is free before the first and past the last is the glass's own there (`RAIL_END`)
   rail: {
-    start: [0, 0],
-    gap: [2, 0],
-    rule: [9, 8],
-    speed: [64, 44],
-    number: [44, 32],
-    network: [44, 32],
-    sound: [44, 32],
-    lamp: [44, 32],
-    unsaved: [44, 32],
-    mark: [44, 32],
-    move: [64, 44],
-    told: [64, 44],
-    view: [64, 44],
-    app: [64, 44],
-    hide: [44, 44],
+    speed: 28,
+    number: 10,
+    network: 14,
+    signs: 14,
+    unsaved: 14,
+    mark: 14,
+    diag: 14,
+    move: 28,
+    told: 28,
+    view: 27,
+    app: 29,
   },
 };
 
-/** The items that are a sign alone. */
-const SIGNS: readonly LineItem[] = ["network", "sound", "lamp", "mark"];
+/** The gap between what two items draw, CSS pixels, where the edge is long enough: so that a sign alone has a finger's
+ *  44 px with it. */
+export const MOST: Readonly<Record<LineForm, number>> = { row: 28, rail: 30 };
+
+/** The least, on the shortest edges: well more than between an item's own sign and its word (6 px). */
+export const LEAST: Readonly<Record<LineForm, number>> = { row: 10, rail: 8 };
+
+/** The arrow's place, from the edge's end, CSS pixels: a finger's middle and half the sign
+ *  (`../../features/phone/shell/BarCorner.module.css`, `../../features/phone/shell/PhoneBar.module.css`). No item is
+ *  ever in it. */
+export const ARROW: Readonly<Record<LineForm, number>> = { row: 31, rail: 32 };
 
 /** What a rail leaves free at either end, the glass's round corner, CSS pixels, where the safe area there is less. */
 export const RAIL_END = 14;
 
-/** What the row needs beside all the rest for the cell's name, CSS pixels. */
-const CELL = 100;
+/** Where the first item begins, CSS pixels from the glass's end: where the arrow's sign ends from the other. */
+export const START: Readonly<Record<LineForm, number>> = { row: 13, rail: 27 };
 
 /** What of the bar is not the same for every phone and every moment. */
 export interface LineHas {
@@ -96,12 +87,12 @@ export interface LineHas {
   told?: boolean;
   /** The phone has failed: no speed. */
   failed?: boolean;
-  /** The sound's sign says what is wrong: the browser holds the sound back, or the phone wants a microphone. */
-  held?: boolean;
-  /** How many signs of what is live or wrong stand among the status. */
-  lamps?: number;
+  /** Something is live or wrong: its signs stand in the bar. */
+  placed?: boolean;
   /** *Not saved* does. */
   unsaved?: boolean;
+  /** A development build's diagnostics mark does. */
+  diag?: boolean;
 }
 
 /** What the phone's bar holds: its signs and figures, never their long words. */
@@ -109,12 +100,11 @@ export interface LineShape extends BarShape {
   form: LineForm;
   /** The lid that stands out says in full what it does, else its short word. */
   whole: boolean;
-  /** How long each item is, CSS pixels. */
-  long: Readonly<Partial<Record<LineItem, number>>>;
+  /** The gap between two items, CSS pixels. */
+  gap: number;
 }
 
-/** What the bar can leave out for what is live or wrong, in this order. */
-type Gone = "network" | "sound" | "speed";
+type Gone = "speed" | "network";
 
 /** Which forms the bar's items have, and which of them are gone. */
 interface Forms {
@@ -125,91 +115,83 @@ interface Forms {
   whole: boolean;
 }
 
-/** The bar's items in their order, with what stands between them. */
+/** What goes for the items that are always there, in this order. */
+const LESS: readonly Pick<Forms, "gone" | "gauge">[] = [
+  { gone: [], gauge: true },
+  { gone: [], gauge: false },
+  { gone: ["speed"], gauge: false },
+  { gone: ["speed", "network"], gauge: false },
+];
+
+/** And for what comes and goes. */
+const ROOM: readonly Pick<Forms, "gone" | "gauge" | "worded">[] = [
+  { gone: [], gauge: true, worded: true },
+  { gone: [], gauge: true, worded: false },
+  { gone: ["network"], gauge: true, worded: false },
+  { gone: ["network"], gauge: false, worded: false },
+  { gone: ["network", "speed"], gauge: false, worded: false },
+];
+
+/** The bar's items in their order. */
 function itemsOf(has: LineHas, { gone, gauge, worded, whole }: Forms): LineItem[] {
-  const status: LineItem[] = [
-    ...(has.failed === true || gone.includes("speed") ? [] : [gauge ? ("speed" as const) : ("number" as const)]),
+  return [
     ...(gone.includes("network") ? [] : ["network" as const]),
-    ...(gone.includes("sound") ? [] : ["sound" as const]),
-    ...Array.from({ length: has.lamps ?? 0 }, () => "lamp" as const),
+    ...(has.placed === true ? ["signs" as const] : []),
     ...(has.unsaved === true ? [worded ? ("unsaved" as const) : ("mark" as const)] : []),
-  ];
-  const controls: LineItem[] = [
+    ...(has.failed === true || gone.includes("speed") ? [] : [gauge ? ("speed" as const) : ("number" as const)]),
+    ...(has.diag === true ? ["diag" as const] : []),
     ...(has.lid === true ? [whole ? ("told" as const) : ("move" as const)] : []),
     "view",
     "app",
   ];
-  const spaced = (group: LineItem[]) => group.flatMap((i, n) => (n === 0 ? [i] : ["gap" as const, i]));
-  return ["start", ...spaced(status), "rule", ...spaced(controls), "hide"];
 }
 
-/** What the phone's bar holds, and how long each item is, on an edge with `room` CSS pixels for it (a rail's less what is
- *  free at its ends, `RAIL_END`). */
+/** What the phone's bar holds on an edge with `room` CSS pixels for it, from where its first item begins (`START`) to its
+ *  end (a rail's less `RAIL_END`). */
 export function lineShape(form: LineForm, room: number, has: LineHas = {}): LineShape {
-  const table = LENGTHS[form];
-  const sum = (items: readonly LineItem[], at: 0 | 1) => items.reduce((n, i) => n + table[i][at], 0);
-  const drops: readonly (readonly Gone[])[] =
-    has.held === true
-      ? [[], ["network"], ["network", "speed"]]
-      : [[], ["network"], ["network", "sound"], ["network", "sound", "speed"]];
+  // the gap that all of it leaves room for: one after each item, the last one's before the arrow
+  const gapOf = (what: LineHas, forms: Forms) => {
+    const items = itemsOf(what, forms);
+    const drawn = items.reduce((n, i) => n + DRAWN[form][i], 0);
+    return (room - ARROW[form] - drawn) / items.length;
+  };
+  // the bar as it stands while the phone runs, without what comes and goes: that gives the gap
+  const calm: LineHas = { ...has, failed: false, placed: false, unsaved: false };
   // the longer word stands only where it fits with nothing gone but the gauge, and in the row alone
-  const leastOf = (forms: Forms) => sum(itemsOf(has, forms), 1);
   const whole =
     has.lid === true &&
     has.told === true &&
     form === "row" &&
-    leastOf({ gone: [], gauge: false, worded: false, whole: true }) <= room;
-  // *Not saved* keeps its words before the gauge, and gives them up before anything goes
-  const tries = drops.flatMap((gone): Forms[] =>
-    (form === "row" ? [true, false] : [false]).flatMap((worded) =>
-      [true, false].map((gauge) => ({ gone, gauge, worded, whole })),
-    ),
-  );
-  // where even that is too long (everything live and wrong at once on the shortest edge) the signs alone get shorter
-  const forms = tries.find((t) => leastOf(t) <= room) ??
-    tries.at(-1) ?? { gone: [], gauge: false, worded: false, whole };
-  const { gone, gauge, worded } = forms;
-  const items = itemsOf(has, forms);
-  const [full, least] = [sum(items, 0), sum(items, 1)];
-  const share = full <= room ? 0 : Math.min(1, (full - room) / (full - least));
-  const signs = items.filter((i) => SIGNS.includes(i)).length;
-  const under = Math.max(0, least - room) / Math.max(1, signs);
-  const long: Partial<Record<LineItem, number>> = Object.fromEntries(
-    items.map((i) => [
-      i,
-      Math.max(0, Math.floor(table[i][0] - share * (table[i][0] - table[i][1]) - (SIGNS.includes(i) ? under : 0))),
-    ]),
-  );
-  const rest = form === "row" && gone.length === 0 && gauge ? room - full : 0;
-  const cell = rest >= CELL;
-  if (cell) long.network = table.network[0] + CELL;
+    gapOf(calm, { gone: [], gauge: false, worded: false, whole: true }) >= LEAST[form];
+  const stands = LESS.map((f): Forms => ({ ...f, worded: false, whole }));
+  const usual = stands.find((f) => gapOf(calm, f) >= LEAST[form]) ??
+    stands.at(-1) ?? { gone: [], gauge: false, worded: false, whole };
+  // where even the last is too long the gap alone gets less
+  const gap = Math.min(MOST[form], gapOf(calm, usual));
+  let forms = usual;
+  if (has.placed === true || has.unsaved === true) {
+    const tries = ROOM.filter((f) => form === "row" || !f.worded).map((f): Forms => ({
+      gone: [...new Set([...usual.gone, ...f.gone])],
+      gauge: usual.gauge && f.gauge,
+      worded: f.worded,
+      whole,
+    }));
+    forms = tries.find((f) => gapOf(has, f) >= gap - 0.01) ?? tries.at(-1) ?? usual;
+  }
   return {
     form,
-    cell,
-    levels: false,
     live: false,
+    relay: false,
     words: false,
-    gauge,
-    speed: !gone.includes("speed"),
-    network: !gone.includes("network"),
-    sound: !gone.includes("sound"),
-    unsaved: worded,
+    gauge: forms.gauge,
+    speed: !forms.gone.includes("speed"),
+    network: !forms.gone.includes("network"),
+    unsaved: forms.worded,
+    mark: false,
+    cell: false,
     hint: false,
     size: false,
     whole,
-    long,
+    gap: Math.min(gap, gapOf(has, forms)),
   };
-}
-
-/** The lengths as the bar's style sheet reads them (`--line-…`): the speed's, the lid's and *Not saved*'s by one name
- *  each, whichever form they have. */
-export function lineStyle({ long }: LineShape): Record<`--line-${string}`, string> {
-  const { number, told, mark, ...rest } = long;
-  const all = {
-    ...rest,
-    ...(number === undefined ? {} : { speed: number }),
-    ...(told === undefined ? {} : { move: told }),
-    ...(mark === undefined ? {} : { unsaved: mark }),
-  };
-  return Object.fromEntries(Object.entries(all).map(([item, px]) => [`--line-${item}`, `${String(px)}px`]));
 }

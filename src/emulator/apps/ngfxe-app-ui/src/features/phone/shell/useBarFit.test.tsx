@@ -15,9 +15,10 @@ import { useBarFit } from "./useBarFit";
 const GAP = 12;
 /** What each item the bar can drop takes, px; the rest of the meters take `BASE`. */
 const TAKES: Record<(typeof BAR_FIT)[number], number> = {
-  cell: 80,
-  levels: 60,
-  live: 20,
+  live: 80,
+  relay: 70,
+  mark: 60,
+  cell: 90,
   words: 40,
 };
 const BASE = 400;
@@ -125,15 +126,15 @@ describe("the status bar fitted to its room", () => {
   });
 
   it("drops in the table's own order until the hint's floor stands whole", () => {
-    // the meters leave the hint nothing: the cell's name goes, then the indicators' values, and the floor fits
+    // the meters leave the hint nothing: what is live goes, then the words of a gateway that fails, and the floor fits
     render(<Bar table={WHOLE} room={ALL - 20} fitKey="k" />);
-    expect(shapes()).toEqual([WHOLE, less("cell"), less("cell", "levels")]);
+    expect(shapes()).toEqual([WHOLE, less("live"), less("live", "relay")]);
   });
 
   it("drops for an item past the bar's end, a floor or none", () => {
     // no floor to stand whole (no phone): the meters 12 px past the bar's end
     render(<Bar table={WHOLE} room={ALL} fitKey="k" word={false} />);
-    expect(shapes()).toEqual([WHOLE, less("cell")]);
+    expect(shapes()).toEqual([WHOLE, less("live")]);
   });
 
   it("where nothing fits, stops after as many passes as it has items to drop, one item each", async () => {
@@ -153,17 +154,17 @@ describe("the status bar fitted to its room", () => {
 
   it("tries the table's shape again when what the bar holds changes", () => {
     const { rerender } = render(<Bar table={WHOLE} room={ALL - 20} fitKey="relay" />);
-    expect(shapes().at(-1)).toEqual(less("cell", "levels"));
+    expect(shapes().at(-1)).toEqual(less("live", "relay"));
     // the gateway's meter gone (its own key), the room the same and now enough for the whole
     rerender(<Bar table={WHOLE} room={ALL + GAP + 200} fitKey="no relay" />);
     expect(shapes().at(-1)).toEqual(WHOLE);
   });
 
   it("tries the table's shape again when the bar's own size changes, back and forth across a drop's edge, and holds still between", () => {
-    // 1 px short of the whole: the cell's name goes
+    // 1 px short of the whole: what is live goes
     const short = ALL + GAP + WORD - 1;
     const { rerender } = render(<Bar table={WHOLE} room={short} fitKey="k" />);
-    expect(shapes().at(-1)).toEqual(less("cell"));
+    expect(shapes().at(-1)).toEqual(less("live"));
     for (let turn = 0; turn < 3; turn++) {
       // wider (a zoom, a font, a window): seen by the bar's watcher, the whole tried again and kept
       rerender(<Bar table={WHOLE} room={short + 2} fitKey="k" />);
@@ -173,10 +174,10 @@ describe("the status bar fitted to its room", () => {
       const still = drawn.length;
       resized();
       expect(drawn.length).toBe(still);
-      // narrower again: the name goes again, and stays gone
+      // narrower again: it goes again, and stays gone
       rerender(<Bar table={WHOLE} room={short} fitKey="k" />);
       resized();
-      expect(shapes().at(-1)).toEqual(less("cell"));
+      expect(shapes().at(-1)).toEqual(less("live"));
       const again = drawn.length;
       resized();
       expect(drawn.length).toBe(again);
@@ -184,7 +185,7 @@ describe("the status bar fitted to its room", () => {
   });
 
   it("draws nothing inside the watcher's delivery -- the page's other pending updates wait for their own time -- and fits the bar again at the next frame", () => {
-    // 1 px short of the whole: the cell's name goes
+    // 1 px short of the whole: what is live goes
     const short = ALL + GAP + WORD - 1;
     const witness = createRef<(n: number) => void>();
     const page = (room: number) => (
@@ -194,7 +195,7 @@ describe("the status bar fitted to its room", () => {
       </>
     );
     const { rerender, container } = render(page(short));
-    expect(shapes().at(-1)).toEqual(less("cell"));
+    expect(shapes().at(-1)).toEqual(less("live"));
     // the bar's room wider (a window resized), and an update of the page's own made and not yet drawn: a window's
     // resize leaves one (an update made in a `resize` listener is drawn at React's own time) -- the witness's here
     rerender(page(short + 2));
@@ -212,7 +213,7 @@ describe("the status bar fitted to its room", () => {
       // `flushSync`), and in a browser that resized the stage, shallower than the bar, inside the bar's delivery: the
       // browser's "ResizeObserver loop" error
       expect(said()).toBe("0");
-      expect(shapes().at(-1)).toEqual(less("cell"));
+      expect(shapes().at(-1)).toEqual(less("live"));
     } finally {
       env.IS_REACT_ACT_ENVIRONMENT = acting;
     }
@@ -230,13 +231,13 @@ describe("the status bar fitted to its room", () => {
     const slot = container.querySelector("[data-diag-slot]");
     if (!slot) throw new Error("no place for the mark");
     const mark = document.createElement("button");
-    // the mark takes 92 px of the hint's 100: its floor no longer whole, so the cell's name goes
+    // the mark takes 92 px of the hint's 100: its floor no longer whole, so what is live goes
     await act(async () => {
       marked = true;
       slot.append(mark);
       await Promise.resolve();
     });
-    expect(shapes().at(-1)).toEqual(less("cell"));
+    expect(shapes().at(-1)).toEqual(less("live"));
     await act(async () => {
       marked = false;
       mark.remove();

@@ -769,15 +769,37 @@ list the positions only where one button does not go through all of them. Presse
 as soon as the phone runs. Until then *Lid* and the handle on the case look pressed, and a second press takes it back
 (`PhoneSession.poseWaits`).
 
-The bar on a phone's window is the same for every phone: the speed, the network's bars and the sound, a rule, then
-*Lid* where the phone opens, *View* and the app's button, each control its sign and its word (`barItems`, read from the
-two registries), and at its end the place of the bars' arrow. On a page that lies on its side it is a rail along that
-side, in the same order. From 320 px up nothing of it is left out. How long each item is comes from one table
-(`shared/layout/line.ts`): where the edge is short every item gives the same share of its room, down to its least length,
-and where that is not enough the gauge beside the speed's figure goes. A wide window has the cell's name too.
-Only what is live or wrong (the camera and the microphone in use, *Not saved*, a gateway that fails) takes
-the place of the network's bars where there is no room beside them, then of the sound and of the speed. A sound the
-browser holds back always stays.
+The bar on a phone's window is the same for every phone: the network's bars and the speed at its start, then *Lid*
+where the phone opens, *View* and the app's button before its end, each control its sign and its word (`barItems`, read
+from the two registries), and there the place of the bars' arrow. The lights, the vibra and the sound are in the menu's
+*Status* alone. On a page that lies on its side it is a rail along that side, in the same order, each sign over its
+word.
+
+Every bar under or beside the stage is spaced by one rule: there is one gap between any two neighbours, the arrow
+included, from what one draws to what the next does. An item is as long as what it draws, a sign as what it fills of its
+square (`features/chrome/BarSigns.module.css`), and no room is kept for words that are not there. A line between two
+groups stands in the middle of a gap. What is free is in one place: on a larger window at the bar's start, where the hint
+stands, on a phone's between the status and the controls. The speed stands there, the last of its group, since its figure
+changes its length: so nothing moves with it. `METERS` (`registry/meters.tsx`) is written in that order, from the end
+that stands still. A phone's bar begins as far from the glass's end as the arrow's sign is from the other. On a larger
+window the network has its name beside its sign too, as long as the hint does not need the room (`BAR_FIT` in
+`shared/layout/shell.ts`). A development build's diagnostics mark is an item like the others, its sign alone where there
+is no room for its words. `test/bar-even.mjs` measures all of it.
+
+What the phone's bar holds comes from one table of lengths (`shared/layout/line.ts`), and so does its gap: 28 px upright
+and 30 px on its side where there is the room, never less than 10 px and 8 px. Upright from 320 px and on its side from
+248 px of height all that is always there stands. Where the edge is shorter the gauge beside the speed's figure goes
+first, then the speed and the network's bars, which the menu's *Status* says too. An item goes whole; none is cut. Every
+control always stays.
+
+What comes and goes stands beside the speed and moves that alone: the camera and the microphone in use, those the phone
+wants and has not got, a gateway that fails, *Not saved*. On a phone's bar the first of them are signs in one item
+(`meters/PlaceSigns.tsx`). Where the free room there is too little, *Not saved* gives up its words, then the network's
+bars go and leave their place. On a computer's bar what comes takes its room from the hint, and is the first to give up
+its words.
+
+The speed in the bar is the mean of the last four seconds (`Pace` in `model/status/pulse.ts`). At real time it is 100 %
+at most, since a phone that lost a moment makes up for it in the next. The last second's own figure is in *Status*.
 
 One arrow hides the bars and brings them back, on every page and for every phone (`shell/BarCorner.tsx`): *Hide bar* and
 *Show bar*. It stands in the page's corner, at the end of the phone's bar or of the status bar, and stays there when the
@@ -884,11 +906,11 @@ page turns by itself, and *View* has the rest.
   button goes with its press, so a second press can't switch the phone off again. It is back where the phone has stayed
   off for five seconds of its time.
 - *Tap anywhere for sound* (*Click for sound* with a mouse) goes with that tap or after four seconds
-  (`stage/SoundNote.tsx`). The bar's sound sign shows for as long as the sound is held.
+  (`stage/SoundNote.tsx`). *Status* says it for as long as the sound is held.
 - What the phone wants of this device's camera or microphone (*Microphone access is blocked*, `stage/MediaNote.tsx`)
   comes from its own keys. It is said for eight seconds, one kind at a time, what the browser asks about first. Then it
-  folds into a sign of the phone's bar: the sound's for the microphone, one of its own for the camera
-  (`meters/CameraWanted.tsx`). The sign is a warning for as long as the phone wants it and has none. Pressed, it says it
+  folds into its sign in the bar (`meters/PlaceSigns.tsx`; on a computer `meters/CameraWanted.tsx` and
+  `meters/MicWanted.tsx`). The sign is a warning for as long as the phone wants it and has none. Pressed, it says it
   again; while it is said, the sign opens the menu as always. While a call rings, nothing of this is said or shown.
 - *The phone asks to be turned* stands for as long as its compass calibrates (`stage/CompassNote.tsx`).
 - *Restart to apply 2 changes* stands for as long as they wait (`stage/RestartNote.tsx`). While the Configuration is in
@@ -1016,6 +1038,6 @@ What each UI breaks today stands in its baseline, and the list only shrinks.
 | a command of the page | one registration in `app/paletteCommands.tsx` (a key of its own: `PAGE_SCOPE`, `PAGE_KEYS`) | the palette, under its heading (`paletteCommands.test.ts`) |
 | a section of the running phone's menu | one row of `features/phone/registry/sections.ts` (its id in the store's `MENU_SECTIONS`) | the desktop's rail and panel, the phone sheet's tabs, the palette |
 | a meter of the running phone's status | one row of `features/phone/registry/meters.tsx` (its places: `bar`, `line`) | the desktop's status bar, the phone's status line (`shells.test.tsx`) |
-| a value of the phone's status that moves with every report, as its speed and time do | its name in `model/status/pulse.ts` (`Pulse`) | where a component asks the store for it alone (`useApp((s) => s.pulse.speed_pct)`); the phone's view isn't drawn again for it (`PhoneScreen.test.tsx`) |
+| a value of the phone's status that moves with every report, as its speed and time do | its name in `model/status/pulse.ts` (`Pulse`) | where a component asks the store for it alone (`useApp((s) => s.pulse.pace.pct)`); the phone's view isn't drawn again for it (`PhoneScreen.test.tsx`) |
 | a control of the stage | one row of `features/phone/registry/stage.tsx` (its places: `end`, `bar`) | the bar's end, the phone's bar, kept clear by *Fit* (`model/skin/scene.ts`); in the list's order for every phone (`registry/bar.ts`, `bar.test.ts`) |
 | a difference between the shells | the shells' parts (`features/phone/shell/`), through `useShellLayout()` | that shell alone |

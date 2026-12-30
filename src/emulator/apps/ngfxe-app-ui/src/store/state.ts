@@ -1261,7 +1261,7 @@ export interface AppState
   /** The page's sound held back by the browser: the page plays the phone's sound (the core's `page_audio`) and its
    *  AudioContext is not running (made without the person's activation, as by Try it's address, or interrupted: the
    *  page in the background, a call) or runs silent with its clock stopped. It waits for the next click, tap or key
-   *  (`../app/audio.ts`); the status bar's sound says so, and how to start it. */
+   *  (`../app/audio.ts`); the menu's Status says so, and how to start it. */
   soundHeld: boolean;
   keyLog: KeyLogLine[];
   /** The last files handed to the browser (a snapshot, a screenshot, an exported phone). */

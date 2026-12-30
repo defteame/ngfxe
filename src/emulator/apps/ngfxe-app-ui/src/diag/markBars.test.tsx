@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../app/App";
 import { StartFailure } from "../app/StartFailure";
+import { BAR, BAR_FIT } from "../shared/layout/shell";
 import { renderIn, running, started } from "../test/harness";
 import { showMark } from "./mark";
 import { runningPhone } from "../test/app";
@@ -92,9 +93,7 @@ describe("the diagnostics mark on the app's pages", () => {
     expect(mark()?.style.position).toBe("relative");
   });
 
-  it("gives way to the bar's own words: cut short in the running phone's bar where room is short, its whole words its title", async () => {
-    // the mark is the development build's aid, the phone's state the bar's to show: at 1024 under a finger it kept its
-    // whole width and the meters theirs, and the state's word drew over the first meter (the hint left 24 px)
+  it("gives way to the bar's own words: they go after its own, down to its sign, never cut short", async () => {
     windowOf(1440, 900);
     await phone();
     off = showMark(document);
@@ -102,14 +101,14 @@ describe("the diagnostics mark on the app's pages", () => {
     if (!m) throw new Error("no mark");
     const slot = m.closest<HTMLElement>("[data-diag-slot]");
     if (!slot) throw new Error("the mark in no bar's place");
-    // the bar's place shrinks, and the mark in it: never a floor of its whole words
-    expect(slot.className).not.toContain("shrink-0");
-    expect(slot.className).toContain("min-w-0");
-    expect(m.style.flexShrink).toBe("1");
-    expect(parseFloat(m.style.minWidth)).toBe(0);
-    // its words cut short, never drawn past its box (its hit area round it uncut), its whole words its title
-    expect(m.querySelector("span")?.className).toContain("truncate");
+    // its sign and its words, whole: where they have no room the bar's place asks for the sign alone, and the words are
+    // its title
+    expect(slot).toHaveAttribute("data-diag-slot", "");
+    expect(m.querySelector("svg")).not.toBeNull();
+    expect(m).toHaveTextContent(/^Diagnostics on$/);
+    expect(m.className).not.toContain("truncate");
     expect(m.title).toBe("Diagnostics on");
+    expect(BAR_FIT.indexOf("mark")).toBeLessThan(BAR_FIT.indexOf("cell"));
     // what it gives way to: the hint's floor, an element of its own (`[data-hint-floor]`) in the hint of the bar that
     // holds the mark's place
     const bar = m.closest<HTMLElement>("footer[data-status-bar]");
@@ -119,6 +118,13 @@ describe("the diagnostics mark on the app's pages", () => {
     expect(slot.parentElement).toBe(bar);
     expect(hint.parentElement).toBe(bar);
     expect(hint.querySelector("[data-hint-floor]")).not.toBeNull();
+    act(() => {
+      windowOf(BAR.mark - 1, 900);
+      window.dispatchEvent(new Event("resize"));
+    });
+    await waitFor(() => {
+      expect(mark()?.closest("[data-diag-slot]")).toHaveAttribute("data-diag-slot", "sign");
+    });
   });
 
   it("stands in the phone's bar on a phone's window, outside the toasts' band, before its controls", async () => {
@@ -129,6 +135,8 @@ describe("the diagnostics mark on the app's pages", () => {
     const line = mark()?.closest<HTMLElement>("[data-status-line]");
     expect(line).not.toBeNull();
     expect(mark()?.closest("[data-toast-band]")).toBeNull();
+    // the sign alone, an item like the others
+    expect(mark()?.closest("[data-diag-slot]")).toHaveAttribute("data-diag-slot", "sign");
     expect(mark()?.style.position).toBe("relative");
   });
 

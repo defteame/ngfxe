@@ -11,12 +11,12 @@ import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import type { DemoCore } from "../../../core/mock";
 import type { PhoneStatus } from "../../../core/types";
 import { type Harness, renderIn, setWindowWidth, started } from "../../../test/harness";
-import { networkWords, speedWidest, speedWords } from "../../../model/status/meterWords";
+import { networkWords, speedWords } from "../../../model/status/meterWords";
 import { StatusItems } from "../meters/StatusItems";
 import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
 import { BAR, barShape } from "../../../shared/layout/shell";
 import { pulseApart } from "../../../model/status/pulse";
-import { emptyStatus, indicators, type SoundOut } from "../../../model/status/status";
+import { emptyStatus } from "../../../model/status/status";
 import { runningPhone } from "../../../test/app";
 import { QUIET_MS } from "../stage/docks";
 
@@ -52,30 +52,25 @@ const ON: PhoneStatus = {
 };
 
 /** The status items alone, with a status of the test's own, as a window `width` wide holds them. */
-async function items(
-  status: Partial<PhoneStatus>,
-  dsp: "hle" | "lle" = "hle",
-  width = 1440,
-  sound: SoundOut = "on",
-): Promise<HTMLElement> {
+async function items(status: Partial<PhoneStatus>, dsp: "hle" | "lle" = "hle", width = 1440): Promise<HTMLElement> {
   const h = await started();
   const [pulse, steady] = pulseApart({ ...ON, ...status });
   h.store.setState({ pulse });
   const view = renderIn(
     h,
     <TooltipProvider>
-      <StatusItems status={steady} dsp={dsp} shape={barShape(width)} sound={sound} />
+      <StatusItems status={steady} dsp={dsp} shape={barShape(width)} />
     </TooltipProvider>,
   );
   return must(view.container.querySelector<HTMLElement>("[data-meters]"));
 }
 
-/** The words an item shows in its slot: the span seen, not the unseen widest that holds the slot's width. */
+/** The speed's figure or word. */
 function value(el: Element): HTMLElement {
-  return must(el.querySelector<HTMLElement>("[data-widest] > :not([aria-hidden])"));
+  return must(el.querySelector<HTMLElement>("[data-figure]"));
 }
 
-/** An item's words as the bar shows them (the unseen widest of a slot left out). */
+/** An item's words as the bar shows them. */
 function shown(el: Element | null): string {
   const copy = must(el).cloneNode(true) as HTMLElement;
   for (const hidden of copy.querySelectorAll("[aria-hidden='true'], .sr-only")) hidden.remove();
@@ -87,7 +82,7 @@ describe("a phone that has failed", () => {
     const h = await phone();
     const meters = () => must(document.querySelector<HTMLElement>("[data-meters]"));
     act(() => {
-      h.store.setState((s) => ({ pulse: { ...s.pulse, speed_pct: 100 } }));
+      h.store.setState((s) => ({ pulse: { ...s.pulse, pace: { ...s.pulse.pace, pct: 100 } } }));
     });
     expect(shown(meters().querySelector("[data-speed]"))).toBe("100 %");
     act(() => {
@@ -107,17 +102,16 @@ describe("the stage", () => {
     const area = must(stage.closest("[data-stage-area]"));
     expect(document.querySelector("[data-status-panel]")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "The phone's status" })).toBeNull();
-    expect(area.querySelector("[data-dsp], [data-speed], [data-net], [data-indicator], [data-live]")).toBeNull();
+    expect(area.querySelector("[data-dsp], [data-speed], [data-net], [data-live]")).toBeNull();
     // the only buttons on it are the phone's own keys: the View menu and the size control are the bar's, at its end
     expect([...area.querySelectorAll("button")].filter((b) => !stage.contains(b))).toEqual([]);
     const end = must(document.querySelector<HTMLElement>("[data-status-bar-end]"));
     const size = must(screen.getByRole("group", { name: "Screen size" }));
     const view = must(screen.getByRole("group", { name: "View" }));
     expect([...end.children].filter((c) => !c.hasAttribute("data-sep"))).toEqual([view, size]);
-    // the line before them as far from the bar's last meter as from View: the bar's own end padding, none of its own
+    // the line before them is a line alone: the items on either side bring the room, the same as between any two
     const sep = must(end.querySelector("[data-sep]"));
-    expect(sep).toHaveClass("mr-0.5");
-    expect(sep).not.toHaveClass("mx-0.5");
+    expect(sep.className).not.toMatch(/(^| )m[xlr]-/);
     // its corner is the install queue's while that is open: empty now, taking no pointer, and the phone's room the
     // whole stage
     const corner = must(area.querySelector<HTMLElement>("[data-stage-corner]"));
@@ -247,31 +241,28 @@ describe("the status bar", () => {
     const status = within(bar).getByRole("group", { name: "The phone's status" });
     expect(status.className).toContain("shrink-0");
     expect(hint.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // five buttons: the DSP, the speed, the network, the two indicators
+    // three buttons: the speed, the DSP, the network
     const controls = within(status).getAllByRole("button");
     expect(controls.map((b) => must(b).getAttribute("aria-label")?.replace(/:.*$/, ""))).toEqual([
-      "DSP",
       "Speed",
+      "DSP",
       "Network",
-      "Vibra",
-      "Sound",
     ]);
+    expect(controls[0]).toHaveAttribute("data-speed");
     // the demo's page runs the phone's own DSP code, the default
-    expect(controls[0]).toHaveAttribute("data-dsp", "lle");
-    expect(controls[1]).toHaveAttribute("data-speed");
+    expect(controls[1]).toHaveAttribute("data-dsp", "lle");
     expect(controls[2]).toHaveAttribute("data-net");
-    expect(controls.slice(3).map((b) => b.getAttribute("data-indicator"))).toEqual(["vibra", "sound"]);
-    // the lights, the machine's time and its steps are the menu's Status section's: the sound is the last item, no rule
-    // after it
+    // the lights, the vibra, the sound, the machine's time and its steps are the menu's Status section's: the network is
+    // the last item, no rule after it
     expect(status.lastElementChild).toBe(controls.at(-1));
-    expect(status).not.toHaveTextContent(/light|steps|\d\d:\d\d/i);
-    // each a real button with its sign (the kit's meter); a quiet line between the groups
+    expect(status).not.toHaveTextContent(/light|vibra|sound|silent|steps|\d\d:\d\d/i);
+    // each a real button with its sign (the kit's meter); no line among them
     for (const b of controls) {
       expect(b).toHaveAttribute("type", "button");
       expect(b).toHaveAttribute("data-slot", "meter");
       expect(b.querySelector("svg, [role='img']")).not.toBeNull();
     }
-    expect(status.querySelectorAll(":scope > span[aria-hidden='true']").length).toBe(1);
+    expect(status.querySelector("[data-sep]")).toBeNull();
     // nothing in it is read out as it changes (the notices alone are: a region of their own)
     expect(status.querySelector("[aria-live], [role='status']")).toBeNull();
     expect(within(bar).getByRole("status")).toHaveClass("sr-only");
@@ -381,17 +372,13 @@ describe("the status bar", () => {
     await opens("[data-dsp]", "config", "Configuration", true);
     await opens("[data-speed]", "actions", "Actions");
     await opens("[data-net]", "status", "Status");
-    for (const kind of ["vibra", "sound"]) {
-      await opens("[data-speed]", "actions", "Actions");
-      await opens(`[data-indicator='${kind}']`, "status", "Status");
-    }
   });
 
   it("is reached by the keyboard after the stage, and takes no key from the phone", async () => {
     await phone();
     const user = userEvent.setup();
     const stage = screen.getByRole("application", { name: /the phone/i });
-    const first = must(screen.getByRole("contentinfo").querySelector<HTMLElement>("[data-dsp]"));
+    const first = must(screen.getByRole("contentinfo").querySelector<HTMLElement>("[data-speed]"));
     // after the stage in the page: the top bar, the menu, the stage, then the bar — its meters, then the View menu and
     // the size control at its end
     const after = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -444,11 +431,12 @@ describe("the status bar's items and their states", () => {
     expect(real).toHaveAccessibleName("Speed: 100 % of real time");
     expect(must(real.querySelector("svg")).getAttribute("class")).toContain("lucide-gauge");
     expect(real.querySelector(".text-warning, [data-warn]")).toBeNull();
-    // before the first figure the gauge alone, its place kept for one
+    // before the first figure the gauge alone, no place kept for one
     const none = must((await items({ speed_pct: 0 })).querySelector<HTMLElement>("[data-speed='real']"));
     expect(shown(none)).toBe("");
     expect(none).toHaveAccessibleName("Speed: Realtime");
-    expect(must(none.querySelector("[data-widest]"))).toHaveAttribute("data-widest", "100 %");
+    expect(must(none.querySelector("svg")).getAttribute("class")).toContain("lucide-gauge");
+    expect(none.children).toHaveLength(1);
     const paused = must((await items({ paused: true })).querySelector<HTMLElement>("[data-speed='paused']"));
     expect(shown(paused)).toBe("Paused");
     expect(paused).toHaveAccessibleName("Speed: Paused");
@@ -466,46 +454,22 @@ describe("the status bar's items and their states", () => {
     expect(fast.querySelector(".text-warning, [data-warn]")).toBeNull();
   });
 
-  it("keep the speed in a slot as wide as the widest its state says: no figure moves the bar", async () => {
-    const w = (speed_pct: number, paused: boolean, fast: boolean, whole = true) =>
-      speedWidest({ speed_pct, paused, fast }, whole);
-    expect([w(100, false, false), w(63, false, false), w(0, false, false), w(100, true, false)]).toEqual([
-      "100 %",
-      "100 %",
-      "100 %",
-      "Paused",
-    ]);
-    expect([w(250, false, true), w(0, false, true), w(250, false, true, false)]).toEqual([
-      "Unlimited · 1000 %",
-      "Unlimited",
-      "1000 %",
-    ]);
-    // whatever the figure, the slot's widest is its state's: 99 % and 101 % lie in the slot 100 % has
-    for (const pct of [7, 63, 99, 100]) {
-      expect(speedWords({ speed_pct: pct, paused: false, fast: false }).length).toBeLessThanOrEqual(5);
-    }
-    for (const pct of [101, 250, 999, 1000]) {
-      expect(speedWords({ speed_pct: pct, paused: false, fast: true }).length).toBeLessThanOrEqual(
-        "Unlimited · 1000 %".length,
-      );
-    }
-    const slot = must((await items({ speed_pct: 99 })).querySelector<HTMLElement>("[data-speed] [data-widest]"));
-    expect(slot).toHaveAttribute("data-widest", "100 %");
-    expect(slot.className).toContain("grid");
-    expect(slot.className).toContain("tabular-nums");
-    expect(slot.children).toHaveLength(2);
-    const [widest, value] = [...slot.children];
-    expect(widest).toHaveTextContent("100 %");
-    expect(widest).toHaveAttribute("aria-hidden", "true");
-    expect(widest?.className).toContain("invisible");
-    expect(value).toHaveTextContent("99 %");
-    for (const cell of slot.children) {
-      expect(cell.className).toContain("col-start-1");
-      expect(cell.className).toContain("row-start-1");
+  it("have the speed at the end where the bar's free room is, and before the rest what comes and goes", async () => {
+    const what = [...["data-speed", "data-live", "data-not-kept", "data-dsp", "data-net"]];
+    const order = (bar: HTMLElement) =>
+      [...bar.children].map((e) => what.find((w) => e.matches(`[${w}]`) || e.querySelector(`[${w}]`) !== null));
+    expect(order(await items({}))).toEqual(["data-speed", "data-dsp", "data-net"]);
+    const all = await items({ live_camera: "FaceTime HD", not_kept: "the disk is full" });
+    expect(order(all)).toEqual(what);
+    // the figure is as long as it is: nothing unseen holds a place for a longer one
+    for (const speed_pct of [9, 63, 100]) {
+      const speed = must((await items({ speed_pct })).querySelector("[data-speed]"));
+      expect(speed).toHaveTextContent(new RegExp(`^${String(speed_pct)} %$`));
+      expect(value(speed).className).toContain("tabular-nums");
     }
   });
 
-  it("say the network: its bars live and the cell's name; searching; none, its bars struck through", async () => {
+  it("say the network by its bars: live; searching; none, struck through; its name beside them all the while", async () => {
     const n = (net: PhoneStatus["net"], net_name = "", powered = true) =>
       networkWords({ net, net_name, powered, drawn: true });
     expect([n("registered", "ngfxe"), n("registered"), n("searching"), n("searching", "", false), n("off")]).toEqual([
@@ -517,6 +481,7 @@ describe("the status bar's items and their states", () => {
     ]);
     const on = must((await items({ net_dbm: -60 })).querySelector<HTMLElement>("[data-net='registered']"));
     expect(shown(on)).toBe("ngfxe");
+    expect(within(on).getByText("ngfxe").className).toContain("text-foreground");
     expect(on).toHaveAccessibleName("Network: ngfxe, -60 dBm");
     expect(within(on).getByRole("img", { name: "4 of 4 bars" })).toBeInTheDocument();
     const weak = must((await items({ net_dbm: -95 })).querySelector<HTMLElement>("[data-net]"));
@@ -524,19 +489,20 @@ describe("the status bar's items and their states", () => {
     const searching = must(
       (await items({ net: "searching", net_name: "" })).querySelector<HTMLElement>("[data-net='searching']"),
     );
-    expect(shown(searching)).toBe("Searching…");
+    // its name is there before it is, dim, so nothing in the bar moves as it comes
+    expect(shown(searching)).toBe("ngfxe");
+    expect(within(searching).getByText("ngfxe").className).toContain("text-muted-foreground");
+    expect(searching).toHaveAccessibleName("Network: Searching…");
     expect(within(searching).getByRole("img", { name: "0 of 4 bars" })).toBeInTheDocument();
     expect(must(searching.querySelector("[data-net-sign]")).children).toHaveLength(1);
     const none = must((await items({ net: "off", net_name: "" })).querySelector<HTMLElement>("[data-net='off']"));
-    expect(shown(none)).toBe("No network");
+    expect(shown(none)).toBe("ngfxe");
     expect(none).toHaveAccessibleName("Network: No network");
-    expect(within(none).getByText("No network").className).toContain("text-muted-foreground");
     const sign = must(none.querySelector("[data-net-sign='off']"));
     expect(sign.children).toHaveLength(2);
     expect(sign.lastElementChild).toHaveAttribute("aria-hidden", "true");
     // the telephone switched off alone: no network's fault, so its bars are not struck through
     const alone = must((await items({ telephone: false })).querySelector<HTMLElement>("[data-net='telephone-off']"));
-    expect(shown(alone)).toBe("Telephone off");
     expect(alone).toHaveAccessibleName("Network: Telephone off");
     expect(within(alone).getByRole("img", { name: "0 of 4 bars" })).toBeInTheDocument();
     expect(must(alone.querySelector("[data-net-sign]")).children).toHaveLength(1);
@@ -553,67 +519,6 @@ describe("the status bar's items and their states", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Network: A Network With A Very Long Name Indeed, -75 dBmClick: Status",
     );
-  });
-
-  it("show the two indicators each with its sign, lit in its colour while it is on and dim while it is not", async () => {
-    expect(indicators(ON)).toEqual([
-      { kind: "vibra", value: "Off", lit: false, said: "Vibra: off" },
-      { kind: "sound", value: "Silent", lit: false, said: "Sound: silent" },
-    ]);
-    const loud = indicators({ ...ON, vibra: true, vibra_level: 3, sound: true, sound_hz: 440 });
-    expect(loud.map((m) => [m.value, m.lit, m.said])).toEqual([
-      ["On", true, "Vibra: running (level 3)"],
-      ["440 Hz", true, "Sound: tone 440 Hz"],
-    ]);
-    expect(indicators({ ...ON, sound: true, sound_hz: 0 })[1]).toMatchObject({ value: "Playing", lit: true });
-    // a phone that is off lights neither of them, and says so
-    expect(indicators({ ...ON, powered: false, vibra: true, sound: true }).map((m) => [m.value, m.lit])).toEqual([
-      ["Off", false],
-      ["Silent", false],
-    ]);
-    expect(indicators({ ...ON, powered: false })[0]?.said).toBe("Vibra: off (the phone is off)");
-
-    const bar = await items({ vibra: true, vibra_level: 2 });
-    const of = (kind: string) => must(bar.querySelector<HTMLElement>(`[data-indicator='${kind}']`));
-    expect(["vibra", "sound"].map((k) => shown(of(k)))).toEqual(["On", "Silent"]);
-    expect(["vibra", "sound"].map((k) => of(k).hasAttribute("data-lit"))).toEqual([true, false]);
-    // each its own sign; the sound's a speaker without its waves while it is silent — never struck out: a silent phone
-    // is no muted one
-    const signs = ["vibra", "sound"].map((k) => must(of(k).querySelector("svg")).getAttribute("class"));
-    expect(signs).toEqual([expect.stringContaining("lucide-vibrate"), expect.stringMatching(/(^| )lucide-volume$/)]);
-    // off: the vibra struck through, the sign alone saying so where the values fold away
-    const still = await items({ vibra: false });
-    expect(must(still.querySelector("[data-indicator='vibra'] svg")).getAttribute("class")).toContain(
-      "lucide-vibrate-off",
-    );
-    // lit: the lamp's colour on the sign and the value; unlit: dim
-    expect(must(of("vibra").querySelector("svg")).parentElement?.className).toContain("--lamp-vibra");
-    expect(value(of("vibra")).className).toContain("--lamp-vibra");
-    expect(must(of("sound").querySelector("svg")).parentElement?.className).toContain("text-muted-foreground");
-    expect(value(of("sound")).className).toContain("text-muted-foreground");
-    expect(of("vibra")).toHaveAccessibleName("Vibra: running (level 2)");
-    // what sounds: its pitch, and the speaker's sign lit
-    const tone = await items({ sound: true, sound_hz: 1318 });
-    const sound = must(tone.querySelector<HTMLElement>("[data-indicator='sound']"));
-    expect(shown(sound)).toBe("1318 Hz");
-    expect(must(sound.querySelector("svg")).getAttribute("class")).toContain("lucide-volume-2");
-    expect(must(sound.querySelector("[data-widest]"))).toHaveAttribute("data-widest", "4000 Hz");
-    expect(sound).toHaveAccessibleName("Sound: tone 1318 Hz");
-    // struck out only where it is not heard: the phone's option off (opens Configuration), the computer without a sound
-    // output, or the browser holding the page's sound back until the person acts on the page (how to hear it said)
-    for (const [out, words, said] of [
-      ["off", "Off", "Sound: off"],
-      ["none", "None", "Sound: no sound output on this computer"],
-      ["held", "Held", "Sound held: click to hear it"],
-    ] as const) {
-      const bar = await items({ sound: true, sound_hz: 1318 }, "hle", 1440, out);
-      const it = must(bar.querySelector<HTMLElement>("[data-indicator='sound']"));
-      expect(it).toHaveAttribute("data-sound", out);
-      expect(it.hasAttribute("data-lit")).toBe(false);
-      expect(shown(it)).toBe(words);
-      expect(must(it.querySelector("svg")).getAttribute("class")).toContain("lucide-volume-x");
-      expect(it).toHaveAccessibleName(said);
-    }
   });
 
   it("say the gateway not answering in the muted tone with its sign, never struck through; the sign alone where words have no room", async () => {
@@ -657,12 +562,8 @@ describe("the status bar's items and their states", () => {
     expect(within(mark).getByRole("button")).toHaveAccessibleName("Stop your camera and microphone");
     expect(mark.className).toContain("shrink-0");
     expect(mark.className).toContain("whitespace-nowrap");
-    // after the indicators, the last
-    expect(live.lastElementChild?.contains(mark)).toBe(true);
-    expect(
-      must(live.querySelector("[data-indicator='sound']")).compareDocumentPosition(mark) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    // before the others but the speed, so none of them moves for it
+    expect(live.children[1]?.contains(mark)).toBe(true);
   });
 });
 
@@ -671,8 +572,7 @@ describe("the status bar on a narrower window", () => {
   const holds = (bar: HTMLElement) => ({
     dsp: bar.querySelector("[data-dsp]") ? shown(bar.querySelector("[data-dsp]")) : null,
     speed: shown(bar.querySelector("[data-speed]")),
-    net: shown(bar.querySelector("[data-net]")),
-    lamps: [...bar.querySelectorAll("[data-indicator]")].map((e) => shown(e)),
+    cell: shown(bar.querySelector("[data-net]")),
     live: bar.querySelector("[data-live]") ? shown(bar.querySelector("[data-live]")) : null,
   });
   const LIVE = { live_camera: "FaceTime HD", fast: true, speed_pct: 250 } as const;
@@ -682,32 +582,23 @@ describe("the status bar on a narrower window", () => {
       expect(holds(await items(LIVE, "hle", width))).toEqual({
         dsp: "HLE",
         speed: "Unlimited · 250 %",
-        net: "ngfxe",
-        lamps: ["Off", "Silent"],
+        cell: "ngfxe",
         live: "LIVE camera",
       });
   });
 
-  it("drops the cell's name, then the indicators' levels: their signs stay, and LIVE always", async () => {
+  it("drops the cell's name, then what is live: every sign stays, and LIVE always", async () => {
     expect(holds(await items(LIVE, "hle", BAR.cell - 1))).toEqual({
       dsp: "HLE",
       speed: "Unlimited · 250 %",
-      net: "",
-      lamps: ["Off", "Silent"],
+      cell: "",
       live: "LIVE camera",
     });
-    const narrow = await items(LIVE, "hle", BAR.levels - 1);
-    expect(holds(narrow)).toEqual({
-      dsp: "HLE",
-      speed: "Unlimited · 250 %",
-      net: "",
-      lamps: ["", ""],
-      live: "LIVE",
-    });
+    const narrow = await items(LIVE, "hle", BAR.live - 1);
+    expect(holds(narrow)).toEqual({ dsp: "HLE", speed: "Unlimited · 250 %", cell: "", live: "LIVE" });
     // every item is still there as its sign, a button with its whole state as its name (LIVE's stops it)
-    expect(within(narrow).getAllByRole("button")).toHaveLength(6);
+    expect(within(narrow).getAllByRole("button")).toHaveLength(4);
     expect(must(narrow.querySelector("[data-net]"))).toHaveAccessibleName("Network: ngfxe, -75 dBm");
-    expect(must(narrow.querySelector("[data-indicator='vibra']"))).toHaveAccessibleName("Vibra: off");
     expect(within(narrow).getByRole("img", { name: /of 4 bars$/ })).toBeInTheDocument();
     // LIVE as the word alone: what is live is its title's, and said to assistive technology
     const live = must(narrow.querySelector<HTMLElement>("[data-live]"));
@@ -720,11 +611,10 @@ describe("the status bar on a narrower window", () => {
     expect(holds(small)).toEqual({
       dsp: "",
       speed: "250 %",
-      net: "",
-      lamps: ["", ""],
+      cell: "",
       live: "LIVE",
     });
-    expect(within(small).getAllByRole("button")).toHaveLength(6);
+    expect(within(small).getAllByRole("button")).toHaveLength(4);
     // nothing in the bar wraps
     for (const b of within(small).getAllByRole("button")) expect(b.className).toContain("whitespace-nowrap");
     // the page: the hint is left to assistive technology, the status at the bar's right end
@@ -737,31 +627,31 @@ describe("the status bar on a narrower window", () => {
   it("follows the window as it is resized", async () => {
     await phone(1280);
     const bar = screen.getByRole("contentinfo");
-    const named = () => must(bar.querySelector("[data-net]")).querySelector(".truncate") !== null;
-    expect(named()).toBe(true);
+    const worded = () => shown(bar.querySelector("[data-dsp]")) !== "";
+    expect(worded()).toBe(true);
     act(() => {
-      setWindowWidth(BAR.cell - 1, { resize: false });
+      setWindowWidth(BAR.words - 1, { resize: false });
       window.dispatchEvent(new Event("resize"));
     });
     await waitFor(() => {
-      expect(named()).toBe(false);
+      expect(worded()).toBe(false);
     });
     act(() => {
       setWindowWidth(1280, { resize: false });
       window.dispatchEvent(new Event("resize"));
     });
     await waitFor(() => {
-      expect(named()).toBe(true);
+      expect(worded()).toBe(true);
     });
   });
 });
 
 describe("the status bar's room", () => {
   it("drops what its room has no place for, in the table's order, until the hint's floor stands whole", async () => {
-    // the tests' page lays nothing out: the bar's boxes stubbed -- 800 px wide, its meters 790 with the cell's name (none
+    // the tests' page lays nothing out: the bar's boxes stubbed -- 800 px wide, its meters 790 with the DSP's word (none
     // left for the hint: its floor past it, under the first meter) and 700 without
-    const net = () => document.querySelector("footer[data-status-bar] [data-net]");
-    const named = () => net()?.querySelector(".truncate") != null;
+    const dsp = () => document.querySelector("footer[data-status-bar] [data-dsp]");
+    const named = () => dsp() !== null && shown(dsp()) !== "";
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       const meters = 700 + (named() ? 90 : 0);
       const hint = Math.max(0, 800 - 12 - meters);
@@ -773,9 +663,9 @@ describe("the status bar's room", () => {
       return at(0, 0);
     });
     await phone(1024);
-    // the table's shape at 1024 holds the cell's name: the bar's room has no place for it, and it goes
-    expect(barShape(1024).cell).toBe(true);
-    expect(net()).not.toBeNull();
+    // the table's shape at 1024 holds the DSP's word: the bar's room has no place for it, and it goes
+    expect(barShape(1024).words).toBe(true);
+    expect(dsp()).not.toBeNull();
     expect(named()).toBe(false);
     // the hint holds its floor whole
     const hint = must(document.querySelector<HTMLElement>("footer[data-status-bar] > [data-hint]"));

@@ -78,6 +78,8 @@ export async function createCore(
       ...(headset === "near" || headset === "connected" || headset === "call" ? { headset } : {}),
       // The way to the site's gateway down while the phone uses it
       ...(q.get("relay") === "down" ? { relay: "down" as const } : {}),
+      // Its state not kept
+      ...(q.get("saved") === "not" ? { saved: "not" as const } : {}),
       // The demo board's lights of its own and the script its grips play
       ...(isLightScript(lights) ? { lights } : {}),
       // The vibra's motor held on from the phone's start

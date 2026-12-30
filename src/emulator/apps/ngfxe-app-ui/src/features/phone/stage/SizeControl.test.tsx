@@ -84,17 +84,24 @@ describe("the size control", () => {
     expect(h.store.getState().phone).toMatchObject({ scale: 5, size: { n: 5, above: true } });
   });
 
-  it("stops at the ends: no smaller than 1×, no larger than 8×", async () => {
+  it("stops at the ends: no smaller than 1×, no larger than 8×, the keyboard left on the step", async () => {
     const h = await phone();
+    const user = userEvent.setup();
     const group = screen.getByRole("group", { name: "Screen size" });
-    act(() => {
-      h.store.getState().setScale(1);
-    });
-    expect(within(group).getByRole("button", { name: "Smaller screen" })).toBeDisabled();
-    act(() => {
-      h.store.getState().setScale(8);
-    });
-    expect(within(group).getByRole("button", { name: "Larger screen" })).toBeDisabled();
+    for (const [name, last] of [
+      ["Smaller screen", 1],
+      ["Larger screen", 8],
+    ] as const) {
+      act(() => {
+        h.store.getState().setScale(last);
+      });
+      const step = within(group).getByRole("button", { name });
+      expect(step).toHaveAttribute("aria-disabled", "true");
+      step.focus();
+      await user.keyboard("{Enter}");
+      expect(h.store.getState().phone?.scale).toBe(last);
+      expect(step).toHaveFocus();
+    }
   });
 
   it("steps by Ctrl and the wheel over the stage, and keeps the page's zoom from it", async () => {

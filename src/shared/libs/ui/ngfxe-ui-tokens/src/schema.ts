@@ -572,7 +572,7 @@ export const TOKENS = {
   "toast-under-bar": { group: "toast", axis: "fixed", kind: "length", doc: "under the top bar (a finger's page)" },
   "toast-above-bar": { group: "toast", axis: "fixed", kind: "length", doc: "over the status bar (a pointer's page)" },
 
-  // — the emulator's own: the running phone's menu well, its stage, a key's highlight, the status bar's lamps —
+  // — the emulator's own: the running phone's menu well, its stage, a key's highlight —
   "menu-bar": emu({ axis: "mode", kind: "colour", role: "surface", doc: "the menu's headers' surface" }),
   "menu-well": emu({ axis: "mode", kind: "colour", role: "surface", doc: "the open section's well" }),
   "menu-control": emu({ axis: "mode", kind: "colour", role: "surface", doc: "a control in the well" }),
@@ -761,8 +761,6 @@ export const TOKENS = {
     utility: "color",
     doc: "the mirror's teal as a line in the chrome (a mirror partner's row): 3:1 on the panels",
   }),
-  "lamp-vibra": emu({ axis: "mode", kind: "colour", role: "status", doc: "the vibration's lamp" }),
-  "lamp-sound": emu({ axis: "mode", kind: "colour", role: "status", doc: "the sound's lamp" }),
   // the skin editor's marks: one colour a role, the same in every theme, mode and hue (a point never looks like a
   // handle under any accent), each mark and line cased in a dark and a light rim so that it reads on any picture
   "edit-point": edit(

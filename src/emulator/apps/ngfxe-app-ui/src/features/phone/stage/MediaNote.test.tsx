@@ -227,7 +227,7 @@ describe("under a word of the phone's own state", () => {
 
 describe("its signs on the phone's bar", () => {
   const note = () => document.querySelector<HTMLElement>("[data-media-ask]");
-  const sound = () => document.querySelector<HTMLElement>('[data-indicator="sound"]');
+  const mic = () => document.querySelector<HTMLElement>("[data-mic-wanted]");
   const camera = () => document.querySelector<HTMLElement>("[data-camera-wanted]");
   const wants = (h: Harness, asks: { camera?: AskSide; mic?: AskSide }) => {
     act(() => {
@@ -246,19 +246,18 @@ describe("its signs on the phone's bar", () => {
     async (_, at) => {
       page(...at);
       const h = await runningPhone("phone:everyday");
-      expect(sound()).not.toHaveAttribute("data-wants");
+      expect(mic()).toBeNull();
       expect(camera()).toBeNull();
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
       wants(h, { mic: blocked });
       expect(note()?.closest("[data-note-strip]")).not.toBeNull();
-      expect(sound()).toHaveAttribute("data-wants", "mic");
-      expect(sound()?.querySelector(".text-warning")).not.toBeNull();
-      expect(sound()?.getAttribute("aria-label")).toMatch(/^Sound: .*\. Microphone access is blocked$/);
+      expect(mic()?.querySelector(".text-warning")).not.toBeNull();
+      expect(mic()).toHaveAccessibleName("Microphone access is blocked");
       act(() => {
         vi.advanceTimersByTime(ASK_SAID_MS);
       });
       expect(note()).toBeNull();
-      expect(sound()?.querySelector(".text-warning")).not.toBeNull();
+      expect(mic()?.querySelector(".text-warning")).not.toBeNull();
       const shown = () => {
         const { menu } = h.store.getState();
         return menu.section;
@@ -266,16 +265,16 @@ describe("its signs on the phone's bar", () => {
       act(() => {
         h.store.getState().setMenu(false, "snapshots");
       });
-      fireEvent.click(sound() ?? document.body);
+      fireEvent.click(mic() ?? document.body);
       expect(note()?.dataset.mediaAsk).toBe("mic");
       expect(shown()).toBe("snapshots");
       // while it stands, the sign opens what it always opens
-      fireEvent.click(sound() ?? document.body);
-      expect(shown()).toBe("status");
+      fireEvent.click(mic() ?? document.body);
+      expect(shown()).toBe("config");
       wants(h, {});
       expect(note()).toBeNull();
-      expect(sound()).not.toHaveAttribute("data-wants");
-      // the camera has one of its own
+      expect(mic()).toBeNull();
+      // the camera has its own
       wants(h, { camera: side({ state: "denied", reason: "missing" }) });
       expect(camera()).toHaveAccessibleName("No camera found");
     },
@@ -291,7 +290,7 @@ describe("its signs on the phone's bar", () => {
     call("ringing");
     wants(h, { mic: blocked });
     expect(note()).toBeNull();
-    expect(sound()).not.toHaveAttribute("data-wants");
+    expect(mic()).toBeNull();
     call("active");
     expect(note()?.dataset.mediaAsk).toBe("mic");
   });

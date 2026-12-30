@@ -2,7 +2,7 @@
 /* The app's styles (`docs/architecture/apps.md#the-web-app`) over the UI kit's (`@ngfxe/ui-kit/styles.css`: Tailwind
    CSS v4, the token contract, the variants, the base layer) and the theme's (`@ngfxe/theme-default`: every token's
    value, the kit's and the app's own, in each mode and density, and its fonts). The app's own tokens (the menu's well,
-   the stage, a key's highlight, the status bar's lamps) are named in the schema (`@ngfxe/ui-tokens`, the emulator's
+   the stage, a key's highlight) are named in the schema (`@ngfxe/ui-tokens`, the emulator's
    extension) and mapped for Tailwind in its contract (`bg-stage`, …). The page's `<html>` carries the choices:
    `data-mode` (dark, light or system, resolved in the theme's CSS, so nothing flashes and no inline script runs),
    `data-hue` and `data-stage` (below). The drawn phone uses the theme's `drawn-*` tokens

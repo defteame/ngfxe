@@ -12,9 +12,10 @@ import { asked, pageFlags } from "../../../core/flags";
 import { DSP_NAME } from "../../../model/options/dsp";
 import { useApp } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
+import { useTouch } from "../../../shared/layout/touch";
 import { Bars } from "../meters/Bars";
 import { batteryNote } from "../../../model/status/emptyBattery";
-import { failed, statusRows, type StatusRow } from "../../../model/status/status";
+import { failed, soundOut, soundRow, statusRows, type StatusRow } from "../../../model/status/status";
 import { Group } from "./Group";
 import { MediaGroups } from "./MediaGroups";
 
@@ -32,9 +33,12 @@ function StatusRows({ phone }: { phone: PhoneSession }) {
   const dsp = useApp((s) => s.dsp);
   // the rows show the pulse too: these alone are drawn with every report
   const pulse = useApp((s) => s.pulse);
+  const held = useApp((s) => s.soundHeld);
+  const touch = useTouch();
   const dark = batteryNote(phone.status, pulse.guest_ms, phone.startAsk) !== null;
   const status = { ...phone.status, ...pulse };
-  const rows = statusRows(status, relay, asked(pageFlags(), "core.second"), dark, failed(phone.state));
+  const sound = soundRow(status, soundOut(status, phone.options.sound, held), touch);
+  const rows = statusRows(status, relay, asked(pageFlags(), "core.second"), dark, failed(phone.state), sound);
   return (
     <KeyValueList>
       {rows.map((r) => (

@@ -351,6 +351,8 @@ export interface MockOptions {
   /** The gateway down while the phone uses it (`relay=down`): the gateway not answering, its next try in 34 s, as the
    *  web core's `gateway` event reports it. Without it the demo says nothing of a relay. */
   relay?: "down";
+  /** A phone whose state isn't kept (`saved=not`): its writes are refused, as on a full disk. */
+  saved?: "not";
   /** Keys more the Demo phone V 01.00's board has, by name: `select`, the navigation key's centre (as later Series 40
    *  keymats, the 3220's), which the web's built-in Space presses; the Menu, Edit and C keys of a Series 60 phone.
    *  Without `select` Space is the page's. */
@@ -3076,6 +3078,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           // a telephone of its own is on, but where it was left off
           ...(f.power_key === "telephone" ? { telephone: left?.telephone ?? true } : {}),
           ...(f.power_key === "list" ? { switched_off: false } : {}),
+          ...(opts.saved === "not" ? { not_kept: "the storage is full" } : {}),
           ...(opts.relay === "down"
             ? {
                 internet: {

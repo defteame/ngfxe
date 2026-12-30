@@ -7,18 +7,57 @@
 
 import type { PhoneStatus } from "../../core/types";
 
-export type Pulse = Pick<PhoneStatus, "guest_ms" | "steps" | "speed_pct" | "second_core_ms" | "mic_level">;
+type Moving = Pick<PhoneStatus, "guest_ms" | "steps" | "speed_pct" | "second_core_ms" | "mic_level">;
+
+/** How fast the phone ran over the last seconds. A report's own figure is the last second's alone, and a phone that lost
+ *  a moment makes up for it in the next: 80 %, then 120 %. */
+export interface Pace {
+  /** Percent of real time, the mean of `seen`; 0: none yet. */
+  readonly pct: number;
+  /** The figures it is taken from, the newest last. */
+  readonly seen: readonly number[];
+  /** When the newest of them was told, ms; with none yet, from when they count (0: from the first). */
+  readonly at: number;
+  readonly fast: boolean;
+}
+
+export type Pulse = Moving & { pace: Pace };
 
 /** The status without its pulse: what the phone's view is drawn from. */
-export type SteadyStatus = Omit<PhoneStatus, keyof Pulse>;
+export type SteadyStatus = Omit<PhoneStatus, keyof Moving>;
 
 /** The pulse before a phone's first report. */
-export const NO_PULSE: Pulse = { guest_ms: 0, steps: 0, speed_pct: 0, mic_level: 0 };
+export const NO_PULSE: Pulse = {
+  guest_ms: 0,
+  steps: 0,
+  speed_pct: 0,
+  mic_level: 0,
+  pace: { pct: 0, seen: [], at: 0, fast: false },
+};
 
-/** A report's pulse, and its rest. */
-export function pulseApart(status: PhoneStatus): [Pulse, SteadyStatus] {
+/** A figure counts this long after the one before it, ms: about every report, four a second. */
+const EVERY_MS = 200;
+/** The figures the pace is taken from: some four seconds'. */
+const KEPT = 16;
+/** After a pause, or once the speed's choice changed, a report's figure is still about the time before it, ms. */
+const SETTLE_MS = 1500;
+
+/** The pace after a report that came at `now`, ms. */
+export function paceAfter(
+  was: Pace,
+  { speed_pct, paused, fast }: Pick<PhoneStatus, "speed_pct" | "paused" | "fast">,
+  now: number,
+): Pace {
+  if (paused || (fast !== was.fast && was.at !== 0)) return { pct: 0, seen: [], at: now + SETTLE_MS, fast };
+  if (speed_pct === 0 || now < was.at + (was.seen.length === 0 ? 0 : EVERY_MS)) return was;
+  const seen = [...was.seen, speed_pct].slice(-KEPT);
+  return { pct: Math.round(seen.reduce((sum, pct) => sum + pct, 0) / seen.length), seen, at: now, fast };
+}
+
+/** A report's pulse, after the one before it, and its rest. */
+export function pulseApart(status: PhoneStatus, before = NO_PULSE, now = performance.now()): [Pulse, SteadyStatus] {
   const { guest_ms, steps, speed_pct, second_core_ms, mic_level, ...steady } = status;
-  const pulse: Pulse = { guest_ms, steps, speed_pct, mic_level };
+  const pulse: Pulse = { guest_ms, steps, speed_pct, mic_level, pace: paceAfter(before.pace, status, now) };
   if (second_core_ms !== undefined) pulse.second_core_ms = second_core_ms;
   return [pulse, steady];
 }

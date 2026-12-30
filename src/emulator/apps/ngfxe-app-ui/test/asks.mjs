@@ -88,7 +88,7 @@ export const askOver = (p) =>
       shown: under("[data-lcd]").length > 0,
       whole,
       foot: card !== null && Math.abs(card.y + card.h - stage.y - stage.h) <= 1,
-      signs: { camera: sign("[data-camera-wanted]"), mic: sign('[data-wants="mic"]') },
+      signs: { camera: sign("[data-camera-wanted]"), mic: sign("[data-mic-wanted]") },
       cut: cut.map((a) => a.name),
     };
   })()`);
@@ -97,18 +97,19 @@ export const askOver = (p) =>
 export const SAID_MS = 8000;
 const EASED_MS = 1200;
 
-/** What the phone wants of `kind` said now: again by its sign where it has folded into that. */
+/** What the phone wants of `kind` said now: again by its sign where it has folded into that. On a phone's bar the camera
+ *  and the microphone have one place, and a press says the one after the other. */
 export async function sayAgain(p, kind) {
   const stands = `document.querySelector('[data-media-ask="${kind}"]') !== null`;
   if (await p.eval(stands)) return;
-  const sign = kind === "camera" ? "[data-camera-wanted]" : '[data-wants="mic"]';
+  const sign = kind === "camera" ? "[data-camera-wanted]" : "[data-mic-wanted]";
   const at = await p.eval(`(() => {
     const r = document.querySelector(${JSON.stringify(sign)})?.getBoundingClientRect();
     return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
   })()`);
   if (at === null) throw new Error(`no sign that the phone wants a ${kind}`);
   await p.click(at.x, at.y);
-  await until(() => p.eval(`${stands} || null`), 3000, `what the phone wants of the ${kind}, by its sign`);
+  await until(() => p.eval(`${stands} || null`), SAID_MS + 3000, `what the phone wants of the ${kind}, by its sign`);
 }
 
 /** No camera, and the question about the microphone open until `__refuse` (a preload). */
@@ -181,11 +182,15 @@ export async function asksScene({ page, url, shots }) {
       await comes("camera", "camera mic");
       await comes("mic", "camera mic");
       await comes("compass", "camera mic");
-      // each again by its own sign, the other's word first gone
+      // each again by its sign, the other's word first gone
       for (const kind of ["camera", "mic"]) {
         await sayAgain(p, kind);
         await comes(kind, "camera mic");
-        await until(async () => (await askOver(p)).stands.join(" ") === "compass" || null, SAID_MS + 4000, "it folded");
+        await until(
+          async () => (await askOver(p)).stands.join(" ") === "compass" || null,
+          2 * SAID_MS + 4000,
+          "it folded",
+        );
       }
       all.push(...errors);
     } finally {

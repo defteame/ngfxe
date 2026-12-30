@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The network in the status bar: its bars and the cell's name.
+// The network in a bar: its bars and its name.
 
-import { memo } from "react";
+import { memo, useState } from "react";
 
 import { cn } from "@ngfxe/ui-kit/utils";
 import { networkWords } from "../../../model/status/meterWords";
@@ -10,24 +10,30 @@ import { netOf } from "../../../model/status/status";
 import { MeterItem, TONE } from "./MeterItem";
 import { NetSign } from "./NetSign";
 
-/** The network: its live bars and the cell's name (cut short where long, whole in the tooltip). Opens Status. `cell`:
- *  with the name (a narrow bar has the bars alone). */
+/** The network a phone here comes to unless its configuration names another. */
+const NETWORK = "ngfxe";
+
+/** The network: its live bars and, where there is room (`words`), its name. The name stands there before the phone is on
+ *  the network, dim, and when it has lost it, so nothing moves as it comes and goes; the bars say which it is, and the
+ *  tooltip in words. Opens Status. */
 export const NetworkMeter = memo(
-  function NetworkMeter({ status, cell }: { status: SteadyStatus; cell: boolean }) {
+  function NetworkMeter({ status, words: named = false }: { status: SteadyStatus; words?: boolean }) {
     const words = networkWords(status);
     const net = netOf(status);
     const on = net === "registered";
+    const [name, setName] = useState(NETWORK);
+    if (on && status.net_name !== "" && status.net_name !== name) setName(status.net_name);
     return (
       <MeterItem said={`Network: ${words}${on ? `, ${status.net_dbm} dBm` : ""}`} opens="status" data-net={net}>
         <NetSign status={status} />
-        {cell ? (
-          <span className={cn("max-w-[9rem] truncate font-medium", on ? TONE.text : TONE.dim)}>{words}</span>
+        {named ? (
+          <span className={cn("max-w-[9rem] truncate font-medium", on ? TONE.text : TONE.dim)}>{name}</span>
         ) : null}
       </MeterItem>
     );
   },
   (a, b) =>
-    a.cell === b.cell &&
+    a.words === b.words &&
     a.status.net === b.status.net &&
     a.status.net_name === b.status.net_name &&
     a.status.net_dbm === b.status.net_dbm &&

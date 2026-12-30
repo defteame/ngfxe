@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The running phone's status in the status bar's words: the DSP, the speed (whole, short, and as wide as it gets, so a
-// slot does not move), the network, and what of this device is live.
+// The running phone's status in the status bar's words: the DSP, the speed (whole and short), the network, and what of
+// this device is live.
 
 import type { PhoneStatus, DspMode } from "../../core/types";
 
@@ -25,9 +25,20 @@ export function speedState(status: Speed): "paused" | "fast" | "slow" | "real" {
   return status.speed_pct !== 0 && status.speed_pct < 97 ? "slow" : "real";
 }
 
+/** The most a phone at real time comes to over some seconds by making up for moments it lost, percent: over that it runs
+ *  ahead, as in a fast start. */
+const MADE_UP = 115;
+
+/** The figure the page shows for the speed over the last seconds (`./pulse.ts`): at real time 100 where a little more is
+ *  only made up for, and three digits at most. */
+export function pctSaid({ speed_pct, fast }: Pick<Speed, "speed_pct" | "fast">): number {
+  if (fast || speed_pct <= 100) return speed_pct;
+  return speed_pct <= MADE_UP ? 100 : Math.min(speed_pct, 999);
+}
+
 /** The speed in the bar's words: `100 %`, `Realtime`, `Paused`, `Unlimited`, `Unlimited · 250 %`. */
 export function speedWords(status: Speed): string {
-  const pct = status.speed_pct;
+  const pct = pctSaid(status);
   if (status.paused) return "Paused";
   if (status.fast) return pct === 0 ? SPEED.unlimited : `${SPEED.unlimited} · ${pct} %`;
   return pct === 0 ? SPEED.realtime : `${pct} %`;
@@ -35,20 +46,11 @@ export function speedWords(status: Speed): string {
 
 /** What a bar writes beside the speed's sign, `whole` or as short as it stays true: the figure where there is one
  *  (`100 %`; unlimited `250 %`, beside its bolt), else that the phone is paused. Before the first figure nothing: the
- *  sign alone says that it is the speed's place. */
+ *  sign stands alone. */
 export function speedSaid(status: Speed, whole: boolean): string {
   if (status.paused) return "Paused";
   if (whole && status.fast) return speedWords(status);
-  return status.speed_pct === 0 ? "" : `${status.speed_pct} %`;
-}
-
-/** The widest the speed gets in each state, whole and short: what its slot keeps room for, so the bar only lays out
- *  again when the state changes. */
-export function speedWidest(status: Speed, whole: boolean): string {
-  if (status.paused) return "Paused";
-  if (!status.fast) return "100 %";
-  if (!whole) return "1000 %";
-  return status.speed_pct === 0 ? SPEED.unlimited : `${SPEED.unlimited} · 1000 %`;
+  return status.speed_pct === 0 ? "" : `${pctSaid(status)} %`;
 }
 
 /** The network in the bar's words: the cell's name, `Registered`, `Searching…`, `No network`, `—` (the phone off, or

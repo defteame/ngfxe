@@ -21,7 +21,7 @@
 //
 // The phone's lights on the phone itself: the keypad light lights the keys' print at its level (`shown`); the edges
 // buzz while the vibra runs, where wanted (`./useVibraLook.ts`); the display's light dims the screen (the core's). Its
-// earpiece stays still while it sounds (the status bar's sound sign says so). Nothing is redrawn per frame. Signalling
+// earpiece stays still while it sounds (the menu's Status says so). Nothing is redrawn per frame. Signalling
 // side lights get a soft bar each (`../stage/EdgeLights.tsx`).
 //
 // The canvas is drawn where the scene places the main display; a pose showing another display alone (a clamshell's,

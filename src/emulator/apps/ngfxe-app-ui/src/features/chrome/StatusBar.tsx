@@ -8,9 +8,14 @@ import type { ReactNode, Ref } from "react";
 
 import { cn } from "@ngfxe/ui-kit/utils";
 import { BAR_HEIGHT } from "../../shared/layout/barHeights";
+import signs from "./BarSigns.module.css";
+import styles from "./StatusBar.module.css";
 
-/** The bar's ground, its own and its end's: height, edge, the page's ground, the home indicator's room. */
+/** The bar's ground, its own and its end's: height, edge, the page's ground, the home indicator's room, and the one gap
+ *  between its items. */
 export const BAR_GROUND = cn(
+  styles.bar,
+  signs.row,
   BAR_HEIGHT.status,
   "flex shrink-0 items-center bg-background pt-0.5 pb-(--safe-bottom) text-note text-muted-foreground hairline-t select-none",
 );
@@ -43,10 +48,9 @@ export function StatusBar({
           ? "sr-only"
           : [
               BAR_GROUND,
-              "gap-3",
               over && "absolute inset-x-0 bottom-0 z-(--z-chrome)",
               "pl-[max(0.75rem,calc(var(--safe-left)+0.25rem))]",
-              joined ? "pr-0.5" : "pr-[max(0.75rem,var(--safe-right))]",
+              joined ? "" : "pr-[max(0.125rem,var(--safe-right))]",
             ],
         className,
       )}

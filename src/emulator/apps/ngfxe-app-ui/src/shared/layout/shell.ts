@@ -65,21 +65,22 @@ export function panelWidth(wide: boolean): string {
 /** What the status bar holds of the phone's status (`../../features/phone/meters/StatusItems.tsx`), dropped in this
  *  order as the window narrows. The hint is cut short first, taking the room the items leave. */
 export interface BarShape {
-  /** The cell's name, beside the network's bars. */
+  /** The words of a development build's diagnostics mark, beside its sign. */
+  mark: boolean;
+  /** The network's name, beside its bars. */
   cell: boolean;
-  /** The indicators' values (the vibra on or off, what sounds), beside their signs. */
-  levels: boolean;
   /** LIVE with what is live (else the word alone: the mark itself is never dropped). */
   live: boolean;
+  /** The words of a gateway that fails, beside its sign. */
+  relay: boolean;
   /** The DSP's word beside its sign, and the speed's words whole (else its figure). */
   words: boolean;
   /** The speed's sign beside its figure. */
   gauge: boolean;
   /** The speed. */
   speed: boolean;
-  /** The network's bars, and the sound's sign. */
+  /** The network's bars. */
   network: boolean;
-  sound: boolean;
   /** The words of *Not saved* (else its sign). */
   unsaved: boolean;
   /** The hint (a phone's window has the status alone: the hint is the menus' there). */
@@ -90,20 +91,23 @@ export interface BarShape {
 
 /** The least window width, CSS pixels, for each thing in the status bar (`barShape`) beside the stage's controls:
  *  measured so an ordinary phone's items fit beside the hint's floor (11rem) in the comfortable density, the roomier
- *  one (820: all; the size control folded under 760, which gives the rest 92 px). */
+ *  one (820: all; the size control folded under 760, which gives the rest 92 px). The words of a development build's
+ *  mark want more: with less room they would go, and the items move, as a camera comes into use. */
 export const BAR = {
+  mark: 1024,
   cell: 820,
   size: 760,
-  levels: 680,
   live: 680,
+  relay: 680,
   words: 620,
   hint: 600,
 } as const;
 
 /** What the status bar drops where the table's shape for the width does not fit its room
- *  (`../../features/phone/shell/useBarFit.ts`): in the table's order, except the size control (at the bar's end) and
- *  the hint (the state's word always stays). */
-export const BAR_FIT = ["cell", "levels", "live", "words"] as const satisfies readonly (keyof BarShape)[];
+ *  (`../../features/phone/shell/useBarFit.ts`), in this order: first the words of what comes and goes, which stands
+ *  before the other items, so none of them moves for it. Never the size control (at the bar's end) and the hint (the
+ *  state's word always stays). */
+export const BAR_FIT = ["live", "relay", "mark", "cell", "words"] as const satisfies readonly (keyof BarShape)[];
 
 /** `shape` with its first `n` held items in `BAR_FIT`'s order dropped (what it does not hold is not counted). */
 export function barShapeLess(shape: BarShape, n: number): BarShape {
@@ -128,14 +132,14 @@ export function barDropsLeft(shape: BarShape): number {
 /** What the status bar holds in a window of this width. */
 export function barShape(windowWidth: number): BarShape {
   return {
+    mark: windowWidth >= BAR.mark,
     cell: windowWidth >= BAR.cell,
-    levels: windowWidth >= BAR.levels,
     live: windowWidth >= BAR.live,
+    relay: windowWidth >= BAR.relay,
     words: windowWidth >= BAR.words,
     gauge: true,
     speed: true,
     network: true,
-    sound: true,
     unsaved: true,
     hint: windowWidth >= BAR.hint,
     size: windowWidth >= BAR.size,

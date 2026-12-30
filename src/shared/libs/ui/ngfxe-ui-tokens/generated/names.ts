@@ -452,8 +452,6 @@ export const VARIABLES = [
   "--vibra-fall",
   "--vibra-beat",
   "--mirror-border",
-  "--lamp-vibra",
-  "--lamp-sound",
   "--edit-point",
   "--edit-control",
   "--edit-mirror",

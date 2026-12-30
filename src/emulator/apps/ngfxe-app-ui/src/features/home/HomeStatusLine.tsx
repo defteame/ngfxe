@@ -34,7 +34,7 @@ export function HomeStatusLine() {
       <div
         role="status"
         aria-live="polite"
-        className={cn("flex min-w-0 flex-1 items-center gap-2", silent ? "py-0.5" : "truncate")}
+        className={cn("flex min-w-0 flex-1 items-center gap-2 pr-2.5", silent ? "py-0.5" : "truncate")}
       >
         {busy && !silent ? <Spinner size="note" /> : null}
         {silent ? (

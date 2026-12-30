@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The sound held back by the browser until a tap or a click (`../../../model/status/heldWords.ts`), said in the page's
 // one place for such words (`./NoteStrip.tsx`): once a hold, gone at the next tap, when the sound comes through, or
-// after four seconds. The bar's sound sign shows it for as long as it is held.
+// after four seconds. The menu's Status says it for as long as it is held.
 
 import { useEffect, useState } from "react";
 

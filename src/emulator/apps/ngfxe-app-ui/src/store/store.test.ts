@@ -784,7 +784,7 @@ describe("the running phone's reports", () => {
     const was = phone();
     says({ guest_ms: 60_000, steps: 1_560_000_000, speed_pct: 63, second_core_ms: 40_000, mic_level: 900 });
     expect(phone()).toBe(was);
-    expect(h.store.getState().pulse).toEqual({
+    expect(h.store.getState().pulse).toMatchObject({
       guest_ms: 60_000,
       steps: 1_560_000_000,
       speed_pct: 63,

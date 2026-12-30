@@ -4,9 +4,10 @@
 // it a place (`data-diag-slot`: Home's status bar, the running phone's, the phone's bar on a phone's window:
 // `../features/chrome/DiagSlot.tsx`), so the bar makes room for it instead of the mark covering what the bar says.
 // Where no bar is drawn (the start's failure, the page before the app draws) it sits at the window's bottom-left
-// corner. In a bar it is the bar's ghost button (its words, hover, press and a finger's hit area); in the corner a
-// small chip over the page with the same hover and press. It follows the bars as the page changes, and its words open
-// above it, wherever it stands.
+// corner. In a bar it is an item like the others, the bar's ghost button (hover, press and a finger's hit area): its sign
+// and its words, or its sign alone where the place says so. In the corner it is a small chip over the page with the same
+// hover and press. It follows the bars as the page changes, and what it sends opens over the page beside
+// that bar, wherever it stands.
 
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { cn } from "@ngfxe/ui-kit/utils";
@@ -21,23 +22,28 @@ export const WHAT =
   "speed and memory, the page's frames, errors, and a session that ended unexpectedly. A random id for this visit " +
   "only; nothing you typed, no files, no account.";
 
-/** Where a bar offers the mark its place. */
+/** Where a bar offers the mark its place; one with no room for words is `[data-diag-slot="sign"]`. */
 export const SLOT = "[data-diag-slot]";
+
+/** The mark's sign (Lucide's `stethoscope`), drawn as the bars' other signs. */
+const SIGN =
+  "M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1M8 15a6 6 0 0 0 12 0v-3M18 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
 
 /** The mark's look in the window's corner. Its colours are the page's tokens as the theme sets them (`--popover`; the
  *  kit's `--color-*` names belong to its classes and are unset on the page). */
 const LOOK =
   "font:500 10px/1.2 var(--font-sans,system-ui);padding:2px 6px;border:0;border-radius:var(--radius-sm);" +
   "cursor:pointer;white-space:nowrap";
-/** In a bar: the bar's ghost button, a line of its words tall, an item of its flow that gives way where the bar is
- *  short of room: cut short, never drawn past its box, its whole words its title. Its band is the kit's small item's
- *  (`hit: "item"`: a finger's 44 px where one can touch, nothing past it under a fine pointer), reaching up from its
- *  foot, never past the window's foot under the bar. */
+/** In a bar: the bar's ghost button, as high as the kit's meter, its room on either side the bar's
+ *  (`../features/chrome/StatusBar.module.css`), its words its title where they aren't shown. Its band is the kit's small
+ *  item's (`hit: "item"`: a finger's 44 px where one can touch, nothing past it under a fine pointer), reaching up from
+ *  its foot, never past the window's foot under the bar. */
 const BAR_CLASS = cn(
-  interactive({ hit: "item", focus: "inside", fill: "quiet" }),
-  "inline-flex items-center rounded-md px-2 py-1.5 text-note whitespace-nowrap text-muted-foreground transition-colors after:top-auto after:bottom-0 after:translate-y-0 hover:text-foreground",
+  interactive({ hit: "item", focus: "inside", fill: "quiet", icon: "xs" }),
+  "inline-flex h-[calc(var(--spacing-control-sm)-0.25rem)] shrink-0 items-center gap-1.5 rounded-md text-note whitespace-nowrap text-muted-foreground transition-colors after:top-auto after:bottom-0 after:translate-y-0 hover:text-foreground",
+  "[&>span]:in-data-[diag-slot=sign]:hidden",
 );
-const IN_BAR = "position:relative;flex:0 1 auto;min-width:0";
+const IN_BAR = "position:relative";
 /** No bar: the window's corner, over the page, a chip of the popover's colours, with the kit's hover and press, its
  *  focus ring and a small item's band (its colours as classes, so the fills win over them). */
 const CORNER =
@@ -45,12 +51,13 @@ const CORNER =
   "bottom:calc(4px + var(--safe-bottom));z-index:2147483646";
 const CORNER_CLASS = cn(
   interactive({ hit: "item", focus: "inside", fill: "quiet" }),
-  "bg-popover text-popover-foreground shadow-menu",
+  "bg-popover text-popover-foreground shadow-menu [&>svg]:hidden",
 );
-/** The words' look and place: 4 px above the mark's top, from its left edge, moved left as far as the window's right
- *  edge needs, 4 px clear of either edge, wherever the mark stands (a bar's end, its middle, the corner). In the page's
- *  own terms, the fixed box's 100 % being the window's, so no window size is read (a platform branch is the layout's
- *  alone); the mark's place and the words' width are set as they open (`openAbove`). */
+/** The words' look and place: 4 px above the mark's bar, from the mark's left edge, moved left as far as the window's
+ *  right edge needs, 4 px clear of either edge, wherever the mark stands (a bar's end, its middle, the corner); beside a
+ *  bar that stands upright, their foot at the mark's. In the page's own terms, the fixed box's 100 % being the window's,
+ *  so no window size is read (a platform branch is the layout's alone); the mark's place and the words' width are set as
+ *  they open (`openBeside`). */
 const NOTE =
   "position:fixed;z-index:2147483646;max-width:min(320px,calc(var(--view-w)*0.9));font:400 12px/1.4 var(--font-sans,system-ui);" +
   "padding:8px 10px;border-radius:var(--radius-md);background-color:var(--popover);" +
@@ -60,13 +67,45 @@ const NOTE =
 
 /** Puts the shown words where `NOTE` says, by the mark `b`'s place now: their width is measured first from the window's
  *  left edge, where they are widest. */
-function openAbove(note: HTMLElement, b: HTMLElement): void {
-  const r = boxOf(b);
-  note.style.setProperty("--mark-top", `${String(r.top)}px`);
-  note.style.setProperty("--mark-left", "0px");
-  note.style.setProperty("--note-width", "0px");
-  note.style.setProperty("--note-width", `${String(note.offsetWidth)}px`);
-  note.style.setProperty("--mark-left", `${String(r.left)}px`);
+function openBeside(note: HTMLElement, b: HTMLElement): void {
+  const mark = boxOf(b);
+  const bar = boxOf(b.closest("footer") ?? b);
+  const set = (name: string, px: number) => {
+    note.style.setProperty(name, `${String(px)}px`);
+  };
+  set("--mark-left", 0);
+  set("--note-width", 0);
+  const w = note.offsetWidth;
+  set("--note-width", w);
+  if (bar.height <= bar.width) {
+    set("--mark-top", bar.top);
+    set("--mark-left", mark.left);
+    return;
+  }
+  set("--mark-top", Math.max(mark.bottom, note.offsetHeight) + 4);
+  set("--mark-left", bar.left > w ? bar.left - w - 4 : bar.right + 4);
+}
+
+function signOf(doc: Document): SVGSVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({
+    viewBox: "0 0 24 24",
+    width: "16",
+    height: "16",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+    class: "lucide",
+  }))
+    svg.setAttribute(k, v);
+  const path = doc.createElementNS(NS, "path");
+  path.setAttribute("d", SIGN);
+  svg.append(path);
+  return svg;
 }
 
 /** Puts the mark on `doc`'s page (once): returns its removal. */
@@ -75,12 +114,10 @@ export function showMark(doc: Document): () => void {
   const b = doc.createElement("button");
   b.id = "ngfxe-diag-mark";
   b.type = "button";
-  // its words cut short in a bar short of room, the button's hit area round them uncut
   const words = doc.createElement("span");
-  words.className = "min-w-0 truncate";
   words.textContent = MARK;
-  b.append(words);
-  // its whole words, where a bar cuts it short
+  b.append(signOf(doc), words);
+  // its words, where a bar has room for the sign alone
   b.title = MARK;
   b.setAttribute("aria-label", `${MARK}: what it sends`);
   const note = doc.createElement("div");
@@ -91,7 +128,7 @@ export function showMark(doc: Document): () => void {
   note.style.cssText = NOTE;
   b.addEventListener("click", () => {
     note.hidden = !note.hidden;
-    if (!note.hidden) openAbove(note, b);
+    if (!note.hidden) openBeside(note, b);
   });
   doc.body.append(note);
   let placed = false;
@@ -118,7 +155,7 @@ export function showMark(doc: Document): () => void {
       doc.body.append(b);
     }
     // where it moved, its open words move with it
-    if (!note.hidden) openAbove(note, b);
+    if (!note.hidden) openBeside(note, b);
   };
   place();
   const watch = new MutationObserver(place);

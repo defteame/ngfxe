@@ -6,7 +6,7 @@
 import { EVERY_KEY_FACE } from "@ngfxe/core/key-faces";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { lineShape, type LineHas } from "../../../shared/layout/line";
+import { lineShape, RAIL_END, START, type LineHas } from "../../../shared/layout/line";
 import { barShape, type BarShape } from "../../../shared/layout/shell";
 import { runningStore, type Harness } from "../../../test/harness";
 import { barItems, type BarNow, type BarPlace } from "./bar";
@@ -30,7 +30,7 @@ const items = (place: BarPlace, phone: BarNow["phone"], shape: BarShape) => {
   if (running === null) throw new Error("no phone runs");
   const all = barItems(place, {
     phone,
-    meters: { status: running.status, dsp, shape, sound: "on", asks: { camera: null, mic: null }, failed: false },
+    meters: { status: running.status, dsp, shape, asks: { camera: null, mic: null }, relay: false, failed: false },
   });
   return { status: all.status.map((m) => m.id), controls: all.controls.map((c) => c.id) };
 };
@@ -46,28 +46,29 @@ describe("the app's bar", () => {
       for (const width of NARROW)
         for (const form of ["row", "rail"] as const)
           for (const told of [false, true]) {
-            const shape = lineShape(form, width - (form === "rail" ? 14 : 0), { lid: opens, told: opens && told });
+            const shape = lineShape(form, width - START[form] - (form === "rail" ? RAIL_END : 0), {
+              lid: opens,
+              told: opens && told,
+            });
             const all = items("bar", phone, shape);
-            expect(all.status.slice(0, 3)).toEqual(["speed", "network", "sound"]);
+            expect(all.status).toEqual(["network", "speed"]);
             expect(all.controls).toEqual([...move, "view", "app"]);
-            // each has a length of its own; the speed's and the lid's by the form they have
-            const { number, told: whole, ...long } = shape.long;
-            expect(Object.keys({ ...long, ...(number && { speed: number }), ...(whole && { move: whole }) })).toEqual(
-              expect.arrayContaining([...all.status.slice(0, 3), ...all.controls]),
-            );
           }
-      for (const width of WIDE)
-        expect(items("end", phone, barShape(width)).controls).toEqual([...move, "view", "size"]);
+      for (const width of WIDE) {
+        const all = items("end", phone, barShape(width));
+        expect(all.status).toEqual(["speed", "dsp", "network"]);
+        expect(all.controls).toEqual([...move, "view", "size"]);
+      }
     }
   });
 
   it("has its status in the registry's order in every window, whatever is live or wrong", () => {
     const order = METERS.map((m) => m.id);
     const phone = { face: { poses: [] } };
-    for (const has of [{}, { lamps: 2 }, { lamps: 2, unsaved: true, held: true }] satisfies LineHas[])
+    for (const has of [{}, { placed: true }, { placed: true, unsaved: true }] satisfies LineHas[])
       for (const lid of [false, true])
         for (const width of NARROW) {
-          const { status } = items("bar", phone, lineShape("row", width, { ...has, lid }));
+          const { status } = items("bar", phone, lineShape("row", width - START.row, { ...has, lid }));
           expect(status).toEqual(order.filter((id) => status.includes(id)));
         }
   });

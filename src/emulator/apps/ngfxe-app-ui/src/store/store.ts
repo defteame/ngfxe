@@ -580,7 +580,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const status = statusSeen(told);
         const { phone: p, pulse: before } = get();
         // what moves with every report apart from the phone, whose view is drawn from the rest
-        const [pulse, steady] = pulseApart(status);
+        const [pulse, steady] = pulseApart(status, before);
         const ask =
           p?.startAsk === undefined
             ? undefined

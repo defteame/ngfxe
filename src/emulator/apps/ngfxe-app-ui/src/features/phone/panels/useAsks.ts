@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the phone wants of this device's camera and microphone now: said in the page's one place for such words
-// (`../stage/MediaNote.tsx`), and shown for as long as it is so by a sign of the phone's bar (`useAskSigns`), the
-// microphone's by the sound's (`../meters/Indicators.tsx`), the camera's by one of its own
-// (`../meters/CameraWanted.tsx`). While a call rings there is none of it: that is to be answered first.
+// (`../stage/MediaNote.tsx`), and shown for as long as it is so by a sign of the phone's bar (`useAskSigns`), one
+// for each (`../meters/CameraWanted.tsx`, `../meters/MicWanted.tsx`). While a call rings there is none of it: that is
+// to be answered first.
 
 import { useMemo } from "react";
 

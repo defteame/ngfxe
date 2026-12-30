@@ -13,6 +13,7 @@ export { usePageColumn } from "./pageColumn";
 export { usePaletteHint } from "./paletteHint";
 export { ProjectLinks } from "./ProjectLinks";
 export { BarSep } from "./BarSep";
+export { default as barSigns } from "./BarSigns.module.css";
 export { DiagSlot } from "./DiagSlot";
 export { useDiagMarked } from "./diagMarked";
 export { StatusBar } from "./StatusBar";

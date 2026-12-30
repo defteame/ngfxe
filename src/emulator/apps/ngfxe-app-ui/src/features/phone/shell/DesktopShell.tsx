@@ -116,14 +116,14 @@ export function DesktopShell({
       }
       bottomEnd={
         <StatusBarEnd>
-          {stageControls("end", { phone }).map((c, i) => (
+          {stageControls("end", { phone }).map((c) => (
             <Fragment key={c.id}>
-              {i > 0 ? <BarSep /> : null}
+              {c.apart === true ? <BarSep /> : null}
               <StageItem control={c} phone={phone} compact={!bar.size} place="end" />
             </Fragment>
           ))}
           {/* the place of the bars' arrow, which stands over it */}
-          {bars.arrow ? <span aria-hidden="true" className="w-target shrink-0" data-bar-end="" /> : null}
+          {bars.arrow ? <span aria-hidden="true" className="shrink-0" data-bar-end="" /> : null}
         </StatusBarEnd>
       }
       corner={<BarCorner />}

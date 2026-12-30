@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { dspWords, networkWords, speedSaid, speedState, speedWidest, speedWords } from "./meterWords";
+import { dspWords, networkWords, pctSaid, speedSaid, speedState, speedWords } from "./meterWords";
 
 const at = (speed_pct: number, paused = false, fast = false) => ({ speed_pct, paused, fast });
 
@@ -33,9 +33,17 @@ describe("the status bar's words", () => {
       "",
     ]);
     expect(speedSaid(at(0, false, true), true)).toBe("Unlimited");
-    expect(speedWidest(at(250, false, true), true)).toBe("Unlimited · 1000 %");
-    expect(speedWidest(at(250, false, true), false)).toBe("1000 %");
-    expect(speedWidest(at(42), true)).toBe("100 %");
+  });
+
+  it("say no more than 100 % at real time, where the phone only makes up for what it lost", () => {
+    for (const pct of [9, 99, 100]) expect(pctSaid(at(pct))).toBe(pct);
+    for (const pct of [101, 111]) {
+      expect(speedWords(at(pct))).toBe("100 %");
+      expect(speedSaid(at(pct), false)).toBe("100 %");
+      expect(pctSaid(at(pct, false, true))).toBe(pct);
+    }
+    // a fast start runs ahead: its figure, of three digits at most
+    expect([240, 1500].map((pct) => speedWords(at(pct)))).toEqual(["240 %", "999 %"]);
   });
 
   it("say the network: the cell's name, registered, searching, none, the phone off or dark", () => {

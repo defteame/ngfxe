@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The held sound's words (`./heldWords.ts`): a tap's on a touch screen, a click's or a key's elsewhere, the note's and
-// the sound sign's; and the toast of a missing output where the status bar has no room for its hint.
+// Status's; and the toast of a missing output where the status bar has no room for its hint.
 
 import { describe, expect, it } from "vitest";
 
-import { emptyStatus, indicators, soundOut } from "./status";
+import { emptyStatus, soundOut, soundRow } from "./status";
 import { heldHint, NO_OUTPUT, outputToast, TAP_FOR_SOUND } from "./heldWords";
 
 describe("the held sound's words", () => {
@@ -17,14 +17,16 @@ describe("the held sound's words", () => {
     expect(heldHint(false)).toBe("Click for sound");
   });
 
-  it("are the sound sign's too: its tooltip and its name for assistive technology", () => {
+  it("are Status's too, as long as it is held", () => {
     const s = { ...emptyStatus(), powered: true };
-    const sound = (touch: boolean) => indicators(s, "held", touch).find((m) => m.kind === "sound")?.said;
-    expect(sound(true)).toBe("Sound held: tap anywhere for sound");
-    expect(sound(false)).toBe("Sound held: click to hear it");
+    expect(soundRow(s, "held", true)).toEqual({ label: "Sound", value: "Held: tap anywhere for sound", tone: "warn" });
+    expect(soundRow(s, "held", false).value).toBe("Held: click to hear it");
     // where it is heard or turned off, a touch screen changes nothing
-    expect(indicators(s, "off", true)).toEqual(indicators(s, "off", false));
-    expect(indicators(s, "on", true)).toEqual(indicators(s, "on", false));
+    expect(soundRow(s, "off", true)).toEqual({ label: "Sound", value: "Off", tone: "dim" });
+    expect(soundRow(s, "off", false)).toEqual(soundRow(s, "off", true));
+    expect(soundRow(s, "on", true)).toEqual({ label: "Sound", value: "Silent", tone: "text" });
+    expect(soundRow({ ...s, sound: true, sound_hz: 440 }, "on").value).toBe("Tone 440 Hz");
+    expect(soundRow({ ...s, sound: true }, "on").value).toBe("Playing");
   });
 });
 
@@ -40,11 +42,10 @@ describe("a computer with no sound output", () => {
     expect(soundOut(emptyStatus(), false, true)).toBe("off");
   });
 
-  it("is said by the sound sign in the hint's words, the same on a touch screen: no tap brings it back", () => {
-    const sound = (touch: boolean) => indicators(none, "none", touch).find((m) => m.kind === "sound");
+  it("is said by Status in the hint's words, the same on a touch screen: no tap brings it back", () => {
     expect(NO_OUTPUT).toBe("No sound output on this computer");
-    expect(sound(false)).toMatchObject({ value: "None", lit: false, said: "Sound: no sound output on this computer" });
-    expect(sound(true)).toEqual(sound(false));
+    expect(soundRow(none, "none")).toEqual({ label: "Sound", value: NO_OUTPUT, tone: "warn" });
+    expect(soundRow(none, "none", true)).toEqual(soundRow(none, "none"));
   });
 });
 

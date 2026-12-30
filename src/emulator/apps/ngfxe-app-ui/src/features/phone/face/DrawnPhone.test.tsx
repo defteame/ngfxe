@@ -14,7 +14,7 @@ import { communicatorOf } from "../../../core/mockDemos";
 import type { Face, PhoneStatus } from "../../../core/types";
 import { genericPresenter } from "../../../model/skin/genericPresenter";
 import { shapePath } from "../../../model/skin/drawn";
-import { emptyStatus, indicators } from "../../../model/status/status";
+import { emptyStatus } from "../../../model/status/status";
 import { renderIn, started, testPhoneUi } from "../../../test/harness";
 import { barFace, monoFace } from "../../../test/skins";
 import { PhoneUiContext } from "../PhoneUi";
@@ -96,7 +96,7 @@ describe.each(SKIN_FACES)("the drawn phone — $name", ({ face }) => {
     // the keypad's 60 % of its duty as a glow shows it: the LEDs' light, sRGB-encoded (the picture's grips' curve)
     expect(lit?.style.getPropertyValue("--lit-level")).toBe("0.796");
     expect(lit?.style.getPropertyValue("--lit")).toBe("79.6%");
-    // nothing at the earpiece while it sounds: the status bar's sign says it
+    // nothing at the earpiece while it sounds: the menu's Status says it
     expect(lit?.hasAttribute("data-sound")).toBe(false);
     expect(lit?.querySelectorAll(":scope > svg").length).toBe(layers);
     // the vibra's look follows the page's motor (the running phone's, `../../../model/feel/motor.ts`), not the status
@@ -107,11 +107,6 @@ describe.each(SKIN_FACES)("the drawn phone — $name", ({ face }) => {
     });
     expect(lit?.hasAttribute("data-vibra")).toBe(true);
     expect(on.root.textContent).not.toMatch(/Light|Keys|Vibra|Sound/);
-    // the vibra's and the sound's state: the status bar's two indicators
-    expect(indicators(status).map((i) => [i.kind, i.lit])).toEqual([
-      ["vibra", true],
-      ["sound", true],
-    ]);
     on.view.unmount();
   });
 });

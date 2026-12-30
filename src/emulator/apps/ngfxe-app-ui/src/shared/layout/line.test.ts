@@ -1,158 +1,120 @@
 // SPDX-License-Identifier: MPL-2.0
-// How long each item of the phone's bar is (`./line.ts`): from 320 px up everything is there, whatever the phone; a
-// short edge takes the same share from every item, then the gauge; only what is live or wrong pushes anything out.
+// What the phone's bar holds (`./line.ts`): one gap between any two neighbours, on every edge a phone has, and no other
+// as something comes or goes; where it would be too small, the speed's gauge goes first, then what the menu's Status says
+// too, and never a control or what is live.
 
 import { describe, expect, it } from "vitest";
 
-import { lineShape, lineStyle, RAIL_END, type LineForm, type LineHas } from "./line";
+import { LEAST, lineShape, MOST, RAIL_END, START, type LineForm, type LineHas } from "./line";
 
-/** What the bar holds and how long it is, in its order: the speed with its gauge (`gauge`) or alone (`speed`), the lid
- *  whole in words (`told`) or in one (`lid`). */
-const held = (form: LineForm, room: number, has: LineHas = {}) => {
-  const s = lineShape(form, room, has);
-  const { speed, number, network, sound, lamp, unsaved, mark, move, told, view, app } = s.long;
-  const all = { gauge: speed, speed: number, network, sound, lamp, unsaved, mark, lid: move, told, view, app };
-  return Object.entries(all)
-    .filter(([, px]) => px !== undefined)
-    .map(([k, px]) => `${k} ${String(px)}`)
-    .join(", ");
-};
-
-/** How much of the edge the bar takes. */
-const sum = (form: LineForm, room: number, has: LineHas = {}) => {
-  const { long } = lineShape(form, room, has);
-  const px = (n: number | undefined) => n ?? 0;
-  const status =
-    Number(long.speed !== undefined || long.number !== undefined) +
-    Number(long.network !== undefined) +
-    Number(long.sound !== undefined) +
-    (has.lamps ?? 0) +
-    Number(long.unsaved !== undefined || long.mark !== undefined);
-  const controls = has.lid === true ? 3 : 2;
-  const once = Object.entries(long).filter(([k]) => k !== "gap" && k !== "lamp");
-  return (
-    once.reduce((n, [, l]) => n + l, 0) +
-    px(long.lamp) * (has.lamps ?? 0) +
-    px(long.gap) * (Math.max(0, status - 1) + controls - 1)
-  );
+/** The bar on an edge so long, without a safe area. */
+const on = (form: LineForm, edge: number, has: LineHas = {}) =>
+  lineShape(form, edge - START[form] - (form === "rail" ? RAIL_END : 0), has);
+/** What the bar holds, in its order. */
+const held = (form: LineForm, edge: number, has: LineHas = {}) => {
+  const s = on(form, edge, has);
+  return [
+    ...(s.network ? ["network"] : []),
+    ...(has.placed === true ? ["signs"] : []),
+    ...(has.unsaved === true ? [s.unsaved ? "Not saved" : "unsaved"] : []),
+    ...(s.speed && has.failed !== true ? [s.gauge ? "gauge" : "speed"] : []),
+    ...(has.lid === true ? [s.whole ? "Open lid" : "lid"] : []),
+  ].join(", ");
 };
 
 const LID = { lid: true } as const;
 const TOLD = { lid: true, told: true } as const;
-const FIVE = "gauge 72, network 44, sound 44, view 64, app 60";
+const DIAG = { diag: true } as const;
 
 describe("the phone's bar as a row", () => {
-  it("holds the same five items at every width of a phone, each with all its room from 349 px", () => {
-    expect(held("row", 320)).toBe("gauge 72, network 36, sound 36, view 59, app 56");
-    expect(held("row", 343)).toBe("gauge 72, network 42, sound 42, view 63, app 59");
-    for (const w of [349, 360, 390, 430]) expect(held("row", w)).toBe(FIVE);
+  it("holds its four items at every width of a phone, one gap apart, and what is more is free", () => {
+    for (const w of [320, 343, 360, 390, 430, 600]) expect(held("row", w)).toBe("network, gauge");
+    const gaps = [320, 343, 360, 390, 430, 600].map((w) => on("row", w).gap);
+    expect(gaps[0]).toBeGreaterThan(20);
+    expect(gaps.slice(2)).toEqual([MOST.row, MOST.row, MOST.row, MOST.row]);
   });
 
-  it("has the lid beside them, and the speed's gauge goes where all the least lengths don't fit with it", () => {
-    expect(held("row", 320, LID)).toBe("speed 44, network 32, sound 32, lid 47, view 57, app 54");
-    expect(held("row", 343, LID)).toBe("speed 44, network 36, sound 36, lid 50, view 59, app 56");
-    expect(held("row", 360, LID)).toBe("gauge 72, network 34, sound 34, lid 48, view 58, app 55");
-    expect(held("row", 393, LID)).toBe("gauge 72, network 41, sound 41, lid 53, view 62, app 58");
+  it("has the lid beside them, and at the narrowest the mark in the place of the speed's gauge", () => {
+    for (const w of [320, 343, 360, 393]) expect(held("row", w, LID)).toBe("network, gauge, lid");
+    expect(held("row", 320, { ...LID, ...DIAG })).toBe("network, speed, lid");
+    expect(held("row", 343, { ...LID, ...DIAG })).toBe("network, gauge, lid");
   });
 
   it("says in full what a lid nobody has used does, where that takes no more than the gauge", () => {
-    expect(held("row", 350, TOLD)).toContain("lid ");
-    expect(held("row", 351, TOLD)).toContain("told 79");
-    expect(held("row", 360, TOLD)).toBe("speed 44, network 33, sound 33, told 80, view 58, app 54");
-    expect(held("row", 393, TOLD)).toBe("gauge 72, network 34, sound 34, told 81, view 58, app 55");
-    expect([lineShape("row", 350, TOLD).whole, lineShape("row", 351, TOLD).whole]).toEqual([false, true]);
+    expect(held("row", 320, TOLD)).toBe("network, gauge, lid");
+    expect(held("row", 343, TOLD)).toBe("network, speed, Open lid");
+    expect(held("row", 360, TOLD)).toBe("network, gauge, Open lid");
   });
 
-  it("has the cell's name only where every item has all its room", () => {
-    expect([348, 430, 448, 449, 552].map((w) => lineShape("row", w).cell)).toEqual([false, false, false, true, true]);
-    expect(held("row", 448)).toBe(FIVE);
-    expect(held("row", 449)).toBe("gauge 72, network 144, sound 44, view 64, app 60");
+  it("has what is live or wrong before the speed, or in the network's place", () => {
+    expect(held("row", 393, { placed: true })).toBe("network, signs, gauge");
+    expect(held("row", 360, { placed: true })).toBe("signs, gauge");
+    expect(held("row", 320, { ...LID, placed: true })).toBe("signs, gauge, lid");
+    // a phone that failed has no speed
+    expect(held("row", 320, { ...LID, failed: true, placed: true })).toBe("network, signs, lid");
   });
 
-  it("gives what is live or wrong the room of the network's bars, then of the sound and of the speed", () => {
-    expect(held("row", 390, { lamps: 2 })).toBe("gauge 72, network 36, sound 36, lamp 36, view 59, app 56");
-    expect(held("row", 320, { ...LID, lamps: 1 })).toBe("speed 44, sound 32, lamp 32, lid 47, view 57, app 54");
-    expect(held("row", 320, { ...LID, lamps: 2 })).toBe("speed 44, lamp 32, lid 47, view 57, app 54");
-    // a phone that failed has no speed, so more room for the rest
-    expect(held("row", 320, { ...LID, failed: true, lamps: 1 })).toBe(
-      "network 34, sound 34, lamp 34, lid 48, view 58, app 55",
-    );
-  });
-
-  it("says *Not saved* in words where they fit beside all the rest, else by its sign", () => {
-    expect(held("row", 390, { unsaved: true })).toBe("gauge 72, network 36, sound 36, unsaved 72, view 59, app 56");
-    expect(held("row", 360, { unsaved: true })).toContain("speed 44, network 35, sound 35, unsaved 72");
-    expect(held("row", 360, { ...LID, unsaved: true })).toContain("speed 44, network 33, sound 33, mark 33");
-    expect(held("row", 320, { ...LID, unsaved: true })).toBe("speed 44, sound 32, mark 32, lid 47, view 57, app 54");
-    expect(lineStyle(lineShape("row", 320, { ...LID, unsaved: true }))).toMatchObject({ "--line-unsaved": "32px" });
-  });
-
-  it("never leaves out a sound the browser holds back: the speed goes before it", () => {
-    for (const lamps of [0, 1, 2])
-      for (const lid of [false, true])
-        for (let w = 320; w <= 600; w += 1)
-          expect(lineShape("row", w, { held: true, lamps, lid }).long.sound, String(w)).toBeGreaterThanOrEqual(32);
-    expect(held("row", 320, { ...LID, held: true, lamps: 2 })).toBe("sound 34, lamp 34, lid 48, view 58, app 55");
+  it("says *Not saved* in words where there is the room beside all the rest, else by its sign", () => {
+    expect(held("row", 430, { unsaved: true })).toBe("network, Not saved, gauge");
+    expect(held("row", 393, { unsaved: true })).toBe("network, unsaved, gauge");
+    expect(held("row", 360, { unsaved: true })).toBe("unsaved, gauge");
+    expect(held("row", 393, { unsaved: true, placed: true })).toBe("signs, unsaved, gauge");
   });
 });
 
 describe("the phone's bar as a rail", () => {
-  it("holds what the row holds, each item sign over word", () => {
-    expect(held("rail", 343 - 2 * RAIL_END)).toBe("gauge 58, network 40, sound 40, view 58, app 58");
-    expect(held("rail", 343 - 2 * RAIL_END, LID)).toBe("gauge 48, network 34, sound 34, lid 48, view 48, app 48");
-    expect(held("rail", 343 - 21)).toBe("gauge 60, network 41, sound 41, view 60, app 60");
-    expect(held("rail", 343 - 21, LID)).toBe("gauge 49, network 35, sound 35, lid 49, view 49, app 49");
-    expect(held("rail", 393 - 21)).toBe("gauge 64, network 44, sound 44, view 64, app 64");
-    expect(held("rail", 393 - 21, LID)).toBe("gauge 58, network 40, sound 40, lid 58, view 58, app 58");
-  });
-
-  it("has room for one sign of what is live or wrong beside all the rest, on a phone with a lid too", () => {
-    for (const has of [{ lamps: 1 }, { unsaved: true }]) {
-      const s = lineShape("rail", 343 - 21, { ...LID, ...has });
-      expect([s.speed, s.network, s.sound]).toEqual([true, true, true]);
+  it("holds what the row holds where a page on its side is as high as a phone is wide", () => {
+    for (const h of [331, 337, 343, 366, 368, 393]) {
+      expect(held("rail", h), String(h)).toBe("network, gauge");
+      expect(held("rail", h, LID), String(h)).toBe("network, gauge, lid");
+      expect(held("rail", h, { ...LID, ...DIAG }), String(h)).toBe("network, gauge, lid");
     }
   });
 
-  it("has no room across for the longer words and the name, however long it is", () => {
-    for (const room of [306, 329, 372, 900])
-      expect(lineShape("rail", room, TOLD)).toMatchObject({ whole: false, cell: false, unsaved: false });
+  it("gives up in one order on a lower one: the gauge, the speed, the network's bars", () => {
+    const seen: string[] = [];
+    for (let h = 330; h >= 180; h -= 1) {
+      const now = held("rail", h, { ...LID, ...DIAG });
+      if (now !== seen.at(-1)) seen.push(now);
+    }
+    expect(seen).toEqual(["network, gauge, lid", "network, speed, lid", "network, lid", "lid"]);
+    // the lowest page on its side a phone has: 320 by 568 with the browser's bars over it
+    expect(held("rail", 276, LID)).toBe("network, gauge, lid");
+    expect(held("rail", 276, { ...LID, ...DIAG })).toBe("network, gauge, lid");
+  });
+
+  it("has no room across for the longer words, however long it is", () => {
+    for (const edge of [331, 368, 413, 900])
+      expect(on("rail", edge, { ...TOLD, unsaved: true })).toMatchObject({ whole: false, unsaved: false });
   });
 });
 
 describe("the phone's bar", () => {
   const cases: LineHas[] = [{}, LID, TOLD, { failed: true }, { ...LID, failed: true }];
-
-  it("leaves nothing out from 320 px up, and never takes more than the edge has", () => {
-    for (const has of cases) {
-      for (let w = 320; w <= 640; w += 1) {
-        const s = lineShape("row", w, has);
-        expect([s.speed, s.network, s.sound], String(w)).toEqual([true, true, true]);
-        expect(sum("row", w, has), String(w)).toBeLessThanOrEqual(w);
-      }
-      for (let room = 320 - 2 * RAIL_END; room <= 640; room += 1) {
-        const s = lineShape("rail", room, has);
-        expect([s.speed, s.network, s.sound], String(room)).toEqual([true, true, true]);
-        expect(sum("rail", room, has), String(room)).toBeLessThanOrEqual(room);
-      }
-    }
-  });
-
-  it("keeps each control with its sign and its word, whatever is live or wrong, from 320 px up", () => {
+  /** Every bar from 320 px up, by what is always there in it. */
+  const each = (see: (form: LineForm, edge: number, has: LineHas) => void) => {
     for (const form of ["row", "rail"] as const)
       for (const has of cases)
-        for (const lamps of [0, 1, 2, 3])
-          for (const unsaved of [false, true]) {
-            const room = form === "row" ? 320 : 320 - 2 * RAIL_END;
-            const { long } = lineShape(form, room, { ...has, lamps, unsaved });
-            expect(sum(form, room, { ...has, lamps, unsaved })).toBeLessThanOrEqual(room);
-            expect(long.view).toBeGreaterThanOrEqual(form === "row" ? 57 : 44);
-            expect(long.app).toBeGreaterThanOrEqual(form === "row" ? 54 : 44);
-            if (has.lid === true) expect(long.move ?? long.told).toBeGreaterThanOrEqual(form === "row" ? 47 : 44);
-          }
+        for (const diag of [false, true])
+          for (let edge = 320; edge <= 640; edge += 4) see(form, edge, { ...has, diag });
+  };
+
+  it("has one gap whatever comes or goes, from the least one to the most", () => {
+    each((form, edge, has) => {
+      const { gap } = on(form, edge, has);
+      expect(gap).toBeGreaterThanOrEqual(LEAST[form]);
+      expect(gap).toBeLessThanOrEqual(MOST[form]);
+      for (const more of [{ placed: true }, { unsaved: true }, { placed: true, unsaved: true }]) {
+        const now = `${form} ${String(edge)} ${JSON.stringify({ ...has, ...more })}`;
+        expect(on(form, edge, { ...has, ...more }).gap, now).toBeCloseTo(gap, 1);
+      }
+    });
   });
 
-  it("gives its style sheet a length for each, the speed's and the lid's by one name whichever form they have", () => {
-    expect(lineStyle(lineShape("row", 320, LID))).toMatchObject({ "--line-speed": "44px", "--line-gap": "0px" });
-    expect(lineStyle(lineShape("row", 440, TOLD))).toMatchObject({ "--line-speed": "72px", "--line-move": "88px" });
+  it("never leaves out the speed for one thing that is live or wrong, and no control for any", () => {
+    each((form, edge, has) => {
+      if (has.failed !== true) expect(on(form, edge, { ...has, placed: true }).speed).toBe(on(form, edge, has).speed);
+      expect(on(form, edge, { ...has, placed: true, unsaved: true }).whole).toBe(on(form, edge, has).whole);
+    });
   });
 });

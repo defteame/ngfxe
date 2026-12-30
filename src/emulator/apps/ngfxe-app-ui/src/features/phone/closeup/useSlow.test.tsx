@@ -24,9 +24,9 @@ describe("the speed's sign", () => {
     vi.useFakeTimers();
     renderIn(h, <Sign />);
     const said = () => screen.getByRole("status").textContent;
-    const at = (speed_pct: number, ms: number) => {
+    const at = (pct: number, ms: number) => {
       act(() => {
-        h.store.setState((s) => ({ pulse: { ...s.pulse, speed_pct } }));
+        h.store.setState((s) => ({ pulse: { ...s.pulse, pace: { ...s.pulse.pace, pct } } }));
       });
       act(() => {
         vi.advanceTimersByTime(ms);

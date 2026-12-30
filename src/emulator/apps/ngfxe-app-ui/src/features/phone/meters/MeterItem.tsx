@@ -14,30 +14,32 @@ import { sectionOf } from "../registry/sections";
 /** A value's tone: as text, muted, or as a warning (Paused, a slow phone). */
 export const TONE = { text: "text-foreground", dim: "text-muted-foreground", warn: "text-warning" } as const;
 
+const NONE: readonly LiveKind[] = [];
+
 /** A status bar item: its icon and value on a button that opens `opens` (a menu section); `said` is its whole state,
- *  its accessible name and tooltip. `again`: the kind whose words have folded into it (`../panels/useAsks.ts`), which a
- *  press says again. */
+ *  its accessible name and tooltip. `again`: the kinds whose words have folded into it (`../panels/useAsks.ts`), which
+ *  a press says again. */
 export function MeterItem({
   said,
   opens,
-  again = null,
+  again = NONE,
   children,
   ...data
 }: {
   said: string;
   opens: MenuSection;
-  again?: LiveKind | null;
+  again?: readonly LiveKind[];
   children: ReactNode;
   [data: `data-${string}`]: string;
 }) {
   const store = useAppStore();
   return (
-    <Tip side="top" tip={said} note={`Click: ${again === null ? sectionOf(opens).words : "what to do"}`}>
+    <Tip side="top" tip={said} note={`Click: ${again.length === 0 ? sectionOf(opens).words : "what to do"}`}>
       <Meter
         aria-label={said}
         onClick={() => {
-          if (again === null) store.getState().setMenu(true, opens);
-          else store.getState().foldAsk(again, false);
+          if (again.length === 0) store.getState().setMenu(true, opens);
+          for (const kind of again) store.getState().foldAsk(kind, false);
         }}
         {...data}
       >

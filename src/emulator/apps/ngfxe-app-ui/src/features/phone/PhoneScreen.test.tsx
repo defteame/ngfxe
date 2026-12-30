@@ -98,13 +98,23 @@ describe("what moves with every report is drawn where it is shown, the view not"
   it("the speed: in the status bar and the page's title", async () => {
     const { says } = await atRest();
     const before = { ...drawn };
-    says({ speed_pct: 63 });
+    let now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    /** Five seconds of reports at a speed: the bar has the last seconds'. */
+    const runs = (speed_pct: number) => {
+      for (let i = 0; i < 20; i++) {
+        now += 250;
+        says({ speed_pct });
+      }
+    };
+    runs(63);
     expect(words("[data-speed]")).toContain("63 %");
     expect(document.title).toContain("63 %");
-    says({ speed_pct: 71 });
+    runs(71);
     expect(words("[data-speed]")).toContain("71 %");
     expect(document.title).toContain("71 %");
     expect(drawn).toEqual(before);
+    clock.mockRestore();
   });
 
   it("the time and the steps: in Status, and not in the status bar", async () => {

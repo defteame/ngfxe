@@ -92,12 +92,11 @@ export async function holdSeen(p, name) {
   };
 }
 
-/** What of a held sound the page shows (the page's expression): its sound sign held, or the note that says what brings
- *  it back (*Tap anywhere for sound*, *Click for sound*), in words; null where none shows. */
+/** What of a held sound the page shows (the page's expression): the note that says what brings it back (*Tap anywhere for
+ *  sound*, *Click for sound*), in words; null where it does not stand. */
 export const HOLD_SHOWN = `(() => {
   const words = /Tap anywhere for sound|Click for sound/;
   const seen = [];
-  if (document.querySelector('[data-indicator="sound"][data-sound="held"]')) seen.push("the sound sign held");
   for (const h of document.querySelectorAll('[data-hint="sound"]'))
     if (words.test(h.textContent ?? "")) seen.push("the note: " + h.textContent.trim());
   return seen.length > 0 ? seen.join("; ") : null;

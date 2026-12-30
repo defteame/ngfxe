@@ -23,9 +23,12 @@ export function AppButton() {
         store.getState().setMenu(true);
       }}
     >
-      <MenuIcon aria-hidden="true" />
+      {/* the count is the sign's, wherever the bar's free length puts it: clear of the word and of the glass's edge */}
+      <span className="relative flex">
+        <MenuIcon aria-hidden="true" />
+        {unseen > 0 ? <HeldBadge n={unseen} className="-top-3 -right-2.5" /> : null}
+      </span>
       {APP_WORD}
-      {unseen > 0 ? <HeldBadge n={unseen} className="-top-1 -right-1" /> : null}
     </Button>
   );
 }

@@ -247,26 +247,28 @@ describe("a window dragged", () => {
 describe("the status bar's shape in a window", () => {
   it("holds everything on a computer's window and a tablet's, the signs and the speed on a phone's", () => {
     expect(barShape(1280)).toEqual({
+      mark: true,
       cell: true,
-      levels: true,
       live: true,
+      relay: true,
       words: true,
       network: true,
-      sound: true,
       hint: true,
       size: true,
       gauge: true,
       speed: true,
       unsaved: true,
     });
-    for (const width of [1024, 834, 820]) expect(barShape(width)).toEqual(barShape(1280));
+    expect(barShape(1024)).toEqual(barShape(1280));
+    // a tablet's window upright: all but the words of a development build's mark, which would move the items
+    for (const width of [834, 820]) expect(barShape(width)).toEqual({ ...barShape(1280), mark: false });
     expect(barShape(390)).toEqual({
+      mark: false,
       cell: false,
-      levels: false,
       live: false,
+      relay: false,
       words: false,
       network: true,
-      sound: true,
       hint: false,
       size: false,
       gauge: true,
@@ -275,7 +277,7 @@ describe("the status bar's shape in a window", () => {
     });
   });
 
-  it("drops what it holds in an order as the window narrows: the cell's name, the size's steps, the levels", () => {
+  it("drops what it holds in an order as the window narrows: the words beside a sign, the size's steps, what is live", () => {
     const dropped: string[] = [];
     let last = barShape(2000);
     for (let width = 2000; width >= 320; width--) {
@@ -287,25 +289,26 @@ describe("the status bar's shape in a window", () => {
       }
       last = now;
     }
-    expect(dropped).toEqual(["cell", "size", "levels", "live", "words", "hint"]);
-    // a tablet's window upright holds it all
+    expect(dropped).toEqual(["mark", "cell", "size", "live", "relay", "words", "hint"]);
+    // a tablet's window upright has the network's name
     expect(BAR.cell).toBeLessThanOrEqual(820);
-    // what the bar drops of its own where its room has no place for the table's shape: the same order, but for the
-    // size control (the bar's end's) and the hint (the state's word always stays)
-    expect(BAR_FIT).toEqual(dropped.filter((k) => k !== "size" && k !== "hint"));
+    // what the bar drops of its own where its room has no place for the table's shape: the same but for the size
+    // control (the bar's end's) and the hint (the state's word always stays), first what comes and goes
+    expect(BAR_FIT).toEqual(["live", "relay", "mark", "cell", "words"]);
+    expect([...BAR_FIT].sort()).toEqual(dropped.filter((k) => k !== "size" && k !== "hint").sort());
   });
 
   it("drops of its own the items it holds, the first first, never the hint nor the size", () => {
     const whole = barShape(1280);
-    expect(barDropsLeft(whole)).toBe(4);
+    expect(barDropsLeft(whole)).toBe(5);
     expect(barShapeLess(whole, 0)).toBe(whole);
-    expect(barShapeLess(whole, 2)).toEqual({ ...whole, cell: false, levels: false });
-    // what the shape does not hold is not counted: at 800 the cell's name is gone already, and one drop is the levels
+    expect(barShapeLess(whole, 2)).toEqual({ ...whole, live: false, relay: false });
+    // what the shape does not hold is not counted: at 800 the mark's words and the network's name are gone already
     expect(barDropsLeft(barShape(800))).toBe(3);
-    expect(barShapeLess(barShape(800), 1)).toEqual({ ...barShape(800), levels: false });
+    expect(barShapeLess(barShape(800), 1)).toEqual({ ...barShape(800), live: false });
     // never more than it holds: the hint and the size stay
-    const none = { ...whole, cell: false, levels: false, live: false, words: false };
-    expect(barShapeLess(whole, 4)).toEqual(none);
+    const none = { ...whole, mark: false, cell: false, live: false, relay: false, words: false };
+    expect(barShapeLess(whole, 5)).toEqual(none);
     expect(barShapeLess(whole, 99)).toEqual(none);
   });
 });

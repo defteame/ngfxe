@@ -137,7 +137,7 @@ export function App() {
  *  its speed, else the Skin editor's on its pages. Apart from the page, which isn't drawn again for a speed. */
 function PageTitle() {
   const title = useApp((s) =>
-    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone, s.pulse.speed_pct) : undefined,
+    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone, s.pulse.pace.pct) : undefined,
   );
   const onSkins = useApp((s) => s.route === "skins" || s.route === "skin-editor");
   useEffect(() => {

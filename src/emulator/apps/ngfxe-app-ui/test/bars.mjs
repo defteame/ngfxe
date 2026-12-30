@@ -47,7 +47,7 @@ const READ = `(() => {
   if (bar === null) return null;
   const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const top = (e) => { const at = document.elementFromPoint(...mid(e)); return at !== null && e.contains(at); };
-  const items = ["[data-speed]", "[data-net]", "[data-sound]", "[data-stage-view]", "[data-menu-toggle]"]
+  const items = ["[data-speed]", "[data-net]", "[data-stage-view]", "[data-menu-toggle]"]
     .map((m) => bar.querySelector(m)).filter((e) => e !== null);
   const r = bar.getBoundingClientRect();
   const lies = r.width > r.height;
@@ -133,7 +133,7 @@ const LIVE = `[...document.querySelectorAll("[data-live-lamp], [data-live], [dat
   e.style.pointerEvents = "auto";
   const over = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   e.style.pointerEvents = "";
-  return e.contains(over);
+  return (e.matches("[data-live-lamp]") ? e.closest("button") : e).contains(over);
 }).map((e) => e.dataset.liveSign ?? e.dataset.liveLamp ?? e.querySelector("button").textContent)`;
 
 /** The looks of `live`: what is seen in each, by its words, and what is wrong. */

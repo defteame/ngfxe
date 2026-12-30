@@ -3,55 +3,39 @@
    the same items in the same order, each with its sign over its word, both upright on the page. The rail is as wide as
    the row is high.
 
-   How long each item is along the glass is counted in one place (`../../../shared/layout/line.ts`), which gives the
-   lengths here (`--line-…`): nothing in the bar has a length of its own, and none gives way by itself. */
-.bar :is([data-meters], [data-phone-controls]) > button,
-.bar [data-not-kept] {
+   One rule for both: an item is as long as what it draws (a sign as what it fills, `../../chrome/BarSigns.module.css`),
+   and one gap (`--gap`, `../../../shared/layout/line.ts`) is between any two neighbours, half of it each one's. What the
+   first draws begins as far from the glass's end as the arrow's sign is from the other. What is free is between the two
+   groups, so what changes its length there moves nothing. */
+.bar [data-toast-band] {
+  flex: 1 1 0;
+}
+
+.bar :is([data-meters], [data-phone-controls], [data-diag-slot]:not(:empty)) {
+  flex: none;
+}
+
+.bar :is([data-meters], [data-phone-controls], [data-diag-slot], [data-not-kept]) > button {
   flex: none;
   justify-content: center;
-  width: var(--along);
   min-width: 0;
-  padding-inline: 0;
+  padding-inline: calc(var(--gap) / 2);
 }
 
-.bar :is([data-meters], [data-phone-controls]) {
-  gap: var(--line-gap);
+.bar:not(.rail) [data-meters] > button:first-child,
+.bar:not(.rail) [data-meters] > [data-not-kept]:first-child > button {
+  padding-inline-start: 0.8125rem;
 }
 
-.bar [data-bar-end] {
-  width: var(--line-hide);
-}
-
-.bar [data-speed] {
-  --along: var(--line-speed);
-}
-
-.bar [data-net] {
-  --along: var(--line-network);
-}
-
-.bar [data-indicator="sound"] {
-  --along: var(--line-sound);
-}
-
-.bar :is([data-relay], [data-live-lamp], [data-camera-wanted]) {
-  --along: var(--line-lamp);
-}
-
+/* nothing in the bar has a ground or an edge of its own: what is wrong says so by its colour */
 .bar [data-not-kept] {
-  --along: var(--line-unsaved);
+  background: none;
+  border: 0;
 }
 
-.bar [data-pose-switch] {
-  --along: var(--line-move);
-}
-
-.bar [data-stage-view] {
-  --along: var(--line-view);
-}
-
-.bar [data-menu-toggle] {
-  --along: var(--line-app);
+/* the arrow's place: up to where its sign begins, and the half gap that is its own */
+.bar [data-bar-end] {
+  flex: 0 0 calc(1.9375rem + var(--gap) / 2);
 }
 
 .rail {
@@ -74,37 +58,78 @@
   --rail-at: var(--safe-left);
 }
 
-/* all the items of the rail in one column with one gap, and the rule in the middle of what is left between the two
-   groups */
-.rail :is([data-toast-band], [data-meters], [data-phone-controls]) {
-  display: contents;
+/* every group a column of the rail's own way, up from the page's foot or down from its head */
+.rail :is([data-toast-band], [data-meters], [data-phone-controls], [data-diag-slot]:not(:empty)) {
+  display: flex;
+  flex-direction: inherit;
+  align-items: center;
+  width: 100%;
+  overflow: visible;
 }
 
-.rail [data-sep] {
-  margin-block: auto;
-}
-
-/* the gap before it is part of the arrow's place */
-.rail [data-bar-end] {
-  width: auto;
-  height: calc(var(--line-hide) - var(--line-gap));
-}
-
-.rail :is([data-meters], [data-phone-controls]) > button,
-.rail [data-not-kept] {
+.rail :is([data-meters], [data-phone-controls], [data-diag-slot], [data-not-kept]) > button {
   flex-flow: column;
-  gap: 0.125rem;
+  gap: 0.375rem;
   width: calc(100% - 0.5rem);
-  height: var(--along);
-  padding: 0;
-  line-height: 1.125rem;
+  height: auto;
+  padding: calc(var(--gap) / 2) 0;
+  /* a word's own height, from its line to the top of its capitals: the room under it is all the gap's */
+  line-height: 0.625rem;
   text-align: center;
 }
 
-.rail :is([data-meters], [data-phone-controls]) > button::after {
-  inset: 0 -0.25rem;
+/* on a rail a pixel more: its last item ends at a sign, drawn up to its room's edge, not at a letter */
+.rail [data-bar-end] {
+  flex-basis: calc(2rem + var(--gap) / 2);
 }
 
-.rail [data-widest] {
-  justify-items: center;
+/* *App* reaches under its line; over the network's bars some of their own room is empty */
+.rail [data-phone-controls] > [data-menu-toggle] {
+  padding-block-end: calc(var(--gap) / 2 + 0.09375rem);
+}
+
+.rail [data-net-sign] {
+  margin-block-start: -0.5px;
+}
+
+.rail [data-not-kept] {
+  justify-content: center;
+  width: 100%;
+  height: auto;
+}
+
+.rail[data-rail="right"] [data-meters] {
+  margin: 0 0 calc(var(--gap) / -2);
+}
+
+.rail[data-rail="left"] [data-meters] {
+  margin: calc(var(--gap) / -2) 0 0;
+}
+
+/* a finger has all of an item's part of the rail, and none of its neighbour's */
+.rail :is([data-meters], [data-phone-controls], [data-diag-slot]) > button::after {
+  inset: 0 -0.25rem;
+  width: auto;
+  height: auto;
+  translate: none;
+}
+
+/* what is live or wrong lies across the bar, so that all of it takes no more of its length than one sign */
+.bar [data-place-signs] {
+  flex-direction: column;
+}
+
+.rail [data-place-signs] {
+  flex-direction: row;
+}
+
+/* the count of what waits stands over the sign, whose empty part the rail leaves out */
+.rail [data-held-notices] {
+  top: -0.9375rem;
+}
+
+/* *Paused* and *1000 %* are set smaller and closer: at the bar's own size they reach from edge to edge of the rail */
+.rail :is([data-speed="paused"], [data-speed="fast"]) [data-figure] {
+  font-size: var(--text-micro);
+  letter-spacing: -0.025em;
 }

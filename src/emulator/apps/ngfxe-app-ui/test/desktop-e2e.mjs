@@ -789,7 +789,6 @@ async function test_phone(p) {
     stageAlone(stageAfter) &&
     stageAt.corner === 0 &&
     stageAt.bar.speed.length > 0 &&
-    stageAt.bar.lamps.length === 2 &&
     barOpened === "status" &&
     JSON.stringify([stageAfter.phone, stageAfter.scale]) === JSON.stringify([stageAt.phone, stageAt.scale]);
   // the menu's sections, each with its body, one shown at a time; then Actions again

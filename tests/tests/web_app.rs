@@ -504,6 +504,28 @@ fn the_top_bar_settles_at_every_width_with_every_phones_name() {
     }
 }
 
+/// The bar round a running phone is even (`test/bar-even.mjs`): over each of the demo core's phones, in phones' windows
+/// upright and on their sides and in computers', its lid closed and open, with a development build's diagnostics mark and
+/// without, the camera and the microphone in use, its state not saved and the gateway down: from what one item draws to
+/// what the next does one gap, a line in the middle of it, every sign on one line, nothing outside the bar or under its
+/// arrow, and nothing moved by the speed's figure.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn the_bar_round_a_phone_is_even_in_every_window() {
+    let test = "web_app::the_bar_round_a_phone_is_even_in_every_window";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for r in e2e(&node, &serve(&dist), &[], &["bar-even"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// One page for every phone (`test/one-page.mjs`): a drawn one, one with a photo, one of two positions, a communicator
 /// and one of a single wide display, in a phone's window, upright and on its side, and a computer's (by hand the scene
 /// has more), in every way View shows them. The bar holds the same items in the same order, none cut, over another or

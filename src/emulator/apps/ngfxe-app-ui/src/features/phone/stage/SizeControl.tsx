@@ -2,8 +2,8 @@
 // The phone's size on the stage (`../../../model/skin/size.ts`):
 // - the size control at the end of the bar under the stage, `[−] [Fit ▾] [+]`, a group named *Screen size*: a step
 //   smaller, the size's name (Fit, Real or ≈ Real, `N×`) opening its menu, a step larger; the bar's quiet controls (the
-//   kit's `bar` buttons). Folded into one button, the steps first in its menu, where the bar cannot hold it whole
-//   (`barShape`);
+//   kit's `bar` buttons). A step at the last size does nothing and keeps the keyboard. Folded into one button, the
+//   steps first in its menu, where the bar cannot hold it whole (`barShape`);
 // - the gestures over the stage: two fingers have the phone follow them, larger, smaller and to where they go, and as they
 //   lift it eases on to the step they reached and is laid out there (`./sizeMotion.ts`); Ctrl with the wheel, or a
 //   trackpad's pinch, steps the size too (the browser's zoom kept from the stage);
@@ -306,7 +306,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
       role="group"
       aria-label="Screen size"
       data-size-control=""
-      className="flex shrink-0 items-center gap-0.5"
+      className="flex shrink-0 items-center"
       onKeyDown={(e) => {
         if (closedEscape(e)) {
           e.preventDefault();
@@ -321,9 +321,9 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Smaller screen"
             data-size-step="-1"
-            disabled={least}
+            aria-disabled={least}
             onClick={(e) => {
-              act().runCommand("zoom-out");
+              if (!least) act().runCommand("zoom-out");
               // a pointer's click: the keyboard back to the phone
               if (e.detail > 0) ui.focusStage();
             }}
@@ -420,9 +420,9 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Larger screen"
             data-size-step="1"
-            disabled={phone.scale >= most}
+            aria-disabled={phone.scale >= most}
             onClick={(e) => {
-              act().runCommand("zoom-in");
+              if (phone.scale < most) act().runCommand("zoom-in");
               if (e.detail > 0) ui.focusStage();
             }}
           >

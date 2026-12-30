@@ -6,7 +6,7 @@
 
 import { where } from "../library/words";
 
-/** What brings the sound back on a touch screen: the note's and the sound sign's words. */
+/** What brings the sound back on a touch screen: the note's and Status's words. */
 export const TAP_FOR_SOUND = "Tap anywhere for sound";
 
 /** The note's words: `touch`, the person works the page by touch (`../../shared/layout/touch.ts`). */
