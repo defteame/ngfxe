@@ -3,9 +3,11 @@
 // control (`./styles.css`), so a control at the area's edge has its ring cut, and browsers do not scroll for that. So
 // after the browser's own focus scroll (at the next frame, before drawing), a control focused by the keyboard
 // (`:focus-visible`; never by a click) is scrolled into view by the least (`nearest`), with its ring's room as the
-// scroll margin (`[data-focus-room] :focus-visible`). The area's own scroll behaviour applies.
+// scroll margin (`[data-focus-room] :focus-visible`). The area's own scroll behaviour applies. An area that takes
+// another size (a dialog as the window is turned on its side) keeps the control in view too (`useFocusKept`): a field
+// being typed in never ends up out of sight.
 
-import type { FocusEvent } from "react";
+import { useEffect, type FocusEvent } from "react";
 
 /** The attribute of a scrolling area that keeps the focus ring in view: the kit's styles give its focused controls
  *  their scroll margin by it, and the visual checks' ring rule trusts it. */
@@ -16,6 +18,22 @@ export const FOCUS_ROOM = "data-focus-room";
 export function keepRingInView(el: Element): void {
   if (el.ownerDocument.activeElement !== el || !el.matches(":focus-visible")) return;
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** Brings the control that has the keyboard back into the view of `el`, a scrolling area, when `el` takes another
+ *  size. */
+export function useFocusKept(el: HTMLElement | null): void {
+  useEffect(() => {
+    if (el === null || typeof ResizeObserver !== "function") return;
+    const box = new ResizeObserver(() => {
+      const at = el.ownerDocument.activeElement;
+      if (at !== null && at !== el && el.contains(at)) keepRingInView(at);
+    });
+    box.observe(el);
+    return () => {
+      box.disconnect();
+    };
+  }, [el]);
 }
 
 /** A scrolling area's props (`<main {...focusRoom}>`): its attribute, and an `onFocus` handler (React's bubbles, so it

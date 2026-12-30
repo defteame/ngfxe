@@ -42,7 +42,7 @@ import { XIcon } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Children, cloneElement, Fragment, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 
-import { focusRoom } from "../focus-room";
+import { focusRoom, useFocusKept } from "../focus-room";
 import { PortalInto, useBoxRef, usePortalContainer, useWindowLayout } from "../layout";
 import { openFocus } from "../open-focus";
 import { closeFocus, useOverlayRef } from "../overlay";
@@ -256,6 +256,7 @@ function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 function DialogBody({ className, ref, ...props }: ComponentProps<"div">) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   useSnugScroll(el);
+  useFocusKept(el);
   return (
     <div
       data-slot="dialog-body"

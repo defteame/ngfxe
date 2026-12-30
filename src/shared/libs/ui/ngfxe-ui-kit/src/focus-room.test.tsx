@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // A scrolling area that keeps the keyboard's focus ring in view: a control the keyboard focused inside it is scrolled
-// into view at the next frame, at once and by the least; a click's focus, or one gone by then, moves nothing.
+// into view at the next frame, at once and by the least; a click's focus, or one gone by then, moves nothing. An area
+// that takes another size keeps the control that has the keyboard in view.
 
 import { cleanup, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FOCUS_ROOM, focusRoom, keepRingInView } from "./focus-room";
+import { FOCUS_ROOM, focusRoom, keepRingInView, useFocusKept } from "./focus-room";
 
 /** The frames asked for, run when the test says. */
 let frames: FrameRequestCallback[] = [];
@@ -65,5 +67,51 @@ describe("a scrolling area that keeps the focus ring in view", () => {
     expect(scroll).not.toHaveBeenCalled();
     keepRingInView(b);
     expect(scroll).not.toHaveBeenCalled();
+  });
+});
+
+describe("an area that takes another size", () => {
+  it("brings the field being typed in back into view, and nothing where the focus is elsewhere", () => {
+    let resized: () => void = () => undefined;
+    const left = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(f: () => void) {
+          resized = f;
+        }
+        observe = vi.fn();
+        disconnect = left;
+      },
+    );
+    function Area() {
+      const [el, setEl] = useState<HTMLElement | null>(null);
+      useFocusKept(el);
+      return (
+        <>
+          <main ref={setEl}>
+            <input aria-label="From" />
+          </main>
+          <input aria-label="Elsewhere" />
+        </>
+      );
+    }
+    const { unmount } = render(<Area />);
+    const field = (name: string) => {
+      const at = screen.getByRole("textbox", { name });
+      const scroll = vi.fn();
+      at.scrollIntoView = scroll;
+      vi.spyOn(at, "matches").mockReturnValue(true);
+      return { at, scroll };
+    };
+    const [from, elsewhere] = [field("From"), field("Elsewhere")];
+    from.at.focus();
+    resized();
+    expect(from.scroll).toHaveBeenCalledTimes(1);
+    elsewhere.at.focus();
+    resized();
+    expect([from.scroll.mock.calls.length, elsewhere.scroll.mock.calls.length]).toEqual([1, 0]);
+    unmount();
+    expect(left).toHaveBeenCalledTimes(1);
   });
 });
