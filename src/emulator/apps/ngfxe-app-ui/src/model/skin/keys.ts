@@ -4,14 +4,15 @@
 // a new kind of key is a row here (and a line in the built-in `keymap.ini`), and a new phone with known keys is none.
 //
 // A phone whose key is somewhere else gives its place (its face's `places`: the Nokia 2300's power key, on its front),
-// and one whose user guide calls a key in words of its own gives those (`titles`: a Navi key). A key a board names that
+// and one whose user guide calls a key in words of its own gives those (`titles`: a Navi key), as one does that prints
+// another sign on it (`marks`: the bars on the Nokia 7710's Menu key). A key a board names that
 // is not in the list is itself: its name is its title and what is printed on it, and it stands under the digits
 // (`keyPlaces`), so a phone's every key is on the drawn phone.
 //
 // The digits' letters are the ITU E.161 ones every keypad of the period printed. A keyboard's keys (`kb-`) have no usual
 // place, their phone gives each; the signs over their own are those of the Nokia 9500's keyboard for English.
 
-import type { Face, KeyPlace, PowerKey } from "../../core/types";
+import type { Face, KeyMark, KeyPlace, PowerKey } from "../../core/types";
 
 export type { KeyPlace };
 
@@ -22,9 +23,21 @@ export type Mark = "bar" | Arrow | "call" | "end" | LineMark;
 /** The way an arrow points. */
 export type Arrow = "up" | "right" | "down" | "left";
 
-/** A sign drawn in lines (`./marks.ts`). */
+/** A sign drawn by `./marks.ts`: the usual one of a key, or one that a phone has of its own. */
 export type LineMark =
-  "menu" | "home" | "edit" | "power" | "voice" | "volume" | "talk" | "shift" | "tab" | "enter" | "back";
+  | "menu"
+  | "home"
+  | "edit"
+  | "power"
+  | "voice"
+  | "volume"
+  | "talk"
+  | "shift"
+  | "tab"
+  | "enter"
+  | "back"
+  | `arrow_${Arrow}`
+  | KeyMark;
 
 /** What a keyboard's key types beside its own sign, printed smaller on it. */
 export interface Signs {
@@ -127,7 +140,7 @@ const KEYBOARD: readonly KeyInfo[] = [
   typed("quote", "Quote key", "'", { shift: '"', chr: "~" }),
   worked("lshift", "Left Shift key", { mark: "shift" }),
   ...Array.from("zxcvbnm", (c) => typed(c, `Key ${c.toUpperCase()}`, c.toUpperCase())),
-  worked("up", "Arrow key: up", { mark: "up", withChr: "zoom in" }),
+  worked("up", "Arrow key: up", { mark: "arrow_up", withChr: "zoom in" }),
   typed("slash", "Slash key", "/", { shift: "?", chr: "\\" }),
   worked("rshift", "Right Shift key", { mark: "shift" }),
   worked("ctrl", "Ctrl key", "Ctrl"),
@@ -135,9 +148,9 @@ const KEYBOARD: readonly KeyInfo[] = [
   typed("comma", "Comma key", ",", { shift: "<" }),
   typed("fullstop", "Full stop key", ".", { shift: ">" }),
   worked("space", "Space key", { mark: "bar", withChr: "light" }),
-  worked("left", "Arrow key: left", { mark: "left", withChr: "Bluetooth" }),
-  worked("down", "Arrow key: down", { mark: "down", withChr: "zoom out" }),
-  worked("right", "Arrow key: right", { mark: "right", withChr: "infrared" }),
+  worked("left", "Arrow key: left", { mark: "arrow_left", withChr: "Bluetooth" }),
+  worked("down", "Arrow key: down", { mark: "arrow_down", withChr: "zoom out" }),
+  worked("right", "Arrow key: right", { mark: "arrow_right", withChr: "infrared" }),
   worked("menu", "Menu key", "Menu"),
   { ...worked("stick", "Joystick", { mark: "bar" }), line: "Joystick, pressed" },
   ...(["up", "right", "down", "left"] as const).map((d) => worked(`stick-${d}`, `Joystick: ${d}`, { mark: d })),
@@ -193,6 +206,8 @@ export const KEYS: readonly KeyInfo[] = [
 export interface KeyFace {
   readonly names: readonly string[];
   readonly titles?: readonly (string | null)[] | undefined;
+  /** The signs printed on its keys where they are its own. */
+  readonly marks?: readonly (KeyMark | null)[] | undefined;
 }
 
 /** The keys of a keyboard the page asks for by what they are there for, by their names here alone. */
@@ -230,6 +245,10 @@ export const hasTypingKeys = (face: Pick<Face, "names">): boolean =>
 export function keyInfo(name: string): KeyInfo | undefined {
   return KEYS.find((k) => k.name === name);
 }
+
+/** The sign that `face` has of its own on its key `name`, in the place of the usual one or its word. */
+export const ownMark = (name: string, face?: KeyFace): KeyMark | undefined =>
+  face?.marks?.[face.names.indexOf(name)] ?? undefined;
 
 /** The words `face`'s user guide has for its key `name` where they are the guide's own, else undefined. */
 function guideTitle(name: string, face: KeyFace | undefined): string | undefined {

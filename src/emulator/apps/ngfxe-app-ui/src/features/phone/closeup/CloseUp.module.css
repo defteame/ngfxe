@@ -181,6 +181,23 @@
   line-height: 1.15;
 }
 
+/* a sign with its key's name under it, or over it */
+.signed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing);
+}
+
+.over {
+  flex-direction: column-reverse;
+}
+
+.signed > span {
+  color: var(--print-second);
+  text-align: center;
+}
+
 .chr,
 .withChr {
   color: var(--chr);

@@ -18,6 +18,7 @@ import { BAR_KEY, SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui"
 import { untouchedWords } from "./untouchedWords";
 import { page } from "../../../test/page";
 import { photoSkin } from "../../../test/skins";
+import { markLines } from "../../../model/skin/marks";
 import { phoneState } from "../shell/phoneState";
 
 const LID = "phone:communicator";
@@ -592,6 +593,22 @@ describe("a phone held sideways in a phone's window", () => {
     await waitFor(() => {
       expect(shown()).toBeNull();
     });
+  });
+});
+
+describe("a phone's own signs on its keys", () => {
+  const front = { [SHOWN_AS_KEY]: JSON.stringify({ [FRONT]: { front: "large" } }) };
+  const sign = (name: string) => key(name).querySelector("path")?.getAttribute("d");
+
+  it("stand for their words, and each key keeps its name", async () => {
+    page(844, 390, true);
+    await running(FRONT, front);
+    expect(sign("menu")).toBe(markLines("bars"));
+    expect(key("menu").textContent).toBe("");
+    expect(key("menu")).toHaveAccessibleName(/menu/i);
+    expect(sign("home")).toBe(markLines("programs"));
+    expect(key("home").textContent).toBe("");
+    expect(key("home")).toHaveAccessibleName(/desk/i);
   });
 });
 

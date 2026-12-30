@@ -4,8 +4,10 @@
 
 import type { CSSProperties } from "react";
 
+import type { KeyMark } from "../../../core/types";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { BOARD, isBoardKey, isMiddle, keyInfo, type ChrAct } from "../../../model/skin/keys";
+import { markWord } from "../../../model/skin/marks";
 import { cn } from "@ngfxe/ui-kit/utils";
 import styles from "./CloseUp.module.css";
 import { KeySign } from "./KeySign";
@@ -24,19 +26,36 @@ const WITH_CHR: Readonly<Record<ChrAct, string>> = {
 };
 
 /** A print's size, CSS pixels: what its key has room for, no size of the page's own type. */
-const sized = (px: number) => ({ "--print-size": `${String(px)}px` }) as CSSProperties;
+export const printSize = (px: number) => ({ "--print-size": `${String(px)}px` }) as CSSProperties;
+
+/** The least key that has its name beside its sign. */
+const NAMED = { w: 40, h: 40 };
+
+/** A sign of the phone's own on its key (`Face.marks`), and beside one that says nothing by itself the key's name. */
+function Signed({ mark, name, title, w, h }: { mark: KeyMark; name: string; title: string; w: number; h: number }) {
+  const size = Math.round(Math.max(18, Math.min(30, w * 0.56, h * 0.5)));
+  const word = markWord(mark);
+  const said = named(name, title);
+  if (word === undefined || said === null || w < NAMED.w || h < NAMED.h) return <KeySign mark={mark} size={size} />;
+  return (
+    <span className={cn(styles.signed, word.at === "over" && styles.over)}>
+      <KeySign mark={mark} size={size} ink={word.ink} />
+      <Word word={said} size={11} w={w} h={h - size} />
+    </span>
+  );
+}
 
 /** The key's own sign or word: `size` the largest its word is printed. */
 function Own({ name, title, size, w, h }: { name: string; title: string; size: number; w: number; h: number }) {
   const info = keyInfo(name);
   const mark = info?.mark;
   if (mark === "up" || mark === "down" || mark === "left" || mark === "right")
-    return <KeySign name={name} size={h < 30 ? 16 : 20} />;
-  if (mark === "call" || mark === "end") return <KeySign name={name} size={26} />;
+    return <KeySign mark={mark} size={h < 30 ? 16 : 20} />;
+  if (mark === "call" || mark === "end") return <KeySign mark={mark} size={26} />;
   // the middle of a five-way key among others
   if (isMiddle(name))
     return (
-      <span className={styles.sized} style={sized(14)}>
+      <span className={styles.sized} style={printSize(14)}>
         OK
       </span>
     );
@@ -44,7 +63,7 @@ function Own({ name, title, size, w, h }: { name: string; title: string; size: n
   // a phone's own keys beside its display by their names: a sign alone would have to be learnt
   const word = named(name, title);
   if (word !== null && w >= 34) return <Word word={word} size={w < 44 ? Math.min(11, size) : size} w={w} h={h} />;
-  if (mark !== undefined) return <KeySign name={name} size={20} />;
+  if (mark !== undefined) return <KeySign mark={mark} size={20} />;
   const label = printed(name, title);
   if (label === "*")
     return (
@@ -53,7 +72,7 @@ function Own({ name, title, size, w, h }: { name: string; title: string; size: n
       </svg>
     );
   return (
-    <span className={styles.sized} style={sized(fitted(label, size, w))}>
+    <span className={styles.sized} style={printSize(fitted(label, size, w))}>
       {label}
     </span>
   );
@@ -69,12 +88,12 @@ function Word({ word, size, w, h }: { word: string; size: number; w: number; h: 
   const two = Math.min(h / LINES_HIGH, ...lines.map((l) => fitted(l, size, w)));
   if (lines.length !== 2 || two < one * 1.1)
     return (
-      <span className={styles.sized} style={sized(one)}>
+      <span className={styles.sized} style={printSize(one)}>
         {word}
       </span>
     );
   return (
-    <span className={cn(styles.lined, styles.sized)} style={sized(two)}>
+    <span className={cn(styles.lined, styles.sized)} style={printSize(two)}>
       {lines.map((l) => (
         <span key={l}>{l}</span>
       ))}
@@ -107,14 +126,15 @@ export function together(row: readonly { name: string; title: string; w: number 
   return Math.min(size, ...row.map((k) => fitted(printed(k.name, k.title), size, k.w)));
 }
 
-/** A key's print on a cap of `w × h` CSS pixels, its words `size` at most; `sign`: its sign alone, as on its pill beside
- *  the phone's picture; `withChr`: the Chr key is held for it. */
+/** A key's print on a cap of `w × h` CSS pixels, its words `size` at most; `mark`: the phone's own sign on it; `sign`:
+ *  its sign alone, as on its pill beside the phone's picture; `withChr`: the Chr key is held for it. */
 export function KeyPrint({
   name,
   title,
   size,
   w,
   h,
+  mark,
   sign = false,
   withChr = false,
 }: {
@@ -123,14 +143,21 @@ export function KeyPrint({
   size: number;
   w: number;
   h: number;
+  mark?: KeyMark | undefined;
   sign?: boolean;
   withChr?: boolean;
 }) {
   const info = keyInfo(name);
+  if (mark !== undefined)
+    return (
+      <span className={styles.own}>
+        <Signed mark={mark} name={name} title={title} w={w} h={h} />
+      </span>
+    );
   if (sign && info?.mark !== undefined)
     return (
       <span className={styles.own}>
-        <KeySign name={name} size={Math.min(24, h - 8)} />
+        <KeySign mark={info.mark} size={Math.min(24, h - 8)} />
       </span>
     );
   const chr = info?.withChr === undefined ? undefined : WITH_CHR[info.withChr];

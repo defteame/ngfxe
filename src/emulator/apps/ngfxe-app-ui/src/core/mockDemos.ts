@@ -22,7 +22,7 @@ import svgManifest from "./demos/demo-svg/skin.json?raw";
 import turnedFront from "./demos/demo-turned/front-side.svg?raw";
 import turnedManifest from "./demos/demo-turned/skin.json?raw";
 import { faceOutline } from "./mockOutlines";
-import type { Face, KeyKind, KeyPlace, Skin, SkinView } from "./types";
+import type { Face, KeyKind, KeyMark, KeyPlace, Skin, SkinView } from "./types";
 
 /** The titles of the sides. */
 const SIDE_TITLES: Record<Skin5View["side"], string> = {
@@ -341,6 +341,19 @@ const WIDE_PLACES: Record<string, KeyPlace> = {
   power: { on: "edge", side: "right", slot: 0 },
 };
 
+/** The signs on them, as the Nokia 7710's. */
+const WIDE_MARKS: Record<string, KeyMark> = {
+  up: "dot",
+  down: "dot",
+  left: "dot",
+  right: "dot",
+  menu: "bars",
+  home: "programs",
+  app1: "dot_high",
+  app2: "dot_low",
+  back: "triangle",
+};
+
 /** The face, from the demo board's, of a phone held sideways whose front is one wide display that takes touch, with no
  *  number keys. Its power key opens a list, where OK switches it off, or the key held on. */
 export function wideOf(face: Face): Face {
@@ -352,6 +365,8 @@ export function wideOf(face: Face): Face {
     names,
     kinds: [...face.kinds, ...more.map((): KeyKind => "press")],
     functions: [...face.functions, ...more.map(() => [])],
+    titles: names.map((name) => (name === "home" ? "Desk key" : null)),
+    marks: names.map((name) => WIDE_MARKS[name] ?? null),
     places: names.map((name) => WIDE_PLACES[name] ?? null),
     about: face.about.replace("screen         128 x 128", "screen         640 x 320"),
     lcd_w: 640,

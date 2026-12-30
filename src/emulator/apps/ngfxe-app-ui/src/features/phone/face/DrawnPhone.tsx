@@ -30,7 +30,7 @@ import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type CSSPropert
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { onTokens, tokenPx } from "@ngfxe/ui-kit/tokens";
-import type { Face } from "../../../core/types";
+import type { Face, KeyMark } from "../../../core/types";
 import { useApp } from "../../../store/context";
 import { bodyPath, shapePath, boundsOf, type DrawnKey, type DrawnLayout } from "../../../model/skin/drawn";
 import { drawnRound, genericLayout } from "../../../model/skin/genericPresenter";
@@ -38,7 +38,7 @@ import { seenDisplay } from "../../../model/skin/layout";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { HANDSET, handsetPlace } from "../../../model/skin/handset";
 import { keyTip } from "../../../model/skin/keycaps";
-import { keyInfo, keyName, keyTitle, navPart, tipSide } from "../../../model/skin/keys";
+import { keyInfo, keyName, keyTitle, navPart, ownMark, tipSide } from "../../../model/skin/keys";
 import { drawnVars } from "../../../model/skin/looks";
 import { MARK_WEIGHT, markPlace } from "../../../model/skin/marks";
 import type { ItemProps } from "../../../model/skin/presenter";
@@ -70,6 +70,7 @@ function Glyph({
   k,
   name,
   title,
+  own,
   u,
   nav,
 }: {
@@ -77,6 +78,8 @@ function Glyph({
   name: string;
   /** Its name for people: printed on a key the list of keys has nothing to print on. */
   title: string;
+  /** The phone's own sign on it. */
+  own: KeyMark | undefined;
   u: number;
   nav: DrawnLayout["nav"];
 }) {
@@ -85,8 +88,17 @@ function Glyph({
   const part = navPart(place);
   if (part !== undefined && nav) {
     if (part === "centre") return null;
-    // a chevron two thirds of the way out
+    // a chevron two thirds of the way out, or the phone's own sign
     const a = TURN[part];
+    if (own !== undefined) {
+      const { d, transform } = markPlace(
+        own,
+        nav.cx + Math.cos(a) * nav.r * 0.66,
+        nav.cy + Math.sin(a) * nav.r * 0.66,
+        u,
+      );
+      return <path className={styles.mark} d={d} transform={transform} />;
+    }
     return (
       <Chevron
         x={nav.cx + Math.cos(a) * nav.r * 0.66}
@@ -103,7 +115,7 @@ function Glyph({
   const cx = b.x + b.w / 2 + out * u;
   const cy = b.y + b.h / 2;
   const info = keyInfo(name);
-  const mark = info?.mark;
+  const mark = own ?? info?.mark;
   if (mark === "bar") {
     // a line of the chevrons' weight on whole pixels: its long edges crisp at every scale
     const w = Math.round(7 * u);
@@ -126,7 +138,8 @@ function Glyph({
     );
   }
   if (mark !== undefined) {
-    const { d, transform } = markPlace(mark, cx, cy, u);
+    const { d, transform, filled } = markPlace(mark, cx, cy, u);
+    if (filled) return <path className={styles.mark} d={d} transform={transform} />;
     return <path className={styles.chevron} style={{ strokeWidth: MARK_WEIGHT }} d={d} transform={transform} />;
   }
   const h = Math.min(b.h, CAP * u);
@@ -277,7 +290,7 @@ const Key = memo(function Key({
       <path className={styles.cap} d={d} />
       <path className={styles.dshade} d={line} />
       <g className={styles.print}>
-        <Glyph k={k} name={name} title={keyTitle(name, face)} u={u} nav={nav} />
+        <Glyph k={k} name={name} title={keyTitle(name, face)} own={ownMark(name, face)} u={u} nav={nav} />
       </g>
     </g>
   );

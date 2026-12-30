@@ -28,13 +28,15 @@ import {
   type CloseUpKey,
   type CloseUpLayout,
 } from "../../../model/skin/closeUp";
-import { keyInfo, keyTitle } from "../../../model/skin/keys";
+import { keyTip } from "../../../model/skin/keycaps";
+import { keyInfo, keyTitle, ownMark } from "../../../model/skin/keys";
 import { CHEVRON } from "../../../model/skin/marks";
 import type { Presenter } from "../../../model/skin/presenter";
 import { cornerBox, keysClear, shapeBox, type Box, type Scene, type Shape } from "../../../model/skin/scene";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { dimFactor } from "../../../model/status/status";
 import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { boxOf, laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
 import { noteTabWide, TAB_REACH, useFloaters, useFloatProfile } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
@@ -235,6 +237,12 @@ export function CloseUp({
   const down = (key: number) => isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
   const chr = face.typing?.third;
   const withChr = chr !== undefined && down(chr);
+  const bindings = useApp((s) => s.keymap?.bindings);
+  const tipOf = ({ key, look }: CloseUpKey) => {
+    const name = face.names[key] ?? "";
+    const signed = ownMark(name, face) !== undefined || facts.edges.includes(key) || facts.power.includes(key);
+    return look === "cap" && signed ? keyTip(name, bindings?.[name] ?? [], face) : null;
+  };
   const cap = (k: CloseUpKey, i: number) => (
     <Key
       key={`${String(k.key)}-${k.look}-${String(i)}`}
@@ -247,6 +255,7 @@ export function CloseUp({
       dpr={room.dpr}
       words={words}
       withChr={withChr}
+      tip={tipOf(k)}
     />
   );
   const pressed = ui.held.size > 0;
@@ -438,6 +447,7 @@ const Key = memo(function Key({
   dpr,
   words,
   withChr,
+  tip,
 }: {
   k: CloseUpKey;
   down: boolean;
@@ -448,11 +458,14 @@ const Key = memo(function Key({
   dpr: number;
   words: number;
   withChr: boolean;
+  /** What a resting mouse is told of a key with a sign in place of its name; null: nothing. */
+  tip: string | null;
 }) {
   const name = face.names[k.key] ?? "";
   const title = keyTitle(name, face);
+  const mark = ownMark(name, face);
   const b = shapeBox(k.shape);
-  return (
+  const cap = (
     <div
       className={styles.key}
       style={{ ...placed(b), ...clipOf(k.shape, b) }}
@@ -473,6 +486,7 @@ const Key = memo(function Key({
           size={facts.programs.includes(k.key) ? words : b.h >= 60 ? 15 : 13}
           w={b.w}
           h={b.h}
+          mark={mark}
           sign={facts.edges.includes(k.key) || facts.power.includes(k.key)}
           withChr={withChr}
         />
@@ -481,6 +495,13 @@ const Key = memo(function Key({
         <WordCopy part={k.part} display={facts.display} w={b.w} h={b.h} dpr={dpr} />
       ) : null}
     </div>
+  );
+  if (tip === null) return cap;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{cap}</TooltipTrigger>
+      <TooltipContent side="top">{tip}</TooltipContent>
+    </Tooltip>
   );
 });
 
