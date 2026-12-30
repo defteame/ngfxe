@@ -3,8 +3,8 @@
 // `BottomSheet`, as tall as its rows), drawn compactly by the kit's `SheetBlocks` (the ways the phone is shown rows of
 // their own, the immersive view a switch, the size a stepper `[− │ Fit │ Real │ +]`, the look the system's list, the
 // views a row of ticks), then its Appearance group (a phone's window has no Settings menu): the theme, accent and stage.
-// Every control one height; it fits a 375 × 667 window. In a window held sideways it has a cross in place of its handle
-// (`./SheetClose.tsx`).
+// Every control one height; it fits a 375 × 667 window. On a page on its side it is a panel at that side
+// (`./sheetSide.ts`), with a cross in place of its handle (`./SheetClose.tsx`).
 
 import { useId, useMemo } from "react";
 
@@ -13,10 +13,10 @@ import { PanelHeader } from "@ngfxe/ui-kit/components/panel-header";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { BottomSheet, BottomSheetContent } from "@ngfxe/ui-kit/patterns/bottom-sheet";
 import { keyboardUnder } from "../../../model/skin/shownAs";
-import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp } from "../../../store/context";
 import { useItems } from "../registry/useItems";
-import { SheetClose } from "./SheetClose";
+import { HEAD_END, SheetClose } from "./SheetClose";
+import { useSideOfSheet } from "./sheetSide";
 import { waySigns } from "./waySigns";
 
 /** The rows, made while the sheet is open: the view's, then the appearance's under their head; the sheet gives way to a
@@ -67,12 +67,12 @@ export function ViewSheet({
   onOpenChange: (open: boolean) => void;
   focusStage: () => void;
 }) {
-  const { turned } = useShellLayout();
+  const side = useSideOfSheet("[data-view-sheet]", open);
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange}>
+    <BottomSheet open={open} onOpenChange={onOpenChange} side={side}>
       <BottomSheetContent
         title="View"
-        handle={!turned}
+        bleed
         data-view-sheet=""
         finalFocus={() => {
           focusStage();
@@ -82,16 +82,16 @@ export function ViewSheet({
         <PanelHeader
           title="View"
           actions={
-            turned ? (
+            <span className={HEAD_END}>
               <SheetClose
                 onClose={() => {
                   onOpenChange(false);
                 }}
               />
-            ) : null
+            </span>
           }
         />
-        <div className="overflow-y-auto overscroll-contain px-pad pb-3">
+        <div className="mb-(--sheet-foot) scroll-fade overflow-y-auto overscroll-contain px-sheet pb-3">
           {open ? (
             <Rows
               onChosen={() => {

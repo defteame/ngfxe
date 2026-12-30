@@ -54,7 +54,8 @@ const tabsListVariants = cva("group/tabs-list inline-flex w-fit items-center tex
     variant: {
       default: "h-control-sm justify-center rounded-md bg-tint p-0.5",
       /* a sheet's tab strip: every tab in sight, sharing the width, its hairline drawn inside it */
-      strip: "h-auto w-full shrink-0 justify-stretch bg-transparent hairline-b",
+      strip:
+        "h-auto w-full shrink-0 justify-stretch bg-transparent pr-[var(--sheet-right,0px)] pl-[var(--sheet-left,0px)] hairline-b",
       /* a panel's or sheet's row: its hairline drawn inside it, so a wide row scrolls across (its bar hidden) and the
          chosen tab's line stands whole over the hairline */
       line: "h-control w-full shrink-0 scroll-fade-x [scrollbar-width:none] justify-start gap-1 scroll-across bg-transparent hairline-b [&::-webkit-scrollbar]:hidden",

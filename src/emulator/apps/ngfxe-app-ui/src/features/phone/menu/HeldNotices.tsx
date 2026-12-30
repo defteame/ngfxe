@@ -25,7 +25,7 @@ export function HeldNotices() {
   return (
     <section
       aria-labelledby={id}
-      className="flex shrink-0 flex-col gap-1 px-pad pt-4 pb-4 hairline-b"
+      className="flex shrink-0 flex-col gap-1 pt-4 px-sheet pb-4 hairline-b"
       data-held-list=""
     >
       <SectionHead

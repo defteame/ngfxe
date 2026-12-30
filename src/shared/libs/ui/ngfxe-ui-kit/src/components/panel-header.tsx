@@ -33,7 +33,7 @@ function PanelHeader({
       data-slot="panel-header"
       data-size={size}
       className={cn(
-        "flex shrink-0 items-center gap-2 px-pad hairline-b",
+        "flex shrink-0 items-center gap-2 px-sheet hairline-b",
         size === "sm" ? "min-h-control py-1" : "min-h-panel-head py-1.5",
         className,
       )}

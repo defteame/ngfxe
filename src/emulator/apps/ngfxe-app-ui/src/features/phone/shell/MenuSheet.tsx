@@ -1,27 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's menu on a phone's window (`docs/architecture/ui.md`, the shells): a bottom sheet a finger drags (the
-// kit's `BottomSheet`: part of the window or all of it, all only on a sideways window; a flick moves on, a drag down
-// closes; there it has a cross in place of its handle, `./SheetClose.tsx`). Its head is the desktop panel's
-// (`PanelHeader`, the small size): the way back first, as the desktop's and the tablet's bars have it (← All phones,
-// asking as Stop asks), then the phone's name and state, and ⋯ (the registry's `more` placement: key map, About,
-// credits, Privacy, palette, links), `bar` controls (44 px hit area under a finger), ← All phones a ghost with its
-// words, ⋯ a ghost icon standing as far from the right as the name from the left. Below, the sections as a tab strip (`../registry/sections.ts`, menu order, icon over a short word; five at
-// most, `sheetTabs`, the rest under the ⋯, each a sub-page with a way back) and the section shown, scrolling inside the
-// sheet; the notices the immersive view held at its top. One overlay at a time: a head action's dialog or sheet opens
-// as this closes.
+// kit's `BottomSheet`: part of the window or all of it; a flick moves on, a drag down closes), on a page on its side a
+// panel at that side (`./sheetSide.ts`), with a cross in place of its handle (`./SheetClose.tsx`). Its head is the
+// desktop panel's (`PanelHeader`, the small size): the way back first, as the desktop's and the tablet's bars have it
+// (← All phones, asking as Stop asks), then the phone's name and state, and ⋯ (the registry's `more` placement: key
+// map, About, credits, Privacy, palette, links), `bar` controls (44 px hit area under a finger), ← All phones a ghost
+// with its words, ⋯ a ghost icon standing as far from the right as the name from the left. Below, the sections as a tab
+// strip (`../registry/sections.ts`, menu order, icon over a short word; five at most, `sheetTabs`, the rest under the
+// ⋯, each a sub-page with a way back) and the section shown, scrolling inside the sheet; the notices the immersive view
+// held at its top. One overlay at a time: a head action's dialog or sheet opens as this closes.
 
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
-import { openOverlays } from "@ngfxe/ui-kit/overlay";
 import { BottomSheet, BottomSheetContent } from "@ngfxe/ui-kit/patterns/bottom-sheet";
 import { Menu, MenuContent } from "@ngfxe/ui-kit/components/menu";
 import { PanelHeader } from "@ngfxe/ui-kit/components/panel-header";
 import { TabLabel, Tabs, TabsList, TabsTrigger } from "@ngfxe/ui-kit/components/tabs";
 import { titleOf } from "../../../model/options/dsp";
 import { APP_WORD } from "../../../shared/layout/line";
-import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { phoneName } from "../../../store/phones";
 import type { MenuSection, PhoneSession } from "../../../store/store";
@@ -33,13 +31,12 @@ import { useMenuClosed } from "../menu/useMenuClosed";
 import { useSections, useSectionShown } from "../menu/useSections";
 import { sectionOf, sheetTabs } from "../registry/sections";
 import { PlacedItems } from "./PlacedItems";
-import { SheetClose } from "./SheetClose";
+import { HEAD_END, SheetClose } from "./SheetClose";
 import { STATE_TONE, usePhoneState } from "./phoneState";
+import { useSideOfSheet } from "./sheetSide";
 
-/** The sheet's detents: part of the window (its head, tabs and the section's top) and all of it; on a sideways window,
- *  all of it alone. */
+/** The sheet's detents: part of the window (its head, tabs and the section's top) and all of it. */
 const DETENTS = [0.62, 1] as const;
-const TURNED = [1] as const;
 
 /** The phone's menu sheet while `phone` runs; `focusStage`: the keyboard to the phone, as it closes
  *  (`../menu/useMenuClosed.ts`). */
@@ -47,12 +44,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   const store = useAppStore();
   const open = useApp((s) => s.menu.sheetOpen);
   const closed = useMenuClosed(focusStage);
-  const { turned: turnedNow } = useShellLayout();
-  // drawn anew only while nothing stands over it: a form opened from it brings the device's keyboard, for which a page
-  // held sideways stands up, and the sheet drawn after the form would lie over it
-  const [turned, setTurned] = useState(turnedNow);
-  if (turned !== turnedNow && !(open && openOverlays().some((o) => o.el.closest('[data-menu="sheet"]') === null)))
-    setTurned(turnedNow);
+  const side = useSideOfSheet('[data-menu="sheet"]', open);
   // a phone held sideways: a form takes the page for itself, and the phone is what follows it
   const wide = useApp((s) => s.shownNow !== null);
   const form = useApp((s) => s.dialog !== null);
@@ -76,19 +68,18 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   };
   return (
     <>
-      {/* drawn anew as the window turns: it opens at its first detent */}
       <BottomSheet
-        key={turned ? "turned" : "upright"}
         open={open}
         onOpenChange={(o) => {
           store.getState().setSheet(o);
         }}
-        snapPoints={turned ? TURNED : DETENTS}
+        snapPoints={DETENTS}
+        side={side}
       >
         <BottomSheetContent
           title={APP_WORD}
           tall
-          handle={!turned}
+          bleed
           data-menu="sheet"
           finalFocus={() => {
             // the keyboard back, unless what the head's action opened has it already
@@ -113,9 +104,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
             state={state}
             tone={STATE_TONE[state]}
             actions={
-              // ⋯'s icon as far from the right as the name from the left (the head already pulls its actions by two
-              // steps: the rest of ⋯'s inset, never nearer the edge than half a step)
-              <span className="-mr-[min(calc((var(--spacing-target)-var(--spacing-icon-xs))/2-var(--spacing)*2),calc(var(--spacing-pad)-var(--spacing)*2.5))] flex items-center gap-1">
+              <span className={HEAD_END}>
                 <Button
                   variant="ghost"
                   size="icon-bar"
@@ -128,13 +117,11 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
                 >
                   <EllipsisIcon />
                 </Button>
-                {turned ? (
-                  <SheetClose
-                    onClose={() => {
-                      store.getState().setSheet(false);
-                    }}
-                  />
-                ) : null}
+                <SheetClose
+                  onClose={() => {
+                    store.getState().setSheet(false);
+                  }}
+                />
               </span>
             }
           />

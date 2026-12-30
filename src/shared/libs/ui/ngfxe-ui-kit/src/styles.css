@@ -540,6 +540,56 @@
   background-image: linear-gradient(var(--card-pressed), var(--card-pressed));
 }
 
+/* a sheet out of the page, at the side it comes from and goes back to (`./patterns/bottom-sheet.tsx`) */
+@utility sheet-away-bottom {
+  transform: translateY(100%);
+}
+
+@utility sheet-away-left {
+  transform: translateX(-100%);
+}
+
+@utility sheet-away-right {
+  transform: translateX(100%);
+}
+
+/* what the glass keeps of a sheet's edges, by where the sheet stands: `--sheet-out` is what it keeps at a side */
+@utility sheet-edges-bottom {
+  --sheet-left: var(--safe-left);
+  --sheet-right: var(--safe-right);
+  --sheet-foot: var(--safe-bottom);
+}
+
+@utility sheet-edges-left {
+  --sheet-left: var(--sheet-out);
+  --sheet-right: 0px;
+  --sheet-foot: var(--safe-bottom);
+}
+
+@utility sheet-edges-right {
+  --sheet-left: 0px;
+  --sheet-right: var(--sheet-out);
+  --sheet-foot: var(--safe-bottom);
+}
+
+/* the shade beside a sheet at a side: a third of the scrim, what the sheet changes is seen under it */
+@utility bg-scrim-beside {
+  background-color: color-mix(in oklab, var(--scrim) 33%, transparent);
+}
+
+/* the pad at the sides of a sheet's part, and beside it what the glass keeps of the sheet's own edges, where its parts
+   run to them (`./patterns/bottom-sheet.tsx`'s `bleed`); the pad alone anywhere else */
+@utility px-sheet {
+  padding-right: calc(var(--spacing-pad) + var(--sheet-right, 0px));
+  padding-left: calc(var(--spacing-pad) + var(--sheet-left, 0px));
+}
+
+/* and back out of it: a part inside such a pad whose ground runs to the edges all the same */
+@utility -mx-sheet {
+  margin-right: calc(-1 * (var(--spacing-pad) + var(--sheet-right, 0px)));
+  margin-left: calc(-1 * (var(--spacing-pad) + var(--sheet-left, 0px)));
+}
+
 /* the chrome's hairline on one side (a bar's, a panel's, a strip's under a head): one device pixel where the screen
    has two or more, in the floating edge's tone so it keeps its weight; drawn inside, so it takes no room */
 @utility hairline-b {

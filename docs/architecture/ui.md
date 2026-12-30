@@ -618,6 +618,12 @@ Every open dialog, sheet and drawer:
 - stands its cards on its own fill. There `--card` is the popover's and `--selected-card` is `--selected-popover`; the
   cards are set apart by their line, as in the light.
 
+`BottomSheet` takes a `side`: the foot, or the left or the right as a panel. A panel is as tall as the window, 25rem wide
+and at most 55 % of it, and closes by its cross, a press beside it, Escape or a drag to its edge. It draws one ground
+from edge to edge, under the camera and the home indicator too. A sheet that asks for `bleed` keeps its own content clear
+of them: `px-sheet` pads a row by `--sheet-left` and `--sheet-right`, and `--sheet-foot` is what its last row leaves
+free. When the window turns, an open sheet stands at its new side at once.
+
 ### Menus, the palette and tooltips
 
 The menu spec (`components/menu-row.ts`), for the dropdown and the menu bar alike:
@@ -763,7 +769,8 @@ and at the bar's end have the same order. What a state forbids now (a closed lid
 on its side) stays in its place, grey, with its reason where its control was. What a phone can never use is left out, so
 such a row stands after those every phone has. The app's sheet has five tabs, *Actions*, *Content*, *Config*, *Snaps*
 and *Status*, and the rest under its ⋯; of a phone whose files can't be read *Content* says so. In a window that lies on
-its side a sheet has a cross in place of its handle.
+its side both come as a panel at the bar's side (`shell/sheetSide.ts`), over the bar, with a cross in place of the
+handle: the phone stays in sight beside it, and every section keeps the layout it has upright.
 
 The lint keeps it so (the kit's `lint/homes.mjs`, the app's `scripts/lint-css.mjs`): the emulator's buttons for a phone
 are drawn in the bar's files alone, only the bar's sheet gives them a size, and the bar and the menus name no phone. How

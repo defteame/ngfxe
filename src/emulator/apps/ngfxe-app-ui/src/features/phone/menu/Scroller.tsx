@@ -54,7 +54,7 @@ export function Scroller({ children }: { children: ReactNode }) {
         <div
           // clipped at its sides: a button drawn back past the pad (`pull`) reaches into the scrollbar's room, and the
           // section would move sideways to show it as the keyboard goes to a control
-          className="@container flex min-h-full flex-col overflow-x-clip pt-4 pr-[max(0px,calc(var(--spacing-pad)-var(--gutter,0px)))] pb-6 pl-pad"
+          className="@container flex min-h-full flex-col overflow-x-clip pt-4 pr-[max(0px,calc(var(--spacing-pad)+var(--sheet-right,0px)-var(--gutter,0px)))] pb-6 pl-[calc(var(--spacing-pad)+var(--sheet-left,0px))]"
           data-menu-content=""
         >
           {children}

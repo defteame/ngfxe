@@ -16,7 +16,7 @@ const Section = memo(function Section() {
       <FilesBrowser f={f} />
       {hasFoot(f) ? (
         // at the section's foot, over the well's own end and its shade
-        <div className="sticky bottom-0 z-(--z-raised) mt-auto -mr-pad -mb-6 -ml-pad bg-(--menu-well) px-pad py-3 hairline-t">
+        <div className="sticky bottom-0 z-(--z-raised) mt-auto -mx-sheet -mb-6 bg-(--menu-well) py-3 px-sheet hairline-t">
           <FilesFoot f={f} />
         </div>
       ) : null}

@@ -18,7 +18,7 @@
     "components/switch.tsx": 1,
     "components/tabs.tsx": 2,
     "gallery/Gallery.tsx": 3,
-    "patterns/bottom-sheet.tsx": 4
+    "patterns/bottom-sheet.tsx": 2
   },
   "motion": {},
   "spacing": {

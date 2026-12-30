@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The one bottom sheet: a panel (its handle, its name said) and a menu's action sheet under a finger (its title drawn,
 // its rows, Cancel apart) are the same sheet — each an overlay open while drawn (a drawer, a menu), Cancel closing the
-// action sheet.
+// action sheet. At a side of the page a panel is as tall as the page, follows a finger back to its side, and leaves one
+// that goes down its rows alone.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
@@ -11,7 +12,8 @@ import { classesOf, cssOf } from "../components/css-test-utils";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../components/menu";
 import { LayoutProvider } from "../layout";
 import { openOverlays } from "../overlay";
-import { BottomSheet, BottomSheetContent } from "./bottom-sheet";
+import { PanelHeader } from "../components/panel-header";
+import { BottomSheet, BottomSheetContent, useSheetSide, type SheetSide } from "./bottom-sheet";
 import { Dialog } from "./dialog";
 
 afterEach(cleanup);
@@ -164,6 +166,101 @@ describe("the bottom sheet", () => {
     expect(pressed).toEqual(["Show"]);
     expect(changed).toEqual([]);
     expect(screen.getByText("Inside")).toBeTruthy();
+  });
+
+  const drawer = () => {
+    const el = document.querySelector<HTMLElement>('[data-slot="drawer"]');
+    if (el === null) throw new Error("no sheet");
+    return el;
+  };
+  function Where() {
+    return <p>at the {useSheetSide()}</p>;
+  }
+  const at = (side: SheetSide, onOpenChange: (open: boolean) => void = () => undefined) => (
+    <BottomSheet open onOpenChange={onOpenChange} snapPoints={[0.62, 1]} side={side}>
+      <BottomSheetContent title="Menu" tall bleed>
+        <PanelHeader title="My 6220" />
+        <Where />
+        <input aria-label="Name" />
+      </BottomSheetContent>
+    </BottomSheet>
+  );
+
+  it.each(["right", "left"] as const)(
+    "stands at the page's %s side as tall as the page, without a handle",
+    async (side) => {
+      render(at(side));
+      await screen.findByText(`at the ${side}`);
+      expect(document.querySelector('[data-slot="drawer-handle"]')).toBeNull();
+      const css = await cssOf(classesOf(drawer()));
+      // its height the page's, no more than a little over half of its width
+      expect(css).toMatch(/height: 100%;/);
+      expect(css).toMatch(/width: clamp\(20rem, ?calc\(25rem ?\+ ?var\(--sheet-out\)\), ?55%\);/);
+      // it comes from its side, and only what the glass keeps at that side is kept there
+      expect(css).toContain(`translateX(${side === "right" ? "" : "-"}100%)`);
+      expect(css).toContain(`--sheet-${side}: var(--sheet-out);`);
+      expect(css).toContain(`--sheet-${side === "right" ? "left" : "right"}: 0px;`);
+      // a finger's way across is the sheet's, not the browser's
+      expect(css).toMatch(/touch-action: var\(--pan-down\);/);
+    },
+  );
+
+  it("is drawn anew at another side while it is open, and stands there at once", async () => {
+    const { rerender } = render(at("bottom"));
+    await screen.findByText("at the bottom");
+    await waitFor(() => {
+      expect(drawer().classList.contains("transition-none")).toBe(false);
+    });
+    rerender(at("right"));
+    expect(screen.getByText("at the right")).toBeTruthy();
+    expect(drawer().classList.contains("transition-none")).toBe(true);
+    rerender(at("bottom"));
+    expect(screen.getByText("at the bottom")).toBeTruthy();
+    expect(document.querySelector('[data-slot="drawer-handle"]')).not.toBeNull();
+  });
+
+  /** A finger from one place to another over `ms`; how far the sheet was moved at the end, before it was let go. */
+  const drag = async (el: Element, by: readonly [number, number], ms = 400) => {
+    const says = (type: string, x: number, y: number, timeStamp: number) => {
+      const e = new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", clientX: x, clientY: y });
+      Object.defineProperty(e, "timeStamp", { value: timeStamp });
+      act(() => {
+        el.dispatchEvent(e);
+      });
+    };
+    says("pointerdown", 600, 200, 1000);
+    for (let i = 1; i <= 8; i++) says("pointermove", 600 + (by[0] * i) / 8, 200 + (by[1] * i) / 8, 1000 + (ms * i) / 8);
+    const moved = drawer().style.getPropertyValue("--page-drag");
+    says("pointerup", 600 + by[0], 200 + by[1], 1000 + ms);
+    // the click it swallows would come in the same task
+    await new Promise((ok) => setTimeout(ok, 5));
+    return moved;
+  };
+
+  it.each([
+    ["right", 1],
+    ["left", -1],
+  ] as const)("at the %s follows a finger back to its side, anywhere but in a field", async (side, way) => {
+    const changed: boolean[] = [];
+    render(
+      at(side, (o) => {
+        changed.push(o);
+      }),
+    );
+    const rows = await screen.findByText(`at the ${side}`);
+    Object.defineProperty(drawer(), "offsetWidth", { value: 400 });
+    // a finger down the rows scrolls them; one the other way, one a little way, and one in a field leave it where it is
+    expect(await drag(rows, [way * 30, 180])).toBe("");
+    expect(await drag(rows, [way * -150, 0])).toBe("0px");
+    expect(await drag(rows, [way * 60, 4], 1000)).toBe(`${String(way * 60)}px`);
+    expect(drawer().style.getPropertyValue("--page-drag")).toBe("");
+    expect(await drag(screen.getByLabelText("Name"), [way * 160, 0])).toBe("");
+    expect(changed).toEqual([]);
+    // a quarter of it, slowly; and a flick
+    await drag(rows, [way * 130, 10], 2000);
+    expect(changed).toEqual([false]);
+    await drag(screen.getByText("My 6220"), [way * 50, 0], 60);
+    expect(changed).toEqual([false, false]);
   });
 
   it("is a menu's action sheet under a finger: its title drawn, its rows, Cancel closing it", async () => {
