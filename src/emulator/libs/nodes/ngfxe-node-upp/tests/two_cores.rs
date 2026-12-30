@@ -364,14 +364,29 @@ fn its_core_may_go_at_any_time() {
 /// Others take its processor core while it is out: it comes home, and stays there for a while; where they have it from the
 /// first it never goes.
 #[test]
+#[allow(clippy::disallowed_methods, reason = "the test is the host here")]
 fn it_comes_home_from_a_core_others_take() {
     let code = |m: &mut Asm, at: Places| mcu(m, at, 57, &meets);
     let make = || build(&code, &looped(&turn));
-    // it asks for the second node, which is made on a thread, now and then: by one of these it is there
-    let points: Vec<u64> = (1..=16).map(|i| i * 26_003).collect();
-    let (n, s) = same(&["line.shared.3", TWO_CORES, OUT, SHORT[0], SHORT[1]], &make, &points);
-    assert!(s.homes[BUSY] == 1 && s.outs == 1, "{:?}", n.two_cores_lines());
-    let (_, s) = alike(&["line.shared.1", TWO_CORES, OUT, SHORT[0], SHORT[1]], &make, &points);
+    let points = |from: u64| (from..from + 16).map(|i| i * 26_003).collect::<Vec<u64>>();
+    // it asks for the second node now and then, which is made on a thread: as long as that takes on a busy host
+    let way = ["line.shared.3", TWO_CORES, OUT, SHORT[0], SHORT[1]];
+    let (mut slow, mut fast, mut at) = (Box::new(make()), switched(make(), &way), 1);
+    while fast.two_cores_stats().outs == 0 {
+        assert!(at < 20_000, "{:?}", fast.two_cores_lines());
+        beside(&way, &mut slow, &mut fast, &[at * 26_003]);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        at += 1;
+    }
+    beside(&way, &mut slow, &mut fast, &points(at));
+    let s = fast.two_cores_stats();
+    assert!(s.homes[BUSY] == 1 && s.outs == 1, "{:?}", fast.two_cores_lines());
+    assert_eq!(s.late, 0, "{:?}", fast.two_cores_lines());
+    let (_, s) = alike(
+        &["line.shared.1", TWO_CORES, OUT, SHORT[0], SHORT[1]],
+        &make,
+        &points(1),
+    );
     assert_eq!(s.outs, 0, "{s:?}");
 }
 
