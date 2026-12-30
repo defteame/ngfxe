@@ -3,7 +3,8 @@
 //! The requests an update makes, and nothing else. A check asks GitHub's REST API for the newest release
 //! (`GET /repos/defteame/ngfxe/releases/latest`); when it is newer than the program, it downloads that release's update
 //! manifest and the manifest's signature and asks for the program's own release by its tag. On the person's click it
-//! downloads the release's file. Anonymous: no token, no cookie, a User-Agent of the program's name and version alone
+//! downloads the release's file. A program whose file the person's browser downloads asks for the list of the newest
+//! releases instead (`GET /repos/defteame/ngfxe/releases`) and for nothing else. Anonymous: no token, no cookie, a User-Agent of the program's name and version alone
 //! (`ngfxe/<version>`), nothing of the person or the computer.
 //!
 //! - TLS by rustls on ring, certificates checked against the roots the platform trusts (`rustls-native-certs`: no
@@ -180,6 +181,12 @@ impl Api {
         format!("{}/repos/{REPOSITORY}/releases/latest", self.base)
     }
 
+    /// The list of the newest releases: far below the most an answer may have, and more than half a year of them.
+    #[must_use]
+    pub fn releases(&self) -> String {
+        format!("{}/repos/{REPOSITORY}/releases?per_page=30", self.base)
+    }
+
     /// The release of `tag`'s address.
     #[must_use]
     pub fn tag(&self, tag: &str) -> String {
@@ -244,10 +251,16 @@ fn transport(e: &ureq::Error) -> NetError {
 }
 
 impl Client {
-    /// A client for `api`, its User-Agent `ngfxe/<version>`.
+    /// A client for `api`, its User-Agent `ngfxe/<version>`, over the roots the platform trusts.
     #[must_use]
     pub fn new(api: Api, version: &str) -> Client {
-        let roots = ngfxe_http::platform_roots();
+        Client::trusting(api, version, &ngfxe_http::Trust::System)
+    }
+
+    /// The same over the roots of `trust`.
+    #[must_use]
+    pub fn trusting(api: Api, version: &str, trust: &ngfxe_http::Trust) -> Client {
+        let roots = trust.known().roots;
         let ua = format!("ngfxe/{version}");
         Client {
             remote: agent(&roots, true, &ua),
@@ -387,6 +400,10 @@ mod tests {
         assert_eq!(
             gh.tag("v0.1.2"),
             "https://api.github.com/repos/defteame/ngfxe/releases/tags/v0.1.2"
+        );
+        assert_eq!(
+            gh.releases(),
+            "https://api.github.com/repos/defteame/ngfxe/releases?per_page=30"
         );
         assert!(
             gh.file_ok("https://github.com/defteame/ngfxe/releases/download/v0.1.3/ngfxe-windows-x64-portable.zip")

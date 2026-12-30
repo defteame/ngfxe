@@ -4,6 +4,10 @@
 //! the person's word, the swap at a restart. One [`Updater`] per program; its state goes to whoever listens
 //! ([`Notify`]: the shell, which tells the page).
 //!
+//! A program the system installs ([`Updater::by_browser`]: the Android app) is told of alone: its newest file is found
+//! in the list of releases, the person's browser downloads it, and Android asks before it is installed over the old one,
+//! which it does only for a file signed with the same key.
+//!
 //! - The check asks GitHub only when the person has not turned it off, and only in a program built for a release (one
 //!   that knows its version, [`crate::release_version`]): a developer's build never asks and is never replaced. A
 //!   check that fails (no network, GitHub's refusal, a release GitHub does not show: `404`) is not shown to the
@@ -20,7 +24,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use ngfxe_host::clock::unix_now;
 use ngfxe_host::portable;
+use ngfxe_http::Trust;
 use serde::{Deserialize, Serialize};
 
 use crate::net::{Api, Client, NetError};
@@ -65,6 +71,21 @@ impl Install {
     }
 }
 
+/// Opens an address in the person's browser, or says why not.
+pub type Open = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
+/// A program whose file the person's browser downloads and the system installs.
+pub struct ByBrowser {
+    /// The release's file for it (`ngfxe-android.apk`).
+    pub asset: String,
+    /// Its configuration folder, where `update.json` is kept.
+    pub config: PathBuf,
+    /// Whose certificates GitHub is trusted by.
+    pub trust: Trust,
+    /// Its way to the browser.
+    pub open: Open,
+}
+
 /// Why an update cannot be done in one click: its page instead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "UpdateManual"))]
@@ -77,6 +98,19 @@ pub enum Manual {
     /// The file has no SHA-256 to check it by. Only a release not held to its manifest is judged so; the updater
     /// always holds one.
     Unchecked,
+    /// The system installs it: the person's browser downloads the file ([`Updater::by_browser`]).
+    Browser,
+}
+
+/// What a check the person asked for came to, where it found nothing newer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "UpdateAnswer"))]
+#[serde(rename_all = "snake_case")]
+pub enum Answer {
+    /// The program is the newest.
+    Newest,
+    /// GitHub did not answer, or with nothing a program may take.
+    None,
 }
 
 /// Where the update stands.
@@ -151,6 +185,8 @@ pub struct Status {
     pub updated: Option<String>,
     /// Why the swap of a staged update failed at this start, until the page has said so.
     pub failed: Option<String>,
+    /// What the check the person last asked for came to ([`Ask::Now`]), until the next check.
+    pub answer: Option<Answer>,
     /// Where it stands.
     pub phase: Phase,
 }
@@ -168,12 +204,16 @@ pub enum Ask {
         /// On.
         on: bool,
     },
+    /// GitHub asked now, the check on or off: a newer version's notice comes back though it was put off, and what else
+    /// it came to is said ([`Status::answer`]).
+    Now,
     /// The notice of `version` put off.
     Dismiss {
         /// Its version.
         version: String,
     },
-    /// The update downloaded, checked and staged.
+    /// The update downloaded, checked and staged; or its file opened in the browser, which downloads it
+    /// ([`Updater::by_browser`]).
     Download,
     /// The download stopped.
     Cancel,
@@ -228,11 +268,19 @@ struct St {
     busy: bool,
     /// A check asked for now (the setting turned on).
     now: bool,
+    /// The person asked for the next check ([`Ask::Now`]).
+    asked: bool,
+    answer: Option<Answer>,
+    /// When the last check was made, seconds since 1970: the checks' own clock does not count a device's sleep.
+    checked: Option<u64>,
 }
 
 struct Inner {
     program: Program,
     install: Install,
+    /// The way of a program the system installs, whose folder and executable then say nothing.
+    browser: Option<(Trust, Open)>,
+    every: Duration,
     current: Option<Version>,
     api: Api,
     client: OnceLock<Client>,
@@ -267,11 +315,42 @@ impl Updater {
         timing: Timing,
         notify: Notify,
     ) -> Updater {
+        Updater::new(program, install, None, current, api, timing, notify)
+    }
+
+    /// The same for a program the system installs: told of a newer version, whose file its browser downloads.
+    #[must_use]
+    pub fn by_browser(way: ByBrowser, current: Option<Version>, api: Api, timing: Timing, notify: Notify) -> Updater {
+        let program = Program {
+            asset: way.asset,
+            exe: String::new(),
+        };
+        let install = Install {
+            dir: way.config.clone(),
+            config: way.config,
+            portable: false,
+            keep: Vec::new(),
+        };
+        let browser = Some((way.trust, way.open));
+        Updater::new(program, install, browser, current, api, timing, notify)
+    }
+
+    fn new(
+        program: Program,
+        install: Install,
+        browser: Option<(Trust, Open)>,
+        current: Option<Version>,
+        api: Api,
+        timing: Timing,
+        notify: Notify,
+    ) -> Updater {
         let settings = Settings::load(&install.settings());
         let phase = if current.is_some() { Phase::Idle } else { Phase::Off };
         let inner = Arc::new(Inner {
             program,
             install,
+            browser,
+            every: timing.every,
             current,
             api,
             client: OnceLock::new(),
@@ -281,6 +360,9 @@ impl Updater {
                 offer: None,
                 busy: false,
                 now: false,
+                asked: false,
+                answer: None,
+                checked: None,
             }),
             wake: Condvar::new(),
             cancel: AtomicBool::new(false),
@@ -308,23 +390,55 @@ impl Updater {
     pub fn act(&self, ask: Ask) -> Result<Done, String> {
         match ask {
             Ask::Check { on } => self.set_check(on),
+            Ask::Now => self.look(),
             Ask::Dismiss { version } => self.dismiss(&version),
+            Ask::Download if self.inner.browser.is_some() => self.open(self.file())?,
             Ask::Download => self.download(),
             Ask::Cancel => self.cancel(),
             Ask::Seen => self.seen(),
-            Ask::Page => {
-                let page = self.page().ok_or("no release's page to open")?;
-                let url = url::Url::parse(&page).map_err(|e| format!("{page}: {e}"))?;
-                crate::links::open(&url).map_err(|e| format!("{page}: {e}"))?;
-            }
+            Ask::Page => self.open(self.page())?,
             Ask::Restart => return self.restart().map(Done::Relaunch),
         }
         Ok(Done::Status(self.status()))
     }
 
-    /// Asks GitHub now, as the daily check does (on this thread): what the tests and a person's *Check now* run.
+    /// `url` opened in the person's browser.
+    fn open(&self, url: Option<String>) -> Result<(), String> {
+        let url = url.ok_or("no release's page to open")?;
+        if let Some((_, open)) = &self.inner.browser {
+            return open(&url);
+        }
+        let parsed = url::Url::parse(&url).map_err(|e| format!("{url}: {e}"))?;
+        crate::links::open(&parsed).map_err(|e| format!("{url}: {e}"))
+    }
+
+    /// Asks GitHub now, as the daily check does (on this thread): what the tests run.
     pub fn check_now(&self) {
         self.inner.check();
+    }
+
+    /// The person's *Check now*, on the checks' thread ([`Ask::Now`]).
+    pub fn look(&self) {
+        let mut st = lock(&self.inner.st);
+        if st.busy || self.inner.current.is_none() {
+            return;
+        }
+        st.now = true;
+        st.asked = true;
+        st.answer = None;
+        st.phase = Phase::Checking;
+        self.inner.wake.notify_all();
+        self.inner.tell(&st);
+    }
+
+    /// The program is in sight again, on a device that may have slept: a check that is due by now is made.
+    pub fn awake(&self) {
+        let mut st = lock(&self.inner.st);
+        let since = |at: u64| unix_now()?.checked_sub(at).map(Duration::from_secs);
+        if st.checked.and_then(since).is_some_and(|d| d >= self.inner.every) {
+            st.now = true;
+            self.inner.wake.notify_all();
+        }
     }
 
     /// The check turned on or off; on, it asks at once.
@@ -446,6 +560,13 @@ impl Updater {
         };
         self.inner.api.page_ok(&page).then_some(page)
     }
+
+    /// Where the newer release's file downloads from, if it is a place an update asks ([`Api::file_ok`]).
+    fn file(&self) -> Option<String> {
+        let st = lock(&self.inner.st);
+        let url = st.offer.as_ref()?.asset.as_ref()?.url.clone();
+        self.inner.api.file_ok(&url).then_some(url)
+    }
 }
 
 /// The checks' thread: the first after `timing.first`, then every `timing.every` or when asked.
@@ -482,6 +603,7 @@ impl Inner {
             dismissed: st.settings.dismissed.clone(),
             updated: st.settings.updated.clone(),
             failed: st.settings.failed.clone(),
+            answer: st.answer,
             phase: st.phase.clone(),
         }
     }
@@ -497,7 +619,8 @@ impl Inner {
     fn client(&self) -> &Client {
         self.client.get_or_init(|| {
             let v = self.current.as_ref().map_or_else(String::new, ToString::to_string);
-            Client::new(self.api.clone(), &v)
+            let trust = self.browser.as_ref().map_or(&Trust::System, |(trust, _)| trust);
+            Client::trusting(self.api.clone(), &v, trust)
         })
     }
 
@@ -519,18 +642,32 @@ impl Inner {
     /// One check.
     fn check(&self) {
         let Some(current) = self.current.clone() else { return };
-        {
+        let asked = {
             let mut st = lock(&self.st);
-            if !st.settings.check || st.busy {
+            let asked = std::mem::take(&mut st.asked);
+            if !(st.settings.check || asked) || st.busy {
                 return;
             }
+            st.checked = unix_now();
+            st.answer = None;
             st.phase = Phase::Checking;
             self.tell(&st);
-        }
+            asked
+        };
         let outcome = self.ask(&current);
         let mut st = lock(&self.st);
         if st.busy {
             return;
+        }
+        if asked {
+            st.answer = match &outcome {
+                Ok(Verdict::Current | Verdict::Same) => Some(Answer::Newest),
+                Ok(Verdict::Newer { .. } | Verdict::Unchecked { .. }) => {
+                    st.settings.dismissed = None;
+                    None
+                }
+                Ok(Verdict::Refused { .. }) | Err(_) => Some(Answer::None),
+            };
         }
         match outcome {
             Err(why) => {
@@ -546,7 +683,9 @@ impl Inner {
             }
             Ok(Verdict::Newer { version, page, asset }) => {
                 st.settings.note(&format!("{version} is out"));
-                let manual = if !self.install.portable {
+                let manual = if self.browser.is_some() {
+                    Some(Manual::Browser)
+                } else if !self.install.portable {
                     Some(Manual::Installed)
                 } else if !self.writable() {
                     Some(Manual::ReadOnly)
@@ -588,7 +727,7 @@ impl Inner {
                 });
             }
         }
-        if !st.settings.check {
+        if !(st.settings.check || asked) {
             st.phase = Phase::Idle;
             st.offer = None;
         }
@@ -597,9 +736,20 @@ impl Inner {
     }
 
     /// GitHub asked: the newest release, and where it is newer, the program's own (to tell a release that carries the
-    /// previous release's programs from a new one: `release::judge`).
+    /// previous release's programs from a new one: `release::judge`). For a program the system installs, the releases'
+    /// list alone.
     fn ask(&self, current: &Version) -> Result<Verdict, String> {
         let client = self.client();
+        if self.browser.is_some() {
+            let releases = client
+                .answer(&self.api.releases())
+                .map_err(|e| format!("the releases: {e}"))?;
+            let releases = release::list(&releases)?;
+            let newest = release::newest(&releases, &self.program.asset);
+            return Ok(newest.map_or(Verdict::Current, |r| {
+                release::judge(current, r, None, &self.program.asset)
+            }));
+        }
         let latest = client
             .answer(&self.api.latest())
             .map_err(|e| format!("the newest release: {e}"))?;

@@ -14,7 +14,10 @@ use std::time::{Duration, Instant};
 
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_update::net::Api;
-use ngfxe_update::{Install, Manual, Phase, Program, Start, Status, Timing, Updater, Version, swap_staged};
+use ngfxe_update::{
+    Answer, Ask, ByBrowser, Install, Manual, Phase, Program, Start, Status, Timing, Trust, Updater, Version,
+    swap_staged,
+};
 
 const ZIP: &str = "ngfxe-windows-x64-portable.zip";
 const EXE: &str = "ngfxe-desktop.exe";
@@ -643,9 +646,156 @@ fn an_update_put_off_is_swapped_in_at_the_next_start_and_a_failed_swap_runs_the_
     // a staging for a version the program already is: dropped, not swapped
 }
 
+const APK: &str = "ngfxe-android.apk";
+const LIST: &str = "/repos/defteame/ngfxe/releases?per_page=30";
+
+/// The fake's list of releases: each one's tag, and its app's digest (each digit), where it carries the app's file.
+fn listed(fake: &Fake, origin: &str, all: &[(&str, Option<char>)]) {
+    let of = |(tag, digest): &(&str, Option<char>)| {
+        let mut r: serde_json::Value = serde_json::from_slice(&release(origin, tag, Some(&"0".repeat(64)))).unwrap();
+        if let Some(d) = digest {
+            r["assets"].as_array_mut().unwrap().push(serde_json::json!({
+                "name": APK,
+                "state": "uploaded",
+                "size": 58,
+                "digest": format!("sha256:{}", d.to_string().repeat(64)),
+                "browser_download_url": format!("{origin}/files/{tag}/{APK}"),
+            }));
+        }
+        r
+    };
+    let all: Vec<_> = all.iter().map(of).collect();
+    fake.route(LIST, 200, serde_json::to_vec(&all).unwrap());
+}
+
+/// An app of version `current` that a browser updates, and the addresses it had opened.
+fn app(origin: &str, config: &Path, current: &str) -> (Updater, Arc<Mutex<Vec<String>>>) {
+    let opened = Arc::new(Mutex::new(Vec::new()));
+    let o = Arc::clone(&opened);
+    let day = Duration::from_secs(24 * 3600);
+    let u = Updater::by_browser(
+        ByBrowser {
+            asset: APK.to_owned(),
+            config: config.to_path_buf(),
+            trust: Trust::System,
+            open: Box::new(move |url| {
+                o.lock().unwrap().push(url.to_owned());
+                Ok(())
+            }),
+        },
+        Version::parse(current),
+        Api::test(origin).unwrap(),
+        Timing { first: day, every: day },
+        Box::new(|_| ()),
+    );
+    (u, opened)
+}
+
+#[test]
+fn a_browser_downloads_the_newest_file_of_an_app_the_system_installs() {
+    let fake = Arc::new(Fake::default());
+    let origin = serve(&fake);
+    // the newest release is the desktop's alone
+    listed(
+        &fake,
+        &origin,
+        &[("v0.5.2", None), ("v0.5.1", Some('b')), ("v0.5.0", Some('a'))],
+    );
+    let root = TempDir::new("update-by-browser").unwrap();
+    let (u, opened) = app(&origin, root.path(), "0.5.0");
+    u.check_now();
+    assert_eq!(
+        u.status().phase,
+        Phase::Available {
+            version: "0.5.1".to_owned(),
+            page: format!("{origin}/releases/tag/v0.5.1"),
+            size: 58,
+            manual: Some(Manual::Browser),
+        }
+    );
+    u.act(Ask::Download).unwrap();
+    u.act(Ask::Page).unwrap();
+    assert_eq!(
+        *opened.lock().unwrap(),
+        [
+            format!("{origin}/files/v0.5.1/{APK}"),
+            format!("{origin}/releases/tag/v0.5.1")
+        ]
+    );
+    // the program itself asked for the list and nothing else, and laid nothing beside its settings
+    let paths: Vec<String> = fake.seen().into_iter().map(|s| s.path).collect();
+    assert_eq!(paths, [LIST]);
+    let files: Vec<_> = std::fs::read_dir(root.path())
+        .unwrap()
+        .map(|f| f.unwrap().file_name())
+        .collect();
+    assert_eq!(files, ["update.json"]);
+}
+
+#[test]
+fn an_app_is_told_of_no_file_that_is_not_newer() {
+    let fake = Arc::new(Fake::default());
+    let origin = serve(&fake);
+    let root = TempDir::new("update-not-newer").unwrap();
+    // 0.5.2 carries 0.5.0's file again
+    let again: &[(&str, Option<char>)] = &[("v0.5.2", Some('a')), ("v0.5.1", None), ("v0.5.0", Some('a'))];
+    for (current, all, newer) in [
+        ("0.5.0", again, None),
+        ("0.5.1-3", again, None),
+        ("0.5.0-3", again, Some("0.5.0")),
+        ("0.4.9", again, Some("0.5.0")),
+        ("0.6.0", again, None),
+        ("0.5.0", &[("v0.6.0", None), ("v0.5.1", None)], None),
+        (
+            "0.5.0",
+            &[("v0.6.0", None), ("android-v0.5.1", Some('b'))],
+            Some("0.5.1"),
+        ),
+        ("0.5.0", &[], None),
+    ] {
+        listed(&fake, &origin, all);
+        let (u, opened) = app(&origin, root.path(), current);
+        u.check_now();
+        let found = match u.status().phase {
+            Phase::Available { version, .. } => Some(version),
+            Phase::Idle => None,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(found.as_deref(), newer, "{current} beside {all:?}");
+        assert_eq!(u.act(Ask::Download).is_ok(), newer.is_some());
+        assert_eq!(opened.lock().unwrap().len(), usize::from(newer.is_some()));
+    }
+}
+
+#[test]
+fn a_check_the_person_asks_for_is_made_and_answered_whatever_the_settings() {
+    let fake = Arc::new(Fake::default());
+    let origin = serve(&fake);
+    let root = TempDir::new("update-asked").unwrap();
+    let (u, _) = app(&origin, root.path(), "0.5.0");
+    let answered = |what: &str| {
+        u.act(Ask::Now).unwrap();
+        assert_eq!(u.status().phase, Phase::Checking, "{what}");
+        until(&u, what, |p| *p != Phase::Checking);
+        u.status()
+    };
+    // no list there: said to the person who asked, and to nobody after the daily check
+    assert_eq!(answered("no answer").answer, Some(Answer::None));
+    u.check_now();
+    assert_eq!(u.status().answer, None);
+    listed(&fake, &origin, &[("v0.5.0", Some('a'))]);
+    assert_eq!(answered("the newest").answer, Some(Answer::Newest));
+    // a notice put off, the check off: both stay so, and yet the newer version is said
+    listed(&fake, &origin, &[("v0.5.1", Some('b')), ("v0.5.0", Some('a'))]);
+    u.dismiss("0.5.1");
+    u.set_check(false);
+    let s = answered("newer");
+    assert!(matches!(s.phase, Phase::Available { .. }), "{:?}", s.phase);
+    assert_eq!((s.check, s.dismissed, s.answer), (false, None, None));
+}
+
 #[test]
 fn the_pages_asks_read_as_it_sends_them() {
-    use ngfxe_update::Ask;
     let ask = |j: &str| serde_json::from_str::<Ask>(j).unwrap();
     assert_eq!(ask(r#"{"do":"check","on":false}"#), Ask::Check { on: false });
     assert_eq!(
@@ -655,6 +805,7 @@ fn the_pages_asks_read_as_it_sends_them() {
         }
     );
     for (j, a) in [
+        (r#"{"do":"now"}"#, Ask::Now),
         (r#"{"do":"download"}"#, Ask::Download),
         (r#"{"do":"cancel"}"#, Ask::Cancel),
         (r#"{"do":"seen"}"#, Ask::Seen),

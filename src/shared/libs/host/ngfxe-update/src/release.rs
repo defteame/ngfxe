@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A GitHub release as its REST API answers one (`GET /repos/{owner}/{repo}/releases/latest`, `…/releases/tags/{tag}`:
+//! A GitHub release as its REST API answers one (`GET /repos/{owner}/{repo}/releases/latest`, `…/releases/tags/{tag}`),
+//! or a list of them (`…/releases`:
 //! the fields read are `tag_name`, `html_url`, `draft`, `prerelease` and each asset's `name`, `size`, `state`,
 //! `browser_download_url` and `digest`: `sha256:` and 64 hexadecimal digits, which GitHub computes as an asset is
 //! uploaded `[W: GitHub's REST API documentation, release assets]`), and the judgement of it for one program: whether
@@ -9,7 +10,8 @@
 //! A release may carry the previous release's programs (a release that changed nothing of them attaches the same files
 //! again, under the same names): its tag is newer than the program's version, but its file is the program's own. So a
 //! newer tag alone is no update: the file's SHA-256 is set beside the one the program's own release carries under the
-//! same name, and the same digest means nothing new ([`judge`]).
+//! same name, and the same digest means nothing new ([`judge`]). In a list ([`list`]) such a file is of the oldest
+//! release that carries it ([`newest`]).
 
 use serde::Deserialize;
 
@@ -82,6 +84,44 @@ pub fn parse(json: &[u8]) -> Result<Release, String> {
     }
     let version =
         Version::of_tag(&raw.tag_name).ok_or_else(|| format!("the tag {:?} is no release's (vX.Y.Z)", raw.tag_name))?;
+    Ok(release(raw, version))
+}
+
+/// The API's list of releases, those a person is offered: published (no draft, no pre-release), the tag a release's,
+/// `vX.Y.Z` or an app's own beside it (`android-vX.Y.Z`).
+///
+/// # Errors
+/// Why it is not one.
+pub fn list(json: &[u8]) -> Result<Vec<Release>, String> {
+    let raw: Vec<RawRelease> =
+        serde_json::from_slice(json).map_err(|e| format!("the releases' answer does not read: {e}"))?;
+    let of = |r: RawRelease| {
+        let tag = r.tag_name.strip_prefix("android-").unwrap_or(&r.tag_name);
+        let version = Version::of_tag(tag).filter(Version::is_release)?;
+        Some(release(r, version))
+    };
+    Ok(raw
+        .into_iter()
+        .filter(|r| !r.draft && !r.prerelease)
+        .filter_map(of)
+        .collect())
+}
+
+/// The release that brought the newest file named `asset` among `releases`: of those with a file of that name the one of
+/// the highest version, or, where that one carries an earlier release's file again (the same SHA-256), the first that did.
+#[must_use]
+pub fn newest<'a>(releases: &'a [Release], asset: &str) -> Option<&'a Release> {
+    let with = || releases.iter().filter_map(|r| r.asset(asset).map(|a| (r, a)));
+    let (highest, file) = with().max_by(|(a, _), (b, _)| a.version.cmp(&b.version))?;
+    with()
+        .filter(|(_, a)| a.sha256.is_some() && a.sha256 == file.sha256)
+        .map(|(r, _)| r)
+        .min_by(|a, b| a.version.cmp(&b.version))
+        .or(Some(highest))
+}
+
+/// `raw` as the release of `version`.
+fn release(raw: RawRelease, version: Version) -> Release {
     let assets = raw
         .assets
         .into_iter()
@@ -93,11 +133,11 @@ pub fn parse(json: &[u8]) -> Result<Release, String> {
             url: a.browser_download_url,
         })
         .collect();
-    Ok(Release {
+    Release {
         version,
         page: raw.html_url,
         assets,
-    })
+    }
 }
 
 impl Release {
@@ -274,6 +314,67 @@ mod tests {
         );
         assert_eq!(r.asset(STUDIO_ZIP).unwrap().sha256, None);
         assert!(r.asset("ngfxe-windows-x64-setup.exe").is_none());
+    }
+
+    /// A file's name and its digest.
+    type File<'a> = (&'a str, Option<String>);
+
+    /// A list of releases as the API answers one.
+    fn listed(all: &[(&str, &[File<'_>])]) -> Vec<serde_json::Value> {
+        all.iter()
+            .map(|(tag, files)| serde_json::from_slice(&answer(tag, files)).unwrap())
+            .collect()
+    }
+
+    fn read(all: &[serde_json::Value]) -> Vec<Release> {
+        list(&serde_json::to_vec(all).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_list_holds_the_published_releases_alone() {
+        const APK: &str = "ngfxe-android.apk";
+        let mut all = listed(&[
+            ("v0.6.0", &[(APK, Some(digest(6)))]),
+            ("v0.5.3", &[(APK, Some(digest(5)))]),
+            ("nightly", &[(APK, Some(digest(4)))]),
+            ("v0.5.2-rc.1", &[(APK, Some(digest(3)))]),
+            ("android-v0.5.1", &[(APK, Some(digest(2)))]),
+            ("v0.5.0", &[(ZIP, Some(digest(1)))]),
+        ]);
+        all[0]["draft"] = true.into();
+        all[1]["prerelease"] = true.into();
+        let read = read(&all);
+        let versions: Vec<String> = read.iter().map(|r| r.version.to_string()).collect();
+        assert_eq!(versions, ["0.5.1", "0.5.0"]);
+        assert_eq!(
+            read[0].page,
+            "https://github.com/defteame/ngfxe/releases/tag/android-v0.5.1"
+        );
+        assert!(list(b"{\"message\":\"API rate limit exceeded\"}").is_err());
+        assert_eq!(list(b"[]"), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_newest_file_of_a_name_is_of_the_first_release_that_carries_it() {
+        const APK: &str = "ngfxe-android.apk";
+        let (old, new) = (Some(digest(1)), Some(digest(2)));
+        let zip = (ZIP, Some(digest(9)));
+        // in the order the API has them, which is not the versions'
+        let all = read(&listed(&[
+            ("v0.5.0", &[zip.clone(), (APK, old.clone())]),
+            ("v0.5.4", std::slice::from_ref(&zip)),
+            ("v0.5.3", &[zip.clone(), (APK, new.clone())]),
+            ("v0.5.2", &[zip.clone(), (APK, new)]),
+            ("v0.5.1", &[zip.clone(), (APK, old)]),
+        ]));
+        let of = |all: &[Release]| newest(all, APK).map(|r| r.version.to_string());
+        assert_eq!(of(&all).as_deref(), Some("0.5.2"));
+        // the older file on a newer release is no newer file
+        assert_eq!(of(&[all[0].clone(), all[4].clone()]).as_deref(), Some("0.5.0"));
+        assert_eq!(of(&[all[1].clone()]), None);
+        // files with no SHA-256 are never one another's
+        let bare = read(&listed(&[("v0.5.1", &[(APK, None)]), ("v0.5.0", &[(APK, None)])]));
+        assert_eq!(of(&bare).as_deref(), Some("0.5.1"));
     }
 
     #[test]

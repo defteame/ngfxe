@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The update's TypeScript (feature `ts`): [`update_ts`] is the file `cargo xtask gen ts` writes to [`UPDATE_TS`] and
-//! `--check` compares. It holds the state a shell tells its page ([`Status`], its [`Phase`] and [`Manual`]) and what
-//! the page asks ([`Ask`]), declared as ts-rs derives them from the Rust types (their doc comments as JSDoc) under the
-//! names the pages know them by (`UpdateStatus`, `UpdatePhase`, `UpdateManual`, `UpdateAsk`), and the phases' states,
-//! read from the Rust, that the page's reader of a told state holds it to.
+//! `--check` compares. It holds the state a shell tells its page ([`Status`], its [`Phase`], [`Manual`] and [`Answer`])
+//! and what the page asks ([`Ask`]), declared as ts-rs derives them from the Rust types (their doc comments as JSDoc)
+//! under the names the pages know them by (`UpdateStatus`, `UpdatePhase`, `UpdateManual`, `UpdateAnswer`, `UpdateAsk`),
+//! and the phases' states, read from the Rust, that the page's reader of a told state holds it to.
 //!
 //! 64-bit counts are declared `number`: JSON carries them as numbers, exact below 2^53.
 
 use ts_rs::{Config, TS};
 
-use crate::updater::{Ask, Manual, Phase, Status};
+use crate::updater::{Answer, Ask, Manual, Phase, Status};
 
 /// Where [`update_ts`] goes, from the repository's root.
 pub const UPDATE_TS: &str = "src/shared/libs/host/ngfxe-host-web/src/generated/update.ts";
@@ -100,6 +100,7 @@ pub fn update_ts() -> String {
     );
     out.push_str(&decl::<Manual>(&cfg));
     out.push_str(&decl::<Phase>(&cfg));
+    out.push_str(&decl::<Answer>(&cfg));
     out.push_str(&decl::<Status>(&cfg));
     out.push_str(&decl::<Ask>(&cfg));
     let all: Vec<_> = phases().iter().map(object).collect();

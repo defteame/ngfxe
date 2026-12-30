@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-// The desktop programs' updates on screen: the emulator's desktop app and the firmware studio show the same notice and
-// setting over their own stores (`@ngfxe/host-web/update`, the shells' `ngfxe-update`).
+// The apps' updates on screen: the emulator's desktop app, the firmware studio and the Android app show the same notice
+// and setting over their own stores (`@ngfxe/host-web/update`, the shells' `ngfxe-update`).
 //
 // - The notice (`UpdateNotice`): a quiet card in a corner of the window, never over a dialog. A new version with its
 //   release notes, *Update* and *Later* (put off for that version); the download's progress with *Cancel*; *Restart
 //   now* or *Later* (then the next start applies it); a failure and why, with *Try again* or the release's page; the
 //   page alone for a copy that cannot update itself (installed, a read-only folder, a file with no published SHA-256);
-//   and once after a restart, the version updated to. `noticeOf` picks what a state shows; `UPDATE_WORDS` are the words.
+//   *Download* for an app the system installs, whose file the browser downloads; and once after a restart, the version updated to. `noticeOf` picks what a state shows; `UPDATE_WORDS` are the words.
 // - The setting (`UpdateMenuItems`, for the kit's `Menu`: a dropdown under a hovering pointer, an action sheet under a
 //   finger): *Update check*, on unless turned off, with a line saying what it does; *Update to …* while a newer
 //   version is out, even if the notice was put off.
@@ -23,7 +23,7 @@ import { formatProgress, formatSize } from "@ngfxe/ui-kit/format";
 import { cn } from "@ngfxe/ui-kit/utils";
 
 /** Why an update cannot be done in one click (`@ngfxe/host-web/update`'s `UpdateManual`). */
-type UpdateManualView = "installed" | "read_only" | "unchecked";
+type UpdateManualView = "installed" | "read_only" | "unchecked" | "browser";
 
 /** The update's state as the shells tell it (`@ngfxe/host-web/update`'s `UpdateStatus`). */
 export interface UpdateView {
@@ -32,6 +32,7 @@ export interface UpdateView {
   dismissed: string | null;
   updated: string | null;
   failed: string | null;
+  answer: "newest" | "none" | null;
   phase:
     | { state: "off" | "idle" | "checking" }
     | { state: "available"; version: string; page: string; size: number; manual: UpdateManualView | null }
@@ -43,6 +44,7 @@ export interface UpdateView {
 /** What the page asks (`@ngfxe/host-web/update`'s `UpdateAsk`). */
 export type UpdateAskView =
   | { do: "check"; on: boolean }
+  | { do: "now" }
   | { do: "dismiss"; version: string }
   | { do: "download" }
   | { do: "cancel" }
@@ -50,20 +52,24 @@ export type UpdateAskView =
   | { do: "page" }
   | { do: "restart" };
 
-/** The program's name at a sentence's start (`ngfxe`, `The firmware studio`) and inside one. */
+/** The program's name at a sentence's start (`ngfxe`, `The firmware studio`) and inside one; `on`, what its version is
+ *  for, where a release has others beside it. */
 interface ProgramName {
   start: string;
   mid: string;
+  on?: string;
 }
 
 /** The emulator's desktop app. */
 export const NGFXE: ProgramName = { start: "ngfxe", mid: "ngfxe" };
+/** The emulator's Android app. */
+export const ANDROID: ProgramName = { ...NGFXE, on: "for Android" };
 /** The firmware studio. */
 export const STUDIO: ProgramName = { start: "The firmware studio", mid: "the firmware studio" };
 
 /** The words. */
 export const UPDATE_WORDS = {
-  available: (n: ProgramName, v: string) => `${n.start} ${v} is available`,
+  available: (n: ProgramName, v: string) => `${n.start} ${v}${n.on === undefined ? "" : ` ${n.on}`} is available`,
   notes: "Release notes",
   update: "Update",
   later: "Later",
@@ -72,8 +78,10 @@ export const UPDATE_WORDS = {
     installed: "Installed copy: update from the download page.",
     read_only: "Folder is read-only: update from the download page.",
     unchecked: "No checksum published: update from the download page.",
+    browser: "Your browser downloads it. Open the file to install it: your phones stay.",
   } satisfies Record<UpdateManualView, string>,
   page: "Download page",
+  download: "Download",
   downloading: (n: ProgramName, v: string) => `Downloading ${n.mid} ${v}…`,
   cancel: "Cancel",
   verifying: (n: ProgramName, v: string) => `Checking and unpacking ${n.mid} ${v}…`,
@@ -89,6 +97,10 @@ export const UPDATE_WORDS = {
   setting: "Update check",
   settingNote: "Asks GitHub at start and daily. Nothing about you is sent.",
   menuUpdate: (v: string) => `Update to ${v}`,
+  now: "Check now",
+  newest: (n: ProgramName, v: string) => `${n.start} ${v} is the newest version`,
+  noAnswer: "GitHub didn't answer. Try again later.",
+  onceStopped: "You can download it once the phone is stopped.",
   label: "Updates",
 } as const;
 
@@ -192,8 +204,13 @@ export function noticeOf(
       kind: "manual",
       title: UPDATE_WORDS.available(name, p.version),
       body: UPDATE_WORDS.manual[p.manual],
-      notes: false,
-      actions: [{ label: UPDATE_WORDS.page, ask: { do: "page" }, primary: true }, later],
+      notes: p.manual === "browser",
+      actions: [
+        p.manual === "browser"
+          ? { label: UPDATE_WORDS.download, ask: { do: "download" }, primary: true }
+          : { label: UPDATE_WORDS.page, ask: { do: "page" }, primary: true },
+        later,
+      ],
       close: later.ask,
     };
   }
@@ -206,6 +223,11 @@ export function noticeOf(
     actions: [{ label: UPDATE_WORDS.update, ask: { do: "download" }, primary: true }, later],
     close: later.ask,
   };
+}
+
+/** What *Update to …* in a menu asks: the program's file where a click gets it, else its page. */
+export function askOf(manual: UpdateManualView | null): UpdateAskView {
+  return manual === null || manual === "browser" ? { do: "download" } : { do: "page" };
 }
 
 /** The notice's icon: a control's, on the title's first line. */
@@ -358,7 +380,7 @@ export function UpdateMenuItems({
         <MenuItem
           data-update-menu=""
           onSelect={() => {
-            void onAsk(p.manual === null ? { do: "download" } : { do: "page" });
+            void onAsk(askOf(p.manual));
           }}
         >
           <DownloadIcon /> {UPDATE_WORDS.menuUpdate(p.version)}

@@ -4,6 +4,7 @@
 //! person's data is never touched.
 //!
 //! The programs are the emulator's desktop app and the firmware studio, each a portable copy unzipped from a release.
+//! The Android app, which Android installs, is told of its newer file alone ([`Updater::by_browser`]).
 //!
 //! | Module | What |
 //! |---|---|
@@ -28,8 +29,8 @@
 //! listed in [`net`]. The person can turn the check off in the program's settings.
 //!
 //! A program's version is the release's it was built for ([`release_version`]), which `cargo xtask desktop --version V`
-//! stamps into the programs it packages (`NGFXE_RELEASE`). A build without it (a developer's) never asks and is never
-//! replaced.
+//! stamps into the programs it packages (`NGFXE_RELEASE`), and `cargo xtask android build --version V` into the app. A
+//! build without it (a developer's) never asks and is never replaced.
 
 pub mod links;
 pub mod manifest;
@@ -44,7 +45,11 @@ pub mod typescript;
 pub mod updater;
 pub mod version;
 
-pub use updater::{Ask, Done, Install, Manual, Notify, Phase, Program, Start, Status, Timing, Updater, swap_staged};
+pub use ngfxe_http::Trust;
+pub use updater::{
+    Answer, Ask, ByBrowser, Done, Install, Manual, Notify, Open, Phase, Program, Start, Status, Timing, Updater,
+    swap_staged,
+};
 pub use version::Version;
 
 /// The release's version this program was built for, if any.

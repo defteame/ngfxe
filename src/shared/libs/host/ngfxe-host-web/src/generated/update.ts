@@ -5,7 +5,7 @@
 /**
  * Why an update cannot be done in one click: its page instead.
  */
-export type UpdateManual = "installed" | "read_only" | "unchecked";
+export type UpdateManual = "installed" | "read_only" | "unchecked" | "browser";
 
 /**
  * Where the update stands.
@@ -73,6 +73,11 @@ page: string,
 why: string, };
 
 /**
+ * What a check the person asked for came to, where it found nothing newer.
+ */
+export type UpdateAnswer = "newest" | "none";
+
+/**
  * The update's state as the page shows it.
  */
 export type UpdateStatus = {
@@ -97,6 +102,10 @@ updated: string | null,
  */
 failed: string | null,
 /**
+ * What the check the person last asked for came to ([`Ask::Now`]), until the next check.
+ */
+answer: UpdateAnswer | null,
+/**
  * Where it stands.
  */
 phase: UpdatePhase, };
@@ -108,7 +117,7 @@ export type UpdateAsk = { "do": "check",
 /**
  * On.
  */
-on: boolean, } | { "do": "dismiss",
+on: boolean, } | { "do": "now" } | { "do": "dismiss",
 /**
  * Its version.
  */

@@ -77,8 +77,16 @@ export const ANDROID_SHELL = "ngfxeShell";
 
 /** A word of the page's to the app's shell: whether Android's own bars (its status bar, its navigation bar) are away;
  *  whom Android's Back is for, the page or Android itself, which puts the app away; whether the device's screen stays on
- *  by itself. */
-export type ShellWord = "!bars away" | "!bars there" | "!back page" | "!back away" | "!screen on" | "!screen off";
+ *  by itself; how the app's updates stand, or an ask of them as JSON (`./update.ts`). */
+export type ShellWord =
+  | "!bars away"
+  | "!bars there"
+  | "!back page"
+  | "!back away"
+  | "!screen on"
+  | "!screen off"
+  | "!update"
+  | `!update ${string}`;
 
 /** The Android shell's own port, as the page has it. */
 interface ShellPort {
@@ -95,17 +103,29 @@ export function tellShell(word: ShellWord): void {
   shellPort()?.postMessage(word);
 }
 
-/** Calls `f` at each Back the shell hands to the page (`!back`), one listener at a time; answers its removal. */
-export function onShellBack(f: () => void): () => void {
+/** Who hears a shell's words: its port has one listener. */
+const hearers = new WeakMap<ShellPort, Set<(word: string) => void>>();
+
+/** Calls `f` with each word of the Android shell's; answers its removal. */
+export function onShellWord(f: (word: string) => void): () => void {
   const port = shellPort();
   if (port === null) return () => undefined;
-  const heard = (ev: { data: unknown }) => {
-    if (ev.data === "!back") f();
+  const all = hearers.get(port) ?? new Set();
+  hearers.set(port, all);
+  all.add(f);
+  port.onmessage = ({ data }) => {
+    if (typeof data === "string") for (const hear of [...all]) hear(data);
   };
-  port.onmessage = heard;
   return () => {
-    if (port.onmessage === heard) port.onmessage = null;
+    all.delete(f);
   };
+}
+
+/** Calls `f` at each Back the shell hands to the page (`!back`); answers its removal. */
+export function onShellBack(f: () => void): () => void {
+  return onShellWord((word) => {
+    if (word === "!back") f();
+  });
 }
 
 /** Where this page runs, by what its host puts on it: Tauri's IPC, the Android shell's port. */

@@ -6,7 +6,17 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NGFXE, STUDIO, UPDATE_WORDS, UpdateNotice, noticeOf, type UpdateAskView, type UpdateView } from "./update";
+import {
+  ANDROID,
+  askOf,
+  NGFXE,
+  STUDIO,
+  UPDATE_WORDS,
+  UpdateNotice,
+  noticeOf,
+  type UpdateAskView,
+  type UpdateView,
+} from "./update";
 
 afterEach(cleanup);
 
@@ -17,6 +27,7 @@ const idle: UpdateView = {
   dismissed: null,
   updated: null,
   failed: null,
+  answer: null,
   phase: { state: "idle" },
 };
 const at = (phase: UpdateView["phase"], more: Partial<UpdateView> = {}): UpdateView => ({ ...idle, ...more, phase });
@@ -55,6 +66,24 @@ describe("the notice's states", () => {
       expect(n?.body).toBe(why);
       expect(n?.actions[0]).toEqual({ label: "Download page", ask: { do: "page" }, primary: true });
     }
+  });
+
+  it("offers the file of an app the system installs, which the browser downloads", () => {
+    const app = at({ state: "available", version: "0.5.1", page: PAGE, size: 58_000_000, manual: "browser" });
+    const n = noticeOf(app, ANDROID);
+    expect(n?.title).toBe("ngfxe 0.5.1 for Android is available");
+    expect(n?.body).toBe("Your browser downloads it. Open the file to install it: your phones stay.");
+    expect(n?.notes).toBe(true);
+    expect(n?.actions).toEqual([
+      { label: "Download", ask: { do: "download" }, primary: true },
+      { label: "Later", ask: { do: "dismiss", version: "0.5.1" } },
+    ]);
+    expect(noticeOf({ ...app, dismissed: "0.5.1" }, ANDROID)).toBeNull();
+    expect([askOf(null), askOf("browser"), askOf("installed")].map((a) => a.do)).toEqual([
+      "download",
+      "download",
+      "page",
+    ]);
   });
 
   it("shows the download's progress with Cancel, then its check, then Restart now", () => {
