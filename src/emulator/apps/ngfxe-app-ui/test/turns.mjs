@@ -33,28 +33,30 @@ const PHONES = {
 };
 
 /** A glass, its page upright and on its side, CSS pixels, and the safe areas as its browser gives them: at the page's
- *  foot, and at both sides of a page the system turned (`ends`: at the notch's side alone where the browser gives them
- *  so, `free` at either side alike). The iPhones' of 430 px are read on one, the others are their makers' figures. `steps`:
- *  what the browser gives on the way to each side and back, the page's size and its safe areas (top, right, foot, left). */
+ *  foot, and at both sides of a page the system turned (`ends`: the notch's and the other). The iPhones' of 430 px are
+ *  read on one, the others are their makers' figures. `less`: how much of its length upright a display keeps at least on a
+ *  page that the browser has made shorter. `steps`: what the browser gives on the way to each side and back, the page's
+ *  size and its safe areas (top, right, foot, left). */
 const WINDOWS = {
   "safari-430": { glass: [430, 932], up: [430, 752, 0], side: [932, 366, 21], ends: [59, 59] },
-  // the browser keeps 59 px of the glass free by itself, and has the page keep as many once more
+  // the browser keeps 59 px of the glass free by itself. It gives them as a safe area as well, which the page's frame
+  // takes off (`clearOf`); this window can't be wider than its page, so it begins with what is left
   "chrome-430": {
     glass: [430, 932],
     up: [430, 751, 0],
     side: [805, 368, 20],
-    free: { left: 59, right: 0 },
-    less: true,
+    ends: [0, 0],
+    less: 0.97,
     steps: {
       side: [
-        [805, 260, [53, 0, 0, 59]],
-        [805, 282, [40, 0, 0, 59]],
-        [805, 321, [18, 0, 0, 59]],
-        [805, 346, [4, 0, 7, 59]],
-        [805, 353, [0, 0, 11, 59]],
-        [805, 361, [0, 0, 16, 59]],
-        [805, 366, [0, 0, 19, 59]],
-        [805, 368, [0, 0, 20, 59]],
+        [805, 260, [53, 0, 0, 0]],
+        [805, 282, [40, 0, 0, 0]],
+        [805, 321, [18, 0, 0, 0]],
+        [805, 346, [4, 0, 7, 0]],
+        [805, 353, [0, 0, 11, 0]],
+        [805, 361, [0, 0, 16, 0]],
+        [805, 366, [0, 0, 19, 0]],
+        [805, 368, [0, 0, 20, 0]],
       ],
       up: [
         [430, 368, [0, 0, 28, 0]],
@@ -141,13 +143,12 @@ export async function turns({ page, url, opt }) {
     };
     /** The window held so, `wait` ms given to it; `more`: how much higher the page is, the browser's own bar away. */
     const hold = async (w, how, wait = null, more = 0) => {
-      const { glass, up, side, ends, free, steps } = WINDOWS[w];
+      const { glass, up, side, ends, steps } = WINDOWS[w];
       const { angle, gamma } = HOLDS[how] ?? { angle: 0 };
       const lies = angle !== 0;
       const [width, height, foot, head = 0] = lies ? side : up;
-      const [notch, far] = ends ?? [free.left, free.right];
-      const sides =
-        !lies || free !== undefined ? free : angle === 90 ? { left: notch, right: far } : { left: far, right: notch };
+      const [notch, far] = ends;
+      const sides = angle === 90 ? { left: notch, right: far } : { left: far, right: notch };
       const give = async ([wide, high, insets], at) => {
         // both at once, as a browser gives them
         const areas = p.send("Emulation.setSafeAreaInsetsOverride", { insets });
@@ -257,7 +258,7 @@ export async function turns({ page, url, opt }) {
         if (pose !== null) await toPose(p, pose);
         const name = pose === null ? id : `${id} ${pose}`;
         let lying = false;
-        const other = windows.find((w) => WINDOWS[w].ends?.[0] > 0) ?? windows[0];
+        const other = windows.find((w) => WINDOWS[w].ends[0] > 0) ?? windows[0];
         if (parts.includes("changes"))
           for (const x of await changes(p, hold, other, name, pose)) bad.push({ at: `${name}, ${other}`, wrong: [x] });
         if (parts.includes("frames")) {
@@ -295,10 +296,11 @@ export async function turns({ page, url, opt }) {
                 // a whole phone that lies along the upright page is as large across it as on its side the page is high,
                 // which the browser's own bars may have made less
                 const [wide] = WINDOWS[w].up;
-                const [, high, foot] = WINDOWS[w].side;
+                const { side, less = 1 } = WINDOWS[w];
+                const [, high, foot] = side;
                 const along = way !== "large" && up.now.display.h > up.now.display.w;
-                const least = up.long * (along ? 0.98 * Math.min(1, (high - foot) / wide) : 1) - 0.5;
-                if (now.long < least && WINDOWS[w].less !== true)
+                const least = up.long * (along ? 0.98 * Math.min(1, (high - foot) / wide) : less) - 0.5;
+                if (now.long < least)
                   wrong.push(
                     `the display ${String(Math.round(now.long))} long, ${String(Math.round(up.long))} upright`,
                   );
