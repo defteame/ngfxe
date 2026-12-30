@@ -92,6 +92,7 @@ pub static KEYPAD_RM30: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Stick,

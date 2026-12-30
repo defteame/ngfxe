@@ -148,6 +148,7 @@ export type {
   LinksView,
   KeyFunction,
   KeyKind,
+  KeyMark,
   KeyPlace,
   Look,
   MailFile,

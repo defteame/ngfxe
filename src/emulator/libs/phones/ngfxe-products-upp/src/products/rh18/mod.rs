@@ -286,6 +286,7 @@ static KEYS: Keypad = Keypad {
         title: "Menu",
         ev: Ev::c(KEY_TABLE),
     }],
+    marks: &[],
     places: &[
         KeySeat {
             name: "power",

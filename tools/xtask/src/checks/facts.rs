@@ -92,6 +92,7 @@ const DIGEST_SKIPS_OF: &[&str] = &[
     "Keypad.second",
     "Keypad.strokes",
     "Keypad.titles",
+    "Keypad.marks",
     "Keypad.places",
     "Keypad.nav",
     "Keypad.typing",

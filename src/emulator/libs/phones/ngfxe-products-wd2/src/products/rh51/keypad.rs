@@ -129,6 +129,7 @@ pub static KEYPAD_RH51: Keypad = Keypad {
     ),
     strokes: crate::strokes::STROKES,
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Pad,

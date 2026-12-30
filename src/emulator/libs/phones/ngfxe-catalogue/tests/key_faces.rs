@@ -7,7 +7,7 @@
 //! a PC key for each. A new phone is in both by being in its family.
 //!
 //! A row is a phone, or a board of one whose keys or screen differ from the rows before it: its product's designator
-//! and first name, then its keys' names, kinds, functions, titles and places, how its navigation key moves, what its
+//! and first name, then its keys' names, kinds, functions, titles, signs and places, how its navigation key moves, what its
 //! keyboard types, its screen's size, and its positions where its board names any, spelled as the protocol's `Face`
 //! spells them, which the protocol crate's test checks. `the_key_faces_are_current` runs with the crate's tests and
 //! writes nothing; `write_the_key_faces`, ignored, writes the file. `cargo xtask gen ts [--check]` runs the pair with
@@ -90,7 +90,7 @@ fn stroke(s: &FaceStroke) -> Value {
     out
 }
 
-/// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one, `nav` only for a pad
+/// A phone's row, its fields in the file's order: `titles`, `marks` and `places` only where a key has one, `nav` only for a pad
 /// or a stick, `typing` only for a keyboard, `strokes` only where the phone does something with several keys, `poses` only
 /// for a board that names its positions.
 fn rows() -> Vec<Vec<(&'static str, Value)>> {
@@ -116,6 +116,9 @@ fn rows() -> Vec<Vec<(&'static str, Value)>> {
             ];
             if f.titles.iter().any(Option::is_some) {
                 row.push(("titles", json!(f.titles)));
+            }
+            if f.marks.iter().any(Option::is_some) {
+                row.push(("marks", json!(f.marks)));
             }
             if f.places.iter().any(Option::is_some) {
                 row.push(("places", json!(f.places)));

@@ -241,6 +241,7 @@ fn fold_face() -> Face {
             })
             .collect(),
         titles: Vec::new(),
+        marks: Vec::new(),
         places: Vec::new(),
         nav: NavKey::Pad,
         power_key: PowerKey::Phone,

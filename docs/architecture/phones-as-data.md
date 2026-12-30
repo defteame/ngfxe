@@ -69,8 +69,9 @@ interchangeable alternatives, or nothing. Which alternative a unit carries is th
 A connector (the Pop-Port, a charger jack, the SIM holder) and the accessories it takes follow
 [MAME](https://www.mamedev.org)'s slot devices.
 
-A key set names its keys. It says what the phone's user guide calls a key (`titles`) and where a key is on the phone
-(`places`) only where that is not the usual, which [the page knows](apps.md#the-drawn-phone). The keys of a keyboard and
+A key set names its keys. It says what the phone's user guide calls a key (`titles`), which sign is printed on it
+(`marks`) and where it is on the phone (`places`) only where that is not the usual, which
+[the page knows](apps.md#the-drawn-phone). The keys of a keyboard and
 those beside a display have no usual place, so each has its own. It says whether the navigation key is one pad or one
 stick (`nav`), which [a finger can rock](apps.md#the-navigation-key), and whether the power key switches the whole phone
 or, on a phone of two processors, its telephone alone (`power`). Of a phone's keyboard it says which key types what, which
@@ -78,7 +79,7 @@ are held with another and how long they have to be, and which open a program (`t
 its name. Of a touch screen it says how the phone's software reads it (`PenPace`: the pause between two places, how far
 apart they may be, how long a touch stands), which [an app keeps a finger to](apps.md#more-of-the-page). It says whether
 the phone's software reads a key that is pressed while another is down (`second`), which
-[fast typing](apps.md#the-computers-keyboard) depends on. None of the seven is part of the machine: they are in no board's
+[fast typing](apps.md#the-computers-keyboard) depends on. None of the eight is part of the machine: they are in no board's
 digest.
 
 Readers ask by role (`Attach::role()`), and ask a companion chip what its setup and pins answer

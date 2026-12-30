@@ -68,6 +68,7 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Pad,

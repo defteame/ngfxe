@@ -275,6 +275,7 @@ static KEYS: Keypad = Keypad {
         },
     ],
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(NavKey::Apart, folder!("lead.webp (one key with two ends, up and down)")),
     typing: None,

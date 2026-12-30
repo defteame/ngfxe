@@ -47,7 +47,7 @@ use ngfxe_desc::{
     ChargerPart, Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup,
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
-    ImageRole, IrPart, Key, KeyPlace, KeySeat, KeySigns, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link,
+    ImageRole, IrPart, Key, KeyMark, KeyPlace, KeySeat, KeySigns, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link,
     LinkKind, MemPackage, NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, OmapSubsystemFacts, PackageRule,
     PanelPart, Part, PartRef, PenPace, Pose, PowerKey, Product, RamDie, RfPart, Role, SiliconRev, SocFacts, Stroke,
     Tag, Typing, Variant,
@@ -461,6 +461,7 @@ impl Walker {
         let Keypad {
             keys,
             titles,
+            marks,
             places,
             nav,
             typing,
@@ -511,6 +512,19 @@ impl Walker {
                 "{id}: key '{name}' titled twice"
             );
             assert!(!title.trim().is_empty(), "{id}: key '{name}' titled with no words");
+        }
+        // a sign of the phone's own on a key: a key of the set, once, with the picture that shows it
+        for (i, m) in marks.iter().enumerate() {
+            let KeyMark { name, mark: _, ev } = m;
+            self.ev(&format!("{id}.keys.marks.{name}"), ev);
+            assert!(
+                keys.iter().any(|k| k.name == *name),
+                "{id}: a sign for key '{name}', which the set has not"
+            );
+            assert!(
+                !marks[..i].iter().any(|u| u.name == *name),
+                "{id}: key '{name}' with two signs"
+            );
         }
         // a key's place on the phone: a key of the set, once, on no other key's place, with the picture that shows it;
         // a keyboard's key has a size

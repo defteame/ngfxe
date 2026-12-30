@@ -318,6 +318,7 @@ static KEYS: Keypad = Keypad {
         title: "Navi key",
         ev: Ev::c("web: the User Guide for Nokia 2300, 9310750 Issue 1, p.12 (the keys: 2. Navi key)"),
     }],
+    marks: &[],
     places: &[
         KeySeat {
             name: "clear",

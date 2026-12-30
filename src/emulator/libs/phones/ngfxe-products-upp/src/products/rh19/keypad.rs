@@ -84,6 +84,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Pad,

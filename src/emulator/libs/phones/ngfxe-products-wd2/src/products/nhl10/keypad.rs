@@ -86,6 +86,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
     ),
     strokes: crate::strokes::STROKES,
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Stick,

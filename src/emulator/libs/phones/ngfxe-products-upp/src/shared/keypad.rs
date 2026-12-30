@@ -117,6 +117,7 @@ pub static KEYPAD_22: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Pad,

@@ -17,7 +17,8 @@ use ngfxe_app_model::stroke::Stroke;
 use ngfxe_app_model::typing::{KeySigns, Typing};
 use ngfxe_app_proto::face::{
     CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceForm, FaceHold, FaceLight,
-    FaceLightKind, FacePose, FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart, PowerKey,
+    FaceLightKind, FacePose, FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyMark, KeyPlace, KeySide, NavKey, NavPart,
+    PowerKey,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -217,6 +218,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
             .map(|fs| fs.iter().copied().map(function_of).collect())
             .collect(),
         titles: titles_of(&f.titles),
+        marks: marks_of(&f.marks),
         places: places_of(&f.places),
         nav: nav_of(f.nav),
         power_key: power_of(f.power),
@@ -281,6 +283,28 @@ fn stroke_of(s: &ngfxe_catalogue::face::FaceStroke) -> Stroke {
         times: s.times,
         lead_ms: s.lead_ms,
     }
+}
+
+/// A sign of the descriptors as the protocol carries it: the protocol has a word for each.
+const fn mark_of(m: ngfxe_catalogue::face::Mark) -> KeyMark {
+    use ngfxe_catalogue::face::Mark;
+    match m {
+        Mark::Bars => KeyMark::Bars,
+        Mark::Programs => KeyMark::Programs,
+        Mark::Dot => KeyMark::Dot,
+        Mark::DotHigh => KeyMark::DotHigh,
+        Mark::DotLow => KeyMark::DotLow,
+        Mark::Triangle => KeyMark::Triangle,
+    }
+}
+
+/// The signs of a phone's own on its keys, as the app's face carries them: a key's or `None`, in key order; nothing at
+/// all where every key has the usual one.
+fn marks_of(marks: &[Option<ngfxe_catalogue::face::Mark>]) -> Vec<Option<KeyMark>> {
+    if marks.iter().all(Option::is_none) {
+        return Vec::new();
+    }
+    marks.iter().map(|m| m.map(mark_of)).collect()
 }
 
 /// The places of a phone's keys where they are not the usual ones, as the app's face carries them: a key's or `None`,
@@ -472,6 +496,29 @@ mod tests {
         );
         assert!(super::titles_of(&[None, None]).is_empty());
         assert!(super::titles_of(&[]).is_empty());
+    }
+
+    /// A sign of the phone's own is carried by its word, in key order beside the others' `None`; a phone with none
+    /// carries nothing.
+    #[test]
+    fn a_phones_own_signs_are_carried() {
+        use ngfxe_catalogue::face::Mark;
+        for (mark, word) in [
+            (Mark::Bars, "bars"),
+            (Mark::Programs, "programs"),
+            (Mark::Dot, "dot"),
+            (Mark::DotHigh, "dot_high"),
+            (Mark::DotLow, "dot_low"),
+            (Mark::Triangle, "triangle"),
+        ] {
+            let carried = super::marks_of(&[None, Some(mark)]);
+            assert_eq!(
+                serde_json::to_value(carried).expect("words"),
+                serde_json::json!([null, word])
+            );
+        }
+        assert!(super::marks_of(&[None, None]).is_empty());
+        assert!(super::marks_of(&[]).is_empty());
     }
 
     /// A key with a place of its own carries it, in key order beside the others' `None`, each kind in the protocol's

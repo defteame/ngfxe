@@ -79,6 +79,25 @@ impl KeyFunction {
     }
 }
 
+/// A sign printed on a key where it is its phone's own (the board's key set's `ngfxe_desc::Mark`, as data).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum KeyMark {
+    /// Three bars, one under the other, a small wedge before the first.
+    Bars,
+    /// The programs: a ring, a dot and two bows that go round them.
+    Programs,
+    /// A dot in the key's middle: on an arm of a navigation key.
+    Dot,
+    /// A dot in the key's upper half.
+    DotHigh,
+    /// A dot in its lower half.
+    DotLow,
+    /// A triangle that points to the left.
+    Triangle,
+}
+
 /// Where a key is on the phone: what a page that draws the phone without a picture lays the key out by (the board's key
 /// set's `ngfxe_desc::KeyPlace`, as data).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -251,6 +270,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<String>>>", optional))]
     pub titles: Vec<Option<String>>,
+    /// The sign printed on each key where it is the phone's own, in the same order; `null` for a key with the usual one
+    /// of its name, which the page knows. Omitted when every key has.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<KeyMark>>>", optional))]
+    pub marks: Vec<Option<KeyMark>>,
     /// Each key's place on the phone where it is not the usual one of its name (a power key on the front), in the same
     /// order; `null` for a key in its usual place, which the page knows. Omitted when every key is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

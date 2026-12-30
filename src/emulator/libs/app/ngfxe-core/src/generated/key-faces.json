@@ -176,6 +176,7 @@
     "kinds": ["press","plug","plug","press","plug","press","press","press","press","press","press","press","press","press","press","press","press","press","plug"],
     "functions": [["power"],["charger"],["headset"],["hook"],["sim_out"],[],[],[],[],[],[],[],[],[],[],[],[],[],["usb_cable"]],
     "titles": [null,null,null,null,null,null,null,null,null,null,null,"Desk key",null,"Zoom key",null,null,null,null,null],
+    "marks": [null,null,null,null,null,"dot","dot","dot","dot",null,"triangle","programs","bars","dot_high","dot_low",null,null,null,null],
     "places": [{"on":"edge","side":"right","slot":0},null,null,null,null,null,null,null,null,null,{"on":"display","side":"right","slot":2},{"on":"display","side":"left","slot":1},{"on":"display","side":"left","slot":0},{"on":"display","side":"right","slot":0},{"on":"display","side":"right","slot":1},{"on":"edge","side":"top","slot":0},{"on":"edge","side":"top","slot":1},{"on":"edge","side":"top","slot":2},null],
     "nav": "pad",
     "lcd_w": 640,

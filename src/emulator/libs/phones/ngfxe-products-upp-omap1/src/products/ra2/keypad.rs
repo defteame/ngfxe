@@ -402,6 +402,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
         },
     ],
     titles: &[],
+    marks: &[],
     places: &SEATS,
     nav: Fact::c(
         NavKey::Pad,

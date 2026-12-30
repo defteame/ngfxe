@@ -27,6 +27,8 @@ use crate::modelled::Union;
 pub use ngfxe_desc::Hold;
 /// What a key is for ([`BoardFace::functions`]), re-exported so a face's readers need no other crate.
 pub use ngfxe_desc::KeyFunction;
+/// A sign printed on a key ([`BoardFace::marks`]), re-exported likewise.
+pub use ngfxe_desc::Mark;
 /// How the navigation key moves ([`BoardFace::nav`]), re-exported likewise.
 pub use ngfxe_desc::NavKey;
 /// What the power key switches ([`BoardFace::power`]), re-exported likewise.
@@ -52,6 +54,9 @@ pub struct BoardFace {
     /// The words its phone's user guide has for each key where they are the guide's own ([`Keypad::titles`]: a Navi
     /// key), in the same order; `None` for a key the guide names as the apps do.
     pub titles: Vec<Option<&'static str>>,
+    /// The sign printed on each key where it is its phone's own ([`Keypad::marks`]), in the same order; `None` for a key
+    /// with the usual one of its name.
+    pub marks: Vec<Option<Mark>>,
     /// Each key's place on the phone where it is not the usual one of its name ([`Keypad::places`]: a power key on the
     /// front), in the same order; `None` for a key in its usual place.
     pub places: Vec<Option<KeyPlace>>,
@@ -551,6 +556,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         keys: keys.iter().map(|k| k.name).collect(),
         functions: keys.iter().map(|k| k.functions).collect(),
         titles: keys.iter().map(|k| pad.title(k.name)).collect(),
+        marks: keys.iter().map(|k| pad.mark(k.name)).collect(),
         places: keys.iter().map(|k| pad.place(k.name)).collect(),
         nav: pad.nav.value().unwrap_or(NavKey::Apart),
         power: pad.power.value().unwrap_or(PowerKey::Phone),
@@ -685,6 +691,12 @@ mod tests {
             assert_eq!(
                 f.titles,
                 pad.keys.iter().map(|k| pad.title(k.name)).collect::<Vec<_>>(),
+                "{}",
+                b.id
+            );
+            assert_eq!(
+                f.marks,
+                pad.keys.iter().map(|k| pad.mark(k.name)).collect::<Vec<_>>(),
                 "{}",
                 b.id
             );

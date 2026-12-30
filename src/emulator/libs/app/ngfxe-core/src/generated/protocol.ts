@@ -2370,6 +2370,11 @@ functions: Array<Array<KeyFunction>>,
  */
 titles?: Array<string | null>,
 /**
+ * The sign printed on each key where it is the phone's own, in the same order; `null` for a key with the usual one
+ * of its name, which the page knows. Omitted when every key has.
+ */
+marks?: Array<KeyMark | null>,
+/**
  * Each key's place on the phone where it is not the usual one of its name (a power key on the front), in the same
  * order; `null` for a key in its usual place, which the page knows. Omitted when every key is.
  */
@@ -4107,6 +4112,11 @@ export type KeyHalf = "upper" | "lower";
  * How a phone key is pressed.
  */
 export type KeyKind = "press" | "plug";
+
+/**
+ * A sign printed on a key where it is its phone's own (the board's key set's `ngfxe_desc::Mark`, as data).
+ */
+export type KeyMark = "bars" | "programs" | "dot" | "dot_high" | "dot_low" | "triangle";
 
 /**
  * Where a key is on the phone: what a page that draws the phone without a picture lays the key out by (the board's key

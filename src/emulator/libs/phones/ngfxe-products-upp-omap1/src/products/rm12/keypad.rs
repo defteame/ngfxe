@@ -36,8 +36,8 @@
 //! | with the list open | a tap marks the next row; held, the marked row is taken ("Lock device" asks for the lock code) |
 
 use ngfxe_desc::{
-    EdgeSlot, Ev, Fact, Key, KeyEdge, KeyFunction, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavKey,
-    PmicInput, PowerKey,
+    EdgeSlot, Ev, Fact, Key, KeyEdge, KeyFunction, KeyMark, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad,
+    Mark, NavKey, PmicInput, PowerKey,
 };
 
 /// An input of the modem's power chip named as a key.
@@ -75,6 +75,11 @@ const FRONT: &str = "web: Nokia's press photograph of the 7710, straight on (200
                      display, under the pad, and three right of it; which is which: the drawing of the phone in Nokia's \
                      SDK for it, its keys named (Epoc32/data/s90_emulator.bmp) [C:doc]";
 
+/// The signs on them and on the pad.
+const SIGNS: &str = "web: Nokia's press photograph of the 7710, straight on (2004, 7710_01.zip): a dot on each arm of the \
+                     pad, on the two keys left of the display three bars and the programs' sign, on the three right of \
+                     it a dot high, a dot low and a triangle to the left";
+
 /// Where the keys on the upper edge are.
 const TOP: &str = "doc:rm12/Iss1/05-rm-12-disassy pp. 5-6 (the photographs of the upper edge: the call, end and voice \
                    keys' signs, from the left)";
@@ -99,6 +104,28 @@ const fn edge(name: &'static str, side: KeyEdge, slot: EdgeSlot, src: &'static s
         ev: Ev::c(src),
     }
 }
+
+/// A key's sign.
+const fn printed(name: &'static str, mark: Mark) -> KeyMark {
+    KeyMark {
+        name,
+        mark,
+        ev: Ev::c(SIGNS),
+    }
+}
+
+/// The signs of the pad and of the keys beside the display.
+static MARKS: [KeyMark; 9] = [
+    printed("up", Mark::Dot),
+    printed("down", Mark::Dot),
+    printed("left", Mark::Dot),
+    printed("right", Mark::Dot),
+    printed("menu", Mark::Bars),
+    printed("home", Mark::Programs),
+    printed("app1", Mark::DotHigh),
+    printed("app2", Mark::DotLow),
+    printed("back", Mark::Triangle),
+];
 
 /// The places of the keys that are not where a key of their name usually is: all but the pad's.
 static SEATS: [KeySeat; 9] = [
@@ -182,6 +209,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
             ),
         },
     ],
+    marks: &MARKS,
     places: &SEATS,
     nav: Fact::c(
         NavKey::Pad,

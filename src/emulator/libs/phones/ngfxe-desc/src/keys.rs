@@ -226,6 +226,36 @@ pub struct KeyTitle {
     pub ev: Ev,
 }
 
+/// The sign printed on a key of a phone where it is the phone's own: the apps know the usual sign of a key by its name
+/// (`menu`, four squares), and a key set gives only the ones that differ from it ([`Keypad::marks`]).
+#[derive(Clone, Copy, Debug)]
+pub struct KeyMark {
+    /// The key's name in its set ([`Key::name`]).
+    pub name: &'static str,
+    /// The sign.
+    pub mark: Mark,
+    /// The picture that shows it.
+    pub ev: Ev,
+}
+
+/// A sign printed on a key ([`KeyMark`]), as an app draws it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
+pub enum Mark {
+    /// Three bars, one under the other, a small wedge before the first: a menu with a row marked.
+    Bars,
+    /// The programs: a ring, a dot and two bows that go round them.
+    Programs,
+    /// A dot in the key's middle: on an arm of a navigation key.
+    Dot,
+    /// A dot in the key's upper half.
+    DotHigh,
+    /// A dot in its lower half.
+    DotLow,
+    /// A triangle that points to the left.
+    Triangle,
+}
+
 /// Where a key is on a phone that an app draws without a picture of it. The app knows the usual place of a key by its
 /// name; a key set gives only the places that differ from it ([`Keypad::places`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -618,6 +648,8 @@ pub struct Keypad {
     /// The keys its phone's user guide names in words of its own ([`KeyTitle`]), at most one each; empty where the
     /// guide reads as the apps do.
     pub titles: &'static [KeyTitle],
+    /// The keys with a sign of their phone's own ([`KeyMark`]), at most one each; empty for most phones.
+    pub marks: &'static [KeyMark],
     /// The keys whose place on the phone is not the usual one of their name ([`KeySeat`]), at most one each; empty for
     /// most phones.
     pub places: &'static [KeySeat],
@@ -691,6 +723,7 @@ impl Keypad {
     pub const NONE: Keypad = Keypad {
         keys: &[],
         titles: &[],
+        marks: &[],
         places: &[],
         nav: Fact::c(NavKey::Apart, "a set of no keys"),
         typing: None,
@@ -763,6 +796,11 @@ impl Keypad {
         self.titles.iter().find(|t| t.name == name).map(|t| t.title)
     }
 
+    /// The sign on the key `name` where it is the phone's own ([`Keypad::marks`]), or `None`.
+    pub fn mark(&self, name: &str) -> Option<Mark> {
+        self.marks.iter().find(|m| m.name == name).map(|m| m.mark)
+    }
+
     /// The place of the key `name` where it is not the usual one ([`Keypad::places`]), or `None`.
     pub fn place(&self, name: &str) -> Option<KeyPlace> {
         self.places.iter().find(|s| s.name == name).map(|s| s.place)
@@ -775,7 +813,8 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{
-        EdgeSlot, Key, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavPart, PmicInput,
+        EdgeSlot, Key, KeyFunction, KeyHalf, KeyMark, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, Mark,
+        NavPart, PmicInput,
     };
     use crate::fact::Ev;
 
@@ -896,6 +935,25 @@ mod tests {
         assert_eq!(pad.title("select"), Some("Navi key"));
         assert_eq!(pad.title("1"), None);
         assert_eq!(Keypad::NONE.title("select"), None);
+    }
+
+    /// A key's sign is given where its phone has one of its own; every other key has the usual one of its name.
+    #[test]
+    fn a_keys_sign_is_given_where_it_is_the_phones_own() {
+        static KEYS: [Key; 2] = [key("menu", &[]), key("1", &[])];
+        static MARKS: [KeyMark; 1] = [KeyMark {
+            name: "menu",
+            mark: Mark::Bars,
+            ev: Ev::c("a test"),
+        }];
+        let pad = Keypad {
+            keys: &KEYS,
+            marks: &MARKS,
+            ..Keypad::NONE
+        };
+        assert_eq!(pad.mark("menu"), Some(Mark::Bars));
+        assert_eq!(pad.mark("1"), None);
+        assert_eq!(Keypad::NONE.mark("menu"), None);
     }
 
     /// A key's place is given where the set gives one; every other key has its usual one, which the set leaves out.
@@ -1081,6 +1139,6 @@ impl DigestRecord for Key {
 
 digest_fields!(Keypad {
     keys => "keys"
-} skip { start_hold_ms, off_hold_ms, power, telephone_start, second, strokes, titles, places, nav, typing });
+} skip { start_hold_ms, off_hold_ms, power, telephone_start, second, strokes, titles, marks, places, nav, typing });
 
 digest_record!(KeyWire, Key);

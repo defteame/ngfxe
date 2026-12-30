@@ -151,6 +151,7 @@ pub static KEYPAD_RH12: Keypad = Keypad {
         },
     ],
     titles: &[],
+    marks: &[],
     places: &[],
     nav: Fact::c(
         NavKey::Pad,
