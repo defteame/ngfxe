@@ -53,8 +53,9 @@ ngfxe-part-wireless = { workspace = true }
 # the translator of the MPU's code: the engine, the ARM front ends and their dispatcher (src/mpu_xlat.rs)
 ngfxe-xlat = { workspace = true, optional = true }
 ngfxe-xlat-arm = { workspace = true, optional = true }
-# the translator of the DSP's code (src/dsp_xlat.rs)
-ngfxe-xlat-c55x = { workspace = true, optional = true }
+# the translator of the DSP's code (src/dsp_xlat.rs), with TI's extensions for image and video (`copr()`) in its blocks
+# (the feature `copr`: this node turns it on, so every build with this family has it)
+ngfxe-xlat-c55x = { workspace = true, optional = true, features = ["copr"] }
 
 [features]
 # The translators, native (`src/mpu_xlat.rs`, `src/dsp_xlat.rs`), through the assembly's `xlat-native`. Nothing on
@@ -65,12 +66,12 @@ mcu-xlat-wasm = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-c55x", 
 
 # `build.rs` names the translator's builds (`cfg(mpu_xlat)`) by the same conditions as these two tables
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# the translator's desktop executor
-ngfxe-xlat-native = { workspace = true, optional = true }
+# the translator's desktop executor, the extensions' call in its blocks
+ngfxe-xlat-native = { workspace = true, optional = true, features = ["copr"] }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-# the translator's browser executor
-ngfxe-xlat-wasm = { workspace = true, optional = true }
+# the translator's browser executor, the extensions' call in its modules
+ngfxe-xlat-wasm = { workspace = true, optional = true, features = ["copr"] }
 
 [dev-dependencies]
 # the translator for this crate's tests
@@ -82,4 +83,4 @@ ngfxe-usb = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # the browser maker's side natively (`xlat_maker`'s unit test)
-ngfxe-xlat-wasm = { workspace = true }
+ngfxe-xlat-wasm = { workspace = true, features = ["copr"] }

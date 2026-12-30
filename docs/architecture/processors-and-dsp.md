@@ -153,8 +153,8 @@ the code hashes otherwise the entry is dropped and the address counted like any 
 the latest sessions, and of one session those it made first.
 
 TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
-A block can call the model directly through `Inst::Copr` (`FrontOptions::copr`). The TIKU node turns on the
-translator's `copr` feature.
+The DSP of an application engine has them too. A block can call the model directly through `Inst::Copr`
+(`FrontOptions::copr`). The TIKU and OMAP1 nodes turn on the translator's `copr` feature.
 
 Staying exact:
 

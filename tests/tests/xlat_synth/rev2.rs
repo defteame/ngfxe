@@ -5,6 +5,7 @@
 //! ([`filter_main`]) and the extended registers' rows ([`xreg_main`]), a sweep of the MMRs, and the switch between
 //! models, which a dispatcher with blocks refuses. No instruction cache: the model's cores here have none.
 
+use super::copr::{CoprCase, CoprTally, copr_case, copr_run, held};
 use super::*;
 
 use ngfxe_cpu_c55x::{Mode, StatusLayout};
@@ -104,6 +105,34 @@ fn packets_run_as_interpreted() {
                 run(0x7829_0012, 300, shape(false, true)),
             ],
         )
+    });
+}
+
+/// TI's extensions for image and video (`copr`), which an application engine's DSP has: every operation in blocks as the
+/// interpreter makes it, in both executors.
+#[test]
+fn the_extensions_run_in_blocks_as_interpreted() {
+    let case = |toy| CoprCase {
+        toy,
+        none: false,
+        steps: 1_500,
+    };
+    rev2(|| {
+        held("revision 2, the extensions", &copr_run(0x7829_0031, 160, case(false)));
+        held(
+            "revision 2, a test coprocessor",
+            &copr_run(0x7829_0032, 160, case(true)),
+        );
+        let mut t = CoprTally::default();
+        for k in 0..120 {
+            let exec = Native::new(NativeOptions {
+                log_writes: true,
+                ..NativeOptions::default()
+            })
+            .unwrap();
+            copr_case(0x7829_0033, k, case(k % 2 == 1), exec, &mut t);
+        }
+        held("revision 2, the desktop executor", &t);
     });
 }
 

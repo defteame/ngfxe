@@ -9,6 +9,7 @@
 //! After every block and step the registers, the counts, the memory, the bus's data reads and writes and the
 //! coprocessor's whole state must match.
 
+use super::case::data_pages;
 use super::*;
 
 use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult, Shape as CoprShape};
@@ -504,10 +505,10 @@ fn copr_translator<E: Executor<C55x>>(k: u32, cache: bool, exec: E) -> Dispatche
     Dispatcher::of(exec, o)
 }
 
-/// One case over `exec`: case `k` of `seed`'s programs on a tamed random state, the pointers in page 0's data, run in
-/// lockstep as `c` says.
+/// One case over `exec`: case `k` of `seed`'s programs on a tamed random state of [`MODEL`]'s cores, the pointers in page
+/// 0's data, run in lockstep as `c` says.
 pub(super) fn copr_case<E: Executor<C55x>>(seed: u64, k: u32, c: CoprCase, exec: E, t: &mut CoprTally) {
-    let cfg = RefConfig::new(RefModel::Lead3Mdp);
+    let cfg = model_config();
     let cs = case_seed(seed, &[0xC0B2, u64::from(k)]);
     let mut rng = Rng::new(cs);
     // linear pointers in three cases of four, else circular ones, each in a buffer that holds it
@@ -519,18 +520,13 @@ pub(super) fn copr_case<E: Executor<C55x>>(seed: u64, k: u32, c: CoprCase, exec:
     let mut st = synth::state(&mut rng, cfg.model, synth::CODE);
     synth::tame(&mut rng, cfg.model, &mut st, true);
     ngfxe_c55x_ref::model::status::set_flag(cfg.model, &mut st, Flag::C54cm, false);
-    st.mdp05 = 0;
-    st.mdp67 = 0;
-    st.dph = 0;
+    data_pages(cfg.model, &mut st, 0);
     let mut mem = synth::memory(&mut rng, cfg.model, &st);
     mem.put_prog(synth::CODE, &main);
     let ccfg = ngfxe_c55x_kit::core_config(&cfg);
-    let mut regs = ngfxe_c55x_kit::regs_of(&st, RefModel::Lead3Mdp);
+    let mut regs = ngfxe_c55x_kit::regs_of(&st, cfg.model);
     regs.cdp = 0xE000 + rng.below(0x100) as u16;
     regs.cdph = 0;
-    regs.mdp05 = 0;
-    regs.mdp67 = 0;
-    regs.dph = 0;
     // small steps for the T modifiers, either way
     regs.t[0] = (rng.below(17) as u16).wrapping_sub(8);
     regs.t[1] = (rng.below(17) as u16).wrapping_sub(8);
@@ -543,7 +539,8 @@ pub(super) fn copr_case<E: Executor<C55x>>(seed: u64, k: u32, c: CoprCase, exec:
         regs.bsa[1] = DATA[0];
         regs.bsa[2] = DATA[2];
     }
-    let cache = k % 3 == 1;
+    // revision 2's cores here have no instruction cache
+    let cache = cfg.model == RefModel::Lead3Mdp && k % 3 == 1;
     let mut a: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     let mut b: Box<Lead3<SynthBus>> = Box::new(Lead3::new(ccfg));
     for core in [&mut a, &mut b] {
@@ -696,7 +693,7 @@ fn said(what: &str, t: &CoprTally) -> String {
 }
 
 /// The cases' common checks: exact; most run to their end; every arrangement drawn; most operations in blocks.
-fn held(what: &str, t: &CoprTally) {
+pub(super) fn held(what: &str, t: &CoprTally) {
     println!("{}", said(what, t));
     t.check();
     assert!(t.stopped * 10 <= t.cases, "too many cases stopped: {}", said(what, t));

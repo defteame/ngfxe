@@ -12,6 +12,9 @@
 //! interpreted one, and the core returns after it ([`crate::fabric`]). Where words of the codec's have to go first
 //! ([`crate::late_words`]) the access is the interpreter's: the DMA reads them from the RAM the block has.
 //!
+//! **TI's extensions for image and video** (`copr()`), which the phones' coders of pictures and films drive, lie on no bus
+//! another master sees: a block may hold their bundles anywhere, each operation the fabric's own call.
+//!
 //! **Code** the MPU loads reaches the blocks as it reaches the core's decoded bundles: by the words of the subsystem's RAM
 //! it wrote, by the unit's changed entries, by the program's own clear of the cache (`Fab::dsp_sees`). What the DSP's own
 //! DMA lays in that RAM reaches them after each of its moves (`Fab::dsp_sees_dma`).
@@ -19,6 +22,7 @@
 use alloc::boxed::Box;
 use alloc::string::String;
 
+use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult};
 use ngfxe_cpu_c55x::xlat::Blocks;
 use ngfxe_cpu_c55x::{C55xBus, Config, ICacheModel};
 use ngfxe_emu_core::StepCrossing;
@@ -70,7 +74,7 @@ fn executor(
 }
 
 /// A translator over `exec` for a core of knobs `cfg`: the run's budget in cycles, a port in a block's first bundle, the
-/// words outside through [`FabPorts`].
+/// words outside and the extensions for image and video through [`FabPorts`].
 fn translator<E: Executor<C55x<DspRam>>>(exec: E, cfg: &Config) -> Dispatcher<E, DspRam> {
     Dispatcher::of(
         exec,
@@ -81,6 +85,7 @@ fn translator<E: Executor<C55x<DspRam>>>(exec: E, cfg: &Config) -> Dispatcher<E,
                 icache: cfg.icache == ICacheModel::Lead3,
                 io: IoMode::FirstBundle,
                 link_rechecks: true,
+                copr: true,
                 bus: BusRules::ALL
                     .with(BusRules::PORT_BESIDE_READ)
                     .with(BusRules::WORD_BESIDE_READ),
@@ -225,5 +230,9 @@ impl Ports for FabPorts<'_> {
 
     fn cross_step(&mut self, local: u64) -> Option<u64> {
         StepCrossing::cross_step(self.fab, local)
+    }
+
+    fn copr(&mut self, op: &CoprOp) -> Option<CoprResult> {
+        C55xBus::copr(self.fab, op)
     }
 }

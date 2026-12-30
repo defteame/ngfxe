@@ -682,8 +682,9 @@ const WINDOW: u32 = 0x1_4000;
 const REFERENCE: u32 = 0x1_5000;
 const SUMS: u32 = 0x1_6000;
 
-/// A program that runs the search `before`, the block, `after`, stores AC0 and AC1 at [`SUMS`] and stays there.
-fn searches(before: &str, after: &str) -> Vec<u8> {
+/// A program that runs the search `before`, the block, `after`, stores AC0 and AC1 at [`SUMS`] and begins anew, or
+/// (`once`) stays there.
+fn searches(before: &str, after: &str, once: bool) -> Vec<u8> {
     const TO_A: &str = "01110110 KKKKKKKK KKKKKKKK DDDD10xx";
     const TO_CDP: &str = "01111000 kkkkkkkk kkkkkkkk xxx0010x";
     const STORE: &str = "11101011 MMMMMMMM xxss10x0";
@@ -733,7 +734,12 @@ fn searches(before: &str, after: &str) -> Vec<u8> {
     }
     ins(STORE, &[(b'M', ar_indirect(3, 1)), (b's', 0)], &[]);
     ins(STORE, &[(b'M', ar_indirect(3, 1)), (b's', 1)], &[]);
-    code.extend([0x4A, 0x7E]); // B to itself
+    if once {
+        code.extend([0x4A, 0x7E]); // B to itself
+    } else {
+        let [h, l] = (-3 - code.len() as i16).to_be_bytes();
+        code.extend([0x06, h, l]); // B to the start
+    }
     code
 }
 
@@ -749,7 +755,7 @@ fn the_extensions_find_the_differences_of_a_motion_search() {
     };
     for (before, after, places) in SEARCHES {
         let (window, reference) = (pixels(LINE * 17), pixels(16 * 16));
-        let mut n = node_with(&searches(before, after), 8, true);
+        let mut n = node_with(&searches(before, after, true), 8, true);
         assert!(n.fab_mut().lay(RAM + WINDOW, &window) && n.fab_mut().lay(RAM + REFERENCE, &reference));
         run(&mut n, ms(1));
         let sums = n.fab().peek(RAM + SUMS, 8).unwrap();
@@ -763,6 +769,34 @@ fn the_extensions_find_the_differences_of_a_motion_search() {
         let hwe = &n.fab().d.side.hwe;
         assert!(hwe.n_ops > 100 && hwe.n_nops == 0, "{} and {}", hwe.n_ops, hwe.n_nops);
     }
+}
+
+/// A coder's search made again and again leaves the same with its blocks as without them, the extensions' own registers
+/// among it, and the blocks hold it: next to none of its operations is the interpreter's.
+#[test]
+fn the_extensions_run_in_the_blocks() {
+    for (before, after, _) in SEARCHES {
+        let start = || node_with(&searches(before, after, false), 8, true);
+        let (mut plain, mut with) = (start(), start());
+        with.set_dsp_xlat(true).unwrap();
+        for t in [ms(1), Time(ms(5).0 + 777), ms(12)] {
+            run(&mut plain, t);
+            run(&mut with, t);
+            same(&mut plain, &mut with);
+        }
+        let ops = with.fab().d.side.hwe.n_ops;
+        let entries = blocks_entered(&with);
+        assert!(
+            ops > 50_000 && entries < ops / 20,
+            "{entries} entries for {ops} operations"
+        );
+    }
+}
+
+/// How often `n`'s DSP went into a translated block.
+fn blocks_entered(n: &Omap1Node) -> u64 {
+    let report = n.dsp_xlat_report().unwrap();
+    report.split_whitespace().nth(1).and_then(|n| n.parse().ok()).unwrap()
 }
 
 /// A node whose DSP meets what its core does not know ([`UNKNOWN`]), and whose phone is to go on.
@@ -901,7 +935,7 @@ fn a_word_of_the_boot_rom_that_is_not_known_is_no_value() {
 const STARTS: [fn(Mpu) -> Omap1Node; 5] = [
     |mpu| node_beside(mpu, START, 8, true),
     |mpu| node_beside(mpu, &copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
-    |mpu| node_beside(mpu, &searches(SEARCHES[0].0, SEARCHES[0].1), 8, true),
+    |mpu| node_beside(mpu, &searches(SEARCHES[0].0, SEARCHES[0].1, true), 8, true),
     |mpu| node_beside(mpu, PAST_THE_PAGE, 8, true),
     leaving,
 ];
