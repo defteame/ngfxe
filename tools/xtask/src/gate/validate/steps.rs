@@ -1469,6 +1469,36 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("upp-omap1"),
+    // the same phones used by their keys and pen: a call each way with its sound, a text each way, a page over GPRS and the
+    // radio (needs both dies as above; it skips a phone, and says so, without them)
+    Row::new(
+        "features-upp-omap1-use",
+        "the upp-omap1 family's phones used: calls, texts, a page, the radio",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "upp-omap1",
+                "--test",
+                "omap1_calls",
+                "--test",
+                "omap1_texts",
+                "--test",
+                "omap1_page",
+                "--test",
+                "omap1_radio",
+                "--locked",
+            ],
+            "a phone of the upp-omap1 family no longer takes or makes a call, takes or sends a text, or fetches a page over \
+             GPRS, or the radio is not heard",
+        ),
+    )
+    .of("upp-omap1"),
     // the wd2 family's opener trial with the 7610's legs: its first build's installer, its core alone and the die the
     // factory lays, each named by its ROM (RH-51 and 4.0421.4, the boot map's 17 rows, the files over both dies, every
     // SoC row with its evidence), and two later packages known by their cores (needs NGFXE_FIRMWARES; each leg skips,
@@ -2633,6 +2663,40 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // the same phones' longer trials: the lid in a call, the memory card, photo and clip, the voice recorder, a call
+    // heard both ways, a text in a call, what is kept over a start (needs both dies as above)
+    Row::new(
+        "features-upp-omap1-use-long",
+        "the upp-omap1 family's phones used at length: lid, card, camera, recorder, kept phones",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "upp-omap1",
+                "--test",
+                "omap1_texts",
+                "--test",
+                "omap1_page",
+                "--test",
+                "omap1_lid",
+                "--test",
+                "omap1_sound",
+                "--test",
+                "omap1_camera",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "a phone of the upp-omap1 family fails at its lid in a call, its memory card, its camera, its voice recorder, a \
+             text in a call, or at what it keeps over a start",
+        ),
+    )
+    .of("upp-omap1"),
     // the speed bench's TIKU machine is the one `ngfxe run` runs: the 6230's idle, call and recorder states made by both
     // from power-on with the same presses, and a stretch of each class from them, byte for byte (`ngfxe-bench same`;
     // ngfxe built with tiku first; the 6230's die from ngfxe factory's cache, without which the trial fails)

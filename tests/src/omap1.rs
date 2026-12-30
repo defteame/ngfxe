@@ -7,6 +7,9 @@
 //! A phone is a die of the factory's with the engine's DiskOnChip beside it ([`Memory`]). No firmware byte is kept: a
 //! picture is known by its digest.
 
+pub mod sound;
+pub mod typing;
+
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -45,7 +48,7 @@ const CARD: &str = "ape.mmc";
 pub const HOLD: u64 = 120 * SECOND / 1_000;
 /// How long the 9500's power key is held, its lid closed, to switch its telephone on or off \[C:run\].
 pub const TELEPHONE: u64 = 3 * SECOND;
-/// How long a desk may take from the start \[C:run: 60 to 92 s\].
+/// How long a desk may take from the start \[C:run: 62 s for the 9500, 101 s for the 7710\].
 pub const STARTED_BY: u64 = 120 * SECOND;
 /// How long the network may take to have the phone \[C:run: 45 s from the 9500's power key, 45 s from the 7710's desk\].
 pub const REGISTERED_BY: u64 = 90 * SECOND;

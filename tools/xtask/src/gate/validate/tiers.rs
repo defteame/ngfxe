@@ -1408,6 +1408,7 @@ features-upp-omap1-alone default upp-omap1
 features-wd2-factory default wd2
 features-upp-omap1-factory default upp-omap1
 features-upp-omap1-phones default upp-omap1
+features-upp-omap1-use default upp-omap1
 features-wd2-identify default wd2
 features-tiku-variants default tiku
 features-wd2-variants default wd2
@@ -1476,6 +1477,7 @@ features-tiku-music-clips long tiku
 features-tiku-clock long tiku
 features-tiku-usb long tiku
 features-tiku-sync long tiku
+features-upp-omap1-use-long long upp-omap1
 bench-same long tiku
 scenarios-long long upp
 scenarios-tiku-long long tiku
@@ -1886,6 +1888,8 @@ parity-tier-ab parity
             "wd2_modem",
             "tiku_sync",
             "omap1_desk",
+            "omap1_calls",
+            "omap1_radio",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),
