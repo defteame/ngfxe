@@ -195,6 +195,19 @@ fn no_link_puts_a_java_app_into_an_inbox_that_doesn_t_open_it() {
     );
 }
 
+/// A build that puts files onto its memory card says by which letter the phone knows the card's drive: every such route
+/// names it, and all of them the same.
+#[test]
+fn every_route_onto_a_card_names_its_drive() {
+    for c in ngfxe_catalogue::caps::all() {
+        for r in c.routes.iter().filter(|r| r.recipe.onto_drives()) {
+            let drive = r.recipe.card_drive();
+            assert!(drive.is_some(), "{}: {r:?}", c.id);
+            assert_eq!(drive, c.card_drive(), "{}: {r:?}", c.id);
+        }
+    }
+}
+
 /// A build that takes its links in order has the cable's routes before Bluetooth's, for every kind; one with the FBUS
 /// cable leaves the choice to its person, whatever else it has.
 #[test]

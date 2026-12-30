@@ -246,12 +246,14 @@ impl InstallRecipe {
         matches!(self, InstallRecipe::PcSuiteFile { card: Some(_), .. })
     }
 
-    /// The letter the phone has for its memory card's drive (`E:`), of a route onto the card.
+    /// The letter the phone has for its memory card's drive (`E:`), of a route onto the card; `None` too where the route's
+    /// folder begins with no drive.
     pub fn card_drive(self) -> Option<&'static str> {
         let InstallRecipe::PcSuiteFile { card, .. } = self else {
             return None;
         };
-        card.and_then(|at| at.split('\\').next())
+        let drive = card?.split('\\').next()?;
+        matches!(drive.as_bytes(), [b'A'..=b'Z', b':']).then_some(drive)
     }
 
     /// Whether it writes into the folders of a phone's Gallery, whose phone gives its personal data over the same link
@@ -678,6 +680,16 @@ mod tests {
         };
         assert!(!own.onto_drives() && !own.into_folders());
         assert_eq!(own.card_drive(), None);
+        let onto = |card| InstallRecipe::PcSuiteFile {
+            card: Some(card),
+            phone: "Nokia",
+            open: false,
+            stays: false,
+        };
+        assert_eq!(onto("D:\\Images").card_drive(), Some("D:"));
+        for none in ["Images", "", "\\Images", "e:\\Images"] {
+            assert_eq!(onto(none).card_drive(), None, "{none:?}");
+        }
         assert!(!InstallRecipe::FsPathInto.onto_drives());
         assert!(InstallRecipe::FsPathInto.into_folders());
         let folder = FsFolder::Photos;

@@ -1050,24 +1050,25 @@ fn file_ops(
             phone,
             open,
             stays,
-        } => ops.push(PcOp::PcSuiteFile {
-            to: match into {
-                Some(i) if i.card => {
-                    let drive = caps
-                        .card_drive()
-                        .ok_or_else(|| Refusal::new(what, "the phone's memory card can't be reached"))?;
-                    DriveTo::folder(Some(drive), &i.path)
-                }
+        } => {
+            // a path without its drive is none the phone can take
+            let unreached = || Refusal::new(what, "the phone's memory card can't be reached");
+            let to = match into {
+                Some(i) if i.card => DriveTo::folder(Some(caps.card_drive().ok_or_else(unreached)?), &i.path),
                 Some(i) => DriveTo::folder(None, &i.path),
+                None if card.is_some() && recipe.card_drive().is_none() => return Err(unreached()),
                 None => DriveTo::Kind {
                     card: card.map(String::from),
                     phone: String::from(phone),
                 },
-            },
-            file: 0,
-            open: open && into.is_none(),
-            stays,
-        }),
+            };
+            ops.push(PcOp::PcSuiteFile {
+                to,
+                file: 0,
+                open: open && into.is_none(),
+                stays,
+            });
+        }
         InstallRecipe::ObexInbox { mime } => {
             ops.push(PcOp::ObexConnect {
                 target: ObexTarget::Inbox,

@@ -1094,7 +1094,7 @@ fn drives_of(stays: bool) -> &'static ContentCaps {
             route(ContentKind::MidletSuite, (None, "Nokia"), "Menu", stays),
             route(
                 ContentKind::Gif,
-                (Some("Images"), "Nokia\\Images"),
+                (Some("E:\\Images"), "Nokia\\Images"),
                 "Gallery › Images",
                 stays,
             ),
@@ -1339,6 +1339,47 @@ fn a_program_put_into_a_folder_is_kept_there_and_not_opened() {
     flow.add(one());
     let route = &flow.view().items[0].routes[0];
     assert_eq!((route.kept, route.listed), (false, true));
+}
+
+/// A route that names no drive for the card is refused before anything is sent, for a file that goes by its kind and for
+/// one put into a folder of the card: no path without a drive is made, and nothing lands in the phone's memory instead.
+#[test]
+fn a_card_whose_drive_has_no_letter_takes_nothing() {
+    let named = with_drives();
+    let mut route = *named.routes_of(ContentKind::Gif).next().expect("its route");
+    let InstallRecipe::PcSuiteFile { card, .. } = &mut route.recipe else {
+        panic!("{route:?}")
+    };
+    *card = Some("Images");
+    let caps: &'static ContentCaps = Box::leak(Box::new(ContentCaps {
+        routes: Box::leak(Box::new([route])),
+        ..*named
+    }));
+    let holiday = FolderHeld {
+        id: None,
+        path: vec![String::from("Images"), String::from("Holiday")],
+        words: String::from("Holiday"),
+        card: true,
+    };
+    for into in [None, Some(&holiday)] {
+        let mut flow = over_usb(caps);
+        flow.add_into(vec![file("p.gif", synth::gif())], into);
+        let mut drives = Drives {
+            card: true,
+            ..Drives::default()
+        };
+        let mut port = Port::default();
+        pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+        let stage = &flow.view().items[0].stage;
+        assert!(
+            matches!(
+                stage,
+                Stage::Refused { words, by: RefusedBy::Check, .. } if words.contains("memory card can't be reached")
+            ),
+            "{stage:?}"
+        );
+        assert!(port.jobs.is_empty() && drives.files.is_empty() && !flow.busy());
+    }
 }
 
 /// The person said No on the phone, which tells nobody: the file stays there until they send it again or clear the list. A
