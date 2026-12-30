@@ -596,20 +596,20 @@ impl Input {
             return self.lookup(KeySpec::new(code, mods)).is_some();
         };
         let pc = self.pc.swap_remove(s);
-        let Some(k) = pc.key else {
-            self.let_go();
-            return false;
-        };
-        if let Some(modifier) = pc.modifier {
-            self.modifier_up(k, modifier);
-        } else if self.kinds[k] != KeyKind::Plug {
-            self.keyboard(KeyEdge { key: k, down: false });
+        match (pc.key, pc.modifier) {
+            (Some(k), Some(modifier)) => self.modifier_up(k, modifier),
+            (Some(k), None) if self.kinds[k] != KeyKind::Plug => self.keyboard(KeyEdge { key: k, down: false }),
+            _ => {}
         }
-        if self.last == Some(code) {
+        // another press may have ended this one's before: the keys held for it are let go here all the same
+        let last = self.last == Some(code);
+        if last {
             self.last = None;
+        }
+        if last || pc.key.is_none() {
             self.let_go();
         }
-        true
+        pc.key.is_some()
     }
 
     /// Of the keys held for the last press, those that nobody holds any more come up once that press has ended.
@@ -1278,6 +1278,20 @@ mod tests {
         i.pc_key(Code::Digit5, Mods::SHIFT, Some('5'), true, false);
         run(&mut i, MIN_HOLD_MS);
         assert_eq!(log(&mut i), "edit+ up+ up- edit- 5+");
+        // a click ends the arrow's press, on a phone that reads one key at a time: Shift and the arrow let go all the same
+        let mut i = phone();
+        pc(&mut i, Code::ShiftLeft, true);
+        pc(&mut i, Code::ArrowUp, true);
+        run(&mut i, 850);
+        i.pointer(Some(4), true);
+        for _ in 0..10 {
+            run(&mut i, 20);
+        }
+        pc(&mut i, Code::ShiftLeft, false);
+        i.pointer(Some(4), false);
+        assert_eq!(log(&mut i), "edit+ up+ up- 5+ 5-");
+        pc(&mut i, Code::ArrowUp, false);
+        assert_eq!(log(&mut i), "edit-");
         // several tapped before the phone counts the first: each comes, as far apart as the phone wants them
         let mut i = phone();
         pc(&mut i, Code::ShiftLeft, true);
