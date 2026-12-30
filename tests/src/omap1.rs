@@ -49,6 +49,10 @@ const CARD: &str = "ape.mmc";
 pub const HOLD: u64 = 120 * SECOND / 1_000;
 /// How long the 9500's power key is held, its lid closed, to switch its telephone on or off \[C:run\].
 pub const TELEPHONE: u64 = 3 * SECOND;
+/// How long the 9500's lid is closed before its power key is held: after 4.00 s the phone's own Messaging can end while
+/// it starts, and its box "Program closed" stays over the desk \[C:run: there in 1 of 12 starts, that at 4.00 s; in none
+/// of those with the key 7 to 77 ms later\].
+const CLOSED: u64 = 4_040 * SECOND / 1_000;
 /// How long a desk may take from the start \[C:run: 62 s for the 9500, 101 s for the 7710\].
 pub const STARTED_BY: u64 = 120 * SECOND;
 /// How long the network may take to have the phone \[C:run: 45 s from the 9500's power key, 45 s from the 7710's desk\].
@@ -307,7 +311,7 @@ impl Phone {
         self.until_shown("the desk", STARTED_BY, shown)?;
         if build == RA2 && self.f.s.telephone() != Some(true) {
             self.lid(false);
-            self.on(4 * SECOND)?;
+            self.on(CLOSED)?;
             self.press("power", TELEPHONE)?;
         }
         self.until("the network's", REGISTERED_BY, |p| p.f.s.status().network.registered)?;
