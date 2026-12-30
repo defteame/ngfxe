@@ -44,7 +44,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::IrqInputs;
 use ngfxe_emu_core::build::{Accel, Spawner};
-use ngfxe_emu_core::line::{Lines, NearLine};
+use ngfxe_emu_core::line::{FIRST, Lines, NearLine};
 
 use crate::agent::AgentSave;
 use crate::ahead::{Kind, Rec, Runner};
@@ -111,6 +111,8 @@ pub enum For {
     Still = 9,
     /// A computer with no core to spare.
     Busy = 10,
+    /// Its processor core gone, with the second node.
+    Lost = 11,
 }
 
 /// The DSP as it comes home: its core, which still has to follow its memory, and what is known of it.
@@ -309,17 +311,17 @@ impl<F: Near> Beside<F> {
     /// Whether there is a processor core for a second node, or it runs by turns.
     fn has_core(&mut self) -> bool {
         if !self.turns && self.line.is_none() {
-            self.line = self.lender.as_ref().and_then(Lines::lend);
+            self.line = self.lender.as_ref().and_then(|l| l.lend(FIRST));
         }
         self.turns || self.line.is_some() || self.core.is_some()
     }
 
-    /// Waits until every step below `step` is done there.
-    fn wait(&mut self, now: u64, step: u64) {
+    /// Waits until every step below `step` is done there; false where the second node is gone ([`Peer::wait`]).
+    fn wait(&mut self, now: u64, step: u64) -> bool {
         let (n, lead) = (self.n, self.lead);
-        if let Some(p) = self.peer.as_mut() {
-            p.wait(n, now.saturating_sub(1), step, lead);
-        }
+        self.peer
+            .as_mut()
+            .is_none_or(|p| p.wait(n, now.saturating_sub(1), step, lead))
     }
 
     /// Where the split does not pay on this host: the steps the DSP stays home ([`crate::gain`]).

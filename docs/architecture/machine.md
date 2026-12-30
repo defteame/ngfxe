@@ -706,17 +706,28 @@ as the DSP first goes out in a later session: it makes them ahead or at their fi
 along. A live one comes from the host in pushes, further ahead than the DSP runs: the second node is told each, and only
 a push that changes a sample it has taken already sets the DSP back.
 
-A DSP that is out lives on the other side alone, so its loss ends the machine's core. A browser can end a second worker
-without a word. The page sees that by a lock the worker holds as long as it lives, and tells the machine's worker, which
-may be waiting for it at that moment and hears nothing else. A debugger, a page in the background or a computer asleep
-frees no lock. Where there are no locks, ten seconds of waiting without a sign of life count as the end. The page then
-starts the phone again from its memory, once, says so, and gives no core made after that a second worker until it is
-loaded again (`@ngfxe/core`'s `src/index.ts`, the page's `src/store/store.ts`). On the desktop the thread's end is seen
-by itself; one that hangs is waited for.
+A DSP that is out lives on the other side alone, and a browser can end a second worker without a word. The page sees
+that by a lock the worker holds as long as it lives, and tells the machine's worker, which may be waiting for it at that
+moment and hears nothing else. A debugger, a page in the background or a computer asleep frees no lock. Where there are
+no locks, waiting without a sign of life counts as the end: ten seconds of it for the A-DSP, one for the others.
+
+The WD2 node's DSP, and the UPP node's, then goes on from the running moment. The machine's node holds what the DSP went
+out with and every record taken since, each with its true value. A fifth of a second of the phone's time apart, the
+second node puts a later point by, of its memory only the pages that changed, and the records before it go. After a loss
+a second node made at home goes the same way once more, and the DSP is at home from then on (`ngfxe-subsys-lead3`'s
+`src/safe.rs`). The loss of the TIKU node's A-DSP ends the machine's core. The page then starts the phone again from its
+memory, once, says so, and gives no core made after that a second worker until it is loaded again (`@ngfxe/core`'s
+`src/index.ts`, the page's `src/store/store.ts`). On the desktop the thread's end is seen by itself; one that hangs is
+waited for.
 
 The UPP node's DSP does it the same way (`two-cores`, off as built). The radio's state machines go along with it, and
 the flash window it runs from, as a copy: a command to the die brings it home first. So does the MCU's access to a
 memory bank the DSP holds, to the word that hands banks over, and to the DSP's own DMA.
+
+On a page such a phone's DSP goes out only while a processor core is free for it. That is tried, not counted: the second
+worker and the machine's compute for three milliseconds, each alone and then both at once, and the core is free where
+each keeps nearly its own pace. Where it is not, the next try comes a minute later at the soonest. A page in the
+background has none (`@ngfxe/core`'s `src/second-cores.ts`).
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two

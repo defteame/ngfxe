@@ -36,7 +36,16 @@ where
             Peer::Turns(_) => Some(true),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.made(),
-            Peer::Line(p) => Some(p.made()),
+            Peer::Line(p) => p.made(),
+        }
+    }
+
+    /// Whether the host has a processor core for it now ([`ngfxe_emu_core::line::NearLine::free`]). A thread's is the
+    /// system's to find.
+    pub fn free(&mut self) -> bool {
+        match self {
+            Peer::Line(p) => p.free(),
+            _ => true,
         }
     }
 
@@ -63,13 +72,16 @@ where
         }
     }
 
-    /// Sets it back ([`Second::back`]).
-    pub fn back(&mut self, at: u64, last: Option<Rec>, place: Place, step: u64, truth: Box<N::Truth>) {
+    /// Sets it back ([`Second::back`]); `side`, the machine's node's blocks.
+    pub fn back(&mut self, side: &N::Side, at: u64, last: Option<Rec>, place: Place, step: u64, truth: Box<N::Truth>) {
         match self {
-            Peer::Turns(p) => p.back(at, last, place, step, truth),
+            Peer::Turns(p) => {
+                let _ = side;
+                p.back(at, last, place, step, truth);
+            }
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.back(at, last, place, step, truth),
-            Peer::Line(p) => p.back(at, last, place, step, truth),
+            Peer::Line(p) => p.back(side, at, last, place, step, truth),
         }
     }
 
@@ -97,7 +109,8 @@ where
     }
 
     /// Waits until every step below `step` is done there, the records below `taken` taken and step `passed` passed here.
-    pub fn wait(&mut self, taken: u64, passed: u64, step: u64, lead: u64) {
+    /// False where it is gone with its processor core: [`Peer::ended`] says what comes in its place.
+    pub fn wait(&mut self, taken: u64, passed: u64, step: u64, lead: u64) -> bool {
         match self {
             Peer::Turns(p) => {
                 if p.front() < step && !p.halted() {
@@ -110,7 +123,21 @@ where
                 p.passed(taken, passed);
                 p.wait(step);
             }
-            Peer::Line(p) => p.wait(taken, passed, step),
+            Peer::Line(p) => return p.wait(taken, passed, step),
+        }
+        true
+    }
+
+    /// It is gone with its processor core ([`Peer::wait`]): what came of it stands, and the DSP comes home after it. Returns
+    /// how many of its points had come by which it is made again.
+    pub fn ended(&mut self, side: &N::Side) -> u64 {
+        let _ = side;
+        match self {
+            Peer::Line(p) => {
+                p.ended(side);
+                p.put_by()
+            }
+            _ => 0,
         }
     }
 

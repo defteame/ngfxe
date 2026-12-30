@@ -40,6 +40,9 @@ const API_DSP: u32 = API + 4;
 /// Two words of the SDRAM: the MCU's, which the DSP reads, and the DSP's.
 const SDRAM: u32 = 0x0A10_0100;
 
+/// Its processor core gone, in [`TwoCoresStats::homes`].
+const LOST: usize = 11;
+
 /// It is out wherever it can be, idle or not; by turns on the machine's own thread; on a core of its own, whatever that
 /// costs here.
 const OUT: &str = "two-cores.idle";
@@ -274,6 +277,49 @@ fn both_find(ways: &[&[&str]], code: &[u32], both: bool) {
             assert!(met == both || both && !sure, "the register both have: {s:?}");
         });
     }
+}
+
+/// Its processor core goes, and all it held with it, after any number of its calls on the line: while it is made, before
+/// anything of a start or of a set-back has come, between two points put by, as it comes home. The phone goes on as its
+/// steps alone would, the DSP at home for good.
+#[test]
+fn its_core_may_go_at_any_time() {
+    let taken = mcu_meets(4_001, 30, Meets::Taken, false);
+    let waited = mcu_meets(3_001, 57, Meets::Waited, true);
+    let ways: [&[&str]; 4] = [
+        &[TWO_CORES, OUT, STAY, SHORT[0], SHORT[1]],
+        &[TWO_CORES, OUT, STAY, SHORT[0], SHORT[1], "two-cores.random.5"],
+        &[TWO_CORES, OUT, STAY, NEAR[0], NEAR[1], "two-cores.home.29"],
+        &[TWO_CORES, OUT, STAY, SHORT[0], SHORT[1], "two-cores.random.41", BLOCKS],
+    ];
+    // the runs in which it went while the DSP was out, and those that went on from a point put by
+    let (mut lost, mut held, mut runs) = (0, 0, 0);
+    for code in [&taken, &waited] {
+        let make = || interrupted_at(code, 0x1000, 0x1100, &turn);
+        // each of the first calls, then ever further apart
+        let mut calls = 1;
+        while calls < 60_000 {
+            let goes: Vec<String> = (0..4)
+                .map(|_| {
+                    let name = format!("{GOES}{calls}");
+                    calls += 1 + calls / 7;
+                    name
+                })
+                .collect();
+            let names: Vec<Vec<&str>> = (goes.iter().zip(ways))
+                .map(|(g, way)| [&[g.as_str()], way].concat())
+                .collect();
+            let all: [&[&str]; 4] = std::array::from_fn(|i| &names[i][..]);
+            for n in same_doing(&make, all, &[20_003, 60_009], &[]) {
+                let s = n.two_cores_stats();
+                assert!(s.late == 0 && s.homes[LOST] < 2, "{:?}", n.two_cores_lines());
+                lost += s.homes[LOST];
+                held += u64::from(s.held > 0);
+                runs += 1;
+            }
+        }
+    }
+    assert!(lost > 40 && held > 10, "{runs} runs, {lost} lost, {held} held");
 }
 
 /// Each bus error its core goes on from is counted once by the machine, the first eight a line after their step: where

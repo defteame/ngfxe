@@ -739,11 +739,18 @@ pub(crate) fn stacked(mut n: Wd2Node, at: u32) -> Wd2Node {
 /// beside this one's.
 pub(crate) const LINE: &str = "line";
 
-/// ... of a board with `more` parts.
+/// ... whose processor core goes after so many of its calls on the line, the number after it.
+pub(crate) const GOES: &str = "line.goes.";
+
+/// [`LINE`] of a board with `more` parts.
 pub(crate) fn line(more: &'static [&'static Part]) -> Lines {
+    line_that_goes(more, u32::MAX)
+}
+
+fn line_that_goes(more: &'static [&'static Part], calls: u32) -> Lines {
     Lines::new(move || {
         // a ring of a few items, so that it fills
-        Some(pipe::line(&core(), 64, move |l| {
+        Some(pipe::line_that_goes(&core(), 64, calls, move |l| {
             let mut order = Vec::new();
             l.order(&mut order);
             let r = super::board::node(None, false, more);
@@ -778,6 +785,10 @@ pub(crate) fn switched(mut n: Wd2Node, more: &[&str]) -> Wd2Node {
     for &name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
         let set = match name {
             LINE => n.lend_line(line(&[])),
+            goes if goes.starts_with(GOES) => {
+                let calls = goes[GOES.len()..].parse().unwrap();
+                n.lend_line(line_that_goes(&[], calls))
+            }
             BLOCKS => n.use_dsp_executor(Safe::new(), 1),
             _ => n.set_speed(name, true),
         };

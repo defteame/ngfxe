@@ -611,6 +611,23 @@ impl Runner for Twin {
         self.0.tidy_room();
     }
 
+    fn body_at(&self, agent: &AgentSave, kept: &Kept, undo: &mut dyn Iterator<Item = &Replaced>) -> Body {
+        let own = self.0.fab.own_stores();
+        let mut b = self.0.second_body();
+        b.agent = agent.clone();
+        b.counts = kept.counts.clone();
+        b.memory[0].clone_from(&kept.iram);
+        for &(id, off, was) in undo {
+            if let Some(k) = own.iter().position(|&s| s == id) {
+                let at = off as usize;
+                if let Some(m) = b.memory[k].get_mut(at..at + 2) {
+                    m.copy_from_slice(&was);
+                }
+            }
+        }
+        b
+    }
+
     fn hear(&mut self, ears: Ears) {
         self.0.fab.d.mic.live_take(crate::TIME_BASE.step_hz(), ears);
     }

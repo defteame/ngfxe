@@ -26,7 +26,7 @@ use core::ops::Range;
 use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions, Spawner};
-use ngfxe_emu_core::line::{Lines, NearLine};
+use ngfxe_emu_core::line::{FIRST, Lines, NearLine};
 use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, StoreId, Time};
 use ngfxe_ip_upp::dspmif::tiku::held;
 use ngfxe_subsys_lead3::agent::AgentSave;
@@ -541,7 +541,7 @@ impl Beside {
     /// Whether there is a second node, or a processor core for one.
     fn has_core(&mut self) -> bool {
         if self.peer.is_none() && self.line.is_none() {
-            self.line = self.lender.as_ref().and_then(Lines::lend);
+            self.line = self.lender.as_ref().and_then(|l| l.lend(FIRST));
         }
         self.peer.is_some() || self.turns || self.line.is_some() || self.core.is_some()
     }

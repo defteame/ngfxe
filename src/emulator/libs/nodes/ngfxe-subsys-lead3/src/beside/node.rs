@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::{GateReasons, IrqInputs};
 
-use super::near::{perform, put_back};
+use super::near::{perform, put_back, wait};
 use super::{ASK, Beside, Came, For, LOOK, Making, Near, PeerOf, StartOf, TwoCoresStats, WORKS};
 use crate::ahead::{self, Kind, Place, Rec, Second};
 use crate::line::{Lined, Wired};
@@ -148,8 +148,8 @@ pub trait NearNode: Sized {
         }
         let f = self.bus_mut();
         f.beside_flush(now);
+        wait(f, now + 1, now + u64::from(after));
         let Some(b) = f.beside_mut() else { return };
-        b.wait(now + 1, now + u64::from(after));
         let was = core::mem::replace(&mut b.lines, lines);
         let r = Rec::lines(now, after, lines);
         let place = if after { Place::Tail(now) } else { Place::Top(now) };
@@ -269,12 +269,13 @@ pub trait NearNode: Sized {
         c
     }
 
-    /// ... for the report: nothing where it never went out.
+    /// ... for the report, in words where it may go out and never did; nothing with the switch off.
     fn beside_lines(&self) -> Vec<String> {
-        let Some(b) = self.bus().beside().filter(|b| b.count.outs != 0) else {
-            return Vec::new();
-        };
-        alloc::vec![b.report(&self.beside_stats())]
+        match self.bus().beside() {
+            Some(b) if b.count.outs != 0 => alloc::vec![b.report(&self.beside_stats())],
+            Some(b) if b.on => alloc::vec![String::from("two-cores none: the DSP has not gone out")],
+            _ => Vec::new(),
+        }
     }
 }
 
@@ -330,11 +331,12 @@ fn may_go<N: NearNode>(n: &N) -> bool {
 fn peer<N: NearNode>(n: &N, b: &mut Beside<N::Bus>) -> Option<PeerOf<N::Bus>> {
     let (m, mhz) = (b.making(), N::Bus::STEP_HZ / 1_000_000);
     if !b.turns && b.line.is_some() {
-        let made = n.second_order(&b.own, m)?;
+        let (made, again) = (n.second_order(&b.own, m)?, n.second_maker(&b.own, m)?);
         return Some(Peer::Line(Box::new(Lined::new(
             b.line.take()?,
             n.second_wire(),
             &made,
+            again,
             mhz,
         ))));
     }
@@ -359,7 +361,7 @@ fn made<N: NearNode>(n: &mut N) -> bool {
         b.on = b.peer.is_some();
     }
     let made = match b.peer.as_mut().map(Peer::made) {
-        Some(Some(made)) => made || b.stay,
+        Some(Some(made)) => b.stay || made && b.peer.as_mut().is_some_and(Peer::free),
         Some(None) => {
             (b.peer, b.on) = (None, false);
             false
@@ -414,8 +416,8 @@ fn go<N: NearNode>(n: &mut N) {
 fn slot<N: NearNode>(n: &mut N, now: u64) {
     let s = now - 1;
     let f = n.bus_mut();
+    wait(f, now, now);
     let Some(b) = f.beside_mut() else { return };
-    b.wait(now, now);
     if b.asks().is_none_or(|step| step > s) && !b.moved {
         return;
     }
@@ -440,8 +442,8 @@ fn step<N: NearNode>(n: &mut N, now: u64, s: u64) {
     }
     let mut before = None;
     loop {
+        wait(n.bus_mut(), now, now);
         let Some(b) = n.bus_mut().beside_mut() else { return };
-        b.wait(now, now);
         let Some(r) = b.next().filter(|r| r.step == s) else {
             break;
         };
@@ -453,6 +455,7 @@ fn step<N: NearNode>(n: &mut N, now: u64, s: u64) {
                     ahead::STOP => For::Stop as usize,
                     ahead::IDLE => For::Idle as usize,
                     ahead::STILL => For::Still as usize,
+                    ahead::GONE => For::Lost as usize,
                     why => usize::from(why),
                 };
                 home_at(n, s, why);
@@ -533,7 +536,8 @@ fn blocks<N: NearNode>(n: &mut N, now: u64) {
     let Some(b) = f.beside_mut() else { return };
     (b.air, b.audio, b.mic) = (air, audio, mic);
     b.hears = sound;
-    b.wait(now, now);
+    wait(f, now, now);
+    let Some(b) = f.beside_mut() else { return };
     if heard.is_some() && b.next() == heard {
         b.n += 1;
         if why != 8 {

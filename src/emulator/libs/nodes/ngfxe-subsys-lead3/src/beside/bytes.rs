@@ -61,13 +61,18 @@ impl<B: C55xBus> Means<B> {
         }
     }
 
+    /// The DSP without its memory and its translator's blocks, as bytes or from them.
+    pub fn light(&mut self, v: &mut dyn Visitor, b: &mut Body) {
+        self.agent(v, &mut b.agent);
+        counts(v, &mut b.counts);
+    }
+
     /// The DSP, as bytes or from them.
     pub fn body(&mut self, v: &mut dyn Visitor, b: &mut Body) {
-        self.agent(v, &mut b.agent);
+        self.light(v, b);
         for m in &mut b.memory {
             vec_bytes(v, m);
         }
-        counts(v, &mut b.counts);
         v.u32(&mut b.taken.most);
         v.u32(&mut b.taken.anew);
         vec_bytes(v, &mut b.blocks);

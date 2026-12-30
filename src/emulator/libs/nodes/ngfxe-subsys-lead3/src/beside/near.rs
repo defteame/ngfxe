@@ -86,8 +86,8 @@ pub trait Near: Sized + 'static {
     #[inline(never)]
     fn beside_flush(&mut self, step: u64) {
         let now = self.now();
+        wait(self, now, step);
         let Some(b) = self.beside_mut() else { return };
-        b.wait(now, step);
         if b.next().is_none_or(|r| r.step >= step) {
             return;
         }
@@ -175,6 +175,22 @@ pub trait Near: Sized + 'static {
     }
 }
 
+/// Waits until every step below `step` is done in the second node. Where that is gone with its processor core, what came of
+/// it stands, and the DSP comes home after it ([`crate::safe`]).
+pub(super) fn wait<F: Near>(f: &mut F, now: u64, step: u64) {
+    if f.beside_mut().is_none_or(|b| b.wait(now, step)) {
+        return;
+    }
+    let Some(mut b) = f.beside_at().take() else { return };
+    if let Some(p) = b.peer.as_mut() {
+        b.count.held = p.ended(f);
+    }
+    // what was looked at of the step it was in may be gone
+    b.seen = b.n;
+    b.asks = None;
+    *f.beside_at() = Some(b);
+}
+
 /// Performs the access of record `r`, the next, on `f`'s blocks at the context's step, `until` which it waited where it
 /// was quiet and its own is past; where the value it reads is another than the DSP's, the DSP is set back to it.
 pub(super) fn perform<F: Near>(f: &mut F, r: &Rec, until: Option<u64>) {
@@ -246,8 +262,11 @@ pub(super) fn put_back<F: Near>(
             b.asks
         );
     }
-    if let (Some(p), Some(t)) = (b.peer.as_mut(), truth) {
-        p.back(b.n - less, last, place, step, t);
-    }
     b.level();
+    let at = b.n - less;
+    let Some(mut b) = f.beside_at().take() else { return };
+    if let (Some(p), Some(t)) = (b.peer.as_mut(), truth) {
+        p.back(f, at, last, place, step, t);
+    }
+    *f.beside_at() = Some(b);
 }

@@ -34,6 +34,16 @@ pub trait NearLine: LineSend {
     fn take(&mut self, out: &mut [u32], wait: bool) -> usize;
     /// Waits for the part's own bytes, as it comes home: none from a far end that is gone.
     fn body(&mut self, out: &mut Vec<u8>);
+    /// Moves what the far end has put by since the last time ([`FarLine::save`]) into `out`; false where nothing has come.
+    fn saved(&mut self, out: &mut Vec<u8>) -> bool {
+        let _ = out;
+        false
+    }
+    /// Whether the host has a processor core for the far end now: asked before the part goes out, and now and then while it
+    /// is out. The core is the part's from a yes on until its bytes are home ([`NearLine::body`]).
+    fn free(&mut self) -> bool {
+        true
+    }
     /// The host's time in nanoseconds, from any start: whether the split pays is told by it, and nothing else.
     fn clock(&mut self) -> u64;
 }
@@ -73,29 +83,47 @@ pub trait FarLine {
     fn put(&mut self, words: &[u32]) -> usize;
     /// Hands the part's own bytes over.
     fn body(&mut self, body: &[u8]);
+    /// Whether there is room to put something by: the near end has taken what was put by before.
+    fn saves(&mut self) -> bool {
+        false
+    }
+    /// Puts `state` by, for the near end to go on from where this one is lost. It is there as a whole or not at all.
+    fn save(&mut self, state: &[u8]) {
+        let _ = state;
+    }
     /// Waits a while: for an order, for what `until` says, or for nothing else.
     fn rest(&mut self, until: Until);
     /// The host's time, as [`NearLine::clock`].
     fn clock(&mut self) -> u64;
 }
 
+/// The part of a phone that a line is asked for ([`Lines::lend`]): its one DSP's, or its modem's.
+pub const FIRST: u32 = 0;
+/// ... its application engine's.
+pub const ENGINE: u32 = 1;
+
 /// The host's way to lend a node a line: asked where a part may run ahead and there is no line yet.
 #[derive(Clone)]
 pub struct Lines(Arc<LendFn>);
 
 /// What a [`Lines`] holds (one pointer wide, so the session's inputs travel by value).
-type LendFn = Box<dyn Fn() -> Option<Box<dyn NearLine>> + Send + Sync>;
+type LendFn = Box<dyn Fn(u32) -> Option<Box<dyn NearLine>> + Send + Sync>;
 
 impl Lines {
-    /// Lines lent by calling `f`: `None` while the host has none to lend.
+    /// Lines lent by calling `f`, for whatever part: `None` while the host has none to lend.
     pub fn new(f: impl Fn() -> Option<Box<dyn NearLine>> + Send + Sync + 'static) -> Lines {
+        Lines::by_part(move |_| f())
+    }
+
+    /// ... by calling `f` with the part it is for ([`FIRST`], [`ENGINE`]).
+    pub fn by_part(f: impl Fn(u32) -> Option<Box<dyn NearLine>> + Send + Sync + 'static) -> Lines {
         Lines(Arc::new(Box::new(f)))
     }
 
-    /// The near end of a line, where the host has one to lend.
+    /// The near end of a line for `part`, where the host has one to lend.
     #[must_use]
-    pub fn lend(&self) -> Option<Box<dyn NearLine>> {
-        (self.0)()
+    pub fn lend(&self, part: u32) -> Option<Box<dyn NearLine>> {
+        (self.0)(part)
     }
 }
 

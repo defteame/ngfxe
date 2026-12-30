@@ -331,12 +331,16 @@ pub trait Runner {
     fn start(&mut self, start: Box<Self::Start>);
     /// The DSP as it stands, on its way home.
     fn body(&mut self) -> Self::Body;
+    /// The DSP as it was at a kept point: its core `agent`, `kept`, and the bytes of `undo` put back, the newest first.
+    fn body_at(&self, agent: &AgentSave, kept: &Self::Kept, undo: &mut dyn Iterator<Item = &Replaced>) -> Self::Body;
     /// The phone hears `ears` from now on. What the node has taken ahead stands until it is set back.
     fn hear(&mut self, ears: Self::Ears);
     /// Between two runs of the core, as it goes out and before each kept point: the time to give memory back.
     fn tidy(&mut self) {}
 }
 
+/// The reason of a second node made here in the place of one that is gone with its processor core ([`crate::safe`]).
+pub const GONE: u8 = 0xFC;
 /// The reason of a second node whose machine waited for it with neither moving; the node's own reasons are below it.
 pub const STILL: u8 = 0xFD;
 /// The reason of one whose core stopped.
@@ -439,6 +443,31 @@ impl<N: Runner> Second<N> {
         self.front = self.node.now();
         self.work_at = (self.front, self.node.done());
         self.keep();
+    }
+
+    /// The DSP out as `start` has it but for its step: it stands at the top of step `step`, its lines given, with the
+    /// records `recs` from number `at` on done after it.
+    pub fn again(&mut self, start: Box<N::Start>, step: u64, at: u64, recs: VecDeque<Rec>) {
+        self.start(start);
+        if let Some(k) = self.points.front_mut() {
+            (k.step, k.at) = (step, at);
+        }
+        let l = self.node.log();
+        (l.recs, l.base) = (recs, at);
+    }
+
+    /// The step of the oldest point kept.
+    pub fn oldest(&self) -> u64 {
+        self.points.front().map_or(0, |k| k.step)
+    }
+
+    /// The number of the first record after the oldest point kept, and the DSP there.
+    pub fn oldest_body(&self) -> (u64, N::Body) {
+        let k = self.points.front().expect("a kept point");
+        let l = self.node.log_ref();
+        let after = l.undo.len() - (k.undo - l.undo_base) as usize;
+        let mut undo = l.undo.iter().rev().take(after);
+        (k.at, self.node.body_at(&k.agent, &k.kept, &mut undo))
     }
 
     /// Whether the core has had nothing to do for a while.

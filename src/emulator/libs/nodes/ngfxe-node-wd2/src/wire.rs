@@ -90,6 +90,10 @@ impl Wired for Twin {
         })
     }
 
+    fn start_body(s: &mut Start) -> &mut Body {
+        &mut s.body
+    }
+
     fn truth_bytes(w: &mut Wire, v: &mut dyn Visitor, t: &mut Truth) {
         v.u64(&mut t.step);
         t.ctsi.visit(v);
@@ -121,6 +125,10 @@ impl Wired for Twin {
 
     fn body_bytes(w: &mut Wire, v: &mut dyn Visitor, b: &mut Body) {
         w.body(v, b);
+    }
+
+    fn light_bytes(w: &mut Wire, v: &mut dyn Visitor, b: &mut Body) {
+        w.light(v, b);
     }
 
     fn ears_bytes(v: &mut dyn Visitor, e: &mut Ears) {

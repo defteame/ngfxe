@@ -16,8 +16,10 @@ pub struct TwoCoresStats {
     pub outs: u64,
     /// Times it came home: asked for (a save, a switch), then the second node's own reasons (code it does not hold, a
     /// read of the flash, a port it does not hold, an access refused), an input of the machine's, the MCU at its large
-    /// RAM, a stop, nothing for it to do, neither side moving, a computer with no core to spare.
-    pub homes: [u64; 11],
+    /// RAM, a stop, nothing for it to do, neither side moving, a computer with no core to spare, its core gone.
+    pub homes: [u64; 12],
+    /// The points of its the second node had put by when it was lost with its core.
+    pub held: u64,
     /// Set-backs: a value read of a port, of the API RAM, of the SDRAM, lines given, lines that never came; then forced:
     /// after a read, at a step's top, after the run in a step; then a frame heard otherwise, the power chip's converters
     /// switched, a block the MCU wrote, another sound at the microphone.
@@ -181,7 +183,7 @@ impl<F: Near> Beside<F> {
             "two-cores out {} time(s), {} steps; instructions there {}, at home {}; at home asleep {}, held {}; {} slots, \
              {} accesses, {} batches, late {}, live sound {}; in their step: port {} {} \
              pending {} cursor {} api {} sdram {} {}; homes: asked {} fetch {} flash {} port {} access {} input {} window \
-             {} stop {} idle {} still {} busy {}; backs: port {} api {} sdram {} line {} no line {}, forced: read {} top {} tail {}, air {} \
+             {} stop {} idle {} still {} busy {} lost {}, with {} point(s) put by; backs: port {} api {} sdram {} line {} no line {}, forced: read {} top {} tail {}, air {} \
              audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s), told of {} block(s), {} made there came home; {w}{differs}{late}",
             c.outs,
             c.steps_out,
@@ -212,6 +214,8 @@ impl<F: Near> Beside<F> {
             c.homes[8],
             c.homes[9],
             c.homes[10],
+            c.homes[11],
+            c.held,
             c.backs[0],
             c.backs[1],
             c.backs[2],

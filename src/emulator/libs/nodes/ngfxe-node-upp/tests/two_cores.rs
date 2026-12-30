@@ -31,6 +31,10 @@ const FROM_DSP: u32 = 0x384;
 /// The word of the bank the DSP counts in.
 const IN_BANK: u32 = 0x80;
 
+/// Its processor core not free or not worth it, and gone, in [`TwoCoresStats::homes`].
+const BUSY: usize = 10;
+const LOST: usize = 11;
+
 /// It is out wherever it can be, idle or not; by turns on the machine's own thread; on a core of its own, whatever that
 /// costs here.
 const OUT: &str = "two-cores.idle";
@@ -306,6 +310,69 @@ fn its_bus_errors_are_said_in_their_step(way: &[&str]) {
     let met = &n.fab().dsp_fabric().expect("the one fabric").bus_errors;
     assert!(met.len() == 1 && met[0].1 > 4, "{met:?}");
     assert!(s.homes[4] > 0, "{s:?}");
+}
+
+/// Its processor core goes, and all it held with it, after any number of its calls on the line: while it is made, before
+/// anything of a start or of a set-back has come, between two points put by, as it comes home. The phone goes on as its
+/// steps alone would, the DSP at home for good.
+#[test]
+fn its_core_may_go_at_any_time() {
+    let meet = |m: &mut Asm, at: Places| {
+        mcu(m, at, 57, &|m| {
+            meets(m);
+            m.op(0xE1CB_54B4); // STRH r5, [r11, #0x44]
+        });
+    };
+    let at_frames = || sounding(build(&meet, &at_the_codec(&turn)));
+    let at_all_times = || build(&meet, &looped(&turn));
+    let makes: [&dyn Fn() -> UppNode; 2] = [&at_all_times, &at_frames];
+    let ways: [&[&str]; 3] = [
+        &[TWO_CORES, OUT, STAY, SHORT[0], SHORT[1]],
+        &[TWO_CORES, OUT, STAY, SHORT[0], SHORT[1], "two-cores.random.5"],
+        &[TWO_CORES, OUT, STAY, NEAR[0], NEAR[1], "two-cores.home.29"],
+    ];
+    const POINTS: [u64; 2] = [20_003, 60_009];
+    // the runs in which it went while the DSP was out, and those that went on from a point put by
+    let (mut lost, mut held, mut runs) = (0, 0, 0);
+    for make in makes {
+        let mut slow = make();
+        let want = POINTS.map(|p| (walk(&mut slow, p), state(&mut slow)));
+        // each of the first calls, then ever further apart
+        let mut calls = 1;
+        while calls < 60_000 {
+            let goes = format!("{GOES}{calls}");
+            let way = [&[goes.as_str()], ways[runs % ways.len()]].concat();
+            let mut n = switched(make(), &way);
+            for (p, (lines, sections)) in POINTS.iter().zip(&want) {
+                assert_eq!(*lines, run(&mut n, *p), "{way:?}: the lines at step {p}");
+                for (w, g) in sections.iter().zip(state(&mut n)) {
+                    let did = n.two_cores_lines();
+                    assert!(*w == g, "{way:?}: section {} differs at step {p}: {did:?}", w.0);
+                }
+            }
+            let s = n.two_cores_stats();
+            assert!(s.late == 0 && s.homes[LOST] < 2, "{way:?}: {:?}", n.two_cores_lines());
+            lost += s.homes[LOST];
+            held += u64::from(s.held > 0);
+            runs += 1;
+            calls += 1 + calls / 7;
+        }
+    }
+    assert!(lost > 40 && held > 10, "{runs} runs, {lost} lost, {held} held");
+}
+
+/// Others take its processor core while it is out: it comes home, and stays there for a while; where they have it from the
+/// first it never goes.
+#[test]
+fn it_comes_home_from_a_core_others_take() {
+    let code = |m: &mut Asm, at: Places| mcu(m, at, 57, &meets);
+    let make = || build(&code, &looped(&turn));
+    // it asks for the second node, which is made on a thread, now and then: by one of these it is there
+    let points: Vec<u64> = (1..=16).map(|i| i * 26_003).collect();
+    let (n, s) = same(&["line.shared.3", TWO_CORES, OUT, SHORT[0], SHORT[1]], &make, &points);
+    assert!(s.homes[BUSY] == 1 && s.outs == 1, "{:?}", n.two_cores_lines());
+    let (_, s) = alike(&["line.shared.1", TWO_CORES, OUT, SHORT[0], SHORT[1]], &make, &points);
+    assert_eq!(s.outs, 0, "{s:?}");
 }
 
 /// The MCU at work and the DSP too, for the tests below.

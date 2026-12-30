@@ -363,11 +363,15 @@ pub(crate) fn state(n: &mut UppNode) -> Vec<(String, Vec<u8>)> {
 /// In [`switched`]'s switches: the host lends the DSP a line to memory of its own (`ngfxe_node_upp::pipe`) in place of a
 /// thread beside this one's.
 pub(crate) const LINE: &str = "line";
+/// ... whose processor core goes after so many of its calls on the line, the number after it.
+pub(crate) const GOES: &str = "line.goes.";
+/// ... whose processor core others take at every so manieth question for it, the number after it.
+pub(crate) const SHARED: &str = "line.shared.";
 
-fn line() -> Lines {
-    Lines::new(|| {
+fn line(calls: u32, shared: u32) -> Lines {
+    Lines::new(move || {
         // a ring of a few items, so that it fills
-        Some(pipe::line(&core(), 64, |l| {
+        let near = pipe::line_that_goes(&core(), 64, calls, |l| {
             let mut order = Vec::new();
             l.order(&mut order);
             let node = |id: &str| {
@@ -375,7 +379,8 @@ fn line() -> Lines {
                 ResolvedNode::of(b, b.step_node.id)
             };
             serve_second(l, &order, node, |_| Some(Quiet::on()))
-        }))
+        });
+        Some(if shared == 0 { near } else { pipe::shared(near, shared) })
     })
 }
 
@@ -383,7 +388,11 @@ fn line() -> Lines {
 pub(crate) fn switched(mut n: UppNode, way: &[&str]) -> UppNode {
     for &name in way {
         let set = if name == LINE {
-            n.lend_line(line())
+            n.lend_line(line(u32::MAX, 0))
+        } else if let Some(calls) = name.strip_prefix(GOES) {
+            n.lend_line(line(calls.parse().unwrap(), 0))
+        } else if let Some(every) = name.strip_prefix(SHARED) {
+            n.lend_line(line(u32::MAX, every.parse().unwrap()))
         } else {
             n.set_speed(name, true)
         };

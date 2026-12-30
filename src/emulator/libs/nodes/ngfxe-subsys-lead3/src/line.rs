@@ -5,6 +5,9 @@
 //! words cross, nothing else: a [`Wired`] node says how its parts go as bytes, each block by its own visit, as a save has
 //! it. Records, fronts and epochs come down one ring in the order they are made ([`crate::wire`]); orders go up one at a
 //! time. Which side runs when moves only the moment an item arrives; the machine's node waits for the one it needs.
+//!
+//! A far end may be gone at any time, a browser's worker with its core. What had come from it stands, and the DSP comes
+//! home after it: a second node made here goes the same way once more ([`crate::safe`]).
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -14,12 +17,14 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::line::{FarLine, NearLine, Until};
 use ngfxe_emu_state::{Loader, Saver, Visitor};
 
-use crate::ahead::{Place, Rec, Runner, STILL, Second, bunch};
+use crate::ahead::{GONE, Place, Rec, Runner, STILL, Second, bunch};
+use crate::beside::parts::{Body, Kept};
 use crate::gain::{Gain, Meter};
+use crate::safe::{Again, Back, PutBy, Safe};
 use crate::wire::{Item, WORDS, pack, unpack};
 
 /// A node whose DSP may go out over a line.
-pub trait Wired: Runner<Ears: Default> {
+pub trait Wired: Runner<Ears: Default, Body = Body, Kept = Kept> {
     /// The node's blocks: what comes is loaded over copies of its own.
     type Side;
     /// What one end needs for it.
@@ -31,12 +36,20 @@ pub trait Wired: Runner<Ears: Default> {
     fn start_bytes(w: &mut Self::Wire, v: &mut dyn Visitor, s: &mut Self::Start);
     /// One to load into.
     fn blank_start(w: &Self::Wire, side: &Self::Side) -> Box<Self::Start>;
+    /// The DSP of `s`.
+    fn start_body(s: &mut Self::Start) -> &mut Body;
+    /// What `s` left out, for the far end had it, comes from the machine's node's blocks.
+    fn complete(side: &Self::Side, s: &mut Self::Start) {
+        let _ = (side, s);
+    }
     /// The machine's blocks, as bytes or from them.
     fn truth_bytes(w: &mut Self::Wire, v: &mut dyn Visitor, t: &mut Self::Truth);
     /// Some to load into.
     fn blank_truth(w: &Self::Wire, side: &Self::Side) -> Box<Self::Truth>;
     /// The DSP as it comes home, as bytes or from them.
     fn body_bytes(w: &mut Self::Wire, v: &mut dyn Visitor, b: &mut Self::Body);
+    /// ... without its memory and its translator's blocks.
+    fn light_bytes(w: &mut Self::Wire, v: &mut dyn Visitor, b: &mut Self::Body);
     /// One to load into.
     fn blank_body(w: &Self::Wire, side: &Self::Side) -> Self::Body;
     /// What the phone hears from now on, as bytes or from them.
@@ -64,7 +77,7 @@ pub const MAKE: u8 = 7;
 /// ... for a UPP node.
 pub const MAKE_UPP: u8 = 8;
 /// The section's name in a refusal.
-const NAME: &str = "two-cores";
+pub(crate) const NAME: &str = "two-cores";
 
 /// What the machine's node asks, but for the node to be made.
 enum Order<N: Runner> {
@@ -194,6 +207,11 @@ const LOOK: u64 = 256;
 /// and a page that is held stops both.
 const RESTS: u32 = 3;
 
+/// Times the machine's node says how far it is between two questions whether the far end's processor core is still free.
+const TELLS: u32 = 32;
+/// The microseconds of the phone's time that the DSP stays home where it is not, before it is asked again.
+const HOME_US: u64 = 250_000;
+
 /// Words an item takes on the ring.
 pub const ITEM_WORDS: usize = WORDS;
 
@@ -217,6 +235,8 @@ pub struct Lined<N: Wired> {
     /// The records come and not yet let go, from number `base`.
     recs: VecDeque<Rec>,
     base: u64,
+    /// The number after the last record that came before the front.
+    sure: u64,
     /// The front that has come since the last start or set-back: on a full line it comes after the epoch's word.
     front: Option<u64>,
     halted: bool,
@@ -237,17 +257,27 @@ pub struct Lined<N: Wired> {
     /// Orders handed over, their bytes, and the largest's.
     pub sent: (u64, u64, u64),
     gain: Gain,
+    mhz: u64,
     began: u64,
+    /// Times it said how far it is since it asked for the far end's core, and whether that was no longer free.
+    tells: u32,
+    taken_back: bool,
+    /// What makes the DSP again where the far end is gone; whether it is; and the second node here that has it then,
+    /// where it was set back since.
+    safe: Safe<N>,
+    gone: bool,
+    here: Option<Box<Second<N>>>,
 }
 
 impl<N: Wired> Lined<N> {
     /// The line to a second node made of `make`, the bytes the node's own service reads ([`MAKE`] first); `wire` is this
-    /// end's means. The machine makes `mhz` steps a microsecond.
+    /// end's means, `again` makes one like it here. The machine makes `mhz` steps a microsecond.
     #[must_use]
-    pub fn new(mut line: Box<dyn NearLine>, wire: N::Wire, make: &[u8], mhz: u64) -> Lined<N> {
+    pub fn new(mut line: Box<dyn NearLine>, wire: N::Wire, make: &[u8], again: Again<N>, mhz: u64) -> Lined<N> {
         // handed over once the order before it is taken, the last of a service ended: nothing of that one's comes after,
         // and what is on the ring yet is its, but for the word that this one's node is made
         line.order(make);
+        let _ = line.saved(&mut Vec::new());
         let mut words = vec![0; TAKE];
         let mut came = MAKING;
         loop {
@@ -268,6 +298,7 @@ impl<N: Wired> Lined<N> {
             came,
             recs: VecDeque::new(),
             base: 0,
+            sure: 0,
             front: None,
             halted: false,
             lead: 0,
@@ -281,25 +312,45 @@ impl<N: Wired> Lined<N> {
             ran: 0,
             sent: (0, 0, 0),
             gain: Gain::new(mhz),
+            mhz,
             began: 0,
+            tells: 0,
+            taken_back: false,
+            safe: Safe::new(again),
+            gone: false,
+            here: None,
         }
     }
 
-    /// Whether the second node is made. One that is gone never is.
-    pub fn made(&mut self) -> bool {
+    /// Whether the second node is made; `None` where it is gone.
+    pub fn made(&mut self) -> Option<bool> {
+        if self.gone {
+            return None;
+        }
         if self.came == MAKING {
             self.pull(false);
         }
-        self.came != MAKING
+        Some(self.came != MAKING)
     }
 
-    /// The service ended: the line back.
+    /// Whether the host has a processor core for the second node ([`NearLine::free`]).
+    pub fn free(&mut self) -> bool {
+        self.tells = 0;
+        self.line.as_deref_mut().is_none_or(NearLine::free)
+    }
+
+    /// The points the second node put by that have come, for the report.
+    pub const fn put_by(&self) -> u64 {
+        self.safe.came
+    }
+
+    /// The service ended: the line back, for another.
     pub fn end(&mut self) -> Option<Box<dyn NearLine>> {
-        self.ask(Order::End);
-        self.line.take()
+        self.ask(&mut Order::End);
+        self.line.take().filter(|_| !self.gone)
     }
 
-    fn ask(&mut self, mut o: Order<N>) {
+    fn ask(&mut self, o: &mut Order<N>) {
         if let Some(l) = self.line.as_deref_mut() {
             o.put(&mut self.wire, &mut self.bytes);
             let n = self.bytes.len() as u64;
@@ -310,8 +361,12 @@ impl<N: Wired> Lined<N> {
 
     fn anew(&mut self, at: u64) {
         self.epoch += 1;
+        // those taken since the machine's node last said so are for the way back too
+        let taken = at.saturating_sub(self.base).min(self.recs.len() as u64);
+        self.safe.took(self.recs.drain(..taken as usize));
         self.recs.clear();
         self.base = at;
+        self.sure = at;
         self.front = None;
         self.halted = false;
     }
@@ -323,34 +378,107 @@ impl<N: Wired> Lined<N> {
 
     /// The DSP goes out as `s` has it, at the top of step `step`, `lead` steps ahead at most.
     pub fn start(&mut self, s: Box<N::Start>, step: u64, lead: u64) {
+        self.recs.clear();
         self.anew(0);
         self.lead = lead;
         self.passed(0, step);
-        self.ask(Order::Start(s, lead));
+        let mut o = Order::Start(s, lead);
+        self.ask(&mut o);
+        if let Order::Start(s, _) = o {
+            self.safe.start(s, step);
+        }
         self.starting += self.waited_from(self.began);
     }
 
-    /// The second node set back ([`Second::back`]).
-    pub fn back(&mut self, at: u64, last: Option<Rec>, place: Place, step: u64, truth: Box<N::Truth>) {
+    /// The second node set back ([`Second::back`]); `side`, the machine's node's blocks.
+    pub fn back(&mut self, side: &N::Side, at: u64, last: Option<Rec>, place: Place, step: u64, truth: Box<N::Truth>) {
         self.anew(at);
-        self.ask(Order::Back(at, last, place, step, truth));
+        if self.gone {
+            let s = self.here.take();
+            let mut s = s.unwrap_or_else(|| self.safe.again(&mut self.wire, side));
+            s.back(at, last, place, step, truth);
+            self.goes_on_here(s, at);
+            return;
+        }
+        let mut o = Order::Back(at, last, place, step, truth);
+        self.ask(&mut o);
+        if let Order::Back(at, last, place, step, truth) = o {
+            self.safe.back = Some(Back {
+                at,
+                last,
+                place,
+                step,
+                truth,
+            });
+        }
+    }
+
+    /// The far end is gone ([`Lined::wait`]): what came of the last start or set-back stands, and the DSP comes home after
+    /// it. Where nothing came of a set-back, the DSP goes back here.
+    #[cold]
+    #[inline(never)]
+    pub fn ended(&mut self, side: &N::Side) {
+        if self.front.is_none()
+            && let Some(b) = self.safe.back.take()
+        {
+            let mut s = self.safe.again(&mut self.wire, side);
+            s.back(b.at, b.last, b.place, b.step, b.truth);
+            self.goes_on_here(s, b.at);
+            return;
+        }
+        let front = match self.front {
+            // a start, of which nothing came
+            None => {
+                self.recs.clear();
+                self.safe.step()
+            }
+            // a record that came after the front says that every step below its own is done; what it did in that step may
+            // be there in part, and goes
+            Some(front) => {
+                let front = self.recs.back().map_or(front, |r| front.max(r.step));
+                while self.base + self.recs.len() as u64 > self.sure
+                    && self.recs.back().is_some_and(|r| r.step == front && !r.top())
+                {
+                    self.recs.pop_back();
+                }
+                front
+            }
+        };
+        self.recs.push_back(Rec::home(front, GONE, 0));
+        (self.front, self.halted) = (Some(front), true);
+    }
+
+    /// `s` has the DSP from record `at` on and gives it home where it stands: its records are what comes.
+    fn goes_on_here(&mut self, mut s: Box<Second<N>>, at: u64) {
+        if !s.halted() {
+            s.give_up(GONE);
+        }
+        self.recs.clear();
+        self.recs.extend((at..).map_while(|i| s.get(i)));
+        (self.front, self.halted) = (Some(s.front()), true);
+        self.here = Some(s);
     }
 
     /// The DSP taken home ([`Second::home`]); `side`, the machine's node's blocks.
     ///
-    /// # Panics
-    ///
-    /// Where the far end is gone: the DSP is lost with it.
     pub fn home(&mut self, side: &N::Side, at: u64, step: u64) -> N::Body {
         // what is on the ring has no taker any more, and a full one would hold the second node up
         self.anew(at);
-        let from = self.clock();
-        self.ask(Order::Home(at, step));
-        if let Some(l) = self.line.as_deref_mut() {
-            l.body(&mut self.bytes);
+        if !self.gone {
+            let from = self.clock();
+            self.ask(&mut Order::Home(at, step));
+            if let Some(l) = self.line.as_deref_mut() {
+                l.body(&mut self.bytes);
+            }
+            self.waited_from(from);
+            self.gone = self.bytes.is_empty();
         }
-        assert!(!self.bytes.is_empty(), "the DSP's processor core is gone");
-        self.waited_from(from);
+        if self.gone {
+            let s = self.here.take();
+            let mut s = s.unwrap_or_else(|| self.safe.again(&mut self.wire, side));
+            return s.home(at, step);
+        }
+        self.safe.home();
         let mut b = N::blank_body(&self.wire, side);
         let mut v = Loader::new(NAME, &self.bytes);
         N::body_bytes(&mut self.wire, &mut v, &mut b);
@@ -361,7 +489,7 @@ impl<N: Wired> Lined<N> {
 
     /// The phone hears `ears` from now on ([`Runner::hear`]).
     pub fn hear(&mut self, ears: N::Ears) {
-        self.ask(Order::Hear(ears));
+        self.ask(&mut Order::Hear(ears));
     }
 
     fn clock(&mut self) -> u64 {
@@ -380,16 +508,21 @@ impl<N: Wired> Lined<N> {
         self.gain.sums()
     }
 
-    /// The steps the DSP stays home where the split does not pay ([`Gain::lost`]).
+    /// The steps the DSP stays home where the split does not pay ([`Gain::lost`]) or its processor core is not free.
     pub fn lost(&mut self, step: u64) -> Option<u64> {
+        if core::mem::take(&mut self.taken_back) {
+            return Some(HOME_US * self.mhz);
+        }
         self.gain.lost(step)
     }
 
-    /// Takes what has come; with `wait`, something.
-    fn pull(&mut self, mut wait: bool) {
+    /// Takes what has come; with `wait`, something. False where the far end is gone and nothing comes any more.
+    fn pull(&mut self, mut wait: bool) -> bool {
         while let Some(l) = self.line.as_deref_mut() {
             let n = l.take(&mut self.words, wait);
-            assert!(n != 0 || !wait, "the DSP's processor core is gone");
+            if n == 0 && wait {
+                return false;
+            }
             // what came may be all there is until this node goes on, also where it filled `words`
             wait = false;
             for w in self.words[..n].chunks_exact(WORDS) {
@@ -402,13 +535,18 @@ impl<N: Wired> Lined<N> {
                     Item::Epoch(e) => self.came = e,
                     _ if self.came != self.epoch => {}
                     Item::Rec(r) => self.recs.push_back(r),
-                    Item::Front(step, halted, ..) => (self.front, self.halted) = (Some(step), halted),
+                    Item::Front(step, halted, ..) => {
+                        (self.front, self.halted) = (Some(step), halted);
+                        self.sure = self.base + self.recs.len() as u64;
+                        self.safe.back = None;
+                    }
                 }
             }
             if n < self.words.len() {
-                return;
+                return true;
             }
         }
+        true
     }
 
     /// The front that has come in this epoch.
@@ -417,35 +555,49 @@ impl<N: Wired> Lined<N> {
     }
 
     /// Waits until every step below `step` is done there, and where they are not, some more (`bunch`); the records below
-    /// `taken` are taken and step `passed` is passed here.
-    pub fn wait(&mut self, taken: u64, passed: u64, step: u64) {
+    /// `taken` are taken and step `passed` is passed here. False where the far end is gone: [`Lined::lost`] says what
+    /// comes in its place.
+    pub fn wait(&mut self, taken: u64, passed: u64, step: u64) -> bool {
         let there = |t: &Lined<N>, step: u64| t.front().is_some_and(|f| f >= step || t.halted);
         if passed >= self.told + self.lead / 8 {
             self.tell(taken, passed);
         }
         if there(self, step) {
-            return;
+            return true;
         }
         self.pull(false);
         if there(self, step) {
-            return;
+            return true;
         }
         self.tell(taken, passed);
         self.waits += 1;
         let (from, back) = (self.clock(), self.front().is_none());
         let step = step + bunch(self.lead);
         while !there(self, step) {
-            self.pull(true);
+            if !self.pull(true) {
+                self.gone = true;
+                return false;
+            }
         }
         let ns = self.waited_from(from);
         self.after_back += if back { ns } else { 0 };
+        true
     }
 
     fn tell(&mut self, taken: u64, passed: u64) {
         let gone = taken.saturating_sub(self.base).min(self.recs.len() as u64);
-        self.recs.drain(..gone as usize);
+        self.safe.took(self.recs.drain(..gone as usize));
         self.base += gone;
         self.passed(taken, passed);
+        self.tells += 1;
+        if self.tells >= TELLS && !self.free() {
+            self.taken_back = true;
+        }
+        if let Some(l) = self.line.as_deref_mut()
+            && l.saved(&mut self.bytes)
+        {
+            self.safe.put_by(&self.bytes);
+        }
     }
 
     fn passed(&mut self, taken: u64, step: u64) {
@@ -477,6 +629,7 @@ pub fn serve<N: Wired>(mut s: Second<N>, mut wire: N::Wire, l: &mut dyn FarLine)
     let mut spent = (0u64, 0u64);
     // the last rest's look, and the rests since anything moved
     let (mut last, mut still) = (None, 0u32);
+    let mut by = PutBy::default();
     // it is made
     Item::Epoch(epoch).put(&mut words);
     loop {
@@ -484,7 +637,8 @@ pub fn serve<N: Wired>(mut s: Second<N>, mut wire: N::Wire, l: &mut dyn FarLine)
         if k.order {
             l.order(&mut bytes);
             match Order::<N>::of(&mut wire, s.node.side(), &bytes) {
-                Order::Start(b, n) => {
+                Order::Start(mut b, n) => {
+                    by.start::<N>(&mut b, n);
                     s.start(b);
                     (made, lead, out) = (0, n, true);
                 }
@@ -525,6 +679,10 @@ pub fn serve<N: Wired>(mut s: Second<N>, mut wire: N::Wire, l: &mut dyn FarLine)
             continue;
         }
         put(&mut words, l);
+        if out {
+            s.passed(whole(made, k.taken), whole(s.front(), k.step));
+            by.look(&mut wire, &s, l);
+        }
         if out && !s.halted() && words.is_empty() {
             let limit = whole(s.front(), k.step) + lead;
             // a quarter of the lead at a time: a run cut short at every step the machine passes is a slow one

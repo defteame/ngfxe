@@ -45,4 +45,5 @@ pub mod pipe;
 pub mod routes;
 pub mod run;
 pub mod rx;
+pub mod safe;
 pub mod wire;
