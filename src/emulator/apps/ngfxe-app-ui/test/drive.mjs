@@ -464,8 +464,9 @@ export function pressWhere(p, selector, pred, what, { taken, ...opts }) {
  *  the page's shell). The stage: how many things stand in its middle (the phone alone), any of the phone's status on it
  *  (none), what its corner holds (the install queue while open), keys outside the phone (none), meters left in the top
  *  bar (none), and the phone's box. The bar: its height, its items' words (`null` where this width drops one, empty
- *  where its sign stays; `*` for a lit indicator), how many are buttons (five), whether it is one line and whole, any
- *  sideways scroll (never), and the hint's width (1 where it is left to assistive technology). */
+ *  where its sign stays; `*` for a lit indicator), how many are buttons (five) beside the gateway's sign, that sign's
+ *  state (`relay`: `null` while the gateway answers or the phone does not use it), whether it is one line and whole,
+ *  any sideways scroll (never), and the hint's width (1 where it is left to assistive technology). */
 export function stageFacts(p) {
   return p.eval(`(() => {
     const area = document.querySelector("[data-stage-area]");
@@ -491,7 +492,8 @@ export function stageFacts(p) {
         net: text("[data-net]"),
         lamps: [...group.querySelectorAll("[data-indicator]")].map((e) => (e.hasAttribute("data-lit") ? "*" : "") + shown(e)),
         live: text("[data-live]"),
-        buttons: group.querySelectorAll("button").length,
+        buttons: group.querySelectorAll("button:not([data-relay])").length,
+        relay: group.querySelector("button[data-relay]")?.dataset.relay ?? null,
         one_line: boxes.every((b) => b.height > 0 && b.top >= fb.top - 0.5 && b.bottom <= fb.bottom + 0.5),
         whole: gb.left >= fb.left - 0.5 && gb.right <= fb.right + 0.5,
         sideways: document.documentElement.scrollWidth > innerWidth || foot.scrollWidth > foot.clientWidth + 1,
@@ -524,7 +526,8 @@ export function stageFacts(p) {
 
 /** Whether the stage is the phone alone and the bar a status bar (`stageFacts`), as every journey with a phone expects:
  *  none of its status on the stage or in the top bar, the bar one line with its five buttons (32 px high, 40 in the
- *  comfortable density; a phone's status line its three, 44 px high), whole, nothing scrolling sideways. */
+ *  comfortable density; a phone's status line its three, 44 px high), whole, nothing scrolling sideways. The gateway's
+ *  sign may stand among them: a test's browser reaches no site, a person's may. */
 export function stageAlone(f) {
   const line = f.shell === "phone";
   return (
