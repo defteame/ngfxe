@@ -788,6 +788,10 @@ While the bars are hidden in either of the last two, a notice that is no error w
 browser's own full screen, where there is one, is also asked for by the first touch after such a turn, as a browser gives
 it to a press alone.
 
+A camera or a microphone of this device that the phone has in use stays in sight with the bar hidden: a red mark with
+its sign stands in the arrow's place, and the arrow's name says it (*Show bar, camera in use*). A press brings the bar
+with its lamp, as before.
+
 *View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
 shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
 screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Words on command

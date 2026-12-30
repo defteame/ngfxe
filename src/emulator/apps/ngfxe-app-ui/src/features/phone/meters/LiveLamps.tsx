@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // This device's camera and microphone while the phone uses them, on a phone's bar (`../registry/meters.tsx`'s `line`):
 // a lamp each, lit in the live tone and there only while in use (*Camera in use*, *Microphone in use*), each opening
-// Configuration. The desktop's bar shows LIVE instead (`./LivePill.tsx`), which lets them go.
+// Configuration. The desktop's bar shows LIVE instead (`./LivePill.tsx`), which lets them go; with the bar hidden its
+// arrow says it (`../shell/BarCorner.tsx`).
 
 import { CameraIcon, MicIcon } from "lucide-react";
 import { memo } from "react";

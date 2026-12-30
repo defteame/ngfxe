@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-// LIVE while this device's camera or microphone is the phone's: never hidden; a click lets them go.
+// LIVE while this device's camera or microphone is the phone's; a click lets them go. With the bar hidden its arrow says
+// it (`../shell/BarCorner.tsx`), so it is never out of sight.
 
 import { cn } from "@ngfxe/ui-kit/utils";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 
+import { liveWhat } from "../../../model/status/meterWords";
 import { useApp, useAppStore } from "../../../store/context";
 
 /** This device's camera or microphone in use: a red mark while the phone has it, its title naming what is in use and
@@ -22,8 +24,8 @@ export function LivePill({
 }) {
   const store = useAppStore();
   const live = useApp((s) => s.live);
-  if (camera === null && mic === null) return null;
-  const what = camera !== null && mic !== null ? "camera and microphone" : camera !== null ? "camera" : "microphone";
+  const what = liveWhat(camera !== null, mic !== null);
+  if (what === null) return null;
   const about = (name: string, a: { name: string; description: string } | null) =>
     a?.name === name && a.description !== "" ? `${name}, ${a.description}` : name;
   const title =

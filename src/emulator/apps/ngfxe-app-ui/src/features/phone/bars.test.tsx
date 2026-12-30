@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The bars can be had back from every state of the page: hidden by their arrow or by a full screen, the page turned to
 // either side, a menu open, the window made narrow. Every state is followed by every other in one walk, and in each there
-// is one control, in the bars' corner, that brings them and takes them away; nothing else does, no clock either.
+// is one control, in the bars' corner, that brings them and takes them away; nothing else does, no clock either. And in
+// every state the page says that a camera or a microphone of this device is in use.
 
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -93,27 +94,28 @@ const menu = (h: Harness) => {
   s.setMenu(!(s.menu.panelOpen || s.menu.sheetOpen), "actions");
 };
 
-describe("the bar of a phone's window", () => {
-  const STEPS: Steps = {
-    press,
-    upright: () => {
-      turnPage(393, 700, 0);
-    },
-    "top left": () => {
-      turnPage(852, 335, 90);
-    },
-    "top right": () => {
-      turnPage(852, 335, 270);
-    },
-    "full screen": (h) => {
-      setImmersiveFrom(h.store.getState(), document.fullscreenElement === null);
-    },
-    touch: () => {
-      fireEvent.pointerUp(document.body, { pointerId: 1, pointerType: "touch" });
-    },
-    menu,
-  };
+/** What can come between on a phone's window. */
+const STEPS: Steps = {
+  press,
+  upright: () => {
+    turnPage(393, 700, 0);
+  },
+  "top left": () => {
+    turnPage(852, 335, 90);
+  },
+  "top right": () => {
+    turnPage(852, 335, 270);
+  },
+  "full screen": (h) => {
+    setImmersiveFrom(h.store.getState(), document.fullscreenElement === null);
+  },
+  touch: () => {
+    fireEvent.pointerUp(document.body, { pointerId: 1, pointerType: "touch" });
+  },
+  menu,
+};
 
+describe("the bar of a phone's window", () => {
   it.each([
     ["phone:everyday", {}],
     ["phone:wide", { skins: "wide" }],
@@ -245,5 +247,52 @@ describe("the bars of a larger window", () => {
         expect([at, there(), top(), controls().length]).toEqual([at, due, due, 1]);
       }
     });
+  });
+});
+
+describe("a camera or a microphone of this device in use", () => {
+  /** The phone has these now (a demo phone held still says no status of its own meanwhile). */
+  const use = (h: Harness, camera: string | null, mic: string | null) => {
+    act(() => {
+      const { phone } = h.store.getState();
+      if (phone === null) throw new Error("no phone");
+      const status = { ...phone.status, live_camera: camera, live_mic: mic };
+      h.store.setState({ phone: { ...phone, status } });
+    });
+  };
+  /** What says so on the page, none of it on a bar that is away. */
+  const said = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-live-lamp], [data-live], [data-live-sign]")]
+      .filter((e) => e.closest("[inert]") === null)
+      .map((e) => e.dataset.liveLamp ?? e.dataset.liveSign ?? e.textContent);
+  const arrow = () => controls()[0]?.getAttribute("aria-label");
+
+  it("is said in one place in every state of a phone's window", async () => {
+    inHand();
+    undo.push(fullScreenBrowser().end);
+    const h = await runningPhone("phone:wide", { mock: { still: true, skins: "wide" } });
+    use(h, "Camera", null);
+    walk(h, STEPS, (at) => {
+      expect([at, said(), arrow()]).toEqual([at, ["camera"], there() ? "Hide bar" : "Show bar, camera in use"]);
+    });
+  });
+
+  it("is said on the arrow in a larger window's full screen, and there while it is in use alone", async () => {
+    page(1440, 900);
+    const h = await runningPhone("phone:wide", { mock: { still: true, skins: "wide" } });
+    act(() => {
+      setImmersiveFrom(h.store.getState(), true);
+    });
+    const chevron = () => document.querySelectorAll("[data-bar-sign] path[d^='M0 .5']").length;
+    expect([said(), arrow(), chevron()]).toEqual([[], "Show bar", 1]);
+    use(h, null, "Microphone");
+    expect([said(), arrow(), chevron()]).toEqual([["microphone"], "Show bar, microphone in use", 0]);
+    use(h, "Camera", "Microphone");
+    expect([said(), arrow()]).toEqual([["camera and microphone"], "Show bar, camera and microphone in use"]);
+    press();
+    expect([said(), arrow(), chevron()]).toEqual([["LIVE camera and microphone"], "Hide bar", 1]);
+    press();
+    use(h, null, null);
+    expect([said(), arrow(), chevron()]).toEqual([[], "Show bar", 1]);
   });
 });

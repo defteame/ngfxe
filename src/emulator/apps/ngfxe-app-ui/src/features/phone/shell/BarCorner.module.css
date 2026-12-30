@@ -199,7 +199,7 @@
 
 /* a chevron that points the way the bar goes, out of the glass at its foot, and with the bar hidden the way it comes: it
    folds from the one to the other through a flat line, its line as thick all the way */
-.sign svg {
+.chevron {
   display: block;
   overflow: visible;
   width: 1rem;
@@ -211,23 +211,57 @@
   stroke-linejoin: round;
 }
 
-.corner[data-at="right"] svg {
+.corner[data-at="right"] .chevron {
   rotate: -90deg;
 }
 
-.corner[data-at="left"] svg {
+.corner[data-at="left"] .chevron {
   rotate: 90deg;
 }
 
-.sign path {
+.chevron path {
   transform-box: fill-box;
   transform-origin: center;
   transition: transform var(--dur-size) var(--ease-out);
   vector-effect: non-scaling-stroke;
 }
 
-.corner[data-away] path {
+.corner[data-away] .chevron path {
   transform: scaleY(-1);
+}
+
+/* what of this device is live, in the chevron's place: solid, so it is seen on the stage and on a phone's case alike, and
+   no deeper than the hidden bar's place. Two signs lie along the edge and end where one alone does: past it is the end of
+   the glass, or a phone's keys */
+.live {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: 0.5625rem;
+  background: var(--live);
+  color: var(--live-foreground);
+}
+
+.live svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.live:has(svg + svg) {
+  margin-right: 0.875rem;
+}
+
+.corner:is([data-at="right"], [data-at="left"]) .live {
+  flex-direction: column;
+  margin-right: 0;
+}
+
+.corner[data-at="right"] .live:has(svg + svg) {
+  margin-bottom: 0.875rem;
+}
+
+.corner[data-at="left"] .live:has(svg + svg) {
+  margin-top: 0.875rem;
 }
 
 /* how many notices wait, beside the sign: along a side towards the phone, whose keys begin under the arrow there */

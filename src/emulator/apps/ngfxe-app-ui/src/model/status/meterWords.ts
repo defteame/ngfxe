@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The running phone's status in the status bar's words: the DSP, the speed (whole, short, and as wide as it gets, so a
-// slot does not move) and the network.
+// slot does not move), the network, and what of this device is live.
 
 import type { PhoneStatus, DspMode } from "../../core/types";
 
@@ -60,4 +60,10 @@ export function networkWords(
   if (status.net === "off") return "No network";
   if (status.net === "searching") return status.powered && status.drawn ? "Searching…" : "—";
   return status.net_name === "" ? "Registered" : status.net_name;
+}
+
+/** What of this device the phone has now, in words; null: nothing. */
+export function liveWhat(camera: boolean, mic: boolean): "camera" | "microphone" | "camera and microphone" | null {
+  if (camera) return mic ? "camera and microphone" : "camera";
+  return mic ? "microphone" : null;
 }

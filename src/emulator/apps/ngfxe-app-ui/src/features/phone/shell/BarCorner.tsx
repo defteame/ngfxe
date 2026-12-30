@@ -4,7 +4,11 @@
 // status bar. It is the page's, over the bars and the stage, and the same element whether they show or not, so a finger
 // has it at the same place either way. Its sign points the way the bars go, or come: it folds over as they slide, and can
 // turn back anywhere on the way. What a press does is `barsOf`'s (`../../../shared/layout/shell.ts`).
+//
+// While this device's camera or microphone is the phone's, its sign in the bar says so (`../registry/meters.tsx`). With
+// the bar hidden that is said here: a mark in the live tone stands in the chevron's place, and the button's name has it.
 
+import { CameraIcon, MicIcon } from "lucide-react";
 import { useRef } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -12,7 +16,8 @@ import { useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
 import { overStage, useFloatProfile, useMeasureTab, useTabWide } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
-import { useAppStore } from "../../../store/context";
+import { liveWhat } from "../../../model/status/meterWords";
+import { useApp, useAppStore } from "../../../store/context";
 import { useBars } from "../immersive";
 import { usePhoneUi } from "../PhoneUi";
 import styles from "./BarCorner.module.css";
@@ -30,11 +35,14 @@ export function BarCorner() {
   // the notices held while there was no bar, counted here until the bar's own App button does
   const { unseen } = useHeldNotices();
   const held = shown ? 0 : unseen;
+  const camera = useApp((s) => !shown && s.phone !== null && s.phone.status.live_camera !== null);
+  const mic = useApp((s) => !shown && s.phone !== null && s.phone.status.live_mic !== null);
+  const live = liveWhat(camera, mic);
   const wide = useTabWide();
   const tab = useRef<HTMLDivElement>(null);
   useMeasureTab(tab, useFloatProfile(), arrow && !shown, overStage);
   if (!arrow) return null;
-  const words = BAR_WORDS[shown ? "hide" : "show"];
+  const words = BAR_WORDS[shown ? "hide" : "show"] + (live === null ? "" : `, ${live} in use`);
   return (
     <div
       ref={tab}
@@ -60,9 +68,16 @@ export function BarCorner() {
         }}
       />
       <span className={styles.sign} aria-hidden="true" data-bar-sign="">
-        <svg viewBox="0 0 16 8">
-          <path d="M0 .5 8 7.5 16 .5" />
-        </svg>
+        {live === null ? (
+          <svg viewBox="0 0 16 8" className={styles.chevron}>
+            <path d="M0 .5 8 7.5 16 .5" />
+          </svg>
+        ) : (
+          <span className={styles.live} data-live-sign={live}>
+            {camera ? <CameraIcon /> : null}
+            {mic ? <MicIcon /> : null}
+          </span>
+        )}
         {held > 0 ? <HeldBadge n={held} /> : null}
       </span>
     </div>

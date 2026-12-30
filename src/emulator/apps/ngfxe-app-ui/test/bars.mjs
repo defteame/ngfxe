@@ -14,12 +14,17 @@
 // Before the walk two fingers on the bar are tried: they zoom nothing. Over a menu they are the browser's own zoom of the
 // page, and the page zoomed so is brought back by two fingers on the bar.
 //
-// `--phones`: some of them, by commas; `--shots DIR`: a picture where something is wrong.
+// `live`: the browser's made-up camera and microphone in the phone's use, the page has a sign of both in sight (whole in
+// the window, nothing over it) with the bar there and without it, in a computer's window and its full screen and in a
+// phone's window on its side.
+//
+// `--phones`: some of them, by commas (`live` among them); `--shots DIR`: a picture where something is wrong, and of
+// each look of `live`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { state } from "./drive.mjs";
+import { choose, click, configure, openView, powerOn, saveConfig, state } from "./drive.mjs";
 
 /** A phone held upright, one held on its side and one that is so while it is open. */
 const PHONES = {
@@ -120,13 +125,107 @@ function everyPair(n) {
   return walk.reverse();
 }
 
+/** What says that a camera or a microphone is live and is seen: whole in the window, and nothing over it. */
+const LIVE = `[...document.querySelectorAll("[data-live-lamp], [data-live], [data-live-sign]")].filter((e) => {
+  const r = e.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return false;
+  // the arrow's sign lets a press through to the arrow's button: not for this look
+  e.style.pointerEvents = "auto";
+  const over = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  e.style.pointerEvents = "";
+  return e.contains(over);
+}).map((e) => e.dataset.liveSign ?? e.dataset.liveLamp ?? e.querySelector("button").textContent)`;
+
+/** The looks of `live`: what is seen in each, by its words, and what is wrong. */
+async function live({ page, url, shots }) {
+  const at = new URL(url);
+  at.search = "?core=demo&skins=wide";
+  const extra = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--window-size=1440,900"];
+  const { b, p, errors } = await page({ at: at.href, extra });
+  const seen = {};
+  const look = async (name) => {
+    await sleep(700);
+    seen[name] = await p.eval(LIVE);
+    if (shots === null) return;
+    const { data } = await p.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(shots, `live-${name.replaceAll(" ", "-")}.png`), Buffer.from(data, "base64"));
+  };
+  const away = `document.querySelector("[data-bar-corner][data-away]") !== null`;
+  const barsBack = async () => {
+    await click(p, "[data-bar-toggle]", "");
+    await until(() => p.eval(`!(${away}) || null`), 5000, "the bar there");
+  };
+  try {
+    const { name } = PHONES.wide;
+    await until(async () => (await state(p))?.phase === "ready" || null, 60000, "the app's Home");
+    await configure(p, name);
+    for (const kind of ["camera", "mic"]) {
+      await choose(p, kind, "ask");
+      await until(async () => (await state(p))?.live[kind].chosen ?? null, 30000, `the browser's ${kind}`);
+    }
+    await saveConfig(p);
+    await powerOn(p, 1, name);
+    const named = async () => {
+      const now = (await state(p))?.live.status;
+      return now?.camera && now.mic ? now : null;
+    };
+    await until(named, 30000, "the phone's status naming both");
+    await look("a computer");
+    await openView(p);
+    await click(p, '[data-item="immersive"]', "");
+    await until(() => p.eval(`${away} || null`), 5000, "the bars gone");
+    await look("a computer in full screen");
+    await barsBack();
+    await look("its bars back");
+    await openView(p);
+    await click(p, '[data-item="immersive"]', "");
+    const { width, height, angle, safe } = HELD.left;
+    await p.send("Emulation.setSafeAreaInsetsOverride", { insets: safe });
+    await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await p.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 2,
+      mobile: true,
+      screenOrientation: { type: "landscapePrimary", angle },
+    });
+    await until(() => p.eval(`${away} || null`), 5000, "a phone's window");
+    await look("a phone on its side");
+    await barsBack();
+    await look("its bar there");
+  } catch (e) {
+    errors.push(String(e.message ?? e));
+    await look("failed").catch(() => undefined);
+  } finally {
+    await b.close();
+  }
+  const [both, bar] = [["camera and microphone"], ["LIVE camera and microphone"]];
+  const due = {
+    "a computer": bar,
+    "a computer in full screen": both,
+    "its bars back": bar,
+    "a phone on its side": both,
+    "its bar there": ["camera", "mic"],
+  };
+  const bad = Object.entries(due)
+    .filter(([name, is]) => JSON.stringify(seen[name]) !== JSON.stringify(is))
+    .map(([name, is]) => ({ at: `live: ${name}`, due: is, seen: seen[name] ?? null }));
+  if (errors.length > 0) bad.push({ at: "live", errors });
+  return { seen, bad };
+}
+
 export async function bars({ page, url, opt }) {
-  const only = opt("--phones", null)?.split(",") ?? Object.keys(PHONES);
+  const only = opt("--phones", null)?.split(",") ?? [...Object.keys(PHONES), "live"];
   const shots = opt("--shots", null);
   if (shots !== null) mkdirSync(shots, { recursive: true });
   const bad = [];
   const steps = {};
-  for (const id of only) {
+  if (only.includes("live")) {
+    const looked = await live({ page, url, shots });
+    steps.live = looked.seen;
+    bad.push(...looked.bad);
+  }
+  for (const id of only.filter((x) => x !== "live")) {
     const phone = PHONES[id];
     const at = new URL(url);
     at.search = "";
