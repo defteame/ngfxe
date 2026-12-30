@@ -1418,7 +1418,7 @@ impl Wd2Builder {
             n.fab.d.gpio.drive(u32::from(line), Some(false));
         }
         n.spawn.clone_from(&accel.spawn);
-        n.fab.beside = Some(crate::beside::Beside::boxed((node, machine, knobs), accel));
+        n.fab.beside = Some(crate::beside::boxed((node, machine, knobs), accel));
         // an earlier session's profile: its blocks made at first meeting once a switch turns their translator on; one not
         // this firmware's leaves the start cold
         if let Some(p) = &knobs.xlat_profile {

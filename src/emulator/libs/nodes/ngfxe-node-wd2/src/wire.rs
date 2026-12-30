@@ -24,7 +24,7 @@ use ngfxe_emu_core::{Processor, ResultCode};
 use ngfxe_emu_state::{Loader, Saver, Visit, Visitor};
 use ngfxe_part_audio::Mic;
 use ngfxe_subsys_lead3::agent::{Agent, AgentSave};
-use ngfxe_subsys_lead3::ahead::Pace;
+use ngfxe_subsys_lead3::beside::{Ears, Making, Near};
 use ngfxe_subsys_lead3::line::{self, MAKE, Wired, vec_bytes};
 
 use crate::Wd2Options;
@@ -33,13 +33,13 @@ use crate::fabric::Fab;
 use crate::levers::Levers;
 use crate::node::Wd2Node;
 use crate::room::Taken;
-use crate::second::{Body, Counts, Ears, Start, Truth, Twin};
+use crate::second::{Body, Counts, Start, Truth, Twin};
 
 /// The name in a refusal.
 const NAME: &str = "two-cores";
 
 /// One end's means.
-pub(crate) struct Wire {
+pub struct Wire {
     /// The core whose visit is the DSP's.
     spare: Agent<Fab>,
     /// The far end's sounds told.
@@ -331,11 +331,8 @@ pub(crate) struct Make {
     /// Its DSP's code is translated.
     pub(crate) xlat: bool,
     pub(crate) levers: Levers,
-    /// The places its translator may take before it begins anew.
-    pub(crate) places: u32,
-    /// Steps between its kept points; it stays out where the DSP has nothing to do too.
-    pub(crate) every: u64,
-    pub(crate) idle: bool,
+    /// How it is to run.
+    pub(crate) making: Making,
     pub(crate) mailbox: Option<MailboxLayout>,
     pub(crate) air: AirConfig,
     /// What its network is built of.
@@ -349,9 +346,9 @@ impl Make {
         self.board = String::from_utf8(b).unwrap_or_default();
         v.bool(&mut self.xlat);
         self.levers.visit(v);
-        v.u32(&mut self.places);
-        v.u64(&mut self.every);
-        v.bool(&mut self.idle);
+        v.u32(&mut self.making.places);
+        v.u64(&mut self.making.every);
+        v.bool(&mut self.making.idle);
         let mut some = self.mailbox.is_some();
         v.bool(&mut some);
         if some {
@@ -385,9 +382,11 @@ impl Make {
             board: String::new(),
             xlat: false,
             levers: Levers::default(),
-            places: 0,
-            every: 0,
-            idle: false,
+            making: Making {
+                places: 0,
+                every: 0,
+                idle: false,
+            },
             mailbox: None,
             air: AirConfig::default(),
             net: Vec::new(),
@@ -419,11 +418,8 @@ pub fn serve(
             NodeBuildOptions::default(),
             crate::beside::quiet_knobs(&knobs),
         );
-        let pace = Pace {
-            every: m.every,
-            idle: if m.idle { None } else { Some(crate::beside::IDLE) },
-        };
-        Wd2Node::twin(&of, net(&m.net)?, m.levers, (m.xlat, None, m.places), pace)
+        let places = m.making.places;
+        Wd2Node::twin(&of, net(&m.net)?, m.levers, (m.xlat, None, places), m.making.pace())
     };
     let Some(s) = made() else { return false };
     line::serve(s, Wire::new(), l);

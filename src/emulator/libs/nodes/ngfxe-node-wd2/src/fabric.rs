@@ -22,6 +22,7 @@ use ngfxe_emu_core::{AccessAttrs, AccessCtx, Ctx, IrqInputs, MasterId, Origin, S
 use ngfxe_emu_instruments::flash_check::FlashSpace;
 use ngfxe_emu_instruments::isa::IsaTap;
 use ngfxe_emu_instruments::observer::Observer;
+use ngfxe_subsys_lead3::beside::Beside;
 use ngfxe_subsys_lead3::instance::Lead3Instance;
 
 use crate::battery::power_peers;
@@ -125,7 +126,7 @@ pub struct Fab {
     /// Not state.
     pub(crate) cut: (u64, u64),
     /// The DSP on a processor core of its own ([`crate::beside`]). Not state.
-    pub(crate) beside: Option<Box<crate::beside::Beside>>,
+    pub(crate) beside: Option<Box<Beside<Fab>>>,
     /// ... and it is out there.
     pub(crate) away: bool,
     /// On the DSP's own node, its record ([`crate::second`]). Not state.

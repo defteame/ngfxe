@@ -103,11 +103,11 @@ mod xlat_profile;
 #[path = "xlat_profile_none.rs"]
 mod xlat_profile;
 
-pub use beside::TwoCoresStats;
 pub use board::{BoardFacts, NorBank, RamWindow, board_facts};
 pub use builder::Wd2Builder;
 pub use config::Wd2Options;
 pub use lead::LeadStats;
+pub use ngfxe_subsys_lead3::beside::TwoCoresStats;
 pub use ngfxe_subsys_lead3::line::MAKE;
 #[cfg(not(target_arch = "wasm32"))]
 pub use ngfxe_subsys_lead3::pipe;

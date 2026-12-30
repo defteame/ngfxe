@@ -217,7 +217,7 @@ impl Fab {
         if let Some((m, _)) = quiet
             && self.away
         {
-            let loud = crate::beside::Loud {
+            let loud = ngfxe_subsys_lead3::beside::Loud {
                 moved: !same,
                 due: crate::quiet::due(m, &self.d, self.levers.ctsi_edges, own),
                 until: self.quiet_until,

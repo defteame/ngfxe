@@ -42,6 +42,7 @@ use ngfxe_emu_core::{
 };
 use ngfxe_emu_instruments::panic::GuestPeek;
 use ngfxe_emu_state::{Visit, Visitor};
+use ngfxe_subsys_lead3::beside::{Near, NearNode};
 use ngfxe_subsys_lead3::instance::{DspIoSection, DspMemSection};
 
 use crate::bluetooth::AIR_WAITS;
@@ -1219,7 +1220,7 @@ impl PhoneIo for Wd2Node {
         self.fab
             .beside
             .as_deref()
-            .map_or(&crate::levers::ALL, |b| crate::levers::app(b.board()))
+            .map_or(&crate::levers::ALL, |b| crate::levers::app(b.own.0.board.id))
     }
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
@@ -1430,7 +1431,7 @@ impl PhoneIo for Wd2Node {
             return false;
         }
         let hz = crate::TIME_BASE.step_hz();
-        self.beside_hears(|m, _| m.set_live(live.then_some(hz)));
+        self.fab.beside_hears(|m, _| m.set_live(live.then_some(hz)));
         true
     }
 
@@ -1438,12 +1439,13 @@ impl PhoneIo for Wd2Node {
         if mic != 0 {
             return false;
         }
-        self.beside_hears(|m, now| m.live_push(now, samples, target).is_some())
+        self.fab
+            .beside_hears(|m, now| m.live_push(now, samples, target).is_some())
     }
 
     fn mic_restart(&mut self, mic: usize) {
         if mic == 0 {
-            self.beside_hears(|m, _| m.live_reset());
+            self.fab.beside_hears(|m, _| m.live_reset());
         }
     }
 

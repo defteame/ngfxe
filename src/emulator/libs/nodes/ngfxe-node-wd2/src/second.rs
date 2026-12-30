@@ -25,6 +25,7 @@ use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
 use ngfxe_ip_upp::uif::codec::UifCodec;
 use ngfxe_subsys_lead3::agent::{AgentSave, Inputs};
 use ngfxe_subsys_lead3::ahead::{Kind, Log, Rec, Replaced, Runner};
+use ngfxe_subsys_lead3::beside::{Ears, Near};
 use ngfxe_subsys_lead3::bus as lead3;
 use ngfxe_subsys_lead3::instance::{Foreign, IO, MEM};
 
@@ -54,7 +55,7 @@ pub(crate) enum Why {
 }
 
 /// The machine's blocks as the DSP finds them at one point, copied.
-pub(crate) struct Truth {
+pub struct Truth {
     pub(crate) step: u64,
     pub(crate) ctsi: Box<Ctsi>,
     pub(crate) side: Box<DspSide>,
@@ -88,7 +89,7 @@ pub(crate) struct Counts {
 }
 
 /// The DSP itself: its core, its memory, its counts.
-pub(crate) struct Body {
+pub struct Body {
     pub(crate) agent: AgentSave,
     /// Its internal RAM, its 32 KiB, its large RAM ([`Fab::own_stores`]).
     pub(crate) memory: [Vec<u8>; 3],
@@ -104,18 +105,15 @@ pub(crate) struct Body {
 /// (`ngfxe-core`'s `src/second.ts`: `BODY_BYTES`). What is left over comes the next time.
 const BLOCKS_HOME: usize = 1 << 18;
 
-/// What a live microphone has queued ([`ngfxe_part_audio::Mic::live_queued`]); `None` where none is live.
-pub(crate) type Ears = Option<(u64, Vec<i16>)>;
-
 /// What it starts out with.
-pub(crate) struct Start {
+pub struct Start {
     pub(crate) body: Body,
     pub(crate) truth: Box<Truth>,
     pub(crate) steps: u64,
 }
 
 /// What a kept point holds of the DSP's beside its core.
-pub(crate) struct Kept {
+pub struct Kept {
     iram: Vec<u8>,
     counts: Counts,
 }
@@ -126,7 +124,7 @@ pub(crate) struct Side {
     pub(crate) log: Log<Truth>,
     audio: u16,
     pub(crate) voice: bool,
-    /// The frame its receiver heard last ([`Fab::air`]).
+    /// The frame its receiver heard last ([`Near::air`]).
     air: Option<u64>,
     /// The last quiet port access brought its block's due nearer: the machine's quiet window may have to end there.
     pub(crate) nearer: bool,
@@ -200,34 +198,6 @@ impl Fab {
         d.n_flash_read_busy = c.read_busy;
     }
 
-    /// The blocks as the DSP finds them now, with the SDRAM's page around data word `word` where one is named; `None`
-    /// where they cannot be copied.
-    pub(crate) fn truth(&self, word: Option<u32>) -> Option<Box<Truth>> {
-        let d = &*self.d;
-        let page = word
-            .map(words::byte_of)
-            .filter(|b| in_sdram(*b))
-            .and_then(|b| self.dsp_place(b));
-        Some(Box::new(Truth {
-            step: self.cx.now,
-            ctsi: d.ctsi.clone(),
-            side: d.lle.clone()?,
-            mmi: d.lead3mmi.clone(),
-            dspmif: d.dspmif.clone(),
-            codec: d.sound.codec.clone(),
-            net: d.net.twin()?,
-            audio: d.uem.codec_control(),
-            voice: self.voice_link(),
-            lport: d.voice_port(),
-            api: self.mem.stores.bytes(d.api_ram).to_vec(),
-            sdram: page.map_or((0, Vec::new()), |(s, off)| {
-                let at = off & !(PAGE - 1);
-                (at, self.mem.stores.bytes(s)[at as usize..(at + PAGE) as usize].to_vec())
-            }),
-            mic: None,
-        }))
-    }
-
     /// Takes the machine's blocks for this node's own.
     pub(crate) fn take_truth(&mut self, t: Truth) {
         assert_eq!(t.step, self.cx.now, "the blocks' step");
@@ -258,26 +228,6 @@ impl Fab {
         if let Some(d) = self.dsp.as_deref_mut() {
             d.events += 1;
         }
-    }
-
-    /// The frame on the air at the receiver, by the due of the one after it.
-    pub(crate) fn air(&self) -> Option<u64> {
-        self.d.lle.as_deref()?.cell.as_deref()?.bts.next_due()
-    }
-
-    /// A sum of what every timeslot of that frame sends.
-    pub(crate) fn air_sum(&self) -> u64 {
-        let Some(c) = self.d.lle.as_deref().and_then(|l| l.cell.as_deref()) else {
-            return 0;
-        };
-        // FNV-1a
-        let mut h = 0xCBF2_9CE4_8422_2325_u64;
-        for tn in 0..8 {
-            for &bit in &c.bts.burst(tn).bits {
-                h = (h ^ u64::from(bit)).wrapping_mul(0x0100_0000_01B3);
-            }
-        }
-        h
     }
 
     fn second_due(&self) -> u64 {
@@ -557,7 +507,7 @@ pub(crate) fn mcu_alone(dev: DevId, off: u32) -> bool {
 }
 
 /// The second node.
-pub(crate) struct Twin(pub(crate) Wd2Node);
+pub struct Twin(pub(crate) Wd2Node);
 
 impl Runner for Twin {
     type Truth = Truth;

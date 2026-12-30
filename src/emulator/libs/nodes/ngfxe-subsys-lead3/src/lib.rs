@@ -29,6 +29,7 @@ pub mod agent;
 pub mod agent;
 mod agent_types;
 pub mod ahead;
+pub mod beside;
 pub mod bus;
 pub mod code;
 pub mod dma;
