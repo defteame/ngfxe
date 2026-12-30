@@ -361,6 +361,7 @@ pub fn keymap() -> Vec<Vec<u8>> {
     vec![
         ngfxe_app_model::keymap::DEFAULT_TEXT.as_bytes().to_vec(),
         b"[keys]\nKeyA = 2\nNumpad8 = up\nF1 = lsk\n".to_vec(),
+        b"[keys]\nNumpad8 =\nF1 = lsk\n[shortcuts.web]\n5 = save\n".to_vec(),
     ]
 }
 

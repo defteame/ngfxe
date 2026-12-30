@@ -665,7 +665,8 @@ impl KeyMap {
     }
 
     /// The map as text, one line per entry, in order, in W3C names: `[keys]`, then `[keys.keyboard]` where it has
-    /// lines; the keys that go by their names have none. It parses back to the same map.
+    /// lines; the keys that go by their names have none. Its lines parse back to the same lines. What a text took away
+    /// (`PC KEY =`, a shortcut on the key) is in no map: read back, such a key goes by its name again.
     #[must_use]
     pub fn format(&self) -> String {
         let mut out = String::from("[keys]\n");
@@ -1052,6 +1053,15 @@ mod tests {
             format,
             "the text of a map with both sections reads as it was"
         );
+        // a key taken away is in no line of the map, so its text has the other lines alone
+        let away = parse(
+            &in_page("[keys]\n8 =\nF1 = 1\n"),
+            Some(PhoneKeys::of(&["1", "8"])),
+            false,
+        )
+        .map;
+        assert_eq!(away.lookup(KeySpec::new(Code::Digit8, Mods::NONE)), None);
+        assert_eq!(away.format(), "[keys]\nF1 = 1\n");
     }
 
     #[test]

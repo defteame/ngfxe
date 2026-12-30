@@ -94,9 +94,10 @@ const PHONE_KEYS: &[&str] = &[
 ];
 
 /// The apps' key map (`ngfxe_app_model::keymap`), read as the built-in map is (every phone-key name as written) and as
-/// a phone's page reads it (against its key names). The map the page found, formatted back, must parse to the same
-/// keys and targets (the format's contract; an entry's `line` is where it was read, which formatting changes), with no
-/// error where the text had none and no shortcut moved (the format writes `[keys]` alone: a map the page refuses for a
+/// a phone's page reads it (against its key names). The lines of the map the page found, formatted back, must parse to
+/// the same keys and targets (the format's contract; an entry's `line` is where it was read, which formatting changes;
+/// a key that goes by its name has none, and one that the text took away does so again), with no error where the text
+/// had none and no shortcut moved (the format writes `[keys]` alone: a map the page refuses for a
 /// key the browser keeps is refused again, and a moved `[shortcuts.web]` shortcut is back on its built-in key). Without
 /// a names list the contract has a known gap: a name ending in a CR before a `; comment` is taken as written (the
 /// comment cut trims only spaces and tabs) and does not survive formatting. Read by a phone with fewer keys, a line for
@@ -118,7 +119,10 @@ pub fn keymap(data: &[u8]) {
         fewer.errors,
         parsed.errors
     );
-    let pairs = |m: &keymap::KeyMap| m.entries.iter().map(|e| (e.key, e.target.clone())).collect::<Vec<_>>();
+    let pairs = |m: &keymap::KeyMap| {
+        let lines = m.entries.iter().filter(|e| e.line > 0);
+        lines.map(|e| (e.key, e.target.clone())).collect::<Vec<_>>()
+    };
     let moved_none = parsed.shortcuts == keymap::parse("", None, false).shortcuts;
     assert!(
         pairs(&again.map) == pairs(&parsed.map) && (again.errors.is_empty() || !parsed.is_ok() || !moved_none),
