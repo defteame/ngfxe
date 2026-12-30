@@ -148,6 +148,13 @@ fn repeat_inner<B: C55xBus>(
     if cond.is_some() {
         writes.push(Field::CSR);
     }
+    // a multiply-and-add: its iterations but the last as one sum, ahead of the loop, where nothing stands against it
+    if cond.is_none() && !io {
+        let sp = t.save_point();
+        if sums::ahead(t, bd).is_err() {
+            t.roll(&sp);
+        }
+    }
     // whether the block can make the pass where the condition fails: a dry run of it
     let ends_here = cond.is_some() && !io && t.opts.bus.has(BusRules::FAILING_PASS) && {
         let sp = t.save_point();

@@ -5,6 +5,7 @@
 //! `LMS`, `SQDST`, `ABDST`, `FIRSADD`/`FIRSSUB`.
 
 use super::*;
+use crate::front::sums::{Product, Sum};
 
 /// What a MAC's product is accumulated with (`mac::Acc`).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -70,6 +71,74 @@ fn dual_mac_kind(bits: &str) -> Option<(Option<Acc>, Acc)> {
         "10000101 mmmmmmnn nnnn01cc uwddbbgr" => (Some(Sub), Sub),
         _ => return None,
     })
+}
+
+/// **A multiply-and-add whose repeats are a sum** ([`crate::front::sums`]): products of words at pointers that walk,
+/// each added to the accumulator it is kept in or taken from it, nothing rounded on the way.
+///
+/// # Errors
+/// Any other row or form.
+pub(in crate::front) fn sum_of<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<Sum> {
+    let not = no("no sum of products");
+    let minus = |how: Acc| match how {
+        Acc::Add => Ok(false),
+        Acc::Sub => Ok(true),
+        Acc::None | Acc::AddShr => Err(not),
+    };
+    if o.f(b'r') == 1 {
+        return Err(not);
+    }
+    let bits = o.row().bits;
+    let (acs, acd) = (o.f(b's') as u8 & 3, o.f(b'd') as u8 & 3);
+    let (m, g) = (dm_of(t)?, o.f(b'g') == 1);
+    let (u, w) = (o.f(b'u') == 1, o.f(b'w') == 1);
+    // `in17x`: under SXMD = 0 a signed input may stop
+    let open = |uns: &[bool]| !m.sxmd && uns.contains(&false);
+    let product = |acc: u8, minus: bool, of: [(usize, bool); 2]| Product { acc, minus, of };
+    if let Some((first, second)) = dual_mac_kind(bits) {
+        if open(&[u, w]) {
+            return Err(not);
+        }
+        let [x, y] = ea::dual_walks(t, o)?;
+        let c = ea::cmem_walk(t, o)?;
+        let products = match first {
+            Some(first) => {
+                let b = o.f(b'b') as u8 & 3;
+                dp::two_results(acd, b)?;
+                vec![
+                    product(acd, minus(first)?, [(0, u), (2, w)]),
+                    product(b, minus(second)?, [(1, u), (2, w)]),
+                ]
+            }
+            None => vec![product(acd, minus(second)?, [(1, u), (2, w)])],
+        };
+        return Sum::of(vec![(x, first.is_some()), (y, true), (c, true)], products, m.m40_if(g));
+    }
+    let with_t3 = |s: Sum| Sum {
+        t3: o.f(b'U') == 1,
+        ..s
+    };
+    match bits {
+        "10000110 mmmmmmnn nnnnssdd 001guwUr" | "10000110 mmmmmmnn nnnnssdd 011guwUr" => {
+            if acs != acd || open(&[u, w]) {
+                return Err(not);
+            }
+            let [x, y] = ea::dual_walks(t, o)?;
+            let products = vec![product(acd, bits.ends_with("011guwUr"), [(0, u), (1, w)])];
+            Sum::of(vec![(x, true), (y, true)], products, m.m40_if(g)).map(with_t3)
+        }
+        "11010001 MMMMMMMM Urdd01cc" | "11010001 MMMMMMMM Urdd10cc" => {
+            let (s, c) = (ea::smem_walk(t, o)?, ea::cmem_walk(t, o)?);
+            let products = vec![product(acd, bits.ends_with("10cc"), [(0, false), (1, false)])];
+            Sum::of(vec![(s, true), (c, true)], products, m).map(with_t3)
+        }
+        "11010010 MMMMMMMM Urdd10ss" | "11010010 MMMMMMMM Urdd11ss" if acs == acd => {
+            let s = ea::smem_walk(t, o)?;
+            let products = vec![product(acd, bits.ends_with("11ss"), [(0, false); 2])];
+            Sum::of(vec![(s, true)], products, m).map(with_t3)
+        }
+        _ => Err(not),
+    }
 }
 
 /// `mac::t3`: T3 takes `v` where the row's `U` bit asks (`[T3 = ]`).

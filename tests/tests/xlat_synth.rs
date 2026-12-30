@@ -48,6 +48,8 @@ mod rev2;
 mod rptcc;
 #[path = "xlat_synth/softad.rs"]
 mod softad;
+#[path = "xlat_synth/sums.rs"]
+mod sums;
 #[path = "xlat_synth/wide.rs"]
 mod wide;
 

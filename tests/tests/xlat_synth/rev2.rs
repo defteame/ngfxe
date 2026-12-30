@@ -12,7 +12,7 @@ use ngfxe_cpu_c55x::{Mode, StatusLayout};
 use ngfxe_xlat_native::{Native, NativeOptions};
 
 /// Runs `f` with this thread's cases on cores of revision 2.
-fn rev2<T>(f: impl FnOnce() -> T) -> T {
+pub(super) fn rev2<T>(f: impl FnOnce() -> T) -> T {
     MODEL.set(RefModel::Rev2);
     let t = f();
     MODEL.set(RefModel::Lead3Mdp);

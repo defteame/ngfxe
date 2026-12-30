@@ -44,6 +44,7 @@ use ngfxe_xlat::ir::Val;
 
 #[cfg(feature = "copr")]
 pub(super) use copr::{Held, member as copr_member, place as copr_place};
+pub(super) use mac::sum_of;
 
 /// The 40-bit mask (the accumulators', [`ngfxe_cpu_c55x::regs::AC_MASK`]).
 pub(super) const M40: i64 = ngfxe_cpu_c55x::regs::AC_MASK as i64;

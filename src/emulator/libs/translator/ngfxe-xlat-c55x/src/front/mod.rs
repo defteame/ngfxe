@@ -38,6 +38,7 @@ mod key;
 mod loops;
 mod options;
 mod rows;
+mod sums;
 mod tx;
 mod tx_mem;
 
@@ -48,7 +49,7 @@ pub use key::{
 pub use options::{BusRules, CoreModel, FrontOptions, IoMode, Unit};
 pub(crate) use tx::Tx;
 
-use block::{assume_key, budget_marks, budget_ok, resume_site, segment_need};
+use block::{assume_key, budget_holds, budget_mark, budget_marks, budget_ok, resume_site, segment_need};
 use bundle::bundle;
 use commit::{commit, row_checked};
 use fetch::{fill_here, local_fits, setup_fetches};

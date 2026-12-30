@@ -83,12 +83,17 @@ fn circ_size(t: &mut Tx, k: usize) -> Translated<i64> {
     Ok(bk)
 }
 
-/// Pointer `v`'s index in a buffer of `bk` words, not 0, and the mask that takes it. On the Lead3 guarded inside the
-/// buffer: an index outside is the interpreter's (`L3-CIRC-INDEX`). Revision 2's is taken from wherever it is
-/// (`R2-CIRC-INDEX`).
-fn circ_index(t: &mut Tx, bk: i64, v: Val) -> Translated<(i64, Val)> {
+/// The bits of a pointer that are its index in a buffer of `bk` words, not 0.
+const fn index_mask(bk: i64) -> i64 {
     let nbits = 16 - (bk as u16).leading_zeros();
-    let mask: i64 = if nbits >= 16 { 0xFFFF } else { (1 << nbits) - 1 };
+    if nbits >= 16 { 0xFFFF } else { (1 << nbits) - 1 }
+}
+
+/// Pointer `v`'s index in a buffer of `bk` words, not 0, and the mask that takes it ([`index_mask`]). On the Lead3
+/// guarded inside the buffer: an index outside is the interpreter's (`L3-CIRC-INDEX`). Revision 2's is taken from
+/// wherever it is (`R2-CIRC-INDEX`).
+fn circ_index(t: &mut Tx, bk: i64, v: Val) -> Translated<(i64, Val)> {
+    let mask = index_mask(bk);
     let index = t.b.and(v, Val::C(mask));
     if !t.rev2() {
         let ok = t.b.ltu(index, Val::C(bk));
@@ -183,6 +188,140 @@ fn known(t: &mut Tx, f: Field, snap: i64) -> Translated<i64> {
             Ok(snap)
         }
     }
+}
+
+/// **An indirect operand that walks**: a repeat's every iteration takes the word at the pointer and moves it by one
+/// step, the same each time ([`super::sums`]).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Walk {
+    /// The pointer and its value before the repeat.
+    pub(super) field: Field,
+    pub(super) at: Val,
+    /// The step.
+    pub(super) step: Step,
+    /// The buffer it moves round, and the buffer's start, added to the pointer (0 for a linear one).
+    pub(super) ring: Option<Ring>,
+    pub(super) start: Val,
+    /// What its page adds to a fast-path address ([`Tx::data`]).
+    pub(super) page: i64,
+}
+
+/// A walk's step: a constant, or a register's signed value added or subtracted.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Step {
+    By(i64),
+    Up(Val),
+    Down(Val),
+}
+
+/// A circular buffer's size in words, not 0, and the pointer's bits that are its index.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Ring {
+    pub(super) size: i64,
+    pub(super) mask: i64,
+}
+
+/// Pointer `p` under `m` as a walk; `circ`: whether it is circular.
+///
+/// # Errors
+/// A modifier that is no step after the address, a page not known here or outside the fast path's, a linear pointer on
+/// the registers at the block's entry, C54CM (whose T0 is AR0, a pointer itself).
+fn walk(t: &mut Tx, p: Ptr, m: Modifier, circ: bool) -> Translated<Walk> {
+    if t.mode(Mode::C54cm)? {
+        return Err(no("a walk under C54CM"));
+    }
+    let snap = match p {
+        Ptr::Ar(n) => t.snap.ar[usize::from(n & 7)],
+        Ptr::Cdp => t.snap.cdp,
+    };
+    if !circ && u32::from(snap) < MMR_END {
+        return Err(no("a walk from the registers"));
+    }
+    let page = match page(t, p)? {
+        Val::C(0) => 0,
+        Val::C(1) if t.opts.pages > 1 => 1 << 16,
+        _ => return Err(no("a walk past the fast path's pages")),
+    };
+    let step = match m {
+        Modifier::None => Step::By(0),
+        Modifier::PostInc => Step::By(1),
+        Modifier::PostDec => Step::By(-1),
+        Modifier::PostAddT0 => Step::Up(t.rd_ad(Field::T[0])),
+        Modifier::PostSubT0 => Step::Down(t.rd_ad(Field::T[0])),
+        Modifier::PostAddT1 => Step::Up(t.rd_ad(Field::T[1])),
+        Modifier::PostSubT1 => Step::Down(t.rd_ad(Field::T[1])),
+        _ => return Err(no("no walk: its pointer does not move by a step after the address")),
+    };
+    let (mut ring, mut start) = (None, Val::C(0));
+    if circ {
+        let (k, bsa) = match p {
+            Ptr::Ar(n) => (bk_index(n, false), Field::BSA[usize::from((n & 7) / 2)]),
+            Ptr::Cdp => (2, Field::BSA[4]),
+        };
+        start = t.rd_ad(bsa);
+        // a pointer that stands still reads no BK; a buffer of no words moves it as a linear one (`stage`)
+        let size = if matches!(m, Modifier::None) {
+            0
+        } else {
+            circ_size(t, k)?
+        };
+        if size != 0 {
+            ring = Some(Ring {
+                size,
+                mask: index_mask(size),
+            });
+        }
+    }
+    Ok(Walk {
+        field: ptr_field(p),
+        at: t.rd_ad(ptr_field(p)),
+        step,
+        ring,
+        start,
+        page,
+    })
+}
+
+/// Whether the operands of `o` are the data memory's by their qualifiers (`.CR` and `.LR` aside).
+fn in_data<B: C55xBus>(o: &Op<B>) -> Translated<()> {
+    use ngfxe_isa_c55x::table::Qual;
+    let q = o.insn.quals();
+    if [Qual::Mmap, Qual::PortRead, Qual::PortWrite]
+        .into_iter()
+        .any(|x| q.has(x))
+    {
+        return Err(no("a qualifier that moves an operand elsewhere"));
+    }
+    Ok(())
+}
+
+/// `Xmem` and `Ymem` as walks.
+pub(super) fn dual_walks<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<[Walk; 2]> {
+    in_data(o)?;
+    let one = |t: &mut Tx, code: u32| {
+        let p = Ptr::Ar(((code >> 3) & 7) as u8);
+        let circ = circular(t, qcirc(o)?, p)?;
+        walk(t, p, dual_modifier(code), circ)
+    };
+    Ok([one(t, o.f(b'm'))?, one(t, o.f(b'n'))?])
+}
+
+/// `Cmem` as a walk.
+pub(super) fn cmem_walk<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<Walk> {
+    in_data(o)?;
+    let circ = circular(t, qcirc(o)?, Ptr::Cdp)?;
+    walk(t, Ptr::Cdp, cmem_modifier(o.f(b'c')), circ)
+}
+
+/// An indirect `Smem` as a walk.
+pub(super) fn smem_walk<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<Walk> {
+    in_data(o)?;
+    let (Some(form), Some((_, ext))) = (o.mem_form(), o.mem()) else {
+        return Err(no("no memory operand"));
+    };
+    let (p, m) = form_ptr(t, form, ext as u16)?.ok_or(no("no walk: an operand without a pointer"))?;
+    let circ = circular(t, qcirc(o)?, p)?;
+    walk(t, p, m, circ)
 }
 
 /// The address stage of pointer `p` under `m` (`ngfxe_cpu_c55x::unit::ea::stage`), from the registers the member's

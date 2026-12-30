@@ -267,15 +267,28 @@ impl Tx {
 /// run so far plus those the block may run before its next check (a placeholder, [`ngfxe_xlat::build::BUDGET_MARK`])
 /// are within the budget.
 pub(super) fn budget_ok(t: &mut Tx) -> Val {
+    let mark = budget_mark(t);
+    let unit = t.opts.unit;
+    budget_holds(&mut t.b, unit, mark, Val::C(0))
+}
+
+/// The placeholder of a budget check at the block's static bundle `t.bundles`.
+pub(super) fn budget_mark(t: &mut Tx) -> Val {
     let id = i64::try_from(t.budget_checks.len()).unwrap_or(i64::MAX);
     t.budget_checks.push(t.bundles);
-    let s = match t.opts.unit {
-        Unit::Bundles => t.b.steps_now(),
-        Unit::Cycles => t.b.cycles_now(),
+    Val::C(ngfxe_xlat::build::BUDGET_MARK + id)
+}
+
+/// The budget check of placeholder `mark` once `more` of the budget's units have run.
+pub(super) fn budget_holds(b: &mut Builder, unit: Unit, mark: Val, more: Val) -> Val {
+    let s = match unit {
+        Unit::Bundles => b.steps_now(),
+        Unit::Cycles => b.cycles_now(),
     };
-    let need = t.b.bin(Bin::Add, s, Val::C(ngfxe_xlat::build::BUDGET_MARK + id));
-    let budget = Val::V(t.b.budget);
-    t.b.bin(Bin::LeU, need, budget)
+    let s = b.add(s, more);
+    let need = b.bin(Bin::Add, s, mark);
+    let budget = Val::V(b.budget);
+    b.bin(Bin::LeU, need, budget)
 }
 
 /// The placeholders' values: for each check, what the bundles to the next mark need ([`segment_need`]). Marks are
