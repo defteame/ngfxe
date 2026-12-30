@@ -194,6 +194,15 @@ fn copies_from(csdp: u16, from: u32, to: u32, count: (u16, u16), ccr: u16) -> Ve
     code
 }
 
+/// The same that lays the channel's registers anew for each block, once the one before has interrupted.
+fn copies_again(csdp: u16, to: u32) -> Vec<u8> {
+    let mut code = copies(csdp, to, ONCE);
+    let end = code.len() - 3; // in place of the branch back to IDLE
+    code.truncate(end);
+    code.extend([0x06, 0xFF, 0xBB]); // B to the first of the ten to a port
+    code
+}
+
 /// A program that calls a function in the SDRAM, at the byte address `0x100080`, stores the AR1 it returns at
 /// [`TICKS`], sleeps until the MPU's next command, runs the two bytes `then` and begins again.
 fn calls(then: [u8; 2]) -> Vec<u8> {
@@ -482,6 +491,21 @@ fn a_frame_leaves_what_its_elements_do_one_by_one() {
             }
         }
     }
+}
+
+/// A channel whose registers are laid again for each block goes on, block after block.
+#[test]
+fn the_dma_takes_block_after_block() {
+    let mut n = node_with(&copies_again(2 << 9 | 1, 0x10_0040), 9, true);
+    run(&mut n, ms(1));
+    let blocks = half(&n, TICKS).swap_bytes();
+    let dma = &n.fab().d.side.dma;
+    assert!(blocks > 50, "{blocks} blocks in 1 ms");
+    assert!(
+        matches!(dma.n_blocks - u64::from(blocks), 0 | 1),
+        "{} and {blocks}",
+        dma.n_blocks
+    );
 }
 
 #[test]
@@ -1075,11 +1099,13 @@ fn a_fetch_of_many_bytes_is_that_of_each() {
     assert_eq!(ends, [72 + 64 + 3 * 71; 3], "how many were cut short");
 }
 
-/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, a motion search, the
-/// one that counts past the first page, and the one that leaves an instruction out.
-const STARTS: [fn(Mpu) -> Omap1Node; 5] = [
+/// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, the one that lays the
+/// DMA's registers for each block, a motion search, the one that counts past the first page, and the one that leaves an
+/// instruction out.
+const STARTS: [fn(Mpu) -> Omap1Node; 6] = [
     |mpu| node_beside(mpu, START, 8, true),
     |mpu| node_beside(mpu, &copies(2 << 9 | 1, 0x10_0040, EVER), 9, true),
+    |mpu| node_beside(mpu, &copies_again(2 << 9 | 1, 0x10_0040), 9, true),
     |mpu| node_beside(mpu, &searches(SEARCHES[0].0, SEARCHES[0].1, true), 8, true),
     |mpu| node_beside(mpu, PAST_THE_PAGE, 8, true),
     leaving,

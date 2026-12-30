@@ -323,8 +323,11 @@ impl Fab {
     /// A word at `port`, read, or `value` written.
     fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
         self.words_first();
-        // the core returns after this bundle: a line or a due may have moved
-        self.cx.fx.touch();
+        let window = port & !(port::WINDOW - 1);
+        if window != port::DMA {
+            // the core returns after this bundle: a line or a due may have moved
+            self.cx.fx.touch();
+        }
         let ac = self.dsp_ac(pc);
         let kind = if value.is_some() {
             AccessKind::Write
@@ -347,7 +350,7 @@ impl Fab {
                 }
             };
         }
-        match port & !(port::WINDOW - 1) {
+        match window {
             port::BRIDGE => match (word, value) {
                 (0, Some(v)) => side.s.bridge = v,
                 (0, None) => return side.s.bridge,
@@ -367,7 +370,16 @@ impl Fab {
             }
             port::WATCHDOG => return at!(&mut side.watchdog, &near),
             port::LEVEL2 => return at!(&mut side.level2, &near),
-            port::DMA => return at!(&mut side.dma, &near),
+            port::DMA => {
+                // the phones' coders lay a channel's registers one by one, 150,000 a second, before they turn it on:
+                // such an access leaves nothing for the node, and the core goes on
+                let (off, queued) = (side.dma.off(word), fx.mark());
+                let v = at!(&mut side.dma, &near);
+                if !(self.quiet && off && side.dma.off(word) && fx.mark() == queued) {
+                    fx.touch();
+                }
+                return v;
+            }
             port::MAILBOX => {
                 let Some((n, part)) = Mailbox::place(2 * word) else {
                     fx.count_unknown(value.is_some());

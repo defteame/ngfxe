@@ -684,6 +684,16 @@ impl DspDma {
         }
     }
 
+    /// Whether `word` is a register of a channel that is off. An access that leaves it so moves nothing but the register:
+    /// no piece is ready for it, it has no time of its own, and what waits for the other channels stands.
+    #[must_use]
+    pub const fn off(&self, word: u32) -> bool {
+        match Self::channel(word) {
+            Some((n, _)) => !self.ch[n].enabled(),
+            None => false,
+        }
+    }
+
     /// The register at `word`, with no read's effect; `None` where there is none.
     #[must_use]
     pub const fn value(&self, word: u32) -> Option<u16> {
