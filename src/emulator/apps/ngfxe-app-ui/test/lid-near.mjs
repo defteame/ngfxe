@@ -40,6 +40,15 @@ const WORDS_END = `(() => {
   return { x, y, takes: (${TAKES})(x, y) };
 })()`;
 
+/** A key's outline as it is now. */
+const BOX_OF = `(name) => {
+  const e = [...document.querySelectorAll("[data-phone-keys] [data-key]")].find(
+    (e) => e.dataset.key === name && !e.closest("[inert]") && e.getBoundingClientRect().width > 0,
+  );
+  const r = e.getBoundingClientRect();
+  return [r.left, r.top, r.right, r.bottom];
+}`;
+
 /** What the page has: each key's outlines, the points within `KEEP` of one that take the lid, how many were tried, the
  *  middle of the sign, and points on the case's edge that take the lid well away from the sign. */
 const SEEN = `(() => {
@@ -138,25 +147,41 @@ export async function lidNearScene({ page, importDie, tap, at, preload, shots })
         wrong: now.wrong.slice(0, 8),
       });
       const opened = [];
-      for (const { name, box } of now.keys) {
-        const [l, t, r, u] = box;
-        const [mx, my] = [(l + r) / 2, (t + u) / 2];
-        for (const d of MISSES)
-          for (const [x, y] of [
-            [r + d, my],
-            [l - d, my],
-            [mx, t - d],
-            [mx, u + d],
-          ])
-            if (x > 0 && y > 0 && x < width && y < height) await press({ x, y });
-        if ((await pose()) !== "closed") {
-          opened.push(name);
-          await close();
+      const boxOf = (name) => p.eval(`(${BOX_OF})(${JSON.stringify(name)})`);
+      for (const { name } of now.keys) {
+        // the phone moves by itself where a word on it comes or goes at the stage's foot, as the start's "The telephone
+        // is off" does: each key is tapped beside where it is now, and again where the phone moved meanwhile
+        for (let tries = 1; ; tries++) {
+          const box = await boxOf(name);
+          const [l, t, r, u] = box;
+          const [mx, my] = [(l + r) / 2, (t + u) / 2];
+          for (const d of MISSES)
+            for (const [x, y] of [
+              [r + d, my],
+              [l - d, my],
+              [mx, t - d],
+              [mx, u + d],
+            ])
+              if (x > 0 && y > 0 && x < width && y < height) await press({ x, y });
+          const opens = (await pose()) !== "closed";
+          if (opens) await close();
+          const moved = String(await boxOf(name)) !== String(box);
+          if (moved && tries < 4) {
+            await stands();
+            continue;
+          }
+          if (opens || moved) opened.push(moved ? `${name}: the phone keeps moving` : name);
+          break;
         }
       }
-      step("taps beside each key leave it closed", opened.length === 0, { opened });
-      await press(now.sign);
-      step("the sign opens it", now.takesSign && (await posed("open", "the phone open").catch(() => false)));
+      const then = await stands();
+      step("taps beside each key leave it closed", opened.length === 0 && then.wrong.length === 0, {
+        opened,
+        wrong: then.wrong.slice(0, 8),
+        moved: String(then.keys[0].box) !== String(now.keys[0].box),
+      });
+      await press(then.sign);
+      step("the sign opens it", then.takesSign && (await posed("open", "the phone open").catch(() => false)));
       // the open phone has its lid's edge beside other keys, where the page shows it whole
       await sleep(CALM_MS);
       const open = await p.eval(SEEN);
