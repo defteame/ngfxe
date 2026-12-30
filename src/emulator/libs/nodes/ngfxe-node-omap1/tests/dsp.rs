@@ -11,6 +11,7 @@
 mod support;
 
 use ngfxe_cpu_arm::{ArmBus as _, Data};
+use ngfxe_cpu_c55x::C55xBus as _;
 use ngfxe_emu_core::surface::Switch;
 use ngfxe_emu_core::xlat::store::Key;
 use ngfxe_emu_core::{Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
@@ -1022,6 +1023,56 @@ fn a_word_of_the_boot_rom_that_is_not_known_is_no_value() {
     );
     assert_eq!(n.fab().d.side.s.rom_gaps, 1);
     assert_eq!(log(&mut n, "boot ROM at word 0x7FEFDE, which is not known").len(), 1);
+}
+
+/// Many bytes of the program fetched together are what each is by itself, up to the first that has none: over the end
+/// of the subsystem's RAM, of a page, of a page in parts, of the last entry and at the boot ROM, in every byte order.
+#[test]
+fn a_fetch_of_many_bytes_is_that_of_each() {
+    let mut n = node(true);
+    for at in (0..0x3000).step_by(2) {
+        poke(&mut n, SDRAM_BASE + at, (at as u16).wrapping_mul(0x9E37));
+    }
+    for at in (0x2_7F00..0x2_8000).step_by(2) {
+        poke(&mut n, RAM + at, (at as u16).wrapping_mul(0x9E37));
+    }
+    // entry 1: the DSP's KiB at 0x200400 is the SDRAM's sixth
+    for (off, v) in [
+        (0x24, 1 << 4),
+        (0x2C, 0),
+        (0x30, 0x801B),
+        (0x34, (SDRAM_BASE >> 16) as u16),
+        (0x38, 0x1700),
+        (0x28, 1),
+    ] {
+        poke(&mut n, MMU + off, v);
+    }
+    let mut ends = [0; 3];
+    for (k, order) in [0, 1, 3].into_iter().enumerate() {
+        poke(&mut n, ENDIANISM, order);
+        settle(&mut n);
+        let f = n.fab_mut();
+        for first in [
+            0x2_7FC0, 0x10_0000, 0x10_0FC0, 0x1F_FFC0, 0x20_03C0, 0x20_0400, 0x20_07C0, 0xFF_7FC0, 0,
+        ] {
+            for at in first..first + 0x48 {
+                let mut each = Vec::new();
+                for i in 0..64 {
+                    let mut one = [0];
+                    if f.fetch(at + i, &mut one) == 0 {
+                        break;
+                    }
+                    each.push(one[0]);
+                }
+                let mut all = [0; 64];
+                let got = f.fetch(at, &mut all);
+                assert_eq!(all[..got], each, "{at:06X}h in order {order}");
+                ends[k] += usize::from(got < 64);
+            }
+        }
+    }
+    // 72 by the ROM, 64 before the page in parts, 71 at each of three ends
+    assert_eq!(ends, [72 + 64 + 3 * 71; 3], "how many were cut short");
 }
 
 /// The program with the timer and the mailbox, the one whose DMA copies to the SDRAM without end, a motion search, the

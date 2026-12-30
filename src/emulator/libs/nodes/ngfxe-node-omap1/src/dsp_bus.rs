@@ -212,6 +212,13 @@ impl Fab {
         Ok((b.store, offset))
     }
 
+    /// Whether the page of the DSP's byte `at` is one that [`Fab::dsp_outside`] found to lie whole behind one entry and
+    /// in one memory.
+    fn dsp_page_known(&self, at: u32, write: bool) -> bool {
+        let page = ((at / PAGE) << 1) | u32::from(write);
+        self.places.pages[(page % 64) as usize].page == page
+    }
+
     /// Whether the DSP's word at `word` outside the subsystem's RAM is a memory's that takes a write at once, without a
     /// fault or a hole. Nothing is done.
     #[cfg(mpu_xlat)]
@@ -484,10 +491,8 @@ impl Fab {
             return Some((self.dsp_ram, p.at as usize, 0));
         }
         let (store, at) = self.dsp_outside(p.at, write).ok()?;
-        // the page is one that lies whole behind one entry
-        let page = ((p.at / PAGE) << 1) | u32::from(write);
-        let known = self.places.pages[(page % 64) as usize].page == page;
-        known.then_some((store, at as usize, self.places.order.data()))
+        self.dsp_page_known(p.at, write)
+            .then(|| (store, at as usize, self.places.order.data()))
     }
 
     /// The DMA wrote the subsystem's RAM from `lo` to `hi`.
@@ -559,16 +564,23 @@ impl C55xBus for Fab {
     };
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
-        for (n, out) in buf.iter_mut().enumerate() {
+        let mut n = 0;
+        while n < buf.len() {
             let b = addr.wrapping_add(n as u32) & 0xFF_FFFF;
-            let (store, at) = if b < RAM {
-                (self.dsp_ram, b)
+            // where the bytes up to `end` lie one behind the other: the first one's place without the exchange, and
+            // what a byte's address is exclusive-ored with
+            let (store, first, end, x) = if b < RAM {
+                (self.dsp_ram, 0, RAM, 0)
             } else if self.dsp_rom(b) {
                 return n;
             } else {
                 let x = self.places.order.fetch();
                 match self.dsp_outside(b ^ x, false) {
-                    Ok(place) => place,
+                    Ok((store, at)) if self.dsp_page_known(b, false) => {
+                        (store, at.wrapping_sub((b ^ x) % PAGE), PAGE, x)
+                    }
+                    // a page in parts goes byte by byte
+                    Ok((store, at)) => (store, at.wrapping_sub((b ^ x) % PAGE), b % PAGE + 1, x),
                     Err(Missed::Nothing) => return n,
                     Err(Missed::Fault(cause)) => {
                         self.dsp_missed = Some((b, cause));
@@ -576,10 +588,15 @@ impl C55xBus for Fab {
                     }
                 }
             };
-            let Some(&x) = self.stores.bytes(store).get(at as usize) else {
-                return n;
-            };
-            *out = x;
+            let bytes = self.stores.bytes(store);
+            let from = if b < RAM { b } else { b % PAGE };
+            for (out, at) in buf[n..].iter_mut().zip(from..end) {
+                let Some(&byte) = bytes.get(first.wrapping_add(at ^ x) as usize) else {
+                    return n;
+                };
+                *out = byte;
+                n += 1;
+            }
         }
         self.dsp_missed = None;
         buf.len()
