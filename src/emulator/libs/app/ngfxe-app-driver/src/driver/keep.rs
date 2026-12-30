@@ -900,7 +900,7 @@ impl<E: Opens> Phone<E> {
 
     /// Lets a phone that is about to be closed finish what it writes. The phone answers (a photo saved, a file received)
     /// before its flash holds it, so one closed at once could cut its newest file short. It runs on at full speed until
-    /// its flash has been quiet for `QUIET_US` or gets nothing new any more ([`Written`]), for `SETTLE_US` of the wall at
+    /// its flash has been quiet for `QUIET_US` or gets nothing new any more (`Written`), for `SETTLE_US` of the wall at
     /// most (`settle_most`), a paused one too: the host gives it slices until [`Phone::settled`]. Nothing is heard of it,
     /// and what is shown of it stands as it was.
     /// False, and nothing begun, for a phone that is off, that has ended, or that has written nothing lately.
