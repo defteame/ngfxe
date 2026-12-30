@@ -8,7 +8,8 @@
 // - *New from firmware files*: firmware files dropped or chosen, what they build, the build, and Start
 //   (`../new-phone/Build.tsx`); the image it makes is listed in Flash images.
 //
-// Phone instances are Home's: nothing here lists them. Start opens the new phone's dialog over the page
+// Last, on Android, the offer to install ngfxe (`../pwa/InstallOffer.tsx`). Phone instances are Home's: nothing here
+// lists them. Start opens the new phone's dialog over the page
 // (`../new-phone/NewPhoneDialog.tsx`).
 
 import { CloudDownloadIcon, HammerIcon } from "lucide-react";
@@ -22,6 +23,7 @@ import { focusRoom } from "@ngfxe/ui-kit/focus-room";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { Build, Images, RegistryBanner, Upload } from "../new-phone";
 import { HomeBar, HomeWay, usePageColumn } from "../chrome";
+import { InstallOffer } from "../pwa";
 import { STATUS_ROOM } from "../../shared/layout/barHeights";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../store/context";
@@ -176,6 +178,8 @@ export function ModelPage() {
               <FromPackage o={o} />
             </TabsContent>
           </Tabs>
+          {/* on Android, for who came straight here by a link */}
+          <InstallOffer product={o.product} />
         </div>
       </main>
       <HomeStatusLine />

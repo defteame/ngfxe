@@ -11,9 +11,12 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { EnvFile } from "@ngfxe/core";
+import { ANDROID_DOWNLOAD } from "@ngfxe/brand/project";
+import { FAMILIES, type EnvFile } from "@ngfxe/core";
 import { App } from "../../app/App";
 import { resolveFlags, setPage } from "../../core/flags";
+import { ANDROID_WORDS } from "../../model/pwa/offer";
+import { installStore } from "../../store/install";
 import { renderIn, started } from "../../test/harness";
 import { modelPage as demoModelPage } from "../../test/app";
 
@@ -68,6 +71,32 @@ afterEach(() => {
 });
 
 describe("Home's bar with a way back", () => {
+  it("has the Android app's download in its Settings menu on Android, not for a model it doesn't run", async () => {
+    installStore.setState({ android: "chromium" });
+    try {
+      const { h } = await modelPage();
+      const user = userEvent.setup();
+      const opened = async () => {
+        await user.click(screen.getByRole("button", { name: "Settings" }));
+        const menu = await screen.findByRole("menu");
+        const row = within(menu).queryByRole("menuitem", { name: ANDROID_WORDS });
+        return row;
+      };
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      const row = await opened();
+      expect(row).not.toBeNull();
+      await user.click(must(row));
+      expect(open).toHaveBeenCalledWith(ANDROID_DOWNLOAD, "_blank", "noopener,noreferrer");
+      act(() => {
+        const { flow } = h.store.getState();
+        h.store.setState({ flow: { ...flow, product: FAMILIES[0]?.table.models[0]?.product ?? "" } });
+      });
+      expect(await opened()).toBeNull();
+    } finally {
+      installStore.setState({ android: null });
+    }
+  });
+
   it("keeps the way back's room, and gives nothing way where the bar holds it all", async () => {
     await modelPage();
     const back = screen.getByRole("button", { name: "All phones" });

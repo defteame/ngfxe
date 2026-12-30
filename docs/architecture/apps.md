@@ -428,6 +428,9 @@ schema to the Rust reader.
   page asks its scripts, its modules and the skins' pictures under a sum of their bytes, so the worker of an earlier
   build has no older copy to answer with. The page itself keeps a copy of the environment file it last read
   (`src/core/env.ts`), and starts with it when the network fails or does not answer within 4 s.
+- On a phone or a tablet Home offers to install it once a phone has run there (`src/model/pwa/offer.ts`). On Android the
+  card has two ways, the Android app's download first, then the page on the Home Screen. A model's page has the card at
+  its foot, without the app where the app doesn't run the model.
 - The skin editor edits a package's views and shapes on a canvas. It is on by default. The release flag
   `skins.editor` stays as its kill switch until it expires.
 

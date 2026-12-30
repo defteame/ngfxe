@@ -12,7 +12,7 @@ import { FAMILY_KEY } from "../core/family";
 import { rememberedKey } from "../model/library/tryPhones";
 import { SATURATION_KEY, STRENGTH_KEY } from "../model/lights/stageLight";
 import { HOME_BEFORE, seenKey } from "../model/privacy/seen";
-import { DISMISSED_KEY, RAN_KEY } from "../model/pwa/offer";
+import { ANDROID_DISMISSED_KEY, DISMISSED_KEY, RAN_KEY } from "../model/pwa/offer";
 import { sizeKey } from "../model/skin/size";
 import { AUDIO_QUEUE_KEY } from "./audioQueue";
 import { COUNTS_KEY } from "./counts";
@@ -46,6 +46,7 @@ import {
 describe("the kept settings' keys", () => {
   it("stay as every earlier build wrote them", () => {
     expect({
+      ANDROID_DISMISSED_KEY,
       AUDIO_QUEUE_KEY,
       BAR_KEY,
       BUZZ_KEY,
@@ -85,6 +86,7 @@ describe("the kept settings' keys", () => {
       VIBRA_LOOK_KEY,
       VIBRATE_KEY,
     }).toEqual({
+      ANDROID_DISMISSED_KEY: "ngfxe.install.dismissed.android",
       AUDIO_QUEUE_KEY: "ngfxe.audioQueue",
       BAR_KEY: "ngfxe.bar",
       BUZZ_KEY: "ngfxe.vibra.buzz",

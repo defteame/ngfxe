@@ -25,6 +25,8 @@
 // On the demo core (`?core=demo`, the query replaced; no die):
 //   kit, audit, touch-ui, jank, toasts, motion, rings, scheme, press-fill, ring-room, offer-room, line-room, narrower
 //            the design system (`./e2e-ui.mjs`)
+//   offer-android  what a browser on Android is offered, on Home, on every model's page and in the Settings menu, and
+//            closed for good (`./e2e-ui.mjs`)
 //   other-emulators  *Try other projects*' dialog by a click, a key and a finger, its links (`./e2e-ui.mjs`)
 //   bar-widths  (--names, --pages, --rounds) the top bar at every width of the window with the phones' names, on Home
 //            and over a running phone: settled in one round at each (`./bar-widths.mjs`)
@@ -5699,6 +5701,7 @@ const all = {
   rings: design.rings,
   "ring-room": design.ringRoom,
   "offer-room": design.offerRoom,
+  "offer-android": design.offerAndroid,
   "line-room": design.lineRoom,
   narrower: design.narrower,
   "other-emulators": design.otherEmulators,

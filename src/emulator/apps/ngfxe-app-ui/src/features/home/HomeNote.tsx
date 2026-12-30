@@ -28,7 +28,7 @@ export function HomeNote({
       {action}
       {/* centred on the first line, not making it taller, as the next card's is */}
       <span className="flex h-(--text-body--line-height) shrink-0 items-center">
-        <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" size="icon-xs" pull="mark" aria-label="Close" onClick={onClose}>
           <XIcon />
         </Button>
       </span>

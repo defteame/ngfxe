@@ -77,7 +77,9 @@ import {
 import { queueWords } from "../../../model/content/came";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
 import { PRIVACY_TITLE } from "../../../model/privacy/notice";
-import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
+import { ANDROID_DOWNLOAD, PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
+import { isEarly } from "../../../model/library/families";
+import { ANDROID_WORDS } from "../../../model/pwa/offer";
 import { EMULATORS_WORDS } from "../../../model/emulators/words";
 import { CREDITS_TITLE } from "../../../model/credits/words";
 import { ROADMAP_WORDS, VOTE_WORDS } from "../../../model/vote/words";
@@ -137,6 +139,7 @@ import {
   takesContent,
 } from "../../../store/can";
 import { canDo, canPick } from "../../../store/context";
+import { cardOf } from "../../../store/phones";
 import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
 import { WINDOW_COMMANDS } from "../../../store/windowCommands";
 import { appearanceIn } from "../../theme";
@@ -156,7 +159,8 @@ export type Menu = (typeof MENUS)[number];
 /** What the commands read: the app's state and actions, whether the full screen is on (null: there is none to have),
  *  whether the menus are a narrow window's (no submenu), whether they are drawn flat otherwise (`flat`: a tablet's
  *  menus, the kit's menu, no submenu either), and where the project's links go (null: the desktop app, which has neither
- *  the site nor the source; the vote and the roadmap it has). */
+ *  the site nor the source; the vote and the roadmap it has; `android`: a browser on Android, which the Android app is
+ *  offered in). */
 export interface Ctx {
   s: AppState;
   full: boolean | null;
@@ -164,7 +168,7 @@ export interface Ctx {
   /** The page's own pointer is a finger. */
   finger?: boolean;
   flat?: boolean;
-  links: { site: string | null } | null;
+  links: { site: string | null; android?: boolean } | null;
 }
 
 /** Whether the menus have no submenus: a narrow window's, or drawn flat (a tablet's). */
@@ -1500,7 +1504,8 @@ const PHONE: readonly PhoneRegistration[] = [
     // the project's pages, one group: in a browser the landing site beside a hosted app (same tab: leaving asks first
     // while the phone runs); on both hosts the source on GitHub, the vote for the next phone and the roadmap, outside
     // pages (a new tab, and on the desktop the system's browser: the desktop app's window hands every new window to
-    // it), and *Try other projects* (its dialog of other people's projects' links)
+    // it), and *Try other projects* (its dialog of other people's projects' links); first, in a browser on Android, the
+    // Android app's download
     id: "links",
     menu: "Help",
     kind: "actions",
@@ -1509,6 +1514,21 @@ const PHONE: readonly PhoneRegistration[] = [
       // a hosted app's own website (the desktop app has none: it has no tab to leave for one)
       const site = ctx.links?.site ?? null;
       return [
+        // (not over a phone it doesn't run)
+        ...(ctx.links?.android === true && !isEarly(cardOf(ctx.s, ctx.s.phone?.key ?? null)?.product ?? "")
+          ? [
+              {
+                id: "android",
+                words: ANDROID_WORDS,
+                icon: SmartphoneIcon,
+                href: ANDROID_DOWNLOAD,
+                external: true,
+                run: () => {
+                  window.open(ANDROID_DOWNLOAD, "_blank", "noopener,noreferrer");
+                },
+              },
+            ]
+          : []),
         ...(site === null
           ? []
           : [

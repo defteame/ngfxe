@@ -621,9 +621,7 @@ const TESTS = {
         "the offer",
       );
       const picture = await shot(p2, "install-banner-390x844");
-      await p2.eval(
-        `[...document.querySelectorAll("[data-install-offer] button")].find((b) => b.textContent === "Not now").click() || true`,
-      );
+      await p2.eval(`document.querySelector('[data-install-offer] button[aria-label="Not now"]').click() || true`);
       await sleep(300);
       const gone = await p2.eval(`document.querySelector("[data-install-offer]") === null`);
       await p2.send("Page.reload", {});
@@ -631,7 +629,7 @@ const TESTS = {
       await sleep(3000);
       const stays = await p2.eval(`document.querySelector("[data-install-offer]") === null`);
       return {
-        ok: media && shown === "banner" && gone && stays,
+        ok: media && shown === "android" && gone && stays,
         touch: media,
         shown,
         dismissed: gone && stays,

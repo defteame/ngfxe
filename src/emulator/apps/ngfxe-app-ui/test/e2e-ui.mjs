@@ -21,7 +21,7 @@
 //   beside it: display, case, keys, signs and that button each from where it stood;
 // - `rings`: the keyboard's focus ring in each theme and mode (2 px at least, at 3:1 on its ground) on Home's top bar,
 //   a dialog's buttons, a menu's items, the rail and the sheet's tabs;
-// - `ring-room`, `offer-room`, `line-room`, `narrower`, `scheme`, `press-fill`: see their functions.
+// - `ring-room`, `offer-room`, `offer-android`, `line-room`, `narrower`, `scheme`, `press-fill`: see their functions.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1778,20 +1778,30 @@ export function uiScenes({ page, opt, url, withQuery }) {
 
   /** `offer-room`: the install offer (a card among Home's notes) never covers what Home holds, in Chrome. On a phone's
    *  window (390 × 844, a finger), the demo core with no files but its phones (`files=none`), a phone run here
-   *  before (the offer waits for one), and each offer the page makes (iOS Safari's hint, by its user agent; the banner
-   *  over Android Chrome's install question, handed to the page as Chrome does) over Home, Home's last row's Start is:
+   *  before (the offer waits for one), and each offer the page makes (iOS Safari's hint, by its user agent; Android's
+   *  card in Chrome, the install question handed to the page as Chrome does, and in Firefox, which gives none) over
+   *  Home, Home's last row's Start is:
    *  - reached by Tab from the top: focused, its whole ring clear of the offer;
    *  - reached by a thumb's scroll to Home's foot: its box clear of the offer, itself at its centre, and a finger's tap
    *    there starts its phone;
-   *  and at the top as at the foot the offer lies over no control of Home's. */
+   *  and at the top as at the foot the offer lies over no control of Home's. Android's card has its two ways, the app's
+   *  download first (its address read, never asked for), then the Home Screen. */
   async function offerRoom() {
     const UA = {
       ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
-      banner:
+      android:
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36",
+      firefox: "Mozilla/5.0 (Android 14; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+    };
+    /** Android's card's ways, in order: each its name in the page and what its control is (Firefox's has none). */
+    const WAYS = {
+      android: ["app: a Download", "home: button Install"],
+      firefox: ["app: a Download", "home: words"],
     };
     // a phone run here before, as the page notes one (`../src/model/pwa/offer.ts`'s `RAN_KEY`), before its scripts run
-    const RAN = `try { localStorage.setItem("ngfxe.install.ran", "1"); } catch {}`;
+    // the browser's own install question, which it may give this page too, is kept from it
+    const RAN = `try { localStorage.setItem("ngfxe.install.ran", "1"); } catch {}
+      addEventListener("beforeinstallprompt", (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);`;
     // the browser's install question, as Chrome hands it to a page (`beforeinstallprompt`, its prompt and its answer)
     const QUESTION = `(() => {
       const e = new Event("beforeinstallprompt", { cancelable: true });
@@ -1841,7 +1851,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
     const toTop = `(() => { document.activeElement?.blur?.(); document.querySelector("main").scrollTop = 0; return true; })()`;
     const cases = [];
     let product = null;
-    for (const kind of ["ios", "banner"]) {
+    for (const kind of ["ios", "android", "firefox"]) {
+      const offer = kind === "ios" ? "ios" : "android";
       const { b, p, errors } = await page({ at: demo({ files: "none", still: "1" }), viewport: PHONE, preload: RAN });
       product = b.product;
       const row = { offer: kind };
@@ -1851,13 +1862,18 @@ export function uiScenes({ page, opt, url, withQuery }) {
         await sleep(400);
         await until(async () => ((await state(p))?.phase === "ready" ? true : null), 60000, "the app's Home");
         await until(() => has(p, PHONE_ROWS), 30000, "Home's phones");
-        if (kind === "banner") await p.eval(QUESTION);
+        if (kind === "android") await p.eval(QUESTION);
         row.shown = await until(
           () => p.eval(`document.querySelector("[data-install-offer]")?.dataset.installOffer ?? null`),
           20000,
           "the offer",
         );
         await p.eval("document.fonts.ready.then(() => true)");
+        row.ways = await p.eval(`[...document.querySelectorAll("[data-install-way]")].map((w) => {
+          const c = w.querySelector("a[href], button");
+          return w.dataset.installWay + ": " + (c ? c.localName + " " + c.textContent.trim() : "words");
+        })`);
+        row.app = await p.eval(`document.querySelector('[data-install-way="app"] a')?.href ?? null`);
         // the last row's Start, marked, and its phone
         row.phone = await p.eval(`(() => {
           const last = [...document.querySelectorAll(${JSON.stringify(PHONE_ROWS)})].at(-1);
@@ -1914,7 +1930,9 @@ export function uiScenes({ page, opt, url, withQuery }) {
         const k = row.keyboard;
         const f = row.finger;
         row.ok =
-          row.shown === kind &&
+          row.shown === offer &&
+          row.ways.join() === (WAYS[kind] ?? []).join() &&
+          (kind === "ios" || /\/releases\/download\/android-v[\d.]+\/ngfxe-android\.apk$/.test(row.app)) &&
           k.focused === true &&
           k.ringClear >= -0.5 &&
           f.clear >= 0 &&
@@ -1924,8 +1942,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
           row.started === row.phone.key;
         if (!row.ok)
           row.why =
-            row.shown !== kind
-              ? `the offer shown: ${String(row.shown)}`
+            row.shown !== offer || row.ways.join() !== (WAYS[kind] ?? []).join()
+              ? `the offer shown: ${String(row.shown)} (${row.ways.join(", ")}; ${String(row.app)})`
               : k.focused !== true
                 ? `the focus never reached the Start (${String(tabs)} Tabs)`
                 : !(k.ringClear >= -0.5)
@@ -1953,6 +1971,119 @@ export function uiScenes({ page, opt, url, withQuery }) {
       checks: { each_start_clear: cases.every((r) => r.ok), no_errors: noErrors },
       cases,
     };
+  }
+
+  /** `offer-android`: what a browser on Android is offered, in Chrome by its user agent (390 × 844, a finger; a phone
+   *  run here before; every model the page can offer, `models.early`):
+   *  - Home's card has the Android app first, with how many of the page's phones it runs, then the Home Screen;
+   *  - every model's page has the same card at its foot, and on the pages of the others the Home Screen's way alone;
+   *  - the Settings menu has the app's download, but on the pages of the others;
+   *  - the card's × closes it on both pages for good, a reload included, and the menu keeps the download.
+   *  The download's address is read, never asked for. */
+  async function offerAndroid() {
+    const UA =
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36";
+    // a phone run here before, and the browser's own install question, which it may give this page too, kept from it
+    const RAN = `try { localStorage.setItem("ngfxe.install.ran", "1"); } catch {}
+      addEventListener("beforeinstallprompt", (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);`;
+    const QUESTION = `(() => {
+      const e = new Event("beforeinstallprompt", { cancelable: true });
+      e.prompt = () => Promise.resolve();
+      e.userChoice = Promise.resolve({ outcome: "dismissed" });
+      window.dispatchEvent(e);
+      return true;
+    })()`;
+    const APK = /\/releases\/download\/android-v[\d.]+\/ngfxe-android\.apk$/;
+    const at = withQuery(url, "flag.models.early", "on");
+    const { b, p, errors } = await page({ at, viewport: PHONE, preload: RAN });
+    const why = [];
+    const models = [];
+    const is = (what, got, want) => {
+      if (got !== want) why.push(`${what}: ${String(got)}, not ${String(want)}`);
+    };
+    /** Home, its models listed, the page asked by the browser. */
+    const home = async () => {
+      await until(async () => ((await state(p))?.phase === "ready" ? true : null), 60000, "the app's Home");
+      await until(() => has(p, "button[data-product]"), 30000, "Home's models");
+      await p.eval(QUESTION);
+    };
+    const ways = () =>
+      p.eval(`[...document.querySelectorAll("[data-install-way]")].map((w) => w.dataset.installWay).join()`);
+    /** Whether the Settings menu has the download. */
+    const inMenu = async () => {
+      await press(p, true, 'button[aria-label="Settings"]');
+      await until(() => has(p, '[role="menu"]'), 5000, "the Settings menu");
+      const there = (await has(p, '[role="menu"] [data-item="android"]')) === true;
+      await escape(p);
+      await until(async () => ((await has(p, '[role="menu"]')) ? null : true), 5000, "the Settings menu shut");
+      return there;
+    };
+    const toModel = async (product) => {
+      await press(p, true, `button[data-product="${product}"]`);
+      return until(
+        () => p.eval(`document.querySelector("#ngfxe-model-h")?.textContent ?? null`),
+        15000,
+        `the page of ${product}`,
+      );
+    };
+    const toHome = async () => {
+      await press(p, true, "header button", "All phones");
+      await until(() => has(p, "button[data-product]"), 15000, "Home again");
+    };
+    try {
+      await p.send("Emulation.setUserAgentOverride", { userAgent: UA });
+      await p.reload();
+      await sleep(400);
+      await home();
+      await until(() => has(p, '[data-install-way="home"]'), 20000, "the card on Home");
+      is("Home's card", await ways(), "app,home");
+      const app = await p.eval(`(() => {
+        const w = document.querySelector('[data-install-way="app"]');
+        return { href: w.querySelector("a").href, says: w.querySelector("p").textContent };
+      })()`);
+      if (!APK.test(app.href)) why.push(`the download's address: ${app.href}`);
+      is("Home's Settings menu has the download", await inMenu(), true);
+      // each model's page: as many with the app's way as the card says it runs
+      const [, runs, all] = /(\d+)\sof\s(\d+)\sphones/.exec(app.says) ?? [];
+      const products = await p.eval(
+        `[...document.querySelectorAll("button[data-product]")].map((e) => e.dataset.product)`,
+      );
+      for (const product of products) {
+        const name = await toModel(product);
+        const shown = await ways();
+        models.push({ name, ways: shown });
+        const apart = shown === "home";
+        if (!apart) is(`the card of ${name}`, shown, "app,home");
+        // the menu, once for each kind
+        if (models.filter((m) => m.ways === shown).length === 1)
+          is(`the menu of ${name} has the download`, await inMenu(), !apart);
+        await toHome();
+      }
+      is("the phones the card counts", all, String(models.length));
+      is("those it says the app runs", runs, String(models.filter((m) => m.ways === "app,home").length));
+      if (runs === all) why.push("no phone without the app: its page isn't seen");
+      // the ×, then both pages, and both again after a reload with the browser's question given once more
+      await press(p, true, '[data-install-offer] button[aria-label="Not now"]');
+      const gone = async (when) => {
+        is(`Home's card ${when}`, await has(p, "[data-install-offer]"), null);
+        await toModel(products[0]);
+        is(`a model's card ${when}`, await has(p, "[data-install-offer]"), null);
+        await toHome();
+      };
+      await gone("after its ×");
+      await p.reload();
+      await sleep(400);
+      await home();
+      // longer than the page waits for the question (`../src/model/pwa/offer.ts`'s `QUESTION_MS`)
+      await sleep(2500);
+      await gone("after a reload");
+      is("the menu keeps the download", await inMenu(), true);
+    } catch (e) {
+      why.push(String(e instanceof Error ? e.message : e));
+    } finally {
+      await b.close();
+    }
+    return { ok: why.length === 0 && errors.length === 0, browser: b.product, why, models, errors };
   }
 
   /** `line-room`: the status line of Home, a model's page and the Skins page (*Loading…*, the core's news) moves nothing
@@ -2337,6 +2468,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
     scheme,
     pressFill,
     offerRoom,
+    offerAndroid,
     lineRoom,
     narrower,
     otherEmulators,

@@ -771,6 +771,20 @@ const MARK_CUT = (start) => `(() => {
 const IOS_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 
+/** Android's Chrome and Firefox, as it tells them (`androidKind`). */
+const ANDROID_CHROME =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36";
+const ANDROID_FIREFOX = "Mozilla/5.0 (Android 14; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0";
+
+/** The browser's install question, as Chrome hands it to a page. */
+const INSTALL_QUESTION = `(() => {
+  const e = new Event("beforeinstallprompt", { cancelable: true });
+  e.prompt = () => Promise.resolve();
+  e.userChoice = Promise.resolve({ outcome: "dismissed" });
+  window.dispatchEvent(e);
+  return true;
+})()`;
+
 /** The phone's dialogs the palette opens while it runs, by the command's words and the shot's name. */
 const PHONE_DIALOGS = [
   ["Incoming message", "dialog-sms"],
@@ -2148,18 +2162,43 @@ const SCREENS = {
     });
   },
 
-  // the install offer on a phone's or tablet's Safari (a finger's page alone), after a phone has run there
+  // the install offer on a phone or tablet (a finger's page alone), after a phone has run there: Safari's hint; on
+  // Android the card with the app and the Home Screen, in Firefox and Chrome on Home, then at a model's page's foot
   async "home-install"(d) {
     if (!d.finger) return;
-    await d.ctx.page.send("Emulation.setUserAgentOverride", { userAgent: IOS_SAFARI });
+    const as = (userAgent) => d.ctx.page.send("Emulation.setUserAgentOverride", { userAgent });
+    await as(IOS_SAFARI);
     await d.ctx.page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `try { localStorage.setItem("ngfxe.install.ran", "1"); } catch {}`,
+      // the browser's own install question, which it may give this page too, is kept from it
+      source: `try { localStorage.setItem("ngfxe.install.ran", "1"); } catch {}
+        addEventListener("beforeinstallprompt", (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);`,
     });
     await d.go();
     await d.wait('button[data-product="AB-12"]');
     await d.state("home-install-ios", async () => {
       await d.wait("[data-install-offer]", 5000);
       await d.shot("home-install-ios");
+    });
+    await as(ANDROID_FIREFOX);
+    await d.go();
+    await d.wait('button[data-product="AB-12"]');
+    await d.state("home-install-firefox", async () => {
+      await d.wait('[data-install-offer="android"]', 5000);
+      await d.shot("home-install-firefox");
+    });
+    await as(ANDROID_CHROME);
+    await d.go();
+    await d.wait('button[data-product="AB-12"]');
+    await d.ctx.page.eval(INSTALL_QUESTION);
+    await d.state("home-install-android", async () => {
+      await d.wait('[data-install-way="home"]', 5000);
+      await d.shot("home-install-android");
+    });
+    await d.state("model-install-android", async () => {
+      await d.press('button[data-product="AB-12"]');
+      await d.wait("[data-install-offer]", 5000);
+      await d.reveal("[data-install-offer]");
+      await d.shot("model-install-android");
     });
   },
 

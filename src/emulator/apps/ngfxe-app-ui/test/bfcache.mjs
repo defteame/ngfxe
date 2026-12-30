@@ -22,9 +22,11 @@ import { TOASTS, toasts } from "./owner.mjs";
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
 
 /** The install offer dismissed before the page's scripts run, as its *Not now* keeps it (`../src/model/pwa/offer.ts`'s
- *  `DISMISSED_KEY`): shown once a phone has run here, it would cover Home's foot at the return, where the last phone's
- *  Start is under a finger (`./pwa.mjs` has the offer's own scenes). */
-const NO_OFFER = `try { localStorage.setItem("ngfxe.install.dismissed", "1"); } catch {}`;
+ *  `DISMISSED_KEY`, on Android `ANDROID_DISMISSED_KEY`): shown once a phone has run here, it would cover Home's foot at
+ *  the return, where the last phone's Start is under a finger (`./pwa.mjs` has the offer's own scenes). */
+const NO_OFFER = `try {
+  for (const k of ["", ".android"]) localStorage.setItem("ngfxe.install.dismissed" + k, "1");
+} catch {}`;
 
 /** The page's own record of its comings and goings, kept across loads in the tab (`sessionStorage`): each `pageshow`
  *  (persisted: back from the back-forward cache) and `pagehide` (persisted: kept in it), with the load's navigation

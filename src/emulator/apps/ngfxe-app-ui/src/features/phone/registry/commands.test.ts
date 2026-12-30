@@ -8,7 +8,8 @@
 import { UsersIcon } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
+import { ANDROID_DOWNLOAD, PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
+import { FAMILIES } from "@ngfxe/core";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import type { MockOptions } from "../../../core/mock";
 import type { Face, ReceivedView } from "../../../core/types";
@@ -198,6 +199,21 @@ describe("the commands' registry", () => {
       // *Try other projects*; no website (it has no tab to leave for one)
       expect(pages(p, null)).toEqual([source, vote, roadmap, emulators]);
     }
+    // a browser on Android: the Android app's download first, in a new tab
+    expect(pages("menubar", { site: null, android: true })).toEqual([
+      ["android", ANDROID_DOWNLOAD, true],
+      source,
+      vote,
+      roadmap,
+      emulators,
+    ]);
+    // not while a phone runs that the app doesn't
+    const theirs = FAMILIES[0]?.table.models[0]?.product ?? "";
+    const { library } = s.store.getState();
+    if (library === null) throw new Error("no library");
+    s.store.setState({ library: { ...library, phones: library.phones.map((p) => ({ ...p, product: theirs })) } });
+    expect(pages("menubar", { site: null, android: true })).toEqual([source, vote, roadmap, emulators]);
+    s.store.setState({ library });
     // *Try other projects* opens its dialog, in the menu's words (its sign the palette's alone: a menu draws words)
     const item = itemsFor("menubar", ctx(s))
       .filter((g) => g.menu === "Help")

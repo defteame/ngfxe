@@ -838,11 +838,13 @@ phone as it is at that moment, with its memory card, but without its snapshots, 
 ### On a phone's Home Screen
 
 Added to the Home Screen of a phone or a tablet, the web app runs full screen, without the browser's bars. It opens
-offline once it has been opened with a connection. After you have run a phone, *All phones* offers it.
+offline once it has been opened with a connection. After you have run a phone, *All phones* offers it. On Android a
+card there and at the foot of a phone's page offers it beside [the Android app](#the-android-app).
 
 | Browser | How to add it |
 |---|---|
 | Chrome on Android | *Install* on the card, or *Install and create shortcut › Install* in Chrome's menu |
+| Firefox on Android | *More › Add app to Home screen* in Firefox's menu |
 | Safari on an iPhone or iPad | *Share*, then *Add to Home Screen*, with *Open as Web App* left on. On iOS 26 and later *Share* may be in a menu beside the address |
 | Chrome or Firefox on an iPhone or iPad | *Share* beside the address, then *Add to Home Screen* |
 
@@ -962,7 +964,8 @@ depending on the phone, and their sound breaks up. Idle runs at full speed. On t
 You need Android 10 or later, a 64-bit ARM processor, and Android System WebView 116 or later, which your app store keeps
 up to date.
 
-1. On the device, download `ngfxe-android.apk` from [the release](https://github.com/defteame/ngfxe/releases).
+1. On the device, download `ngfxe-android.apk` from [the release](https://github.com/defteame/ngfxe/releases). In a
+   browser on Android the web app has it too: *Download the Android app*, in the *Help* and *Settings* menus.
 2. Open the file. Android asks whether the app you opened it with may install apps: allow it, and take it back in
    Android's settings afterwards if you like.
 3. In ngfxe, choose a phone. The banner above the model's list offers ngfxe's registry of ready-made flash images: turn

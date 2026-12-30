@@ -421,8 +421,10 @@ fn a_control_focused_at_a_scrolling_area_s_foot_shows_its_whole_ring() {
 }
 
 /// With an install offer over Home's foot on a phone's window (390 × 844, touch; iOS Safari's hint and Android's
-/// banner), the last row's Start reached by Tab shows its whole focus ring, and scrolled to the foot it is clear of the
-/// offer and a tap starts the phone (`e2e-ui.mjs`'s `offer-room`). Chrome only, for the DevTools' touch.
+/// card), the last row's Start reached by Tab shows its whole focus ring, and scrolled to the foot it is clear of the
+/// offer and a tap starts the phone (`e2e-ui.mjs`'s `offer-room`). Android's card has the app and the Home Screen, the
+/// Home Screen alone on the pages of the phones the app doesn't run, and its × closes it for good (`offer-android`).
+/// Chrome only, for the DevTools' touch.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn homes_last_row_stands_clear_of_the_install_offer() {
@@ -434,7 +436,7 @@ fn homes_last_row_stands_clear_of_the_install_offer() {
     if !chrome_or_skip(test) {
         return;
     }
-    for r in e2e(&node, &serve(&dist), &[], &["offer-room"]) {
+    for r in e2e(&node, &serve(&dist), &[], &["offer-room", "offer-android"]) {
         say(&format!("{test}: {r}"));
         assert_eq!(r["ok"], true, "{test}: {r}");
     }

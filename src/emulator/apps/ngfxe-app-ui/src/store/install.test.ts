@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DISMISSED_KEY, RAN_KEY, THEME_COLOURS } from "../model/pwa/offer";
+import { ANDROID_DISMISSED_KEY, DISMISSED_KEY, QUESTION_MS, RAN_KEY, THEME_COLOURS } from "../model/pwa/offer";
 import { KEPT_ON_USE } from "../model/pwa/routes";
 import {
   SCRIPTS_KEPT_ON_USE,
@@ -13,6 +13,7 @@ import {
   entryScript,
   installStore,
   notePhoneRan,
+  offerUsed,
   reloadForUpdate,
   startInstall,
   type InstallHost,
@@ -38,8 +39,22 @@ class FakeWorker extends EventTarget {
   }
 }
 
+/** What a window is made with (`host`). */
+interface Opts {
+  touch?: boolean;
+  fine?: boolean;
+  controller?: boolean;
+  secure?: boolean;
+  first?: boolean;
+  /** Its user agent (none: a phone's of no system the page knows). */
+  ua?: string;
+}
+
+const CHROME =
+  "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+
 /** A window: its media queries' answers, its storage, its service worker container. */
-function host(opts: { touch?: boolean; fine?: boolean; controller?: boolean; secure?: boolean; first?: boolean } = {}) {
+function host(opts: Opts = {}) {
   const listeners = new Map<string, ((e: Event) => void)[]>();
   const storage = new Map<string, string>();
   const reg = Object.assign(new EventTarget(), {
@@ -62,7 +77,8 @@ function host(opts: { touch?: boolean; fine?: boolean; controller?: boolean; sec
   const h: InstallHost = {
     navigator: {
       serviceWorker: container,
-      userAgent: "Mozilla/5.0 (Linux; Android 10; K)",
+      userAgent: opts.ua ?? "Mozilla/5.0 (Linux; K)",
+      platform: "Linux",
       maxTouchPoints: 5,
     } as never,
     document,
@@ -98,7 +114,10 @@ beforeEach(() => {
     installed: false,
     touch: false,
     ios: null,
+    android: null,
+    settled: false,
     dismissed: false,
+    refused: false,
     ran: false,
     updateReady: false,
   });
@@ -203,6 +222,70 @@ describe("the installable page", () => {
     again.storage.set(DISMISSED_KEY, "1");
     startInstall(again.h, START);
     expect(installStore.getState()).toMatchObject({ ran: true, dismissed: true });
+  });
+
+  /** The browser's install question with the person's answer to it. */
+  const asks = (outcome: "accepted" | "dismissed") =>
+    Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      prompt: () => Promise.resolve(),
+      userChoice: Promise.resolve({ outcome }),
+    });
+
+  it("holds the question on Android with a mouse too, and says when the browser had its time to give it", () => {
+    vi.useFakeTimers();
+    try {
+      const h = host({ ua: CHROME, touch: false, fine: true });
+      startInstall(h.h, { ...START, dev: true });
+      expect(installStore.getState()).toMatchObject({ android: "chromium", settled: false, touch: false });
+      expect(h.fire("beforeinstallprompt").defaultPrevented).toBe(true);
+      expect(installStore.getState().question).not.toBeNull();
+      vi.advanceTimersByTime(QUESTION_MS);
+      expect(installStore.getState().settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("brings Android's card once to who dismissed the old offer, and keeps its own Not now apart", () => {
+    const old = host({ ua: CHROME });
+    old.storage.set(DISMISSED_KEY, "1");
+    startInstall(old.h, START);
+    expect(installStore.getState()).toMatchObject({ dismissed: false, refused: true });
+    dismissOffer(true);
+    expect(installStore.getState().dismissed).toBe(true);
+    expect(old.storage.get(ANDROID_DISMISSED_KEY)).toBe("1");
+    installStore.setState({ dismissed: false });
+    startInstall(old.h, START);
+    expect(installStore.getState().dismissed).toBe(true);
+  });
+
+  it("keeps a no to the Home Screen alone from the card with the app", () => {
+    const h = host({ ua: CHROME });
+    startInstall(h.h, START);
+    dismissOffer(false);
+    expect(installStore.getState()).toMatchObject({ dismissed: false, refused: true });
+    expect([h.storage.get(DISMISSED_KEY), h.storage.get(ANDROID_DISMISSED_KEY)]).toEqual(["1", undefined]);
+  });
+
+  it("lets the card stay with the app when the browser's question is declined, and not come again", async () => {
+    const h = host({ ua: CHROME });
+    startInstall(h.h, START);
+    h.fire("beforeinstallprompt", asks("dismissed"));
+    await askToInstall(true);
+    expect(installStore.getState()).toMatchObject({ question: null, dismissed: false, refused: false });
+    expect(h.storage.get(ANDROID_DISMISSED_KEY)).toBe("1");
+    // beside no app the offer goes, as elsewhere
+    h.fire("beforeinstallprompt", asks("dismissed"));
+    await askToInstall(false);
+    expect(installStore.getState().refused).toBe(true);
+  });
+
+  it("doesn't bring the card again once the app was downloaded, and lets it stand till then", () => {
+    const h = host({ ua: CHROME });
+    startInstall(h.h, START);
+    offerUsed();
+    expect(installStore.getState().dismissed).toBe(false);
+    expect(h.storage.get(ANDROID_DISMISSED_KEY)).toBe("1");
   });
 
   it("lets a later build's worker take over quietly when the page is already its", async () => {

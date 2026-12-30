@@ -37,7 +37,7 @@ export function HomeCard({
         {children}
       </p>
       <span className="flex h-(--text-body--line-height) shrink-0 items-center">
-        <Button variant="ghost" size="icon-xs" aria-label={close} onClick={onClose}>
+        <Button variant="ghost" size="icon-xs" pull="mark" aria-label={close} onClick={onClose}>
           <XIcon />
         </Button>
       </span>

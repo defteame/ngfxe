@@ -11,8 +11,8 @@
 //   other name, the same button. A ghost or secondary toggle that is on (`aria-pressed`) takes the selection's tint and
 //   line, the one line a button draws (a state's), but in a bar the pressed step alone; a link to the page shown (`aria-current="page"`) a neutral fill and no
 //   line (`--nav-current`); a menu's trigger keeps its hover fill while its menu is open.
-// - `pull` draws a ghost back by its padding so its words line up with the text beside it; `flush` keeps a line of
-//   text its height round a button in it; `loading` shows a spinner in the icon's place.
+// - `pull` draws a ghost back by its padding so its words (an ×'s strokes) line up with the text beside it; `flush`
+//   keeps a line of text its height round a button in it; `loading` shows a spinner in the icon's place.
 // - Its hit area reaches 44 px where a finger can touch. The cursor stays an arrow: the hand is for links alone.
 //
 // shadcn/ui's notice, as its licence asks:
@@ -143,8 +143,9 @@ const buttonVariants = cva(
         /* a row of actions' small button whose words may take two lines (its height grows with them) */
         "wrap-sm": "h-auto min-h-control-sm gap-1.5 px-3 py-1.5 whitespace-normal has-[>svg]:px-2.5",
       },
-      /** Drawn back by its padding at its start or its end, so its words (its icon) line up with the text column. */
-      pull: { none: "", start: "", end: "" },
+      /** Drawn back by its padding at its start or its end, so its words (its icon) line up with the text column;
+       *  `mark`, at its end by the strokes of its ×, which stop short of the icon's box. */
+      pull: { none: "", start: "", end: "", mark: "" },
       /** Its height kept out of a line of text it stands in: the line stays its own height. */
       flush: { false: "", true: "" },
     },
@@ -163,6 +164,11 @@ const buttonVariants = cva(
       { pull: "end", size: "icon", className: "-mr-[calc((var(--spacing-control)-var(--spacing-icon-sm))/2)]" },
       { pull: "end", size: "icon-sm", className: "-mr-[calc((var(--spacing-control-sm)-var(--spacing-icon-sm))/2)]" },
       { pull: "end", size: "icon-xs", className: "-mr-[calc((var(--spacing-control-sm)-var(--spacing-icon-xs))/2)]" },
+      {
+        pull: "mark",
+        size: "icon-xs",
+        className: "-mr-[calc((var(--spacing-control-sm)-var(--spacing-icon-xs))/2+var(--spacing-icon-xs)*5/24)]",
+      },
       {
         flush: true,
         size: ["default", "icon"],

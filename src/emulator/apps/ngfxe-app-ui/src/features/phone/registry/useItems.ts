@@ -5,6 +5,7 @@
 // costs nothing.
 
 import { useMemo } from "react";
+import { useStore } from "zustand";
 
 import { readLayout } from "@ngfxe/ui-kit/layout";
 import { samePlaced } from "@ngfxe/ui-kit/registry";
@@ -27,9 +28,10 @@ export function useAround(): Omit<Ctx, "s"> {
   const narrow = menu === "sheet";
   const desktop = inDesktop();
   const site = desktop ? null : siteOf(pageEnv());
+  const android = useStore(installStore, (s) => s.android !== null);
   return useMemo(
-    () => ({ full, narrow, finger, links: desktop ? null : { site } }),
-    [full, narrow, finger, desktop, site],
+    () => ({ full, narrow, finger, links: desktop ? null : { site, android } }),
+    [full, narrow, finger, desktop, site, android],
   );
 }
 
@@ -38,14 +40,14 @@ export function useAround(): Omit<Ctx, "s"> {
 export function aroundNow(s: AppState): Omit<Ctx, "s"> {
   const w = layoutWindow();
   const narrow = menuMode(w.width, w.height) === "sheet";
-  const { touch } = installStore.getState();
+  const { touch, android } = installStore.getState();
   const desktop = inDesktop();
   const phoneWindow = shellOf(readLayout(), desktop ? "desktop" : "web") === "phone";
   return {
     full: fullOffered(phoneWindow) ? fullNow(s, phoneWindow) : null,
     narrow,
     finger: touch,
-    links: desktop ? null : { site: siteOf(pageEnv()) },
+    links: desktop ? null : { site: siteOf(pageEnv()), android: android !== null },
   };
 }
 

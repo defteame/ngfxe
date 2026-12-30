@@ -9,9 +9,10 @@
 //   same. The site is asked for a new build when the page comes back into view (at most every half hour) and every hour
 //   while it stays.
 // - **The browser's install question** (`beforeinstallprompt`, Chrome's on Android and its kin): held under a finger
-//   alone (a phone, a tablet without a mouse or trackpad), so the browser's own bar does not pop up and the page offers
-//   it in its own words, at its own time (`../model/pwa/offer.ts`). With a mouse or trackpad it is left to the
-//   browser's own install button. Once installed (`appinstalled`), the offer goes.
+//   alone (a phone, a tablet without a mouse or trackpad) and on Android, so the browser's own bar does not pop up and
+//   the page offers it in its own words, at its own time (`../model/pwa/offer.ts`), on Android beside the Android app.
+//   With a computer's mouse or trackpad it is left to the browser's own install button. Once installed
+//   (`appinstalled`), the offer goes.
 // - What the offer remembers in the browser: that it was dismissed, and that a phone has run here.
 
 import { createStore } from "zustand/vanilla";
@@ -20,7 +21,18 @@ import { displayMode, fingerOnly, onDisplayMode, type MediaHost } from "@ngfxe/u
 import { storageOf } from "@ngfxe/ui-kit/storage";
 
 import type { Host } from "../core/env";
-import { DISMISSED_KEY, RAN_KEY, iosShare, type IosShare } from "../model/pwa/offer";
+import {
+  ANDROID_DISMISSED_KEY,
+  DISMISSED_KEY,
+  QUESTION_MS,
+  RAN_KEY,
+  androidKind,
+  dismissedKey,
+  iosShare,
+  type AndroidBrowser,
+  type IosShare,
+} from "../model/pwa/offer";
+import { androidBrowser } from "../shared/lib/browser";
 
 /** The browser's install question, as Chrome hands it to the page. */
 export interface InstallQuestion extends Event {
@@ -30,7 +42,7 @@ export interface InstallQuestion extends Event {
 
 /** What the page knows of itself as an app. */
 interface InstallState {
-  /** The browser's install question, held (under a finger alone). */
+  /** The browser's install question, held (under a finger alone, and on Android). */
   question: InstallQuestion | null;
   /** Opened as an installed app (standalone, full screen, iOS's home screen). */
   installed: boolean;
@@ -38,8 +50,14 @@ interface InstallState {
   touch: boolean;
   /** On iOS or iPadOS, where Share stands in a browser that can add the page to the Home Screen; null elsewhere. */
   ios: IosShare | null;
+  /** The browser on Android, where the page can offer the Android app; null elsewhere. */
+  android: AndroidBrowser | null;
+  /** The browser has had its time to give the question. */
+  settled: boolean;
   /** The offer was dismissed in this browser. */
   dismissed: boolean;
+  /** The page on the Home Screen alone was (`Situation.refused`). */
+  refused: boolean;
   /** A phone has run in this browser. */
   ran: boolean;
   /** A build newer than the page's is ready: the page offers to reload. */
@@ -52,7 +70,10 @@ export const installStore = createStore<InstallState>(() => ({
   installed: false,
   touch: false,
   ios: null,
+  android: null,
+  settled: false,
   dismissed: false,
+  refused: false,
   ran: false,
   updateReady: false,
 }));
@@ -85,20 +106,34 @@ const CHECK_IN_VIEW_MS = 30 * 60 * 1000;
 /** What the page's actions reach (set by `startInstall`). */
 let actions: { reload(): void; host: InstallHost | null } = { reload: () => undefined, host: null };
 
-/** Asks the browser's install question (the banner's *Install*). The question is used once: declined there, the offer
- *  is dismissed as by the banner's *Not now* (`appinstalled` says when it was installed). */
-export async function askToInstall(): Promise<void> {
+/** Asks the browser's install question (the banner's *Install*, the card's on Android; `app`: beside the Android app).
+ *  The question is used once: declined there, the offer is dismissed as by its *Not now*, but the card with the app
+ *  stays with it this time (`offerUsed`; `appinstalled` says when it was installed). */
+export async function askToInstall(app = false): Promise<void> {
   const q = installStore.getState().question;
   if (q === null) return;
   installStore.setState({ question: null });
   await q.prompt();
   const { outcome } = await q.userChoice;
-  if (outcome === "dismissed") dismissOffer();
+  if (outcome !== "dismissed") return;
+  if (app) offerUsed();
+  else dismissOffer();
 }
 
-/** The offer dismissed, and kept so. */
-export function dismissOffer(): void {
-  installStore.setState({ dismissed: true });
+/** One of the ways in Android's card with the app taken: it stays as it is until the page is left, and doesn't come
+ *  again. */
+export function offerUsed(): void {
+  if (actions.host) keep(actions.host, ANDROID_DISMISSED_KEY);
+}
+
+/** The offer dismissed, and kept so; `app`: Android's card with the app in it, else the page on the Home Screen. */
+export function dismissOffer(app = false): void {
+  if (app) {
+    installStore.setState({ dismissed: true });
+    offerUsed();
+    return;
+  }
+  installStore.setState((s) => ({ refused: true, dismissed: s.android === null || s.dismissed }));
   if (actions.host) keep(actions.host, DISMISSED_KEY);
 }
 
@@ -238,16 +273,23 @@ export function startInstall(host: InstallHost, start: InstallStart): void {
   if (start.where !== "browser") return;
   actions = { reload: () => host.location.reload(), host };
   const touch = fingerOnly(host);
+  const android = androidKind(host.navigator.userAgent, androidBrowser(host.navigator));
   installStore.setState({
     installed: installedNow(host),
     touch,
     ios: iosShare(host.navigator.userAgent, host.navigator.maxTouchPoints),
-    dismissed: stored(host, DISMISSED_KEY),
+    android,
+    dismissed: stored(host, dismissedKey(android)),
+    refused: stored(host, DISMISSED_KEY),
     ran: stored(host, RAN_KEY),
   });
+  if (android !== null)
+    setTimeout(() => {
+      installStore.setState({ settled: true });
+    }, QUESTION_MS);
   host.addEventListener("beforeinstallprompt", (e) => {
-    // with a mouse or trackpad the browser keeps its own install button and the page offers nothing
-    if (!touch) return;
+    // with a computer's mouse or trackpad the browser keeps its own install button and the page offers nothing
+    if (!touch && android === null) return;
     e.preventDefault();
     installStore.setState({ question: e as InstallQuestion });
   });
