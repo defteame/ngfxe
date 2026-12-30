@@ -56,6 +56,7 @@
 //! Portable: each core's own services supply the [`Host`] (`crate::web`'s in the worker, `crate::native`'s on the
 //! desktop's core thread); a test supplies one natively.
 
+mod again;
 mod card;
 mod census;
 pub use census::{KeyStats, RingCarry};

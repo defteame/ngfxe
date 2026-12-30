@@ -85,6 +85,8 @@ fn writer(halfwords: u16, late: bool) -> Vec<u8> {
 
 /// The clock's way at a look that makes the computer five times slower than real time, microseconds.
 const SLOW_US: u64 = 51_000;
+/// The same for one that is twice as fast as real time.
+const FAST_US: u64 = 5_100;
 
 /// A computer whose clock goes on by `look` microseconds each time it is looked at, and what the page heard and was
 /// shown of the phone.
@@ -208,7 +210,7 @@ fn opened(h: &mut Slow, options: SessionOptions, inputs: SessionInputs) -> Box<P
 fn written(p: &Phone<TcpEndpoint>) -> Vec<u16> {
     let media = p.session().media();
     let flash = media[0].1.whole().expect("the flash");
-    let file = &flash[FILE..FILE + 2 * usize::from(HALFWORDS)];
+    let file = &flash[FILE..FILE + 2 * usize::from(LONG)];
     file.as_chunks::<2>()
         .0
         .iter()
@@ -298,6 +300,20 @@ fn let_go(late: bool, paused: bool, most: u64) {
 #[test]
 fn a_phone_that_writes_on_is_let_go_at_last() {
     let_go(true, true, 15_000_000);
+}
+
+/// A computer that is faster than real time gives a file more of the phone's time in the same fifteen seconds: one that
+/// grows for over twenty is whole.
+#[test]
+fn a_long_file_is_whole_on_a_fast_computer() {
+    let mut h = Slow::new();
+    let mut p = writing(&mut h, LONG, true);
+    h.look = FAST_US;
+    let from = p.session().status().guest_us;
+    p.settle(&mut h);
+    let guest = p.session().status().guest_us - from;
+    assert!(guest > 20_000_000, "{guest} us of its own time");
+    assert_eq!(written(&p), (0..LONG).collect::<Vec<_>>());
 }
 
 /// One stopped in the first seconds after it was switched on, after five.

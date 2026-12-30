@@ -14,6 +14,7 @@ use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_emu_session::Session;
 use ngfxe_hostlink::Opens;
 
+use super::again::Written;
 use super::files;
 use super::host::{Given, Host, Job, Persist};
 use super::takes::{self, Takes};
@@ -278,6 +279,8 @@ struct Settling {
     /// When it was, and when it last changed, in the phone's own time.
     looked: u64,
     changed: u64,
+    /// Whether it still writes anything new.
+    written: Written,
 }
 
 /// Where a phone's translators' store is kept (`ngfxe_app_shell::xlat_store`), as the host opening the phone found it
@@ -897,8 +900,9 @@ impl<E: Opens> Phone<E> {
 
     /// Lets a phone that is about to be closed finish what it writes. The phone answers (a photo saved, a file received)
     /// before its flash holds it, so one closed at once could cut its newest file short. It runs on at full speed until
-    /// its flash has been quiet for `QUIET_US`, for `SETTLE_US` of the wall at most (`settle_most`), a paused one too: the
-    /// host gives it slices until [`Phone::settled`]. Nothing is heard of it, and what is shown of it stands as it was.
+    /// its flash has been quiet for `QUIET_US` or gets nothing new any more ([`Written`]), for `SETTLE_US` of the wall at
+    /// most (`settle_most`), a paused one too: the host gives it slices until [`Phone::settled`]. Nothing is heard of it,
+    /// and what is shown of it stands as it was.
     /// False, and nothing begun, for a phone that is off, that has ended, or that has written nothing lately.
     pub fn settle_begin<H: Host>(&mut self, h: &mut H) -> bool {
         if self.settling() {
@@ -929,6 +933,7 @@ impl<E: Opens> Phone<E> {
             seen: memory.copy(),
             looked: now,
             changed,
+            written: Written::since(now, self.s.disk(), self.s.disk_changes()),
         }));
         self.start_over(h);
         self.fast = true;
@@ -946,8 +951,8 @@ impl<E: Opens> Phone<E> {
         self.kept.settling.is_some()
     }
 
-    /// Whether a phone that was let finish what it writes is through, asked after each of its slices: its flash is quiet,
-    /// it is off or has ended, or its time is up. True for any other.
+    /// Whether a phone that was let finish what it writes is through, asked after each of its slices: its flash is quiet or
+    /// gets nothing new, it is off or has ended, or its time is up. True for any other.
     pub fn settled<H: Host>(&mut self, h: &H) -> bool {
         let Some(mut f) = self.kept.settling.take() else {
             return true;
@@ -966,11 +971,14 @@ impl<E: Opens> Phone<E> {
                 f.changed = now;
                 memory.lay(&mut f.seen, &blocks);
             }
-            // its DiskOnChip is not read: when it was last seen to change stands for it
+            let changes = self.s.disk_changes();
+            f.written.look(now, !blocks.is_empty(), changes, || self.s.disk());
+            // its DiskOnChip was last seen to change then
             if let Some(at) = self.beside.disk_moved().filter(|at| !quiet(now, *at)) {
                 f.changed = f.changed.max(at);
                 through = false;
             }
+            through |= f.written.only_again(now);
         }
         if !through {
             self.kept.settling = Some(f);
