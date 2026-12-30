@@ -27,7 +27,8 @@
 //!    observer, the poll detector's sleep and the count are the crossing's (`crate::dsp_batch`).
 //!
 //! A phase taken that was not the predicted one is an invariant failure. Not state; a run-time switch
-//! (`UppNode::set_quiet_phases`, on as built). HLE mode, the general step and the MCU-awake batches are untouched.
+//! (`UppNode::set_quiet_phases`, on as built). HLE mode, the general step and the MCU-awake batches are untouched,
+//! but for the unit's own phase (below).
 //!
 //! The MCU's translated runs (`crate::mcu_xlat`) go past the same phases, each taken when the run lands
 //! (`Fab::next_phase_by`), and, where none is predicted, past the screen refresh's units (`Fab::predict_lcd`)

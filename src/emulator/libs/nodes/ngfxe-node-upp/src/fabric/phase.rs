@@ -143,14 +143,15 @@ impl Fab {
         Some(Moved::Edges)
     }
 
-    /// A device phase only a unit of the screen refresh is due at (LLE mode; one a byte-time while a frame goes to the
-    /// panel): BRAIN's channel 0 sends the LCD's data register its next byte or halfword, channel 1 is idle, nothing is
-    /// touched and every other model's due is past `now` ([`StepCache::rest_due`]; the CTSI's and agent 1's wait's are
-    /// asked here). As in [`Fab::ctsi_only_phase`] the others' ticks would change nothing, so BRAIN ticks alone, and
-    /// only its due is found again: the unit moves the channel, the data register and the panel, which no other due
-    /// asks. If it raised, printed or noted anything, the rest of the phase runs. `None` when this is no such phase; the
-    /// transfer's last unit, whose completion raises the channel's line, is none. Behind the quiet phases' switch
-    /// (`crate::phases`).
+    /// A device phase only a unit of the screen refresh is due at (one a byte-time while a frame goes to the panel):
+    /// BRAIN's channel 0 sends the LCD's data register its next byte or halfword, channel 1 is idle, nothing is touched
+    /// and every other model's due is past `now` ([`StepCache::rest_due`]; the CTSI's and agent 1's wait's are asked
+    /// here). As in [`Fab::ctsi_only_phase`] the others' ticks would change nothing, the HLE's in its mode too, so BRAIN
+    /// ticks alone, and only its due is found again: the unit moves the channel, the data register and the panel, which
+    /// no other due asks. If it raised, printed or noted anything, the rest of the phase runs. `None` when this is no
+    /// such phase; the transfer's last unit, whose completion raises the channel's line, is none. Nor is any while
+    /// `Shadow`'s predictor follows every phase, or the HLE's transcript (LLE mode's tap brackets agent 1 alone). Behind
+    /// the quiet phases' switch (`crate::phases`).
     fn lcd_only_phase(&mut self, now: u64) -> Option<Moved> {
         let c0 = &self.brain.dma[0];
         if !(c0.active && c0.to_io && c0.io == LCDTDR)
@@ -163,8 +164,8 @@ impl Fab {
             || self.st.rest_due <= now
             || self.d.uif.byte_ticks == 0
             || self.d.uif.lcd_dreq_due(c0.start) > now
-            || self.d.lle.is_none()
-            || !matches!(self.d.dsp, crate::slot::DspSlot::Lle)
+            || matches!(self.d.dsp, crate::slot::DspSlot::Shadow(_))
+            || (self.tap.is_some() && !matches!(self.d.dsp, crate::slot::DspSlot::Lle))
         {
             return None;
         }

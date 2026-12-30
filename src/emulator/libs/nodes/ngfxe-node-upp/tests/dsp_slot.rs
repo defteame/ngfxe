@@ -12,7 +12,7 @@ use ngfxe_node_upp::config::{DspSetup, UppOptions};
 use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
 use ngfxe_node_upp::masters;
-use support::{facts, lay, node_from, reset_cpu, step, words};
+use support::{facts, lay, node_from, reset_cpu, sections_of, step, words};
 
 fn with(dsp: DspSetup) -> UppOptions {
     UppOptions {
@@ -155,3 +155,61 @@ fn no_new_due_time_in_hle_mode() {
 
 const PINNED_DUES_HLE: u64 = 0x3C5B_7319_ED90_CC59;
 const PINNED_DUES_NULL: u64 = 0x6AAD_73AD_1E7E_C5ED;
+
+/// The panel's frame sent with the HLE behind the MDI: each unit is a device phase of BRAIN's alone, and with the quiet
+/// phases off a whole one. The due after every step and every section at each cut are the same.
+#[test]
+fn a_screen_refresh_s_unit_is_brain_s_alone_with_the_hle_too() {
+    const LOOP: u32 = 0x0000_1000;
+    const FRAME: u32 = 0x0000_2000;
+    const BRAIN: u32 = 0x0610_0000;
+    const LCDTDR: u32 = 0x0601_041C;
+    let bf = facts("rh20-0901");
+    let sending = |quiet: bool| {
+        let mut n = node_from(&bf, &with(DspSetup::Hle), 0x0100_0100);
+        lay(&mut n, LOOP, &words(&[0xEAFF_FFFE])); // b .
+        lay(
+            &mut n,
+            FRAME,
+            &(0..2048u32).map(|i| (i * 7 + 3) as u8).collect::<Vec<u8>>(),
+        );
+        reset_cpu(&mut n, LOOP);
+        n.set_quiet_phases(quiet);
+        let f = n.fab_mut();
+        f.write(By::Runner(0), 2, 0x0600_B004, 0x50FC);
+        f.write(By::Runner(0), 2, 0x0600_B002, 0x0AA9); // DSP_DMIfCtrlR1: the start
+        f.write(By::Cpu(LOOP), 2, 0x0601_041A, 0x2C); // UIFLCDCR
+        // BRAIN's channel 0: from the frame to the LCD's data register, 600 units of a byte, started
+        for (off, v) in [
+            (0x018, LCDTDR >> 16),
+            (0x01A, LCDTDR & 0xFFFF),
+            (0x01C, FRAME >> 16),
+            (0x01E, FRAME & 0xFFFF),
+            (0x014, 600),
+            (0x010, 0x0009),
+        ] {
+            f.write(By::Cpu(LOOP), 2, BRAIN + off, v);
+        }
+        f.write(By::Cpu(LOOP), 2, LCDTDR, 0x5A);
+        n
+    };
+    let (mut a, mut b) = (sending(true), sending(false));
+    for k in 1..=40_000u64 {
+        for n in [&mut a, &mut b] {
+            let _ = n.run_agent(AgentId(0), Time(k * 90));
+            n.device_phase(Time(k * 90));
+        }
+        assert_eq!(a.next_due(), b.next_due(), "step {k}");
+        if k % 997 == 0 {
+            assert!(
+                sections_of(&mut a) == sections_of(&mut b),
+                "step {k}: every section the whole phases'"
+            );
+        }
+    }
+    let d = &a.fab().brain().dma[0];
+    assert!(!d.active && d.n_completed == 1, "the transfer completed ({d:?})");
+    assert!(a.quiet_phases().lcd_alone > 500, "{:?}", a.quiet_phases());
+    assert_eq!(b.quiet_phases().lcd_alone, 0);
+    assert_eq!(a.device_phases(), b.device_phases());
+}
