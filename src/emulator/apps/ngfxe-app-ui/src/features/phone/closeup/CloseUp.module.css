@@ -12,6 +12,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* a page that the browser has zoomed (over a sheet) is moved and brought back here too */
+:global(:root[data-zoomed]) .board {
+  touch-action: manipulation;
+}
+
 .window {
   position: absolute;
   /* the display's own layer stays in it, under the words' keys */

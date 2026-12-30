@@ -667,12 +667,14 @@ export function StageArea({
                   data-scene-host=""
                 >
                   {/* a finger on the phone presses and holds its keys at once (no pan, zoom, double tap or callout), except
-                that a drag on a phone larger than the stage still scrolls it */}
+                that a drag on a phone larger than the stage still scrolls it; on a page that the browser has zoomed
+                fingers beside the keys move it and bring it back */}
                   <div
                     ref={box}
                     className={cn(
                       "relative outline-hidden select-none [-webkit-touch-callout:none]",
                       larger ? "touch-pan-x touch-pan-y" : "touch-none",
+                      "in-data-zoomed:touch-manipulation",
                       styles.stageFocus,
                       // off for its card: its screens dark, as with its battery out
                       cardOff !== null && cardOffScreens,

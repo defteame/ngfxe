@@ -5,7 +5,7 @@
 
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { type Harness, renderIn, setWindowWidth, testPhoneUi } from "../../../test/harness";
@@ -14,6 +14,7 @@ import { SizeControl } from "./SizeControl";
 import { runningPhone } from "../../../test/app";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   setWindowWidth(1024, { resize: false });
 });
 
@@ -121,5 +122,34 @@ describe("the size control", () => {
       for (let i = 0; i < 6; i++) wheel(12);
     });
     expect(h.store.getState().phone?.scale).toBe(before);
+  });
+
+  it("leaves two fingers and the wheel to the browser while its own zoom has the page larger", async () => {
+    const h = await phone();
+    const area = document.querySelector<HTMLElement>("[data-stage-area]");
+    const before = h.store.getState().phone?.scale;
+    // whether the browser keeps the event for itself
+    const left = (type: string, fields: Record<string, unknown>) => {
+      const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), fields);
+      let kept = false;
+      act(() => {
+        kept = area?.dispatchEvent(e) ?? false;
+      });
+      return kept;
+    };
+    const fingers = [
+      { clientX: 10, clientY: 10 },
+      { clientX: 90, clientY: 90 },
+    ];
+    const all = () => [
+      left("touchmove", { touches: fingers }),
+      left("gesturestart", {}),
+      left("wheel", { ctrlKey: true, deltaMode: 0, deltaY: -100 }),
+    ];
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { scale: 1.8 }));
+    expect(all()).toEqual([true, true, true]);
+    expect(h.store.getState().phone?.scale).toBe(before);
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { scale: 1 }));
+    expect(all()).toEqual([false, false, false]);
   });
 });

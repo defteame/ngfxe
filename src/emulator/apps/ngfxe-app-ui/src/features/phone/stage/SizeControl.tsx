@@ -31,7 +31,7 @@ import {
 } from "@ngfxe/ui-kit/components/menu";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
-import { laidPointOf } from "@ngfxe/ui-kit/frame";
+import { laidPointOf, pageZoomed } from "@ngfxe/ui-kit/frame";
 import { inDesktop, monitorDpi } from "../../../core/env";
 import type { Core, WindowCommand } from "../../../core/types";
 import { isLarge } from "../../../model/skin/shownAs";
@@ -118,7 +118,8 @@ export function useRealStep(
 }
 
 /** The gestures over the stage's area: `step` a size smaller (-1) or larger (1) (the wheel's); a pinch stepped by
- *  `motion` from `scale`, up to `most`; `ui` the phone view's (held keys let go when a pinch begins). */
+ *  `motion` from `scale`, up to `most`; `ui` the phone view's (held keys let go when a pinch begins). While the
+ *  browser's own zoom has the page larger, two fingers and the wheel are the browser's: they bring the page back. */
 export function useSizeGestures(
   area: RefObject<HTMLElement | null>,
   step: (dir: 1 | -1) => void,
@@ -148,7 +149,7 @@ export function useSizeGestures(
       const p = laidPointOf(e);
       const at = [p.x, p.y, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
       const onKey = ui.keyAt(...at) !== null || ui.navAt(...at) !== null;
-      if (!pinching && (fingers.size < 2 || onKey || pen)) return;
+      if (!pinching && (fingers.size < 2 || onKey || pen || pageZoomed())) return;
       e.preventDefault();
       e.stopPropagation();
       if (pinching) return;
@@ -180,7 +181,7 @@ export function useSizeGestures(
       const { rocks, pen } = latest.current.ui;
       const keeps = pen.display !== null || (rocks.size > 0 && scrolls());
       if (e.type === "touchmove" && e.cancelable && keeps) e.preventDefault();
-      if (e.touches.length < 2) return;
+      if (e.touches.length < 2 || pageZoomed()) return;
       // neither the stage scrolled nor the page zoomed by two fingers on the stage; two on keys hold them, no pinch
       if (e.cancelable) e.preventDefault();
       if (!pinching) return;
@@ -210,7 +211,7 @@ export function useSizeGestures(
     // Ctrl and the wheel, or a trackpad's pinch (a wheel with Ctrl): the browser's zoom kept from the stage
     let wheeled = 0;
     const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return;
+      if (!e.ctrlKey || pageZoomed()) return;
       e.preventDefault();
       const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       wheeled -= px;
@@ -220,7 +221,7 @@ export function useSizeGestures(
     };
     // Safari's own pinch of the page
     const gesture = (e: Event) => {
-      e.preventDefault();
+      if (!pageZoomed()) e.preventDefault();
     };
     el.addEventListener("pointerdown", down, { capture: true });
     window.addEventListener("pointerup", up, { capture: true, passive: true });
