@@ -6,12 +6,13 @@
 // appears in both and does the same; the appearance is the View sheet's on a phone and the Settings menu's on the
 // desktop.
 
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvFile } from "@ngfxe/core";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+import { overlayRef } from "@ngfxe/ui-kit/overlay";
 import { BAR_HEIGHT, BAR_LENGTHWISE } from "../../../shared/layout/barHeights";
 import { APP_WORD } from "../../../shared/layout/line";
 import { BAR, barShape } from "../../../shared/layout/shell";
@@ -21,6 +22,7 @@ import { StatusItems } from "../meters/StatusItems";
 import { itemsFor, PLACEMENTS } from "../registry/commands";
 import { METERS, type Meter } from "../registry/meters";
 import { ASK_SAID_MS } from "../stage/MediaNote";
+import { useSideOfSheet } from "./sheetSide";
 import { App } from "../../../app/App";
 import { resolveFlags, setPage } from "../../../core/flags";
 import type { DemoCore } from "../../../core/mock";
@@ -719,6 +721,30 @@ describe("the appearance on a phone's window", () => {
       expect(screen.queryByRole("dialog", { name: "View" })).toBeNull();
     });
     expect(screen.getByRole("application")).toHaveFocus();
+  });
+
+  it("comes to the side of a turned page once a form over it is gone", () => {
+    mediaLists({
+      "(hover: hover)": false,
+      "(max-width: 639.98px), (max-height: 499.98px) and (pointer: coarse)": true,
+    });
+    viewport(390, 844);
+    const { result } = renderHook(() => useSideOfSheet('[data-menu="sheet"]', true));
+    const form = document.createElement("div");
+    let gone: ReturnType<ReturnType<typeof overlayRef>>;
+    act(() => {
+      gone = overlayRef("dialog")(form);
+    });
+    act(() => {
+      viewport(844, 390);
+    });
+    // drawn anew it would lie over the form
+    expect(result.current).toBe("bottom");
+    // the form goes after the page's last drawing for it, as its own closing ends
+    act(() => {
+      if (typeof gone === "function") gone();
+    });
+    expect(result.current).toBe("right");
   });
 
   /** A radio group's choices, each its name and whether it is on. */
