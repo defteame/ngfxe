@@ -115,6 +115,12 @@ export function laidOutRoom(el: Pick<HTMLElement, "clientWidth" | "clientHeight"
     : null;
 }
 
+/** Whether the page has `el` at `room` now, or cannot tell: where it has not, a newer room is on its way. */
+export function standsAt(el: Pick<HTMLElement, "clientWidth" | "clientHeight"> | null, room: Room): boolean {
+  const now = el === null ? null : laidOutRoom(el, room.dpr);
+  return now === null || (now.width === room.width && now.height === room.height);
+}
+
 /** Who keeps the phone's motion while the views of it come and go (`../../features/phone/stage/StageTransition.ts`):
  *  told just before a new room is given (`rested`: what the steps of a turn came to), and the changes so far. */
 export interface RoomKeeper {

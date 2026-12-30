@@ -14,6 +14,9 @@
 //   when the fingers lift, nothing left on its holder.
 // - A room changed by a person (the menu expanded or collapsed: `expect`): the same ease over the layout changes that
 //   follow. A change the window alone makes (resized, turned) is immediate.
+// - A box as large as its stage, whose display and keys are laid out in it (the drawn keys: `../closeup/CloseUp.tsx`),
+//   gives these as its `parts`: each eases from its own old place, so the display grows while the keys beside it keep
+//   their size.
 // - While the box eases it is marked (`data-easing`) and the stage's dither is hidden, so the ease's layer is the
 //   phone's size rather than the dither's (with the lights lit, on the 3220 at an iPhone's Fit, a 136 MiB layer at DPR
 //   3). The dither's mean is the stage's colour, so nothing looks lighter or darker meanwhile.
@@ -50,12 +53,27 @@ export interface Point {
   y: number;
 }
 
+/** A part of the phone that moves by itself: its element, and the box of what is seen of it. */
+export interface MovingPart {
+  el: HTMLElement | SVGElement;
+  box: () => DOMRect;
+}
+
 interface Pinch {
   d: number;
   base: number;
   step: number;
   lo: number;
   hi: number;
+}
+
+/** Each part that was there before eased from its own old place; every new place is read before the first one moves. */
+function flipParts(parts: readonly MovingPart[], places: ReadonlyMap<Element, DOMRect>): (Animation | null)[] {
+  return parts
+    .map(({ el, box }) => ({ el, first: places.get(el), last: box(), own: laidBoxOf(el) }))
+    .map(({ el, first, last, own }) =>
+      first === undefined ? null : flip(el, first, { last, origin: [last.left - own.left, last.top - own.top] }),
+    );
 }
 
 /** The phone box's motion, for the box given it (`attach`). */
@@ -65,9 +83,12 @@ export class SizeMotion {
   #el: HTMLElement | null = null;
   #host: HTMLElement | null = null;
   #anchor: () => Point | null = () => null;
+  #parts: (() => MovingPart[]) | null = null;
   #pinch: Pinch | null = null;
   #first: DOMRect | null = null;
-  #anim: Animation | null = null;
+  /** The parts' places, taken with the box's. */
+  #places = new Map<Element, DOMRect>();
+  #anims: Animation[] = [];
   /** The layout just done had its display put in the stage's middle by `after`. */
   #centred = false;
   #until = 0;
@@ -84,11 +105,18 @@ export class SizeMotion {
     this.#onStep = onStep;
   }
 
-  /** The phone's box and its holder (null: none); `anchor`: the display's centre in the box's own pixels. */
-  attach(el: HTMLElement | null, host: HTMLElement | null = null, anchor: () => Point | null = () => null): void {
+  /** The phone's box and its holder (null: none); `anchor`: the display's centre in the box's own pixels; `parts`: what
+   *  moves in the box, where the box itself is as large as its stage. */
+  attach(
+    el: HTMLElement | null,
+    host: HTMLElement | null = null,
+    anchor: () => Point | null = () => null,
+    parts: (() => MovingPart[]) | null = null,
+  ): void {
     this.#el = el;
     this.#host = host;
     this.#anchor = anchor;
+    this.#parts = parts;
   }
 
   get pinching(): boolean {
@@ -123,7 +151,9 @@ export class SizeMotion {
   /** A size or room change is about to be laid out: the box's place now, as shown. */
   before(): void {
     const el = this.#el;
-    if (el && this.#first === null) this.#first = this.#drawn ?? laidBoxOf(el);
+    if (!el || this.#first !== null) return;
+    this.#first = this.#drawn ?? laidBoxOf(el);
+    this.#places = new Map(this.#parts?.().map((p) => [p.el, p.box()]));
   }
 
   /** The new layout is in: the box laid over its old place and eased into its own (not under reduced motion), after
@@ -140,13 +170,13 @@ export class SizeMotion {
     this.#centred = first !== null && recentre !== undefined;
     if (first === null) return;
     this.#first = null;
-    this.#anim?.cancel();
-    this.#anim = null;
+    for (const a of this.#anims.splice(0)) a.cancel();
     recentre?.();
     if (!el || this.#still()) return;
-    const anim = flip(el, first, { last: laidBoxOf(el) });
-    this.#anim = anim;
-    this.#marked(el, anim);
+    const eased =
+      this.#parts === null ? [flip(el, first, { last: laidBoxOf(el) })] : flipParts(this.#parts(), this.#places);
+    this.#anims = eased.filter((a) => a !== null);
+    this.#marked(el, this.#anims[0] ?? null);
   }
 
   /** `recentre` for a layout that no person's change brought (the device turned), told after `after`: at once, with what
@@ -154,8 +184,7 @@ export class SizeMotion {
    *  it began shows the display elsewhere. */
   centre(recentre: () => void): void {
     if (this.#centred) return;
-    this.#anim?.cancel();
-    this.#anim = null;
+    for (const a of this.#anims.splice(0)) a.cancel();
     if (this.#el) this.#marked(this.#el, null);
     recentre();
   }
@@ -169,7 +198,7 @@ export class SizeMotion {
     }
     el.setAttribute("data-easing", "");
     const done = () => {
-      if (this.#anim === anim) el.removeAttribute("data-easing");
+      if (this.#anims[0] === anim) el.removeAttribute("data-easing");
     };
     anim.addEventListener("finish", done);
     anim.addEventListener("cancel", done);

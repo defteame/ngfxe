@@ -12,7 +12,7 @@
 // a plain turn leaves it, no key stays down, and nothing scrolls. And frame by frame (`frames`), with nothing chosen and
 // the page in motion: a turn lays the phone out once, though the browser gives it in steps and says how the device is held
 // last; the way that the phone is shown changes with the window and never back, and from its new layout on the phone only
-// comes nearer to its place.
+// comes nearer to its place. The bar shown and hidden there moves the display straight from one place to the other.
 //
 // `--parts`: some of `looks`, `changes`, `frames`;
 // `--phones`, `--windows`: some of them, by commas; `--shots DIR`: a picture of each look and `turns.json` with every
@@ -537,7 +537,40 @@ async function frames(p, hold, w) {
       out.wrong.push(`${label}: the phone goes back by ${String(move[back] - move[back - 1])} px on its way`);
     if (row.settled > 700) out.wrong.push(`${label}: laid out for ${String(row.settled)} ms`);
   }
+  await folds(p, hold, w, out);
   return out;
+}
+
+/** The bar of a page on its side shown and hidden, frame by frame: the display goes from its old box straight into its
+ *  new one, never past either, and where it has far to go it does not jump. */
+async function folds(p, hold, w, out) {
+  await hold(w, "left");
+  for (const label of ["bar shown", "bar hidden"]) {
+    const log = await p.eval(`(async () => {
+      const box = () => {
+        const e = [...document.querySelectorAll("[data-phone-keys] :is([data-lcd], [data-sub-display])")].find((x) => x.getClientRects().length > 0);
+        const r = e.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+      };
+      const out = [box()];
+      document.querySelector("[data-bar-toggle]").click();
+      for (const t0 = performance.now(); performance.now() - t0 < 900; ) {
+        await new Promise((ok) => requestAnimationFrame(ok));
+        const now = box();
+        if (String(now) !== String(out.at(-1))) out.push(now);
+      }
+      return out;
+    })()`);
+    const [first, last] = [log[0], log.at(-1)];
+    const past = log.map((b) =>
+      Math.max(...b.map((v, i) => Math.max(Math.min(first[i], last[i]) - v, v - Math.max(first[i], last[i])))),
+    );
+    const far = Math.max(...first.map((v, i) => Math.abs(v - last[i])));
+    out[label] = { from: first, to: last, boxes: log.length, past: Math.round(Math.max(...past) * 10) / 10 };
+    if (Math.max(...past) > 1.5)
+      out.wrong.push(`${label}: the display goes ${String(out[label].past)} px past its way`);
+    if (far > 12 && log.length < 4) out.wrong.push(`${label}: the display jumps by ${String(Math.round(far))} px`);
+  }
 }
 
 /** The ways the phone on the page is shown, as View lists them. */

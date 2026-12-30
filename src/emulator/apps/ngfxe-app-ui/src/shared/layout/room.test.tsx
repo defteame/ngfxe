@@ -27,6 +27,7 @@ import {
   stageRoom,
   useStageRoom,
   type Room,
+  standsAt,
 } from "./room";
 import { BAR, BAR_FIT, barDropsLeft, barShape, barShapeLess, MENU, menuMode } from "./shell";
 import { ShellProvider } from "./ShellProvider";
@@ -147,6 +148,15 @@ describe("the room as the page lays it out", () => {
     expect(laidOutRoom({ clientWidth: 390, clientHeight: 681 }, 3)).toEqual({ width: 390, height: 681, dpr: 3 });
     expect(laidOutRoom({ clientWidth: 0, clientHeight: 0 }, 3)).toBeNull();
     expect(laidOutRoom({ clientWidth: 390, clientHeight: 681 }, 0)?.dpr).toBe(1);
+  });
+
+  it("knows a room that a newer one follows: the stage is not laid out at it any more", () => {
+    const el = { clientWidth: 888, clientHeight: 366 };
+    expect(standsAt(el, { width: 888, height: 366, dpr: 3 })).toBe(true);
+    expect(standsAt(el, { width: 932, height: 366, dpr: 3 })).toBe(false);
+    // a page that cannot tell has none on its way
+    expect(standsAt({ clientWidth: 0, clientHeight: 0 }, { width: 932, height: 366, dpr: 3 })).toBe(true);
+    expect(standsAt(null, { width: 932, height: 366, dpr: 3 })).toBe(true);
   });
 
   it("follows the stage's box, not the window's inner size, when the stage is laid out", () => {

@@ -279,6 +279,34 @@ describe("the phone box's motion", () => {
     expect(easing()).toBe(false);
   });
 
+  it("eases each part from its own place in a box that fills its stage, a drawing by what is seen of it", () => {
+    const stage = box(0, 0, 734);
+    const [display, key, drawing] = [box(246, 0, 242), box(680, 100, 48), box(0, 0, 734)];
+    let pads = new DOMRect(10, 100, 100, 100);
+    const own = ({ el }: ReturnType<typeof box>) => ({ el, box: () => el.getBoundingClientRect() });
+    const m = new SizeMotion(() => false);
+    m.attach(stage.el, null, undefined, () => [own(display), own(key), { el: drawing.el, box: () => pads }]);
+    m.before();
+    display.layout(new DOMRect(52, 0, 630, 1260));
+    key.layout(new DOMRect(686, 200, 48, 96));
+    pads = new DOMRect(0, 150, 50, 50);
+    m.after();
+    const from = (b: ReturnType<typeof box>) => (b.animate.mock.calls as unknown as object[][][])[0]?.[0]?.[0];
+    expect(stage.animate).not.toHaveBeenCalled();
+    expect(from(display)).toEqual({
+      transformOrigin: "0 0",
+      transform: `translate(194px, 0px) scale(${String(242 / 630)})`,
+    });
+    expect(from(key)).toEqual({ transformOrigin: "0 0", transform: "translate(-6px, -100px) scale(1)" });
+    expect(from(drawing)).toEqual({ transformOrigin: "0 150px", transform: "translate(10px, -50px) scale(2)" });
+    // once more, before it ended: every part's ease starts anew
+    m.before();
+    display.layout(new DOMRect(246, 0, 242, 484));
+    m.after();
+    const first = display.animate.mock.results[0]?.value as ReturnType<typeof animation>;
+    expect([first.cancels(), stage.el.hasAttribute("data-easing")]).toEqual([1, true]);
+  });
+
   it("changes at once under reduced motion: no ease, no hint", () => {
     const b = box(100, 200, 300);
     const steps: number[] = [];

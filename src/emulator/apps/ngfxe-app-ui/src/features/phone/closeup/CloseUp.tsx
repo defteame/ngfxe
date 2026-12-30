@@ -28,10 +28,10 @@ import { dimFactor } from "../../../model/status/status";
 import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { boxOf, frameNow, useLaid } from "@ngfxe/ui-kit/frame";
+import { boxOf, frameNow, laidBoxOf, useLaid } from "@ngfxe/ui-kit/frame";
 import { noteTabWide, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
-import { bars as pageBars, safeInsets, useStageRoom } from "../../../shared/layout/room";
+import { bars as pageBars, safeInsets, standsAt, useStageRoom } from "../../../shared/layout/room";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
@@ -43,6 +43,7 @@ import { EmptyBattery } from "../stage/EmptyBattery";
 import { sayShown } from "../stage/SceneView";
 import { useDensity } from "../stage/SizeControl";
 import { useTyping, type StageBars } from "../stage/StageArea";
+import type { MovingPart } from "../stage/sizeMotion";
 import type { StageTransition } from "../stage/StageTransition";
 import { BandsContext, useBandsVersion } from "../stage/toastBands";
 import { lineOnPhone, useWhenQuiet } from "../stage/docks";
@@ -207,16 +208,17 @@ export function CloseUp({
     noteTabWide(tabClear);
   }, [tabClear]);
 
-  // the bar come or gone: what stands on the stage moves into its new room with it
+  // the bar come or gone, a turn drawn out: the display and each key move into their new places with it
   useLayoutEffect(() => {
-    transition.motion.attach(box.current);
+    transition.motion.attach(box.current, null, undefined, () => movingParts(box.current));
     return () => {
       transition.motion.attach(null);
     };
   }, [transition, box]);
+  // (the bar's end of the page is laid out before the room it leaves is known: the ease is into the last of the two)
   useLayoutEffect(() => {
-    transition.after();
-  }, [transition, layout]);
+    if (standsAt(area.current, whole)) transition.after();
+  }, [transition, layout, area, whole]);
 
   // the keys leave with what holds them: no key stays down in the phone
   const latest = useRef(ui);
@@ -585,6 +587,31 @@ const rounded = ({ x, y, w, h }: Box, r: number): string => {
     `h${at(-across)}${arc(-r, -r)}v${at(-down)}${arc(r, -r)}Z`
   );
 };
+
+/** What moves on the board (`at`) and beside it when its room changes: each key, the display, and the pads' drawing,
+ *  whose own box is the whole board, by the pads in it. */
+function movingParts(at: HTMLElement | null): MovingPart[] {
+  const all = [...(at?.children ?? []), ...(at?.parentElement?.children ?? [])];
+  return all.flatMap((el): MovingPart[] => {
+    if (el === at) return [];
+    if (el instanceof HTMLElement) return [{ el, box: () => laidBoxOf(el) }];
+    const pads = [...el.querySelectorAll("[data-pad]")];
+    return el instanceof SVGElement && pads.length > 0
+      ? [{ el, box: () => around(pads.map((x) => laidBoxOf(x))) }]
+      : [];
+  });
+}
+
+/** The box round these. */
+function around(boxes: readonly DOMRect[]): DOMRect {
+  const [left, top] = [Math.min(...boxes.map((b) => b.left)), Math.min(...boxes.map((b) => b.top))];
+  return new DOMRect(
+    left,
+    top,
+    Math.max(...boxes.map((b) => b.right)) - left,
+    Math.max(...boxes.map((b) => b.bottom)) - top,
+  );
+}
 
 /** The five-way keys: each one key, the arms' signs at its edges and its middle's word between them. Their parts are the
  *  keys. `down`: a sign for each of the layout's keys, 1 where a part is down (one word, so nothing is drawn again while

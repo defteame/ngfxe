@@ -51,17 +51,19 @@ export function motionEase(token: string, el: Element = document.documentElement
 /**
  * Lays a box whose layout changed over its old box (`first`) and eases it into its own: one transform from its top
  * left, on `duration` and `easing`; nothing where it did not move, under reduced motion, or without animations. `last`:
- * its own box, in the directions `first` is in.
+ * its own box, in the directions `first` is in; where that is what it draws in a box of its own, `origin` is that
+ * drawing's top left in the box, CSS pixels.
  * Returns the animation, to cancel; its end leaves no style behind.
  */
 export function flip(
-  el: HTMLElement,
+  el: HTMLElement | SVGElement,
   first: DOMRect,
   {
     duration = "--dur-size",
     easing = "--ease-out",
     last = boxOf(el),
-  }: { duration?: string; easing?: string; last?: DOMRect } = {},
+    origin = [0, 0],
+  }: { duration?: string; easing?: string; last?: DOMRect; origin?: readonly [number, number] } = {},
 ): Animation | null {
   const ms = motionMs(duration);
   if (ms <= 0 || typeof el.animate !== "function" || last.width <= 0 || first.width <= 0) return null;
@@ -69,10 +71,11 @@ export function flip(
   const dx = first.left - last.left;
   const dy = first.top - last.top;
   if (Math.abs(k - 1) < 0.001 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return null;
+  const transformOrigin = origin.map((v) => (v === 0 ? "0" : `${String(v)}px`)).join(" ");
   return el.animate(
     [
-      { transformOrigin: "0 0", transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(k)})` },
-      { transformOrigin: "0 0", transform: "none" },
+      { transformOrigin, transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(k)})` },
+      { transformOrigin, transform: "none" },
     ],
     { duration: ms, easing: motionEase(easing) },
   );
