@@ -58,8 +58,9 @@ pub const QUIET_TIMERS: &str = "quiet-timers";
 /// The DSP on a processor core of its own (`crate::beside`): off as built, on in the apps, whose host lends the core
 /// where the computer has one to spare. `two-cores.PART` turns a part of it for the tests: `back.N`, `random.SEED` and
 /// `home.N` set it back or take it home where nothing asks for it, `idle` keeps it out wherever it can be, `lead.N` and
-/// `every.N` are its reach and its kept points' distance in steps, `places.N` the places its translator takes before it
-/// begins anew. The node holds it: it is no `Levers` field.
+/// `every.N` are its reach and its kept points' distance in steps, `after.N` how many milliseconds it is at work before it
+/// goes out, `places.N` the places its translator takes before it begins anew. The node holds it: it is no `Levers`
+/// field.
 pub const TWO_CORES: &str = "two-cores";
 
 /// The switches of the one core. The node starts with them off.

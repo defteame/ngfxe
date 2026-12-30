@@ -288,6 +288,11 @@ impl Near for Fab {
     type Own = MadeOf;
     type Marks = PllMarks;
     const STEP_HZ: u64 = crate::TIME_BASE.step_hz();
+    /// The work of a call goes on without a rest from before its ringing to its end. What a person does is shorter: a
+    /// tap's or a key's click takes up to 164 ms, a digit's tone on the closed 9500 up to 302, the longest after any
+    /// press, and at rest the network's pages take 30 ms each, two a second \[I: counted in the 7710's and the 9500's
+    /// scenes\].
+    const AT_WORK_US: u64 = 350_000;
 
     #[inline]
     fn beside(&self) -> Option<&Beside<Fab>> {

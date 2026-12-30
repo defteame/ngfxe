@@ -23,6 +23,8 @@ pub trait Near: Sized + 'static {
     type Marks: Copy + PartialEq;
     /// The node's steps in a second of the phone's.
     const STEP_HZ: u64;
+    /// How long the DSP is at work before it goes out, in microseconds of the phone's time ([`crate::gain::Stretch`]).
+    const AT_WORK_US: u64;
 
     /// The common side, where the node's DSP can have a core of its own.
     fn beside(&self) -> Option<&Beside<Self>>;
@@ -132,6 +134,8 @@ pub trait Near: Sized + 'static {
         b.rest = b.rest.max(step + b.force.park);
         if why == For::Idle as usize {
             b.look = None;
+        } else {
+            b.stretch.worked(step);
         }
         let n = b.n;
         if let Some(p) = b.peer.as_mut() {

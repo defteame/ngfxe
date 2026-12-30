@@ -424,6 +424,19 @@ fn without_a_core_of_the_host_s_it_stays_home() {
     assert_eq!(away_ms(&n), (0, None));
 }
 
+/// Work of three milliseconds stays at home where it has to last five, and goes out after them.
+#[test]
+fn it_goes_out_once_it_has_been_at_work_for_a_while() {
+    let ways = [TWO_CORES, TURNS, "two-cores.after.5"];
+    let ms = |n: u64| n * 26_000;
+    let (n, s) = alike(&ways, &at_work, &[ms(1), ms(3)]);
+    assert_eq!(s.outs, 0, "{:?}", n.two_cores_lines());
+    let (n, s) = alike(&ways, &at_work, &[ms(3), ms(8)]);
+    assert_eq!(s.outs, 1, "{:?}", n.two_cores_lines());
+    let out = s.steps_out;
+    assert!((ms(2)..ms(3)).contains(&out), "{out} steps out");
+}
+
 /// How often the time on the second core is listed, and what it is.
 fn away_ms(n: &UppNode) -> (usize, Option<Inspection>) {
     let mut all = Vec::new();

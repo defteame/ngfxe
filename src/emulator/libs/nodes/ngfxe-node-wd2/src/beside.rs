@@ -168,6 +168,8 @@ impl Near for Fab {
     type Own = MadeOf;
     type Marks = PllMarks;
     const STEP_HZ: u64 = crate::TIME_BASE.step_hz();
+    /// At its first half millisecond of work.
+    const AT_WORK_US: u64 = 0;
 
     #[inline]
     fn beside(&self) -> Option<&Beside<Fab>> {

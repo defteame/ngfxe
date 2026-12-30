@@ -107,9 +107,41 @@ impl Gain {
     }
 }
 
+/// How long a core has been at work without a rest, in steps. Its way to the second node costs the machine's thread some
+/// milliseconds, and a burst of work may be over by then: a key's sound, a frame of the network heard at rest. A person
+/// waits for just that key's picture. So the core goes out only once it has been at work for a while.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stretch {
+    /// The step it began at and the last it was seen at work; `None` at rest.
+    from: Option<(u64, u64)>,
+}
+
+impl Stretch {
+    /// At step `step` the core has worked since the last look, or not. How long it has been at work, a pause of up to
+    /// `rest` steps counted in; `None` where it has not worked now.
+    pub fn look(&mut self, step: u64, works: bool, rest: u64) -> Option<u64> {
+        if !works {
+            return None;
+        }
+        let from = match self.from {
+            Some((from, last)) if step.saturating_sub(last) <= rest => from,
+            _ => step,
+        };
+        self.from = Some((from, step));
+        Some(step.saturating_sub(from))
+    }
+
+    /// It was at work up to step `step`, elsewhere.
+    pub fn worked(&mut self, step: u64) {
+        if let Some((_, last)) = &mut self.from {
+            *last = step;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Gain, Meter};
+    use super::{Gain, Meter, Stretch};
 
     /// A run of `looks` looks, `ns` each; one in `every` waits `turn` for its core besides: its worth and its time.
     fn run(looks: u64, ns: u64, every: u64, turn: u64) -> (u64, u64) {
@@ -210,6 +242,24 @@ mod tests {
                 assert_eq!(g.lost(step), None, "second {at}, {ms} ms");
             }
         }
+    }
+
+    /// Bursts of 40 ms, 100 ms apart, are never a stretch of 150 ms; work with pauses of 5 ms is one, and stays one over
+    /// the time it was elsewhere.
+    #[test]
+    fn a_stretch_goes_on_over_short_pauses_alone() {
+        let longest = |on: u64, off: u64| {
+            let mut s = Stretch::default();
+            let looks = (0..4_000).filter_map(|k| s.look(k * MS / 2, k % (2 * (on + off)) < 2 * on, 10 * MS));
+            looks.max().unwrap_or(0) / MS
+        };
+        assert_eq!([longest(40, 60), longest(40, 5)], [39, 1_999]);
+        let mut s = Stretch::default();
+        assert_eq!(s.look(MS, true, 10 * MS), Some(0));
+        s.worked(500 * MS);
+        assert_eq!(s.look(505 * MS, false, 10 * MS), None);
+        assert_eq!(s.look(510 * MS, true, 10 * MS), Some(509 * MS));
+        assert_eq!(s.look(521 * MS, true, 10 * MS), Some(0));
     }
 
     /// The program halted in the midst of one wait, for 0.75 s and for ten: it stays out, whether the split had saved

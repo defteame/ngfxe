@@ -48,6 +48,7 @@ use ngfxe_emu_core::line::{FIRST, Lines, NearLine};
 
 use crate::agent::AgentSave;
 use crate::ahead::{Kind, Rec, Runner};
+use crate::gain::Stretch;
 use crate::peer::Peer;
 
 pub use count::{Loud, TwoCoresStats};
@@ -176,6 +177,9 @@ pub struct Beside<F: Near> {
     /// The step and the DSP's instructions at the last look whether it works (half a millisecond apart); `None` where
     /// what it did before says nothing.
     look: Option<(u64, u64)>,
+    /// How long it has been at work, and how long it has to be to go out, in steps ([`Near::AT_WORK_US`]).
+    stretch: Stretch,
+    after_steps: u64,
     /// The step the device phase must come to for the DSP.
     due: u64,
     rest: u64,
@@ -258,6 +262,8 @@ impl<F: Near> Beside<F> {
             after: false,
             marks: None,
             look: None,
+            stretch: Stretch::default(),
+            after_steps: F::AT_WORK_US * (F::STEP_HZ / 1_000_000),
             due: u64::MAX,
             rest: 0,
             pause: PAUSE,

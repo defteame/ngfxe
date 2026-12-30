@@ -10,8 +10,9 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::{GateReasons, IrqInputs};
 
 use super::near::{perform, put_back, wait};
-use super::{ASK, Beside, Came, For, LOOK, Making, Near, PeerOf, StartOf, TwoCoresStats, WORKS};
+use super::{ASK, Beside, Came, For, IDLE, LOOK, Making, Near, PeerOf, StartOf, TwoCoresStats, WORKS};
 use crate::ahead::{self, Kind, Place, Rec, Second};
+use crate::gain::Stretch;
 use crate::line::{Lined, Wired};
 use crate::peer::Peer;
 
@@ -229,6 +230,7 @@ pub trait NearNode: Sized {
             ("park", Some(n)) => b.force.park = set(n),
             ("lead", Some(n)) => b.lead = n,
             ("every", Some(n)) => b.every = n,
+            ("after", Some(n)) => b.after_steps = n * (<Self::Bus as Near>::STEP_HZ / 1_000),
             ("places", Some(n)) => b.places = u32::try_from(n).unwrap_or(u32::MAX),
             ("idle", None) => b.idle = on,
             ("deaf", None) => b.deaf = on,
@@ -247,6 +249,7 @@ pub trait NearNode: Sized {
             b.rest = 0;
             // the steps may be earlier ones, and its core another
             (b.look, b.did, b.shut) = (None, None, None);
+            b.stretch = Stretch::default();
         }
         self.bus_mut().cut(u64::MAX);
     }
@@ -299,7 +302,8 @@ fn shut_by<N: NearNode>(n: &N) -> Option<usize> {
     (!gate.is_open()).then_some(usize::from(gate != GateReasons::IDLE))
 }
 
-/// Whether the DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps.
+/// Whether the DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps, and by how
+/// long it has been at work ([`Near::AT_WORK_US`]).
 fn works<N: NearNode>(n: &mut N) -> bool {
     let Some(done) = n.dsp_done() else { return false };
     let now = n.bus().now();
@@ -315,7 +319,8 @@ fn works<N: NearNode>(n: &mut N) -> bool {
         return false;
     }
     b.look = Some((now, done));
-    done.saturating_sub(from).saturating_mul(WORKS) >= steps
+    let works = done.saturating_sub(from).saturating_mul(WORKS) >= steps;
+    b.stretch.look(now, works, IDLE.0).is_some_and(|n| n >= b.after_steps)
 }
 
 /// Whether the DSP may go out now, at a step's top.
