@@ -937,7 +937,12 @@ where
                     }
                 }
             },
-            _ = tick.tick() => s.tick(),
+            _ = tick.tick() => {
+                s.tick();
+                if s.given_up() {
+                    return true;
+                }
+            }
             changed = stop.changed(), if !stop_gone => match changed {
                 Ok(()) if *stop.borrow() => {
                     s.going_away();
