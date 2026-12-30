@@ -8,6 +8,7 @@ import { SUITE, WINDOWS, roomOn } from "../../test/windows";
 import { along, isSliver, PILL_ROOM, pillWays, withPills } from "./edgePills";
 import { allClear, caseBox, sceneHit, shapeBox, standing, standsIn, type Box, type Pill, type Scene } from "./scene";
 import { keyPlaces } from "./keys";
+import { MAX_SCALE } from "./layout";
 import type { Silhouette } from "./silhouette";
 
 const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
@@ -376,6 +377,33 @@ describe("every built-in skin's buttons, in every window", () => {
       }
     }
     expect(n).toBeGreaterThan(20);
+  });
+
+  // the largest size that fits is looked for at every scale, at each turn and each menu that opens
+  it("measure a drawn phone's outlines a few times, however long a sign looks for its place", () => {
+    let [most, searched] = [0, 0];
+    for (const w of WINDOWS.filter(({ tag }) => ["desktop 1280x900 rail", "phone 667x375 turned"].includes(tag)))
+      for (const { p, face } of SUITE.filter((s) => s.p.kind === "generic")) {
+        const { room } = roomOn(p, w);
+        for (let scale = 1; scale <= MAX_SCALE; scale++) {
+          const scene = p.layout({ pose: 0, views: p.shown(0), scale, dpr: room.dpr });
+          for (const item of scene.items)
+            item.places = item.places.map((place) => {
+              let read = 0;
+              return {
+                ...place,
+                get shape() {
+                  most = Math.max(most, ++read);
+                  return place.shape;
+                },
+              };
+            });
+          const places = withPills(scene, face, room, none).items.flatMap((i) => i.places);
+          if (places.some((q) => q.pill?.on === "drawn")) searched++;
+        }
+      }
+    expect(searched).toBeGreaterThan(5);
+    expect(most).toBeLessThan(100);
   });
 
   it("have their signs off the case, and as much for a pointer as beside a small phone", () => {

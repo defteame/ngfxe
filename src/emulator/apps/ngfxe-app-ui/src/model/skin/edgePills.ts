@@ -170,9 +170,15 @@ function boxAt(side: CaseSide, at: number, long: number, line: number, out: numb
 }
 
 /** The outermost of the case on a side between two places along it, in the scene: off the picture where it was read,
- *  else the whole case's. */
-function caseAt(item: SceneItem, s: Silhouette | null, side: CaseSide, from: number, to: number): number {
-  const whole = reachOut(phoneBox(item), side);
+ *  else the `whole` case's there, which its caller has measured: a sign asks at hundreds of places. */
+function caseAt(
+  item: SceneItem,
+  s: Silhouette | null,
+  side: CaseSide,
+  whole: number,
+  from: number,
+  to: number,
+): number {
   if (s === null || item.picture === null) return whole;
   const [x0, y0, x1, y1] = item.picture.src;
   const { x, y, w, h } = item.body;
@@ -284,7 +290,8 @@ const meet = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y
 
 /** Where the signs of a side stand that have no room beside the case, each `wished` along it: on the case, as near to
  *  their keys and to its edge as there is a plain ground, off every key and display, all as far in; null for one that has
- *  no such place. `last`: the stage's edge there; `taken`: what others have along it, `span`: what there is of it. */
+ *  no such place. `last`: the stage's edge there; `taken`: what others have along it, `span`: what there is of it;
+ *  `whole`: how far the case reaches there. */
 function onRim(
   item: SceneItem,
   s: Silhouette | null,
@@ -293,6 +300,7 @@ function onRim(
   last: number,
   taken: readonly (readonly [number, number])[],
   span: readonly [number, number] | null,
+  whole: number,
 ): ({ at: number; mid: number; on: PillGround } | null)[] {
   if (units.length === 0) return [];
   const half = CASE_THICK / 2;
@@ -323,7 +331,7 @@ function onRim(
         if (a < from - 0.01 || b > to + 0.01 || has.some(([c, d]) => b > c - OVER + 0.01 && a < d + OVER - 0.01))
           continue;
         // the case is round there: its least along the sign
-        const edges = [-2, -1, 0, 1].map((i) => caseAt(item, s, side, at + i * quarter, at + (i + 1) * quarter));
+        const edges = [-2, -1, 0, 1].map((i) => caseAt(item, s, side, whole, at + i * quarter, at + (i + 1) * quarter));
         const mid = Math.min(reach, ...edges.map((e) => e - CLOSE - PILL.sign / 2)) - deep;
         const box = boxAt(side, at, long, mid - half, mid + half);
         if (others.some((o) => meet(o, box))) continue;
@@ -360,19 +368,18 @@ function standAt(
     here.map((u) => u.at),
     here.map((u) => u.long),
   );
+  const phone = phoneBox(item);
+  const whole = reachOut(phone, side);
   const stage = within?.stage;
   const runs = stage !== undefined && runsOver(within, side);
   const span: [number, number] | null =
     stage === undefined
       ? null
       : lies(side)
-        ? [
-            Math.max(stage.x, phoneBox(item).x) + CLOSE,
-            Math.min(stage.x + stage.w, reachOut(phoneBox(item), "right")) - CLOSE,
-          ]
+        ? [Math.max(stage.x, phone.x) + CLOSE, Math.min(stage.x + stage.w, reachOut(phone, "right")) - CLOSE]
         : [stage.y + CLOSE, stage.y + stage.h - CLOSE];
   const placed: [number, number][] = [];
-  const edgeAt = (u: Unit, at: number) => caseAt(item, s, side, at - u.long / 2, at + u.long / 2);
+  const edgeAt = (u: Unit, at: number) => caseAt(item, s, side, whole, at - u.long / 2, at + u.long / 2);
   const all = here.map((u, i) => {
     // the sign of the lid stands off the middle of a case that it lies on, where the maker's name is
     const lid = span !== null && runs && u.parts.every((p) => p.name === "");
@@ -390,6 +397,7 @@ function standAt(
     last,
     placed,
     span,
+    whole,
   );
   let n = 0;
   return all.map(({ u, at, beside }) => {
