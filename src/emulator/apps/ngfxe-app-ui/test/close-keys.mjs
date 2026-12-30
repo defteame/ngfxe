@@ -96,7 +96,7 @@ const READ = `(() => {
     quarters,
     display: { ...boxOf(lcd), glass: glassOf(lcd) },
     keys: keys.map((e) => ({
-      name: e.dataset.key ?? e.dataset.swap ?? "pad",
+      name: e.dataset.key ?? e.dataset.swap ?? (e.dataset.keysAt === undefined ? "pad" : "place"),
       own: e.dataset.own !== undefined,
       sign: e.querySelector("[data-own-sign] svg") !== null,
       bare: e.dataset.pad === undefined && getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)",
@@ -189,7 +189,9 @@ function gapsWrong({ way, keys, display }) {
 const looksWrong = ({ keys }) =>
   keys.flatMap((k) => [
     ...(k.bare ? [`${k.name} has no ground`] : []),
-    ...(k.own === ["letters", "arrows", "programs", "numbers"].includes(k.name) ? [] : [`${k.name} is not the page's`]),
+    ...(k.own === ["letters", "arrows", "programs", "numbers", "place"].includes(k.name)
+      ? []
+      : [`${k.name} is not the page's`]),
     ...(k.sign === k.own ? [] : [`${k.name} has ${k.sign ? "the" : "no"} keyboard's sign`]),
   ]);
 
