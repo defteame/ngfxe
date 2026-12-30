@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { powerOn, state } from "./drive.mjs";
+import { barBack, powerOn, state } from "./drive.mjs";
 
 /** Widths and heights; the last one has a mouse. */
 const WINDOWS = [
@@ -127,6 +127,8 @@ export async function lidNearScene({ page, importDie, tap, at, preload, shots })
       };
       const close = async () => {
         await sleep(CALM_MS);
+        // open, it has the whole screen of a phone held sideways: the bar is away until its arrow brings it
+        await barBack(p);
         await press(
           await p.eval(`(() => {
           const r = document.querySelector("[data-pose-switch]").getBoundingClientRect();
