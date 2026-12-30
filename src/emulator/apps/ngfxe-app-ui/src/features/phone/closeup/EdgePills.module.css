@@ -115,6 +115,20 @@
   stroke-width: 1.5;
 }
 
+/* where a CSS pixel is one of the screen's, a line this thin falls between two and keeps half its grey: heavier there, it
+   is read as on a finer screen */
+@media (max-resolution: 1.24dppx) {
+  .sign,
+  .call,
+  .end {
+    stroke-width: 2.75;
+  }
+
+  .lid {
+    stroke-width: 2.4;
+  }
+}
+
 .words {
   position: absolute;
   top: 50%;
