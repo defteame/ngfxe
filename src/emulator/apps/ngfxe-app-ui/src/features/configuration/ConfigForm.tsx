@@ -34,7 +34,6 @@ import {
 } from "@ngfxe/ui-kit/components/alert-dialog";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 import { Button } from "@ngfxe/ui-kit/components/button";
-import { Collapsible } from "@ngfxe/ui-kit/components/collapsible";
 import { Input, Label, Separator } from "@ngfxe/ui-kit/components/form";
 import {
   CheckRow,
@@ -76,7 +75,7 @@ import {
   SIM_NONE_REASON,
   plugRow,
 } from "../../model/options/connectorWords";
-import { DSP_NAME, lleNote, notFullyWords, OFFERS } from "../../model/options/dsp";
+import { DSP_NAME, notFullyWords, OFFERS } from "../../model/options/dsp";
 import { BUZZ_SOUND_OFF, buzzLevelSpoken, buzzLevelWords, feelLine } from "../../model/options/feelWords";
 import {
   CONTENT,
@@ -535,7 +534,6 @@ export function ConfigForm({
   const deletedBack = useOpenerFocus(deleting !== null);
   const picker = useApp(asksWhere);
   const running = mode === "running";
-  const lle = dsp === "lle";
   // captured sounds: kept as the host keeps them where the phone does not say; turned off on a running phone that keeps
   // some, asked first (they are deleted)
   const soundsKept = soundsOn(o);
@@ -824,18 +822,6 @@ export function ConfigForm({
                 <Warning role="note" data-dsp-limit="">
                   {notFully}
                 </Warning>
-              ) : null}
-              {lle ? (
-                <Collapsible variant="plain" summary="About LLE" data-dsp-note="">
-                  <ul
-                    className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-note text-muted-foreground"
-                    aria-label="About LLE"
-                  >
-                    {lleNote(alone !== undefined).map((l) => (
-                      <li key={l}>{l}</li>
-                    ))}
-                  </ul>
-                </Collapsible>
               ) : null}
             </>
           )}

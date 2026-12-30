@@ -889,7 +889,8 @@ One copy runs for each of these folders: starting ngfxe again shows the window y
 ### Captured sounds
 
 With the DSP in LLE mode ([LLE and HLE](../architecture/processors-and-dsp.md#lle-and-hle)), a phone keeps each sound
-it plays whole, for Status to play and save.
+it plays whole, for Status to play and save. Where a busy DSP slows the phone and breaks up its sound, these are clean
+copies.
 
 - *Keep captured sounds*, in the phone's *Configuration* under *Sound and media*, is on in a browser and off in the
   desktop app until you turn it on.

@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../../app/App";
 import { createMockCore, type MockOptions } from "../../core/mock";
 import type { Core } from "../../core/types";
-import { LLE_NETWORK } from "../../model/options/dsp";
 import {
   CONTENT,
   CONTENT_WORDS,
@@ -552,13 +551,9 @@ describe("Home", () => {
     // LLE first, HLE second: each its name, then — where it warns — what it lacks
     expect(lle).toHaveTextContent(/^LLE \(exact DSP code, slower\)$/);
     expect(hle).toHaveTextContent(/^HLE \(stand-in, fast\)calls skip the phone's speech codec, recordings are silent$/);
-    expect(within(sheet).queryByRole("list", { name: "About LLE" })).toBeNull();
     if (!lle) return;
     await user.click(lle);
     expect(lle).toBeChecked();
-    const note = within(sheet).getByRole("list", { name: "About LLE" });
-    expect(note).toHaveTextContent(LLE_NETWORK);
-    expect(note).toHaveTextContent("Captured sounds keeps clean copies");
     // the network row: the phone's own choice (the DSP's own code is the radio)
     expect(within(sheet).getByRole("checkbox", { name: NETWORK })).toBeEnabled();
     await user.click(within(sheet).getByRole("button", { name: "Save" }));

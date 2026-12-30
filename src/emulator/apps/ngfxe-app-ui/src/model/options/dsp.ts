@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The DSP a phone runs with, in the page's words (the page's side of `ngfxe_app_driver::dsp`): the launcher's offers
-// (the phone's own DSP code, LLE, by default; the stand-in, HLE), the phone's title with its speed, and what LLE mode
-// does not do yet. The choice is this browser's (`ngfxe.dsp` in its storage), not a phone's option; a kept phone starts
-// with the DSP it was made with.
+// (the phone's own DSP code, LLE, by default; the stand-in, HLE) and the phone's title with its speed. The choice is this
+// browser's (`ngfxe.dsp` in its storage), not a phone's option; a kept phone starts with the DSP it was made with.
 //
 // LLE mode is the LLE module's (`ngfxe_web_core_lle`), the page's first download; choosing the stand-in loads the
 // machine module instead.
@@ -46,17 +45,6 @@ export function notFullyWords(dsp: DspMode, runsFully: readonly string[] | null 
 export function running(d: DspMode): string | null {
   return DSP_RUNNING[d];
 }
-
-/** A line of the LLE note: what its network does. */
-export const LLE_NETWORK = "With LLE, calls, text messages and browsing work.";
-
-/** The launcher's note with LLE chosen, a line each; `alone`: the phone has no other. */
-export const lleNote = (alone: boolean): readonly string[] => [
-  alone ? "About 1.8 MB to download." : "About 1.8 MB to download (HLE less).",
-  "A busy DSP slows the phone and breaks up its sound; Captured sounds keeps clean copies.",
-  LLE_NETWORK,
-  "The recorder and voice tags work.",
-];
 
 /** The core's phone title in the page's words: an em dash for `--`, without the leading program name (the top bar shows
  *  the wordmark; the window adds the name). */
