@@ -494,6 +494,14 @@ pub(super) fn only_case() -> Option<u32> {
     std::env::var("NGFXE_XLAT_SYNTH_CASE").ok().and_then(|v| v.parse().ok())
 }
 
+/// How many times its cases a run takes (`NGFXE_XLAT_SYNTH_SCALE`), once where nothing is said.
+pub(super) fn scale() -> u32 {
+    std::env::var("NGFXE_XLAT_SYNTH_SCALE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1)
+}
+
 /// Whether `NGFXE_XLAT_SYNTH_CASE` is set: the case's blocks and steps are printed.
 fn verbose() -> bool {
     std::env::var_os("NGFXE_XLAT_SYNTH_CASE").is_some()
@@ -555,11 +563,7 @@ pub(super) fn run_away_wire(
     wire: bool,
     cache: bool,
 ) -> Tally {
-    let cases = cases
-        * std::env::var("NGFXE_XLAT_SYNTH_SCALE")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(1u32);
+    let cases = cases * scale();
     let mut t = Tally::default();
     let only = only_case();
     for k in 0..cases {

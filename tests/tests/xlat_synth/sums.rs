@@ -435,10 +435,7 @@ fn run_state<E: Executor<C55x>>(
 
 /// `cases` programs of every row under `states` states each, over the executor `exec` makes.
 fn sums<E: Executor<C55x>>(seed: u64, cases: u32, states: u32, exec: impl Fn() -> E) {
-    let scale = std::env::var("NGFXE_XLAT_SYNTH_SCALE")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(1u32);
+    let scale = case::scale();
     let only = case::only_case();
     for (r, (row, may)) in ROWS.into_iter().enumerate() {
         let (mut kept, mut ran, mut of) = (0u64, 0u64, 0u64);
