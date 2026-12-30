@@ -145,8 +145,9 @@
   inset: 0 -0.25rem;
 }
 
+/* down to the glass's edge, as the hidden bar's place is: a second press at the first one's point undoes it */
 .corner[data-at="foot"]:not([data-away]) > button::after {
-  inset: -0.25rem 0;
+  inset: -0.25rem 0 calc(-0.25rem - var(--safe-bottom));
 }
 
 .corner[data-at="foot"][data-wide] > button::after {
