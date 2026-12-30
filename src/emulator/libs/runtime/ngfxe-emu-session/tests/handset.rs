@@ -119,7 +119,8 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         assert_eq!(of("RH-12", "05.50"), want);
     }
     // the phones with an application engine, whose programs are up long after it registers
-    for (product, version, port_wait_s, first_settings_s) in [("RA-2", "4.55.01", 30, 0), ("RM-12", "2.300", 45, 120)] {
+    for (product, version, port_wait_s, first_settings_s) in [("RA-2", "4.55.01", 30, 60), ("RM-12", "2.300", 45, 120)]
+    {
         if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
             continue;
         }

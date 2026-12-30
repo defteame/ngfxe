@@ -890,6 +890,12 @@ pub static PRODUCT: Product = Product {
             "survey:runs: the push program first asked for a message 10.0 to 15.6 s after the registration, in six \
              starts of phones new and used before (4.55.01) [C:run]",
         ),
+        first_settings_s: Fact::c(
+            60,
+            "survey:runs: a new phone, started as the apps start one, registers at 54 s and is at rest from 92 s on. \
+             Settings sent 30 s after the registration kept it at work until 99 s, sent 60, 75 or 90 s after it they \
+             came to a phone at rest; it showed them in each of the four runs (4.55.01) [C:run]",
+        ),
         pages_slow: Fact::c(
             true,
             "survey:runs: 4.55.01 in coding scheme CS-4 on four timeslots: a Wikipedia article (366 KB) and the front page of \

@@ -222,7 +222,8 @@ upright and once for sideways.
   goes until you tap the arrow.
 - The 9500 dims its large display when you leave it alone, and after some minutes the display goes black, as on the
   phone. Any key lights it again.
-- The operator's settings message opens over whatever is on the 9500's display and takes the keys until you close it.
+- About two minutes after its first start, the 9500 gets a message with the operator's settings. It opens over whatever
+  is on the display and takes the keys until you close it.
 - Images and Music player open on a folder of their own. For the files on a memory card, choose *Change folder* there.
   In the 7710's Music player it is in *Menu › Track*, and a song you sent is in *Sounds* on the card.
 - Another memory card restarts the 9500 at once. Its lid and its telephone stay as they were.

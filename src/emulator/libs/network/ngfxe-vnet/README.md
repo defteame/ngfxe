@@ -35,10 +35,11 @@ two modes.
   settings go out 15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes.
   A 6230 still starting refuses a push. A 6220, a 7610 or a 7710 takes what is for one of its programs and loses it, so
   that waits at the service centre until they are up, some seconds after the phone registers (`Handset::port_wait_s`)
-  [C]. A text for its user goes before it. A new 7710's programs take longest, so its first settings wait two minutes,
-  and what else is for its programs goes behind them (`Handset::first_settings_s`) [C]. A 7250i 05.41 or a 6220 04.08 loses an MMS notification it takes in the first
-  minute after it is switched on [C], so one taken then goes once more, 70 s after the phone registered, unless the
-  phone has answered it [S]. The service centre sends everything it holds on one connection (24.011 s5.4).
+  [C]. A text for its user goes before it. A new 7710's programs take longest, so its first settings wait two minutes;
+  a new 9500's wait one, until its first start is over, which they would make longer. What else is for the programs
+  goes behind them (`Handset::first_settings_s`) [C]. A 7250i 05.41 or a 6220 04.08 loses an MMS notification it takes
+  in the first minute after it is switched on [C], so one taken then goes once more, 70 s after the phone registered,
+  unless the phone has answered it [S]. The service centre sends everything it holds on one connection (24.011 s5.4).
   With `push=on`, service messages go the same way (`ota::service`: WAP-167 service indication, WAP-168 service
   loading). A text for a program that waits at a port (`--port-in`) is a short message with the port in its header; a
   flash text (`--flash-in`), which the phone shows at once, one of class 0.
