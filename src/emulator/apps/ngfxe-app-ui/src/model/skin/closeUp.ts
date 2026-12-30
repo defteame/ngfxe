@@ -690,8 +690,7 @@ function large(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpL
   const inset = Math.max(pad, EDGE);
   if (rows === 0) {
     const sides = sided(facts, { w: W - 2 * pad, h: H - 2 * inset, top: inset, end: H - inset }, null, AIR, fits);
-    if (sides !== null && sides.d.w >= s.w)
-      return done(besides(face, sheet, sides, { ...ask, corner: null, foot: 0 }, inset));
+    if (sides !== null && sides.d.w >= s.w) return done(besides(face, sheet, sides, { ...ask, foot: 0 }, inset));
   }
   const w = Math.min(W - 2 * AIR, Math.max(s.w, (rows === 0 ? 10 : 8) * NAMED));
   const box = { x: at((W - w) / 2), y: at(d.y + s.h + AIR), w: at(w), h: foot };
@@ -815,7 +814,9 @@ type Fits = (most: { w: number; h: number }) => { w: number; h: number };
 
 /** A display between its phone's keys: its size, how wide the columns at its sides are and what is between them and it,
  *  in how many rows the keys of both are with the five-way key's two, how many of the keys of the case's left and upper
- *  edges are side by side at the head of the left one, how high the five-way key is, and what stays free at the left. */
+ *  edges are side by side at the head of the left one, how high the five-way key is, and what stays free at the left.
+ *  `round`: the corner at the left that the column there goes round; `lost`: the end of the right one whose row is a
+ *  corner's, and how far that one goes from there. */
 interface Sided {
   readonly d: { readonly w: number; readonly h: number };
   readonly left: number;
@@ -825,6 +826,8 @@ interface Sided {
   readonly head: number;
   readonly pad: number;
   readonly aside: number;
+  readonly round: Box | null;
+  readonly lost: { readonly at: "head" | "foot"; readonly to: number } | null;
 }
 
 /** A stage with a phone's keys at the sides of its display: how wide it is, how high the display may be there, and from
@@ -839,12 +842,20 @@ interface SidedStage {
 /** Whether a corner's box is at the stage's right. */
 const atRight = ({ x, w }: Box, W: number): boolean => x + w / 2 > W / 2;
 
-/** What a corner at the left takes of the column there from `top` to `end`, at its head or at its foot. */
-function cutOf(corner: Box | null, W: number, top: number, end: number): { head: number; foot: number } {
-  if (corner === null || atRight(corner, W)) return { head: 0, foot: 0 };
-  return corner.y < (top + end) / 2
-    ? { head: Math.max(0, corner.y + corner.h - top), foot: 0 }
-    : { head: 0, foot: Math.max(0, end - corner.y) };
+/** What a corner takes of the columns from `top` to `end`, at their head or at their foot: at the left all that it has,
+ *  at the right what it has beyond the least row. */
+function cutOf({ round, lost }: Pick<Sided, "round" | "lost">, top: number, end: number) {
+  const [from, to] =
+    lost !== null
+      ? lost.at === "head"
+        ? [lost.to - FINGER, end]
+        : [top, lost.to + FINGER]
+      : round === null
+        ? [top, end]
+        : round.y < (top + end) / 2
+          ? [round.y + round.h, end]
+          : [top, round.y];
+  return { head: Math.max(0, from - top), foot: Math.max(0, end - to) };
 }
 
 /** The rows of a left column `high` high with `n` rows of keys over the five-way key, beside a right one of `others`: all
@@ -861,11 +872,10 @@ function columnOf(n: number, others: number, high: number): (Pick<Sided, "rows" 
 }
 
 /** How many rows the edges' keys have at the head of the left column, and that column has over its five-way key; how many
- *  the right one has keys, with the row of a corner that isn't theirs. */
-function sidesOf({ left, right, rim }: CloseUpFacts, head: number, corner: Box | null, W: number) {
+ *  the right one has keys, with the row that isn't theirs. */
+function sidesOf({ left, right, rim }: CloseUpFacts, { head, lost }: Pick<Sided, "head" | "lost">) {
   const first = Math.ceil(rim.left.length / head);
-  const lost = corner !== null && atRight(corner, W) ? 1 : 0;
-  return { first, over: first + left.length, others: lost + rim.right.length + right.length };
+  return { first, over: first + left.length, others: (lost === null ? 0 : 1) + rim.right.length + right.length };
 }
 
 /** The keys of a phone without a keyboard at both sides of its display, as they are on its case: at the left those of
@@ -873,14 +883,15 @@ function sidesOf({ left, right, rim }: CloseUpFacts, head: number, corner: Box |
  *  of its right edge and those right of the display. Each stays at its side and in this order whatever the stage: on a
  *  low one the five-way key is lower, or the edges' keys are side by side. A corner that is not theirs has the first row
  *  of the right side; at the left the column ends at it, or stands beside it where the display loses little by that. The
- *  display is as large as they leave it; null: they have no room so. `as`: with the edges' keys as that one has them. */
+ *  display is as large as they leave it; null: they have no room so. `as`: the same with the page's bar hidden, whose
+ *  rows this one has too. */
 function sided(
   facts: CloseUpFacts,
   stage: SidedStage,
   corner: Box | null,
   gap: number,
   fits: Fits,
-  as: Pick<Sided, "head"> | null = null,
+  as: Sided | null = null,
 ): Sided | null {
   const { left, right, rim, nav } = facts;
   if (nav.length === 0 || left.length === 0 || right.length === 0) return null;
@@ -888,14 +899,21 @@ function sided(
   // no row of them ends in a hole
   const heads = Array.from({ length: n }, (_, i) => i + 1).filter((h) => n % h === 0 && (as === null || h === as.head));
   const W = stage.w;
-  const asides = corner === null || atRight(corner, W) ? [0] : [0, corner.x + corner.w];
+  const across = corner !== null && atRight(corner, W);
+  const asides = corner === null || across ? [0] : [0, corner.x + corner.w];
+  const own: Sided["lost"] = !across
+    ? null
+    : corner.y < stage.h / 2
+      ? { at: "head", to: corner.y + corner.h }
+      : { at: "foot", to: corner.y };
+  const lost = as === null ? own : as.lost;
   const plans = heads.flatMap((head) =>
     asides.flatMap((aside): Sided[] => {
-      const round = aside > 0 ? null : corner;
+      const round = aside > 0 || across ? null : corner;
       const cl = Math.max(PAD_LEAST, head * FINGER - G);
       const room = { w: W - aside - cl - SIDE_LEAST - 2 * gap, h: stage.h };
-      const { over, others } = sidesOf(facts, head, round, W);
-      const cut = cutOf(round, W, stage.top, stage.end);
+      const { over, others } = sidesOf(facts, { head, lost });
+      const cut = cutOf({ round, lost }, stage.top, stage.end);
       const column = columnOf(over, others, stage.end - stage.top - cut.head - cut.foot);
       if (column === null || room.w <= 0) return [];
       const d = fits(room);
@@ -904,7 +922,7 @@ function sided(
       const more = Math.min(SIDE_MOST - SIDE_LEAST, spare * 0.4);
       const wide = Math.min(Math.max(cl, PAD_MOST), cl + spare - more);
       const { rows, pad } = column;
-      return [{ d, left: wide, right: SIDE_LEAST + more, gap, rows, head, pad, aside }];
+      return [{ d, left: wide, right: SIDE_LEAST + more, gap, rows, head, pad, aside, round, lost }];
     }),
   );
   // of two with as large a display the one closer to the case, which comes first; a little of it for a higher five-way key
@@ -914,81 +932,103 @@ function sided(
   return like.sort((a, b) => b.pad - a.pad)[0] ?? best;
 }
 
-/** That arrangement in the middle of a stage; the display's box. `inset`: what stays free at the stage's edges. */
+/** The height a display has from the stage's top there: in the middle of what the glass leaves, down to `end`; one that is
+ *  higher begins at its top. */
+const middleOf = (high: number, inset: number, end: number) => Math.max(inset, (inset + end - high) / 2);
+
+/** The rows of both columns of such an arrangement: from where on, how high, and what of the stage the right one has
+ *  beyond the left one's ends, `up` and `down`, where a corner is. */
+function rowsOf(
+  facts: CloseUpFacts,
+  plan: Sided,
+  { h, foot, dpr }: Pick<CloseUpAsk, "h" | "foot" | "dpr">,
+  inset: number,
+) {
+  const at = (n: number) => Math.round(n * dpr) / dpr;
+  const end = h - Math.max(inset, foot);
+  const { over, others } = sidesOf(facts, plan);
+  const within = (top: number, foot: number) => {
+    const cut = cutOf(plan, top, foot);
+    const column = columnOf(over, others, foot - top - cut.head - cut.foot);
+    return column === null ? null : { top: top + cut.head, foot: foot - cut.foot, cut, ...column };
+  };
+  // from the display's top to its foot where that is high enough for the keys, else as high as the glass leaves
+  const top = at(middleOf(plan.d.h, inset, end));
+  const beside = within(top, Math.min(top + plan.d.h, end));
+  const own = beside !== null && beside.pad >= rowsHigh(PAD_ROWS, FINGER) ? beside : within(inset, end);
+  if (own === null) return null;
+  const { rows, pad, high, cut } = own;
+  const spare = own.foot - own.top - high;
+  const past = (n: number) => (spare < 1 && n >= APART ? at(n) : 0);
+  return { y: at(own.top + spare / 2), high: at(high), rows, pad, up: past(cut.head), down: past(cut.foot) };
+}
+
+/** That arrangement in the middle of a stage; the display's box. `inset`: what stays free at the stage's edges. `as`: the
+ *  same with the page's bar hidden, where the bar is shown: each key stays at its height, and what the tab's corner took
+ *  is the key's next to it. */
 function besides(
   { names }: Names,
   sheet: Sheet,
   plan: Sided,
-  ask: Pick<CloseUpAsk, "w" | "h" | "dpr" | "corner" | "foot">,
+  ask: Pick<CloseUpAsk, "w" | "h" | "dpr" | "foot">,
   inset: number,
+  as: Sided | null = null,
 ): Box {
   const { left, right, rim } = sheet.facts;
-  const { gap, head, aside } = plan;
+  const { gap, head, aside, lost } = plan;
   const { w: W, h: H, dpr } = ask;
-  const corner = aside > 0 ? null : ask.corner;
   const at = (n: number) => Math.round(n * dpr) / dpr;
   const [lw, rw] = [at(plan.left), at(plan.right)];
   const x = Math.max(aside > 0 ? aside + inset : 0, (W - lw - plan.d.w - rw - 2 * gap) / 2);
-  // in the middle of what the glass leaves; a display that is higher begins at its top
-  const end = H - Math.max(inset, ask.foot);
-  const d = { x: at(x + lw + gap), y: at(Math.max(inset, (inset + end - plan.d.h) / 2)), ...plan.d };
-  const { first, over, others } = sidesOf(sheet.facts, head, corner, W);
-  const within = (top: number, foot: number) => {
-    const cut = cutOf(corner, W, top, foot);
-    const column = columnOf(over, others, foot - top - cut.head - cut.foot);
-    return column === null ? null : { top: top + cut.head, foot: foot - cut.foot, cut, ...column };
-  };
-  // the keys from the display's top to its foot where that is high enough for them, else as high as the glass leaves
-  const beside = within(d.y, Math.min(d.y + d.h, end));
-  const own = beside !== null && beside.pad >= rowsHigh(PAD_ROWS, FINGER) ? beside : within(inset, end);
+  const d = { x: at(x + lw + gap), y: at(middleOf(plan.d.h, inset, H - Math.max(inset, ask.foot))), ...plan.d };
+  const own = rowsOf(sheet.facts, as ?? plan, ask, inset);
   if (own === null) return d;
-  const { rows, pad, high, cut } = own;
-  const spare = own.foot - own.top - high;
-  const y = at(own.top + spare / 2);
-  const column = (cx: number, cw: number, cols: number) =>
-    new Grid({ x: cx, y, w: cw, h: at(high) }, cols, rows, dpr, pad);
-  const [mine, other] = [column(at(d.x - gap - lw), lw, head), column(at(d.x + d.w + gap), rw, 1)];
+  const { y, high, rows, pad, up, down } = own;
+  const { first } = sidesOf(sheet.facts, plan);
+  /** A column's keys: `past`: it goes on beyond the rows' ends. */
+  const column = (cx: number, cw: number, cols: number, past: boolean) => {
+    const grid = new Grid({ x: cx, y, w: cw, h: high }, cols, rows, dpr, pad);
+    return (col: number, row: number, wide: number, n: number): Box => {
+      const b = grid.at(col, row, wide, n);
+      const [more, less] = [past && row === 0 ? up : 0, past && row + n === rows ? down : 0];
+      return { ...b, y: b.y - more, h: b.h + more + less };
+    };
+  };
+  const mine = column(at(d.x - gap - lw), lw, head, as !== null);
+  const other = column(at(d.x + d.w + gap), rw, 1, true);
   rim.left.forEach((key, i) => {
-    sheet.cap(key, mine.at(i % head, Math.floor(i / head)));
+    sheet.cap(key, mine(i % head, Math.floor(i / head), 1, 1));
   });
   let from = first;
   shares(
     rows - PAD_ROWS - first,
     left.map(() => 0),
   ).forEach((n, i) => {
-    sheet.cap(left[i], mine.at(0, from, head, n));
+    sheet.cap(left[i], mine(0, from, head, n));
     from += n;
   });
-  sheet.pad(mine.at(0, rows - PAD_ROWS, head, PAD_ROWS));
-  // the right column goes on beside a corner that the left one ends at
-  const [up, down] = [cut.head, cut.foot].map((n) => (spare < 1 && n >= APART ? at(n) : 0));
-  const put = (key: number | undefined, row: number, n: number) => {
-    const b = other.at(0, row, 1, n);
-    const [more, less] = [row === 0 ? (up ?? 0) : 0, row + n === rows ? (down ?? 0) : 0];
-    sheet.cap(key, { ...b, y: b.y - more, h: b.h + more + less });
-  };
-  const low = pad < rowsHigh(PAD_ROWS, FINGER);
-  const lost = corner !== null && atRight(corner, W);
-  const start = lost && corner.y < H / 2 ? 1 : 0;
-  const last = lost && start === 0 ? rows - (low ? PAD_ROWS : 1) : rows;
-  rim.right.forEach((key, i) => {
-    put(key, start + i, 1);
-  });
+  sheet.pad(mine(0, rows - PAD_ROWS, head, PAD_ROWS));
+  const start = lost?.at === "head" ? 1 : 0;
+  const last = lost?.at === "foot" ? rows - (pad < rowsHigh(PAD_ROWS, FINGER) ? PAD_ROWS : 1) : rows;
   from = start + rim.right.length;
   // its last key is beside the five-way key, and of the others those with the longest names have a row more
-  const alone = last === rows && last - from - PAD_ROWS >= right.length - 1 ? right.slice(-1) : [];
-  const rest = right.slice(0, right.length - alone.length);
-  shares(
-    last - from - alone.length * PAD_ROWS,
-    rest.map((key) => {
+  const alone = last === rows && last - from - PAD_ROWS >= right.length - 1 ? 1 : 0;
+  const named = shares(
+    last - from - alone * PAD_ROWS,
+    right.slice(0, right.length - alone).map((key) => {
       const info = keyInfo(names[key] ?? "");
       return (info?.line ?? info?.label ?? "").length;
     }),
-  ).forEach((n, i) => {
-    put(rest[i], from, n);
-    from += n;
+  );
+  const spans = [...rim.right.map(() => 1), ...named, ...(alone > 0 ? [PAD_ROWS] : [])];
+  let row = start;
+  [...rim.right, ...right].forEach((key, i, all) => {
+    const n = spans[i] ?? 1;
+    // the tab's row
+    const [more, less] = as === null ? [0, 0] : [i === 0 ? start : 0, i === all.length - 1 ? rows - last : 0];
+    sheet.cap(key, other(0, row - more, 1, n + more + less));
+    row += n;
   });
-  put(alone[0], from, PAD_ROWS);
   return d;
 }
 
@@ -1009,7 +1049,7 @@ function padRoom(facts: CloseUpFacts, ask: CloseUpAsk, as: Sided | null = null) 
   // for the glass's line
   const high = h - EDGE - Math.max(EDGE, foot * LINE_OF_GLASS);
   const stage = { w: all - 2 * EDGE, h: high, top: EDGE, end: h - Math.max(EDGE, foot) };
-  return { w: W, h: H, corner, over: fits({ w: W, h: H - G - LINE }), sides: sided(facts, stage, corner, G, fits, as) };
+  return { w: W, h: H, over: fits({ w: W, h: H - G - LINE }), sides: sided(facts, stage, corner, G, fits, as) };
 }
 
 /** A phone with a wide display and no keyboard, sideways: its keys at both sides of the display as on its case, or in
@@ -1021,9 +1061,9 @@ function widePad(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseU
     sides !== null && sides.d.w >= SIDED_FOR * over.w ? sides : null;
   const as = open === null ? null : larger(padRoom(facts, { ...ask, ...open }));
   const room = padRoom(facts, ask, as);
-  const { w: W, h: H, corner, over: s } = room;
+  const { w: W, h: H, over: s } = room;
   const sides = open === null ? larger(room) : as === null ? null : room.sides;
-  if (sides !== null) return done(besides(face, sheet, sides, { ...ask, corner }, EDGE));
+  if (sides !== null) return done(besides(face, sheet, sides, ask, EDGE, as));
   const at = (v: number) => Math.round(v * dpr) / dpr;
   const d = { x: at((W - s.w) / 2), y: at(EDGE + (H - s.h - G - LINE) / 2), ...s };
   const n = facts.left.length + facts.right.length + facts.rim.left.length + facts.rim.right.length + PAD_ROWS;

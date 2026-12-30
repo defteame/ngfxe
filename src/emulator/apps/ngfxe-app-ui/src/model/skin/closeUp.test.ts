@@ -72,11 +72,11 @@ const SIDEWAYS = [
   [796, 390],
   [884, 430],
 ] as const;
-/** What a stage `w` wide gives with the bar hidden: its tab at the upper right or the lower left, and the room a glass keeps for
- *  itself at its foot. */
+/** What a stage `w` wide gives with the bar hidden: its tab at the upper right or the lower left, as high as a finger has
+ *  it (`tabReach`), and the room a glass keeps for itself at its foot. */
 const tabs = (w: number, h: number): Partial<CloseUpAsk>[] => [
-  { ends: [2, 44], corner: { x: w - 24, y: 0, w: 24, h: 44 }, foot: 21 },
-  { ends: [44, 2], corner: { x: 0, y: h - 44, w: 24, h: 44 }, foot: 21 },
+  { ends: [2, 44], corner: { x: w - 24, y: 0, w: 24, h: 51 }, foot: 21 },
+  { ends: [44, 2], corner: { x: 0, y: h - 51, w: 24, h: 51 }, foot: 21 },
 ];
 
 /** The stage of phones' windows from 375 by 553 to 932 by 430, those that stand turned by the page: with the bar and
@@ -295,10 +295,18 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
           for (const foot of [0, 21])
             for (const l of sets) {
               const bare = ask(w, h, { dpr: 3, ...l, ...more, foot });
-              const [hidden, shown] = [bare, barred(bare)].map((a) => places(closeUpLayout(face, facts, a)));
+              const both = [bare, barred(bare)].map((a) => closeUpLayout(face, facts, a));
+              const [hidden, shown] = both.map(places);
               const at = `${why(bare)} foot ${String(foot)}`;
-              // a key at the head of the side the tab was at takes the row it had
               expect(shown, at).toEqual(hidden);
+              // beside the display the row the tab had is the key's next to it: a finger at a key's height has that key
+              const [was, is] = both.map((l) => new Map(caps(l).map((k) => [k.key, shapeBox(k.shape)])));
+              if (hidden?.some((p) => p.includes(" right ")))
+                for (const [key, b] of was ?? []) {
+                  const { y = 0, h: high = 0 } = is?.get(key) ?? {};
+                  const middle = b.y + b.h / 2;
+                  expect(middle > y && middle < y + high, `${at} ${String(face.names[key])}`).toBe(true);
+                }
               const alone = closeUpLayout(face, facts, { ...barred(bare), open: null });
               if (places(alone).join() !== hidden?.join()) nearly++;
             }
@@ -729,7 +737,9 @@ describe("a close up's display", () => {
         const end = Math.max(...last.map((b) => b.y + b.h));
         if (more.corner?.x === 0 && pad.x < 24) expect(more.corner.y - foot).toBeCloseTo(0, 0);
         else expect(end).toBeCloseTo(foot, 1);
-        expect(Math.abs(top + end - 2 * l.display.y - l.display.h)).toBeLessThan(h === 366 || h === 336 ? 7.1 : 1.5);
+        // about the display's middle, or ending at the tab, a little over the display's foot
+        const off = more.corner?.x === 0 ? 8.5 : h === 366 || h === 336 ? 7.1 : 1.5;
+        expect(Math.abs(top + end - 2 * l.display.y - l.display.h)).toBeLessThan(off);
       }
     },
   );
@@ -768,7 +778,8 @@ describe("a close up's display", () => {
       };
       for (const arm of ["up", "down", "left", "right"]) {
         const [short = 0, long = 0] = size(arm);
-        expect(short, arm).toBeGreaterThanOrEqual(24);
+        // the tab under it takes a point of it
+        expect(short, arm).toBeGreaterThanOrEqual(more.corner?.x === 0 ? 23 : 24);
         expect(long, arm).toBeGreaterThanOrEqual(44);
       }
       const [across = 0, high = 0] = size("select");
