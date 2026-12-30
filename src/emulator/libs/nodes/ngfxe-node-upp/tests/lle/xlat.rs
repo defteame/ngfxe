@@ -145,6 +145,24 @@ fn a_run_never_goes_past_the_transfer_s_last_unit() {
     assert!(a.quiet_phases().lcd_units > 100, "{:?}", a.quiet_phases());
 }
 
+/// The DSP of a modem beside an application engine has a block made after 128 meetings of its address; that of a phone
+/// of one node after the executor's own count.
+#[cfg(feature = "xlat-native")]
+#[test]
+fn a_modem_beside_an_engine_has_its_blocks_made_sooner() {
+    use ngfxe_xlat_native::{Native, NativeOptions};
+    let hot = |sole_node: bool| {
+        let bf = BoardFacts {
+            sole_node,
+            ..facts(BOARD)
+        };
+        let n = gated_mcu_running_dsp(&bf, None);
+        let e = Native::new(NativeOptions::default()).unwrap();
+        n.dsp_translator(e).expect("a translator in LLE mode").opts.hot
+    };
+    assert_eq!((hot(true), hot(false)), (ngfxe_xlat_native::HOT, 128));
+}
+
 /// The DSP translator leaves the frame-sync poll to the core once the machine reads its port (`Blocks::poll_port`): it
 /// translates the wait like any loop until the first read of `UIFCSTR`, then drops those blocks, and the core passes
 /// the poll. Every section matches the interpreter's, and so does a twin restored after the first read (its switch off

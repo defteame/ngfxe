@@ -60,19 +60,24 @@ pub fn xlat_slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
 /// names its own (`Caps::hot`): 1,024, measured faster than 4,096 with the blocks made on a second worker.
 pub const HOT: u32 = 1_024;
 
+/// [`HOT`] of a modem beside an application engine, whatever the executor's own: as few as the other lines' DSPs'. Such
+/// a phone's machine has no time to spare while it rings, and much of the modem's code is warm rather than hot. The
+/// price is up to two thirds more of the modem's blocks.
+const BESIDE_HOT: u32 = 128;
+
 /// A translator over `exec` for a DSP core of knobs `cfg`, with the page-0 words `slow` ([`xlat_slow_words`]) marked
 /// slow: run-ahead's budget in cycles; a port access in a block's first bundle only (a block that reaches the I/O
 /// space is held to the step's edge; the rest of its bundles go in further blocks, run to the run's limit); blocks
-/// made after [`HOT`] meetings; the polls of `poll_port` left to the core (with `None`, a poll of any port translates
-/// as any loop does).
+/// made after `hot` meetings (`None`: the executor's own, else [`HOT`]); the polls of `poll_port` left to the core
+/// (with `None`, a poll of any port translates as any loop does).
 pub fn translator<E: Executor<C55x>>(
     exec: E,
     cfg: &Config,
     slow: &[(u32, u32)],
     poll_port: Option<u16>,
+    hot: Option<u32>,
 ) -> Dispatcher<E> {
-    let own = exec.caps().hot;
-    let hot = own.unwrap_or(HOT);
+    let hot = hot.or(exec.caps().hot).unwrap_or(HOT);
     let mut x = Dispatcher::new(
         exec,
         DispatchOptions {
@@ -104,7 +109,14 @@ impl crate::UppNode {
             return None;
         }
         // no poll port: the machine's first read of the polled port hands it on (`hand_poll` in `crate::lle`'s run)
-        Some(translator(exec, a.agent.core().config(), &xlat_slow_words(d), None))
+        let hot = (!self.sole_node).then_some(BESIDE_HOT);
+        Some(translator(
+            exec,
+            a.agent.core().config(),
+            &xlat_slow_words(d),
+            None,
+            hot,
+        ))
     }
 
     /// Sets agent 1's translator to one over `exec` ([`crate::UppNode::dsp_translator`]); returns whether one was set.
