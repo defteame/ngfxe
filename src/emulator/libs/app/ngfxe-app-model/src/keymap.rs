@@ -10,7 +10,7 @@
 //! earlier version wrote only what the person changed is theirs ([`kept`]).
 //!
 //! A PC key that a section has no line for presses the phone's key of its own name, where the phone has one
-//! ([`namesake`]): 5 is 5, Up is up, and a keyboard's A is A. So a new phone's keyboard needs no lines for them. A line
+//! (`namesake`): 5 is 5, Up is up, and a keyboard's A is A. So a new phone's keyboard needs no lines for them. A line
 //! without a phone key, `PC KEY =`, takes that away.
 //!
 //! Errors are collected, one line each (`line 12: …`), and a text with any is not used at all: the core keeps the map
@@ -127,7 +127,7 @@ pub struct Entry {
     pub key: KeySpec,
     /// The phone key, or what the phone does with several ([`crate::stroke`]): the board's spelling of its name.
     pub target: String,
-    /// Where it was read (1-based); 0 for a key that goes by its name ([`namesake`]).
+    /// Where it was read (1-based); 0 for a key that goes by its name (`namesake`).
     pub line: u32,
     /// A person wrote it: read for a phone, the built-in map has no line of the same key for the same name in its
     /// section.
@@ -164,7 +164,7 @@ struct Lines {
     web_shortcuts: Vec<Shortcut>,
 }
 
-/// What a map's lines may name on a phone, as a host keeps it to read a text again ([`Targets::keys`]).
+/// What a map's lines may name on a phone, as a host keeps it to read a text again ([`PhoneKeys`] borrows it).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Targets {
     /// The phone's keys, by its board's names.
@@ -472,7 +472,7 @@ impl Parsed {
 }
 
 /// Parses key-map text: `[keys]`, then `[keys.web]` over it, `[keys.keyboard]` (for a phone, the built-in map's where
-/// the text has no line of it), the keys that go by their names ([`namesake`]), the shortcuts moved by
+/// the text has no line of it), the keys that go by their names (`namesake`), the shortcuts moved by
 /// `[shortcuts.web]`, on a host that is (or is not) macOS.
 /// `targets` are the phone's keys (`None`: not checked): a line naming a key the phone lacks is left out where another
 /// phone has the key ([`PhoneKeys::known`]), with a note unless the built-in map has the same line, and an error where
