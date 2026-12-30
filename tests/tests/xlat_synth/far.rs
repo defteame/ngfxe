@@ -28,7 +28,8 @@
 //! ports and its interpreter's path alike. A block may write a far word only where no decoded code lies in its page or
 //! within 64 bytes before it: the islands' words stay the interpreter's (its write drops the decoded bundles over them,
 //! and trips), and every count, the tripwires' too, must agree. With `BusRules::WORD_BESIDE_READ` a move between two
-//! such words runs in a block too, its read taken back where the write is refused.
+//! such words runs in a block too, its read taken back where the write is refused, and so does a soft-dual packet with one
+//! of them or with a read and a write of two.
 //!
 //! **I/O at a block-repeat loop's end**: loops whose last bundle reaches the far page or the I/O space (a far word
 //! written or read, a long word read, a port read or written), repeated by a single repeat there (one level; two levels
@@ -73,6 +74,9 @@ const RET: &str = "0100100E xxxxx100";
 const ABS23: u32 = 0x31;
 /// `MOV Xmem, Ymem`.
 const MOV_XY: &str = "10000000 mmmmmmnn nnnn01xx";
+/// `SUB Smem, src, dst`; `MPYM[R][U] [T3 =]Smem, Tx, ACy`.
+const SUB_SMEM: &str = "11010111 MMMMMMMM DDDDSSSS";
+const MPYM_T: &str = "11010011 MMMMMMMM Urddu1tt";
 /// The code islands (program bytes, in data page 0x43, past the words the MMRs take in every data page): A, six `ADD`s
 /// and a `RET` the loop rewrites; B at the end of a 256-byte page, a store into the next page's first word (within its
 /// own fetch window: the interpreter trips) and a `RET`.
@@ -572,6 +576,32 @@ impl Prog {
         }
     }
 
+    /// A soft-dual packet that reaches a word of the far page (AR6, AR7) beside one of the internal RAM (AR2), either
+    /// first, now and then two of the far page's: a subtraction, a load or a store beside a multiplication, a load or a
+    /// store.
+    fn packet(&mut self, rng: &mut Rng) {
+        let first = match rng.below(4) {
+            0 | 1 => enc(SUB_SMEM, &[(b'D', rng.below(2) as u32), (b'S', rng.below(4) as u32)]),
+            2 => enc(LOAD, &[(b'D', rng.below(2) as u32)]),
+            _ => enc(STORE, &[(b'S', rng.below(4) as u32)]),
+        };
+        let second = match rng.below(4) {
+            0 | 1 => enc(MPYM_T, &[(b'd', 2 + rng.below(2) as u32), (b't', rng.below(4) as u32)]),
+            2 => enc(LOAD, &[(b'D', 2 + rng.below(2) as u32)]),
+            _ => enc(STORE, &[(b'S', rng.below(4) as u32)]),
+        };
+        let mut at = |n| dual_indirect(n, 1 + rng.below(2) as u32) as u8;
+        let (near, six, seven) = (at(2), at(6), at(7));
+        let (x, y) = match rng.below(8) {
+            0..=2 => (six, near),
+            3..=5 => (near, seven),
+            6 => (six, seven),
+            _ => (seven, six),
+        };
+        let p = ngfxe_isa_c55x::soft_dual::encode_memory(&first, &second, x, y).unwrap();
+        self.bytes.extend_from_slice(p.bytes());
+    }
+
     /// A plain bundle: an accumulator stepped.
     fn plain(&mut self, rng: &mut Rng) {
         self.ins(ADD_K4, &[(b'k', rng.bits(4) as u32), (b'D', rng.below(4) as u32)]);
@@ -745,7 +775,7 @@ fn far_main(rng: &mut Rng, world: World) -> (Vec<u8>, Vec<u32>) {
     }
     for _ in 0..6 + rng.below(7) {
         if world.writes() && rng.chance(1, 2) {
-            match rng.below(if world == World::Moves { 12 } else { 6 }) {
+            match rng.below(if world == World::Moves { 18 } else { 6 }) {
                 // a store to page 0x41
                 0 | 1 => p.ins(
                     STORE,
@@ -765,6 +795,7 @@ fn far_main(rng: &mut Rng, world: World) -> (Vec<u8>, Vec<u32>) {
                         .extend_from_slice(enc_ext(STORE, &[(b'S', 3), (b'M', ABS23)], Some(w)).bytes());
                 }
                 4 => p.ins(CALL_P24, &[(b'P', ISLAND_B)]),
+                12.. => p.packet(rng),
                 // a dual move from page 0x41 to page 0x41 (two bus accesses: a far read, then a far write)
                 _ => p.ins(
                     MOV_XY,
@@ -828,6 +859,8 @@ struct Tally {
     code_writes: u64,
     /// Offers and ends refused at a single repeat reaching the I/O space at a block-repeat loop's end.
     io_at_end: u64,
+    /// Those refused as a word lies in another page.
+    paged: u64,
     seen: Seen,
     mismatches: Vec<String>,
 }
@@ -1021,6 +1054,13 @@ fn far_case<E: Executor<C55x>>(world: World, seed: u64, k: u32, runs: u32, exec:
         .filter(|(w, _)| w.contains("a single repeat reaching the I/O space"))
         .map(|(_, n)| n)
         .sum::<u64>();
+    t.paged += xl
+        .stats()
+        .why
+        .iter()
+        .filter(|(w, _)| w.contains("a data page"))
+        .map(|(_, n)| n)
+        .sum::<u64>();
 }
 
 /// The islands' words: A, six `ADD`s and a `RET`; B, a store of AC3 into its own fetch window past a 256-byte page's
@@ -1201,7 +1241,7 @@ fn far_writes_run_in_blocks_exactly() {
 }
 
 /// Words moved from far to far in one bundle ([`BusRules::WORD_BESIDE_READ`]), over the safe executor and the
-/// desktop's: a write the bus or the decoded code near it refuses takes its read back.
+/// desktop's: a write the bus or the decoded code near it refuses takes its read back; and soft-dual packets with one.
 #[test]
 fn far_words_move_to_far_words_in_blocks_exactly() {
     let (mut safe, mut desktop) = (Tally::default(), Tally::default());
@@ -1221,6 +1261,7 @@ fn far_words_move_to_far_words_in_blocks_exactly() {
             "too few reads taken back: {}",
             t.seen.taken_back
         );
+        assert_eq!(t.paged, 0, "{what}: bundles left for a word in another page");
     }
 }
 

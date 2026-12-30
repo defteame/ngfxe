@@ -577,22 +577,44 @@ fn soft<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next> {
         ..Member::default()
     }];
     t.cur = 0;
-    let ahead = ea::dual_updates(t, b, flags(b.row) & core_x::LONG != 0)?;
-    // the first: it reads them; its addresses from the registers before
-    t.m = alloc::vec![Member {
-        view: ahead,
-        ad_pre: true,
-        writes: pre,
-        ..Member::default()
-    }];
-    row_checked(t, a)?;
-    t.m.push(Member {
-        view: ad_writes(&t.m[0]),
-        ad_pre: true,
-        ..Member::default()
-    });
-    t.cur = 1;
-    row_checked(t, b)?;
+    if ea::packet_far(t, a)? {
+        // a word outside the internal RAM is read past every guard of the bundle, so the second is made first: each
+        // reads what the other's address phase left and none of its results, and no write is made before the commit
+        let ahead = ea::dual_updates(t, a, flags(a.row) & core_x::LONG != 0)?;
+        t.m = alloc::vec![Member {
+            view: ahead,
+            ad_pre: true,
+            ..Member::default()
+        }];
+        row_checked(t, b)?;
+        let second = core::mem::take(&mut t.m[0]);
+        t.m = alloc::vec![Member {
+            view: ad_writes(&second),
+            ad_pre: true,
+            writes: pre,
+            ..Member::default()
+        }];
+        row_checked(t, a)?;
+        t.m.push(second);
+        t.cur = 1;
+    } else {
+        let ahead = ea::dual_updates(t, b, flags(b.row) & core_x::LONG != 0)?;
+        // the first: it reads them; its addresses from the registers before
+        t.m = alloc::vec![Member {
+            view: ahead,
+            ad_pre: true,
+            writes: pre,
+            ..Member::default()
+        }];
+        row_checked(t, a)?;
+        t.m.push(Member {
+            view: ad_writes(&t.m[0]),
+            ad_pre: true,
+            ..Member::default()
+        });
+        t.cur = 1;
+        row_checked(t, b)?;
+    }
     // the one-write rule: the two members' writes by phase
     let split = |m: &Member| -> (Vec<Field>, Vec<Field>) {
         let mut ad = Vec::new();

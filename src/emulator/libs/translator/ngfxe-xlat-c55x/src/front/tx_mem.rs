@@ -124,12 +124,9 @@ impl Tx {
     /// long word's second word, at the offset with bit 0 flipped, is past them too; none there on a core of revision
     /// 2's page model); page 0 takes the fast path ([`Tx::data`]).
     pub(super) fn data_far(&mut self, page: Val, off: Val) -> Translated<Val> {
-        let Val::C(p) = page else {
+        let Some(p) = self.page_outside(page) else {
             return self.data(page, off);
         };
-        if p == 0 || (p == 1 && self.opts.pages > 1) {
-            return self.data(page, off);
-        }
         self.far_allowed()?;
         // revision 2's MMRs lie in page 0 alone (SPRU371F §3.1)
         if !self.rev2() {
@@ -140,6 +137,14 @@ impl Tx {
         let a = self.b.copy(a);
         self.bundle.io.far_addrs.push(a);
         Ok(a)
+    }
+
+    /// The page `page` where the block knows it and the internal RAM's window does not hold it.
+    pub(super) const fn page_outside(&self, page: Val) -> Option<i64> {
+        match page {
+            Val::C(p) if p != 0 && !(p == 1 && self.opts.pages > 1) => Some(p),
+            _ => None,
+        }
     }
 
     /// Whether a bundle that reaches the I/O space may be a block-repeat loop's last ([`BusRules::FAR_WRITES`], whose

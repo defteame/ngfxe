@@ -16,7 +16,7 @@ use ngfxe_isa_c55x::operand::MemMode;
 
 use alloc::vec::Vec;
 
-use super::{Translated, Tx, no};
+use super::{BusRules, Translated, Tx, no};
 use crate::field::C55xFields as _;
 use crate::frame::MMR_END;
 use ngfxe_xlat::build::Untranslatable;
@@ -395,8 +395,9 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
     if let Some(code) = o.dual_code() {
         let (p, m) = dual_ptr(code);
         let circ = circular(t, qcirc(o)?, p)?;
+        let far = size == Size::Word && far_in_packets(t);
         if size == Size::Word && super::tx::BundleState::place(o) == t.bundle.first {
-            let (g, a) = indirect_in(t, p, m, size, circ, false)?;
+            let (g, a) = indirect_in(t, p, m, size, circ, far)?;
             if let Val::C(x) = a
                 && x & super::rows::MMR_TAG != 0
             {
@@ -406,7 +407,11 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
         }
         let g = stage(t, p, m, size, circ)?;
         let pg = page(t, p)?;
-        let a = t.data(pg, g.offset)?;
+        let a = if far {
+            t.data_far(pg, g.offset)?
+        } else {
+            t.data(pg, g.offset)?
+        };
         return Ok((Some(g), a));
     }
     let (Some(form), Some((_, ext))) = (o.mem_form(), o.mem()) else {
@@ -599,7 +604,7 @@ fn indirect(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> Translat
 }
 
 /// [`indirect`], its plain path's word another page's where `far` ([`data_sized`]: a single operand's), else the fast
-/// path's alone (`Tx::data`: a soft-dual member's, whose word in another page stays the interpreter's). A linear pointer
+/// path's alone (`Tx::data`: a soft-dual member's, but for [`far_in_packets`]). A linear pointer
 /// of page 0 that was below 60h at the block's entry may be on a register still where the row asks ([`Tx::low_read`]).
 fn indirect_in(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool, far: bool) -> Translated<(Option<Stage>, Val)> {
     let tag = |off: i64| Val::C(super::rows::MMR_TAG | off);
@@ -670,6 +675,20 @@ fn data_sized(t: &mut Tx, page: Val, off: Val, size: Size) -> Translated<Val> {
         Size::Long if t.long_far => t.data_far(page, off),
         Size::Long => t.data(page, off),
     }
+}
+
+/// Whether a member of a soft-dual packet may reach another page's word ([`BusRules::WORD_BESIDE_READ`]).
+fn far_in_packets(t: &Tx) -> bool {
+    t.opts.bus.has(BusRules::WORD_BESIDE_READ)
+}
+
+/// Whether a soft-dual member's word lies in a page the block knows to be outside the internal RAM, where it may be.
+pub(super) fn packet_far<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<bool> {
+    let Some(code) = o.dual_code().filter(|_| far_in_packets(t)) else {
+        return Ok(false);
+    };
+    let pg = page(t, dual_ptr(code).0)?;
+    Ok(t.page_outside(pg).is_some())
 }
 
 /// The bit number of a register-bit operand (`Baddr`, `ea::baddr`) for a bit (`Size::Word`) or a bit pair

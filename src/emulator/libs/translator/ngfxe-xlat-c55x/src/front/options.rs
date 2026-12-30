@@ -187,7 +187,8 @@ impl BusRules {
     pub const FAILING_PASS: BusRules = BusRules(64);
     /// **Another page's word written beside one read** (`MOV Xmem, Ymem` between two such words), with
     /// [`BusRules::FAR_WRITES`]: the read first, the write at the commit, as the interpreter does them. The write's
-    /// refusal then takes the read back ([`crate::Ports::take_back`]). Off by default: such a bundle is the
+    /// refusal then takes the read back ([`crate::Ports::take_back`]). And one such word read or written by a member of
+    /// a soft-dual packet, whose other member's word lies in the internal RAM. Off by default: such a bundle is the
     /// interpreter's.
     pub const WORD_BESIDE_READ: BusRules = BusRules(128);
     /// Every rule both of TIKU's DSPs take (not [`BusRules::PRIVATE_RUNS`], the C-DSP's alone).
