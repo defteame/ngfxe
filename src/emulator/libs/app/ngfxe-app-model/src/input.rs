@@ -716,12 +716,13 @@ impl Input {
     }
 
     /// The PC let go of the keyboard's modifier `k`: it comes up where it went down, unless another PC key holds it.
-    /// The key for the third signs, `Alone` since it went down, is tapped.
+    /// The key for the third signs, `Alone` since it went down, is tapped, unless it is down for another key already.
     fn modifier_up(&mut self, k: usize, was: Modifier) {
         if self.pc.iter().any(|p| p.modifier.is_some() && p.key == Some(k)) {
             return;
         }
-        if was == Modifier::Alone && self.typing.as_ref().is_some_and(|t| t.third == k) {
+        let third = self.typing.as_ref().is_some_and(|t| t.third == k);
+        if was == Modifier::Alone && third && !self.modifiers.contains(&k) {
             for down in [true, false] {
                 self.keyboard(KeyEdge { key: k, down });
             }

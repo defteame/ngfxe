@@ -732,7 +732,16 @@ fn a_modifier_pressed_for_nothing_is_not_pressed() {
     assert_eq!(edges(&[(Code::ShiftLeft, None), (Code::Digit3, Some('№'))]), []);
     assert_eq!(edges(&[(Code::AltRight, None), (Code::KeyQ, Some('й'))]), []);
     let chr = "kb-func".to_owned();
-    assert_eq!(edges(&[(Code::AltRight, None)]), [(chr.clone(), true), (chr, false)]);
+    assert_eq!(
+        edges(&[(Code::AltRight, None)]),
+        [(chr.clone(), true), (chr.clone(), false)]
+    );
+    // down for Home already, it is let go with the right Alt and not tapped once more
+    let stick = "kb-stick-left".to_owned();
+    assert_eq!(
+        edges(&[(Code::Home, None), (Code::AltRight, None)]),
+        [(chr.clone(), true), (stick.clone(), true), (stick, false), (chr, false)]
+    );
 }
 
 /// Chr moves a while after the press of another key, both ways, and the next key waits for that: a phone slow to take

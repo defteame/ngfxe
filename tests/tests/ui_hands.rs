@@ -116,7 +116,7 @@ struct Hands<'a> {
     phone: &'a Phone,
     input: Input,
     now: u64,
-    /// The computer's keys down, each with the phone's key it presses (`None`: Shift or an arrow).
+    /// The computer's keys down, each with the phone's key it presses (`None`: a modifier, an arrow or Home).
     pc: Vec<(Code, Option<usize>)>,
     /// The phone's key under each pointer that is down.
     pointers: Vec<usize>,
@@ -233,8 +233,8 @@ impl<'a> Hands<'a> {
             3 | 4 if !self.pointers.is_empty() => self.lift(dice.roll(self.pointers.len())),
             5..8 if self.pc.len() < 4 => self.type_key(key),
             8 | 9 if !self.pc.is_empty() => self.let_go(dice.roll(self.pc.len())),
-            10 => self.press(Code::ShiftLeft, None, None),
-            11 => self.press(dice.one(&[Code::ArrowLeft, Code::ArrowDown]), None, None),
+            10 => self.press(dice.one(&[Code::ShiftLeft, Code::AltRight]), None, None),
+            11 => self.press(dice.one(&[Code::ArrowLeft, Code::ArrowDown, Code::Home]), None, None),
             12 if dice.roll(3) == 0 => self.elsewhere(dice.roll(2) == 0),
             _ => {
                 let ms = dice.one(&[5, 16, 30, 61, 200, 800]);
