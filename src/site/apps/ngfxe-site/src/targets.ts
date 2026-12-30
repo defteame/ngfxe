@@ -7,15 +7,16 @@
 // address in search results and shared links; the local one names none).
 
 import {
+  ALL_DOWNLOADS,
   AUTHOR_PAGE,
   DCT3,
   DCT3_AUTHOR_SOURCE,
-  DESKTOP_DOWNLOAD,
+  DOWNLOADS,
   LICENCE,
-  OTHER_DOWNLOADS,
   REPOSITORY,
   ROADMAP,
   VOTE,
+  type Download,
 } from "./release.ts";
 
 /** The environments a site is built for. */
@@ -37,9 +38,9 @@ export interface Targets {
   app: string;
   /** *Try it*: the 6220 straight to its phone page. */
   tryIt: string;
-  /** The desktop app's portable zip, then the release's other files. */
-  desktop: string;
-  otherDownloads: string;
+  /** The downloads, one for each system, then the release's page with every file. */
+  downloads: readonly Download[];
+  allDownloads: string;
   /** The source, then the licence. */
   source: string;
   licence: string;
@@ -110,8 +111,8 @@ export function targetsFor(env: Env, file: unknown): Targets {
     site: siteOf(env, file),
     app,
     tryIt: new URL(TRY_PATH, app).href,
-    desktop: DESKTOP_DOWNLOAD,
-    otherDownloads: OTHER_DOWNLOADS,
+    downloads: DOWNLOADS,
+    allDownloads: ALL_DOWNLOADS,
     source: REPOSITORY,
     licence: LICENCE,
     author: AUTHOR_PAGE,

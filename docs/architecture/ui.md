@@ -339,6 +339,8 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
 | Focus | one line, the ring (`--ring`, 2 px, 3:1): on the control's edge, over its own line (`--focus-offset`); apart from a fill in its hue (a button's, a chosen check's, radio's or switch's, a slider's thumb, round its rim) or from bare words (`--focus-offset-apart`); on a link's words' edge where brackets stand beside them; on an empty check's, radio's and switch's edge; inside a row, a segment, a tab, a tile, a cluster's part | none |
 
 - A button never takes a line and a fill at once.
+- Two buttons that look like one, an action and the chevron of its other choices (`split`), meet square with a hairline
+  between them.
 - A line in the hue carries a state (on, chosen, recommended), never decoration. A chosen segment has none,
   its thumb and brighter words saying it.
 - No dashes at rest. A drop zone is the empty row's box, its line in the hue only while files are over it.

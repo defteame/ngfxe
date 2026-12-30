@@ -3,9 +3,10 @@
 // line the page's heading), the ways in (*Try Nokia 6220 now* alone on its row, then the web app, the desktop app for
 // Windows and the source), and the foot, below the phone, in the small words' size: a row of links (the vote for the
 // next phone and the roadmap, outside pages in new tabs, the notices and the licence), then who made ngfxe, the project
-// that runs Nokia's DCT-3 phones, which ngfxe does not, and the not-affiliated note. Rendered to static HTML at build time (`render.tsx`). From
-// `@2xl` (42 rem) the three buttons share a row, the desktop app's note centred under it. The outline buttons stand on
-// the page's ground (`Solid`), so the phone's lines behind them never show through their tint.
+// that runs Nokia's DCT-3 phones, which ngfxe does not, and the not-affiliated note. Rendered to static HTML at build
+// time (`render.tsx`). The download's button is for the device and opens the list of them all (`Downloads.tsx`). The
+// outline buttons stand on the page's ground (`Solid`), so the phone's lines behind them never show through their tint.
+// The three share a row where it has room for three as wide as the longest words need (`styles.css`'s `.landing-ways`).
 
 import { AppWindowIcon, CodeIcon, PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -14,6 +15,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { textLinkClass } from "@ngfxe/ui-kit/components/text-link";
 import { cn } from "@ngfxe/ui-kit/utils";
 
+import { Downloads } from "./Downloads";
 import { Outline } from "./Outline";
 import type { Targets } from "./targets";
 import { Wordmark } from "@ngfxe/brand/wordmark";
@@ -24,14 +26,8 @@ function Solid({ children }: { children: ReactNode }) {
   return <span className="flex w-full rounded-md bg-background">{children}</span>;
 }
 
-/** Windows' sign: a window of four panes, in the text's colour. */
-function WindowsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z" />
-    </svg>
-  );
-}
+/** The id of the line that says more of the desktop app. */
+const NOTE = "ngfxe-desktop-note";
 
 /** A link among small words: their grey with a faint underline, the text's colour under the pointer. */
 const SMALL_LINK = cn(textLinkClass("prose"), "text-muted-foreground hover:text-foreground");
@@ -74,7 +70,7 @@ export function Landing({ targets }: { targets: Targets }) {
   return (
     <div className="landing @container relative isolate flex min-h-full flex-col overflow-hidden">
       {/* the page starts at the phone's screen, the phone centred in the window (styles.css) */}
-      <main className="landing-main flex flex-1 justify-center px-4 pb-10 @2xl:px-6 @2xl:pb-2">
+      <main className="landing-main flex flex-1 justify-center px-4 pb-10 @2xl:pb-2">
         <div className="flex w-full max-w-160 flex-col items-center text-center text-pretty">
           {/* at least as tall as the phone, so the foot starts below it */}
           <div className="landing-phone flex w-full flex-col items-center">
@@ -102,42 +98,29 @@ export function Landing({ targets }: { targets: Targets }) {
                   {WORDS.tryIt}
                 </a>
               </Button>
-              {/* stacked, each button with its note; from @2xl one row, the note on a line below it */}
-              <div className="flex w-full max-w-xs flex-col gap-3 @2xl:grid @2xl:max-w-none @2xl:grid-cols-[1fr_auto_1fr]">
+              {/* stacked, the desktop app's note under its button; in a row, the note on a line below it */}
+              <div className="landing-ways flex w-full max-w-xs flex-col gap-3">
                 <Solid>
                   <Button asChild variant="outline" className="w-full">
                     <a href={targets.app} data-link="launch">
-                      <AppWindowIcon aria-hidden="true" />
+                      <AppWindowIcon aria-hidden="true" className="landing-ways-sign" />
                       {WORDS.launch}
                     </a>
                   </Button>
                 </Solid>
-                <div className="flex flex-col items-center gap-2.5 @2xl:contents">
-                  <Solid>
-                    <Button asChild variant="outline" className="w-full">
-                      <a href={targets.desktop} data-link="desktop" aria-describedby="ngfxe-desktop-note">
-                        <WindowsIcon />
-                        {WORDS.desktop}
-                      </a>
-                    </Button>
-                  </Solid>
-                  {/* the note, then the other downloads: on a narrow window each on a line of its own, so no
-                        dot ends a line; wider, on one line, a dot between */}
+                <div className="landing-ways-desktop flex flex-col items-center gap-2.5">
+                  <Downloads targets={targets} note={NOTE} />
                   <p
-                    id="ngfxe-desktop-note"
-                    className="over-outline flex flex-col items-center text-note text-muted-foreground @md:flex-row @md:flex-wrap @md:justify-center @md:gap-x-1.5 @2xl:order-last @2xl:col-span-3"
+                    id={NOTE}
+                    className="landing-ways-note over-outline android:hidden text-note text-muted-foreground"
                   >
-                    <span>{WORDS.desktopNote}</span> <Dot className="hidden @md:inline" />
-                    {/* never broken over two lines; its hit band a finger's height */}
-                    <a href={targets.otherDownloads} data-link="other" className={cn(SMALL_LINK, "whitespace-nowrap")}>
-                      {WORDS.otherDownloads}
-                    </a>
+                    {WORDS.desktopNote}
                   </p>
                 </div>
                 <Solid>
                   <Button asChild variant="outline" className="w-full">
                     <a href={targets.source} data-link="source">
-                      <CodeIcon aria-hidden="true" />
+                      <CodeIcon aria-hidden="true" className="landing-ways-sign" />
                       {WORDS.source}
                     </a>
                   </Button>

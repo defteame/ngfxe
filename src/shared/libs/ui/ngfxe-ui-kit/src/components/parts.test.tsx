@@ -2,8 +2,8 @@
 // The forms' and panels' other parts: a section head the same height with or without actions; a form section that opens
 // and closes, its summary on its own line under a finger or in a narrow form; facts stacking under a 32 rem container,
 // where a form stacks; a level with its value; words with code; choices at a field's height and width; a toggle that is
-// on, distinct from hover; a callout's icon; the well's control surface; a toast's action and its close, and no toast
-// over an open modal.
+// on, distinct from hover; a button in two parts; a callout's icon; the well's control surface; a toast's action and
+// its close, and no toast over an open modal.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -237,6 +237,27 @@ describe("a toggle", () => {
       </Button>,
     );
     expect(classesOf(screen.getByRole("button", { name: "View" }))).toContain("data-[state=open]:bg-hover");
+  });
+});
+
+describe("a button in two parts", () => {
+  it("looks like one: square where the parts meet, a hairline between them, the chevron's a target wide", () => {
+    render(
+      <>
+        <Button variant="secondary" split="action">
+          Save
+        </Button>
+        <Button variant="secondary" size="icon" split="menu" aria-label="Other ways to save" />
+      </>,
+    );
+    const [action, menu] = ["Save", "Other ways to save"].map((name) =>
+      classesOf(screen.getByRole("button", { name })),
+    );
+    expect(action).toContain("rounded-r-none");
+    for (const c of ["w-target", "rounded-l-none", "border-l", "border-edge"]) expect(menu).toContain(c);
+    // each part's focus ring over the other, and the chevron's fill kept while the popover after it is open
+    for (const part of [action, menu]) expect(part).toContain("focus-visible:z-(--z-raised)");
+    expect(menu).toContain("[&:has(+:popover-open)]:bg-tint-hover");
   });
 });
 

@@ -7,6 +7,17 @@
 @import "@ngfxe/theme-default/theme.css";
 @source "./";
 
+/* An Android device, as far as a page without a script can tell: a finger as its pointer and nothing that hovers, and
+   not iOS, whose WebKit alone knows the touch callout. A Windows tablet without its keyboard looks the same, so every
+   download is in the button's list too (`Downloads.tsx`). */
+@custom-variant android {
+  @media (pointer: coarse) and (hover: none) {
+    @supports not (-webkit-touch-callout: none) {
+      @slot;
+    }
+  }
+}
+
 /* The room the foot takes below the phone (`--foot`): the main part's last half rem and the foot's two lines with
    their gap and padding. The phone's height: the window's less that room and a rem above it, at most 92 % of the
    window's, between 34 and 54 rem, so the whole phone and the foot show on the first screen; on a narrow screen, where
@@ -91,6 +102,82 @@
     drop-shadow(0 0 0.75px var(--background)) drop-shadow(0 0 1px var(--background))
     drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 1.5px var(--background))
     drop-shadow(0 0 2px var(--background)) drop-shadow(0 0 3px var(--background));
+}
+
+/* the three buttons under *Try Nokia 6220 now*: one under another, or in a row, equally wide and wider than the words'
+   column, where the page has room for the longest words (from a phone on its side); in the narrower rows without their
+   signs, whose room the words then have. In a row the desktop app's note is a line of its own below the three */
+@container (width >= 45.5rem) {
+  .landing-ways {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100cqw - 2rem, 51rem);
+    max-width: none;
+  }
+
+  .landing-ways-desktop {
+    display: contents;
+  }
+
+  .landing-ways-note {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+}
+
+@container (45.5rem <= width < 53rem) {
+  .landing-ways-sign {
+    display: none;
+  }
+}
+
+/* the downloads' list (`Downloads.tsx`), the browser's popover: a small sheet in the middle of the window, or, where
+   the browser can place it, a menu at its button (under it, above it where there is no room below, never past the
+   window's edges, and in the middle again in a window too low for either) */
+.landing-downloads {
+  position: fixed;
+  inset: 0;
+  max-width: min(20rem, 100vw - 2rem);
+  height: fit-content;
+  max-height: calc(100dvh - 1rem);
+  margin: auto;
+}
+
+@supports (position-area: bottom span-all) {
+  .landing-download {
+    anchor-name: --download;
+  }
+
+  .landing-downloads {
+    position-anchor: --download;
+    position-area: bottom span-all;
+    position-try-fallbacks: flip-block, --download-middle;
+    min-width: anchor-size(width);
+    margin: 0.25rem 0;
+  }
+
+  @position-try --download-middle {
+    position-area: none;
+    margin: auto;
+  }
+}
+
+/* a browser without popovers: the list stands open under the button, whose narrow part has nothing to open */
+@supports not selector(:popover-open) {
+  .landing-download {
+    flex-wrap: wrap;
+  }
+
+  .landing-download > button {
+    display: none;
+  }
+
+  .landing-downloads {
+    position: static;
+    width: 100%;
+    max-width: none;
+    margin: 0.25rem 0 0;
+  }
 }
 
 /* the outline: one-pixel hairlines in the element's colour (set by `Outline`'s caller), faint enough that the words

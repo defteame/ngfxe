@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The landing page as a person and a screen reader meet it (`Landing.tsx`), for dev's and prod's links: one heading, its
 // first line (the project's description in every other place, there with "open-source"), what ngfxe is, *Try Nokia 6220 now* first and alone
-// on its row, then *Web app*, *Download for Windows* (its note and the other downloads) and the source, and the foot,
-// each link where its environment says.
+// on its row, then *Web app*, the device's own download with the list of the others and the source, and the foot, each
+// link where its environment says.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { Landing } from "./Landing";
 import { PREVIEW, renderPage } from "./render";
 import { targetsFor } from "./targets";
 import { offeredModels } from "@ngfxe/core/offered";
-import { DCT3_AUTHOR, DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE } from "@ngfxe/brand/project";
+import { ANDROID_DOWNLOAD, DCT3_AUTHOR, DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE } from "@ngfxe/brand/project";
 import { COLUMNS, ROWS } from "@ngfxe/brand/wordmark";
 import { WORDS } from "./words";
 
@@ -40,8 +40,12 @@ describe("the landing page", () => {
       const link = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
       expect(link(WORDS.tryIt)).toHaveAttribute("href", targets.tryIt);
       expect(link(WORDS.launch)).toHaveAttribute("href", targets.app);
-      expect(link(WORDS.desktop)).toHaveAttribute("href", targets.desktop);
-      expect(link(WORDS.otherDownloads)).toHaveAttribute("href", targets.otherDownloads);
+      // each download twice: the device's own button and its row in the list, then the release's page
+      for (const { id, href } of targets.downloads) {
+        expect(link(WORDS.downloads[id].get)).toHaveAttribute("href", href);
+        expect(document.querySelector(`[data-link="list-${id}"]`)).toHaveAttribute("href", href);
+      }
+      expect(link(WORDS.allDownloads)).toHaveAttribute("href", targets.allDownloads);
       expect(link(WORDS.source)).toHaveAttribute("href", targets.source);
       expect(link(WORDS.licence)).toHaveAttribute("href", targets.licence);
       // who made ngfxe, in the foot
@@ -55,7 +59,7 @@ describe("the landing page", () => {
       // the DCT-3 emulator and its author's source
       expect(link(WORDS.also.name)).toHaveAttribute("href", targets.dct3);
       expect(link(WORDS.also.author)).toHaveAttribute("href", targets.dct3Author);
-      expect(screen.getAllByRole("link")).toHaveLength(13);
+      expect(screen.getAllByRole("link")).toHaveLength(16);
     });
   }
 
@@ -65,10 +69,11 @@ describe("the landing page", () => {
     expect(DEV.app).toBe("https://app-dev.ngfxe.com/");
     expect(PROD.app).toBe("https://app.ngfxe.com/");
     for (const t of [DEV, PROD]) {
-      expect(t.desktop).toBe(
-        "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip",
-      );
-      expect(t.otherDownloads).toBe("https://github.com/defteame/ngfxe/releases/latest");
+      expect(t.downloads.map((d) => [d.id, d.href])).toEqual([
+        ["windows", "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip"],
+        ["android", ANDROID_DOWNLOAD],
+      ]);
+      expect(t.allDownloads).toBe("https://github.com/defteame/ngfxe/releases/latest");
       expect(t.source).toBe("https://github.com/defteame/ngfxe");
       expect(t.licence).toBe("https://github.com/defteame/ngfxe/blob/main/LICENSE");
       expect(t.vote).toBe(PHONE_VOTE);
@@ -112,11 +117,8 @@ describe("the landing page", () => {
     render(<Landing targets={PROD} />);
     const foot = screen.getByRole("contentinfo");
     const row = within(screen.getByRole("navigation", { name: WORDS.bar })).getAllByRole("link");
-    const among = [
-      screen.getByRole("link", { name: WORDS.otherDownloads }),
-      ...within(foot.lastElementChild as HTMLElement).getAllByRole("link"),
-    ];
-    expect(among.map((l) => l.dataset.link)).toEqual(["other", "author", "dct3", "dct3-author"]);
+    const among = within(foot.lastElementChild as HTMLElement).getAllByRole("link");
+    expect(among.map((l) => l.dataset.link)).toEqual(["author", "dct3", "dct3-author"]);
     for (const link of among) {
       expect(link).toHaveClass("text-muted-foreground", "underline", "decoration-underline", "hover:text-foreground");
       expect(link).not.toHaveClass("text-foreground");
@@ -127,13 +129,10 @@ describe("the landing page", () => {
       expect(link).not.toHaveClass("underline");
     }
     // every small link of the foot is one or the other; a dot only where the small print shares one line
-    expect(within(foot).getAllByRole("link")).toHaveLength(row.length + among.length - 1);
+    expect(within(foot).getAllByRole("link")).toHaveLength(row.length + among.length);
     const dots = foot.querySelectorAll("[aria-hidden=true]");
     expect(dots).toHaveLength(2);
     for (const dot of dots) expect(dot).toHaveClass("hidden", "@2xl:inline");
-    // the dot between the note and the other downloads only where both share a line
-    const note = screen.getByText(WORDS.desktopNote).closest("p");
-    expect(note?.querySelector("[aria-hidden=true]")).toHaveClass("hidden", "@md:inline");
   });
 
   it("puts Vote for the next phone and Roadmap at the foot, each in a new tab, its name saying so", () => {
@@ -184,9 +183,10 @@ describe("the landing page", () => {
     expect(JSON.stringify(WORDS)).not.toMatch(/experimental/i);
     const nav = screen.getByRole("navigation", { name: "Start" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.dataset.link)).toEqual(["try", "launch", "desktop", "other", "source"]);
-    // the main button's row holds it alone; the web app, the desktop app and the source share the next, in that order
-    const buttons = links.filter((l) => l.dataset.link !== "other");
+    // the main button's row holds it alone; the web app, the download and the source share the next, in that order (the
+    // download one button for each kind of device, one of them shown)
+    const buttons = links.filter((l) => !l.dataset.link?.startsWith("list-"));
+    expect(buttons.map((l) => l.dataset.link)).toEqual(["try", "launch", "windows", "android", "source"]);
     expect(buttons[0]).toHaveClass("bg-primary");
     // (each on the page's ground: the phone's lines never show through its tint)
     const row = buttons[1]?.parentElement?.parentElement;
@@ -202,12 +202,13 @@ describe("the landing page", () => {
     // the main button's play glyph an outline, as the app's Start
     expect(WORDS.tryIt).toBe("Try Nokia 6220 now");
     expect(links[0]).not.toHaveAttribute("aria-describedby");
-    // the desktop app's button names the system its file is for, with that system's sign, a picture alone
-    expect(WORDS.desktop).toBe("Download for Windows");
+    // each download's button names the system its file is for, with that system's sign, a picture alone; the desktop
+    // app's note reads with its button
+    expect(WORDS.downloads.windows.get).toBe("Download for Windows");
     expect(links[2]).toHaveAttribute("href", expect.stringContaining("windows") as string);
     expect(links[2]?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(links[2]).toHaveAccessibleDescription(`${WORDS.desktopNote} ${WORDS.otherDownloads}`);
-    expect(screen.getByText(WORDS.desktopNote).closest("p")).toHaveClass("text-note", "text-muted-foreground");
+    expect(links[2]).toHaveAccessibleDescription(WORDS.desktopNote);
+    expect(screen.getByText(WORDS.desktopNote)).toHaveClass("text-note", "text-muted-foreground");
     expect(links[0]?.querySelector("svg")).not.toHaveClass("fill-current");
     // the foot: the notices beside the page and the licence, its link the repository's LICENSE, in the row of links (each
     // link's band a finger's height: the kit's text link at the note's size), and the note last
@@ -223,6 +224,47 @@ describe("the landing page", () => {
     }
     expect(foot.lastElementChild?.lastElementChild?.textContent).toBe(WORDS.notAffiliated);
     expect(within(foot).queryByRole("link", { name: WORDS.source })).toBeNull();
+  });
+
+  it("downloads for the device by one button, whose end opens the list of every download", () => {
+    render(<Landing targets={PROD} />);
+    const at = (link: string) => document.querySelector<HTMLElement>(`[data-link="${link}"]`);
+    // the stylesheet chooses (`styles.css`'s `android`): one of the two is shown, the desktop app's note with its own
+    for (const el of [at("windows"), screen.getByText(WORDS.desktopNote)]) expect(el).toHaveClass("android:hidden");
+    expect(at("android")).toHaveClass("hidden", "android:inline-flex");
+    expect(at("android")).toHaveAccessibleName("Download for Android");
+    expect(at("android")).not.toHaveAttribute("aria-describedby");
+    // the end of the same button, a finger wide, with a name of its own: it opens the list by the browser alone
+    const more = screen.getByRole("button", { name: WORDS.chooseDownload });
+    expect(WORDS.chooseDownload).toBe("Choose another download");
+    expect(more.parentElement).toBe(at("windows")?.parentElement);
+    expect(more).toHaveClass("w-target", "rounded-l-none", "border-l");
+    const list = screen.getByRole("group", { name: "Downloads" });
+    expect(more).toHaveAttribute("popovertarget", list.id);
+    expect(list).toHaveAttribute("popover", "auto");
+    expect(more.nextElementSibling).toBe(list);
+    // a list of links, the same on every device: each system and what its file is, then the release's page
+    expect(within(list).queryByRole("menuitem")).toBeNull();
+    const rows = within(list)
+      .getAllByRole("listitem")
+      .map((row) => within(row).getByRole("link"));
+    expect(rows.map((r) => [...r.querySelectorAll(":scope > span, :scope > span > span")].at(-1)?.textContent)).toEqual(
+      ["Portable app", "APK, early version", "All downloads on GitHub"],
+    );
+    expect(rows.map((r) => r.getAttribute("href"))).toEqual([...PROD.downloads.map((d) => d.href), PROD.allDownloads]);
+    for (const row of rows) expect(row.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("has a button and a row for every download, each with its words", () => {
+    // another system is one more entry: with no device of its own it is in the list alone
+    const more = {
+      ...PROD,
+      downloads: PROD.downloads.map((d) => (d.id === "android" ? { id: d.id, href: d.href } : d)),
+    };
+    render(<Landing targets={more} />);
+    expect(document.querySelector('[data-link="android"]')).toBeNull();
+    expect(document.querySelector('[data-link="list-android"]')).toHaveTextContent("AndroidAPK, early version");
+    expect(PROD.downloads.map((d) => d.id)).toEqual(Object.keys(WORDS.downloads));
   });
 
   it("names in a search result only phones the app offers", () => {
@@ -259,10 +301,7 @@ describe("the landing page", () => {
     expect(outline.outerHTML.length).toBeLessThan(10_000);
     // every block of words that can lie over its lines carries the halo that keeps the lines off its letters (the
     // foot starts below the phone)
-    const words = [
-      screen.getByRole("heading", { level: 1 }).parentElement,
-      screen.getByText(WORDS.desktopNote).closest("p"),
-    ];
+    const words = [screen.getByRole("heading", { level: 1 }).parentElement, screen.getByText(WORDS.desktopNote)];
     for (const block of words) expect(block).toHaveClass("over-outline");
   });
 

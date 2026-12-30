@@ -63,7 +63,7 @@ export const ANDROID_APK = "ngfxe-android.apk";
  *  its tag stands here and is raised with each of them. */
 export const ANDROID_DOWNLOAD = `${REPOSITORY}/releases/download/android-v0.5.0/${ANDROID_APK}`;
 
-/** The newest release's page: every file it carries (the landing's *Other downloads*). */
+/** The newest release's page: every file it carries (the landing's *All downloads on GitHub*). */
 export const RELEASES = `${REPOSITORY}/releases/latest`;
 
 /** The vote for the next phone to bring up, on StrawPoll: the landing's *Vote*, the app's *Vote for the next phone*

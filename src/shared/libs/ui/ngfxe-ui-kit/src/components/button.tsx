@@ -12,7 +12,8 @@
 //   line, the one line a button draws (a state's), but in a bar the pressed step alone; a link to the page shown (`aria-current="page"`) a neutral fill and no
 //   line (`--nav-current`); a menu's trigger keeps its hover fill while its menu is open.
 // - `pull` draws a ghost back by its padding so its words (an ×'s strokes) line up with the text beside it; `flush`
-//   keeps a line of text its height round a button in it; `loading` shows a spinner in the icon's place.
+//   keeps a line of text its height round a button in it; `split` joins two into one, an action and the chevron of its
+//   other choices; `loading` shows a spinner in the icon's place.
 // - Its hit area reaches 44 px where a finger can touch. The cursor stays an arrow: the hand is for links alone.
 //
 // shadcn/ui's notice, as its licence asks:
@@ -148,6 +149,16 @@ const buttonVariants = cva(
       pull: { none: "", start: "", end: "", mark: "" },
       /** Its height kept out of a line of text it stands in: the line stays its own height. */
       flush: { false: "", true: "" },
+      /** One of two buttons that look like one: its `action`, or at its end the chevron that opens its other choices
+       *  (`menu`): a target wide behind a hairline, its hover fill kept while the popover after it is open. */
+      split: {
+        none: "",
+        action: "rounded-r-none focus-visible:z-(--z-raised)",
+        menu: [
+          "w-target rounded-l-none border-l border-edge focus-visible:z-(--z-raised)",
+          "[&:has(+:popover-open)]:bg-tint-hover",
+        ],
+      },
     },
     compoundVariants: [
       { pull: "start", size: "default", className: "-ml-4 has-[>svg]:-ml-3" },
@@ -190,6 +201,7 @@ const buttonVariants = cva(
       size: "default",
       pull: "none",
       flush: false,
+      split: "none",
     },
   },
 );
@@ -214,6 +226,7 @@ function Button({
   size = "default",
   pull = "none",
   flush = false,
+  split = "none",
   asChild = false,
   loading = false,
   wrap = false,
@@ -229,7 +242,7 @@ function Button({
       data-loading={loading ? "" : undefined}
       aria-busy={loading ? true : undefined}
       className={cn(
-        buttonVariants({ variant, size, pull, flush }),
+        buttonVariants({ variant, size, pull, flush, split }),
         wrap && WRAP,
         loading && "[&>svg:not([data-spinner])]:hidden",
         className,

@@ -68,8 +68,8 @@ describe("the landing site's build", () => {
       expect(links(html)).toEqual({
         try: t.tryIt,
         launch: t.app,
-        desktop: t.desktop,
-        other: t.otherDownloads,
+        ...Object.fromEntries(t.downloads.flatMap((d) => [d.id, `list-${d.id}`].map((link) => [link, d.href]))),
+        "list-all": t.allDownloads,
         source: t.source,
         licence: t.licence,
         notice: "NOTICE.txt",
@@ -118,8 +118,8 @@ describe("the landing site's build", () => {
       // no choice to read): its mode and its colour scheme dark alone
       expect(html).toMatch(/<html[^>]*\sdata-mode="dark"/);
       expect(html).toContain('<meta name="color-scheme" content="dark" />');
-      // light with the outline in it
-      expect(html.length).toBeLessThan(30_000);
+      // light with the outline in it, and the downloads twice, as buttons and in their list
+      expect(html.length).toBeLessThan(38_000);
       // nothing fetched from another site: every address the page and its stylesheet load is its own folder's
       const css = site.filter((f) => f.endsWith(".css")).map((f) => readFileSync(join(out, f), "utf8"));
       // (a link is followed by a person, not loaded: the anchors are left out; the page's own address is said, not loaded)
@@ -131,6 +131,16 @@ describe("the landing site's build", () => {
         for (const u of loads) expect(u, `${env}: ${u}`).not.toMatch(/^(https?:)?\/\//);
       }
       expect(html).not.toMatch(/cookie/i);
+      // the Android app's way in on a finger's device alone, and never on iOS, which Chrome cannot stand in for
+      expect(css.join("")).toMatch(/@media \(pointer: ?coarse\) and \(hover: ?none\)/);
+      expect(css.join("")).toMatch(/@supports not \(-webkit-touch-callout: ?none\)/);
+      // the downloads' list stands at its button where the browser can place it, above it or in the middle where there
+      // is no room below: the build's stylesheet keeps each part
+      expect(css.join("")).toMatch(/anchor-name: ?--download/);
+      expect(css.join("")).toMatch(/position-anchor: ?--download/);
+      expect(css.join("")).toMatch(/position-area: ?bottom span-all/);
+      expect(css.join("")).toMatch(/position-try-fallbacks: ?flip-block, ?--download-middle/);
+      expect(css.join("")).toMatch(/@position-try --download-middle ?\{/);
     });
 
     it(`serves ngfxe's schemas in ${env}'s build, each byte for byte where its $id says`, async () => {

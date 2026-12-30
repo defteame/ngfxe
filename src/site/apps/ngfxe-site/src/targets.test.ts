@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
-import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, WINDOWS_PORTABLE } from "./release";
+import { ALL_DOWNLOADS, DESKTOP_DOWNLOAD, LICENCE, REPOSITORY, WINDOWS_PORTABLE } from "./release";
 import { appOf, ENVS, envOf, LOCAL_APP, siteOf, targetsFor, type Env } from "./targets";
 
 /** An environment's file as the build reads it. */
@@ -28,8 +28,20 @@ describe("the landing page's links", () => {
         site: siteOf(env, envFile(env)),
         app,
         tryIt: `${app}try/6220`,
-        desktop: "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip",
-        otherDownloads: "https://github.com/defteame/ngfxe/releases/latest",
+        downloads: [
+          {
+            id: "windows",
+            href: "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip",
+            on: "other",
+          },
+          // releases of its own, named by their tag
+          {
+            id: "android",
+            href: "https://github.com/defteame/ngfxe/releases/download/android-v0.5.0/ngfxe-android.apk",
+            on: "android",
+          },
+        ],
+        allDownloads: "https://github.com/defteame/ngfxe/releases/latest",
         source: "https://github.com/defteame/ngfxe",
         licence: "https://github.com/defteame/ngfxe/blob/main/LICENSE",
         // who made ngfxe: the foot's credit
@@ -92,7 +104,7 @@ describe("the landing page's links", () => {
     expect(REPOSITORY).toBe("https://github.com/defteame/ngfxe");
     expect(WINDOWS_PORTABLE).toBe("ngfxe-windows-x64-portable.zip");
     expect(DESKTOP_DOWNLOAD).toBe(`${REPOSITORY}/releases/latest/download/${WINDOWS_PORTABLE}`);
-    expect(OTHER_DOWNLOADS).toBe(`${REPOSITORY}/releases/latest`);
+    expect(ALL_DOWNLOADS).toBe(`${REPOSITORY}/releases/latest`);
     expect(LICENCE).toBe(`${REPOSITORY}/blob/main/LICENSE`);
   });
 });

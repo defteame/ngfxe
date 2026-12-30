@@ -32,10 +32,18 @@ export const WORDS = {
   tryIt: "Try Nokia 6220 now", // not-a-model-name: the phone the site opens first
   /** The web app, at Home. */
   launch: "Web app",
-  /** The desktop app's portable zip, the line under it (natively compiled, not WebAssembly), the release's files. */
-  desktop: "Download for Windows",
+  /** The downloads (`release.ts`'s `DOWNLOADS`), by the system each is for: its button's words, then its row's in the
+   *  list, the system and what the file is. */
+  downloads: {
+    windows: { get: "Download for Windows", name: "Windows", note: "Portable app" },
+    android: { get: "Download for Android", name: "Android", note: "APK, early version" },
+  },
+  /** The button's end, which opens the list; the list's name for a screen reader; its last row, the release's files. */
+  chooseDownload: "Choose another download",
+  downloadList: "Downloads",
+  allDownloads: "All downloads on GitHub",
+  /** The line under the desktop app's button (natively compiled, not WebAssembly). */
   desktopNote: "Desktop app, portable, faster than in a browser",
-  otherDownloads: "Other downloads",
   source: "Source on GitHub",
   /** The foot's row of links: the vote for the next phone and the roadmap (outside pages, each in a new tab), each its
    *  words and its whole name; then the notices and the licence. */
