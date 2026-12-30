@@ -288,6 +288,9 @@ fn open(s: &Source) -> Result<Phone, String> {
     };
     let alone = h.flash.bytes.is_empty();
     if !alone {
+        if let Some(images) = h.flash.images {
+            reader.images(images);
+        }
         reader.flash(head, h.flash.bytes);
     }
     match (reader.error().map(str::to_owned), &h.card) {

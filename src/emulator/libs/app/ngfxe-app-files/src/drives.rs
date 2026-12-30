@@ -13,7 +13,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use ngfxe_app_proto::protocol::{DriveFile, DriveFolder, DriveList, DriveName, DriveView};
-use ngfxe_fw_media::{Card, DriveNode, EntryId, PhoneTime, Piece};
+use ngfxe_fw_media::{Card, DriveNode, EntryId, PhoneTime, Piece, Rom};
 use ngfxe_media::Kind;
 use ngfxe_media::names::{display_name, drive_file_name, folder_name, own_file_name};
 
@@ -116,9 +116,10 @@ impl OnDrive {
         }
     }
 
-    /// Its bytes, out of the flash image `die` or the card; `None` where they are not all there.
-    pub(crate) fn bytes<'a>(&self, die: &'a [u8], card: Option<&Card>) -> Option<Cow<'a, [u8]>> {
+    /// Its bytes, out of the flash image `die`, the ROM's drive `rom` or the card; `None` where they are not all there.
+    pub(crate) fn bytes<'a>(&self, die: &'a [u8], rom: Option<&'a Rom>, card: Option<&Card>) -> Option<Cow<'a, [u8]>> {
         match &self.at {
+            At::Flash(node) if self.drive == DriveName::BuiltIn => rom?.bytes(node, die),
             At::Flash(node) => node.bytes(die),
             At::Card(id) => card?.read(*id).ok().map(Cow::Owned),
         }

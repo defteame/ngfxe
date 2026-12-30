@@ -4,7 +4,8 @@
 //! page shows ([`FilesView`]); a file's bytes. The host feeds it ([`Reader::flash`], [`Reader::dropped`]) and asks it. A
 //! phone with a NAND beside its NOR (the 6230) hands over both as one flash, the NAND's blocks after the NOR's. One
 //! with a DiskOnChip (the 9500, the 7710) hands over its C: alone, as it sees it (`ngfxe_card::volumes::drive`): as
-//! long as what is in use of it, so it is handed over whole again when that grows.
+//! long as what is in use of it, so it is handed over whole again when that grows. Before it come the images it starts from,
+//! once ([`Reader::images`]): its Z: is in them.
 //!
 //! The stability rule. A running phone writes a file over seconds, and answers before its flash holds it, so a file is
 //! taken only once it is settled: none of its records lies in a block that changed in the last [`QUIET_US`] of the
@@ -45,7 +46,8 @@ use ngfxe_media::personal::When;
 
 use ngfxe_card::Image;
 use ngfxe_fw_media::{
-    Card, Entry, Folder, Mark, Media, Multimedia, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_symbian,
+    Card, Entry, Folder, Mark, Media, Multimedia, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_series60,
+    is_symbian,
 };
 
 use crate::apps::{self, App};
@@ -603,6 +605,12 @@ impl Reader {
         }
     }
 
+    /// The images a phone with a DiskOnChip starts from, as the volume of it they lie in (`ngfxe_card::images::volume`): its
+    /// ROM's drive is in them. They come before the drive it keeps its files on, once, as it never changes them.
+    pub fn images(&mut self, volume: Vec<u8>) {
+        self.rom = Some(Rom::of_images(volume));
+    }
+
     /// The phone's flash, or the blocks of it that changed.
     pub fn flash(&mut self, head: Head, bytes: Vec<u8>) {
         if head.whole {
@@ -612,7 +620,10 @@ impl Reader {
             }
             self.die = bytes;
             self.series60 = is_symbian(&self.die);
-            self.rom = self.series60.then(|| Rom::of(&self.die));
+            // a DiskOnChip's came by itself
+            if !self.series60 || is_series60(&self.die) {
+                self.rom = self.series60.then(|| Rom::of(&self.die));
+            }
             let rom = self.rom.as_ref().filter(|r| !r.nodes().is_empty());
             self.drives = [
                 None,
@@ -931,7 +942,7 @@ impl Reader {
                     !self.changing && touched.max(self.looked_from).is_none_or(quiet)
                 }
             };
-        let data = match f.bytes(&self.die, self.card.as_ref().map(|(c, _)| c)) {
+        let data = match f.bytes(&self.die, self.rom.as_ref(), self.card.as_ref().map(|(c, _)| c)) {
             Some(data) => data,
             // what lies there now may be another file's
             None if !settled => Cow::Borrowed(&[][..]),

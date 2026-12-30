@@ -12,6 +12,7 @@ use ngfxe_app_files::reader::{BLOCK, Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_files::{About, Batch, Chosen, Next, PhoneTime};
 use ngfxe_app_proto::protocol::{DriveList, DriveName, FileGroup, FileMark, FilesState, PhoneFile, Space};
 use ngfxe_card::volumes::is_boot_sector;
+use ngfxe_testkit::synth::images::Images;
 use ngfxe_testkit::synth::lffs::{Drive, LIST};
 use ngfxe_testkit::synth::wd2;
 use support::{amr, gif, jar, jpeg};
@@ -1026,4 +1027,66 @@ fn a_drive_that_the_first_start_makes_is_waited_for() {
     let v = r.view();
     assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, None));
     assert_eq!(listed(&v.files), ["My files/a.jpg"]);
+}
+
+/// What a phone with a DiskOnChip starts from holds its Z:, which comes by itself before its C: and stays while that grows.
+#[test]
+fn the_built_in_files_of_a_phone_with_a_diskonchip_come_with_what_it_starts_from() {
+    let core = [("System/Libs/a.dll", b"a library".as_slice())];
+    let language = [("System/Apps/Clock/Clock.rsc", b"words".as_slice())];
+    let rofs = [("Documents/Letter", b"Dear".as_slice())];
+    let volume = Images::of(&core, &language, &rofs, &[("System/Data/Tune.mid", MIDI)]).volume();
+    let mine = ("Mydocs/Trip/a.jpg", jpeg(1));
+    // a copy of one that is built in, as a phone makes it at its first start
+    let copied = ("Mydocs/Letter", b"Dear".to_vec());
+
+    let mut r = Reader::new("k");
+    r.card_drive(Some('D'));
+    r.images(volume.clone());
+    assert!(r.view().drives.is_empty(), "with the phone's memory, not before");
+    // before the phone's first start it has no C:
+    r.flash(whole(false, 0), vec![0xFF; BLOCK]);
+    assert_eq!(r.view().error.as_deref(), Some(NOT_STARTED));
+    assert_eq!(drives(&r), [DriveName::BuiltIn]);
+
+    r.flash(whole(true, 0), on_a_chip(&[mine.clone(), copied.clone()]));
+    r.card(Some(&card_of(&ON_CARD)), 0);
+    let v = r.view();
+    let letters: String = v.drives.iter().map(|d| d.letter).collect();
+    assert_eq!((v.error, letters.as_str()), (None, "CDZ"));
+    let came: Vec<(Option<&str>, bool)> = (v.files.iter())
+        .map(|f| (f.view.name.as_deref(), f.view.marks.contains(&FileMark::Prebuilt)))
+        .collect();
+    for (name, built_in) in [("a.jpg", false), ("Letter", true)] {
+        assert!(came.contains(&(Some(name), built_in)), "{came:?}");
+    }
+    let z = on(&r, DriveName::BuiltIn);
+    let all: Vec<(&str, &[u8])> = vec![rofs[0], language[0], ("System/Data/Tune.mid", MIDI), core[0]];
+    assert_eq!(
+        z.keys().collect::<Vec<_>>(),
+        all.iter().map(|(p, _)| *p).collect::<Vec<_>>()
+    );
+    for (path, bytes) in &all {
+        // the phone never writes them
+        let held = r.held(&z[*path]).expect("its bytes");
+        assert_eq!((held.settled, &*held.data), (true, *bytes), "{path}");
+    }
+    let list = |r: &Reader| r.view().drives.last().map(|d| (d.letter, d.list.clone()));
+    let before = list(&r);
+    let long = ("Mydocs/Clip.bin", vec![7; 150_000]);
+    r.flash(whole(true, 30_000_000), on_a_chip(&[mine, copied, long]));
+    assert_eq!(list(&r), before);
+    let (files, _) = exported(&r, true, true);
+    for (path, bytes) in &all {
+        let there =
+            |(p, b): &(String, Vec<u8>)| *p == format!("File system/Z/{path}.bin") || p.ends_with(path) && b == bytes;
+        assert!(files.iter().any(there), "{path}");
+    }
+    let (files, _) = exported(&r, false, true);
+    assert!(!files.iter().any(|(p, _)| p.starts_with("File system/Z/")));
+
+    // back to a snapshot, or started again: handed over anew
+    r.dropped(FilesState::AfterRestart);
+    r.flash(whole(true, 0), on_a_chip(&[("Mydocs/a.gif", gif())]));
+    assert_eq!(drives(&r), [DriveName::Phone]);
 }

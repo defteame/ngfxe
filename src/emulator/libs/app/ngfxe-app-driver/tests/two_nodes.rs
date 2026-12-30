@@ -33,12 +33,13 @@ use ngfxe_app_model::pen::Touch;
 use ngfxe_app_proto::face::{Face, PowerKey};
 use ngfxe_app_proto::library::PhoneLeft;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
+use ngfxe_card::images;
 use ngfxe_card::volumes::{self, UNIT};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_testkit::synthetic;
-use ngfxe_fw_media::Media;
+use ngfxe_fw_media::{Media, Rom};
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_testkit::scratch::TempDir;
 
@@ -190,6 +191,8 @@ struct Watching {
     /// and how many units.
     drive: Vec<u8>,
     handed: Vec<(bool, usize)>,
+    /// What the phone starts from, each time it was handed over.
+    images: Vec<Vec<u8>>,
 }
 
 impl Watching {
@@ -258,7 +261,14 @@ impl Host for Watching {
         Ok(Given::Kept)
     }
     fn files(&mut self, f: &FilesFeed<'_>) {
-        let FilesFeed::Flash(f) = f else { return };
+        let f = match f {
+            FilesFeed::Flash(f) => f,
+            FilesFeed::Images(v) => {
+                self.images.push(v.bytes());
+                return;
+            }
+            _ => return,
+        };
         self.handed.push((f.whole, f.blocks.len()));
         if f.whole {
             self.drive.clear();
@@ -962,6 +972,22 @@ fn a_starting_phone_s_files_are_read_and_nothing_of_it_changes() {
             m.entries().len()
         );
         assert!(asked.drive == volumes::drive(&now), "the drive as it is now");
+        // what it starts from, once: its ROM's drive
+        let images = images::volume(&now).expect("its images").bytes();
+        assert!(asked.images == [images], "handed over {} times", asked.images.len());
+        let rom = Rom::of_images(asked.images[0].clone());
+        let files = || rom.nodes().iter().filter(|n| !n.is_folder);
+        let bytes: u64 = files().map(|n| u64::from(n.size)).sum();
+        eprintln!(
+            "{build}: Z: has {} files in {} folders, {bytes} bytes",
+            files().count(),
+            rom.nodes().len() - files().count()
+        );
+        assert!(rom.whole() && files().count() > 1000);
+        for n in files() {
+            let there = rom.bytes(n, &[]).map(|b| b.len());
+            assert_eq!(there, Some(n.size as usize), "{}", n.path());
+        }
         assert!(units > 0, "the phone wrote nothing");
         let (alone, there, to) = start(false);
         assert!(alone.handed.is_empty());

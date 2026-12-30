@@ -37,6 +37,8 @@ class FakeFiles {
   static drives = false;
   /** How long the SIM card's file was, each time one came. */
   static sims: number[] = [];
+  /** What it was handed of what the phone starts from, and whether its flash had come before. */
+  static images: [string, boolean][] = [];
   private names: string[] = [];
   private changed = true;
   private state: FilesView["state"] = "reading";
@@ -65,6 +67,9 @@ class FakeFiles {
     this.state = state as FilesView["state"];
     this.names = [];
     this.changed = true;
+  }
+  images(volume: Uint8Array): void {
+    FakeFiles.images.push([new TextDecoder().decode(volume), this.state !== "reading"]);
   }
   sim(file: Uint8Array): void {
     FakeFiles.sims.push(file.length);
@@ -310,6 +315,17 @@ describe("a phone's files in the page", () => {
     p.ports.get("")?.postMessage(flash("a"));
     await p.view("ready");
     expect(FakeFiles.sims).toEqual([3, 0]);
+  });
+
+  it("hands over what a phone with a DiskOnChip starts from, before its flash", async () => {
+    FakeFiles.images = [];
+    const p = page();
+    p.files.open("");
+    const bytes = new TextEncoder().encode("rom").buffer;
+    p.ports.get("")?.postMessage({ type: "images", bytes } satisfies Feed);
+    p.ports.get("")?.postMessage(flash("a"));
+    await p.view("ready");
+    expect(FakeFiles.images).toEqual([["rom", false]]);
   });
 
   it("drops what it read after a snapshot", async () => {

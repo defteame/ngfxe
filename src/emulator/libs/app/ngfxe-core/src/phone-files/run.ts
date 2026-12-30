@@ -198,6 +198,9 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
           new Uint8Array(m.bytes),
         );
         break;
+      case "images":
+        p.images(new Uint8Array(m.bytes));
+        break;
       case "card":
         p.card(new Uint8Array(m.bytes), m.guest_us);
         break;

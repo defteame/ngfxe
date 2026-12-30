@@ -80,6 +80,8 @@ export class PhoneFiles {
   constructor(key: string, name: string, model: string, firmware: string, card_drive?: string | null);
   /** The files that came with the phone, as its folder keeps them. */
   prebuilt(tsv: string): void;
+  /** The images a phone with a DiskOnChip starts from, before its flash, as the volume of it they lie in. */
+  images(volume: Uint8Array): void;
   /**
    * The same read from the flash image the phone was made from: the text to keep. `factory`: a die the factory made, all
    * of whose files came with the phone; else an image brought in. Throws when it has no files.

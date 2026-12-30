@@ -239,6 +239,11 @@ impl PhoneFiles {
         Ok(())
     }
 
+    /// The images a phone with a DiskOnChip starts from, before its flash, as the volume of it they lie in.
+    pub fn images(&mut self, volume: Vec<u8>) {
+        self.reader.images(volume);
+    }
+
     /// The memory card in the phone's slot, as its file; `guest_us`: the phone's own time it changed at, microseconds.
     pub fn card(&mut self, file: Vec<u8>, guest_us: f64) {
         self.reader.card_file(file, guest_us as u64);

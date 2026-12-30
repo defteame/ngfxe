@@ -25,6 +25,7 @@ use ngfxe_app_model::store::layout::PhoneDir;
 use ngfxe_app_shell::cards::phone_key;
 use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
+use ngfxe_card::volumes::{UNIT, Volume, files_in};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{MessageEvent, MessagePort};
@@ -67,6 +68,7 @@ pub(super) fn feed(port: &MessagePort, f: &FilesFeed<'_>) {
     match f {
         FilesFeed::Restored => dropped(port, "after_snapshot"),
         FilesFeed::NoFiles => dropped(port, "ready"),
+        FilesFeed::Images(v) => images(port, v),
         FilesFeed::Flash(f) => flash(port, f),
         FilesFeed::Card(file, guest_us) => card(port, file, *guest_us),
         FilesFeed::Sim(file) => sim(port, *file),
@@ -80,6 +82,17 @@ fn sim(port: &MessagePort, file: Option<&[u8]>) {
         &message("sim", &[]),
         Some(&Uint8Array::from(file.unwrap_or_default())),
     );
+}
+
+/// The images the phone starts from, on the volume `v`: put together outside this module's memory, a unit at a time.
+fn images(port: &MessagePort, v: &Volume<'_>) {
+    let bytes = Uint8Array::new_with_length(v.units().saturating_mul(UNIT as u32));
+    for n in 0..v.units() {
+        let unit = v.unit(u16::try_from(n).unwrap_or(u16::MAX));
+        let at = n * UNIT as u32;
+        bytes.subarray(at, at + unit.len() as u32).copy_from(&unit);
+    }
+    give(port, &message("images", &[]), Some(&bytes));
 }
 
 /// The phone's memory card as its file.
@@ -209,7 +222,7 @@ pub(super) async fn read(w: &Shared, key: &str) {
     if let Some(b) = kept {
         card(&port, &b, 0);
     }
-    match Box::pin(library::kept_state(&store, &dir)).await {
+    match Box::pin(library::kept_state(&store, &dir, |v| images(&port, v))).await {
         Ok(Some(library::KeptState { die, at, sim: card })) => {
             sim(&port, card.as_deref());
             let Ok(elsewhere) = answered(&port, owner::held(w, &dir)).await else {
@@ -218,7 +231,7 @@ pub(super) async fn read(w: &Shared, key: &str) {
             still(&port, if elsewhere { "other_tab" } else { "kept" }, at, &die);
         }
         // never run, or reset: what its flash image holds
-        Ok(None) => match Box::pin(image_of(w, &store, &dir, &port)).await {
+        Ok(None) => match Box::pin(image_of(w, &store, &dir, &port, |v| images(&port, v))).await {
             Ok(Some((b, _))) => still(&port, "image", None, &b),
             Ok(None) => failed(
                 &port,
@@ -264,12 +277,13 @@ fn failed(port: &MessagePort, why: &str) {
 }
 
 /// The flash image the phone of `dir` was made from, where this browser has it, and whether it is a die the factory
-/// made.
+/// made. What a phone with a DiskOnChip starts from there is given to `starts_from`.
 async fn image_of(
     w: &Shared,
     store: &Store,
     dir: &PhoneDir,
     port: &MessagePort,
+    starts_from: impl FnOnce(&Volume<'_>),
 ) -> Result<Option<(Vec<u8>, bool)>, Silent> {
     let Some((key, factory)) = Box::pin(library::image_key(w, store, dir)).await else {
         return Ok(None);
@@ -279,7 +293,7 @@ async fn image_of(
     };
     // with the NAND beside it, or of a DiskOnChip there the drive on it
     let nand = answered(port, store.read(&library::nand_of(&key))).await?;
-    let read = ngfxe_card::volumes::files_in(image, nand.ok().flatten().unwrap_or_default());
+    let read = files_in(image, nand.ok().flatten().unwrap_or_default(), starts_from);
     Ok(read.ok().map(|files| (files, factory)))
 }
 
@@ -297,7 +311,7 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
     if answered(port, record_of(store, dir)).await?.is_none() {
         return Ok(());
     }
-    let Some((image, factory)) = Box::pin(image_of(w, store, dir, port)).await? else {
+    let Some((image, factory)) = Box::pin(image_of(w, store, dir, port, |_| ())).await? else {
         return Ok(());
     };
     let w2 = Rc::clone(w);

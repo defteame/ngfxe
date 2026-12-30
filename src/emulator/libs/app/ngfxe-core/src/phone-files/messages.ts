@@ -31,6 +31,8 @@ export type Feed =
       changed: Float64Array;
       bytes: ArrayBuffer;
     }
+  /** The images a phone with a DiskOnChip starts from, as the volume of it they lie in: before its flash, once. */
+  | { type: "images"; bytes: ArrayBuffer }
   /** The phone's memory card as its file, at the phone's own time, microseconds. */
   | { type: "card"; guest_us: number; bytes: ArrayBuffer }
   /** Its SIM card as its file; no bytes where there is none in. */

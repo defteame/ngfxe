@@ -8,14 +8,16 @@
 //!
 //! A phone with a DiskOnChip (the 9500, the 7710) keeps its files there, on a drive the chip's software spreads over
 //! it. The drive is what is handed over of it, as the phone sees it ([`volumes::drive`]), compared with what was handed
-//! over last.
+//! over last. The images it starts from, where its ROM's drive is, lie on another volume, which the phone never changes: it is
+//! handed over once ([`FilesFeed::Images`]).
 //!
 //! Each block goes with the phone's own time it was last seen to change at ([`Flash::changed`]): the reader takes a file
 //! once nothing of it changed for a while.
 
 use std::borrow::Cow;
 
-use ngfxe_card::volumes;
+use ngfxe_card::images;
+use ngfxe_card::volumes::{self, Volume};
 use ngfxe_emu_session::Session;
 use ngfxe_hostlink::Opens;
 
@@ -34,6 +36,8 @@ pub enum FilesFeed<'a> {
     Restored,
     /// The phone has no file system ([`Session::keeps_files`]): there is nothing to read in its flash, and none follows.
     NoFiles,
+    /// The images a phone with a DiskOnChip starts from, on the volume they lie in: before its flash, the first time.
+    Images(&'a Volume<'a>),
     /// Its memory card as its file, at the phone's own time, microseconds: before its flash the first time, then as it changed.
     Card(&'a [u8], u64),
     /// Its SIM card as its file, or none in the phone: before its flash the first time, then as it changed.
@@ -188,6 +192,8 @@ pub(super) struct Watch {
     again: bool,
     /// A phone that keeps nothing: its flash as last handed over, and the changes seen since.
     own: Option<(Vec<u8>, Changes)>,
+    /// The images of a phone with a DiskOnChip were handed over.
+    images: bool,
     /// The drive of a phone with a DiskOnChip.
     disk: OnDisk,
     /// The memory card's count of changes as last handed over.
@@ -265,6 +271,7 @@ impl<E: Opens> Phone<E> {
     pub fn files_anew(&mut self) {
         if let Some(w) = self.files.as_mut() {
             w.whole = false;
+            w.images = false;
             w.asked_us = None;
             w.card = None;
             w.sim = None;
@@ -389,9 +396,15 @@ impl<E: Opens> Phone<E> {
         };
         let mut whole = !core::mem::replace(&mut w.whole, true);
         let mut blocks = Vec::new();
-        if w.disk.count != Some(count)
-            && let Some(disk) = self.s.disk()
+        let moved = w.disk.count != Some(count);
+        let disk = (moved || !w.images).then(|| self.s.disk()).flatten();
+        if let Some(disk) = &disk
+            && !core::mem::replace(&mut w.images, true)
+            && let Some(v) = images::volume(disk)
         {
+            h.files(&FilesFeed::Images(&v));
+        }
+        if let Some(disk) = disk.filter(|_| moved) {
             // the chip of a phone whose state is kept was looked at since its start: what it has at the first reading
             // is as old as its last change
             let first = w.disk.count.is_none();

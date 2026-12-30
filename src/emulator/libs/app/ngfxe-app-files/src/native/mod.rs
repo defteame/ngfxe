@@ -34,6 +34,8 @@ pub fn listed(row: &Row) -> Listed {
 pub struct Memory {
     /// What the reader takes ([`crate::reader::Reader::flash`]).
     pub bytes: Vec<u8>,
+    /// What it takes before, of a phone that starts from images in a DiskOnChip ([`crate::reader::Reader::images`]).
+    pub images: Option<Vec<u8>>,
     nor: Nor,
 }
 
@@ -64,8 +66,13 @@ impl Memory {
         } else {
             Nor::First(nor.len())
         };
-        let bytes = volumes::files_in(nor, beside).map_err(|e| e.to_string())?;
-        Ok(Memory { bytes, nor: place })
+        let mut images = None;
+        let bytes = volumes::files_in(nor, beside, |v| images = Some(v.bytes())).map_err(|e| e.to_string())?;
+        Ok(Memory {
+            bytes,
+            images,
+            nor: place,
+        })
     }
 
     /// The phone's NOR.

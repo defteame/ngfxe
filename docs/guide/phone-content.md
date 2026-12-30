@@ -227,7 +227,9 @@ differs:
 - The memory card is *Memory card (D:)*.
 - An app goes into the phone's memory, not onto the card. It is opened on the phone, which asks you whether to install it.
 - The 9500 shows the times in its calendar by the city it is at home in, and so does *Phone content*.
-- The phone makes its drive C: at its first start. Until then there are no files to show.
+- The 9500 has some 130 of its built-in files twice, for English and for Dutch. *Built-in files (Z:)* has the English
+  ones, also when you set the phone to Dutch.
+- The phone makes its drive C: at its first start. Until then *Phone content* has its built-in files alone, and says so.
 
 ## Export all content
 
@@ -251,7 +253,7 @@ A browser downloads one zip. The desktop app makes a new folder where you say, o
 | `Calendar.ics`, `Notes/` | the calendar and the to-do list, and each note as a text |
 | `Messages/` | the text messages and the templates as a page and a table, and each multimedia message in a folder of its own |
 | `Calls/Calls.csv` | the calls |
-| `File system/` | the 7610's and the 6600's drives with every file, the system's too, in `C/`, `E/` and `Z/` |
+| `File system/` | the drives of the 7610, the 6600, the 9500 and the 7710 with every file, the system's too, in a folder by each drive's letter: `C/`, `Z/`, and `E/` or `D/` for the memory card |
 | `README.txt` | what is here, and what is not |
 
 Notes:

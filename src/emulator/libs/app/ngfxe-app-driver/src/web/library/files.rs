@@ -578,11 +578,16 @@ pub(in crate::web) struct KeptState {
 }
 
 /// A phone folder's memory as it was last kept, the running phone's of another tab too ([`Kept`]), with the SIM card and
-/// the clock as they were kept with it ([`kept_with`]). `None`: it has no memory.
+/// the clock as they were kept with it ([`kept_with`]). What a phone with a DiskOnChip starts from there is given to
+/// `starts_from`. `None`: it has no memory.
 ///
 /// # Errors
 /// The storage's words.
-pub(in crate::web) async fn kept_state(store: &Store, dir: &PhoneDir) -> Result<Option<KeptState>, String> {
+pub(in crate::web) async fn kept_state(
+    store: &Store,
+    dir: &PhoneDir,
+    starts_from: impl FnOnce(&ngfxe_card::volumes::Volume<'_>),
+) -> Result<Option<KeptState>, String> {
     let kept = Kept { store, dir };
     let read = within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await;
     let read = read.ok_or_else(|| not_answered("reading the phone's memory"))??;
@@ -593,7 +598,7 @@ pub(in crate::web) async fn kept_state(store: &Store, dir: &PhoneDir) -> Result<
     let at = clock
         .and_then(|b| ngfxe_host::rtc::parse(&b).ok())
         .map(|s| s.saved_unix as f64 * 1_000.0);
-    let die = ngfxe_card::volumes::files_in(die, nand).map_err(|e| e.to_string())?;
+    let die = ngfxe_card::volumes::files_in(die, nand, starts_from).map_err(|e| e.to_string())?;
     let card = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
     let sim = kept_with(store, dir, &with, &card).await?;
     Ok(Some(KeptState { die, at, sim }))

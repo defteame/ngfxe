@@ -16,7 +16,7 @@
 //! with its first and its last one, counted over the chip. One that goes on on the next floor has no last unit in its
 //! floor's row, and no first one in the next floor's.
 //!
-//! One volume holds the images the phone starts, another is the [`drive`] it keeps its files on.
+//! One volume holds the images the phone starts ([`crate::images`]), another is the [`drive`] it keeps its files on.
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
@@ -24,6 +24,7 @@ use alloc::vec::Vec;
 use ngfxe_bytes::endian::{le_u16, le_u32};
 
 use crate::disk::{self, Disk, DiskError, ERASED, FLOOR};
+use crate::images;
 
 /// A sector's bytes: a page of the chip without its spare ones.
 pub const SECTOR: usize = 512;
@@ -63,13 +64,19 @@ pub fn drive(disk: &Disk) -> Vec<u8> {
 }
 
 /// The memory a phone keeps its files in, by the two files it is kept as: the drive of a DiskOnChip where `beside` is
-/// one's contents, else the NOR and what lies `beside` it, one after the other.
+/// one's contents, else the NOR and what lies `beside` it, one after the other. A DiskOnChip's volume of the images the
+/// phone starts from ([`images::volume`]), where it has one, is given to `images` before.
 ///
 /// # Errors
 /// [`DiskError`]: the DiskOnChip's contents do not read.
-pub fn files_in(mut nor: Vec<u8>, mut beside: Vec<u8>) -> Result<Vec<u8>, DiskError> {
+pub fn files_in(mut nor: Vec<u8>, mut beside: Vec<u8>, images: impl FnOnce(&Volume<'_>)) -> Result<Vec<u8>, DiskError> {
     if disk::is_chip(&beside, beside.len() as u64) {
-        return Ok(drive(&Disk::open(&beside)?));
+        let disk = Disk::open(&beside)?;
+        drop(beside);
+        if let Some(v) = images::volume(&disk) {
+            images(&v);
+        }
+        return Ok(drive(&disk));
     }
     nor.append(&mut beside);
     Ok(nor)

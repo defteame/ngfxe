@@ -852,6 +852,10 @@ phone out of its lists, and an export has its own switch.
   chip. The blocks that change are units of that drive, and once the drive has grown it is handed over whole again. Its files
   are listed by the same rules as a Series 60 phone's. The phone makes the drive at its first start: until then the page
   says so.
+- The ROM drive of such a phone is made of four of the images it starts from ([the format](../formats/diskonchip.md)), which
+  lie on another volume of the chip. The phone never writes there. So that volume goes to the reader once, before the drive
+  (`FilesFeed::Images`), and again only after a snapshot or when the files are opened anew. A list of it unpacks one of the
+  two ROMs, for its folders name the files of both. The other is unpacked when a file of it is read.
 - Of that drive, everything is listed but the system's own folders (`System`, the browser's `cache`) and the small pictures
   the phone makes of the others (`_PAlbTN`). The installed Java apps are listed too, and the tones in the phone's ROM
   drive, as pre-built. The folders have the names the phone's File manager gives them. The same goes for the memory card in

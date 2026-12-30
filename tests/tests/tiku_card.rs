@@ -240,6 +240,7 @@ impl Host for Keeps {
             FilesFeed::Flash(f) => self.flash.push((f.whole, f.blocks.to_vec())),
             FilesFeed::Card(..) => self.cards += 1,
             FilesFeed::NoFiles => panic!("the 6230 has a file system"),
+            FilesFeed::Images(_) => panic!("the 6230 has no DiskOnChip"),
             FilesFeed::Sim(_) | FilesFeed::Restored => {}
         }
     }

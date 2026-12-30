@@ -123,6 +123,7 @@ pub(in crate::native) fn asked_of(f: &FilesFeed<'_>, unix_ms: u64) -> (Ask, Vec<
     let f = match f {
         FilesFeed::Restored => return dropped(FilesState::AfterSnapshot),
         FilesFeed::NoFiles => return dropped(FilesState::Ready),
+        FilesFeed::Images(v) => return (Ask::Images, v.bytes()),
         FilesFeed::Card(file, guest_us) => return (Ask::Card { guest_us: *guest_us }, file.to_vec()),
         FilesFeed::Sim(card) => return (Ask::Sim, card.unwrap_or_default().to_vec()),
         FilesFeed::Flash(f) => f,

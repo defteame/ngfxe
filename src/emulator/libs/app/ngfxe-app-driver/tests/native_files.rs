@@ -1407,8 +1407,9 @@ fn files_below(at: &Path, path: &str, to: &mut std::collections::BTreeMap<String
     }
 }
 
-/// *All files* of a 7610 and a 6600 that do not run: C:, E: and Z: listed whole, a file of each opened, and every file of
-/// each saved in its folders, all held byte by byte to the flash image as it is read here, and to the file put on the card.
+/// *All files* of a 7610 and a 6600 that do not run, and with their feature of a 9500 and a 7710: C:, the card's and Z:
+/// listed whole, a file of each opened, and every file of each saved in its folders, all held byte by byte to the flash image
+/// as it is read here, and to the file put on the card.
 #[cfg(feature = "wd2")]
 #[test]
 #[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
@@ -1417,12 +1418,19 @@ fn every_file_of_a_phones_drives_is_saved_as_the_image_has_it() {
     use ngfxe_media::names::{drive_file_name, own_file_name};
 
     const LAKE: &[u8] = b"\xFF\xD8\xFF\xE0 a picture";
-    for build in ["rh51-v4.0421.4", "nhl10-v5.53.0"] {
+    let mut builds = vec![("rh51-v4.0421.4", "E"), ("nhl10-v5.53.0", "E")];
+    if cfg!(feature = "upp-omap1") {
+        builds.extend([("ra2-v4.55.01", "D"), ("rm12-v02300", "D")]);
+    }
+    for (build, card) in builds {
         let Some(die) = support::die_of(build, "every_file_of_a_phones_drives_is_saved_as_the_image_has_it") else {
             continue;
         };
-        let image = std::fs::read(&die).unwrap();
-        let rom = Rom::of(&image);
+        let beside = std::fs::read(die.with_extension("nand")).unwrap_or_default();
+        let mut images = None;
+        let image = ngfxe_card::volumes::files_in(std::fs::read(&die).unwrap(), beside, |v| images = Some(v.bytes()));
+        let image = image.unwrap_or_else(|e| panic!("{build}: {e}"));
+        let rom = images.map_or_else(|| Rom::of(&image), Rom::of_images);
         let phone_memory = Media::open_with(&image, &rom)
             .unwrap_or_else(|e| panic!("{build}: {e}"))
             .nodes();
@@ -1451,6 +1459,8 @@ fn every_file_of_a_phones_drives_is_saved_as_the_image_has_it() {
         let drives = v["drives"].as_array().expect("its drives");
         let names: Vec<&str> = drives.iter().filter_map(|d| d["drive"].as_str()).collect();
         assert_eq!(names, ["phone", "card", "built_in"], "{build}");
+        let letters: Vec<&str> = drives.iter().filter_map(|d| d["letter"].as_str()).collect();
+        assert_eq!(letters, ["C", card, "Z"], "{build}");
 
         for d in drives {
             let drive = d["drive"].as_str().expect("a drive");
@@ -1459,7 +1469,11 @@ fn every_file_of_a_phones_drives_is_saved_as_the_image_has_it() {
                 let files = nodes.iter().filter(|n| !n.is_folder);
                 files
                     .map(|n| {
-                        let bytes = n.bytes(&image).unwrap_or_else(|| panic!("{build}: {}", n.path()));
+                        let bytes = match drive {
+                            "built_in" => rom.bytes(n, &image),
+                            _ => n.bytes(&image),
+                        };
+                        let bytes = bytes.unwrap_or_else(|| panic!("{build}: {}", n.path()));
                         let path: Vec<String> = n.folder.iter().cloned().chain([name(&n.name)]).collect();
                         (path.join("/"), bytes.into_owned())
                     })
@@ -1509,6 +1523,13 @@ fn every_file_of_a_phones_drives_is_saved_as_the_image_has_it() {
                 let mut saved = std::collections::BTreeMap::new();
                 files_below(&at, "", &mut saved);
                 assert_eq!(saved.len(), there.len(), "{build} {drive}");
+                // a folder that all of them lie in is not made: every file on a new 9500's C: is in `System`
+                let folder = |path: &str| path.rfind('/').map_or(0, |n| n + 1);
+                let first = there.keys().next().expect("a file");
+                let within = there.keys().fold(&first[..folder(first)], |all, path| {
+                    let same = all.split_inclusive('/').zip(path.split_inclusive('/'));
+                    &all[..same.take_while(|(a, b)| a == b).map(|(a, _)| a.len()).sum()]
+                });
                 // to the phone a name is the same in capitals: a folder is saved by the name it was first met with, and the
                 // second of two files, which the ROM's two images each have, with a number
                 let second = |path: &str| match path.rsplit_once('.') {
@@ -1516,7 +1537,7 @@ fn every_file_of_a_phones_drives_is_saved_as_the_image_has_it() {
                     None => format!("{path} (2)"),
                 };
                 let is = |path: &str, bytes: &[u8]| {
-                    let at = saved.get(&path.to_lowercase());
+                    let at = saved.get(&path[within.len()..].to_lowercase());
                     at.is_some_and(|p| std::fs::read(p).is_ok_and(|b| b == bytes))
                 };
                 let wrong: Vec<&String> = there

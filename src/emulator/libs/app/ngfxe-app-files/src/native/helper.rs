@@ -137,6 +137,7 @@ impl<W: Write> Helper<W> {
                     today: String::new(),
                 };
             }
+            Ask::Images => self.reading(|r| r.images(bytes)),
             Ask::Flash(f) => self.reading(|r| r.flash(head(f), bytes)),
             Ask::Still { path, source, at } => self.reading(|r| match read_flash(&path) {
                 Ok(flash) => {
@@ -147,6 +148,9 @@ impl<W: Write> Helper<W> {
                         followed: true,
                         ..Head::default()
                     };
+                    if let Some(images) = flash.images {
+                        r.images(images);
+                    }
                     r.flash(h, flash.bytes);
                 }
                 Err(e) => r.failed(&format!("This phone's memory could not be read: {e}")),
@@ -237,7 +241,8 @@ impl<W: Write> Helper<W> {
     /// were read again.
     fn between(&mut self, ask: Ask, bytes: Vec<u8>) -> bool {
         match ask {
-            Ask::Flash(_)
+            Ask::Images
+            | Ask::Flash(_)
             | Ask::Card { .. }
             | Ask::Sim
             | Ask::Dropped { .. }

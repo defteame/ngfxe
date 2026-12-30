@@ -71,6 +71,8 @@ pub enum Ask {
         /// It was imported: what is saved from it is marked as from the internet.
         elsewhere: bool,
     },
+    /// The images the phone starts from, before its flash, as the volume of its DiskOnChip they lie in, beside.
+    Images,
     /// The phone's flash, or the blocks of it that changed, beside.
     Flash(Flash),
     /// A phone that does not run: its flash is the file at `path`.

@@ -4,6 +4,7 @@
 //! tables and units that say what no chip holds.
 
 use ngfxe_card::disk::{BLOCKS_MAX, Disk, DiskError, ERASED, FLOOR, is_chip};
+use ngfxe_card::images;
 use ngfxe_card::volumes::{IN_USE, ROWS, SECTOR, SECTORS, TABLE, UNIT, UNITS, drive, files_in, volumes};
 
 /// A page with its spare bytes.
@@ -158,15 +159,68 @@ fn the_memory_a_phone_keeps_its_files_in() {
     let nor = vec![7; 64];
     for chip in [disk.to_file(), disk.raw()] {
         assert!(is_chip(&chip, chip.len() as u64));
-        assert_eq!(files_in(nor.clone(), chip), Ok(there.clone()));
+        assert_eq!(files_in(nor.clone(), chip, |_| panic!("no images")), Ok(there.clone()));
     }
     assert_eq!(
-        files_in(nor.clone(), vec![8; 32]),
+        files_in(nor.clone(), vec![8; 32], |_| ()),
         Ok([&[7; 64][..], &[8; 32]].concat())
     );
-    assert_eq!(files_in(nor.clone(), Vec::new()), Ok(nor.clone()));
+    assert_eq!(files_in(nor.clone(), Vec::new(), |_| ()), Ok(nor.clone()));
     // cut in what the chip was made with; what is cut of the additions is left out
     let mut damaged = disk.to_file();
     damaged.truncate(20);
-    assert_eq!(files_in(nor, damaged), Err(DiskError::Damaged));
+    assert_eq!(files_in(nor, damaged, |_| ()), Err(DiskError::Damaged));
+}
+
+/// The images' volume is the one that begins with a directory whose sum is right, or with a copy of it 16 KiB on; it goes
+/// beside the drive.
+#[test]
+fn the_volume_a_phone_starts_from() {
+    let mut directory = [0; SECTOR];
+    for (at, w) in [
+        (0x00, images::DIRECTORY),
+        (0x0C, SECTOR as u32),
+        (0x28, 2),
+        (images::ROWS.0, 5),
+        (images::ROWS.0 + 4, 0x8000),
+        (images::ROWS.0 + 12, 700),
+        (images::ROWS.0 + 16, 0xABCD),
+        (images::ROWS.0 + images::ROWS.1, 6),
+    ] {
+        directory[at..][..4].copy_from_slice(&w.to_le_bytes());
+    }
+    let sum = images::sum(&directory[8..]).to_le_bytes();
+    directory[4..8].copy_from_slice(&sum);
+    let rows = |disk: &Disk| {
+        let v = images::volume(disk)?;
+        images::directory(|at, len| v.read(at, len))
+    };
+    // the first cell of the unit, and the one 16 KiB on
+    for cell in [0, 32] {
+        let mut disk = formatted();
+        assert_eq!(rows(&disk), None);
+        write(&mut disk, LONG.0, (0, FIRST), &all(), 1);
+        put(
+            &mut disk,
+            LONG.0,
+            cell,
+            &directory,
+            &[cell as u8, IN_USE, 0, 0, 0xFF, 0xFF],
+        );
+        let found = rows(&disk).expect("a directory");
+        let row = images::Row {
+            id: 5,
+            at: 0x8000,
+            len: 700,
+            sum: 0xABCD,
+        };
+        assert_eq!((found.len(), found[0], found[1].id), (2, row, 6));
+        assert_eq!(row.range(), 0x8000..0x8000 + 700);
+        let mut given = 0;
+        let drive = files_in(Vec::new(), disk.to_file(), |v| given = v.units());
+        assert_eq!((drive, given), (Ok(vec![ERASED; UNIT]), 1));
+        // another word in it
+        put(&mut disk, LONG.0, cell, &[directory[0], 0xFF], &[]);
+        assert_eq!(rows(&disk), None);
+    }
 }
