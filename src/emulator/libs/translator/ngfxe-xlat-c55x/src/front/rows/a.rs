@@ -761,13 +761,12 @@ pub(super) fn moves<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
         }
         // MOV dbl(Xmem), dbl(Ymem)
         "10000000 mmmmmmnn nnnn00xx" => {
-            let (ax, ay) = ea::dual(t, o, Size::Long)?;
-            let hi = t.read(ax);
-            let ax1 = t.b.xor(ax, Val::C(1));
-            let lo = t.read(ax1);
-            t.write(ay, hi)?;
-            let ay1 = t.b.xor(ay, Val::C(1));
-            t.write(ay1, lo)
+            t.long_far = t.opts.bus.has(crate::front::BusRules::WORD_BESIDE_READ);
+            let at = ea::dual(t, o, Size::Long);
+            t.long_far = false;
+            let (ax, ay) = at?;
+            let (hi, lo) = long_at(t, ax);
+            t.write_long(ay, hi, lo)
         }
         // MOV [uns(]high_byte(Smem)[)] / low_byte, dst
         "11011111 MMMMMMMM DDDD000u" | "11011111 MMMMMMMM DDDD001u" => {

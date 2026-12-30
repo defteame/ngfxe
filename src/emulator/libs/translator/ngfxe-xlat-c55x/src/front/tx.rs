@@ -16,6 +16,9 @@ pub(super) enum Wr {
     /// Another page's word written (address, value; [`super::BusRules::FAR_WRITES`]), made at the commit as a port
     /// write is.
     Far(Val, Val),
+    /// Another page's long word written (the address of its most significant word, its 32 bits), its two words in one
+    /// access ([`super::BusRules::WORD_BESIDE_READ`]).
+    FarLong(Val, Val),
 }
 
 /// A member of the bundle being translated: what it wrote (visible to its own reads), its address-phase writes
@@ -92,8 +95,9 @@ pub(crate) struct Tx {
     /// A single repeat's iteration is being translated: port accesses and other pages' words are allowed in the loop
     /// and past the block's first bundle.
     pub(super) io_loop: bool,
-    /// A `dbl(Lmem)` read's operand is being formed (`rows::lword`, with [`BusRules::FAR_READS`]): its long word may
-    /// lie in another page, both words then read in one access ([`Tx::read_long`]).
+    /// A `dbl(Lmem)` read's operand is being formed (`rows::lword`, with [`BusRules::FAR_READS`]), or a long move's two
+    /// (with [`BusRules::WORD_BESIDE_READ`]): its long word may lie in another page, both words then read or written in
+    /// one access ([`Tx::read_long`], [`Tx::write_long`]).
     pub(super) long_far: bool,
     /// The word a multiply reads beside its coefficient is being formed (revision 2's rows alone): its pointer, stepped
     /// by the block since it was a small number, may stand on one of the first registers ([`Tx::low_data`]).
@@ -586,7 +590,7 @@ impl Tx {
                     self.bundle.io.fail = Some("a port write under a condition");
                     w
                 }
-                w @ Wr::Far(..) => {
+                w @ (Wr::Far(..) | Wr::FarLong(..)) => {
                     self.bundle.io.fail = Some("another page's word written under a condition");
                     w
                 }

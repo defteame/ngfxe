@@ -141,10 +141,14 @@ impl<R: Geometry> Guest for C55x<R> {
     #[inline]
     fn far_write(fr: &mut Frame<R>, p: &mut (dyn Ports + '_), word: i64, value: i64, at: u32) -> Access {
         let w = word as u32 & 0x7F_FFFF;
-        let done = if fr.guest.far_code_near(w) {
+        let long = at & LONG_WORD != 0;
+        let pc = at & !(READ_BESIDE | LONG_WORD);
+        let done = if fr.guest.far_code_near(w) || (long && fr.guest.far_code_near(w ^ 1)) {
             Access::Refused
+        } else if long {
+            p.data_write2(w, value as u32, pc)
         } else {
-            p.data_write(w, value as u16, at & !READ_BESIDE)
+            p.data_write(w, value as u16, pc)
         };
         if at & READ_BESIDE != 0 && done == Access::Refused {
             p.take_back();
@@ -178,6 +182,10 @@ impl<R: Geometry> Guest for C55x<R> {
 /// far word's is not, the guest takes the read back itself ([`Ports::take_back`]). An instruction's address has 24 bits.
 pub const READ_BESIDE: u32 = 1 << 31;
 
+/// In a far write's `at` ([`Guest::far_write`]): a long word's, its value's high half for the word at the address and its
+/// low for the one at bit 0 flipped ([`Ports::data_write2`]).
+pub const LONG_WORD: u32 = 1 << 30;
+
 /// The I/O space a block reaches through its executor (the bus's ports); `at` is the instruction's address. A refused
 /// access must change nothing, the bus's counts included: the interpreter makes it again.
 pub trait Ports {
@@ -206,6 +214,13 @@ pub trait Ports {
     /// the write is a plain store (no event, no stall, nobody else reading it); refused with nothing written otherwise,
     /// and by default.
     fn data_write(&mut self, word: u32, value: u16, at: u32) -> Access {
+        let _ = (word, value, at);
+        Access::Refused
+    }
+    /// Writes the long word at `word` outside the internal RAM, as the bus serves the core's two writes
+    /// (`Exec::write32`): `value`'s high half at `word` first, its low at `word ^ 1`. Refused with nothing written where
+    /// either would be ([`Ports::data_write`]), and by default.
+    fn data_write2(&mut self, word: u32, value: u32, at: u32) -> Access {
         let _ = (word, value, at);
         Access::Refused
     }

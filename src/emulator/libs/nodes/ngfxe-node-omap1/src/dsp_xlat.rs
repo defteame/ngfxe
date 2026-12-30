@@ -224,6 +224,16 @@ impl Ports for FabPorts<'_> {
         }
     }
 
+    fn data_write2(&mut self, word: u32, value: u32, at: u32) -> Access {
+        let words = [(word, (value >> 16) as u16), (word ^ 1, value as u16)];
+        // both asked before either is written
+        let taken = words.iter().all(|&(w, _)| self.fab.dsp_takes(w))
+            && words
+                .iter()
+                .all(|&(w, v)| C55xBus::write(self.fab, w, v, origin(at)).is_ok());
+        if taken { Access::Done } else { Access::Refused }
+    }
+
     fn yield_after_step(&mut self) -> bool {
         StepCrossing::yield_after_step(self.fab)
     }

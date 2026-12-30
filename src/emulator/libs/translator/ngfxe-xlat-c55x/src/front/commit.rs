@@ -169,14 +169,18 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
         t.after_bus_access(ok);
     }
     // another page's word written, as a port is: a refusal leaves at the bundle with nothing written
-    let fars: Vec<(Val, Val)> =
+    let fars: Vec<(Val, Val, u32)> =
         t.m.iter()
             .flat_map(|m| m.writes.iter())
-            .filter_map(|w| if let Wr::Far(a, v) = w { Some((*a, *v)) } else { None })
+            .filter_map(|w| match *w {
+                Wr::Far(a, v) => Some((a, v, 0)),
+                Wr::FarLong(a, v) => Some((a, v, crate::LONG_WORD)),
+                _ => None,
+            })
             .collect();
-    for (a, v) in fars {
+    for (a, v, long) in fars {
         let ok = t.b.var();
-        let at = t.op_pc | t.beside_read();
+        let at = t.op_pc | t.beside_read() | long;
         t.b.emit(ngfxe_xlat::ir::Inst::FarWrite {
             ok,
             word: a,
@@ -240,7 +244,7 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
                     t.b.st(f, v);
                     written.push(f);
                 }
-                Wr::Reg(..) | Wr::Port(..) | Wr::Far(..) => {}
+                Wr::Reg(..) | Wr::Port(..) | Wr::Far(..) | Wr::FarLong(..) => {}
                 Wr::Mem(a, v, None) => {
                     t.b.write(a, v, Acc::BE16);
                     t.b.count(WRITES, 1);

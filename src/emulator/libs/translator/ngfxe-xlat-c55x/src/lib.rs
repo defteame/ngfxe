@@ -53,4 +53,4 @@ pub mod wire;
 mod words;
 
 pub use frame::{Geometry, Ram64K, Ram80K};
-pub use guest::{C55x, Ctx, Job, Made, NoPorts, Ports, READ_BESIDE, origin};
+pub use guest::{C55x, Ctx, Job, LONG_WORD, Made, NoPorts, Ports, READ_BESIDE, origin};

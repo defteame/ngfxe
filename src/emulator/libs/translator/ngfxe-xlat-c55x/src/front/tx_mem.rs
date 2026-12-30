@@ -395,6 +395,36 @@ impl Tx {
         self.b.read(a, Acc::BE16)
     }
 
+    /// Counts a write of another page's word or long word: the bundle's one bus access, or the one beside its read of
+    /// such a word ([`BusRules::WORD_BESIDE_READ`]).
+    fn far_write_beside(&mut self) -> Translated<()> {
+        let beside = self.opts.bus.has(BusRules::WORD_BESIDE_READ) && self.one_far_read();
+        self.bundle.io.accesses += 1;
+        if self.bundle.io.accesses > 1 && !beside {
+            return Err(no("two bus accesses in one bundle (another page's word written)"));
+        }
+        Ok(())
+    }
+
+    /// The running member writes the long word at `a` ([`Tx::data`], or [`Tx::data_far`] with [`Tx::long_far`]), `hi`
+    /// there and `lo` at bit 0 flipped: in another page both in one access, refused as one.
+    pub(super) fn write_long(&mut self, a: Val, hi: Val, lo: Val) -> Translated<()> {
+        if !self.is_far(a) {
+            self.write(a, hi)?;
+            let second = self.b.xor(a, Val::C(1));
+            return self.write(second, lo);
+        }
+        if self.bundle.io.inert {
+            return Ok(());
+        }
+        self.far_write_beside()?;
+        let hi = self.b.shl(hi, 16);
+        let v = self.b.or(hi, lo);
+        let (a, v) = (self.b.copy(a), self.b.copy(v));
+        self.member().writes.push(Wr::FarLong(a, v));
+        Ok(())
+    }
+
     /// The running member writes data word `a` (held until the bundle commits); the code pages guarded.
     pub(super) fn write(&mut self, a: Val, v: Val) -> Translated<()> {
         if self.is_far(a) {
@@ -407,11 +437,7 @@ impl Tx {
             if self.bundle.io.inert {
                 return Ok(());
             }
-            let beside = self.opts.bus.has(BusRules::WORD_BESIDE_READ) && self.one_far_read();
-            self.bundle.io.accesses += 1;
-            if self.bundle.io.accesses > 1 && !beside {
-                return Err(no("two bus accesses in one bundle (another page's word written)"));
-            }
+            self.far_write_beside()?;
             let (a, v) = (self.b.copy(a), self.b.copy(v));
             self.member().writes.push(Wr::Far(a, v));
             return Ok(());

@@ -28,7 +28,8 @@
 //! ports and its interpreter's path alike. A block may write a far word only where no decoded code lies in its page or
 //! within 64 bytes before it: the islands' words stay the interpreter's (its write drops the decoded bundles over them,
 //! and trips), and every count, the tripwires' too, must agree. With `BusRules::WORD_BESIDE_READ` a move between two
-//! such words runs in a block too, its read taken back where the write is refused, and so does a soft-dual packet with one
+//! such words runs in a block too, its read taken back where the write is refused, a long move (`MOV dbl(Xmem),
+//! dbl(Ymem)`) from such words, to them or both as well, and so does a soft-dual packet with one
 //! of them or with a read and a write of two.
 //!
 //! **I/O at a block-repeat loop's end**: loops whose last bundle reaches the far page or the I/O space (a far word
@@ -72,8 +73,9 @@ const STORES: u32 = 0x6000;
 const CALL_P24: &str = "01101100 PPPPPPPP PPPPPPPP PPPPPPPP";
 const RET: &str = "0100100E xxxxx100";
 const ABS23: u32 = 0x31;
-/// `MOV Xmem, Ymem`.
+/// `MOV Xmem, Ymem`; `MOV dbl(Xmem), dbl(Ymem)`.
 const MOV_XY: &str = "10000000 mmmmmmnn nnnn01xx";
+const MOV_DBL_XY: &str = "10000000 mmmmmmnn nnnn00xx";
 /// `SUB Smem, src, dst`; `MPYM[R][U] [T3 =]Smem, Tx, ACy`.
 const SUB_SMEM: &str = "11010111 MMMMMMMM DDDDSSSS";
 const MPYM_T: &str = "11010011 MMMMMMMM Urddu1tt";
@@ -108,8 +110,8 @@ enum World {
     Far,
     Ports,
     Writes,
-    /// [`World::Writes`] with moves between two far words ([`BusRules::WORD_BESIDE_READ`]), now and then near the
-    /// islands' code.
+    /// [`World::Writes`] with moves between two far words ([`BusRules::WORD_BESIDE_READ`]) and of long words from far,
+    /// to far and both, now and then near the islands' code.
     Moves,
     /// Words read in soft-dual packets, one of each in the granule of the internal RAM that holds the loop's own code.
     BesideCode,
@@ -275,7 +277,8 @@ struct Seen {
     code_writes: u64,
     /// Ports read or written.
     ports: u64,
-    /// Reads taken back as the write beside them was refused.
+    /// Long words written, and reads taken back as the write beside them was refused.
+    long_writes: u64,
     taken_back: u64,
 }
 
@@ -380,6 +383,7 @@ impl Ram for FarBus {
             entry: self.entry,
             plain: &self.plain,
             asked: false,
+            last: 0,
             wait: 0,
         };
         f(&mut self.ram, &mut ports);
@@ -400,7 +404,8 @@ struct FarPorts<'a> {
     entry: u32,
     plain: &'a [u32],
     asked: bool,
-    /// The last word read's wait, taken back with it.
+    /// The words last read and their wait, taken back together.
+    last: u64,
     wait: u64,
 }
 
@@ -413,6 +418,18 @@ impl FarPorts<'_> {
         } else {
             Access::Done
         }
+    }
+
+    /// Word `w` written, which is none the bus counts apart.
+    fn put(&mut self, w: u32, value: u16) {
+        self.seen.writes += 1;
+        self.seen.code_writes += u64::from(Far::island(w));
+        self.far.writes += 1;
+        self.far.code_writes += u64::from(Far::island(w));
+        if Far::waits(w) {
+            self.far.wait += FAR_WAIT;
+        }
+        self.far.store(w, value);
     }
 }
 
@@ -452,13 +469,13 @@ impl Ports for FarPorts<'_> {
         }
         let before = self.far.wait;
         let v = self.far.read(w);
-        self.wait = self.far.wait - before;
+        (self.last, self.wait) = (1, self.far.wait - before);
         (v, self.done(Far::waits(w)))
     }
 
     fn take_back(&mut self) {
         self.seen.taken_back += 1;
-        self.far.reads -= 1;
+        self.far.reads -= core::mem::take(&mut self.last);
         self.far.wait -= core::mem::take(&mut self.wait);
     }
 
@@ -470,15 +487,23 @@ impl Ports for FarPorts<'_> {
             self.seen.refused += 1;
             return Access::Refused;
         }
-        self.seen.writes += 1;
-        self.seen.code_writes += u64::from(Far::island(w));
-        self.far.writes += 1;
-        self.far.code_writes += u64::from(Far::island(w));
-        if Far::waits(w) {
-            self.far.wait += FAR_WAIT;
-        }
-        self.far.store(w, value);
+        self.put(w, value);
         self.done(Far::waits(w))
+    }
+
+    fn data_write2(&mut self, word: u32, value: u32, at: u32) -> Access {
+        self.asked = false;
+        assert_eq!(at >> 24, 0, "an instruction's address");
+        let w = word & 0x7F_FFFF;
+        let second = w ^ 1;
+        if Far::apart(w) || Far::apart(second) {
+            self.seen.refused += 1;
+            return Access::Refused;
+        }
+        self.seen.long_writes += 1;
+        self.put(w, (value >> 16) as u16);
+        self.put(second, value as u16);
+        self.done(Far::waits(w) || Far::waits(second))
     }
 
     fn data_read2(&mut self, word: u32, _: u32) -> (u32, Access) {
@@ -490,8 +515,10 @@ impl Ports for FarPorts<'_> {
             return (0, Access::Refused);
         }
         self.seen.longs += 1;
+        let before = self.far.wait;
         let hi = self.far.read(w);
         let lo = self.far.read(second);
+        (self.last, self.wait) = (2, self.far.wait - before);
         let waited = Far::waits(w) || Far::waits(second);
         (u32::from(hi) << 16 | u32::from(lo), self.done(waited))
     }
@@ -798,6 +825,17 @@ fn far_main(rng: &mut Rng, world: World) -> (Vec<u8>, Vec<u32>) {
                 }
                 4 => p.ins(CALL_P24, &[(b'P', ISLAND_B)]),
                 12.. => p.packet(rng),
+                // a long move within page 0x41, or between it and the internal RAM
+                9.. => {
+                    let (from, to) = rng.pick(&[(7, 6), (7, 6), (7, 2), (2, 6)]);
+                    p.ins(
+                        MOV_DBL_XY,
+                        &[
+                            (b'm', dual_indirect(from, 1 + rng.below(2) as u32)),
+                            (b'n', dual_indirect(to, 1 + rng.below(2) as u32)),
+                        ],
+                    );
+                }
                 // a dual move from page 0x41 to page 0x41 (two bus accesses: a far read, then a far write)
                 _ => p.ins(
                     MOV_XY,
@@ -1067,6 +1105,7 @@ fn far_case<E: Executor<C55x>>(world: World, seed: u64, k: u32, runs: u32, exec:
     t.seen.refused += s.refused;
     t.seen.in_code += s.in_code;
     t.seen.writes += s.writes;
+    t.seen.long_writes += s.long_writes;
     t.seen.code_writes += s.code_writes;
     t.code_writes += ba.far.code_writes;
     t.seen.ports += s.ports;
@@ -1312,6 +1351,11 @@ fn far_words_move_to_far_words_in_blocks_exactly() {
             t.seen.taken_back > 100,
             "too few reads taken back: {}",
             t.seen.taken_back
+        );
+        assert!(
+            t.seen.long_writes > 1_000,
+            "too few long words written in blocks: {}",
+            t.seen.long_writes
         );
         assert_eq!(t.paged, 0, "{what}: bundles left for a word in another page");
     }

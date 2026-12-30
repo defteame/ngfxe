@@ -380,7 +380,7 @@ fn failing_writes(t: &mut Tx) -> Translated<()> {
                     writes.push(Wr::Reg(f, to));
                 }
                 Wr::Reg(..) => {}
-                Wr::Port(..) | Wr::Far(..) => return Err(no(FAILING)),
+                Wr::Port(..) | Wr::Far(..) | Wr::FarLong(..) => return Err(no(FAILING)),
             }
         }
         t.m[k] = Member {
@@ -459,7 +459,7 @@ fn conditional(t: &mut Tx, k: usize, c: Val, part: bool, ad_only: bool, from: us
             Wr::Mem(a, v, None) => Wr::Mem(a, v, Some(c)),
             Wr::Mem(a, v, Some(d)) => Wr::Mem(a, v, Some(t.b.and(c, d))),
             w @ Wr::Port(..) => w,
-            w @ Wr::Far(..) => {
+            w @ (Wr::Far(..) | Wr::FarLong(..)) => {
                 t.bundle.io.fail = Some("another page's word written under a condition");
                 w
             }

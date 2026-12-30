@@ -522,13 +522,18 @@ fn lword<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<(Val, Val)> {
     let a = ea::smem(t, o, Size::Long);
     t.long_far = false;
     let a = a?;
+    Ok(long_at(t, a))
+}
+
+/// The long word at `a`: (high, low) words, another page's in one access.
+fn long_at(t: &mut Tx, a: Val) -> (Val, Val) {
     if t.is_far(a) {
-        return Ok(t.read_long(a));
+        return t.read_long(a);
     }
     let hi = t.read(a);
     let a1 = t.b.xor(a, Val::C(1));
     let lo = t.read(a1);
-    Ok((hi, lo))
+    (hi, lo)
 }
 
 /// A generic row's operand (`alu::Opd`).

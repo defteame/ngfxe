@@ -806,8 +806,8 @@ fn indirect_in(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool, far: boo
 }
 
 /// A data address for an operand of `size`: a word may lie in another page ([`Tx::data_far`]); a long word only in
-/// the internal RAM (its second half's address is formed from the first's), but for a `dbl(Lmem)` read that takes
-/// both words in one access (`rows::lword`, [`Tx::long_far`]).
+/// the internal RAM (its second half's address is formed from the first's), but for a `dbl(Lmem)` read and a long move,
+/// which take both words in one access (`rows::lword`, [`Tx::long_far`]).
 fn data_sized(t: &mut Tx, page: Val, off: Val, size: Size) -> Translated<Val> {
     match size {
         Size::Word => t.data_far(page, off),
