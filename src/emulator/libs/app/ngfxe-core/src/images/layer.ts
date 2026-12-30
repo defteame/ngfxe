@@ -120,6 +120,13 @@ interface Coming {
   now: number;
 }
 
+/** Why a download failed, as a person is told it: where the browser's storage has no room for what comes down or what it
+ *  unpacks to, what to do; else the error's own words. */
+const failure = (e: unknown): string =>
+  (e as { name?: string } | null)?.name === "QuotaExceededError"
+    ? "this browser's storage is full. Free some space, then try again (nothing was installed)"
+    : errorText(e);
+
 /** A file of `store` as ./rules.ts reads one, and fills one that is empty. Its handle is let go of in between: the core
  *  takes the file by its path. */
 class Stored implements rules.Filled {
@@ -673,7 +680,7 @@ class Images {
       };
     } catch (e) {
       end =
-        e instanceof Cancelled || abort.signal.aborted ? { kind: "cancelled" } : { kind: "failed", why: errorText(e) };
+        e instanceof Cancelled || abort.signal.aborted ? { kind: "cancelled" } : { kind: "failed", why: failure(e) };
     } finally {
       this.running.delete(id);
     }

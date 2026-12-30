@@ -11,9 +11,9 @@
 // image after the update name the new one. A phone that runs from the image while it is updated or deleted keeps it for
 // the snapshot it saves after, or for nothing. A snapshot whose image is gone (an update of an earlier version kept
 // none) is refused in plain words, with nothing of its phone changed.
-// `--case full`: a storage that is full at the first phone's copy, at the second's, or at the new image: nothing is
-// replaced, no copy stays, the message says what to do, and the phones start as before. With room again the update is
-// done.
+// `--case full`: a storage that is full at the first phone's copy, at the second's, at the new image, or before them
+// where what came down is unpacked: nothing is replaced, no copy stays, the message says what to do, and the phones
+// start as before. With room again the update is done.
 // `--case copied`: a phone with snapshots of its first session and of a later one duplicated: both start in the
 // duplicate, and in one made of that, once the phone they are of is gone.
 // `--case own`: a phone made from a person's own firmware file: a snapshot of its first session starts and exports
@@ -71,8 +71,10 @@ const same = (name: string, found: unknown, wanted: unknown) => {
   check(name, JSON.stringify(found) === JSON.stringify(wanted), { found, wanted });
 };
 
-/** The whole-file writes still let through (`full`): a storage with no room after them. */
+/** The core's whole-file writes still let through (`full`): a storage with no room after them. */
 let room = Infinity;
+/** Whether there is room for what a download unpacks to, a file the page writes before the core's (`full`). */
+let unpacks = true;
 /** The kept images written so far, and what is never answered once (`cut`). */
 let kept = 0;
 let hold: (path: string, what: string) => boolean = () => false;
@@ -80,7 +82,8 @@ const KEPT = "/replays/images/";
 const storage = (files: ReadonlyMap<string, Uint8Array> = new Map(), aged = false) =>
   installOpfs(files, {
     aged,
-    refuse: (path, bytes) => bytes !== undefined && path.startsWith("ngfxe/.writing/") && room-- <= 0,
+    refuse: (path, bytes) =>
+      bytes !== undefined && path.startsWith("ngfxe/.writing/") && (path.endsWith("-part") ? !unpacks : room-- <= 0),
     hold: (path, what) => hold(path, what),
     changed: (_tab, what, path) => {
       if (what === "move" && path.includes(KEPT)) kept++;
@@ -557,12 +560,15 @@ if (which === "whole") {
 } else if (which === "full") {
   const before = files(one);
   const said: string[] = [];
-  // the whole-file writes let through: none (the first phone's copy), one (the second's), two (the new image)
-  for (const n of [0, 1, 2]) {
+  // the core's writes let through: none (the first phone's copy), one (the second's), two (the new image), and three
+  // where what came down has no room to unpack
+  for (const n of [0, 1, 2, 3]) {
     await core.catalog(second);
     room = n;
+    unpacks = n < 3;
     said.push(await failure(core.fetchImage(newId, { replace: true })));
     room = Infinity;
+    unpacks = true;
     same(`nothing_replaced_${String(n)}`, sha(opfsFiles().get(die)), sha(old));
     same(`no_copy_stays_${String(n)}`, [images(one), images(two)], [[], []]);
     same(
@@ -578,6 +584,11 @@ if (which === "whole") {
     `full. Free some space, or delete ${name}'s snapshots, then try again`;
   same("says_what_to_do", said.slice(0, 2), [words("One"), words("Two")]);
   check("refused_at_the_image", (said[2] ?? "") !== "", said[2]);
+  same(
+    "says_there_is_no_room_to_unpack",
+    said[3],
+    "this browser's storage is full. Free some space, then try again (nothing was installed)",
+  );
   // the second alone runs: its replays hold the image from then on, and the first still needs a copy
   same("the_phone_starts", await failure(ran(two)), "");
   same("the_image_s_snapshot_starts", await refusal(two, twoSnap), "");
