@@ -478,11 +478,31 @@ impl UppNode {
     /// ([`Moved::Edges`]). Where nothing it reads moved since it last ran, only the agents' times go on and agent 1's
     /// gate is followed ([`UppNode::follow_lle`]): sampled again, the same inputs change nothing. The whole of it after
     /// any other phase, when the ARM is owed code and when agent 1's wait ends.
+    ///
+    /// What [`UppNode::sample_lle`] reads, who moves it, and what has it sampled again then:
+    ///
+    /// | Input | Moved by | Sampled again |
+    /// |---|---|---|
+    /// | DSPPLL's lock and rate | its registers' writes; its tick, at its due | the step touched; a whole phase |
+    /// | DSPMIF's hold and resets, the system select, the rings' gate | the MCU's writes | the step touched |
+    /// | the CTSI's request words and clock control | writes; raises; the CTSI's tick | the step touched; a whole phase (`Edges` and `Unit` compare them) |
+    /// | the MFI's requests | the DSP's accesses; the receive and transmit paths | the step touched; a whole phase |
+    /// | the power | the UEM, a key | a whole phase |
+    /// | in a wait: its end | the time | asked here |
+    /// | in a wait: the code owed to the DSP | the MCU's stores in the banks it holds, by a translated run without a word (`Fab::owe_dsp_code`) | asked here |
+    /// | in a wait: the polled port's answer | the codec interface's start and stop; a trace or a line pending | asked here |
+    /// | the code owed to the ARM | the DSP's stores | asked here |
     pub(crate) fn refresh_after(&mut self, by: Moved) {
         let now = self.fab.cx.now;
         let same = by != Moved::Any
-            && self.lle.as_deref().is_some_and(|a| a.park.is_none_or(|end| now < end))
-            && self.fab.dsp.as_deref().is_some_and(|d| !d.arm_code.owed());
+            && self.fab.dsp.as_deref().is_some_and(|d| !d.arm_code.owed())
+            && match self.lle.as_deref().map(|a| a.park) {
+                None => false,
+                Some(None) => true,
+                Some(Some(end)) => {
+                    now < end && self.fab.dsp.as_deref().is_some_and(|d| !d.code_owed()) && self.poll_stands()
+                }
+            };
         if !same {
             self.refresh_agents();
             return;
@@ -494,9 +514,10 @@ impl UppNode {
             let at = |n: &Self| (n.agents, n.lle.as_deref().map(|a| (a.agent.lines(), *a.agent.stats())));
             let followed = at(self);
             self.refresh_agents();
+            let sampled = at(self);
             assert!(
-                followed == at(self),
-                "agent 1's inputs moved without a word: {followed:?}"
+                followed == sampled,
+                "agent 1's inputs moved without a word ({by:?}): followed {followed:?}, sampled {sampled:?}"
             );
         }
     }

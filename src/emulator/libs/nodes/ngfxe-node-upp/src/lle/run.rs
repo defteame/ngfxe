@@ -6,14 +6,19 @@
 use super::*;
 
 impl UppNode {
+    /// The poll wait: whether the bus still answers the idled poll's port as when the core was idled; true in no such
+    /// wait.
+    pub(crate) fn poll_stands(&mut self) -> bool {
+        match self.lle.as_deref().and_then(|a| a.poll) {
+            Some(p) => ngfxe_cpu_c55x::C55xBus::port_steady(&mut *self.fab, p.port) == Some((p.answer, p.until)),
+            None => true,
+        }
+    }
+
     /// Samples agent 1's inputs at the node's time `t` (`crate::lle`) and updates its [`ngfxe_emu_core::AgentInfo`]:
     /// its gate and local time. Nothing outside LLE mode.
     pub(crate) fn sample_lle(&mut self, t: Time) {
-        // the poll wait: whether the bus still answers the idled poll's port as when the core was idled
-        let poll_same = match self.lle.as_deref().and_then(|a| a.poll) {
-            Some(p) => ngfxe_cpu_c55x::C55xBus::port_steady(&mut *self.fab, p.port) == Some((p.answer, p.until)),
-            None => true,
-        };
+        let poll_same = self.poll_stands();
         let Some(a) = self.lle.as_deref_mut() else { return };
         let f = &*self.fab;
         // the DSP's clock: DSPPLL's rate at its rated lock, else its reference with the timing's bypass, else the

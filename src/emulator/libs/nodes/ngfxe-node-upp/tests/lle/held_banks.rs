@@ -13,13 +13,13 @@ pub(super) const KEEPS_7: u32 = 0x017C;
 pub(super) const ALL_DSP: u32 = 0x01FC;
 
 /// Bank 7: its first MCU byte, its first DSP program byte and its size.
-fn bank7(bf: &BoardFacts) -> (u32, u32, u32) {
+pub(super) fn bank7(bf: &BoardFacts) -> (u32, u32, u32) {
     let b = bf.dsp.as_ref().unwrap().banks.iter().find(|b| b.number == 7).unwrap();
     (b.mcu, b.dsp, b.bytes)
 }
 
 /// Gives the banks as `r2` says.
-fn owners(n: &mut UppNode, r2: u32) {
+pub(super) fn owners(n: &mut UppNode, r2: u32) {
     n.fab_mut().write(By::Runner(0), 2, DSPMIF + 4, r2);
 }
 

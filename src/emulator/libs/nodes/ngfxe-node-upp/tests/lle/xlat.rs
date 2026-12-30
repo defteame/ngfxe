@@ -21,9 +21,15 @@ const LCDTDR: u32 = 0x0601_041C;
 /// on the machine's thread) or interpreted.
 #[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
 fn refreshing(prog: &[u32], units: u16, xlat: bool) -> UppNode {
+    refreshing_beside(None, prog, units, xlat)
+}
+
+/// [`refreshing`] with the DSP running `code` (as for [`running_mcu`]).
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+fn refreshing_beside(code: Option<&[u8]>, prog: &[u32], units: u16, xlat: bool) -> UppNode {
     use ngfxe_node_upp::mcu_xlat::{McuXlatMode, McuXlatSetup};
     let bf = facts(BOARD);
-    let mut n = running_mcu(&bf, None);
+    let mut n = running_mcu(&bf, code);
     let base = n.fab().pdram_base() + 0x1000;
     let frame = base + 0x1000;
     let mut p = prog.to_vec();
@@ -128,6 +134,44 @@ fn a_screen_refresh_s_unit_is_brain_s_alone() {
         assert_eq!(b.quiet_phases().lcd_alone, 0);
         assert_eq!(a.device_phases(), b.device_phases());
     }
+}
+
+/// The MCU's translated runs write a bank it holds, as at a first start, when it loads the DSP's program there, while
+/// the DSP stands in a repeated `NOP` and a frame goes to the panel. Each run leaves the DSP owed the page's code
+/// without touching a step, so the DSP's wait ends after a phase of the sleep clock's edge or of a unit as after a
+/// whole one. Every section is the interpreted MCU's. Fails if the look after a short phase asks for the wait's end
+/// alone.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn code_written_for_a_waiting_dsp_ends_its_wait_after_a_short_phase() {
+    use super::held_banks::{KEEPS_7, bank7, over_and_over, owners};
+    let mut body = Vec::new();
+    ins(&mut body, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', 6_000)], None);
+    ins(&mut body, "0010000E", &[], None);
+    let dsp = over_and_over(&body);
+    let prog = [
+        0xE59F_200C, // ldr r2, =at
+        0xE592_1000, // loop: ldr r1, [r2]
+        0xE281_1001, // add r1, r1, #1
+        0xE582_1000, // str r1, [r2]
+        0xEAFF_FFFB, // b loop
+        bank7(&facts(BOARD)).0 + 0x4100,
+    ];
+    let make = |xlat| {
+        let mut n = refreshing_beside(Some(&dsp), &prog, 600, xlat);
+        owners(&mut n, KEEPS_7);
+        n
+    };
+    let (mut a, mut b) = (make(true), make(false));
+    for _ in 0..20 {
+        alike(&mut a, &mut b, 1_009);
+    }
+    assert!(a.quiet_phases().lcd_alone > 100, "{:?}", a.quiet_phases());
+    let (idled, ended, _) = a.lle().unwrap().parks;
+    assert!(
+        idled > 10 && ended > 10,
+        "the DSP idled {idled} times, {ended} of them ended by the code it was owed"
+    );
 }
 
 /// Translated runs go past the screen refresh's units (one every 36 steps), each taken in its place when the run lands;
