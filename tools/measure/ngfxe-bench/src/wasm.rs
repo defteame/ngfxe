@@ -394,7 +394,23 @@ impl Phone {
             .map_err(|e| JsError::new(&e))
     }
 
-    /// How the engine's MPU runs: `on`, `off` or `check`.
+    /// The translators warmed from an earlier session's profile, before the first step.
+    ///
+    /// # Errors
+    ///
+    /// One that is not of this phone's firmware.
+    pub fn warm(&mut self, profile: &[u8]) -> Result<(), JsError> {
+        self.0.warm(profile).map_err(|e| JsError::new(&e))
+    }
+
+    /// What the translators translated, for a later session; nothing without one.
+    #[must_use]
+    pub fn profile(&self) -> Option<Vec<u8>> {
+        self.0.profile()
+    }
+
+    /// How the engine's MPU runs: `on`, `off` or `check`, then by colons the meetings before a block is made and the
+    /// makings away at the most while one of a profile's is made ahead.
     ///
     /// # Errors
     ///

@@ -205,18 +205,32 @@ impl Timed {
     }
 
     /// The engine's MPU runs translated blocks (`on`), or translated and interpreted runs compared (`check`), or the
-    /// interpreter alone (`off`).
+    /// interpreter alone (`off`). After it, by colons, the meetings before a block is made and the makings away at the
+    /// most while one of a profile's is made ahead (`on:1024:0`, the node's own).
     pub(crate) fn mpu_xlat(&mut self, mode: &str) -> Result<(), String> {
-        let mode = match mode {
-            "off" => MpuXlatMode::Off,
-            "on" => MpuXlatMode::On,
-            "check" => MpuXlatMode::Check,
-            other => return Err(format!("--mpu-xlat {other}: on, off or check")),
-        };
+        let (mode, setup) = mpu_mode(mode).ok_or(format!("--mpu-xlat {mode}: on, off or check, then :HOT:AHEAD"))?;
         match self.a.machine.node_mut(1) {
-            AnyNode::Omap1(e) => e.set_mpu_xlat(mode, MpuXlatSetup::default()),
+            AnyNode::Omap1(e) => e.set_mpu_xlat(mode, setup),
             _ => Err(String::from("no engine")),
         }
+    }
+
+    /// The translators warmed from an earlier session's profile, before the first step.
+    ///
+    /// # Errors
+    ///
+    /// One that is not of this phone's firmware.
+    pub(crate) fn warm(&mut self, profile: &[u8]) -> Result<(), String> {
+        if ngfxe_assembly::warm_xlat(self.a.machine.nodes_mut(), profile) {
+            Ok(())
+        } else {
+            Err(String::from("--warm: no profile of this phone's firmware"))
+        }
+    }
+
+    /// What the translators translated, for a later session.
+    pub(crate) fn profile(&self) -> Option<Vec<u8>> {
+        ngfxe_assembly::xlat_profile(self.a.machine.nodes())
     }
 
     /// The engine's DSP runs translated blocks (`on`) or its interpreter alone (`off`).
@@ -380,6 +394,25 @@ impl Timed {
     }
 }
 
+/// How the engine's MPU runs, by the words of [`Timed::mpu_xlat`].
+fn mpu_mode(words: &str) -> Option<(MpuXlatMode, MpuXlatSetup)> {
+    let mut w = words.split(':');
+    let mode = match w.next()? {
+        "off" => MpuXlatMode::Off,
+        "on" => MpuXlatMode::On,
+        "check" => MpuXlatMode::Check,
+        _ => return None,
+    };
+    let mut setup = MpuXlatSetup::default();
+    if let Some(n) = w.next() {
+        setup.hot = n.parse().ok()?;
+    }
+    if let Some(n) = w.next() {
+        setup.ahead = n.parse().ok()?;
+    }
+    w.next().is_none().then_some((mode, setup))
+}
+
 /// The host's steady clock in seconds, as a profiler's samples have it: what `Instant` shows of itself, or nothing.
 #[cfg(not(target_arch = "wasm32"))]
 fn clock() -> String {
@@ -395,7 +428,7 @@ fn clock() -> String {
 
 /// The options of `phone` that a value follows.
 #[cfg(not(target_arch = "wasm32"))]
-const VALUED: [&str; 9] = [
+const VALUED: [&str; 11] = [
     "--to",
     "--card",
     "--rtc",
@@ -405,6 +438,8 @@ const VALUED: [&str; 9] = [
     "--pages",
     "--mpu-xlat",
     "--dsp-xlat",
+    "--warm",
+    "--keep",
 ];
 
 /// Whether `phone` knows each option of `args`, once each, and each one's value is there.
@@ -440,13 +475,15 @@ fn seconds(name: &str, list: Option<String>, to: u64) -> Result<Vec<u64>, String
 }
 
 /// `phone NOR NAND --to SECONDS [--card FILE] [--rtc "SECONDS MAR HAR CAL"] [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
-/// [--pages SECONDS,...] [--mpu-xlat on|off|check] [--dsp-xlat on|off]`: each second of the phone's time with the host's clock at its end,
-/// the machine's thread's and the whole process's processor time, and the counts. The pictures are kept and the copies
-/// of the machine timed between the seconds, three at each of `--copies`, with the sum of its whole state.
+/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off] [--warm FILE] [--keep FILE]`:
+/// each second of the phone's time with the host's clock at its end, the machine's thread's and the whole process's
+/// processor time, and the counts. The pictures are kept and the copies of the machine timed between the seconds, three
+/// at each of `--copies`, with the sum of its whole state.
 /// `--every-access` lets no access go on without a device phase. `--pages` shows how the engine's software maps its
 /// memory and where its MPU runs ([`crate::pages`]). `--mpu-xlat` says how the engine's MPU runs ([`Timed::mpu_xlat`]);
-/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]). What it doesn't
-/// know, or can't use, ends the command before the phone starts.
+/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]). `--warm` gives
+/// the translators an earlier run's profile, `--keep` writes this run's at its end. What it doesn't know, or can't use,
+/// ends the command before the phone starts.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let value = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -473,6 +510,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     )?;
     if args.iter().any(|a| a == "--every-access") {
         t.every_access();
+    }
+    if let Some(profile) = value("--warm") {
+        t.warm(&read(&profile)?)?;
     }
     if let Some(mode) = value("--mpu-xlat") {
         t.mpu_xlat(&mode)?;
@@ -524,6 +564,11 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         "MEMORY {}",
         status.lines().find(|l| l.starts_with("VmHWM")).unwrap_or("not known")
     );
+    if let Some(to) = value("--keep") {
+        let kept = t.profile().ok_or("--keep: no translator here keeps a profile")?;
+        std::fs::write(&to, &kept).map_err(|e| format!("{to}: {e}"))?;
+        println!("PROFILE {} bytes", kept.len());
+    }
     if let Some(lines) = t.dsp_xlat_report() {
         println!("the DSP's:\n{lines}");
     }
@@ -538,7 +583,7 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{known, seconds};
+    use super::{MpuXlatMode, known, mpu_mode, seconds};
 
     #[test]
     fn what_the_command_does_not_know_ends_it() {
@@ -549,6 +594,17 @@ mod tests {
         assert_eq!(ask("--to --every-access"), Err("--to needs a value".into()));
         assert_eq!(ask("--keys"), Err("--keys needs a value".into()));
         assert_eq!(ask("--to 5 --to 6"), Err("phone has --to twice".into()));
+    }
+
+    #[test]
+    fn the_engine_s_words_say_mode_and_setup() {
+        let ask = |w: &str| mpu_mode(w).map(|(m, s)| (m, s.hot, s.ahead));
+        assert_eq!(ask("on"), Some((MpuXlatMode::On, 1024, 0)));
+        assert_eq!(ask("check:64"), Some((MpuXlatMode::Check, 64, 0)));
+        assert_eq!(ask("on:64:2"), Some((MpuXlatMode::On, 64, 2)));
+        for w in ["", "fast", "on:", "on:64:2:1", "on:64:300"] {
+            assert_eq!(ask(w), None, "{w}");
+        }
     }
 
     #[test]

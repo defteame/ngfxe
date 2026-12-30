@@ -3,10 +3,12 @@
 // `cargo xtask bench --wasm` builds (src/wasm.rs's Phone).
 //
 //   node phone.mjs --dist DIR [--profile PREFIX --windows FROM-TO,...] phone NOR NAND --to SECONDS [--keys LIST] [--slice MS]
-//     [--card FILE] [--rtc CLOCK] [--copies SECONDS,...] [--mpu-xlat on|off|check] [--dsp-xlat on|off]
+//     [--card FILE] [--rtc CLOCK] [--copies SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off]
+//     [--warm FILE] [--keep FILE]
 //
 // Each second of the phone's time is run in slices of --slice milliseconds (8, about a page's turn).
 // --profile: V8's samples of each window of the phone's seconds, as PREFIX-FROM-TO.cpuprofile.
+// --warm, --keep: the translators' profile of an earlier run given to this one, and this one's written at its end.
 // --copies: after each of these seconds three copies of the whole machine are timed, as the rewind ring takes them.
 import { readFileSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
@@ -28,6 +30,8 @@ const { values, positionals } = parseArgs({
     copies: { type: "string" },
     "mpu-xlat": { type: "string" },
     "dsp-xlat": { type: "string" },
+    warm: { type: "string" },
+    keep: { type: "string" },
   },
 });
 const { dist, profile: prefix } = values;
@@ -43,6 +47,7 @@ const wasm = mod.initSync({ module: readFileSync(join(dist, "ngfxe_bench_bg.wasm
 const megabytes = () => (wasm.memory.buffer.byteLength / 1048576).toFixed(0);
 const card = values.card === undefined ? undefined : readFileSync(values.card);
 const p = new mod.Phone(readFileSync(nor), readFileSync(nand), values.keys ?? "", card, values.rtc ?? "");
+if (values.warm !== undefined) p.warm(readFileSync(values.warm));
 if (values["mpu-xlat"] !== undefined) p.mpu_xlat(values["mpu-xlat"]);
 if (values["dsp-xlat"] !== undefined) p.dsp_xlat(values["dsp-xlat"]);
 console.log(`MEMORY opened: ${megabytes()} MB of the module's own`);
@@ -92,6 +97,11 @@ for (let s = 1; s <= to && failed === null; s++) {
   }
 }
 console.log(`STANDS ${p.stands()}`);
+if (values.keep !== undefined) {
+  const kept = p.profile();
+  if (kept !== undefined) writeFileSync(values.keep, kept);
+  console.log(`PROFILE ${kept?.length ?? "none"} bytes`);
+}
 const dsp = p.dsp_xlat_report();
 if (dsp !== undefined) console.log(`the DSP's:\n${dsp}`);
 const report = p.mpu_xlat_report();
