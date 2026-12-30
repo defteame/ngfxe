@@ -535,6 +535,7 @@ The other phones' Pop-Port takes one accessory at a time. It is one choice, in b
 
 - *None*;
 - *Headset*, the basic one;
+- *Stereo headset*, on the Nokia 7710: the phone plays music and the radio in stereo;
 - *USB cable*, on the Nokia 7610, 9500 and 7710: a PC is at its other end. Here it does not charge the phone;
 - an identified accessory the phone's build takes: an identified headset, a loopset, a handsfree, a car kit or a music
   stand.

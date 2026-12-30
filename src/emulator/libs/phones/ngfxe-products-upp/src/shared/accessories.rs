@@ -14,8 +14,8 @@
 //! An accessory of one phone alone is in its folder: the 3220's Fun Shell and the 5140's GPS shell
 //! (`products/<slug>/accessories.rs`), each with a model ([`AccessoryKind::Model`]) and fitted when the phone is made.
 //!
-//! The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either (the phone offers
-//! "Text phone" beside Headset for the identities 1.1, 1.3 and 5.0; `docs/reference/known-limitations.md`).
+//! The TTY adapter (HDA-10) is not offered: its identity is not known (the phone offers "Text phone" beside Headset for
+//! the identities 1.1, 1.3 and 5.0; `docs/reference/known-limitations.md`).
 
 use ngfxe_desc::{Accessory, AccessoryKind, Ev, KeyFunction};
 

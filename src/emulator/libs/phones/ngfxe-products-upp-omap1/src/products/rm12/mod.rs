@@ -720,6 +720,23 @@ static HEADSET: Accessory = Accessory {
     )),
 };
 
+/// The stereo headset sold for the phone (HDS-3), which names itself on the accessory line: class 1, type 1.
+static STEREO_HEADSET: Accessory = Accessory {
+    id: "stereo-headset",
+    title: "Stereo headset",
+    kind: AccessoryKind::Identified {
+        class: 1,
+        ty: 1,
+        version: 1,
+    },
+    drawn_lights: &[],
+    ev: Ev::c(
+        "doc:rm12/Iss1/01-rm-12-gen p. 6 (the stereo headset HDS-3 among the phone's accessories); survey:7710 (the modem \
+         software, V2.300: its accessory table's first row is 1.1 version 1, and its radio, told of class 1 type 1 at \
+         `0x011DAA3E`, traces 'Tomahawk Stereo Headset connected') [C:fw]",
+    ),
+};
+
 /// A USB cable to a PC: its voltage feeds the supply of the application engine's USB pins, its two data lines end in them.
 static USB_CABLE: Accessory = Accessory {
     id: "usb-cable",
@@ -773,11 +790,20 @@ static CONNECTORS: [Connector; 3] = [
                     "parts.connector: 'HEADINT and HOOKINT to the UEM = CMT' (doc:rm12/Schematics_4.0 p. 3)"
                 )),
             ),
+            ConnectorPoint {
+                line: "VOUT",
+                node: "cmt",
+                at: PointAt::Pin { pin: 28 },
+                ev: Ev::c(
+                    "doc:rm12/Iss1/07-rm-12-sysmod p. 13 (N2000, 2.8 V for the Pop-Port, enabled by GENIO(28)); \
+                     survey:7710 (the modem software, V2.300: its accessory driver sets GenIO 28 at `0x011BFAA0`) [C:fw]",
+                ),
+            },
             usb_line("VBUS"),
             usb_line("D+"),
             usb_line("D-"),
         ],
-        options: &[&HEADSET, &USB_CABLE],
+        options: &[&HEADSET, &STEREO_HEADSET, &USB_CABLE],
         default: None,
         ev: Ev::c(folder!(
             "parts.connector: 'Pop-Port system connector X2021 (14 pole)' (doc:rm12/Schematics_4.0 p. 3)"

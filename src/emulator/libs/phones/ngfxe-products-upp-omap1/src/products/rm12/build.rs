@@ -8,9 +8,9 @@
 //! with it in the same package.
 
 use ngfxe_desc::{
-    Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId, Digest, DspPlace, DspProgram, Ev, Fact,
-    FilePin, ImageRole, ImageVersion, LoaderPin, MadeRecord, MailboxLayout, PackageForm, PackageRule, ProcedureId,
-    SlotPath, SwVersion, Variant, VariantBy,
+    AccessoryIdentity, AccessoryTable, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, CodeId,
+    Digest, DspPlace, DspProgram, Ev, Fact, FilePin, ImageRole, ImageVersion, LoaderPin, MadeRecord, MailboxLayout,
+    PackageForm, PackageRule, ProcedureId, SlotPath, SwVersion, Variant, VariantBy,
 };
 use ngfxe_parts::rx_tuning;
 
@@ -150,6 +150,28 @@ static PINS_V2_300: BuildPins = BuildPins {
     ev: Ev::c(ROW),
 };
 
+/// One row of the modem's accessory table.
+const fn accessory(class: u8, ty: u8, version: u8) -> AccessoryIdentity {
+    AccessoryIdentity { class, ty, version }
+}
+
+/// The accessories the modem's 2.300 knows on the Pop-Port's accessory line, 22 bytes a row as on the other UPP phones.
+static ACCESSORY_IDS: AccessoryTable = AccessoryTable {
+    ids: &[
+        accessory(1, 1, 1),
+        accessory(1, 2, 1),
+        accessory(2, 0, 1),
+        accessory(2, 1, 3),
+        accessory(2, 1, 6),
+        accessory(2, 1, 1),
+        accessory(3, 0, 1),
+        accessory(5, 0, 1),
+        accessory(2, 2, 1),
+        accessory(1, 3, 1),
+    ],
+    ev: Ev::c("survey:7710 (the modem software, V2.300: the table at `0x012439D6`, ten rows before its end) [C:fw]"),
+};
+
 /// The modem's 2.300 (dated 08-06-05) with the engine's 04.10.0 of 30-09-05: so say the modem image's identity block
 /// and the core's `\System\Versions\sw.txt` (`V 04.10.0`) \[C:fw\]. `Bringup`: both processors start on the die its
 /// pins give, the engine from its DiskOnChip, and the die `dct4-ape` r3 makes from them is pinned
@@ -202,7 +224,7 @@ pub static V2_300: Build = Build {
             "builds.yaml: the modem image's one DSP program, which its die's one Lead3 runs [C:run]"
         )),
     }],
-    accessory_ids: None,
+    accessory_ids: Some(&ACCESSORY_IDS),
     status: BuildStatus::Bringup {
         die: Some("44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5"),
         bare_die: None,
