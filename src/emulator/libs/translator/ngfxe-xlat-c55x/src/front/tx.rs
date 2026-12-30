@@ -136,6 +136,8 @@ pub(super) struct BundleState {
     /// Its first member, known by the decoded op itself ([`BundleState::place`]): a soft-dual packet's two members
     /// share one pc.
     pub(super) first: usize,
+    /// Its members' syntax, which says whether they write memory ([`Tx::may_store`]).
+    pub(super) syntax: [&'static str; 2],
     /// A soft-dual packet's first member read an MMR through its `Xmem` (`L3-SD-XMEM-MMR`): a write through it is the
     /// interpreter's, which stops there.
     pub(super) xmem_mmr: bool,
@@ -177,7 +179,7 @@ pub(super) struct BundleState {
     /// never repeated, and one in a local loop is refused). [`Tx::setup_due`] needs no more of it.
     pub(super) no_setup: bool,
     /// The data addresses the bundle formed, and those whose write guard a bus access took ahead of itself
-    /// (`Tx::before_bus_access`).
+    /// (`Tx::before_bus_access`, where the bundle may store).
     pub(super) formed: Vec<Val>,
     /// The address that may be one of the first registers' and whether it is (0/1): [`Tx::low_data`].
     pub(super) low: Option<(Val, Val)>,
@@ -263,6 +265,7 @@ impl BundleState {
         BundleState {
             bpc: bd.a.pc,
             first: BundleState::place(&bd.a),
+            syntax: [bd.a.row().syntax, bd.b().map_or("", |o| o.row().syntax)],
             next: bd.next,
             loop_last: pre.map(|(f, _, _)| usize::from(f != Field::BRC0)),
             loop_on: pre.map(|(_, _, on)| on),

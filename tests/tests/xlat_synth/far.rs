@@ -111,6 +111,8 @@ enum World {
     /// [`World::Writes`] with moves between two far words ([`BusRules::WORD_BESIDE_READ`]), now and then near the
     /// islands' code.
     Moves,
+    /// Words read in soft-dual packets, one of each in the granule of the internal RAM that holds the loop's own code.
+    BesideCode,
     LoopEnd,
 }
 
@@ -839,6 +841,28 @@ fn far_main(rng: &mut Rng, world: World) -> (Vec<u8>, Vec<u32>) {
     (p.bytes, plain)
 }
 
+/// A loop of soft-dual packets that store nothing, each reading a word of page 0x41 (AR6) and one of the loop's own
+/// code (AR2), either first.
+fn beside_code_main(rng: &mut Rng) -> (Vec<u8>, Vec<u32>) {
+    let mut p = Prog::default();
+    p.ins(MDP67_K7, &[(b'k', 0x41)]);
+    let head = p.bytes.len() as i32;
+    p.ins(MOV_K16, &[(b'K', 0x1000 + rng.below(0xE000) as u32), (b'D', 8 + 6)]);
+    p.ins(MOV_K16, &[(b'K', synth::CODE / 2 + rng.below(4) as u32), (b'D', 8 + 2)]);
+    for _ in 0..8 {
+        let first = enc(SUB_SMEM, &[(b'D', rng.below(2) as u32), (b'S', rng.below(4) as u32)]);
+        let second = enc(MPYM_T, &[(b'd', 2 + rng.below(2) as u32), (b't', rng.below(4) as u32)]);
+        let (far, near) = (dual_indirect(6, 1) as u8, dual_indirect(2, 1) as u8);
+        let (x, y) = if rng.chance(1, 2) { (far, near) } else { (near, far) };
+        let packet = ngfxe_isa_c55x::soft_dual::encode_memory(&first, &second, x, y).unwrap();
+        p.bytes.extend_from_slice(packet.bytes());
+    }
+    let back = head - (p.bytes.len() as i32 + 3);
+    p.ins(B_L16, &[(b'L', back as u32 & 0xFFFF)]);
+    p.bytes.extend_from_slice(&[synth::NOP, synth::NOP]);
+    (p.bytes, Vec::new())
+}
+
 /// What a run of the cases did.
 #[derive(Default, Debug)]
 struct Tally {
@@ -878,7 +902,7 @@ fn translator<E: Executor<C55x>>(world: World, k: u32, exec: E, waits: bool) -> 
             io: IoMode::FirstBundle,
             resumes: !k.is_multiple_of(5),
             link_rechecks: k / 3 % 2 == 1,
-            bus: if world == World::Moves {
+            bus: if matches!(world, World::Moves | World::BesideCode) {
                 bus.with(BusRules::WORD_BESIDE_READ)
             } else {
                 bus
@@ -907,10 +931,10 @@ fn far_case<E: Executor<C55x>>(world: World, seed: u64, k: u32, runs: u32, exec:
     let cfg = RefConfig::new(RefModel::Lead3Mdp);
     let cs = case_seed(seed, &[0xFA2, u64::from(k)]);
     let mut rng = Rng::new(cs);
-    let (main, plain) = if world == World::LoopEnd {
-        loop_end_main(&mut rng)
-    } else {
-        far_main(&mut rng, world)
+    let (main, plain) = match world {
+        World::LoopEnd => loop_end_main(&mut rng),
+        World::BesideCode => beside_code_main(&mut rng),
+        _ => far_main(&mut rng, world),
     };
     let islands = islands(&mut rng);
     let mut st = synth::state(&mut rng, cfg.model, synth::CODE);
@@ -1061,6 +1085,34 @@ fn far_case<E: Executor<C55x>>(world: World, seed: u64, k: u32, runs: u32, exec:
         .filter(|(w, _)| w.contains("a data page"))
         .map(|(_, n)| n)
         .sum::<u64>();
+}
+
+/// A packet that stores nothing runs in a block wherever the word it reads in the internal RAM lies, the granule of the
+/// loop's own code too, over the safe executor and the desktop's.
+#[test]
+fn far_words_are_read_beside_a_word_of_the_code_exactly() {
+    let (mut safe, mut desktop) = (Tally::default(), Tally::default());
+    for k in 0..60 {
+        far_case(World::BesideCode, 0x5AFE_C0DE, k, 400, Safe::new(), true, &mut safe);
+        far_case(World::BesideCode, 0x5AFE_C0DE, k, 400, native(), true, &mut desktop);
+    }
+    for (what, t) in [("safe", &safe), ("desktop", &desktop)] {
+        assert!(
+            t.mismatches.is_empty(),
+            "{what}: the translator disagreed with the interpreter:\n{}",
+            t.mismatches.iter().take(8).cloned().collect::<Vec<_>>().join("\n")
+        );
+        println!(
+            "xlat_synth beside the code, {what}: {} of {} bundles in blocks",
+            t.translated, t.instret
+        );
+        assert!(
+            t.translated * 2 > t.instret,
+            "{what}: {} of {} in blocks",
+            t.translated,
+            t.instret
+        );
+    }
 }
 
 /// The islands' words: A, six `ADD`s and a `RET`; B, a store of AC3 into its own fetch window past a 256-byte page's

@@ -220,9 +220,37 @@ impl Tx {
         Ok(())
     }
 
+    /// Whether a member of the bundle may write data memory: its syntax names a word as what it writes, or it changes
+    /// the word it reads, or pushes. One held to write none that does has its write refused past a bus access
+    /// ([`Tx::guard`]), so this decides which guards are taken ahead and never what a block does.
+    fn may_store(&self) -> bool {
+        const WORDS: [&str; 4] = ["{M}", "{m}", "{n}", "{c}"];
+        const CHANGES: [&str; 9] = [
+            "BSET",
+            "BCLR",
+            "BNOT",
+            "BTSTSET",
+            "BTSTCLR",
+            "BTSTNOT",
+            "MACM[r:R]Z",
+            "PSH",
+            "CALL",
+        ];
+        let last = |part: &str| {
+            part.rsplit(", ")
+                .next()
+                .is_some_and(|to| WORDS.iter().any(|w| to.contains(w)))
+        };
+        self.bundle
+            .syntax
+            .iter()
+            .any(|s| s.split(" :: ").any(last) || CHANGES.iter().any(|c| s.starts_with(c)) || s.contains("copr("))
+    }
+
     /// Before a bus access (a far read, a port read): whether the bundle makes it here. One access a bundle (`two`
-    /// refuses a second); the fetch's check and every formed address's write guard are taken ahead and all guards
-    /// checked, since none may follow the access (a side exit would make it again). A refusal fails the bundle.
+    /// refuses a second); the fetch's check and, where the bundle may store, every formed address's write guard are
+    /// taken ahead and all guards checked, since none may follow the access (a side exit would make it again). Where it
+    /// stores nothing, a word it reads may lie beside code. A refusal fails the bundle.
     fn before_bus_access(&mut self, two: &'static str) -> bool {
         if self.bundle.io.inert {
             return false;
@@ -236,17 +264,19 @@ impl Tx {
             self.bundle.io.fail = Some(e.0);
             return false;
         }
-        let formed = core::mem::take(&mut self.bundle.formed);
-        for &f in &formed {
-            if !self.bundle.write_guarded.contains(&f) {
-                if let Err(e) = self.write_guard(f) {
-                    self.bundle.io.fail = Some(e.0);
-                    return false;
+        if self.may_store() {
+            let formed = core::mem::take(&mut self.bundle.formed);
+            for &f in &formed {
+                if !self.bundle.write_guarded.contains(&f) {
+                    if let Err(e) = self.write_guard(f) {
+                        self.bundle.io.fail = Some(e.0);
+                        return false;
+                    }
+                    self.bundle.write_guarded.push(f);
                 }
-                self.bundle.write_guarded.push(f);
             }
+            self.bundle.formed = formed;
         }
-        self.bundle.formed = formed;
         if let Err(e) = self.flush_guards() {
             self.bundle.io.fail = Some(e.0);
             return false;
