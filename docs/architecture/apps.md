@@ -616,9 +616,10 @@ kept for the phone in all of its positions, until another way is chosen.
 - The drawn keys lie on one grid (`Grid`): the same gap between any two of them, across and down, and from them to the
   display, and half of it at the page's edge. A key fills its cells, so there is no hole among them. They stand under
   the display or at both its sides as on the case, whichever leaves the display larger. None is under 44 px but a
-  letter's; the middle of a five-way key is a key too, and the four arms have what it leaves. The page held on its side
-  shows the display no smaller than the page that stands, where the window has the room, but for the few points a key
-  needs for these 44 (`sided`).
+  letter's. The middle of a five-way key is a key too, 44 px long and at least 34 wide: in a narrow one the arms beside
+  it come first, 24 px of each for a finger, up to the display on one side and to the page's edge on the other. The page
+  held on its side shows the display no smaller than the page that stands, where the window has the room, but for the
+  few points that key needs (`sided`).
 - The display is as large as it fits (*Fit*) until a person makes it larger or smaller: the whole phone's sizes and
   ways to them, from about half of *Fit* to four times that, 8 device pixels for each of its own at most
   (`useDisplayZoom.ts`). The keys stay where they are. A larger display fills the room free between them, is cut off

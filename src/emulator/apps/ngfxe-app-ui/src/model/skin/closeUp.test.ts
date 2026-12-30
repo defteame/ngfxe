@@ -338,32 +338,66 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
     }
   });
 
-  it("makes the middle of the five-way key 44 points wide and high as far as the arms beside it keep 14", () => {
+  it("makes the middle of the five-way key 44 points long, and as wide where the arms beside it have 28 then", () => {
     for (const [where, , l] of all)
       for (const b of l.pads) {
         const { shape } = l.keys.find((k) => k.look === "centre") ?? {};
         if (shape === undefined) throw new Error(`no middle, ${where}`);
         const m = shapeBox(shape);
-        for (const [own, whole] of [
-          [m.w, b.w],
-          [m.h, b.h],
+        for (const [own, whole, along] of [
+          [m.w, b.w, b.w > b.h],
+          [m.h, b.h, b.h >= b.w],
         ] as const) {
-          expect(own, where).toBeGreaterThanOrEqual(Math.min(44, whole - 28) - 0.01);
+          const least = along ? 44 : Math.min(44, Math.max(34, whole - 56));
+          expect(own, where).toBeGreaterThanOrEqual(Math.min(least, whole - 28) - 0.01);
           expect(own, where).toBeLessThanOrEqual(whole - 28 + 0.01);
         }
+        // the line between it and an arm is the arm's
+        const { places } = closeUpScene(facts, l, 1, 3).items[0] ?? {};
+        const on = (x: number, y: number) => {
+          const hit = places?.find((p) => contains(p.shape, x, y));
+          return hit !== undefined && "key" in hit ? facts.nav.find((n) => n.key === hit.key)?.at : undefined;
+        };
+        const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
+        const [across, down] = [m.w / 2 + 0.004, m.h / 2 + 0.004];
+        for (const [x, y, at] of [
+          [cx - across, cy, "left"],
+          [cx + across, cy, "right"],
+          [cx, cy - down, "up"],
+          [cx, cy + down, "down"],
+        ] as const)
+          expect(on(x, y), where).toBe(at);
         expect(m.x + m.w / 2, where).toBeCloseTo(b.x + b.w / 2, 5);
         expect(m.y + m.h / 2, where).toBeCloseTo(b.y + b.h / 2, 5);
       }
   });
 
-  it("has every key 44 points wide and high in a phone's window, a five-way key's middle too", () => {
+  it("has every key 44 points wide and high in a phone's window, a five-way key's middle as long and 34 wide", () => {
     for (const [w, h, more] of LYING) {
       const l = closeUpLayout(face, facts, ask(w, h, { dpr: 3, ends: [2, 2], ...more }));
       const where = `${String(w)}x${String(h)}${more.corner == null ? "" : " tab"}`;
       for (const k of l.keys) {
         if (k.look !== "cap" && k.look !== "centre") continue;
         const { w: across, h: high } = shapeBox(k.shape);
-        expect(Math.min(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(44 - 0.01);
+        const least = k.look === "cap" ? 44 : 34;
+        expect(Math.min(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(least - 0.01);
+        expect(Math.max(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(44 - 0.01);
+      }
+      // a finger's way over the key from side to side, and from top to foot: 24 points of each arm on it, but for the
+      // narrowest line of keys
+      const enough = w === 509 ? 21 : 24;
+      const scene = closeUpScene(facts, l, 1, 3);
+      for (const b of l.pads) {
+        const own = new Map<string, number>();
+        const count = (x: number, y: number) => {
+          const hit = touchHit(scene, x, y, reachOf(6.04));
+          const at = hit !== null && "key" in hit ? facts.nav.find((n) => n.key === hit.key)?.at : undefined;
+          if (at !== undefined && at !== "centre") own.set(at, (own.get(at) ?? 0) + 0.25);
+        };
+        for (let x = 0.125; x < w; x += 0.25) count(x, b.y + b.h / 2);
+        for (let y = 0.125; y < h; y += 0.25) count(b.x + b.w / 2, y);
+        for (const [at, n] of own) expect(n, `${where} ${at} ${JSON.stringify(b)}`).toBeGreaterThanOrEqual(enough);
+        expect(own.size, where).toBe(4);
       }
     }
   });
@@ -664,10 +698,13 @@ describe("a close up's display", () => {
       };
       for (const arm of ["up", "down", "left", "right"]) {
         const [short = 0, long = 0] = size(arm);
-        expect(short, arm).toBeGreaterThanOrEqual(20);
+        expect(short, arm).toBeGreaterThanOrEqual(24);
         expect(long, arm).toBeGreaterThanOrEqual(44);
       }
-      expect(size("select")[0]).toBeGreaterThanOrEqual(44);
+      const [across = 0, high = 0] = size("select");
+      // 34 by 44, at whole points
+      expect(across).toBeGreaterThanOrEqual(33);
+      expect(high).toBeGreaterThanOrEqual(43);
       // beside the notch, past the stage's end, a finger has the key at its height
       const at = (y: number) => {
         const hit = touchHit(scene, -30, y, reach);

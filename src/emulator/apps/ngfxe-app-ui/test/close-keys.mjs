@@ -6,7 +6,7 @@
 //
 // - `gaps`: one gap between any two keys, across and down, and no hole among them;
 // - `lines`: two edges of keys are in line, within half a pixel, or clearly apart;
-// - `sizes`: a key is at least 44 px either way, a five-way key's middle too, a letter's at least 29;
+// - `sizes`: a key is at least 44 px either way, a letter's at least 29, a five-way key's middle 44 long and 34 wide;
 // - `glass`: no key and no part of the display is under the camera, no key over the home indicator or past the window;
 // - `still`: the letters leave the display where it is on a page that stands, and so do the programs on every page (on a
 //   low one the letters have a part of the display's height), and the bar on a page that stands; no touch moves a key, nor
@@ -19,9 +19,12 @@
 // `own`: the keys that change the keys have the keyboard's sign and no other key has it, every key has a ground, and the
 // one at the lower left is under the same finger with the letters and without.
 //
-// Over them, `larger`: the display is on no side smaller than upright, but for what a five-way key beside it needs. And by one finger that stays down, `rocked`: the
-// five-way key from its middle to each arm and back presses each alone, in turn, and leaves none down; on the display
-// that takes touch, `pen`: a tap near each of its corners is at its own pixel.
+// Over them, `larger`: the display is on no side smaller than upright, but for what a five-way key beside it needs
+// (`BESIDE_PAD`). And by one finger that stays down, `rocked`: the five-way key from its middle to each arm and back
+// presses each alone, in turn, and leaves none down; on the display that takes touch, `pen`: a tap near each of its
+// corners is at its own pixel. And in the windows of a phone on its side (`TAPPED`), `tapped`: a finger in the middle of
+// each of the five-way key's places and 3 px beside each line between two presses the one it is on, alone; just past the
+// key at either side it is the arm's.
 //
 // `--phones`: some of them, by commas; `--shots DIR`: a picture of each look.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -49,6 +52,18 @@ const HELD = {
   beside: { width: 806, height: 369, angle: 90, safe: { top: 0, right: 0, bottom: 21, left: 59 } },
   small: { width: 667, height: 331, angle: 90, safe: { top: 0, right: 0, bottom: 0, left: 0 } },
 };
+
+/** The windows whose five-way key is tapped at every place, by `HELD`'s names or as those. */
+const TAPPED = {
+  small: HELD.small,
+  beside: HELD.beside,
+  left: HELD.left,
+  high: { width: 932, height: 430, angle: 90, safe: { top: 0, right: 59, bottom: 21, left: 59 } },
+};
+
+/** How much of the upright page's width a display beside a five-way key has at least: that key's column needs 78 px for
+ *  a finger on each of its places. */
+const BESIDE_PAD = 0.97;
 
 /** The one gap, CSS pixels. */
 const GAP = 4;
@@ -194,7 +209,7 @@ function placesWrong({ keys, middles, display }, held, letters) {
       wrong.push(`${k.name} is ${k.w.toFixed(1)} by ${k.h.toFixed(1)}`);
   }
   for (const m of letters ? [] : middles)
-    if (Math.min(m.w, m.h) < 44 - HALF)
+    if (Math.min(m.w, m.h) < 34 - HALF || Math.max(m.w, m.h) < 44 - HALF)
       wrong.push(`the five-way key's middle is ${m.w.toFixed(1)} by ${m.h.toFixed(1)}`);
   if (Math.min(...Object.values(display.glass)) < 0) wrong.push("the display is past the window");
   return wrong;
@@ -219,7 +234,7 @@ export async function closeKeys({ page, url, opt }) {
       await sleep(80);
     };
     const hold = async (held) => {
-      const { width, height, angle, safe } = HELD[held];
+      const { width, height, angle, safe } = typeof held === "string" ? HELD[held] : held;
       await p.send("Emulation.setSafeAreaInsetsOverride", { insets: safe });
       await p.send("Emulation.setDeviceMetricsOverride", {
         width,
@@ -338,6 +353,59 @@ export async function closeKeys({ page, url, opt }) {
         await names(middle);
         await touch("touchEnd");
         await names("");
+      }
+    };
+    /** A finger on every place of the five-way key and beside every line between two: the key it presses, alone. */
+    const tapped = async (label, { pads, middles }) => {
+      const [up, right, down, left, middle] = phone.parts;
+      for (const [i, pad] of pads.entries()) {
+        const { x, y, w, h } = pad;
+        const [mw, mh] = [middles[i].w, middles[i].h];
+        const spots = [[middle, x, y]];
+        for (const [name, u, v] of [
+          [up, 0, -1],
+          [right, 1, 0],
+          [down, 0, 1],
+          [left, -1, 0],
+        ]) {
+          const [line, edge] = [u === 0 ? mh / 2 : mw / 2, u === 0 ? h / 2 : w / 2];
+          for (const [on, by] of [
+            [name, (line + edge) / 2],
+            [middle, line - 3],
+            [name, line + 3],
+            [name, edge - 3],
+          ])
+            spots.push([on, x + u * by, y + v * by]);
+        }
+        // past the key; two pixels on, the page's bar may begin
+        spots.push([left, x - w / 2 - 0.5, y], [right, x + w / 2 + 0.5, y]);
+        // the diagonals, half way from the middle to the key's corner
+        const s = (Math.min(mw / w, mh / h) + 1) / 2;
+        const long = Math.hypot(w, h);
+        for (const [u, v] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ])
+          for (const [on, by] of [
+            [u < 0 ? left : right, 3],
+            [v < 0 ? up : down, -3],
+          ])
+            spots.push([on, x + (u * s * w) / 2 + (by * u * h) / long, y + (v * s * h) / 2 - (by * v * w) / long]);
+        for (const [want, px, py] of spots) {
+          await touch("touchStart", fingerAt(px, py));
+          const got = async () => {
+            const { phone: now } = await state(p);
+            return now.keys_down.map((k) => now.names[k]).join(" ") || null;
+          };
+          const key = await until(got, 1500, "a key").catch(() => null);
+          await touch("touchEnd");
+          await until(async () => ((await got()) === null ? true : null), 2000, "let go").catch(() => undefined);
+          if (key !== want)
+            bad.push({ at: label, tapped: [px - x, py - y].map((n) => n.toFixed(1)), key, want, w, h, mw, mh });
+        }
+        taps += spots.length;
       }
     };
     /** The command keys that are drawn, with what is on them. */
@@ -483,6 +551,7 @@ export async function closeKeys({ page, url, opt }) {
     };
     /** The widest display by how the window is held. */
     const widest = {};
+    let taps = 0;
     let [label, taken] = [id, 0];
     try {
       await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -551,6 +620,13 @@ export async function closeKeys({ page, url, opt }) {
           await bar();
         }
       }
+      for (const [held, as] of Object.entries(TAPPED)) {
+        label = `${id} ${held} tapped`;
+        await hold(as);
+        await choose((await ways())[0]);
+        await tapped(label, await settled());
+        await shot(label);
+      }
       // the whole phone's picture has the command keys: its display presses none, by a finger or by the mouse
       if (!phone.pen)
         for (const held of ["left", "upright"]) {
@@ -566,7 +642,7 @@ export async function closeKeys({ page, url, opt }) {
           });
         }
       for (const held of ["left", "right"])
-        if (widest[held] < (phone.pen ? 0.97 : 1) * widest.upright - HALF)
+        if (widest[held] < (phone.pen ? BESIDE_PAD : 1) * widest.upright - HALF)
           bad.push({ at: id, why: "smaller on its side", widest });
       if (errors.length > 0) bad.push({ at: id, errors });
     } catch (e) {
@@ -575,7 +651,7 @@ export async function closeKeys({ page, url, opt }) {
     } finally {
       await b.close();
     }
-    looks[id] = { taken, widest };
+    looks[id] = { taken, widest, taps };
   }
   return { ok: bad.length === 0, looks, bad };
 }

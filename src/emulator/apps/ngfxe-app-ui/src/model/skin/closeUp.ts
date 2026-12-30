@@ -221,12 +221,17 @@ const LETTER_MOST = 72;
 const LINE = 78;
 const LINE_LEAST = 48;
 const LINE_MOST = 116;
-/** The middle of a five-way key: its side in shares of the key's shorter one, and what it is made wide and high, a
- *  finger's, as long as the arms beside it keep `ARM`; the least of a key too low for that, CSS pixels, and the most it
- *  takes of it; its corners. */
+/** The middle of a five-way key: its side in shares of the key's shorter one, and what it is made, CSS pixels: a finger's
+ *  along the longer one, and along the shorter one what the two arms leave of `ARM` each, or `MIDDLE_NARROW`, for a
+ *  finger meant for an arm is not to come down on it. In a key too low for that the arms keep `ARM_LEAST`, and it the
+ *  least and the most it takes of the key. Its corners, and how far it ends before the line to an arm, which is the
+ *  arm's. */
 const MIDDLE = 0.36;
 const MIDDLE_FULL = 44;
-const ARM = 14;
+const MIDDLE_NARROW = 34;
+const ARM = 28;
+const ARM_LEAST = 14;
+const LINE_OF_ARM = 0.004;
 const MIDDLE_LEAST = 28;
 const MIDDLE_MOST = 0.5;
 const MIDDLE_ROUND = 8;
@@ -319,12 +324,16 @@ class Sheet {
   }
 
   /** The five-way key as one key: its middle larger along its longer side, all round it the arms, parted on the key's
-   *  diagonals. */
+   *  diagonals. A finger has them up to the display's edge and the page's (`./touch.ts`). */
   pad({ x, y, w, h }: Box): void {
     if (this.facts.nav.length === 0) return;
     this.pads.push({ x, y, w, h });
     const [cx, cy, short] = [x + w / 2, y + h / 2, Math.min(w, h)];
     const c = Math.max(Math.min(MIDDLE_LEAST, short * MIDDLE_MOST), short * MIDDLE);
+    const made = (side: number, along: boolean) => {
+      const most = Math.min(MIDDLE_FULL, side - 2 * ARM_LEAST);
+      return Math.max(c, along ? most : Math.min(most, Math.max(MIDDLE_NARROW, side - 2 * ARM)));
+    };
     const corners = { nw: [x, y], ne: [x + w, y], se: [x + w, y + h], sw: [x, y + h] } satisfies Record<
       string,
       [number, number]
@@ -335,10 +344,7 @@ class Sheet {
     for (const { key, at } of order) {
       if (at === "centre") {
         const r = Math.min(MIDDLE_ROUND, c / 3);
-        const [cw, ch] = [
-          Math.max(c, Math.min(MIDDLE_FULL, w - 2 * ARM)),
-          Math.max(c, Math.min(MIDDLE_FULL, h - 2 * ARM)),
-        ];
+        const [cw, ch] = [made(w, w > h) - 2 * LINE_OF_ARM, made(h, h >= w) - 2 * LINE_OF_ARM];
         const rect = { x: cx - cw / 2, y: cy - ch / 2, w: cw, h: ch };
         this.keys.push({ key, look: "centre", shape: { rect, r: [r, r, r, r] }, at });
       } else {
@@ -356,7 +362,7 @@ class Sheet {
     const { length: n } = keys;
     // the five-way key as two of the others, or what they leave of the line where they would be too narrow for a finger,
     // its middle a finger's width; one that is wider than high is as they are
-    const own = Math.max(MIDDLE_FULL + 2 * ARM + G, w + G - n * LINE_LEAST);
+    const own = Math.max(MIDDLE_FULL + 2 * ARM_LEAST + G, w + G - n * LINE_LEAST);
     const pad = nav.length === 0 ? 0 : (w + G) / (n + 1) > h ? 1 : Math.min(2, (n * own) / (w + G - own));
     const cols = n + pad;
     const wide = Math.min(w, cols * LINE_MOST - G);
