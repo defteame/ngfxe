@@ -4,6 +4,94 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.5.0 — 2026-12-31
+
+Two more phones, the Nokia 9500 Communicator and the Nokia 7710, in the web app, the desktop app and on the command
+line. Each has a skin of its own, and ngfxe builds the flash image of each from Nokia's packages.
+
+- The Nokia 9500 (RA-2) runs its firmware 5.22 with Series 80: the desk and its programs on the large display, calls,
+  text messages, the web over GPRS, documents, sheets and slides, the camera with video clips, music, films and the
+  voice recorder. (#107)
+- The 9500 opens and closes. Closed, it is a telephone with a small display and keys of its own; open, it has its large
+  display and its keyboard. *Open lid* and *Close lid* do it, or F8.
+- The 9500 starts closed, and ngfxe switches its telephone on for you. Its small display stays dark for about 50 seconds
+  until then.
+- Your computer's keyboard types on the 9500's, sign by sign, whatever your layout. F1 to F4 are the buttons beside the
+  display, Alt with 1 to 8 opens its programs, and F6 leaves the phone.
+- In full screen a short Esc is the open 9500's own Esc key, where the browser gives it. Esc held leaves full screen.
+- The Nokia 7710 (RM-12) runs its firmware 4.10 with Series 90 and has a touch screen: a finger or the mouse is its pen.
+  Calls, text messages, the web over GPRS, the camera with video clips, music, films and the voice recorder work. (#98)
+- The 7710's FM radio, *Visual Radio*, plays with a headset plugged in, in mono.
+- Both are held sideways, so on a phone's screen the page lies on its side. *View* chooses between the whole phone and
+  its screen and keys alone, both larger.
+- For small things on the 7710's touch screen there is *View › Precise pen*: a glass over your finger shows the display
+  under it larger.
+- With *Screen and keys*, two fingers make the display larger and move it, and one finger presses it as before. With a
+  mouse, turn the wheel over it with Ctrl held.
+- On a computer, the mouse wheel over the display presses the up and down keys, and scrolls a display that is larger
+  than its place.
+- Each has a memory card in its slot from the start, Bluetooth with *ngfxe PC*, and a USB cable; the 9500 has infrared
+  too. Files, contacts and apps go both ways.
+- Contacts and calendar are synchronised over the USB cable or Bluetooth, from the phone.
+- *Phone content* has their files, contacts, messages, calendar and to-do list, and the 9500's notes.
+- They take their time and date from the network.
+- They have two processors each, and need a faster computer than the other phones. In the desktop app and in the browser
+  they can fall behind real time.
+- Building the image of one takes some minutes, as the phone's first start is run for it. The 9500's also takes the
+  installer of a Nokia 9300, which has the program that writes the phone's disk.
+- Their images are two files with one name, `.nor` and `.nand`. Import both together.
+- What does not work yet is in [the known limitations](docs/reference/known-limitations.md#the-nokia-9500-communicator).
+
+### Every phone
+
+- A click on a button of the page gives the keyboard back to the phone. Before, the next digits you typed were lost, and
+  the space bar pressed the button again.
+- Two keys typed quickly after a click both reach the phone.
+- Every phone with a ready-made image has an address that opens it: `app.ngfxe.com/try/3100`, for example.
+- In Firefox, the page's memory grows much less while a phone runs: with the 3100 by 199 MB an hour, where it was 622,
+  and with the 6230 by 114, where it was 395.
+- In Firefox, a phone started just as the page had loaded for the first time could fail to load. It loads now.
+- When the browser refuses the web app its storage, the phones' pictures and the parts of the page load from the site.
+  They could stay missing until the page was loaded again.
+- The web app needs less memory to load a ready-made image and to save a phone.
+- With pages as their sites serve them, a site that moves you to `https://` opens. DuckDuckGo's results and others sent
+  the phone round without end.
+- Settings that you sent before the phone had registered are taken by it now.
+- A business card sent to a 6220 or a 7610 within its first 15 seconds is no longer lost.
+- Some snapshots of phones with a memory card could not be opened later, mostly in the browser. Snapshots saved from now
+  on open.
+- *Fast start* may last two minutes of the phone's time instead of one.
+- A phone that can't start with the chosen camera says what to do, and a button does it.
+- A phone that failed no longer shows "100 %" beside "Stopped", and the time shown when a run ends is the phone's last.
+- The line "Loading the Nokia …" names the phone you opened. It said 6600 for the 7610.
+- On a phone's screen, a phone no longer starts under the menu left open by the one before.
+- While *Keyboard* in a phone's settings is open, the phone's keys show the computer's keys that press them.
+- Digits, `*`, `#` and `+` go to a phone as your keyboard's layout types them, so a French or German keyboard dials as
+  an American one does; `+` works in a number. On phones that read one key at a time, a digit pressed before the last
+  one is up is no longer lost.
+- A letter no longer presses a phone's key. A word typed by mistake could open the menu, call or switch the phone off.
+  Menu, Edit, voice and the like are Alt with a letter now, and F3 calls and F4 ends. The number block's plus and minus
+  press neither.
+- F10 and your keyboard's Menu key press a phone's Menu key, where it has one. Alt with an arrow presses the arrow.
+- While a phone has the keyboard, F5 and F7 do nothing, so a miss beside F4 or F6 no longer loads the page again. The
+  browser's own button still does.
+- A key map you changed keeps your lines and takes all others from the new built-in map. The earlier file stays beside
+  it.
+- On the 7610 and the 6600, Shift with an arrow marks text, Shift+F1 copies it and Shift+F2 inserts it.
+- Texts go out and come in during a call.
+- A text for which the phone has no room is kept and sent again once there is room.
+- A call ended while it is still being set up leaves the display. "Calling" could stay there.
+- On Windows the desktop app could stand still after Alt or F10 until Escape or a click. It goes on now.
+- The status bar shows less: the lights, the machine's time and its steps are now in the menu's Status section only.
+- The bar under the phone and the *View* menu are the same for every phone. *Immersive view* is called *Full screen*
+  now.
+- One arrow in the corner hides the bar and brings it back: on a phone always, on a computer in full screen.
+- What you press right after *Start* reaches the phone. In the browser it was lost until the phone's image was read.
+- The 7610's power key is where the phone has it.
+- On an iPhone, the card that explains *Add to Home Screen* is shown in Chrome and Firefox too, and says what it is good
+  for.
+- On a small phone screen a phone is drawn as large as it fits. Some stood there at half that size before.
+
 ## 0.4.9 — 2026-12-29
 
 - *Restore* in a running phone's *Snapshots* asks before the phone starts again: what it has saved since the snapshot is

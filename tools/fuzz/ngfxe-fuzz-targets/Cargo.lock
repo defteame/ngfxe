@@ -779,7 +779,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-app-files"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-app-proto",
  "ngfxe-card",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-app-model"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "keyboard-types",
  "ngfxe-bytes",
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-app-proto"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "libm",
  "ngfxe-app-model",
@@ -822,7 +822,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-args"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "clap",
  "ngfxe-bytes",
@@ -832,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-assembly"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-card",
@@ -860,11 +860,11 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-bluetooth"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-bts"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-core",
@@ -876,18 +876,18 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-bytes"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "ngfxe-c55x-deltas"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-card"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -896,7 +896,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-catalogue"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-desc",
  "ngfxe-digest",
@@ -906,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-content"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-desc",
@@ -918,7 +918,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-cpu-arm"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -929,7 +929,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-cpu-c55x"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-c55x-deltas",
@@ -940,7 +940,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-desc"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-core",
@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-digest"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "md-5",
  "ngfxe-bytes",
@@ -958,7 +958,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-dsp"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-emu-core",
@@ -969,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-dsp-hle-mdi"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-dsp",
@@ -982,14 +982,14 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-bus"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
 ]
 
 [[package]]
 name = "ngfxe-emu-core"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-card",
@@ -999,7 +999,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-instruments"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-machine"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1017,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-proto"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-net-vocab",
@@ -1028,7 +1028,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-script"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-desc",
@@ -1043,7 +1043,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-session"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-assembly",
  "ngfxe-bytes",
@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-spec"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-desc",
@@ -1076,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-state"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-emu-state-derive"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-archive"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "lzma-rust2",
@@ -1110,14 +1110,14 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-cnt"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
 ]
 
 [[package]]
 name = "ngfxe-fmt-dp"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-fat"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "thiserror",
@@ -1135,7 +1135,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-installer"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "ngfxe-bytes",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-lffs"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-phoenix"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1164,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-pm"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-fw-core",
@@ -1173,7 +1173,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-ppm"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1183,7 +1183,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fmt-symbian"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fuzz"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-app-files",
  "ngfxe-app-model",
@@ -1261,7 +1261,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-codec"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "lzma-rust2",
  "lzxd",
@@ -1274,7 +1274,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-core"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1284,7 +1284,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-crypt"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-fw-core",
@@ -1294,7 +1294,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-kb"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-fw-core",
@@ -1302,7 +1302,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-mcu"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1316,7 +1316,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-media"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-card",
  "ngfxe-digest",
@@ -1332,7 +1332,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-vfs"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1343,7 +1343,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-fw-write"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1354,7 +1354,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-gsm"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1362,7 +1362,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-host"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "libc",
  "miniz_oxide 0.9.1",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-hostlink"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "js-sys",
  "ngfxe-bluetooth",
@@ -1394,7 +1394,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-http"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "rustls",
  "rustls-native-certs",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-images"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
@@ -1421,7 +1421,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ip-lead3"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
@@ -1430,7 +1430,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ip-omap"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-bus",
@@ -1441,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ip-tiku"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
@@ -1450,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ip-upp"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
@@ -1460,7 +1460,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ip-wd2"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ipnet"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1481,22 +1481,22 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-isa-arm"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-isa-c55x"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-c55x-deltas",
 ]
 
 [[package]]
 name = "ngfxe-jpeg"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-mdi"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-phonet",
@@ -1504,7 +1504,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-media"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1514,21 +1514,21 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-media-image"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-media",
 ]
 
 [[package]]
 name = "ngfxe-net-vocab"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "ngfxe-node-omap1"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "miniz_oxide 0.9.1",
  "ngfxe-bytes",
@@ -1559,7 +1559,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-node-tiku"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bts",
  "ngfxe-card",
@@ -1601,7 +1601,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-node-upp"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bts",
  "ngfxe-cpu-arm",
@@ -1645,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-node-wd2"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bts",
  "ngfxe-card",
@@ -1683,7 +1683,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-audio"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1691,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-camera"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1700,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-display"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-core",
@@ -1709,7 +1709,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-input"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-core",
@@ -1719,7 +1719,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-mem"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-card",
@@ -1731,7 +1731,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-power"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-rf"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1747,7 +1747,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-sensor"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1755,7 +1755,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-sim"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-card",
  "ngfxe-emu-core",
@@ -1764,7 +1764,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-trace"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-emu-bus",
@@ -1774,7 +1774,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-usb"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1783,7 +1783,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-part-wireless"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bluetooth",
  "ngfxe-digest",
@@ -1795,14 +1795,14 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-parts"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-desc",
 ]
 
 [[package]]
 name = "ngfxe-pc"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "miniz_oxide 0.9.1",
  "ngfxe-bluetooth",
@@ -1818,7 +1818,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-phonet"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
@@ -1827,7 +1827,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-pmic-uem"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
@@ -1836,7 +1836,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-products-upp"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-desc",
  "ngfxe-parts",
@@ -1844,7 +1844,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-registry"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-signing",
@@ -1854,11 +1854,11 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-regs"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-signing"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ring",
@@ -1869,11 +1869,11 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-site-policy"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-skin"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "image-webp",
  "libm",
@@ -1889,11 +1889,11 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-sounds"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-subsys-accline"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
@@ -1904,7 +1904,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-subsys-lead3"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-cpu-c55x",
  "ngfxe-emu-bus",
@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-subsys-radio"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bts",
  "ngfxe-emu-core",
@@ -1930,18 +1930,18 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-syncml"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-media",
 ]
 
 [[package]]
 name = "ngfxe-tcpip"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-testkit"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "libtest-mimic",
@@ -1957,7 +1957,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-transcode"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "miniz_oxide 0.9.1",
  "ngfxe-bytes",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-um"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-core",
@@ -1979,11 +1979,11 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-usb"
-version = "0.4.9"
+version = "0.5.0"
 
 [[package]]
 name = "ngfxe-vnet"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bts",
  "ngfxe-bytes",
@@ -1999,21 +1999,21 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-ws"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
 ]
 
 [[package]]
 name = "ngfxe-xlat"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "hashbrown 0.17.1",
 ]
 
 [[package]]
 name = "ngfxe-xlat-arm"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-digest",
  "ngfxe-isa-arm",
@@ -2022,7 +2022,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-xlat-c55x"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "ngfxe-bytes",
  "ngfxe-cpu-c55x",
@@ -2034,7 +2034,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-xlat-native"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -2048,7 +2048,7 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-zip"
-version = "0.4.9"
+version = "0.5.0"
 dependencies = [
  "miniz_oxide 0.9.1",
  "ngfxe-bytes",
