@@ -41,6 +41,7 @@ public final class ShellTest {
     boolean gives = true;
     boolean ours;
     boolean hushed;
+    String said = "";
 
     @Override
     public boolean take() {
@@ -55,6 +56,11 @@ public final class ShellTest {
     @Override
     public void hush(boolean on) {
       hushed = on;
+    }
+
+    @Override
+    public void say(String words) {
+      said += words;
     }
   }
 
@@ -109,8 +115,13 @@ public final class ShellTest {
     Device d = new Device();
     SoundRules r = new SoundRules(d);
     r.look(10_000, true, false);
-    same(true, r.silence(), "the first time is news");
-    same(false, r.silence(), "the second is not");
+    r.silence("On silent.");
+    r.silence("Headphones.");
+    r.look(10_100, false, false);
+    same("", d.said, "nothing is missed yet, so nothing is said");
+    r.look(10_150, true, false);
+    r.look(10_160, true, false);
+    same("On silent.", d.said, "the first reason, once, with the first sound that is missed");
     r.touched();
     r.look(10_200, true, false);
     same(true, d.hushed && !d.ours, "a touch does not undo it");

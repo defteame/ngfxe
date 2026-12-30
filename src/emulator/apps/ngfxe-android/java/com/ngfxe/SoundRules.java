@@ -7,8 +7,8 @@ package com.ngfxe;
  *
  * <p>The Nokia takes the sound (other programs' music goes down) while it makes a sound, and gives it back some seconds
  * after. A call or an alarm hushes it until that is over; a program that takes the sound for good hushes it until the
- * person touches the Nokia. A device on silent, and headphones pulled out, hush it until the person turns the volume.
- * Hushed, it goes on all the same.
+ * person touches the Nokia. A device on silent, and headphones pulled out, hush it until the person turns the volume,
+ * who is told so once the Nokia makes a sound. Hushed, it goes on all the same.
  */
 final class SoundRules {
   /** How long after its last sound the Nokia gives the device's sound back, ms. */
@@ -25,6 +25,9 @@ final class SoundRules {
     void giveBack();
 
     void hush(boolean on);
+
+    /** Tells the person. */
+    void say(String words);
   }
 
   private final Device device;
@@ -37,6 +40,9 @@ final class SoundRules {
 
   /** Silent mode, or headphones pulled out, and no volume key since. */
   private boolean silenced;
+
+  /** Why, until the person was told. */
+  private String unsaid;
   private boolean calling;
   private boolean hushed;
   private long loudAt;
@@ -51,6 +57,8 @@ final class SoundRules {
     calling = call;
     if (loud) {
       loudAt = now;
+      if (unsaid != null) device.say(unsaid);
+      unsaid = null;
       boolean asks = !ours && !gone && !silenced && !calling && (!refused || now - askedAt >= AGAIN_MS);
       if (asks) {
         askedAt = now;
@@ -81,18 +89,18 @@ final class SoundRules {
     tell();
   }
 
-  /** The device is on silent as the app opens, or its headphones are gone: true where that changes what is heard. */
-  boolean silence() {
-    boolean news = !silenced;
+  /** The device is on silent, or its headphones are gone. {@code why}: what the person is told once a sound is missed. */
+  void silence(String why) {
+    if (!silenced) unsaid = why;
     silenced = true;
     letGo();
     tell();
-    return news;
   }
 
   /** The person turned the volume: they want to hear it. */
   void volume() {
     silenced = false;
+    unsaid = null;
     touched();
   }
 

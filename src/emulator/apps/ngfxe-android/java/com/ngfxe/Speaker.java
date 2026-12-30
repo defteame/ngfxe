@@ -32,7 +32,7 @@ final class Speaker implements SoundRules.Device {
   private final BroadcastReceiver unplugged = new BroadcastReceiver() {
     @Override
     public void onReceive(Context context, Intent intent) {
-      if (rules.silence()) say("Headphones disconnected: the phone is muted. Press a volume key to hear it.");
+      rules.silence("Headphones disconnected: the phone is muted. Press a volume key to hear it.");
     }
   };
 
@@ -70,8 +70,8 @@ final class Speaker implements SoundRules.Device {
 
   private void look() {
     boolean silent = audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL && !headphones();
-    if (silent && !onSilent && rules.silence()) {
-      say("This device is on silent, so the phone is muted. Press a volume key to hear it.");
+    if (silent && !onSilent) {
+      rules.silence("This device is on silent, so the phone is muted. Press a volume key to hear it.");
     }
     onSilent = silent;
     rules.look(SystemClock.elapsedRealtime(), Core.sounding(), audio.getMode() != AudioManager.MODE_NORMAL);
@@ -116,7 +116,8 @@ final class Speaker implements SoundRules.Device {
     Core.hush(on);
   }
 
-  private void say(String words) {
+  @Override
+  public void say(String words) {
     Toast.makeText(window, words, Toast.LENGTH_LONG).show();
   }
 }
