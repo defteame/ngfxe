@@ -517,16 +517,22 @@ pub(super) const C54X: &str = "not enterable: the C54x-compatible mode (C54CM) o
 ///
 /// # Errors
 /// Why the state is not steady.
+#[inline]
 pub fn entry_state(model: CoreModel, r: &Regs, lines: u64) -> Result<(), &'static str> {
-    // each layout's bits known in its own copy
+    // each layout's bits known in its own copy, the Lead3's where it is asked
     if model.is_rev2() {
-        if status::get(StatusLayout::Rev2, r, Mode::C54cm) {
-            return Err(C54X);
-        }
-        steady(StatusLayout::Rev2, r, lines)
+        rev2_entry_state(r, lines)
     } else {
         steady(StatusLayout::Lead3, r, lines)
     }
+}
+
+#[inline(never)]
+fn rev2_entry_state(r: &Regs, lines: u64) -> Result<(), &'static str> {
+    if status::get(StatusLayout::Rev2, r, Mode::C54cm) {
+        return Err(C54X);
+    }
+    steady(StatusLayout::Rev2, r, lines)
 }
 
 /// [`entry_state`] under status layout `lay`.

@@ -373,11 +373,11 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
     let mut truncated = false;
     for &id in cands {
         let Some(r) = ROWS.get(id as usize) else { continue };
-        // each reading leaves the other's own rows out
-        if !r.is_in(rows) {
+        if word & r.mask != r.value {
             continue;
         }
-        if word & r.mask != r.value {
+        // each reading leaves the other's own rows out
+        if !r.is_in(rows) {
             continue;
         }
         if bytes.len() < r.len as usize {
