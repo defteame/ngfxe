@@ -1491,6 +1491,15 @@ fn numpad_multiply_presses_star_in_the_app() {
     );
 }
 
+/// The computer's keyboard on a phone with number keys (`test/computer-keys.mjs`): a kept key map's one changed line,
+/// each line of the built-in one, the digits, `*`, `#` and `+` by the sign on three layouts, and no letter by itself.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn the_computers_keyboard_presses_the_phones_keys() {
+    let test = "web_app::the_computers_keyboard_presses_the_phones_keys";
+    on_die(test, "", &[], &["computer-keys"]);
+}
+
 /// A stopped phone survives a reload, listed with its memory and started from it, in OPFS and in IndexedDB
 /// (`?store=idb`, the fallback without synchronous access handles).
 #[test]

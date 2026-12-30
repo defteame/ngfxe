@@ -189,6 +189,8 @@
 //            closed and opened, stopped and started again (`./communicator.mjs`)
 //   lid-near  (--die a 9500's modem image, its final.nand beside it; --shots DIR) a finger that misses a key opens no
 //            lid, at five sizes of the window, and a tap for the sound opens none either (`./lid-near.mjs`)
+//   computer-keys  (--die any phone's) the computer's keyboard on the phone, in Chrome or WebKit: each line of the key
+//            map, the signs by the layout, and what is kept from the browser (`./computer-keys.mjs`)
 //   pen      (the demo core; --shots DIR) a finger and the mouse on a display that takes touch (`./pen.mjs`)
 //   drawn-keys  (--die any phone's; --camera KEY; --shots DIR) every key of the phone on the drawn phone once, pressed by
 //            the mouse, a finger and its PC key (`./drawn-keys.mjs`)
@@ -296,6 +298,7 @@ import { restoreScene } from "./restore-ask.mjs";
 import { opensScene } from "./opens.mjs";
 import { communicatorScene } from "./communicator.mjs";
 import { lidNearScene } from "./lid-near.mjs";
+import { computerKeys } from "./computer-keys.mjs";
 import { penScene } from "./pen.mjs";
 import { mediaSwitch } from "./media-switch.mjs";
 import { otaScene } from "./ota.mjs";
@@ -5637,6 +5640,7 @@ const needsDie = new Set([
   "drawn-keys",
   "rock-phone",
   "communicator",
+  "computer-keys",
   "lid-near",
   ...["owner-card", "owner-delete", "owner-late-list", "owner-late-write", "owner-take-over", "owner-wait"],
   "owner-restored",
@@ -5810,6 +5814,8 @@ const all = {
       preload: SOUND_TAP,
       shots: opt("--shots", null),
     }),
+  "computer-keys": () =>
+    computerKeys({ page, importDie, steps, at: withQuery(url, "flag.models.next", "on"), browser }),
   pen: () => penScene({ page, url, tap, shots: opt("--shots", null) }),
   keys: test_keys,
   persist: test_persist,
