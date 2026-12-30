@@ -545,7 +545,7 @@
 }
 
 /* the picture: no card behind it (the pictures are cutouts); its shadow its own silhouette, darkened and blurred once,
-   beneath it (the themes' --shadow-photo-*) */
+   beneath it (the themes' --shadow-photo-*), drawn --small times smaller than it is shown (`PhotoPhone.tsx`) */
 
 .photoStage {
   position: relative;
@@ -554,10 +554,12 @@
 .photoShadow {
   position: absolute;
   background-repeat: no-repeat;
-  filter: brightness(0) blur(var(--shadow-photo-blur));
+  filter: brightness(0) blur(calc(var(--shadow-photo-blur) / var(--small)));
   opacity: var(--shadow-photo-opacity);
   /* it falls down in the page, also under a phone that lies on its side there (`../stage/held.tsx`) */
-  transform: translate(calc(var(--down-x, 0) * var(--shadow-photo-y)), calc(var(--down-y, 1) * var(--shadow-photo-y)));
+  transform: translate(calc(var(--down-x, 0) * var(--shadow-photo-y)), calc(var(--down-y, 1) * var(--shadow-photo-y)))
+    scale(var(--small));
+  transform-origin: 0 0;
   pointer-events: none;
 }
 

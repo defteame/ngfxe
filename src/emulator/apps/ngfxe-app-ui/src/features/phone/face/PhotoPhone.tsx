@@ -74,6 +74,10 @@ import { type Laying, behindCut, clipOut, pictureBox } from "../../../model/skin
 import { shadeMask } from "../../../model/skin/shade";
 import { diag, diagNow } from "../../../shared/lib/diag";
 
+/** How many times smaller than it is shown a picture's shadow is drawn. Its blur is 10 to 16 CSS pixels, so the picture
+ *  stays the same to three levels of 255; the glow's near one is 1.5, and it is drawn as it is shown. */
+const SHADOW_SMALL = 4;
+
 /** The style that lays `mask` (`shadeMask`) over the whole of a picture's box. */
 function maskedBy(mask: string): CSSProperties {
   return {
@@ -430,7 +434,21 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         clear={beneath && !under}
       />
     );
-  const silhouette = { left: `${L.cardPad}px`, top: `${L.cardPad}px`, width: `${w}px`, height: `${h}px` };
+  const mask = shown === null ? null : `url("${shown}")`;
+  // the picture's silhouette in its place: its shadow drawn `small` times smaller and shown as much larger
+  // (`Face.module.css`), as a browser holds several copies of what it filters at the size it is laid out at; the vibra
+  // look's anchor and the glow as they are
+  const silhouette = (small: number) =>
+    ({
+      left: `${L.cardPad}px`,
+      top: `${L.cardPad}px`,
+      width: `${w / small}px`,
+      height: `${h / small}px`,
+      backgroundImage: mask ?? undefined,
+      backgroundSize: `${imgW / small}px ${imgH / small}px`,
+      backgroundPosition: `${imgX / small}px ${imgY / small}px`,
+      ...(small === 1 ? {} : { "--small": small }),
+    }) as CSSProperties;
   // the picture's place in its box, and its lights' own over it: over the screen when the display is cut through, else
   // beneath it
   const place = {
@@ -440,23 +458,23 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
     height: `${imgH}px`,
     zIndex: beneath ? 1 : undefined,
   };
-  const mask = shown === null ? null : `url("${shown}")`;
   return (
     <div ref={stageBox} className={styles.photoStage} style={{ padding: `${L.cardPad}px` }}>
       {mask === null
         ? null
-        : [styles.photoShadow, styles.photoVibra, styles.photoGlow].map((layer) => (
+        : (
+            [
+              [styles.photoShadow, SHADOW_SMALL],
+              [styles.photoVibra, 1],
+              [styles.photoGlow, 1],
+            ] as const
+          ).map(([layer, small]) => (
             <div
               key={layer}
               className={layer}
               data-vibra-look={layer === styles.photoVibra ? "" : undefined}
               aria-hidden="true"
-              style={{
-                ...silhouette,
-                backgroundImage: mask,
-                backgroundSize: `${imgW}px ${imgH}px`,
-                backgroundPosition: `${imgX}px ${imgY}px`,
-              }}
+              style={silhouette(small)}
             />
           ))}
       {shown === null ? null : (
