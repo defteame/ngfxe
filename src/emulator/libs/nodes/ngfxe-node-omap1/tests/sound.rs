@@ -19,7 +19,7 @@ use ngfxe_node_omap1::links::port;
 use ngfxe_node_omap1::{Omap1Node, REFERENCE_TICKS, SDRAM_BASE};
 use ngfxe_part_audio::aic23b::{self, reg};
 use ngfxe_part_wireless::outputs::{self, Channel, Output};
-use support::{bytes, later_parts, load_from_before};
+use support::{bytes, later_parts, load_from_before, ms};
 
 const CODE: u32 = SDRAM_BASE + 0x8000;
 /// McBSP1, which has the codec's data, and McBSP3, whose generator is its master clock.
@@ -441,14 +441,28 @@ fn port(p: u16, v: u16) -> [u8; 6] {
 /// phone's sound program lays them, one after the other, or in turn. Beside that the DSP runs
 /// `body` round and round. The port interrupts by `xintm`.
 fn dsp_plays(body: &[u8], apart: bool, cicr: u16, xintm: u16) -> Omap1Node {
-    let sleeps = [
-        0xE59F_5008, // LDR r5, =ARM_CKCTL
-        0xE59F_6008, // LDR r6, =SETARM_IDLE
-        0xE585_6004, // STR r6, [r5, #4]
-        0xEAFF_FFFD, // B to the STR
-        0xFFFE_CE00,
-        0x0800,
-    ];
+    dsp_plays_beside(&SLEEPING, body, apart, cicr, xintm)
+}
+
+/// An MPU that sleeps.
+const SLEEPING: [u32; 6] = [
+    0xE59F_5008, // LDR r5, =ARM_CKCTL
+    0xE59F_6008, // LDR r6, =SETARM_IDLE
+    0xE585_6004, // STR r6, [r5, #4]
+    0xEAFF_FFFD, // B to the STR
+    0xFFFE_CE00,
+    0x0800,
+];
+/// One that asks for the flag of the DSP's first mailbox again and again, which brings the DSP to each question.
+const ASKING: [u32; 4] = [
+    0xE59F_0004, // LDR r0, =the mailboxes
+    0xE1D0_21BC, // LDRH r2, [r0, #0x1C]
+    0xEAFF_FFFD, // B to the LDRH
+    0xFFFC_F000,
+];
+
+/// The same beside an MPU that runs `mpu`.
+fn dsp_plays_beside(mpu: &[u32], body: &[u8], apart: bool, cicr: u16, xintm: u16) -> Omap1Node {
     let mut code = vec![
         0x46, 0x52, // BCLR C54CM
         0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD): the vectors at 0x10800
@@ -485,7 +499,7 @@ fn dsp_plays(body: &[u8], apart: bool, cicr: u16, xintm: u16) -> Omap1Node {
     let ramp = (0..2 * BLOCK).flat_map(|k| (k.wrapping_mul(823)).to_be_bytes());
     let start = Start {
         pieces: vec![
-            (CODE, bytes(&sleeps)),
+            (CODE, bytes(mpu)),
             (RAM + 0x1_0000, code.into()),
             (RAM + 0x1_0400, counts.into()),
             (RAM + 0x1_0800 + 8 * 9, vector.into()),
@@ -571,5 +585,65 @@ fn a_word_taken_late_changes_nothing() {
                 "{went} words late beside {body:02X?}, {cicr:#x}, {xintm}"
             );
         }
+    }
+}
+
+/// The DSP's program itself stops the clock of its serial ports and lets it go on (`DSP_IDLECT2`'s `EN_XORPCK`): what
+/// the codec takes its clock from stands, and with it the port that sends to the codec, as when the MPU does it. A node
+/// saved on the way goes on as the one it was, also in the microsecond in which the DSP did it.
+#[test]
+fn the_dsp_stops_its_ports_clock_and_lets_it_go_on() {
+    // `RPT #32767` and a NOP, three times: some 8 frames
+    let pause = [0x0C, 0x7F, 0xFF, 0x20].repeat(3);
+    let body = [&port(0x4004, 0)[..], &pause, &port(0x4004, 1 << 1), &pause].concat();
+    let beat = ms(1).0 / 1_000;
+    let clocked = |n: &Omap1Node| n.fab().d.mcbsps[2].clock.is_some();
+    let words = |n: &Omap1Node| n.fab().d.mcbsps[0].n_tx;
+    for mpu in [&SLEEPING[..], &ASKING] {
+        let start = || {
+            let mut n = dsp_plays_beside(mpu, &body, true, 0x23, 3);
+            // what its last write asks for is taken in
+            let t = n.now().0 + beat;
+            run(&mut n, t);
+            n
+        };
+        let (mut a, mut b) = (start(), start());
+        let (mut stood, mut went) = (0, 0);
+        for turn in 0..8 {
+            let was = clocked(&a);
+            let mut steps = 0;
+            while clocked(&a) == was {
+                let t = a.now().0 + beat / 8 + 1;
+                run(&mut a, t);
+                steps += 1;
+                assert!(steps < 200_000, "turn {turn}: the clock stays {was}");
+            }
+            for (i, s) in saved(&mut a).iter().enumerate() {
+                let mut r = Loader::new("a node's section", s);
+                b.visit_section(i, &mut r);
+                assert_eq!((r.remaining(), r.into_error()), (0, None));
+            }
+            b.loaded();
+            // past the word that is on its way
+            let t = a.now().0 + FRAME;
+            run(&mut a, t);
+            run(&mut b, t);
+            let from = words(&a);
+            run(&mut a, t + 3 * FRAME);
+            run(&mut b, t + 3 * FRAME);
+            let sent = words(&a) - from;
+            let names = a.sections().iter().map(|s| s.name.to_string()).collect::<Vec<String>>();
+            let other = saved(&mut a).into_iter().zip(saved(&mut b)).zip(names);
+            let differ: Vec<String> = other.filter(|((a, b), _)| a != b).map(|(_, name)| name).collect();
+            assert!(differ.is_empty(), "turn {turn}, beside {:#x}: {differ:?}", mpu[0]);
+            assert_ne!(clocked(&a), was, "turn {turn}: the pause is over");
+            if clocked(&a) {
+                went += sent;
+            } else {
+                stood += sent;
+            }
+        }
+        assert_eq!(stood, 0, "words sent without a clock");
+        assert!(went >= 8, "{went} words sent with it");
     }
 }

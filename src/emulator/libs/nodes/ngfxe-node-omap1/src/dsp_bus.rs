@@ -657,6 +657,7 @@ impl C55xBus for Fab {
             let (ckctl, idlect2) = crate::dsp::clock_registers(&self.d);
             let at = self.d.side.at;
             self.d.side.set_clocks(ckctl, idlect2, at, &mut self.cx.fx);
+            self.d.give_dsp_clocks(at);
         }
         Ok(())
     }
