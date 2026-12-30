@@ -182,6 +182,15 @@ const meet = (a, b, by = 0.5) =>
 const near = (a, b, by) => Math.abs(a - b) <= by;
 const say = (b) => [b.x, b.y, b.w, b.h].map((v) => Math.round(v * 10) / 10).join(" ");
 
+/** The displays and the keys of a page as it was read that lie under `over`, a box of the page's own over the stage. A key
+ *  that the page has a button for is used at that button: its outline at the case's edge may lie under the box, the
+ *  button may not. */
+function hidden(at, over) {
+  const own = (id) => at.keys.filter((k) => k.pill && k.id === id);
+  const keys = over.keys.filter((id) => own(id).length === 0 || own(id).some((k) => meet(over, k)));
+  return [...at.displays.filter((k) => meet(over, k)).map((k) => k.id), ...keys];
+}
+
 /** One box in another, by `by` px. */
 const within = (a, b, by) =>
   a.x >= b.x - by && a.y >= b.y - by && a.x + a.w <= b.x + b.w + by && a.y + a.h <= b.y + b.h + by;
@@ -229,7 +238,7 @@ function wrongWith(at, { opens, finger, lies = 0 }) {
   }
   const notes = at.over.filter((o) => ["noteStrip", "hint", "telephoneNote", "startLine"].includes(o.id));
   for (const n of notes) {
-    const under = [...at.displays.filter((k) => meet(n, k)).map((k) => k.id), ...n.keys];
+    const under = hidden(at, n);
     if (under.length > 0) bad.push({ notes: `${n.id} "${n.name}"`, over: under.slice(0, 6) });
   }
   for (const o of at.over.filter((o) => !notes.includes(o))) {
@@ -677,8 +686,9 @@ async function said({ page, at, phone, window, picture }) {
       await shot(`off-by-${by}`);
       const what = await p.eval(`document.querySelector("[data-off-note]").dataset.offNote`);
       stands(off, `off by its ${by}`, `The ${what} is off`);
-      for (const n of (await p.eval(READ)).over.filter((o) => o.id === "noteStrip" || o.id === "offNote")) {
-        const under = [...(await p.eval(READ)).displays.filter((k) => meet(n, k)).map((k) => k.id), ...n.keys];
+      const now = await p.eval(READ);
+      for (const n of now.over.filter((o) => o.id === "noteStrip" || o.id === "offNote")) {
+        const under = hidden(now, n);
         if (under.length > 0) bad.push({ said: `off by its ${by}: over the phone`, over: under.slice(0, 6) });
       }
       await tap(p, "[data-off-note] button");
