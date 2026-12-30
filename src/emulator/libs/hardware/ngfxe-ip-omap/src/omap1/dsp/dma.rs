@@ -532,12 +532,14 @@ impl DspDma {
     /// it and is off. One that comes while a piece takes its time counts for the next: the piece's data moved at its
     /// start, so what it fed may ask before its end.
     pub fn request(&mut self, line: u16, t: Time, fx: &mut Effects) {
-        self.catch_up(t, fx);
+        self.know();
         for n in 0..CHANNELS {
-            let c = &mut self.ch[n];
-            if c.control() & ccr::SYNC != line {
+            if self.ch[n].control() & ccr::SYNC != line {
                 continue;
             }
+            // the others' pieces end in their own time, which the DSP may not have reached
+            self.end(n, t, fx);
+            let c = &mut self.ch[n];
             // a block that waits for `ENDPROG` has its channel off as TI draws it: the event is kept
             if c.enabled() && !c.waits && c.asked {
                 c.asked = false;
@@ -678,27 +680,32 @@ impl DspDma {
     /// The pieces that end by `t`.
     pub fn catch_up(&mut self, t: Time, fx: &mut Effects) {
         self.know();
-        let apart = self.apart();
         for n in self.marks.busy() {
-            let c = &mut self.ch[n];
-            if c.end > t.0 {
-                continue;
+            self.end(n, t, fx);
+        }
+    }
+
+    /// Channel `n`'s piece, if it ends by `t`.
+    fn end(&mut self, n: usize, t: Time, fx: &mut Effects) {
+        let apart = self.apart();
+        let c = &mut self.ch[n];
+        if !c.busy || c.end > t.0 {
+            return;
+        }
+        c.busy = false;
+        let owed = core::mem::take(&mut c.owed);
+        if owed & event::BLOCK != 0 {
+            if c.control() & ccr::AUTO_INIT == 0 {
+                c.r[reg::CCR] &= !ccr::EN;
+            } else if c.control() & (ccr::REPEAT | ccr::END_PROG) != 0 {
+                c.begin(apart);
+            } else {
+                c.waits = true;
             }
-            c.busy = false;
-            let owed = core::mem::take(&mut c.owed);
-            if owed & event::BLOCK != 0 {
-                if c.control() & ccr::AUTO_INIT == 0 {
-                    c.r[reg::CCR] &= !ccr::EN;
-                } else if c.control() & (ccr::REPEAT | ccr::END_PROG) != 0 {
-                    c.begin(apart);
-                } else {
-                    c.waits = true;
-                }
-            }
-            self.mark(n);
-            if owed != 0 {
-                self.tell(n, owed, fx);
-            }
+        }
+        self.mark(n);
+        if owed != 0 {
+            self.tell(n, owed, fx);
         }
     }
 

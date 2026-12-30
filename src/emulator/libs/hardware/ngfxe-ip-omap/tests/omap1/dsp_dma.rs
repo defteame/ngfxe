@@ -207,6 +207,28 @@ fn an_event_moves_an_element_or_with_fs_a_frame() {
 }
 
 #[test]
+fn an_event_ends_no_other_channels_piece() {
+    let (mut b, mut d) = (Bench::new("dsp"), dma());
+    ONE.set(&mut b, &mut d, INCREMENT | ccr::EN);
+    let asked = Copy {
+        n: 4,
+        src: 0x1_3000,
+        dst: 0x1000,
+        ..ONE
+    };
+    asked.set(&mut b, &mut d, INCREMENT | 2 | ccr::EN);
+    assert_eq!(work(&mut b, &mut d).0, N);
+    let ends = d.next_due();
+    // a peripheral is ahead of the DSP, whose DMA it asks
+    d.request(2, Time(ends.0 + 5), &mut b.cx.fx);
+    b.drain();
+    assert_eq!(work(&mut b, &mut d).0, 4);
+    assert!(d.next_burst(false).is_none(), "the first piece takes its time");
+    b.advance(&mut d, ends.0);
+    assert_eq!(work(&mut b, &mut d).0, N);
+}
+
+#[test]
 fn an_event_before_the_last_one_was_served_turns_the_channel_off() {
     let (mut b, mut d) = (Bench::new("dsp"), dma());
     ONE.set(&mut b, &mut d, INCREMENT | ccr::EN | 8);
