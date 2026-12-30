@@ -118,11 +118,13 @@ impl Timed {
         let board = a.resolved.board;
         for one in keys.split([',', ' ']).filter(|k| !k.is_empty()) {
             let w: Vec<&str> = one.split(':').collect();
-            let [at, name, hold @ ..] = &w[..] else {
-                return Err(format!("{one}: MS:NAME[:HOLD]"));
+            let ([at, name], hold) = match w[..] {
+                [at, name] => ([at, name], None),
+                [at, name, hold] => ([at, name], Some(hold)),
+                _ => return Err(format!("{one}: MS:NAME[:HOLD]")),
             };
             let ms = |v: &str| v.parse::<u64>().map(|n| n * MS).map_err(|e| format!("{one}: {e}"));
-            let (at, hold) = (ms(at)?, hold.first().map_or(Ok(120 * MS), |h| ms(h))?);
+            let (at, hold) = (ms(at)?, hold.map_or(Ok(120 * MS), ms)?);
             let mut push = |at: u64, input: Input| {
                 a.machine.push_input(InputEvent {
                     at,
@@ -166,7 +168,7 @@ impl Timed {
                 .keys
                 .keys
                 .iter()
-                .position(|k| k.name == *name)
+                .position(|k| k.name == name)
                 .ok_or(format!("no key {name}"))? as u16;
             // a key wired to the modem, as the power key is
             let to_modem = board.keys.keys[usize::from(id)].wires.iter().any(|w| w.0 == "cmt");
@@ -391,23 +393,73 @@ fn clock() -> String {
     }
 }
 
+/// The options of `phone` that a value follows.
+#[cfg(not(target_arch = "wasm32"))]
+const VALUED: [&str; 9] = [
+    "--to",
+    "--card",
+    "--rtc",
+    "--keys",
+    "--shots",
+    "--copies",
+    "--pages",
+    "--mpu-xlat",
+    "--dsp-xlat",
+];
+
+/// Whether `phone` knows each option of `args`, once each, and each one's value is there.
+#[cfg(not(target_arch = "wasm32"))]
+fn known(args: &[String]) -> Result<(), String> {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut it = args.iter().map(String::as_str);
+    while let Some(a) = it.next() {
+        if seen.contains(&a) {
+            return Err(format!("phone has {a} twice"));
+        }
+        if VALUED.contains(&a) {
+            it.next()
+                .filter(|v| !v.starts_with("--"))
+                .ok_or(format!("{a} needs a value"))?;
+        } else if a != "--every-access" {
+            return Err(format!("phone doesn't know {a}"));
+        }
+        seen.push(a);
+    }
+    Ok(())
+}
+
+/// A list of seconds, each of them within the run of `to`.
+#[cfg(not(target_arch = "wasm32"))]
+fn seconds(name: &str, list: Option<String>, to: u64) -> Result<Vec<u64>, String> {
+    let list = list.unwrap_or_default();
+    let of = |s: &str| match s.parse() {
+        Ok(n) if (1..=to).contains(&n) => Ok(n),
+        _ => Err(format!("{name}: {s} is no second of a run of {to}")),
+    };
+    list.split(',').filter(|s| !s.is_empty()).map(of).collect()
+}
+
 /// `phone NOR NAND --to SECONDS [--card FILE] [--rtc "SECONDS MAR HAR CAL"] [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
 /// [--pages SECONDS,...] [--mpu-xlat on|off|check] [--dsp-xlat on|off]`: each second of the phone's time with the host's clock at its end,
 /// the machine's thread's and the whole process's processor time, and the counts. The pictures are kept and the copies
 /// of the machine timed between the seconds, three at each of `--copies`, with the sum of its whole state.
 /// `--every-access` lets no access go on without a device phase. `--pages` shows how the engine's software maps its
 /// memory and where its MPU runs ([`crate::pages`]). `--mpu-xlat` says how the engine's MPU runs ([`Timed::mpu_xlat`]);
-/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]).
+/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]). What it doesn't
+/// know, or can't use, ends the command before the phone starts.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
     let value = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
-    let [nor, nand, ..] = args else {
+    let [nor, nand, options @ ..] = args else {
         return Err(String::from("phone NOR NAND --to SECONDS [--keys LIST]"));
     };
+    known(options)?;
     let read = |p: &String| std::fs::read(p).map_err(|e| format!("{p}: {e}"));
     let to: u64 = value("--to")
         .and_then(|v| v.parse().ok())
         .ok_or("phone needs --to SECONDS")?;
+    let copies = seconds("--copies", value("--copies"), to)?;
+    let pages = seconds("--pages", value("--pages"), to)?;
     let spawn = Spawner::new(|job| {
         std::thread::spawn(job);
     });
@@ -436,10 +488,6 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         )
     };
     let shots = value("--shots");
-    let copies = value("--copies").unwrap_or_default();
-    let copies: Vec<u64> = copies.split(',').filter_map(|s| s.parse().ok()).collect();
-    let pages = value("--pages").unwrap_or_default();
-    let pages: Vec<u64> = pages.split(',').filter_map(|s| s.parse().ok()).collect();
     println!("SECOND\tclock\twall ms\tthread ms\tprocess ms\t{}", COLUMNS.join("\t"));
     for s in 1..=to {
         let (wall, c) = (std::time::Instant::now(), cpu());
@@ -486,4 +534,30 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::{known, seconds};
+
+    #[test]
+    fn what_the_command_does_not_know_ends_it() {
+        let ask = |l: &str| known(&l.split_whitespace().map(String::from).collect::<Vec<_>>());
+        assert_eq!(ask("--to 5 --every-access --copies 1,5"), Ok(()));
+        assert_eq!(ask("--to 5 --hangup 3"), Err("phone doesn't know --hangup".into()));
+        assert_eq!(ask("--to 5 call:3"), Err("phone doesn't know call:3".into()));
+        assert_eq!(ask("--to --every-access"), Err("--to needs a value".into()));
+        assert_eq!(ask("--keys"), Err("--keys needs a value".into()));
+        assert_eq!(ask("--to 5 --to 6"), Err("phone has --to twice".into()));
+    }
+
+    #[test]
+    fn a_second_outside_the_run_ends_it() {
+        let ask = |l: &str| seconds("--copies", Some(l.into()), 5);
+        assert_eq!(ask("1,5"), Ok(vec![1, 5]));
+        assert_eq!(seconds("--copies", None, 5), Ok(vec![]));
+        for l in ["6", "0", "1,x", "1.5"] {
+            assert!(ask(l).is_err(), "{l}");
+        }
+    }
 }
