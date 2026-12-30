@@ -31,6 +31,7 @@ describe("a phone the program was ended in", () => {
     h.core.refresh();
     await new Promise((ok) => setTimeout(ok, 30));
     expect(h.open).not.toHaveBeenCalled();
+    expect(h.store.getState().goesOn).toBe(false);
     expect(h.store.getState().phone).toBeNull();
   });
 
@@ -48,11 +49,16 @@ describe("a phone the program was ended in", () => {
     const h = await pageOf(KEY(whole), (l) => ({ ...l, phones: [], busy: true }));
     await new Promise((ok) => setTimeout(ok, 30));
     expect(h.open).not.toHaveBeenCalled();
+    // the start's view stays meanwhile
+    expect(h.store.getState().goesOn).toBe(true);
     h.core.refresh();
     await vi.waitFor(() => {
       expect(h.open).toHaveBeenCalledTimes(1);
     });
     expect(h.open.mock.calls[0]?.[2]).toBe("resume");
+    await vi.waitFor(() => {
+      expect(h.store.getState().goesOn).toBe(false);
+    });
     // once: a later listing starts nothing
     h.store.getState().stop(true);
     await vi.waitFor(() => {
@@ -68,6 +74,7 @@ describe("a phone the program was ended in", () => {
     h.core.refresh();
     await new Promise((ok) => setTimeout(ok, 30));
     expect(h.open).not.toHaveBeenCalled();
+    expect(h.store.getState().goesOn).toBe(false);
     expect(h.store.getState().message).toBeNull();
   });
 });

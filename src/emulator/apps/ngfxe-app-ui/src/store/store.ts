@@ -283,6 +283,9 @@ const ANSWERED: ReadonlySet<PhoneCommand["cmd"]> = new Set([
  *  command, so its notice is the next one the page hears. */
 const ANSWER_MS = 1500;
 
+/** The start's view waits no longer than this for the phone the program was ended in. */
+const GOES_ON_MS = 8_000;
+
 /** The windows whose commands have the network bring the phone something, answered or read on the phone: a menu that
  *  stands over it goes with the command (`showPhone`), as it does for a file sent (`./content.ts`) and for the
  *  operator's settings. */
@@ -901,9 +904,17 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
      *  first listing may come before every phone is read). The core starts it from power-on where that moment is no
      *  good, and says so. */
     const goOn = (key: string) => {
+      const over = () => {
+        set({ goesOn: false });
+      };
+      setTimeout(over, GOES_ON_MS);
       const settled = () => {
-        if (cardOf(get(), key) === undefined) return !get().scanning;
-        void get().startPhone(key, "resume");
+        if (cardOf(get(), key) !== undefined) {
+          void get().startPhone(key, "resume").finally(over);
+          return true;
+        }
+        if (get().scanning) return false;
+        over();
         return true;
       };
       if (settled()) return;
@@ -953,6 +964,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...uiSlice(set, get, core, deps.prefs),
       ...skinsSlice(core, set, get),
       phase: "starting",
+      goesOn: false,
       startError: null,
       info: null,
       gateway: null,
@@ -1017,6 +1029,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             draft: selected === null ? { ...lib.defaults } : optionsFor(lib, selected),
             shortcuts: core.shortcuts(),
             phase: "ready",
+            goesOn: info.left !== null,
             // a host that installs nothing (its `ready` says so) offers no install
             content: { ...get().content, available: get().content.available && info.capabilities.includes("content") },
             // the DSP as the core runs it now (a host that keeps the choice, `host_dsp`: its own)

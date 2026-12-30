@@ -5,11 +5,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { COLUMNS, ROWS, WORDMARK_PATH } from "@ngfxe/brand/wordmark";
 
+import { modelPage } from "../test/app";
 import { Starting } from "./Starting";
 
 const drawing = readFileSync(join(import.meta.dirname, "../../../ngfxe-android/res/drawable/wordmark.xml"), "utf8");
@@ -38,6 +39,19 @@ describe("the start", () => {
     render(<Starting />);
     expect(document.querySelector("[data-start-mark]")).toBeNull();
     screen.getByText("Starting the emulator…");
+  });
+
+  it("stays while the phone the program was ended in is looked for", async () => {
+    const { h } = await modelPage();
+    expect(screen.queryByText("Starting the emulator…")).toBeNull();
+    act(() => {
+      h.store.setState({ goesOn: true });
+    });
+    screen.getByText("Starting the emulator…");
+    act(() => {
+      h.store.setState({ goesOn: false });
+    });
+    expect(screen.queryByText("Starting the emulator…")).toBeNull();
   });
 });
 

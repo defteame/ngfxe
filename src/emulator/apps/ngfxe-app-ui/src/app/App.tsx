@@ -153,6 +153,7 @@ function AppBody() {
   const store = useAppStore();
   const core = useCore();
   const phase = useApp((s) => s.phase);
+  const goesOn = useApp((s) => s.goesOn);
   const startError = useApp((s) => s.startError);
   const silent = useApp((s) => s.storageSilent);
   const stage = useApp((s) => s.stage);
@@ -257,7 +258,7 @@ function AppBody() {
         </Suspense>
       </TooltipProvider>
     );
-  if (phase === "starting") return <Starting silent={silent} />;
+  if (phase === "starting" || (goesOn && !running)) return <Starting silent={silent} />;
   if (phase === "failed")
     return (
       <StartFailure

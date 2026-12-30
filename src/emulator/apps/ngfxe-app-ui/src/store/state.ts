@@ -1180,6 +1180,9 @@ export interface AppState
     SkinsSlice,
     UiSlice {
   phase: "starting" | "ready" | "failed";
+  /** The phone the program was ended in is still being looked for and started (`CoreInfo.left`): the start's view stays
+   *  until then, so no start page comes and goes before it. */
+  goesOn: boolean;
   startError: string | null;
   info: CoreInfo | null;
   /** The way to the site's gateway as the web core last said it (null: nothing said; it works, or the host reaches
