@@ -14,6 +14,7 @@ pub mod intc;
 pub mod latches;
 pub mod lcd;
 pub mod mailbox;
+mod marks;
 pub mod mcbsp;
 pub mod mcsi;
 pub mod mmc;

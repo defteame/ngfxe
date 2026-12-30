@@ -3,6 +3,7 @@
 //! The system DMA.
 
 use ngfxe_device_bench::{Bench, NoDevices, round_trip};
+use ngfxe_digest::mix::SplitMix64;
 use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Le, NoObserver, Region, Stores, View, kind};
 use ngfxe_emu_core::{
     AccessAttrs, AccessCtx, AddrSpace, ClockDomain, Ctx, MasterId, NetId, Origin, Time, Timed, ViewId, Width,
@@ -445,4 +446,116 @@ fn a_burst_moves_its_elements_through_the_bus() {
         }
         assert_eq!(d.n_elements, 4);
     }
+}
+
+/// What a program, the blocks and time do to the controller.
+#[derive(Clone, Copy, Debug)]
+enum Does {
+    Writes(u32, u32),
+    Reads(u32),
+    Asks(u16),
+    Withdraws(u16),
+    /// The next piece moves, or its second element fails.
+    Moves(bool),
+    /// Until the next piece's end, or so many ticks.
+    Waits(Option<u64>),
+    LcdFrameEnds(usize),
+}
+
+impl Does {
+    /// One of them by chance: transfers of a few elements on the first requests' lines, stopped, changed and started
+    /// again whatever they are at.
+    fn by(g: &mut SplitMix64) -> Does {
+        let mut below = |n: u64| g.next_u64() % n;
+        let channel = STRIDE * below(9) as u32;
+        let bits = below(1 << 16) as u32;
+        match below(16) {
+            0..=2 => {
+                let on = [u32::from(ccr::EN), u32::from(ccr::EN), 0][below(3) as usize];
+                let line = [0, 0, 1, 2][below(4) as usize];
+                let how = u32::from(ccr::FS | ccr::AUTO_INIT | ccr::REPEAT | ccr::END_PROG);
+                Does::Writes(channel + reg::CCR, INCREMENT | bits & how | line | on)
+            }
+            3 => Does::Writes(channel + reg::CICR, bits & 0x3F),
+            4 => Does::Writes(channel + reg::CSSA_L + 8, bits & 3),
+            5 => Does::Writes(channel + reg::CSSA_L + 10, bits & 3),
+            6 => Does::Reads(channel + reg::CSR),
+            7 => Does::Asks(1 + (bits & 1) as u16),
+            8 => Does::Withdraws(1 + (bits & 1) as u16),
+            9..=11 => Does::Moves(bits & 0xF == 0),
+            12 | 13 => Does::Waits(None),
+            14 => Does::Waits(Some(below(20))),
+            _ if bits & 3 == 0 => Does::LcdFrameEnds(below(2) as usize),
+            _ if bits & 3 == 1 => Does::Reads(LCD),
+            _ => Does::Writes(LCD, bits & 0x47),
+        }
+    }
+
+    fn to(self, b: &mut Bench, d: &mut Dma) -> Option<usize> {
+        match self {
+            Does::Writes(off, v) => b.wr16(d, off, v),
+            Does::Reads(off) => {
+                let _ = b.rd16(d, off);
+            }
+            Does::Asks(line) => d.request(line, Time(b.t), &mut b.cx.fx),
+            Does::Withdraws(line) => d.withdraw(line),
+            Does::Moves(fails) => {
+                let mut burst = d.next_burst()?;
+                while burst.count > u16::from(fails) {
+                    burst.step();
+                }
+                d.done(&burst, fails, Time(b.t), &mut b.cx.fx);
+                b.drain();
+                return Some(burst.channel);
+            }
+            Does::Waits(ticks) => {
+                let until = ticks.map_or(d.next_due(), |n| Time(b.t + n));
+                if until != Time::NEVER {
+                    b.advance(d, until.0);
+                }
+            }
+            Does::LcdFrameEnds(n) => d.lcd_frame_end(n, &mut b.cx.fx),
+        }
+        b.drain();
+        None
+    }
+}
+
+/// The controller keeps in mind which channels are on and under way, and looks at those alone. One that a load leaves
+/// nothing in mind before each step does the same, and the interrupts are the ones the channels' status asks for.
+#[test]
+fn what_it_keeps_in_mind_of_its_channels_is_what_they_are() {
+    let mut g = SplitMix64(7);
+    let (mut b, mut b2) = (Bench::new("omap1"), Bench::new("omap1"));
+    let (mut d, mut anew) = (dma(&mut b), dma(&mut b2));
+    let mut moved = [0; 9];
+    for step in 0..40_000 {
+        round_trip("dma", &mut d, &mut anew);
+        let does = Does::by(&mut g);
+        let went = does.to(&mut b, &mut d);
+        assert_eq!(went, does.to(&mut b2, &mut anew), "step {step}: {does:?}");
+        assert_eq!(d, anew, "step {step}: {does:?}");
+        assert_eq!(
+            (d.next_due(), d.has_work()),
+            (anew.next_due(), anew.has_work()),
+            "step {step}: {does:?}"
+        );
+        for line in 0..LINES {
+            let asks = if line == 6 {
+                d.lcd_ctrl & lcd::FRAME_IT_IE != 0 && d.lcd_ctrl & (lcd::FRAME_1 | lcd::FRAME_2) != 0
+            } else {
+                (line..9).step_by(6).any(|n| d.ch[n].csr & !event::SYNC != 0)
+            };
+            assert_eq!(
+                b.fab.is_pending(line as u16 + 1),
+                asks,
+                "step {step}: {does:?}, line {line}"
+            );
+        }
+        assert_eq!(b.fab.pending, b2.fab.pending);
+        if let Some(n) = went {
+            moved[n] += 1;
+        }
+    }
+    assert!(moved.iter().all(|n| *n > 100), "{moved:?}");
 }

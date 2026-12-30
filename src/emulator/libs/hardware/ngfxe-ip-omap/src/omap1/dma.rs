@@ -32,6 +32,8 @@
 use ngfxe_emu_bus::{Bus, BusObserver, ByteOrder, Device, DeviceSet, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, AccessCtx, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
 
+use super::marks::Marks;
+
 /// Its base \[C:doc: SPRU674 §6\].
 pub const BASE: u32 = 0xFFFE_D800;
 /// Its window: the channels, the LCD's at [`LCD`], [`GCR`].
@@ -343,6 +345,9 @@ pub struct Dma {
     /// Elements moved.
     #[state]
     pub n_elements: u64,
+    /// The channels to look at.
+    #[state]
+    marks: Marks<CHANNELS>,
 }
 
 impl Dma {
@@ -363,7 +368,30 @@ impl Dma {
             lines: 0,
             turn: 0,
             n_elements: 0,
+            marks: Marks::NONE,
         }
+    }
+
+    /// Channel `n` was written, moved or came to an end.
+    #[inline]
+    const fn mark(&mut self, n: usize) {
+        let c = &self.ch[n];
+        self.marks.set(n, c.enabled(), c.busy);
+    }
+
+    /// After a load, which left every mark.
+    #[inline]
+    fn know(&mut self) {
+        if self.marks.unknown() {
+            self.marks = Marks::NONE;
+            for n in 0..CHANNELS {
+                self.mark(n);
+            }
+        }
+        debug_assert!(
+            (0..CHANNELS).all(|n| self.marks.has(n, self.ch[n].enabled(), self.ch[n].busy)),
+            "a channel changed and was not marked"
+        );
     }
 
     /// Request line `line` (1 to 31, table 9) asks at `t`: every channel on it keeps the request or, with one not yet
@@ -371,16 +399,20 @@ impl Dma {
     /// start, so what it fed may ask before its end.
     pub fn request(&mut self, line: u16, t: Time, fx: &mut Effects) {
         self.catch_up(t, fx);
+        let mut dropped = false;
         for c in &mut self.ch {
             if c.ccr & ccr::SYNC != line {
                 continue;
             }
             if c.enabled() {
+                dropped |= c.asked;
                 c.csr |= if c.asked { event::DROP & c.cicr } else { event::SYNC };
             }
             c.asked = true;
         }
-        self.settle(fx);
+        if dropped {
+            self.settle(fx);
+        }
     }
 
     /// Request line `line` fell with its request not served: no channel keeps it.
@@ -398,16 +430,15 @@ impl Dma {
     /// Whether a channel that is on waits for request `line`.
     #[must_use]
     pub fn listens(&self, line: u16) -> bool {
-        self.ch.iter().any(|c| c.enabled() && c.ccr & ccr::SYNC == line)
+        let mut on = self.marks.on_after(0).map(|n| &self.ch[n]);
+        on.any(|c| c.enabled() && c.ccr & ccr::SYNC == line)
     }
 
     /// The next piece of work, the channels in turn; `None` when none is ready or the clock stands.
     pub fn next_burst(&mut self) -> Option<Burst> {
         self.clock?;
-        let first = usize::from(self.turn);
-        let n = (1..=CHANNELS)
-            .map(|k| (first + k) % CHANNELS)
-            .find(|n| self.ch[*n].ready())?;
+        self.know();
+        let n = self.marks.on_after(self.turn).find(|n| self.ch[*n].ready())?;
         Some(Burst {
             channel: n,
             at: self.ch[n],
@@ -470,10 +501,12 @@ impl Dma {
         if failed {
             c.ccr &= !ccr::EN;
             c.csr = c.csr & !event::SYNC | event::TOUT & c.cicr;
+            self.mark(b.channel);
             self.settle(fx);
             return;
         }
-        if c.left == c.en && c.frames == 1 {
+        let starts_last = c.left == c.en && c.frames == 1;
+        if starts_last {
             c.csr |= event::LAST & c.cicr;
         }
         let half = c.en / 2;
@@ -493,15 +526,22 @@ impl Dma {
         }
         c.busy = true;
         c.end = clock.map_or(t.0, |k| k.edge_time(t, u64::from(moved) * ELEMENT_CLOCKS).0);
-        self.settle(fx);
+        self.mark(b.channel);
+        if starts_last {
+            self.settle(fx);
+        }
     }
 
     /// The pieces that end by `t`.
     fn catch_up(&mut self, t: Time, fx: &mut Effects) {
-        for c in &mut self.ch {
-            if !c.busy || c.end > t.0 {
+        self.know();
+        let mut ended = false;
+        for n in self.marks.busy() {
+            let c = &mut self.ch[n];
+            if c.end > t.0 {
                 continue;
             }
+            ended = true;
             c.busy = false;
             c.csr = c.csr & !event::SYNC | c.owed & c.cicr;
             if c.asked {
@@ -517,11 +557,15 @@ impl Dma {
                 }
             }
             c.owed = 0;
+            self.mark(n);
         }
-        self.settle(fx);
+        if ended {
+            self.settle(fx);
+        }
     }
 
-    /// The interrupt lines follow the channels' status.
+    /// The interrupt lines follow the channels' status: said wherever a bit of one but `SYNC`, or the LCD's control, may
+    /// have moved.
     fn settle(&mut self, fx: &mut Effects) {
         let mut lines = 0u8;
         for (n, c) in self.ch.iter().enumerate() {
@@ -533,6 +577,9 @@ impl Dma {
             lines |= 1 << 6;
         }
         let moved = lines ^ self.lines;
+        if moved == 0 {
+            return;
+        }
         self.lines = lines;
         for (n, net) in self.irqs.iter().enumerate() {
             if let Some(net) = *net
@@ -670,6 +717,7 @@ impl Dma {
                 reg::CPC | reg::CSR => fx.count_ro_write(),
                 _ => c.set[((r - reg::CSSA_L) / 2) as usize] = v,
             }
+            self.mark(n);
         } else {
             match off {
                 GCR => self.gcr = v & 0x0C,
@@ -848,14 +896,8 @@ impl Device for Dma {
 
 impl Timed for Dma {
     fn next_due(&self) -> Time {
-        Time(
-            self.ch
-                .iter()
-                .filter(|c| c.busy)
-                .map(|c| c.end)
-                .min()
-                .unwrap_or(Time::NEVER.0),
-        )
+        let ends = self.marks.busy().map(|n| &self.ch[n]).filter(|c| c.busy);
+        Time(ends.fold(Time::NEVER.0, |due, c| due.min(c.end)))
     }
 
     fn advance(&mut self, now: Time, cx: &mut Ctx) {

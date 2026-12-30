@@ -5,6 +5,7 @@
 use std::ops::Range;
 
 use ngfxe_device_bench::{Bench, round_trip};
+use ngfxe_digest::mix::SplitMix64;
 use ngfxe_emu_core::{ClockDomain, Ctx, NetId, ResetKind, Time, Timed, Width};
 use ngfxe_ip_omap::omap1::dma::{ccr, event};
 use ngfxe_ip_omap::omap1::dsp::dma::{
@@ -474,4 +475,100 @@ fn the_registers_read_as_written_and_a_reset_ends_everything() {
     assert_eq!(d.next_due(), Time::NEVER);
     assert!(d.next_burst(false).is_none());
     assert_eq!((b.rd16(&mut d, at(N, reg::CEN)), d.n_elements), (0, 4));
+}
+
+/// What a program, the peripherals and time do to the controller.
+#[derive(Clone, Copy, Debug)]
+enum Does {
+    Writes(u32, u16),
+    Reads(u32),
+    Asks(u16),
+    /// The next piece moves, while the controller rests or not, or its second element fails.
+    Moves {
+        rests: bool,
+        fails: bool,
+    },
+    /// Until the next piece's end that shows, or so many ticks.
+    Waits(Option<u64>),
+}
+
+impl Does {
+    /// One of them by chance: transfers of a few elements on two events, one of a serial port, stopped, changed and
+    /// started again whatever they are at.
+    fn by(g: &mut SplitMix64) -> Does {
+        let mut below = |n: u64| g.next_u64() % n;
+        let (n, bits) = (below(6) as usize, below(1 << 16) as u16);
+        match below(14) {
+            0..=2 => {
+                let on = [ccr::EN, ccr::EN, 0][below(3) as usize];
+                let line = [0, 0, 8, 2][below(4) as usize];
+                let how = ccr::FS | ccr::AUTO_INIT | ccr::REPEAT | ccr::END_PROG | PRIO;
+                Does::Writes(at(n, reg::CCR), INCREMENT | bits & how | line | on)
+            }
+            3 => Does::Writes(at(n, reg::CICR), bits & 0x3F),
+            4 => Does::Writes(at(n, reg::CEN), bits & 3),
+            5 => Does::Writes(at(n, reg::CFN), bits & 3),
+            6 => Does::Reads(at(n, reg::CSR)),
+            7 => Does::Asks([8, 2][usize::from(bits & 1)]),
+            8..=10 => Does::Moves {
+                rests: bits & 0x30 == 0,
+                fails: bits & 0xF == 0,
+            },
+            11 | 12 => Does::Waits(None),
+            _ => Does::Waits(Some(below(20))),
+        }
+    }
+
+    fn to(self, b: &mut Bench, d: &mut DspDma) -> Option<usize> {
+        match self {
+            Does::Writes(off, v) => b.wr16(d, off, u32::from(v)),
+            Does::Reads(off) => {
+                let _ = b.rd16(d, off);
+            }
+            Does::Asks(line) => ask(b, d, line),
+            Does::Moves { rests, fails } => {
+                let mut burst = d.next_burst(rests)?;
+                while burst.count > u16::from(fails) {
+                    burst.step();
+                }
+                let clock = ClockDomain::new(1, 1).expect("a clock");
+                d.done(&burst, fails, Time(b.t), clock, &mut b.cx.fx);
+                b.drain();
+                return Some(burst.channel);
+            }
+            Does::Waits(ticks) => {
+                let until = ticks.map_or(d.next_due(), |n| Time(b.t + n));
+                if until != Time::NEVER {
+                    b.advance(d, until.0);
+                }
+            }
+        }
+        None
+    }
+}
+
+/// The controller keeps in mind which channels are on and under way, and looks at those alone. One that a load leaves
+/// nothing in mind before each step does the same.
+#[test]
+fn what_it_keeps_in_mind_of_its_channels_is_what_they_are() {
+    let mut g = SplitMix64(11);
+    let (mut b, mut b2) = (Bench::new("dsp"), Bench::new("dsp"));
+    let (mut d, mut anew) = (dma(), dma());
+    let mut moved = [0; CHANNELS];
+    for step in 0..40_000 {
+        round_trip("dsp-dma", &mut d, &mut anew);
+        let does = Does::by(&mut g);
+        let went = does.to(&mut b, &mut d);
+        assert_eq!(went, does.to(&mut b2, &mut anew), "step {step}: {does:?}");
+        assert_eq!(d, anew, "step {step}: {does:?}");
+        assert_eq!(d.next_due(), anew.next_due(), "step {step}: {does:?}");
+        for line in [8, 2] {
+            assert_eq!(d.untold(line, 9), anew.untold(line, 9), "step {step}: {does:?}");
+        }
+        if let Some(n) = went {
+            moved[n] += 1;
+        }
+    }
+    assert_eq!(b.fab.log.len(), b2.fab.log.len());
+    assert!(moved.iter().all(|n| *n > 100), "{moved:?}");
 }

@@ -28,6 +28,7 @@ use ngfxe_emu_bus::{Device, Fidelity, Rung};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
 
 use super::super::dma::{ccr, event};
+use super::super::marks::Marks;
 
 /// The channels.
 pub const CHANNELS: usize = 6;
@@ -460,6 +461,9 @@ pub struct DspDma {
     /// Accesses the DSP's bus refused.
     #[state]
     pub n_refused: u64,
+    /// The channels to look at.
+    #[state]
+    marks: Marks<CHANNELS>,
 }
 
 impl DspDma {
@@ -475,7 +479,30 @@ impl DspDma {
             n_blocks: 0,
             n_drops: 0,
             n_refused: 0,
+            marks: Marks::NONE,
         }
+    }
+
+    /// Channel `n` was written, moved or came to an end.
+    #[inline]
+    const fn mark(&mut self, n: usize) {
+        let c = &self.ch[n];
+        self.marks.set(n, c.enabled(), c.busy);
+    }
+
+    /// After a load, which left every mark.
+    #[inline]
+    fn know(&mut self) {
+        if self.marks.unknown() {
+            self.marks = Marks::NONE;
+            for n in 0..CHANNELS {
+                self.mark(n);
+            }
+        }
+        debug_assert!(
+            (0..CHANNELS).all(|n| self.marks.has(n, self.ch[n].enabled(), self.ch[n].busy)),
+            "a channel changed and was not marked"
+        );
     }
 
     const fn apart(&self) -> bool {
@@ -517,6 +544,7 @@ impl DspDma {
                 c.r[reg::CCR] &= !ccr::EN;
                 c.r[reg::CSR] &= !event::SYNC;
                 self.n_drops = self.n_drops.wrapping_add(1);
+                self.mark(n);
                 self.tell(n, event::DROP, fx);
                 continue;
             }
@@ -529,9 +557,8 @@ impl DspDma {
 
     /// The channel whose turn it is, of those that are ready.
     fn chosen(&self, rests: bool) -> Option<usize> {
-        let first = usize::from(self.turn);
         let mut low = None;
-        for n in (1..=CHANNELS).map(|k| (first + k) % CHANNELS) {
+        for n in self.marks.on_after(self.turn) {
             let c = &self.ch[n];
             if !c.ready(rests) {
                 continue;
@@ -546,7 +573,8 @@ impl DspDma {
 
     /// The next piece of work; `None` when none is ready. The controller `rests` while its domain idles.
     #[must_use]
-    pub fn next_burst(&self, rests: bool) -> Option<Burst> {
+    pub fn next_burst(&mut self, rests: bool) -> Option<Burst> {
+        self.know();
         let n = self.chosen(rests)?;
         Some(Burst {
             channel: n,
@@ -559,15 +587,13 @@ impl DspDma {
     /// block or brings an interrupt: `None` unless one channel alone waits for them, at rest.
     #[must_use]
     pub fn untold(&self, line: u16, most: u64) -> Option<Untold> {
-        let mut on = self
-            .ch
-            .iter()
-            .filter(|c| c.enabled() && c.control() & ccr::SYNC == line);
+        let all = || self.marks.on_after(0).map(|n| &self.ch[n]);
+        let mut on = all().filter(|c| c.enabled() && c.control() & ccr::SYNC == line);
         let (c, None) = (on.next()?, on.next()) else {
             return None;
         };
         let (from, to) = c.ports();
-        let waiting = c.asked || c.waits || c.left == 0 || c.frames == 0 || self.ch.iter().any(|c| c.ready(false));
+        let waiting = c.asked || c.waits || c.left == 0 || c.frames == 0 || all().any(|c| c.ready(false));
         let plain = matches!(from, Port::Saram | Port::Daram) && to == Port::Peripheral && c.width() != Width::W8;
         if waiting || !plain {
             return None;
@@ -615,6 +641,7 @@ impl DspDma {
         c.r[reg::CSR] &= !event::SYNC;
         if failed {
             c.r[reg::CCR] &= !ccr::EN;
+            self.mark(n);
             self.n_refused = self.n_refused.wrapping_add(1);
             self.tell(n, event::TOUT, fx);
             return;
@@ -642,6 +669,7 @@ impl DspDma {
         let clocks = from.clocks(c.width()) + to.clocks(c.width());
         c.busy = true;
         c.end = clock.edge_time(t, u64::from(moved) * clocks).0;
+        self.mark(n);
         if starts_last {
             self.tell(n, event::LAST, fx);
         }
@@ -649,10 +677,11 @@ impl DspDma {
 
     /// The pieces that end by `t`.
     pub fn catch_up(&mut self, t: Time, fx: &mut Effects) {
+        self.know();
         let apart = self.apart();
-        for n in 0..CHANNELS {
+        for n in self.marks.busy() {
             let c = &mut self.ch[n];
-            if !c.busy || c.end > t.0 {
+            if c.end > t.0 {
                 continue;
             }
             c.busy = false;
@@ -666,6 +695,7 @@ impl DspDma {
                     c.waits = true;
                 }
             }
+            self.mark(n);
             if owed != 0 {
                 self.tell(n, owed, fx);
             }
@@ -729,6 +759,7 @@ impl DspDma {
         } else if c.waits && v & (ccr::REPEAT | ccr::END_PROG) != 0 {
             c.begin(apart);
         }
+        self.mark(n);
     }
 
     /// The report's line, where a channel has worked.
@@ -801,7 +832,8 @@ impl Device for DspDma {
 
 impl Timed for DspDma {
     fn next_due(&self) -> Time {
-        Time(self.ch.iter().map(Channel::shows).min().unwrap_or(Time::NEVER.0))
+        let ends = self.marks.busy().map(|n| self.ch[n].shows());
+        Time(ends.fold(Time::NEVER.0, u64::min))
     }
 
     fn advance(&mut self, now: Time, cx: &mut Ctx) {
