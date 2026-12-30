@@ -106,10 +106,14 @@ export function chromeInset(): number {
   return Number.isFinite(v) ? v : 0;
 }
 
+/** The page's stage, from an element of the page's. */
+const stageOf = (e: Element): Element | null =>
+  e.closest("[data-slot=app-frame]")?.querySelector("[data-stage-area]") ?? null;
+
 /** The part of an element that lies over the page's stage: what of it reaches into a safe area is no room of the
  *  phone's. */
 export function overStage(e: Element): FloatSize {
-  const stage = boxOf(e.closest("[data-slot=app-frame]")?.querySelector("[data-stage-area]"));
+  const stage = boxOf(stageOf(e));
   if (!stage) return { w: 0, h: 0 };
   const own = boxOf(e);
   const over = (a: number, b: number, from: number, to: number) => Math.max(0, Math.min(b, to) - Math.max(a, from));
@@ -119,7 +123,8 @@ export function overStage(e: Element): FloatSize {
   };
 }
 
-/** Measures the tab `el` in `profile` while `on`: before the frame is drawn, and again as its size changes. */
+/** Measures the tab `el` in `profile` while `on`: before the frame is drawn, and again as its size changes, its padding
+ *  counted (a safe area that a turning browser gives and takes again is nothing else), or the stage's under it. */
 export function useMeasureTab(
   el: RefObject<HTMLElement | null>,
   profile: string,
@@ -134,8 +139,21 @@ export function useMeasureTab(
     };
     update();
     if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(update);
-    watch.observe(e);
+    let stage: Element | null = null;
+    // another way of showing the phone brings another stage: the one that goes says so by its size
+    const follow = () => {
+      const now = stageOf(e);
+      if (now === stage) return;
+      if (stage !== null) watch.unobserve(stage);
+      if (now !== null) watch.observe(now);
+      stage = now;
+    };
+    const watch = new ResizeObserver(() => {
+      follow();
+      update();
+    });
+    watch.observe(e, { box: "border-box" });
+    follow();
     return () => {
       watch.disconnect();
     };

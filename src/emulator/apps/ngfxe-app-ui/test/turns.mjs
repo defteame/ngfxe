@@ -46,7 +46,7 @@ const WINDOWS = {
     up: [430, 751, 0],
     side: [805, 368, 20],
     ends: [0, 0],
-    less: 0.97,
+    less: 0.94,
     steps: {
       side: [
         [805, 260, [53, 0, 0, 0]],

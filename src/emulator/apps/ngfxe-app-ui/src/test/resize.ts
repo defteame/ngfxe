@@ -7,14 +7,15 @@ import { vi } from "vitest";
 /** The fake observer: every one made, and what each observes. */
 export class Watcher {
   static all: Watcher[] = [];
-  readonly els = new Set<Element>();
+  /** Each element observed, by the box of it that is. */
+  readonly els = new Map<Element, ResizeObserverBoxOptions>();
   readonly tell: ResizeObserverCallback;
   constructor(tell: ResizeObserverCallback) {
     this.tell = tell;
     Watcher.all.push(this);
   }
-  observe(e: Element) {
-    this.els.add(e);
+  observe(e: Element, { box = "content-box" }: ResizeObserverOptions = {}) {
+    this.els.set(e, box);
   }
   unobserve(e: Element) {
     this.els.delete(e);

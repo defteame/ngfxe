@@ -1,21 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
 // What floats on the stage, as measured: the last of each kept, per profile; nothing kept of what has no size.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { deliver, Watcher, watchResizes } from "../../test/resize";
 import {
   betweenClear,
   forgetTab,
   keepAtLeast,
   LEAST_CLEAR,
   noteTab,
+  overStage,
   STAGE_CLEAR,
   stageKeep,
   tabSize,
+  useMeasureTab,
 } from "./occluders";
 
 afterEach(() => {
   forgetTab();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
 });
 
 describe("the hidden bars' tab, measured", () => {
@@ -27,6 +33,39 @@ describe("the hidden bars' tab, measured", () => {
     // drawn with no size (not laid out): nothing kept
     noteTab("compact-fine", { w: 0, h: 0 });
     expect(tabSize("compact-fine")).toBeNull();
+  });
+
+  it("is measured again as its padding or the stage under it changes, whichever stage that is", () => {
+    watchResizes();
+    const placed = (parent: Element, name: string, box: () => DOMRect) => {
+      const e = parent.appendChild(document.createElement("div"));
+      e.setAttribute(name, "");
+      e.getBoundingClientRect = box;
+      return e;
+    };
+    const page = document.body.appendChild(document.createElement("div"));
+    page.dataset.slot = "app-frame";
+    let [head, wide] = [53, 700];
+    const stage = placed(page, "data-stage-area", () => new DOMRect(0, 0, wide, 260));
+    // its end is the safe area's, as padding: its content is as high all the while
+    const tab = placed(page, "data-tab", () => new DOMRect(781, 0, 24, head + 37));
+    renderHook(() => {
+      useMeasureTab({ current: tab }, "p", true, overStage);
+    });
+    expect(tabSize("p")).toEqual({ w: 0, h: 90 });
+    const [watch] = Watcher.all;
+    expect([watch?.els.get(tab), watch?.els.has(stage)]).toEqual(["border-box", true]);
+    wide = 805;
+    deliver();
+    expect(tabSize("p")).toEqual({ w: 24, h: 90 });
+    head = 14;
+    deliver();
+    expect(tabSize("p")).toEqual({ w: 24, h: 51 });
+    // shown another way the phone has another stage
+    stage.remove();
+    const next = placed(page, "data-stage-area", () => new DOMRect(0, 0, 793, 368));
+    deliver();
+    expect([watch?.els.has(stage), watch?.els.has(next), tabSize("p")]).toEqual([false, true, { w: 12, h: 51 }]);
   });
 });
 
