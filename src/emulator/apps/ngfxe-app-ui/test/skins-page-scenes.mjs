@@ -297,7 +297,8 @@ const tileOf = (p) =>
  *  its picture names the phone's frame, how far that frame runs past the tile each way (px, positive past), and how
  *  much of the tile's width and height it takes less the inset (the larger the fit's, 1 at best). The frame is in the
  *  pixels of the skin's whole picture, so a small copy (its `card/` folder's) is measured by the size of that one, read
- *  once a page. Not drawn yet: `drawn` false. `view`: some of the tile is in the window. */
+ *  once a page. A picture that is turned on its tile is measured as it lies: from the middle of its box, which a turn
+ *  leaves in place, through its transform. Not drawn yet: `drawn` false. `view`: some of the tile is in the window. */
 const MODEL_PICTURES = `Promise.all([...document.querySelectorAll("[data-model-picture]")].map(async (tile) => {
   const img = tile.querySelector("img");
   const t = tile.getBoundingClientRect();
@@ -316,10 +317,21 @@ const MODEL_PICTURES = `Promise.all([...document.querySelectorAll("[data-model-p
       await i.decode();
       return i.naturalWidth;
     })();
-  const k = r.width / ((await wide[whole]) ?? img.naturalWidth);
-  const b = f
-    ? { left: r.left + f[0] * k, top: r.top + f[1] * k, right: r.left + (f[0] + f[2]) * k, bottom: r.top + (f[1] + f[3]) * k }
-    : r;
+  const style = getComputedStyle(img);
+  const [w, h] = [parseFloat(style.width), parseFloat(style.height)];
+  const k = w / ((await wide[whole]) ?? img.naturalWidth);
+  const turn = new DOMMatrix(style.transform);
+  const at = (x, y) => {
+    const d = turn.transformPoint(new DOMPoint(x * k - w / 2, y * k - h / 2));
+    return [(r.left + r.right) / 2 + d.x, (r.top + r.bottom) / 2 + d.y];
+  };
+  const box = ([x0, y0], [x1, y1]) => ({
+    left: Math.min(x0, x1),
+    top: Math.min(y0, y1),
+    right: Math.max(x0, x1),
+    bottom: Math.max(y0, y1),
+  });
+  const b = f ? box(at(f[0], f[1]), at(f[0] + f[2], f[1] + f[3])) : r;
   const inset = 3;
   return {
     product,
