@@ -25,6 +25,7 @@ use ngfxe_emu_bus::{Region, kind, words};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::{AddrRange, Processor, StoreId};
 
+pub(crate) use bus::CACHE_BURST_PORT;
 pub(crate) use ngfxe_subsys_lead3::fabric::{ANNOUNCE, Plan};
 pub(crate) use ngfxe_subsys_lead3::instance::{
     Ahead, DspIoSection, DspSpaceSection, IO, IO_SECTION, Lead3Instance, MCU_SPACE, MEM, NopKnob, PROGRAM_SPACE,

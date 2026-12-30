@@ -297,7 +297,7 @@ pub fn write_le<H: Lead3Host + ?Sized>(h: &mut H, word: u32, value: u16, at: Ori
     write_in::<H, true>(h, word, value, at)
 }
 
-/// [`write`], into a store in the MCU's order (`LE`) or the DSP's.
+/// [`write()`], into a store in the MCU's order (`LE`) or the DSP's.
 fn write_in<H: Lead3Host + ?Sized, const LE: bool>(
     h: &mut H,
     word: u32,

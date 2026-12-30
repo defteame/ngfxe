@@ -80,6 +80,28 @@ impl Fab {
         }
     }
 
+    /// Hands `f` the program bytes at which the DSP may fetch store `store`'s bytes `[lo, hi)`.
+    pub(crate) fn dsp_sees(&self, store: StoreId, (lo, hi): (u32, u32), mut f: impl FnMut(AddrRange)) {
+        let Some(d) = self.dsp.as_deref() else { return };
+        for (r, role) in d.views[MEM].regions().iter().zip(d.roles.iter()) {
+            if role.fetchable()
+                && let Some((s, e)) = shows(r, store, u64::from(lo), u64::from(hi))
+            {
+                f(AddrRange::at(u64::from(s), u64::from(e - s)));
+            }
+        }
+    }
+
+    /// Owes the ARM the code its view shows of store `store`'s bytes `[lo, hi)`, where it executes from there.
+    pub(crate) fn owe_arm_code(&mut self, store: StoreId, (lo, hi): (u32, u32)) {
+        let Some(d) = self.dsp.as_deref_mut() else { return };
+        for r in self.view.regions().iter().filter(|r| r.exec_ok) {
+            if let Some((s, e)) = shows(r, store, u64::from(lo), u64::from(hi)) {
+                d.arm_code.push(s, e);
+            }
+        }
+    }
+
     /// Hands the ARM the code the node owes it (the one fabric only). The ARM's `invalidate_code` drops nothing (mGBA's
     /// fetch reads the backing each time); the call keeps any decode cache there correct.
     pub(crate) fn hand_arm_code(&mut self, cpu: &mut dyn Processor) {

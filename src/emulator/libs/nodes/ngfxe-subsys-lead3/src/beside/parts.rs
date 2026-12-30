@@ -66,7 +66,7 @@ pub struct Taken {
 pub struct Body {
     /// The core.
     pub agent: AgentSave,
-    /// Its own stores' bytes, in the node's order.
+    /// The bytes of its own memory's parts, in the node's order; none for one it does not hold.
     pub memory: Vec<Vec<u8>>,
     /// The counts.
     pub counts: Counts,
@@ -78,12 +78,12 @@ pub struct Body {
 }
 
 impl Body {
-    /// Its memory over the stores `own` where they differ; returns the pages that did, by the store's place among them and
-    /// the offset.
-    pub fn put_memory(&self, stores: &mut Stores, own: &[StoreId]) -> Vec<(usize, u32)> {
+    /// Its memory over the parts `own`, each a store and where the part begins there, where they differ; returns the pages
+    /// that did, by the part's place among them and the offset in it.
+    pub fn put_memory(&self, stores: &mut Stores, own: &[(StoreId, u32)]) -> Vec<(usize, u32)> {
         let mut pages = Vec::new();
-        for (k, (&id, bytes)) in own.iter().zip(&self.memory).enumerate() {
-            put(stores, id, bytes, |off| pages.push((k, off)));
+        for (k, (&part, bytes)) in own.iter().zip(&self.memory).enumerate() {
+            put(stores, part, bytes, |off| pages.push((k, off)));
         }
         pages
     }
@@ -97,9 +97,10 @@ pub struct Kept {
     pub counts: Counts,
 }
 
-/// Copies `new` over store `id` page by page where they differ; `f` takes each differing page's offset.
-pub fn put(stores: &mut Stores, id: StoreId, new: &[u8], mut f: impl FnMut(u32)) {
-    let old = stores.bytes_mut(id);
+/// Copies `new` over store `id` from the offset `at` on, page by page where they differ; `f` takes each differing page's
+/// offset in `new`.
+pub fn put(stores: &mut Stores, (id, at): (StoreId, u32), new: &[u8], mut f: impl FnMut(u32)) {
+    let old = &mut stores.bytes_mut(id)[at as usize..];
     for (k, (o, n)) in old.chunks_mut(PAGE as usize).zip(new.chunks(PAGE as usize)).enumerate() {
         if o[..n.len()] != *n {
             o[..n.len()].copy_from_slice(n);

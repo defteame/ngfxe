@@ -191,13 +191,13 @@ impl UppNode {
             }
             seq = pc.wrapping_add(if self.cpu.is_thumb() { 2 } else { 4 });
             let released = self.mcu_and_16b::<WAIT>(s, pc, &once, &mut seen, &mut halt);
-            let (cpu, f) = (&mut self.cpu, &mut *self.fab);
+            let f = &mut *self.fab;
             f.cx.now = f.cx.now.wrapping_add(1);
             // the device phase's own test, asked here so a quiet step skips the call
             let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
             let mut by = Moved::Any;
             if moved {
-                by = f.device_phase(false);
+                by = self.step_phase();
                 // the world outside the MCU moved: a waiting loop's recording starts again
                 if WAIT {
                     self.mcu_wait.external();
@@ -206,6 +206,7 @@ impl UppNode {
                 // refresh before the next delivery: the next step must look, or an interrupt comes late
                 seen = Seen::STALE;
             }
+            let (cpu, f) = (&self.cpu, &*self.fab);
             n += 1;
             if f.tail_due(moved, wd0, true) || f.rom_due(cpu.exec_pc()) {
                 tail = true;

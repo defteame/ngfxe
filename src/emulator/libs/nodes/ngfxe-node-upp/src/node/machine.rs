@@ -2,6 +2,8 @@
 
 //! [`Node`] and [`StepNode`] for [`UppNode`].
 
+use ngfxe_subsys_lead3::beside::NearNode as _;
+
 use super::*;
 
 impl Node for UppNode {
@@ -30,7 +32,7 @@ impl Node for UppNode {
 
     fn device_phase(&mut self, now: Time) {
         self.fab.cx.now = now.0 / TPS;
-        let by = self.fab.device_phase(false);
+        let by = self.step_phase();
         self.refresh_after(by);
     }
 
@@ -57,6 +59,14 @@ impl Node for UppNode {
         };
         // a save sees agent 1 as the interpreter leaves it, so settle the repeated-NOP wait first
         if !v.loading() {
+            if self.fab.away {
+                v.fail(
+                    ngfxe_emu_core::ResultCode::ErrState,
+                    // on a processor core of its own (`crate::beside`), where it was
+                    format!("section {index}: the DSP is not at home"),
+                );
+                return;
+            }
             self.settle_nops();
         } else if index == 0 {
             // a load begins; whether it holds the optional parts' sections is known at its end
@@ -411,7 +421,16 @@ impl Node for UppNode {
         self.fab.d.net.visit_gone(key, v);
     }
 
+    fn settle(&mut self) {
+        self.beside_home();
+    }
+
+    fn keep_whole(&mut self, on: bool) {
+        self.beside_stays(on);
+    }
+
     fn loaded(&mut self) {
+        self.beside_forget();
         // a restore starts the step's caches from zero
         self.fab.st = StepCache::default();
         // no waiting loop parked: its record belongs to the run before the restore
@@ -608,6 +627,7 @@ impl StepNode for UppNode {
     }
 
     fn off_tick(&mut self) -> Option<&'static str> {
+        self.beside_home();
         let f = &mut self.fab;
         f.d.uem.tick_rtc(&mut f.cx);
         f.drain();
@@ -630,6 +650,7 @@ impl StepNode for UppNode {
     }
 
     fn power_off(&mut self) -> PowerNote {
+        self.beside_home();
         let f = &mut self.fab;
         f.power.on = false;
         f.power.off_since = f.cx.now;
@@ -657,6 +678,7 @@ impl StepNode for UppNode {
         if !self.fab.d.resetpath.latch.pending {
             return None;
         }
+        self.beside_home();
         let ev = self.fab.d.resetpath.latch.take()?;
         self.power_upp_reset(ev.code);
         self.lst1_event(b'Q');

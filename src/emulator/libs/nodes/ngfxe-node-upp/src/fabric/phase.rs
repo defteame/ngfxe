@@ -46,6 +46,39 @@ impl Fab {
     fn lle_phase(&mut self, now: u64) {
         self.dsp_tick(now);
         // LLE mode's blocks: the MDI state machines, the MFI's receive path, the codec interface, the megacell's DMA
+        self.radio_phase(now);
+        if let Some(l) = self.d.lle.as_deref_mut() {
+            // the codec control in AudioCtrlR's layout (the UEM's register, a UEMEK's device 2)
+            let uem_audio = self.d.uem.codec_control();
+            let level = crate::sounds::level_q16(self.d.speaker_amp, &self.d.pup);
+            // the volume the phone's writes set, against its defaults
+            let gain = ngfxe_pmic_uem::level::volume_q16(&self.d.volume, self.d.uem.sound_out());
+            let wave = self.d.wave.as_deref_mut();
+            l.codec_tick(
+                now,
+                uem_audio,
+                gain,
+                level,
+                &self.d.mic,
+                &mut self.d.audio,
+                wave,
+                &mut self.cx.fx,
+            );
+            // the voice bus, on a board with one
+            if let (Some(p), Some(x)) = (l.voice.as_deref_mut(), self.d.xbus.as_deref_mut()) {
+                x.voice_frames(p, now);
+            }
+            self.drain();
+            // the megacell's DMA: the transfers that ended
+            self.dma_tick(now);
+            self.drain();
+        }
+    }
+
+    /// The MDI's state machines and the radio's blocks at `now`: the scheduled frames, the receive and transmit paths,
+    /// the network. All of them go with the DSP where it runs on a core of its own ([`crate::second`]).
+    #[inline(always)]
+    pub(crate) fn radio_phase(&mut self, now: u64) {
         if let Some(l) = self.d.lle.as_deref_mut() {
             // the SCU's scheduled frame at each SCSBFTCR match this step, before the DSP's handler loads the next
             for _ in 0..self.d.ctsi.take_scsb_matches() {
@@ -71,30 +104,6 @@ impl Fab {
             l.tx(now, tx, tx_enabled, net);
             // the CTSI's TX window into the UEM's burst sample (crate::lle::rf)
             l.rf.tx(tx, now, &mut self.d.uem);
-            // the codec control in AudioCtrlR's layout (the UEM's register, a UEMEK's device 2)
-            let uem_audio = self.d.uem.codec_control();
-            let level = crate::sounds::level_q16(self.d.speaker_amp, &self.d.pup);
-            // the volume the phone's writes set, against its defaults
-            let gain = ngfxe_pmic_uem::level::volume_q16(&self.d.volume, self.d.uem.sound_out());
-            let wave = self.d.wave.as_deref_mut();
-            l.codec_tick(
-                now,
-                uem_audio,
-                gain,
-                level,
-                &self.d.mic,
-                &mut self.d.audio,
-                wave,
-                &mut self.cx.fx,
-            );
-            // the voice bus, on a board with one
-            if let (Some(p), Some(x)) = (l.voice.as_deref_mut(), self.d.xbus.as_deref_mut()) {
-                x.voice_frames(p, now);
-            }
-            self.drain();
-            // the megacell's DMA: the transfers that ended
-            self.dma_tick(now);
-            self.drain();
         }
     }
 
@@ -202,7 +211,7 @@ impl Fab {
 
     /// The CTSI's tick at `now` (only the DSP's registered event bound), then a drain.
     #[inline(always)]
-    fn ctsi_tick(&mut self, now: u64) {
+    pub(crate) fn ctsi_tick(&mut self, now: u64) {
         let serial_compares = self.d.ctsi.serial_compares();
         {
             let mut ports = ctsi::Ports {
@@ -501,6 +510,16 @@ impl Fab {
         self.brain.tick_due(Some(&Lines { d: &self.d }))
     }
 
+    /// The repeated-NOP wait's end `end` (`crate::lle`) is a due too: the quiet window, and its end without the DSP's
+    /// due where that cut it ([`Fab::cut`]), and the others' due end there at the latest.
+    pub(crate) fn nop_due(&mut self, end: u64) {
+        if self.split && self.st.quiet_until == self.cut.0 {
+            self.cut.1 = self.cut.1.min(end);
+        }
+        self.st.quiet_until = self.st.quiet_until.min(end);
+        self.st.others_due = self.st.others_due.min(end);
+    }
+
     /// Drops the repeated-NOP wait's due (`crate::lle`) as agent 1 is released. A quiet window or others' due the park
     /// lowered is found again from the models' dues, so the horizon is what it would be without the park; a window a
     /// runner ended (0) stays ended.
@@ -519,6 +538,7 @@ impl Fab {
         let due = self.tick_due();
         if quiet == end {
             self.st.quiet_until = due;
+            self.cut = (u64::MAX, u64::MAX);
         }
         if others != end {
             self.st.others_due = others;

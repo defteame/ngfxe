@@ -3,6 +3,8 @@
 //! Item 16b: agent 1's input sampling, its runs and their bracket, and the entries for the plain and interleaved
 //! batches.
 
+use ngfxe_subsys_lead3::beside::NearNode as _;
+
 use super::*;
 
 impl UppNode {
@@ -18,6 +20,17 @@ impl UppNode {
     /// Samples agent 1's inputs at the node's time `t` (`crate::lle`) and updates its [`ngfxe_emu_core::AgentInfo`]:
     /// its gate and local time. Nothing outside LLE mode.
     pub(crate) fn sample_lle(&mut self, t: Time) {
+        // on a processor core of its own it is sampled there ([`crate::beside`])
+        if self.fab.split {
+            self.beside_in();
+            if self.fab.away {
+                self.beside_sample();
+            }
+            if self.fab.away {
+                self.agents[1].local = t;
+                return;
+            }
+        }
         let poll_same = self.poll_stands();
         let Some(a) = self.lle.as_deref_mut() else { return };
         let f = &*self.fab;
@@ -49,20 +62,7 @@ impl UppNode {
             .dsp
             .as_deref()
             .map_or((false, false), |d| (d.rings_hold(sssr), d.rings_stall(sssr)));
-        let mut lines = rhea::dsp_lines(&f.d.ctsi.dsp_requests(), int_line);
-        // the MFI's receive and transmit requests, on their own lines to vectors 2 and 3 (`ngfxe_ip_upp::mfi`)
-        if let Some(l) = f.d.lle.as_deref() {
-            if l.mfi.rx_request()
-                && let Some(v) = int_line(crate::wiring::MFI_RX_VECTOR)
-            {
-                lines.set(v, true);
-            }
-            if l.mfi.tx_request()
-                && let Some(v) = int_line(crate::wiring::MFI_TX_VECTOR)
-            {
-                lines.set(v, true);
-            }
-        }
+        let lines = dsp_lines(f);
         let inputs = Inputs {
             // DSPMIF's net, or the rings' gate's reading (a)
             hold: hold || rings_hold,
@@ -181,7 +181,7 @@ impl UppNode {
         let (Some(a), f, cpu) = (self.lle.as_deref_mut(), &mut *self.fab, &mut self.cpu) else {
             return None;
         };
-        if !a.agent.gate().is_open() || a.park.is_some() {
+        if f.away || !a.agent.gate().is_open() || a.park.is_some() {
             return None;
         }
         let at = f.cx.now;
@@ -209,7 +209,14 @@ impl UppNode {
             if let Some(d) = f.dsp.as_deref_mut()
                 && d.code_owed()
             {
-                d.dsp_code.take(PROGRAM_SPACE, |r| a.agent.invalidate_code(r));
+                // the second node ([`crate::beside`]) has the flash as it was given it
+                let (lo, hi) = (u64::from(d.flash.0), u64::from(d.flash.0) + u64::from(d.flash.2));
+                let mut stale = false;
+                d.dsp_code.take(PROGRAM_SPACE, |r| {
+                    stale |= r.start < hi && lo < r.end;
+                    a.agent.invalidate_code(r);
+                });
+                f.flash_stale |= stale;
             }
             // the current step's end: `limit`, or the first edge when running ahead; a step that met an event ends
             // the run there
@@ -262,23 +269,7 @@ impl UppNode {
             regs.clear();
         }
         f.tap_bracket(at, true);
-        let ram = f.stores.bytes(f.ids.mdi);
-        // the MCU's 0x405/0x406 from the cursors the DSP moved in this run [S]
-        let after = f.d.mdi.dsp_cursors(ram);
-        let (took, posted) = (after.0 != before.0, after.1 != before.1);
-        if (took || posted)
-            && let Some(l) = f.d.lle.as_deref_mut()
-        {
-            let raised = l.irq.after_dsp(took, posted, ram, &mut f.cx.fx);
-            if let Some(file) = f.tap.as_deref_mut().and_then(|t| t.file.as_mut()) {
-                let nets = crate::wiring::MDI;
-                for (k, net) in [nets.d2m, nets.m2d].into_iter().enumerate() {
-                    if raised[k] {
-                        file.irq(at, net.0);
-                    }
-                }
-            }
-        }
+        f.mdi_after(before, at);
         match exit {
             // the rings' gate held an access (its bundle undone), or the core idles
             RunExit::Gated => a.note_gated(f.cx.steps),
@@ -319,8 +310,7 @@ impl UppNode {
                 a.parks.2 += end - f.cx.now - 1;
                 a.park = Some(end);
                 d.nop_park = end;
-                f.st.quiet_until = f.st.quiet_until.min(end);
-                f.st.others_due = f.st.others_due.min(end);
+                f.nop_due(end);
             }
         }
         // the poll wait: idle the DSP until the read's steady end when the bus holds it a step or more
@@ -346,8 +336,7 @@ impl UppNode {
                     until,
                 });
                 d.nop_park = end;
-                f.st.quiet_until = f.st.quiet_until.min(end);
-                f.st.others_due = f.st.others_due.min(end);
+                f.nop_due(end);
             }
         }
         Some(exit)
@@ -356,6 +345,10 @@ impl UppNode {
     /// Updates agent 1's [`ngfxe_emu_core::AgentInfo`] (gate, local time) from the core after a run whose inputs did
     /// not move. Nothing outside LLE mode.
     pub(crate) fn follow_lle(&mut self) {
+        if self.fab.away {
+            self.agents[1].local = Time(crate::node::ticks(self.fab.cx.now));
+            return;
+        }
         let Some(a) = self.lle.as_deref() else { return };
         let info = &mut self.agents[1];
         info.domain.gate = if a.park.is_some() { NOP_WAIT } else { a.agent.gate() };
@@ -443,6 +436,50 @@ impl UppNode {
         self.fab.drop_nop_due();
         self.follow_lle();
     }
+}
+
+impl Fab {
+    /// After the DSP's accesses in the step `at`, the MDI's cursors `before` them: the MCU's `0x405`/`0x406` from the
+    /// cursors the DSP moved \[S\].
+    pub(crate) fn mdi_after(&mut self, before: (u16, u16), at: u64) {
+        let f = self;
+        let ram = f.stores.bytes(f.ids.mdi);
+        let after = f.d.mdi.dsp_cursors(ram);
+        let (took, posted) = (after.0 != before.0, after.1 != before.1);
+        if (took || posted)
+            && let Some(l) = f.d.lle.as_deref_mut()
+        {
+            let raised = l.irq.after_dsp(took, posted, ram, &mut f.cx.fx);
+            if let Some(file) = f.tap.as_deref_mut().and_then(|t| t.file.as_mut()) {
+                let nets = crate::wiring::MDI;
+                for (k, net) in [nets.d2m, nets.m2d].into_iter().enumerate() {
+                    if raised[k] {
+                        file.irq(at, net.0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The interrupt lines the blocks of `f` give agent 1: the CTSI's requests, and the MFI's receive and transmit requests
+/// on their own lines to vectors 2 and 3 (`ngfxe_ip_upp::mfi`).
+#[inline]
+pub(crate) fn dsp_lines(f: &Fab) -> ngfxe_emu_core::IrqInputs {
+    let mut lines = rhea::dsp_lines(&f.d.ctsi.dsp_requests(), int_line);
+    if let Some(l) = f.d.lle.as_deref() {
+        if l.mfi.rx_request()
+            && let Some(v) = int_line(crate::wiring::MFI_RX_VECTOR)
+        {
+            lines.set(v, true);
+        }
+        if l.mfi.tx_request()
+            && let Some(v) = int_line(crate::wiring::MFI_TX_VECTOR)
+        {
+            lines.set(v, true);
+        }
+    }
+    lines
 }
 
 /// Brings an idled agent 1 to local time `t`: the repeat's iterations (`ngfxe_cpu_c55x::nopwait`) or the poll's bundles

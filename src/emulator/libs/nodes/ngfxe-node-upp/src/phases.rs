@@ -156,6 +156,13 @@ impl Fab {
             && matches!(self.d.dsp, crate::slot::DspSlot::Lle)
     }
 
+    /// Whether the next due may be the DSP's ([`crate::beside`]), which no run goes past: it is out, or a look at it
+    /// ends the quiet window.
+    #[inline]
+    fn cut_short(&self) -> bool {
+        self.split && (self.away || self.cut.0 == self.st.quiet_until)
+    }
+
     /// Predicts up to [`MAX`] quiet phases from the next due into `dues` ([`ngfxe_ip_upp::ctsi::Ctsi::quiet_ticks`]).
     /// Returns how many, and the first due not predicted quiet (or `bound`).
     fn predict(&self, bound: u64, dues: &mut [u64; MAX_LCD]) -> (usize, u64) {
@@ -173,7 +180,7 @@ impl Fab {
     /// `bound`.
     pub(crate) fn arm_phases(&mut self, bound: u64) -> u64 {
         self.qp.disarm();
-        if !self.qp.on {
+        if !self.qp.on || self.cut_short() {
             return self.st.quiet_until.min(bound);
         }
         if self.qp.skip != 0 {
@@ -271,7 +278,7 @@ impl Fab {
     /// quiet, or `bound`.
     pub(crate) fn arm_mcu_phases(&mut self, bound: u64) -> u64 {
         let h = self.arm_phases(bound);
-        if self.qp.armed() || !self.qp.on {
+        if self.qp.armed() || !self.qp.on || self.cut_short() {
             return h;
         }
         let mut dues = [0; MAX_LCD];

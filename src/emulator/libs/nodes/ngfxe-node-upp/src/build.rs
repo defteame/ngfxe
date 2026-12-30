@@ -214,8 +214,6 @@ impl UppNode {
             spawn: accel.spawn.clone(),
         };
         node.register_sections()?;
-        // the executors serve only LLE mode's translator, in a build that has one
-        let _ = accel;
         // LLE mode: the RHEA dual view with the megacell's pages, agent 1 and its sections (crate::lle)
         if o.dsp.runs_own_code() {
             node.attach_lle(o)?;
@@ -235,6 +233,10 @@ impl UppNode {
             // the MCU's code translated, on by default (natively and in the web core's LLE module); `mcu-xlat` turns
             // it off (`?mcuxlat=off`). A build without a translator refuses it and nothing moves (`mcu_xlat_none.rs`)
             let _ = node.set_mcu_xlat(crate::mcu_xlat::McuXlatMode::On);
+        }
+        // ... and on a core of its own, where the host has one and the switch is on (crate::beside)
+        if matches!(o.dsp, DspSetup::Lle) {
+            node.fab.beside = Some(crate::beside::boxed(&node, o, accel));
         }
         node.refresh_agents();
         // the bus trace, last: before anything it records, the assembly's image check included

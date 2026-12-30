@@ -59,8 +59,10 @@ const BACK: u8 = 2;
 const HOME: u8 = 3;
 const END: u8 = 5;
 const HEAR: u8 = 6;
-/// The first byte of the order that has a second node made; what follows is the node's own.
+/// The first byte of the order that has a second node made, for a WD2 node; what follows is the node's own.
 pub const MAKE: u8 = 7;
+/// ... for a UPP node.
+pub const MAKE_UPP: u8 = 8;
 /// The section's name in a refusal.
 const NAME: &str = "two-cores";
 

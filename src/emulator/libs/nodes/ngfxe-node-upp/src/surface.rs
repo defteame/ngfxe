@@ -31,6 +31,7 @@ use ngfxe_emu_core::surface::{
 };
 use ngfxe_mdi::mdit;
 use ngfxe_part_camera::{ImageScene, Scene};
+use ngfxe_subsys_lead3::beside::{Near as _, NearNode as _};
 
 use crate::UppNode;
 use crate::board::KeyLine;
@@ -104,7 +105,10 @@ pub mod speed {
     /// The translators' blocks made a few at a time, the places met most first ([`crate::UppNode::set_xlat_makings`]; on
     /// as the node is built).
     pub const XLAT_MAKINGS: &str = "xlat-makings";
-    /// Every one, in this order.
+    /// The DSP on a processor core of its own, run ahead there ([`crate::UppNode::two_cores_stats`]); off as the node is
+    /// built.
+    pub const TWO_CORES: &str = "two-cores";
+    /// Every one that is on as the node is built, or changes how one of those works, in this order.
     pub const ALL: [&str; 15] = [
         DSP_BATCH,
         INTERLEAVE,
@@ -586,7 +590,7 @@ impl PhoneIo for UppNode {
         }
         let f = &mut *self.fab;
         let hz = f.power.machine_hz;
-        f.d.mic.set_live(live.then_some(hz));
+        f.beside_hears(|m, _| m.set_live(live.then_some(hz)));
         true
     }
 
@@ -614,14 +618,13 @@ impl PhoneIo for UppNode {
         if mic != 0 {
             return false;
         }
-        let f = &mut *self.fab;
-        let now = f.cx.now;
-        f.d.mic.live_push(now, samples, target).is_some()
+        self.fab
+            .beside_hears(|m, now| m.live_push(now, samples, target).is_some())
     }
 
     fn mic_restart(&mut self, mic: usize) {
         if mic == 0 {
-            self.fab.d.mic.live_reset();
+            self.fab.beside_hears(|m, _| m.live_reset());
         }
     }
 
@@ -695,6 +698,10 @@ impl PhoneIo for UppNode {
     }
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
+        if let Some(part) = name.strip_prefix(speed::TWO_CORES) {
+            return self.set_beside(part, on);
+        }
+        self.beside_anew();
         match name {
             speed::DSP_BATCH => self.set_dsp_batch(on),
             speed::INTERLEAVE => self.set_interleave(on),
@@ -883,6 +890,14 @@ const XLAT: [InspectorInfo; 2] = [
     },
 ];
 
+/// The DSP on a core of its own, listed once it went out; `at` as [`XLAT`]'s.
+const SECOND_CORE: InspectorInfo = InspectorInfo {
+    at: crate::sections::agents::DSP,
+    name: names::SECOND_CORE,
+    kind: InspectorKind::Counters,
+    about: "the DSP on a second core of the host's: how long it ran there",
+};
+
 /// The MCU's translator's inspector.
 const MCU_XLAT: InspectorInfo = InspectorInfo {
     at: MCU_AT,
@@ -913,6 +928,12 @@ impl Inspect for UppNode {
                 ..*i
             }));
         }
+        if self.two_cores_stats().outs != 0 {
+            out.push(InspectorInfo {
+                at: self.dsp_agent,
+                ..SECOND_CORE
+            });
+        }
         // the MCU's translator's, while one is set
         if self.mcu_xlat.is_some() {
             out.push(MCU_XLAT);
@@ -940,7 +961,24 @@ impl Inspect for UppNode {
                     (names::COMPASS_MEASUREMENTS, m.measurements()),
                 ])
             }),
-            (at, names::XLAT_REPORT) if at == self.dsp_agent => self.dsp_xlat_report().map(Inspection::Text),
+            (at, names::XLAT_REPORT) if at == self.dsp_agent => self
+                .dsp_xlat_report()
+                .map(|mut text| {
+                    // its core of its own: what it did
+                    for l in self.two_cores_lines() {
+                        text.push('\n');
+                        text.push_str(&l);
+                    }
+                    text
+                })
+                .map(Inspection::Text),
+            (at, names::SECOND_CORE) if at == self.dsp_agent => {
+                let s = self.two_cores_stats();
+                (s.outs != 0).then(|| {
+                    let ms = s.steps_out * 1000 / crate::TIME_BASE.step_hz();
+                    Inspection::Counters(alloc::vec![(names::SECOND_CORE_MS, ms)])
+                })
+            }
             (at, names::XLAT_PROFILE) if at == self.dsp_agent => self.dsp_xlat_profile().map(Inspection::Bytes),
             (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
             (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),

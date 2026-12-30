@@ -73,6 +73,8 @@ impl Timed {
         keys: &str,
         spawn: Option<Spawner>,
     ) -> Result<Timed, String> {
+        // a processor core of its own is a thread too
+        let core = spawn.clone();
         let mut o = SessionOptions::default();
         let path = HostPath(String::from("modem"));
         o.media.image = Some(if rtc.is_empty() {
@@ -99,6 +101,7 @@ impl Timed {
             image: Some(Ok(nor)),
             media: media.into_iter().filter_map(given).collect(),
             spawn,
+            core,
             rtc: clock.map(|c| Ok(Some(c))),
             ..SessionInputs::default()
         };
@@ -212,6 +215,24 @@ impl Timed {
         match self.a.machine.node_mut(1) {
             AnyNode::Omap1(e) => e.set_mpu_xlat(mode, setup),
             _ => Err(String::from("no engine")),
+        }
+    }
+
+    /// Turns on the modem's speed switches `names`, by commas (`ngfxe_node_upp::surface::speed`), before the first step.
+    pub(crate) fn modem(&mut self, names: &str) -> Result<(), String> {
+        for name in names.split(',') {
+            if !ngfxe_emu_core::PhoneIo::set_speed(self.a.machine.step_node_mut(), name, true) {
+                return Err(format!("--modem {name}: no switch of the modem's"));
+            }
+        }
+        Ok(())
+    }
+
+    /// What the modem's DSP on a core of its own did, as lines.
+    pub(crate) fn modem_report(&self) -> Vec<String> {
+        match self.a.machine.nodes().first() {
+            Some(AnyNode::Upp(n)) => n.two_cores_lines(),
+            _ => Vec::new(),
         }
     }
 
@@ -428,7 +449,7 @@ fn clock() -> String {
 
 /// The options of `phone` that a value follows.
 #[cfg(not(target_arch = "wasm32"))]
-const VALUED: [&str; 11] = [
+const VALUED: [&str; 12] = [
     "--to",
     "--card",
     "--rtc",
@@ -438,6 +459,7 @@ const VALUED: [&str; 11] = [
     "--pages",
     "--mpu-xlat",
     "--dsp-xlat",
+    "--modem",
     "--warm",
     "--keep",
 ];
@@ -475,13 +497,14 @@ fn seconds(name: &str, list: Option<String>, to: u64) -> Result<Vec<u64>, String
 }
 
 /// `phone NOR NAND --to SECONDS [--card FILE] [--rtc "SECONDS MAR HAR CAL"] [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
-/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off] [--warm FILE] [--keep FILE]`:
+/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off] [--modem SWITCH,...] [--warm FILE] [--keep FILE]`:
 /// each second of the phone's time with the host's clock at its end, the machine's thread's and the whole process's
 /// processor time, and the counts. The pictures are kept and the copies of the machine timed between the seconds, three
 /// at each of `--copies`, with the sum of its whole state.
 /// `--every-access` lets no access go on without a device phase. `--pages` shows how the engine's software maps its
 /// memory and where its MPU runs ([`crate::pages`]). `--mpu-xlat` says how the engine's MPU runs ([`Timed::mpu_xlat`]);
-/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]). `--warm` gives
+/// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]).
+/// `--modem` turns on speed switches of the modem's ([`Timed::modem`]). `--warm` gives
 /// the translators an earlier run's profile, `--keep` writes this run's at its end. What it doesn't know, or can't use,
 /// ends the command before the phone starts.
 #[cfg(not(target_arch = "wasm32"))]
@@ -519,6 +542,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     }
     if let Some(mode) = value("--dsp-xlat") {
         t.dsp_xlat(&mode)?;
+    }
+    if let Some(names) = value("--modem") {
+        t.modem(&names)?;
     }
     let cpu = || {
         let ns = |n: Option<u64>| n.unwrap_or(0) as f64 / 1e6;
@@ -568,6 +594,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         let kept = t.profile().ok_or("--keep: no translator here keeps a profile")?;
         std::fs::write(&to, &kept).map_err(|e| format!("{to}: {e}"))?;
         println!("PROFILE {} bytes", kept.len());
+    }
+    for l in t.modem_report() {
+        println!("{l}");
     }
     if let Some(lines) = t.dsp_xlat_report() {
         println!("the DSP's:\n{lines}");

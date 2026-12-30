@@ -41,6 +41,7 @@ use super::{ANNOUNCE, DspAccessKind, IO, MEM, Role};
 use crate::devs::{Devs, id, raise_into};
 use crate::fabric::Fab;
 use crate::lle::rhea::dsp_ac;
+use crate::second::Why;
 
 /// The port of the instruction cache's burst configuration register: word 1 of the megacell's private page `0x0800`,
 /// the firmware's only write there, between CAEN and CACLR (`ngfxe_cpu_c55x::icache`) \[C, D\].
@@ -141,7 +142,7 @@ impl Fab {
 
     /// One word of the DSP's I/O at `port` (`value` `None` for a read) through the I/O view's device bracket. `None`
     /// where no region decodes: the DSP's fault, counted in its I/O view.
-    fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
+    pub(crate) fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
         let ac = dsp_ac(self, pc);
         let d = self.dsp.as_deref_mut()?;
         // every I/O access is an event (`docs/architecture/machine.md#the-rule`), unless quiet (below)
@@ -179,6 +180,7 @@ impl Fab {
             && let Some((id::UIF, base)) = device
             && b.wrapping_sub(base) & !1 == ngfxe_ip_upp::uif::codec::CSTR
             && (!d.poll.on || d.poll.translated)
+            && self.second.is_none()
         {
             d.poll.seen = Some(pc);
         }
@@ -225,11 +227,11 @@ impl Fab {
         // the lines a sink printed in the bracket with no `Effects` at hand (`rhea::with_io_bus`'s `drain`)
         self.drain();
         // quiet (`crate::quiet`): no event, and the step's touched mark restored
-        if let Some((p, before, touched)) = quiet
+        if let Some((p, before, touched)) = quiet.as_ref().map(|q| (q.0, &q.1, q.2))
             && let Some(after) = crate::quiet::marks(p, value.is_some(), &self.d)
-            && crate::quiet::kept(p, &before, &after)
+            && crate::quiet::kept(p, before, &after)
             && self.nothing_pending()
-            && let others = crate::quiet::later_due(p, &before, &after).is_some_and(|t| t <= self.st.others_due)
+            && let others = crate::quiet::later_due(p, before, &after).is_some_and(|t| t <= self.st.others_due)
             // the quiet device phases ahead must still predict quiet (`crate::phases`), else the access is an event
             && self.phases_hold(matches!(p, crate::quiet::Port::Ctsi { sync: true }), others)
             && let Some(d) = self.dsp.as_deref_mut()
@@ -244,8 +246,29 @@ impl Fab {
             if others {
                 self.st.others_due = 0;
             }
+        } else if self.away
+            && let Some((p, before, _)) = quiet
+        {
+            let kept = crate::quiet::marks(p, value.is_some(), &self.d)
+                .is_some_and(|after| crate::quiet::kept(p, &before, &after));
+            self.loud_port(kept);
         }
         Some(v)
+    }
+
+    /// An access of the DSP's, out on a core of its own ([`crate::beside`]), was none of a quiet port's, though the port
+    /// may be: its marks `kept` or moved. For the report, and for whether one that waited came late.
+    #[cold]
+    fn loud_port(&mut self, kept: bool) {
+        let pending = !self.nothing_pending();
+        if let Some(b) = self.beside.as_deref_mut() {
+            b.loud = Some(ngfxe_subsys_lead3::beside::Loud {
+                moved: !kept,
+                due: u64::MAX,
+                until: 0,
+                pending,
+            });
+        }
     }
 
     /// The flash window's die offset of program byte `a`, when `a` is in it.
@@ -287,6 +310,12 @@ impl Fab {
         let (busy, foreign) = self.fetch_report_sites(addr, len);
         if let Some(a) = busy {
             self.dsp_fetch_busy(a);
+        }
+        if let Some((_, a)) = foreign
+            && self.second.is_some()
+        {
+            self.second_home(Why::Fetch, a);
+            return;
         }
         if let (Some((k, a)), Some(d)) = (foreign, self.dsp.as_deref_mut()) {
             d.foreign_access(&mut self.cx.fx, k, false, a, a);
@@ -397,6 +426,9 @@ impl C55xBus for Fab {
         if d.roles[usize::from(i)] == Role::Api && d.rings_stall(self.d.ctsi.system_select()) {
             d.events += 1;
             d.n_stalled += 1;
+            if self.second.is_some() {
+                self.second_home(Why::Access, word);
+            }
             return Err(BusFault::Stall);
         }
         match d.roles[usize::from(i)] {
@@ -417,17 +449,26 @@ impl C55xBus for Fab {
                 return Err(BusFault::Refused);
             }
             Role::Bank(n) if !self.d.dspmif.dsp_owns(u32::from(n)) => {
+                if self.second.is_some() {
+                    // the bank is not here ([`crate::second`])
+                    self.second_home(Why::Access, word);
+                    return Ok(0);
+                }
                 d.foreign_access(&mut self.cx.fx, n, false, b, at.pc);
             }
             _ => {}
         }
+        let api = d.roles[usize::from(i)] == Role::Api;
         d.views[MEM].counters_mut().n_reads += 1;
         d.wait += d.wait_of(i);
-        let at = off as usize;
-        match self.stores.bytes(back.store).get(at..at + 2) {
+        let k = off as usize;
+        match self.stores.bytes(back.store).get(k..k + 2) {
             Some(&[hi, lo]) => {
                 let v = u16::from_be_bytes([hi, lo]);
                 d.observed(DspAccessKind::DataRead, word, v);
+                if api && self.second.is_some() {
+                    return Ok(self.second_read(word, v, at));
+                }
                 Ok(v)
             }
             _ => Err(BusFault::Unmapped),
@@ -462,7 +503,15 @@ impl C55xBus for Fab {
         if role == Role::Api && d.rings_stall(self.d.ctsi.system_select()) {
             d.events += 1;
             d.n_stalled += 1;
+            if self.second.is_some() {
+                self.second_home(Why::Access, word);
+            }
             return Err(BusFault::Stall);
+        }
+        // memory the MCU reaches too, in the DSP's own node ([`crate::second`])
+        if role.shared() && self.second.is_some() {
+            let to = (back.store, back.offset.wrapping_add(b - base));
+            return self.second_write((word, value), (role, i), to, at);
         }
         if let Role::Bank(n) = role
             && !self.d.dspmif.dsp_owns(u32::from(n))
@@ -508,6 +557,9 @@ impl C55xBus for Fab {
     }
 
     fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
+        if self.second.is_some() {
+            return Ok(self.second_port(port, None, at.pc));
+        }
         let v = self.dsp_port(port, None, at.pc).ok_or(BusFault::Unmapped)?;
         if let Some(d) = self.dsp.as_deref_mut() {
             d.observed(DspAccessKind::IoRead, u32::from(port), v);
@@ -516,6 +568,10 @@ impl C55xBus for Fab {
     }
 
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.second.is_some() {
+            let _ = self.second_port(port, Some(value), at.pc);
+            return Ok(());
+        }
         self.dsp_port(port, Some(value), at.pc).ok_or(BusFault::Unmapped)?;
         if let Some(d) = self.dsp.as_deref_mut() {
             d.observed(DspAccessKind::IoWrite, u32::from(port), value);
@@ -561,7 +617,8 @@ impl C55xBus for Fab {
         if !self.quiet_ports || matches!(self.d.dsp, crate::slot::DspSlot::Shadow(_)) || self.d.inject.is_some() {
             return None;
         }
-        if self.cx.fx.tracing() || !self.nothing_pending() {
+        // every read of a port is recorded in the DSP's own node ([`crate::second`])
+        if self.cx.fx.tracing() || !self.nothing_pending() || self.second.is_some() {
             return None;
         }
         let d = self.dsp.as_deref_mut()?;
@@ -666,7 +723,9 @@ impl C55xBus for Fab {
 
     /// A line of the machine's.
     fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
-        if let Some(d) = self.dsp.as_deref_mut() {
+        if self.second.is_some() {
+            self.second_home(Why::Access, e.pc);
+        } else if let Some(d) = self.dsp.as_deref_mut() {
             d.bus_error(&mut self.cx.fx, "dsp", e);
         }
         Ok(())

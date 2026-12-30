@@ -214,6 +214,9 @@ pub(super) fn perform<F: Near>(f: &mut F, r: &Rec, until: Option<u64>) {
             _ if unseen => 2,
             _ => 1,
         };
+        if differs {
+            b.count_differs((r.step, r.pc), r.kind, r.at, v, r.value);
+        }
         let truth = f.truth((r.kind == Kind::Read).then_some(r.at));
         put_back(f, 1, Some(Rec { value: v, ..*r }), Place::Access, why, truth);
     }

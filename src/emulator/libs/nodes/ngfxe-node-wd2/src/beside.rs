@@ -55,11 +55,14 @@ pub(crate) fn boxed(
         },
         quiet_knobs(knobs),
     );
-    let api = crate::builder::api_ram(node).map_or_else(ApiRam::default, |w| ApiRam {
-        mcu: w.mcu,
-        dsp: w.dsp.unwrap_or(0),
-        bytes: w.bytes,
-    });
+    let api = crate::builder::api_ram(node).map_or_else(
+        |_| ApiRam::default(),
+        |w| ApiRam {
+            mcu: w.mcu,
+            dsp: w.dsp.unwrap_or(0),
+            bytes: w.bytes,
+        },
+    );
     Beside::boxed(own, api, PLACES, accel)
 }
 
@@ -344,7 +347,7 @@ impl Near for Fab {
 
 impl NearNode for Wd2Node {
     type Bus = Fab;
-    /// The MDI's cursors before the run ([`Fab::mdi_before`]).
+    /// The MDI's cursors before the run.
     type Before = Option<(u16, u16)>;
 
     #[inline]

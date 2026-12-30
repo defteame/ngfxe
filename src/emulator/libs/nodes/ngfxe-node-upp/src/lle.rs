@@ -71,7 +71,7 @@ mod transcript;
 
 use ngfxe_subsys_lead3::run::{observe, or_default_clock};
 
-pub(crate) use run::agent1_stop;
+pub(crate) use run::{agent1_stop, dsp_lines};
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -165,7 +165,7 @@ pub fn block_name(base: u32, name: &'static str) -> &'static str {
 }
 
 /// LLE mode's own blocks, and the MDI's state machine and interrupt logic.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct LleDevs {
     /// The RHEA bridge (DSP ports `0x0000`–`0x0006`, MCU `0x06000000`).
     pub rhea: Rhea,

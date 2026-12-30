@@ -122,6 +122,12 @@ pub(super) fn fabric(
         runs: crate::census::RunCensus::default(),
         qp: crate::phases::QuietPhases::default(),
         xlat_ilog: None,
+        beside: None,
+        split: false,
+        away: false,
+        cut: (u64::MAX, u64::MAX),
+        flash_stale: false,
+        second: None,
     });
     let (now, steps) = (fab.cx.now, fab.cx.steps);
     fab.obs.probe.set_clock(now, steps);

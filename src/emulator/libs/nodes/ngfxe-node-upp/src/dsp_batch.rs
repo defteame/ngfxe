@@ -41,10 +41,13 @@ use crate::node::{UppNode, step_deliver, step_ibit, ticks};
 
 impl UppNode {
     /// Agent 1 runs: its gate open.
-    fn lle_runs(&self) -> bool {
-        self.lle
-            .as_deref()
-            .is_some_and(|a| a.agent.gate().is_open() && a.park.is_none())
+    pub(crate) fn lle_runs(&self) -> bool {
+        // on a core of its own ([`crate::beside`]) it does not run here
+        !self.fab.away
+            && self
+                .lle
+                .as_deref()
+                .is_some_and(|a| a.agent.gate().is_open() && a.park.is_none())
     }
 
     /// Run-ahead's horizon (`docs/architecture/machine.md#the-rule`) at item 16b of the step whose boundary is `b`: `b`
@@ -157,7 +160,7 @@ impl UppNode {
             f.cx.now = f.cx.now.wrapping_add(1);
             let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
             if moved {
-                let by = f.device_phase(false);
+                let by = self.step_phase();
                 self.refresh_after(by);
                 look = true;
             }

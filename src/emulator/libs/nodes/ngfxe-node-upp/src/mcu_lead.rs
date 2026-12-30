@@ -517,7 +517,7 @@ impl UppNode {
         let moved = f.cx.fx.touched() || f.cx.now >= f.st.quiet_until;
         let mut by = Moved::Any;
         if moved {
-            by = f.device_phase(false);
+            by = self.step_phase();
             if WAIT {
                 self.mcu_wait.external();
             }

@@ -150,7 +150,7 @@ pub trait NearNode: Sized {
         f.beside_flush(now);
         let Some(b) = f.beside_mut() else { return };
         b.wait(now + 1, now + u64::from(after));
-        b.lines = lines;
+        let was = core::mem::replace(&mut b.lines, lines);
         let r = Rec::lines(now, after, lines);
         let place = if after { Place::Tail(now) } else { Place::Top(now) };
         if b.next() == Some(r) {
@@ -159,6 +159,10 @@ pub trait NearNode: Sized {
                 back(f, None, place, if after { 7 } else { 6 });
             }
         } else {
+            let had = b.next();
+            let given = had.filter(|h| h.kind == Kind::Lines && h.step == now);
+            let at = u32::from(after) | had.map_or(4, |h| u32::from(h.step > now) << 1);
+            b.count_differs((now, 0), Kind::Lines, at, lines.0, given.map_or(was.0, |h| h.value));
             back(f, Some(r), place, 3);
         }
         cut(self);

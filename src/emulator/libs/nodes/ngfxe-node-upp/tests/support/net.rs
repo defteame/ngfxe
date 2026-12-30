@@ -133,6 +133,12 @@ impl Network for Quiet {
         out.extend(self.sections.iter().enumerate().map(|(k, l)| (k as u8, *l)));
     }
     fn visit_section(&mut self, _: u8, _: &mut dyn Visitor) {}
+    fn twin(&self) -> Option<Box<dyn Network>> {
+        Some(Box::new(Quiet { ..*self }))
+    }
+    fn facts(&self) -> Option<Vec<u8>> {
+        Some(vec![u8::from(self.on_air)])
+    }
     fn report(&self, _: &mut dyn core::fmt::Write) -> core::fmt::Result {
         Ok(())
     }

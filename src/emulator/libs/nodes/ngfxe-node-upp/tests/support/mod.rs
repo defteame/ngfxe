@@ -10,6 +10,7 @@
 pub(crate) mod net;
 pub(crate) mod radio;
 pub(crate) mod tone;
+pub(crate) mod two;
 
 use ngfxe_catalogue::{FirmwareIdentity, resolve};
 use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -142,6 +143,12 @@ fn section_index(n: &UppNode, name: &str) -> usize {
 pub(crate) fn save_section(n: &mut UppNode, name: &str) -> Vec<u8> {
     let i = section_index(n, name);
     ngfxe_emu_state::save(name, &mut Section { n, i }).expect("the section saves")
+}
+
+/// ... or why the node refuses it.
+pub(crate) fn try_section(n: &mut UppNode, name: &str) -> Result<Vec<u8>, String> {
+    let i = section_index(n, name);
+    ngfxe_emu_state::save(name, &mut Section { n, i }).map_err(|e| e.why)
 }
 
 /// Loads `bytes` into section `name` of `n`.

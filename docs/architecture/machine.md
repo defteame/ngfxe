@@ -714,6 +714,10 @@ starts the phone again from its memory, once, says so, and gives no core made af
 loaded again (`@ngfxe/core`'s `src/index.ts`, the page's `src/store/store.ts`). On the desktop the thread's end is seen
 by itself; one that hangs is waited for.
 
+The UPP node's DSP does it the same way (`two-cores`, off as built). The radio's state machines go along with it, and
+the flash window it runs from, as a copy: a command to the die brings it home first. So does the MCU's access to a
+memory bank the DSP holds, to the word that hands banks over, and to the DSP's own DMA.
+
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
 DSPs to the rule.
@@ -733,7 +737,7 @@ DSPs to the rule.
 | the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs`; the TIKU node's `src/mcu_lead.rs`, its translated runs `src/mcu_xlat/lead.rs`, the quiet device accesses kept in it `src/lead_device.rs`; `ngfxe-node-wd2`'s `src/lead.rs`, over the device phases too, its translated runs (`mcu-lead.blocks`) `src/mcu_xlat/run.rs` |
 | the two DSPs apart: a window of pure steps, the C-DSP through it first, then the A-DSP | the TIKU node's `src/dsps_apart.rs` |
 | the A-DSP on a processor core of its own, ahead of the phone on copies, each access made and compared here in its step | the TIKU node's `src/beside.rs`, `src/second.rs`; a thread the host lends (`src/link.rs`), a page's second worker (`src/line.rs`, `@ngfxe/core`'s `src/second.ts`) |
-| the WD2 node's DSP on a processor core of its own, the same way, its quiet accesses made together | `ngfxe-subsys-lead3`'s `src/ahead.rs` (the DSP that runs ahead, over any node), `src/beside.rs` (the machine's node with its DSP out), `src/link.rs` (a thread), `src/line.rs` (a page's second worker); `ngfxe-node-wd2`'s `src/beside.rs`, `src/second.rs`, `src/wire.rs` |
+| the WD2 node's DSP, and the UPP node's in a phone of two nodes, on a processor core of its own, the same way, the quiet accesses made together | `ngfxe-subsys-lead3`'s `src/ahead.rs` (the DSP that runs ahead, over any node), `src/beside.rs` (the machine's node with its DSP out), `src/link.rs` (a thread), `src/line.rs` (a page's second worker); `ngfxe-node-wd2`'s and `ngfxe-node-upp`'s `src/beside.rs`, `src/second.rs`, `src/wire.rs` |
 | the WD2 node's MCU: its steps together while the DSP is gated and nothing is due, the DSP's inputs sampled once, a loop that only polls passed whole, an interrupt controller's empty `SOURCE` read kept quiet; its instructions through many steps in one run of the core | `ngfxe-node-wd2`'s `src/node/plain.rs`, `src/node/wait.rs`, `src/node/stretch.rs`, `src/levers.rs` |
 | an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs`, and `src/arch/count.rs` for the TI925T |
 | translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |

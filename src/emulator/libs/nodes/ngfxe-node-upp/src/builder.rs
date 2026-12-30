@@ -50,7 +50,7 @@ impl UppBuilder {
 /// The node's board facts, boxed (`board_facts`): built in a separate frame, so the build's frame holds a pointer to
 /// them and not their copies (clippy's `large_stack_frames`).
 #[inline(never)]
-fn facts_of(node: &ResolvedNode) -> Result<Box<BoardFacts>, NodeRefusal> {
+pub(crate) fn facts_of(node: &ResolvedNode) -> Result<Box<BoardFacts>, NodeRefusal> {
     let companion = node.node.companion().ok_or_else(|| {
         NodeRefusal(format!(
             "board {}: node {} has no companion",

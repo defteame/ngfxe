@@ -68,7 +68,7 @@ impl LleDevs {
 
     /// Whether the access at `off` of block `d` is the serial port's where the board has one ([`LleDevs::voice`]): the
     /// first words of its page.
-    const fn at_voice(d: DevId, off: u32) -> bool {
+    pub(crate) const fn at_voice(d: DevId, off: u32) -> bool {
         d.0 == id::LLE_PAGE0 + 2 && off < megacell::dspsio::SIZE
     }
 

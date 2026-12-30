@@ -2,6 +2,8 @@
 
 //! LLE mode on the built node: its composition, and the knobs and views of agent 1.
 
+use ngfxe_subsys_lead3::beside::NearNode as _;
+
 use super::*;
 
 impl UppNode {
@@ -57,6 +59,7 @@ impl UppNode {
         &mut self,
         o: Option<Box<dyn DspObserver<Fab> + Send>>,
     ) -> Option<Box<dyn DspObserver<Fab> + Send>> {
+        self.beside_home();
         // a step observer sees every step of agent 1: release a wait's gate
         if o.is_some() {
             self.unpark_nops();
@@ -71,6 +74,7 @@ impl UppNode {
     /// Sets agent 1's translator ([`DspXlat`]; `None` removes it) between steps, and returns the previous one. Not
     /// state. Outside LLE mode, returns `x`.
     pub fn set_dsp_xlat(&mut self, x: Option<DspXlat>) -> Option<DspXlat> {
+        self.beside_home();
         let Some(a) = self.lle.as_deref_mut() else {
             return x;
         };
@@ -111,6 +115,7 @@ impl UppNode {
     /// pre-decoded code (it carries the fetch waits). A build fact (`lead3.space`): a snapshot under another timing is
     /// refused. Does nothing without the one fabric.
     pub fn set_dsp_timing(&mut self, t: one_fabric::DspTiming) {
+        self.beside_home();
         let Some(d) = self.fab.dsp.as_deref_mut() else { return };
         d.timing = t;
         if let Some(a) = self.lle.as_deref_mut() {
@@ -123,6 +128,7 @@ impl UppNode {
     /// Replaces the rings' gate (`Run` by default) with `g`. A build fact (`lead3.space`), so set it before a run: a
     /// snapshot under another gate is refused. Resamples agent 1's inputs. Does nothing without the one fabric.
     pub fn set_rings_gate(&mut self, g: RingsGate) {
+        self.beside_home();
         let Some(d) = self.fab.dsp.as_deref_mut() else { return };
         d.rings = g;
         self.refresh_agents();

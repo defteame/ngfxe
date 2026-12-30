@@ -573,7 +573,7 @@ impl Runner for Twin {
                 }
             }
         }
-        put(&mut f.mem.stores, own[0], &kept.iram, |off| pages.push((0, off)));
+        put(&mut f.mem.stores, (own[0], 0), &kept.iram, |off| pages.push((0, off)));
         if let Some(d) = f.dsp.as_deref_mut() {
             kept.counts.put(d);
             d.wait = 0;
@@ -665,7 +665,7 @@ impl Fab {
     /// Takes the DSP's memory and counts of `b`; returns the pages that differed, by their store
     /// ([`Fab::own_stores`]) and offset.
     pub(crate) fn second_memory(&mut self, b: &Body) -> Vec<(usize, u32)> {
-        let own = self.own_stores();
+        let own = self.own_stores().map(|s| (s, 0));
         let pages = b.put_memory(&mut self.mem.stores, &own);
         if let Some(d) = self.dsp.as_deref_mut() {
             b.counts.put(d);

@@ -782,6 +782,15 @@ impl<B: ByteOrder> View<B> {
         self.generation += 1;
     }
 
+    /// Puts region `i`'s kind to `kind` for a while and leaves the generation: for a region no fast path keeps, neither
+    /// fetched from nor mapped, whose loads are to take the full path meanwhile ([`View::read_plain`] looks at the kind
+    /// each time).
+    pub fn lend_kind(&mut self, i: u8, kind: RegionKind) {
+        if i < self.nregions {
+            self.region[usize::from(i)].kind = kind;
+        }
+    }
+
     /// Records a fault a master's own bus found (a word master that reaches its stores without [`crate::Bus`]): counted
     /// and its 64 KiB window recorded, as on the bus's fault path.
     pub fn note_fault(&mut self, pc: u32, addr: u32, is_write: bool) {

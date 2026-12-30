@@ -31,6 +31,7 @@ use ngfxe_ip_upp::ctsi;
 use ngfxe_ip_upp::simif::SimifCx;
 use ngfxe_ip_upp::uif::wave::UifWave;
 use ngfxe_part_mem::nor::die::mode as nor_mode;
+use ngfxe_subsys_lead3::beside::Beside;
 
 use crate::bootrom::{self, BootRom};
 use crate::devs::{CpuDevs, Devs, DmaDevs, Fabric};
@@ -207,6 +208,20 @@ pub struct Fab {
     /// The MCU translator's lockstep (`crate::mcu_xlat`): while a check waits, the interpreter's writes (aligned
     /// address, width). Not state.
     pub(crate) xlat_ilog: Option<alloc::vec::Vec<(u32, u8)>>,
+    /// The DSP on a processor core of its own ([`crate::beside`]); `None` in HLE mode and in the second node. Not state.
+    pub(crate) beside: Option<Box<Beside<Fab>>>,
+    /// The switch: the device phase takes the DSP's place in the step first ([`UppNode::step_phase`]). Not state.
+    ///
+    /// [`UppNode::step_phase`]: crate::node::UppNode::step_phase
+    pub(crate) split: bool,
+    /// The DSP is out. Not state.
+    pub(crate) away: bool,
+    /// Where the DSP's due ends the quiet window early: that due, and the window's end without it. Not state.
+    pub(crate) cut: (u64, u64),
+    /// The DSP's flash window changed since the second node was given its bytes. Not state.
+    pub(crate) flash_stale: bool,
+    /// This is the DSP's own node beside the machine's ([`crate::second`]): what it holds of that one. Not state.
+    pub(crate) second: Option<Box<crate::second::Side>>,
 }
 
 /// The fetch window's backing as the core's last `fetch_region` found it (mGBA's `activeRegion`), so a fetch from that
@@ -432,6 +447,12 @@ impl Fab {
             self.lead.foul = true;
             return Data::ok(0);
         }
+        // the DSP on a processor core of its own: what it did comes first, and the API RAM is read here
+        if self.away
+            && let Some(v) = self.beside_read(pa, w)
+        {
+            return Data::ok(v);
+        }
         let ac = self.cpu_ac(ctx);
         // a register whose read may be quiet (`crate::quiet`): its marks before it
         let quiet = self.mcu_quiet_before(pa, w, false);
@@ -532,6 +553,8 @@ impl Fab {
             self.lead.foul = true;
             return Ack::OK;
         }
+        let away = self.away;
+        let reset = if away { self.beside_writes(pa, w) } else { None };
         self.watch.foul |= self.watch.on;
         if self.xlat_ilog.is_some() {
             self.xlat_logged(pa, w.bytes());
@@ -546,6 +569,9 @@ impl Fab {
                 Width::W16 => bus.write16(&ac, pa, value as u16),
                 Width::W32 => bus.write32(&ac, pa, value),
             }
+        }
+        if away {
+            self.beside_wrote(pa, reset);
         }
         let abort = self.after_cpu_access();
         let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, true, abort));
@@ -635,6 +661,7 @@ impl Fab {
 
     /// A byte read through the space by the runner: counted, never aborted onto the CPU.
     pub(crate) fn harness_read8(&mut self, addr: u32) -> u8 {
+        self.beside_whole();
         let ac = self.harness_ac();
         let v = {
             cpu_bus!(self, devs, bus);
@@ -661,6 +688,7 @@ impl Fab {
     /// A read of `width` bytes (1, 2 or 4) at `addr` through the space, outside the CPU's own path. A fault the part
     /// aborts on a [`By::Cpu`] access is left pending on the context; the lines it prints are flushed.
     pub fn read(&mut self, by: By, width: u8, addr: u32) -> u32 {
+        self.beside_whole();
         let ac = self.by_ac(by);
         self.obs.held = self.own_bank(ac.master, addr);
         let v = {
@@ -679,6 +707,7 @@ impl Fab {
 
     /// A write of `width` bytes (1, 2 or 4) at `addr` through the space, outside the CPU's own path; as [`Fab::read`].
     pub fn write(&mut self, by: By, width: u8, addr: u32, value: u32) {
+        self.beside_whole();
         let a = u64::from(addr);
         self.code_wrote(a, a + u64::from(width));
         let ac = self.by_ac(by);
@@ -696,6 +725,7 @@ impl Fab {
 
     /// Lends `f` the bus over the fabric for the runner's instruments, then applies what the accesses queued.
     pub fn space<R>(&mut self, f: impl FnOnce(&mut Bus<'_, CpuDevs<'_>, Observer<Probes>>) -> R) -> R {
+        self.beside_whole();
         // what the instrument writes is not placed: the MCU's code pages drop whole
         self.code.flush = true;
         let r = {

@@ -55,7 +55,7 @@ pub use near::Near;
 pub use node::{Maker, NearNode};
 pub use written::ApiRam;
 
-use count::Late;
+use count::{Differs, Late};
 use force::Force;
 use written::Written;
 
@@ -193,6 +193,8 @@ pub struct Beside<F: Near> {
     count: TwoCoresStats,
     /// The accesses that came out otherwise late, by their kind and place.
     late: Vec<Late>,
+    /// What the DSP was set back for, by kind and place.
+    differs: Vec<Differs>,
     /// What made the last port's access no quiet one ([`Loud`]).
     pub loud: Option<Loud>,
 }
@@ -267,6 +269,7 @@ impl<F: Near> Beside<F> {
             force: Force::default(),
             count: TwoCoresStats::default(),
             late: Vec::new(),
+            differs: Vec::new(),
             loud: None,
         })
     }

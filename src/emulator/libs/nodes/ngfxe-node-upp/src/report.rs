@@ -598,7 +598,9 @@ impl UppNode {
     /// The DSP's report.
     #[must_use]
     pub(crate) fn dsp_report(&self) -> Vec<String> {
-        lines(|t| self.write_dsp_report(t))
+        let mut all = lines(|t| self.write_dsp_report(t));
+        all.extend(self.two_cores_lines());
+        all
     }
 
     /// The report of the network the node's radio camps on (the `vnet` part).

@@ -5,6 +5,7 @@
 //!
 //! Private modules:
 //!
+//! - `beside`: LLE mode's DSP on a processor core of its own, as the machine's node has it
 //! - `build`: [`UppNode::build`], the models, then the MCU's view in registration order, then the CPU
 //! - `builder`: [`UppBuilder`]
 //! - `census`: why each of agent 1's run-ahead runs began (a diagnostic)
@@ -20,14 +21,17 @@
 //! - `quiet`: LLE mode's quiet ports
 //! - `report`: the end-of-run report lines
 //! - `runner`: the node's part of the `runner` section
+//! - `second`: the DSP's own node on that core
 //! - `sounds`: the built-in sounds on the node
 //! - `telephone`: whether a two-node phone's telephone is on, by what the modem tells the other processor
+//! - `wire`: what crosses between the two nodes as bytes ([`serve_second`])
 
 #![no_std]
 
 extern crate alloc;
 
 pub mod accline;
+mod beside;
 pub mod board;
 pub mod bootrom;
 mod build;
@@ -63,11 +67,13 @@ mod quiet;
 mod report;
 mod runner;
 pub mod scratch;
+mod second;
 pub mod sections;
 pub mod slot;
 mod sounds;
 pub mod surface;
 mod telephone;
+mod wire;
 pub mod wiring;
 pub mod xbus;
 mod xlat_caches;
@@ -76,9 +82,14 @@ pub use build::boot_state;
 pub use builder::UppBuilder;
 pub use mcu_lead::McuLeadStats;
 pub use mcu_wait::McuWaitStats;
+pub use ngfxe_subsys_lead3::beside::TwoCoresStats;
+pub use ngfxe_subsys_lead3::line::MAKE_UPP;
+#[cfg(not(target_arch = "wasm32"))]
+pub use ngfxe_subsys_lead3::pipe;
 pub use node::{BLOCKS, TIME_BASE, UppNode};
 pub use phases::PhaseStats;
 pub use slot::DspSlot;
+pub use wire::serve as serve_second;
 
 /// The machine-behaviour number of machines built around this node. Raise it in the same commit as every golden move
 /// of such a machine (a deliberate change of behaviour): a cached die made by another behaviour is rebuilt

@@ -40,14 +40,9 @@ impl LleDevs {
         while self.codec.due() <= now {
             let at = self.codec.due();
             let words = self.codec.tx_n;
-            let mut heard = [0i16];
-            if mic.is_live() {
-                mic.read_heard(at, 0, &mut heard);
-            } else {
-                mic.read(u32::try_from(self.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
-            }
             // the host's sample through the companion's microphone path
-            let clip = self.codec.end_frame(codec::mic_word(heard[0], uem_audio));
+            let heard = self.mic_sample(mic, at);
+            let clip = self.codec.end_frame(codec::mic_word(heard, uem_audio));
             if let Some(w) = mcu.as_deref_mut() {
                 w.unheard(words, clip.is_some());
             } else if let Some(mut clip) = clip {
@@ -57,6 +52,32 @@ impl LleDevs {
                 // a full queue refuses and counts the clip
                 let _ = audio.pcm(crate::build::DSP_SOURCE, at, codec::OUT_RATE_HZ, &clip);
             }
+            fx.raise(crate::wiring::UIF_CODEC);
+        }
+        self.codec
+            .set_paths(now, uem_audio & audio::CODEC_ON != 0, uem_audio & audio::MIC_ON != 0);
+    }
+
+    /// What the microphone hears for the codec's frame that ends at `at`.
+    fn mic_sample(&self, mic: &Mic, at: u64) -> i16 {
+        let mut heard = [0i16];
+        if mic.is_live() {
+            mic.read_heard(at, 0, &mut heard);
+        } else {
+            mic.read(u32::try_from(self.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
+        }
+        heard[0]
+    }
+
+    /// [`LleDevs::codec_tick`] where nobody hears its words: in the DSP's own node beside the machine's
+    /// ([`crate::second`]), whose frames only ask the DSP for the next.
+    pub(crate) fn codec_unheard(&mut self, now: u64, uem_audio: u16, mic: &Mic, fx: &mut Effects) {
+        if self.codec_unfitted {
+            return;
+        }
+        while self.codec.due() <= now {
+            let heard = self.mic_sample(mic, self.codec.due());
+            let _ = self.codec.end_frame(codec::mic_word(heard, uem_audio));
             fx.raise(crate::wiring::UIF_CODEC);
         }
         self.codec

@@ -73,7 +73,34 @@ pub(super) struct Late {
     pub(super) loud: Option<Loud>,
 }
 
+/// Set-backs for one place's sake: how many, the first and the last with the machine's value and the one the DSP had.
+pub(super) struct Differs {
+    pub(super) n: u64,
+    pub(super) kind: Kind,
+    pub(super) at: u32,
+    /// The step, the pc, the machine's value, the DSP's.
+    pub(super) first: (u64, u32, u64, u64),
+    pub(super) last: (u64, u32, u64, u64),
+}
+
 impl<F: Near> Beside<F> {
+    /// The DSP is set back in step `step` for `kind` at `at`: the machine has `is`, the DSP had `had`.
+    pub(super) fn count_differs(&mut self, (step, pc): (u64, u32), kind: Kind, at: u32, is: u64, had: u64) {
+        let one = (step, pc, is, had);
+        if let Some(d) = self.differs.iter_mut().find(|d| (d.kind, d.at) == (kind, at)) {
+            d.n += 1;
+            d.last = one;
+        } else if self.differs.len() < 64 {
+            self.differs.push(Differs {
+                n: 1,
+                kind,
+                at,
+                first: one,
+                last: one,
+            });
+        }
+    }
+
     /// Record `r`, performed at step `at` with value `value`, came out otherwise late.
     pub(super) fn count_late(&mut self, r: &Rec, at: u64, value: u64) {
         self.count.late += 1;
@@ -128,12 +155,34 @@ impl<F: Near> Beside<F> {
                 )
             })
             .collect();
+        let differs: String = self
+            .differs
+            .iter()
+            .map(|d| {
+                let one = |(step, pc, is, had): (u64, u32, u64, u64)| {
+                    format!("step {step} pc {pc:#X}, {is:#X} where it had {had:#X}")
+                };
+                format!(
+                    "\n  set back {} time(s) by {} {:#X}: first {}, last {}",
+                    d.n,
+                    match d.kind {
+                        Kind::PortRead => "port",
+                        Kind::Read => "word",
+                        Kind::Lines => "lines",
+                        _ => "other",
+                    },
+                    d.at,
+                    one(d.first),
+                    one(d.last)
+                )
+            })
+            .collect();
         format!(
             "two-cores out {} time(s), {} steps; instructions there {}, at home {}; at home asleep {}, held {}; {} slots, \
              {} accesses, {} batches, late {}, live sound {}; in their step: port {} {} \
              pending {} cursor {} api {} sdram {} {}; homes: asked {} fetch {} flash {} port {} access {} input {} window \
              {} stop {} idle {} still {} busy {}; backs: port {} api {} sdram {} line {} no line {}, forced: read {} top {} tail {}, air {} \
-             audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s), told of {} block(s), {} made there came home; {w}{late}",
+             audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s), told of {} block(s), {} made there came home; {w}{differs}{late}",
             c.outs,
             c.steps_out,
             c.insns[0],

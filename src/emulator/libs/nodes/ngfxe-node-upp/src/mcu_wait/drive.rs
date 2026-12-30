@@ -159,10 +159,7 @@ impl UppNode {
             self.mcu_wake();
             return Virt::Woken;
         }
-        let gated = !self
-            .lle
-            .as_deref()
-            .is_some_and(|a| a.agent.gate().is_open() && a.park.is_none());
+        let gated = !self.lle_runs();
         if gated {
             let f = &mut *self.fab;
             // skip the steps with nothing at their ends
@@ -218,9 +215,10 @@ impl UppNode {
         let (mut kept, mut by) = (true, Moved::Any);
         if moved {
             self.mcu_wait.show(f);
-            by = f.device_phase(false);
-            kept = self.mcu_wait.unshow(f);
+            by = self.step_phase();
+            kept = self.mcu_wait.unshow(&mut self.fab);
         }
+        let f = &mut *self.fab;
         *n += 1;
         if f.tail_due(moved, wd0, true) {
             return Virt::End(true);
