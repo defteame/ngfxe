@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep } from "../../../../../tools/browser/cdp.mjs";
-import { barBack, keyCentre, menuAway, menuSection, settledCentre, state, stateWhen } from "./drive.mjs";
+import { barBack, keyCentre, menuAway, menuSection, QUARTERS, settledCentre, state, stateWhen } from "./drive.mjs";
 
 const WINDOWS = {
   "390x844": { width: 390, height: 844, deviceScaleFactor: 3, mobile: true },
@@ -42,8 +42,9 @@ const RESUME = "Resume the phone first";
 const TELEPHONE = { row: "[data-power]", words: "Telephone on or off", wait: "Close lid first" };
 
 /** The phone as the page shows it: its pose, session and displays, its keys, the button, where the bar's controls
- *  stand, whether the phone is whole in what scrolls it, how far anything round it scrolls, and what the keyboard is
- *  on. */
+ *  stand, whether the phone is whole in what scrolls it (the phone itself, as its scene has it: its box holds the
+ *  buttons beside the case too, whose ground may run over the edge), how far anything round it scrolls, and what the
+ *  keyboard is on. */
 const seen = (p) =>
   p.eval(`(() => {
     const phone = document.querySelector("[data-phone-keys]");
@@ -64,6 +65,16 @@ const seen = (p) =>
       scrolls.y = Math.max(scrolls.y, e.scrollHeight - e.clientHeight);
     }
     scrolls.x = Math.max(scrolls.x, document.documentElement.scrollWidth - innerWidth);
+    const { origin, scene } = window.__ngfxe.scene();
+    const quarters = ${QUARTERS};
+    const onPage = (x, y) =>
+      quarters === 1 ? [box.right - y, box.top + x] : quarters === -1 ? [box.left + y, box.bottom - x] : [origin[0] + x, origin[1] + y];
+    const corners = (scene.kept ? [scene.kept] : scene.items.map((i) => i.reach ?? i.body)).flatMap((b) => [
+      onPage(b.x, b.y),
+      onPage(b.x + b.w, b.y + b.h),
+    ]);
+    const [xs, ys] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
+    const own = { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
     const s = window.__ngfxe.state();
     return {
       pose: s.phone.pose,
@@ -82,7 +93,8 @@ const seen = (p) =>
       phone: [box.left, box.top, box.width, box.height].map((v) => Math.round(v * 10) / 10),
       across: Math.round((box.width / (room.right - room.left)) * 100) / 100,
       whole:
-        box.left >= room.left - 1 && box.top >= room.top - 1 && box.right <= room.right + 1 && box.bottom <= room.bottom + 1,
+        own.left >= room.left - 1 && own.top >= room.top - 1 && own.right <= room.right + 1 && own.bottom <= room.bottom + 1,
+      own: [own.left, own.top, own.right, own.bottom].map((v) => Math.round(v * 10) / 10),
       scrolls,
       on: document.activeElement === phone ? "phone" : button.includes(document.activeElement) ? "button" : null,
       said: s.diag.notices.map((n) => n.text),
