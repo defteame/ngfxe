@@ -19,9 +19,10 @@ import { diag } from "../../shared/lib/diag";
 import { createMockCore, type MockOptions } from "../../core/mock";
 import { outlineOf } from "../../core/mockOutlines";
 import { NO_FEEL, type Feel } from "../../core/haptics";
-import type { SkinView } from "../../core/types";
+import type { Library, PhoneCard, PhoneOptions, SkinView } from "../../core/types";
 import { routeFor } from "../../model/input/keyRoute";
 import { moment } from "../../model/library/words";
+import { PHONE_STAYS } from "../../model/status/status";
 import { freeze, onTestsClock, runningOn, settled } from "../../test/clock";
 import { renderIn, running, started } from "../../test/harness";
 import { SIDE } from "../../model/lights/ambient";
@@ -1672,6 +1673,7 @@ describe("a failure", () => {
     });
     const dialog = await screen.findByRole("dialog", { name: "This snapshot can't be continued" });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("It was made with an older version of ngfxe.");
+    expect(dialog).toHaveTextContent(PHONE_STAYS);
     expect(dialog).not.toHaveTextContent("behaviour");
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(
@@ -1684,6 +1686,40 @@ describe("a failure", () => {
       expect(h.store.getState().phone?.key).not.toBe("phone:everyday");
       expect(h.store.getState().phone?.state).toBe("running");
     });
+  });
+
+  it("says that the phone itself is still there only where it starts with a memory it kept", async () => {
+    const h = await started({ tickMs: 20, fail: "older" });
+    renderIn(h, <App />);
+    const key = "phone:everyday";
+    const { list } = await h.core.snapshots(key);
+    await act(async () => {
+      await h.store.getState().startPhone(key, { snapshot: list[0]?.file ?? "" });
+    });
+    const dialog = await screen.findByRole("dialog", { name: "This snapshot can't be continued" });
+    const { library } = h.store.getState();
+    if (library === null) throw new Error("no library");
+    const card = (patch: Partial<PhoneCard>) => ({
+      ...library,
+      phones: library.phones.map((p) => (p.key === key ? { ...p, ...patch } : p)),
+    });
+    const says = (now: Library) => {
+      act(() => {
+        h.store.setState({ library: now });
+      });
+      return dialog.textContent.includes(PHONE_STAYS);
+    };
+    expect(says(library)).toBe(true);
+    // it never kept one; it has one, but starts from its flash image; it can't start; it is gone
+    expect(says(card({ memory: false }))).toBe(false);
+    const options = library.options.map(([k, o]): [string, PhoneOptions] => [
+      k,
+      k === key ? { ...o, keep_state: false } : o,
+    ]);
+    expect(says({ ...library, options })).toBe(false);
+    expect(says(card({ why: "its flash image is gone" }))).toBe(false);
+    expect(says({ ...library, phones: library.phones.filter((p) => p.key !== key) })).toBe(false);
+    expect(says(library)).toBe(true);
   });
 
   it("goes Home by Back to all phones, from a phone started on a model's page too", async () => {
@@ -1720,6 +1756,7 @@ describe("an older version's snapshot loaded into the running phone", () => {
       "It was made with an older version of ngfxe. You can make a new phone from it: its memory is as it was that day. The SIM card is as it is now.",
     );
     expect(dialog).toHaveTextContent("This phone runs on as it is.");
+    expect(dialog).not.toHaveTextContent(PHONE_STAYS);
     expect(dialog).not.toHaveTextContent("behaviour");
     expect(within(dialog).getByRole("button", { name: "Make a phone from it" })).toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));

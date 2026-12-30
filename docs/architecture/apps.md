@@ -214,7 +214,9 @@ the phone written, and both apps offer one action beside it: a new phone made fr
 (`copy_phone` with the snapshot's file, `ngfxe_app_driver::snapshot_memory`). The new phone takes the first one's
 options, clock and SIM card as they are now, the flash as the snapshot has it, and the memory card where the snapshot
 has it. Some phones keep their messages on the SIM card, so the apps say that the card is as it is now. The new phone
-keeps its memory from then on, whatever the first one's options say. The phone the snapshot is of stays as it was.
+keeps its memory from then on, whatever the first one's options say. The phone the snapshot is of stays as it was. The
+window of the refused start says so where that phone starts with a memory it kept: it has one, and its options keep it.
+It doesn't call that memory the newer one, because a phone put back to an earlier snapshot has an older one.
 Loaded into a running phone, such a snapshot is refused with a notice that carries the same (`old_snapshot`): the phone
 runs on, the apps offer the same action, and the new phone waits on Home. So is a snapshot of the phone with its other DSP
 (`lle`) or with other settings (`settings`: the operator network, the SIM card, the battery, the camera), which it goes on

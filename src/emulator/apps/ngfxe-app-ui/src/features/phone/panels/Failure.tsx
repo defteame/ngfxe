@@ -4,8 +4,9 @@
 // window shows them with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop
 // stops a failed phone. A refused start (the options, an image that cannot run) says why the same way; one refused for
 // the camera's picture has the core's line in its log and offers a start with the test card; one from another version's
-// snapshot, or from one of the phone's other DSP, offers a new phone made from the memory in it. On a phone's window the
-// log is a few lines tall and the body scrolls.
+// snapshot, or from one of the phone's other DSP or other settings, offers a new phone made from the memory in it, and
+// says that the phone itself is still there with its own, where it is. On a phone's window the log is a few lines tall
+// and the body scrolls.
 
 import { HistoryIcon, RewindIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -19,9 +20,9 @@ import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
-import { cardOf, dspBack } from "../../../store/phones";
+import { cardOf, dspBack, startsAsSaved } from "../../../store/phones";
 import { TO_ALL_PHONES } from "../../../model/home/words";
-import { failureText, notStarted, oldSnapshot } from "../../../model/status/status";
+import { failureText, notStarted, oldSnapshot, PHONE_STAYS } from "../../../model/status/status";
 import { snapshotName } from "../../../model/library/words";
 import { beforeWords } from "../../../model/status/failureWords";
 
@@ -51,6 +52,7 @@ export function Failure() {
   // a phone being made from the snapshot
   const [making, setMaking] = useState(false);
   const back = useApp((s) => s.phone !== null && dspBack(s, oldSnapshot(s.phone.state)));
+  const stays = useApp((s) => s.phone !== null && startsAsSaved(s, oldSnapshot(s.phone.state)?.key));
   // an image run as it is has no configuration to set
   const configured = useApp((s) => cardOf(s, s.phone?.key ?? null) !== undefined);
   const f = phone ? failureText(phone.state, back) : undefined;
@@ -133,6 +135,7 @@ export function Failure() {
         <Callout variant={old === undefined ? "destructive" : "warning"} role="alert">
           <span className="whitespace-pre-line">{f.why}</span>
         </Callout>
+        {stays ? <p className="text-body text-muted-foreground">{PHONE_STAYS}</p> : null}
         {refused ? null : (
           <div className="flex flex-col gap-2">
             <p className="text-body text-muted-foreground">Its memory and snapshots are kept.</p>

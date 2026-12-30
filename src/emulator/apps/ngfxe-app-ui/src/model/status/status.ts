@@ -3,6 +3,7 @@
 // connectors, the vibra's and sound's indicators, the screen's dimming), and the step count under the machine time.
 
 import type { OldSnapshot, PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
+import { ALL_PHONES } from "../home/words";
 import { PLUG_STATE } from "../options/connectorWords";
 import { statusLine } from "../options/internet";
 import { callWords, callsOf } from "./calls";
@@ -363,6 +364,11 @@ export function oldSnapshotWords({ later, lle, settings, without_card, with_sim 
     ...beside(without_card, with_sim),
   ].join(" ");
 }
+
+/** Beside the offer of a phone made from the snapshot: the one it is of, where that starts with a memory it kept
+ *  (`startsAsSaved`, `../../store/phones.ts`). Not that its memory is the newer one: a phone put back to an earlier
+ *  snapshot, or one whose options kept nothing for a while, has the older. */
+export const PHONE_STAYS = `The phone itself is still in ${ALL_PHONES}, with its memory as last saved.`;
 
 /** What a phone made from a snapshot has beside its memory. */
 function beside(withoutCard: boolean, withSim: boolean): string[] {

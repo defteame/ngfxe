@@ -158,6 +158,13 @@ function phoneOptions(s: Pick<AppState, "library" | "savesWaiting">, key: string
   return { ...(own ?? s.library?.defaults ?? defaultOptions()) };
 }
 
+/** Whether the phone `key` starts from Home with a memory it kept: it has one, its options keep it (else it starts from
+ *  its flash image, whatever its folder holds), and nothing stands in the way of a start. */
+export function startsAsSaved(s: Pick<AppState, "library" | "savesWaiting">, key: string | undefined): boolean {
+  const card = s.library?.phones.find((p) => p.key === key);
+  return card !== undefined && card.memory && card.why == null && phoneOptions(s, card.key).keep_state;
+}
+
 /** The flow's first empty answers. */
 function flow0(): Flow {
   return {
