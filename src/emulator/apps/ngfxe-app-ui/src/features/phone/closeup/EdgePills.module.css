@@ -5,9 +5,11 @@
    under the mouse and while its key is down. A screen without a mouse shows the sign a step stronger, and the button
    while a finger is on it. */
 
+/* a corner to place them from, no box: one as large as the phone would be a layer of that size over its display */
 .buttons {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   pointer-events: none;
 }
 
