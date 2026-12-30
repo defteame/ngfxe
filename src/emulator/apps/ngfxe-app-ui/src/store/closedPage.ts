@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // A page its browser closed while a phone ran (a tab put away for its memory, a browser ended and started again, a page
-// that crashed): the next load in that tab says so once, at the head of Home, with the phone's Start
-// (`../features/home/ClosedLine.tsx`). A phone starts there as at any Start, from its memory as last written.
+// that crashed): the next load in that tab starts that phone again by itself, as its Start would, from its memory as last
+// written, and says so for a moment (`../features/phone/stage/BackNote.tsx`). Its view is Fit then, whatever size it had:
+// a large one may be what the browser had no memory for. Where it is closed again within `AGAIN_MS` of that, or the phone
+// keeps no memory, nothing starts by itself: Home says so once, at its head, with the phone's Start
+// (`../features/home/ClosedLine.tsx`).
 //
 // The page notes the phone that runs, for its own tab, and takes the note away when the phone stops. A note found by the
 // next load is of a page that was closed, or that was left (a reload, another address). A page that is left is told so
@@ -22,7 +25,8 @@ import { getJson, setJson, storageOf, type KeyStore } from "@ngfxe/ui-kit/storag
 import type { StoreApi } from "zustand/vanilla";
 
 import { freeWithin, lockOfKey } from "../core/owner";
-import { cardOf } from "./phones";
+import { CAME_BACK, failed } from "../model/status/status";
+import { cardOf, startsAsSaved } from "./phones";
 import type { AppState, ClosedPageSlice } from "./state";
 
 /** The note's key, in the tab's storage and in its history entry's state. */
@@ -37,10 +41,19 @@ export const LEFT_KEY = "ngfxe.left";
 /** How long a left page's word may take to be read here once the phone's lock is free, ms. */
 export const LEFT_WORD_MS = 300;
 
-/** The phone that runs, by its key, and the note's own name. */
+/** The start's view waits no longer than this for a phone that comes back, ms. */
+const BACK_VIEW_MS = 8000;
+
+/** A phone started by itself is not started so again within this long, ms: a page that its browser closes each time would
+ *  never come to rest. */
+export const AGAIN_MS = 10 * 60_000;
+
+/** The phone that runs, by its key, and the note's own name; `back`: when it was started by itself (none: a person
+ *  started it), ms since 1970. */
 interface RunningNote {
   key: string;
   id: string;
+  back?: number;
 }
 
 /** A note that the last page of this tab left behind; `anew`: this page was not loaded for Back or as a reload. */
@@ -66,7 +79,13 @@ export function thisPage(): NotedPage {
 
 function noteOf(x: unknown): RunningNote | null {
   if (typeof x !== "object" || x === null || !("key" in x) || !("id" in x)) return null;
-  return typeof x.key === "string" && typeof x.id === "string" ? { key: x.key, id: x.id } : null;
+  if (typeof x.key !== "string" || typeof x.id !== "string") return null;
+  return { key: x.key, id: x.id, ...("back" in x && typeof x.back === "number" ? { back: x.back } : {}) };
+}
+
+/** Whether the phone of `note` may be started by itself at `now`: not so soon after the last time. */
+function mayComeBack({ back }: RunningNote, now: number): boolean {
+  return back === undefined || Math.abs(now - back) >= AGAIN_MS;
 }
 
 /** Whether the page of `note` was left, and not to come back to it: a page closed by its browser was not. */
@@ -113,14 +132,18 @@ export function watchRunning(store: StoreApi<AppState>, page: NotedPage = thisPa
     setJson(LEFT_KEY, { id: note.id, kept }, page.tabs);
   };
   const off = store.subscribe((s) => {
-    const key = s.phone?.key ?? null;
+    // one that has failed runs no more
+    const key = s.phone === null || failed(s.phone.state) ? null : s.phone.key;
     if (key === (noted?.key ?? null)) return;
     // a stop's word too: a tab copied from this one has the note
     if (noted !== null) say(noted, false);
     notes += 1;
-    noted = key === null ? null : { key, id: `${String(page.win.performance.timeOrigin)}/${String(notes)}` };
+    const id = `${String(page.win.performance.timeOrigin)}/${String(notes)}`;
+    const back = s.cameBack?.key === key ? s.cameBack.at : undefined;
+    noted = key === null ? null : { key, id, ...(back === undefined ? {} : { back }) };
     keep(page, noted);
     if (key !== null) s.dismissClosed();
+    else if (s.cameBack !== null) store.setState({ cameBack: null });
   });
   const left = (e: PageTransitionEvent) => {
     // once: a page back from the cache loads again at once, and that leaving is not the person's
@@ -131,13 +154,9 @@ export function watchRunning(store: StoreApi<AppState>, page: NotedPage = thisPa
   page.win.addEventListener("pagehide", left);
 }
 
-/** Has Home say that the page was closed while the phone of `note` ran, once the library lists it as one that can run and
- *  no other tab runs it; nothing said where that page was left, or where a phone was started meanwhile. */
-export async function sayClosed(
-  store: StoreApi<AppState>,
-  note: FoundNote,
-  page: NotedPage = thisPage(),
-): Promise<void> {
+/** Whether the page was closed while the phone of `note` ran, told once the library lists it as one that can run and no
+ *  other tab runs it; not where that page was left, or where a phone was started meanwhile. */
+async function wasClosed(store: StoreApi<AppState>, note: FoundNote, page: NotedPage): Promise<boolean> {
   const { key } = note;
   const listed = await new Promise<boolean>((done) => {
     const look = (s: AppState): boolean => {
@@ -151,17 +170,68 @@ export async function sayClosed(
       if (look(s)) off();
     });
   });
-  if (!listed) return;
+  if (!listed) return false;
   const busy = () => store.getState().phone !== null;
   const lock = lockOfKey(key);
-  if (lock !== null && !(await freeWithin(lock, CLOSED_LOCK_MS, busy))) return;
+  if (lock !== null && !(await freeWithin(lock, CLOSED_LOCK_MS, busy))) return false;
   await new Promise((ok) => setTimeout(ok, LEFT_WORD_MS));
-  if (!busy() && !wasLeft(note, page.tabs)) store.setState({ closedPhone: key });
+  return !busy() && !wasLeft(note, page.tabs);
+}
+
+/** The page once it is seen: a browser may load the tabs of its last session in the background. */
+function seen({ win }: NotedPage): Promise<void> {
+  const { document } = win;
+  if (document.visibilityState !== "hidden") return Promise.resolve();
+  return new Promise((ok) => {
+    const look = () => {
+      if (document.visibilityState === "hidden") return;
+      document.removeEventListener("visibilitychange", look);
+      ok();
+    };
+    document.addEventListener("visibilitychange", look);
+  });
+}
+
+/** The start's view stays for a phone that is likely to come back (`afterClosed`, called once the store has started), so
+ *  no Home comes and goes before it: `BACK_VIEW_MS` at most, and not in a tab loaded anew, which may be a second one
+ *  beside the page whose note it has a copy of. */
+export function awaitBack(store: StoreApi<AppState>, note: FoundNote, page: NotedPage = thisPage()): void {
+  if (note.anew || !mayComeBack(note, Date.now()) || wasLeft(note, page.tabs)) return;
+  store.setState({ goesOn: true });
+  setTimeout(() => {
+    store.setState({ goesOn: false });
+  }, BACK_VIEW_MS);
+}
+
+/** What comes after a page that its browser closed while the phone of `note` ran: the phone started again and that said,
+ *  or Home's line. Nothing where that page was left, where another tab runs the phone or one was started meanwhile. */
+export async function afterClosed(
+  store: StoreApi<AppState>,
+  note: FoundNote,
+  page: NotedPage = thisPage(),
+): Promise<void> {
+  const { key } = note;
+  try {
+    if (!(await wasClosed(store, note, page))) return;
+    if (mayComeBack(note, Date.now()) && startsAsSaved(store.getState(), key)) {
+      await seen(page);
+      store.setState({ cameBack: { key, at: Date.now() } });
+      await store.getState().startPhone(key);
+    }
+    const { phone } = store.getState();
+    if (phone === null) store.setState({ closedPhone: key, cameBack: null });
+    else if (phone.key === key && !failed(phone.state)) {
+      store.getState().showNotice({ text: CAME_BACK, error: false });
+    }
+  } finally {
+    store.setState({ goesOn: false });
+  }
 }
 
 export function closedPageSlice(set: (patch: Pick<ClosedPageSlice, "closedPhone">) => void): ClosedPageSlice {
   return {
     closedPhone: null,
+    cameBack: null,
     dismissClosed() {
       set({ closedPhone: null });
     },

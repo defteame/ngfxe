@@ -1029,7 +1029,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             draft: selected === null ? { ...lib.defaults } : optionsFor(lib, selected),
             shortcuts: core.shortcuts(),
             phase: "ready",
-            goesOn: info.left !== null,
+            goesOn: info.left !== null || get().goesOn,
             // a host that installs nothing (its `ready` says so) offers no install
             content: { ...get().content, available: get().content.available && info.capabilities.includes("content") },
             // the DSP as the core runs it now (a host that keeps the choice, `host_dsp`: its own)
@@ -1720,6 +1720,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       setScale(scale, options = false) {
         const p = get().phone;
         if (!p) return;
+        if (get().cameBack !== null) set({ cameBack: null });
         // before the stage is measured: the scale shown stands for the fit
         const m = p.measure ?? { fit: p.scale, real: null };
         const size: Size =
@@ -1735,11 +1736,14 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       placeScale(m, grow) {
         const p = get().phone;
         if (!p) return;
-        // first laid out, or turned, or a communicator opened or closed: the size kept for this, else the options'
+        // first laid out, or turned, or a communicator opened or closed: the size kept for this, else the options'; Fit
+        // for a phone that the page itself started again
         const turned = !sameKept(p.measure, m);
-        const size = turned
-          ? (keptSize(deps.prefs.get(sizeKey(p.key, m.tall)), m.pose) ?? optionsSize(p.options.scale, m))
-          : p.size;
+        const size = !turned
+          ? p.size
+          : get().cameBack?.key === p.key
+            ? "fit"
+            : (keptSize(deps.prefs.get(sizeKey(p.key, m.tall)), m.pose) ?? optionsSize(p.options.scale, m));
         const scale = nextScale(p.scale, shownScale(size, m), grow || turned);
         if (p.measure !== null && sameMeasure(p.measure, m) && sameSize(size, p.size) && scale === p.scale) return;
         patchPhone({ measure: m, size, scale });

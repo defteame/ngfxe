@@ -11,13 +11,14 @@ import { useTouch } from "../../../shared/layout/touch";
 import { useApp } from "../../../store/context";
 import { StageNote } from "./StageNote";
 
-/** `quiet`: the phone alone on the screen, where nothing but an error is said. */
-export function SoundNote({ quiet }: { quiet: boolean }) {
+/** `quiet`: the phone alone on the screen, where nothing but an error is said; `waits`: the page says something else of
+ *  the phone first (`./BackNote.tsx`). */
+export function SoundNote({ quiet, waits = false }: { quiet: boolean; waits?: boolean }) {
   const touch = useTouch();
   const held = useApp(
     (s) => s.phone !== null && soundOut(s.phone.status, s.phone.options.sound, s.soundHeld) === "held",
   );
-  const stands = held && !quiet;
+  const stands = held && !quiet && !waits;
   const [over, setOver] = useState(false);
   useEffect(() => {
     if (!stands) return;

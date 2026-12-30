@@ -372,6 +372,11 @@ export function oldSnapshotWords({ later, lle, settings, without_card, with_sim 
  *  snapshot, or one whose options kept nothing for a while, has the older. */
 export const PHONE_STAYS = `The phone itself is still in ${ALL_PHONES}, with its memory as last saved.`;
 
+/** Of a phone that the page started again by itself, its browser having closed the page while it ran
+ *  (`../../features/phone/stage/BackNote.tsx`): in a phone's bar, and wherever there is room for why. */
+export const CAME_BACK_SHORT = "The phone started again.";
+export const CAME_BACK = `The browser closed the page. ${CAME_BACK_SHORT}`;
+
 /** What a phone made from a snapshot has beside its memory. */
 function beside(withoutCard: boolean, withSim: boolean): string[] {
   return [

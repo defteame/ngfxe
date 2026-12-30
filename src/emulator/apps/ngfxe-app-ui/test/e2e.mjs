@@ -79,7 +79,8 @@
 //            and microphone and what it had kept (`./core-gone.mjs`)
 //   cable-turns  contacts, messages and an export read while cards wait for infrared and the phone starts
 //            (`./cable-turns.mjs`)
-//   closed-page  the page ended by its browser while the phone ran: Home's line (`./closed-page.mjs`)
+//   closed-page  the page ended by its browser while the phone ran: the phone runs again by itself, soon after that
+//            Home's line (`./closed-page.mjs`)
 //   storage-silent  the browser's database answers nothing: said where the phones are kept there, and never where they
 //            are kept in files (`./storage-silent.mjs`)
 //   storage-held  nothing kept of the files read from the browser's database (`./storage-held.mjs`)

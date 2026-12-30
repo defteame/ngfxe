@@ -1023,6 +1023,9 @@ export interface EarlyCardSlice {
 export interface ClosedPageSlice {
   /** The phone that ran when the browser closed this tab's last page, by its key; null: nothing to say. */
   closedPhone: string | null;
+  /** The phone that runs because the page started it by itself after its browser had closed it, by its key, and since
+   *  when (ms since 1970): it is shown at Fit until a size is chosen. Null: none. */
+  cameBack: { key: string; at: number } | null;
   /** Takes the line away. */
   dismissClosed(): void;
 }
@@ -1180,8 +1183,8 @@ export interface AppState
     SkinsSlice,
     UiSlice {
   phase: "starting" | "ready" | "failed";
-  /** The phone the program was ended in is still being looked for and started (`CoreInfo.left`): the start's view stays
-   *  until then, so no start page comes and goes before it. */
+  /** The phone the program (`CoreInfo.left`) or the page (`./closedPage.ts`) was ended in is still being looked for and
+   *  started: the start's view stays until then, so no start page comes and goes before it. */
   goesOn: boolean;
   startError: string | null;
   info: CoreInfo | null;

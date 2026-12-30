@@ -65,6 +65,7 @@ import { NoteStripContext, useNoteStrip } from "../stage/NoteStrip";
 import { MediaNote } from "../stage/MediaNote";
 import { OffNote } from "../stage/OffNote";
 import { RestartNote } from "../stage/RestartNote";
+import { useSaysBack } from "../stage/BackNote";
 import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
@@ -150,6 +151,8 @@ export function CloseUp({
   const cardOff = useCardOff();
   const silent = useStorageSilent();
   const rail = useRail();
+  // its keys leave no room beside them for these words: the bar alone says them (`../stage/BackNote.tsx`)
+  const saysBack = useSaysBack() && bars.shown && rail === null;
   // beside the bar the display goes up to it; with the bar hidden its tab has that end of the page, or the strip of its
   // height at the page's foot
   const tab = useTabSize(useFloatProfile());
@@ -422,7 +425,7 @@ export function CloseUp({
           <OffNote covered={sheetOver} onPressed={ui.focusStage} />
           <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
           <RestartNote covered={sheetOver || bars.quiet} onPressed={ui.focusStage} />
-          <SoundNote quiet={bars.quiet} />
+          <SoundNote quiet={bars.quiet} waits={saysBack} />
           <HeldBox turn={lies} room={free}>
             <div
               ref={box}

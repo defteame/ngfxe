@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The note of the running phone (./closedPage.ts) over a tab's storage and history entry, and Home's line for a page
-// the browser closed: said once, with the phone's Start, and not after a stop, a reload, in another tab's turn or for
-// a phone that is gone.
+// The note of the running phone (./closedPage.ts) over a tab's storage and history entry, the phone started again after
+// its browser closed the page, once within AGAIN_MS and at Fit, and Home's line where it is not: said once, with the
+// phone's Start. Neither after a stop, a failure or a reload, in another tab's turn or for a phone that is gone.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,18 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { App } from "../app/App";
 import { renderIn, runningStore, started, type Harness } from "../test/harness";
-import { CLOSED_LOCK_MS, LEFT_KEY, RUNNING_KEY, sayClosed, takeNote, thisPage, watchRunning } from "./closedPage";
+import { CAME_BACK } from "../model/status/status";
+import {
+  afterClosed,
+  AGAIN_MS,
+  awaitBack,
+  CLOSED_LOCK_MS,
+  LEFT_KEY,
+  RUNNING_KEY,
+  takeNote,
+  thisPage,
+  watchRunning,
+} from "./closedPage";
 
 const WORDS = /^The browser closed this page while .+ was running\.$/;
 
@@ -25,15 +36,19 @@ function loadedBy(type: string): void {
   vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type } as unknown as PerformanceEntry]);
 }
 
-/** The note of a page the browser closed while the phone `key` ran. */
-const closed = (key: string) => ({ key, id: "closed", anew: true });
+/** The note of a page the browser closed while the phone `key` ran, which the page had started by itself just before:
+ *  Home's line follows. */
+const closed = (key: string) => ({ key, id: "closed", anew: true, back: Date.now() });
+
+/** A phone that keeps its memory and has one, by its key. */
+const saved = (h: Harness): string =>
+  h.store.getState().library?.phones.find((p) => p.memory && p.why === null)?.key ?? "no such phone";
 
 /** A page with a phone running, noted; its key. */
 async function noted(): Promise<{ h: Harness; key: string }> {
   const h = await started();
   watchRunning(h.store);
-  // one that every core here lists
-  await h.store.getState().startPhone(h.store.getState().library?.phones[0]?.key ?? "");
+  await h.store.getState().startPhone(saved(h));
   const key = h.store.getState().phone?.key;
   if (key === undefined) throw new Error("no phone runs");
   return { h, key };
@@ -50,20 +65,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** What the next load of the tab finds and, on a Home that lists the phone, whether it says so. */
-async function nextLoad(type: string): Promise<{ key: string | undefined; said: boolean }> {
+/** What the next load of the tab finds: the note's phone, and whether it runs again. */
+async function nextLoad(type: string): Promise<{ key: string | undefined; back: boolean }> {
   loadedBy(type);
   const note = takeNote();
-  if (note === null) return { key: undefined, said: false };
+  if (note === null) return { key: undefined, back: false };
   const h = await started();
-  await sayClosed(h.store, note);
-  return { key: note.key, said: h.store.getState().closedPhone === note.key };
+  await afterClosed(h.store, note);
+  const s = h.store.getState();
+  expect(s.closedPhone).toBeNull();
+  expect(s.goesOn).toBe(false);
+  return { key: note.key, back: s.phone?.key === note.key };
 }
 
 describe("the note of the running phone", () => {
   it("is found by the next load of a page that was told nothing, once, and leaves the entry's own state", async () => {
     const { key } = await noted();
-    expect(await nextLoad("navigate")).toEqual({ key, said: true });
+    expect(await nextLoad("navigate")).toEqual({ key, back: true });
     expect(takeNote()).toBeNull();
     expect(window.history.state).toEqual({ other: 1 });
   });
@@ -71,7 +89,15 @@ describe("the note of the running phone", () => {
   it("is found in a tab opened again from its session, whose storage is empty", async () => {
     const { key } = await noted();
     window.sessionStorage.clear();
-    expect(await nextLoad("back_forward")).toEqual({ key, said: true });
+    expect(await nextLoad("back_forward")).toEqual({ key, back: true });
+  });
+
+  it("goes when the phone fails", async () => {
+    const { h } = await noted();
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, state: { panicked: "gone" } } }));
+    });
+    expect(takeNote()).toBeNull();
   });
 
   it("goes when the phone stops", async () => {
@@ -89,21 +115,21 @@ describe("the note of the running phone", () => {
   it("is of a page that was left, by that page's word: a reload, another address and Back", async () => {
     const { key } = await noted();
     leave(false);
-    expect(await nextLoad("reload")).toEqual({ key, said: false });
+    expect(await nextLoad("reload")).toEqual({ key, back: false });
     // the word of one page is not another's
     await noted();
-    expect((await nextLoad("reload")).said).toBe(true);
+    expect((await nextLoad("reload")).back).toBe(true);
   });
 
-  it("is of a page left for the back-forward cache: said at Back, not at its address opened anew", async () => {
+  it("is of a page left for the back-forward cache: its phone runs again at Back, not at its address opened anew", async () => {
     await noted();
     leave(true);
     // back, and loaded again: that second leaving says nothing
     leave(false);
-    expect((await nextLoad("reload")).said).toBe(true);
+    expect((await nextLoad("reload")).back).toBe(true);
     await noted();
     leave(true);
-    expect((await nextLoad("navigate")).said).toBe(false);
+    expect((await nextLoad("navigate")).back).toBe(false);
   });
 
   it("is of a page that was left, though its word comes after the next load has read the note", async () => {
@@ -112,10 +138,11 @@ describe("the note of the running phone", () => {
     const note = takeNote();
     if (note === null) throw new Error("no note");
     const h = await started();
-    const said = sayClosed(h.store, note);
+    const after = afterClosed(h.store, note);
     leave(true);
-    await said;
+    await after;
     expect(h.store.getState().closedPhone).toBeNull();
+    expect(h.store.getState().phone).toBeNull();
   });
 
   it("is kept in the entry's state alone where the browser refuses the tab's storage", async () => {
@@ -128,12 +155,105 @@ describe("the note of the running phone", () => {
   });
 });
 
+describe("a phone whose page the browser closed", () => {
+  const TALL = { fit: 1, real: null, tall: true };
+
+  it("runs again by itself, said for a moment, from the start's view on", async () => {
+    const h = await started();
+    const key = saved(h);
+    const note = { key, id: "closed", anew: false };
+    awaitBack(h.store, note);
+    renderIn(h, <App />);
+    expect(screen.getByText("Starting the emulator…")).toBeInTheDocument();
+    await act(() => afterClosed(h.store, note));
+    const s = h.store.getState();
+    expect(s.phone?.key).toBe(key);
+    expect(s.goesOn).toBe(false);
+    expect(screen.queryByText("Starting the emulator…")).toBeNull();
+    // news that answers nothing: no toast over the page
+    expect(s.notice).toMatchObject({ text: CAME_BACK, error: false, answers: false });
+  });
+
+  it("is shown at Fit, whatever size it had, until a size is chosen; the size it had is its own again after a Stop", async () => {
+    const h = await started();
+    watchRunning(h.store);
+    const key = saved(h);
+    h.deps.prefs.set(`ngfxe.size.${key}.tall`, "4+");
+    h.deps.prefs.set(`ngfxe.size.${key}.wide`, "3+");
+    await afterClosed(h.store, { key, id: "closed", anew: false });
+    const size = () => h.store.getState().phone?.size;
+    h.store.getState().placeScale(TALL, false);
+    expect(size()).toBe("fit");
+    h.store.getState().placeScale({ ...TALL, tall: false }, false);
+    expect(size()).toBe("fit");
+    h.store.getState().setScale(2);
+    h.store.getState().placeScale(TALL, false);
+    expect(size()).toEqual({ n: 4, above: true });
+    act(() => {
+      h.store.getState().stop(true);
+    });
+    await waitFor(() => {
+      expect(h.store.getState().phone).toBeNull();
+    });
+    await h.store.getState().startPhone(key);
+    h.store.getState().placeScale(TALL, false);
+    expect(size()).toEqual({ n: 4, above: true });
+  });
+
+  it("is not started so twice within AGAIN_MS: Home's line then; one a person started is", async () => {
+    const first = await started();
+    watchRunning(first.store);
+    const key = saved(first);
+    await afterClosed(first.store, { key, id: "closed", anew: false });
+    loadedBy("reload");
+    const again = takeNote();
+    if (again === null) throw new Error("no note");
+    expect(again.key).toBe(key);
+    const second = await started();
+    awaitBack(second.store, again);
+    expect(second.store.getState().goesOn).toBe(false);
+    await afterClosed(second.store, again);
+    expect(second.store.getState().phone).toBeNull();
+    expect(second.store.getState().closedPhone).toBe(key);
+    // long enough after, it is
+    const third = await started();
+    await afterClosed(third.store, { ...again, back: Date.now() - AGAIN_MS });
+    expect(third.store.getState().phone?.key).toBe(key);
+    // started by the person, the note says nothing of the page's own start
+    watchRunning(second.store);
+    await second.store.getState().startPhone(key);
+    expect(takeNote()).not.toHaveProperty("back");
+  });
+
+  it("is not started where it keeps no memory: Home's line", async () => {
+    const h = await started();
+    const key = h.store.getState().library?.phones.find((p) => !p.memory && p.why === null)?.key;
+    if (key === undefined) throw new Error("the demo core lists a phone without a memory");
+    await afterClosed(h.store, { key, id: "closed", anew: false });
+    expect(h.store.getState().phone).toBeNull();
+    expect(h.store.getState().closedPhone).toBe(key);
+  });
+
+  it("starts once its page is seen", async () => {
+    const h = await started();
+    const key = saved(h);
+    const sight = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const after = afterClosed(h.store, { key, id: "closed", anew: false });
+    await new Promise((ok) => setTimeout(ok, 500));
+    expect(h.store.getState().phone).toBeNull();
+    sight.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await after;
+    expect(h.store.getState().phone?.key).toBe(key);
+  });
+});
+
 describe("Home's line for a page the browser closed", () => {
   /** Home after such a close, the phone that ran being `key` (none: the first listed). */
   async function home(key?: string): Promise<Harness> {
     const h = await started();
     renderIn(h, <App />);
-    await act(() => sayClosed(h.store, closed(key ?? h.store.getState().library?.phones[0]?.key ?? "")));
+    await act(() => afterClosed(h.store, closed(key ?? h.store.getState().library?.phones[0]?.key ?? "")));
     return h;
   }
 
@@ -208,13 +328,13 @@ describe("Home's line for a page the browser closed", () => {
       vi.useRealTimers();
       Object.defineProperty(navigator, "locks", { configurable: true, value: before });
     });
-    const said = sayClosed(h.store, closed(key));
+    const said = afterClosed(h.store, closed(key));
     await vi.advanceTimersByTimeAsync(CLOSED_LOCK_MS + 1000);
     await said;
     expect(h.store.getState().closedPhone).toBeNull();
     vi.useRealTimers();
     const r = await runningStore();
-    await sayClosed(r.store, closed(r.store.getState().phone?.key ?? ""));
+    await afterClosed(r.store, closed(r.store.getState().phone?.key ?? ""));
     expect(r.store.getState().closedPhone).toBeNull();
   });
 });

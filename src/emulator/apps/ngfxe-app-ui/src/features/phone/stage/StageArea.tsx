@@ -99,6 +99,7 @@ import { betweenSteps, fitRoomOf } from "./fitRoom";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { MediaNote } from "./MediaNote";
+import { BackNote, besidePhone, useSaysBack } from "./BackNote";
 import { SoundNote } from "./SoundNote";
 import { NoteStripContext, useNoteStrip } from "./NoteStrip";
 import { HeldBox, heldBox, heldRoom } from "./held";
@@ -256,7 +257,7 @@ export function StageArea({
   // starting, while the browser's storage answers nothing: said before anything of its card
   const silent = useStorageSilent();
   const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
-  const { shell, menu: mode, turned } = useShellLayout();
+  const { shell, menu: mode, turned, bar } = useShellLayout();
   const rail = useRail();
   const phoneShell = shell === "phone";
   const docked = !phoneShell && mode === "dock";
@@ -521,6 +522,13 @@ export function StageArea({
     notes.gives !== "none" &&
     (onPhone || lineOnPhone(scene, room, line, isBetween && notes.gives === "all"));
   if (meets !== onPhone) setOnPhone(meets);
+  // that the page started this phone again: the bar's to say, else beside the phone (`./BackNote.tsx`)
+  const saysBack = useSaysBack() && bars.shown;
+  const byBar = phoneShell ? rail === null : bar.hint;
+  const backAt = useMemo(
+    () => (saysBack && !byBar && lies === 0 ? besidePhone(scene, room, inset, notes.height) : null),
+    [saysBack, byBar, lies, scene, room, inset, notes.height],
+  );
   // the privacy card (`../../privacy`): the free width at the phone's left with the stage `extra` px taller, and the
   // room the card takes above the stage where there is none
   const besideAt = useCallback(
@@ -635,7 +643,7 @@ export function StageArea({
         <TelephoneNote covered={sheetOver} />
         <MediaNote covered={sheetOver} onPressed={phoneUi.focusStage} />
         <RestartNote covered={sheetOver || bars.quiet} onPressed={phoneUi.focusStage} />
-        <SoundNote quiet={bars.quiet} />
+        <SoundNote quiet={bars.quiet} waits={saysBack && (byBar || backAt !== null)} />
         <div
           className="absolute top-0 left-0"
           style={{
@@ -706,6 +714,7 @@ export function StageArea({
         </div>
       </NoteStripContext>
       {notes.strip}
+      <BackNote at={backAt} />
       {/* the privacy notice, once, to a browser that has not seen it: beside the phone at the stage's top left, else
           above the stage */}
       <PhonePrivacyCard beside={besideAt} onAbove={setPrivacyAbove} />

@@ -23,7 +23,7 @@ import { lineStyle } from "../../../shared/layout/line";
 import { useRail } from "../../../shared/layout/rail";
 import { useApp } from "../../../store/context";
 import { useNotice } from "./DesktopStatusBar";
-import { failed, soundOut } from "../../../model/status/status";
+import { CAME_BACK, CAME_BACK_SHORT, failed, soundOut } from "../../../model/status/status";
 import { StatusItems } from "../meters/StatusItems";
 import type { StageControl } from "../registry/stage";
 import { BarSep, DiagSlot } from "../../chrome";
@@ -83,7 +83,7 @@ export function PhoneStatusLine({ controls = [] }: { controls?: readonly StageCo
         <div className={cn("flex items-center", at.items)}>
           <div
             ref={band}
-            className="flex min-h-0 min-w-0 flex-1 items-center self-stretch overflow-hidden"
+            className="relative flex min-h-0 min-w-0 flex-1 items-center self-stretch overflow-hidden"
             data-toast-band=""
           >
             {/* the live status, always: what needs the person is a toast over it */}
@@ -96,6 +96,14 @@ export function PhoneStatusLine({ controls = [] }: { controls?: readonly StageCo
                 failed={failed(phone.state)}
                 place="line"
               />
+            ) : null}
+            {/* over it for a moment, moving nothing: that the page started this phone again (`../stage/BackNote.tsx`) */}
+            {rail === null && notice?.text === CAME_BACK ? (
+              <span className="absolute inset-x-0 inset-y-px flex items-center bg-background px-1.5" aria-hidden="true">
+                <span className="line-clamp-2 text-balance text-foreground" data-hint="back">
+                  {CAME_BACK_SHORT}
+                </span>
+              </span>
             ) : null}
           </div>
           {/* a development build's diagnostics mark: outside the toasts' band, before the controls */}

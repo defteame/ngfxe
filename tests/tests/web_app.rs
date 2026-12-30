@@ -2241,10 +2241,12 @@ fn a_phone_left_for_another_site_comes_back_whole_by_back_under_a_finger() {
     );
 }
 
-/// A page whose browser ended it while a phone ran, loaded again in the same tab: Home says so in one line with the
-/// phone's Start, which starts it; not said in the load after that one, nor in a second tab while the phone runs in the
-/// first, nor after a reload (the person's, the app's own at an update), the app's address opened anew in that tab, or
-/// the tab closed by the person and opened again.
+/// A page whose browser ended it while a phone ran, loaded again in the same tab: the phone runs again by itself, at Fit
+/// though it was shown larger. The page says so for a moment, in the status bar, in a phone's bar or beside a phone on its
+/// side, and the phone stands still for it. Ended again soon after, Home says so in one line with the phone's Start, which
+/// starts it. Neither comes in the load after that line, in a second tab while the phone
+/// runs in the first, after a reload (the person's, the app's own at an update), with the app's address opened anew in
+/// that tab, or in the tab closed by the person and opened again.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_page_its_browser_closed_says_so_on_home_and_offers_the_phone_s_start() {
@@ -2253,6 +2255,14 @@ fn a_page_its_browser_closed_says_so_on_home_and_offers_the_phone_s_start() {
         "",
         "closed-page",
         &[
+            "comes_back",
+            "comes_back_after_a_person_s_start",
+            "at_fit",
+            "says_so_in_the_status_bar",
+            "says_so_in_a_phone_s_bar",
+            "says_so_beside_the_phone_on_its_side",
+            "says_it_for_a_moment",
+            "the_phone_stands_still",
             "said",
             "offers_start",
             "within_the_page",

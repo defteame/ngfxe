@@ -28,7 +28,7 @@ import { pageStorage } from "@ngfxe/ui-kit/storage";
 import { holdStill, stillAsked } from "./core/still";
 import { AppProvider } from "./store/context";
 import type { PhoneOptions } from "./core/types";
-import { sayClosed, takeNote, watchRunning } from "./store/closedPage";
+import { afterClosed, awaitBack, takeNote, watchRunning } from "./store/closedPage";
 import { createAppStore, type AppStore } from "./store/store";
 import "./styles/globals.css";
 import { autostartOptions } from "./model/options/autostart";
@@ -62,9 +62,12 @@ function autostart(store: AppStore, key: string, options: Partial<PhoneOptions>)
 const retired = fromRetiredLink(window.location.pathname, window.location.search);
 /** `?try=ID`: *Try it*'s phone (`model/library/tryPhones.ts`), opened once the app has started. */
 const tryId = new URLSearchParams(window.location.search).get("try");
+/** `?power=KEY`: the phone or image powered on at the start (`autostart`). */
+const power = new URLSearchParams(window.location.search).get("power") ?? "";
 /** The phone that ran when the browser closed this tab's last page (`./store/closedPage.ts`), never in an app of
- *  its own: Home says so. */
-const closed = host() === "browser" ? takeNote() : null;
+ *  its own: it is started again, or Home says so. A link with a phone in it goes before it. */
+const found = host() === "browser" ? takeNote() : null;
+const closed = tryId === null && power === "" ? found : null;
 const el = document.getElementById("root");
 if (!el) throw new Error("the page has no #root");
 const root = createRoot(el);
@@ -114,6 +117,7 @@ loadEnv()
         </AppProvider>
       </StrictMode>,
     );
+    if (closed !== null) awaitBack(store, closed);
     void store
       .getState()
       .start()
@@ -130,10 +134,8 @@ loadEnv()
           leaveAddress("try");
           void store.getState().startTry(tryId);
         }
-        const power = new URLSearchParams(window.location.search).get("power");
-        if (power !== null && power !== "") autostart(store, power, autostartOptions(window.location.search));
-        // a link with a phone in it goes before what ran here
-        else if (closed !== null && tryId === null) void sayClosed(store, closed);
+        if (power !== "") autostart(store, power, autostartOptions(window.location.search));
+        if (closed !== null) void afterClosed(store, closed);
       });
     // left, the core and the page's own things are ended (`./app/leave.ts` says why, even for a page kept for Back)
     installLeave(
