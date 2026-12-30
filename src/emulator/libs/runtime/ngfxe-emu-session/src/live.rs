@@ -9,9 +9,11 @@
 //! The camera: a pushed frame is cut to the sensor's aspect, a larger one also rendered to the sensor's size, once
 //! ([`sensor_picture`]), and put in front of the lens as an image scene named `live`, like `--camera FILE`'s picture. It
 //! is logged ([`ReplayEntry::Supply`] of that picture, keyed by the step it was applied at) once the camera has read
-//! it; a frame replaced unread is not. The camera asks for each next frame by [`Event::Need`], so frames flow on
-//! demand. A supplied picture without pixels ends the live picture: [`PATTERN`] puts the camera's test card in front of
-//! the lens, any other name the scene the session opened with.
+//! it; a frame replaced unread is not. The hash that names it there is over every point, so a frontend that runs a
+//! phone in real time takes the picture itself and has the record made elsewhere ([`Event::Supplied`]). The camera asks
+//! for each next frame by [`Event::Need`], so frames flow on demand. A supplied picture without pixels ends the live
+//! picture: [`PATTERN`] puts the camera's test card in front of the lens, any other name the scene the session opened
+//! with.
 //!
 //! The microphone: pushed sound is mixed to mono and resampled to the microphone's rate (8 kHz) by linear
 //! interpolation in 32.32 fixed point, the ratio steered by at most ±0.5 % toward `MIC_TARGET` queued samples by the
@@ -27,12 +29,14 @@ use alloc::vec::Vec;
 use ngfxe_assembly::AnyNode;
 use ngfxe_assembly::config::{ImageScene, Scene as CamScene};
 use ngfxe_emu_core::surface::{CameraScene, PhoneIo};
-use ngfxe_emu_proto::api::{Event, ReplayEntry, ReplayRecord};
+use ngfxe_emu_proto::api::Event;
+#[cfg(doc)]
+use ngfxe_emu_proto::api::ReplayEntry;
 use ngfxe_emu_proto::payload::{FrameFormat, InputKind, InputSupply, Pcm, Scene};
 
 use ngfxe_emu_proto::options::{LIVE, PATTERN};
 
-use crate::replay::supply_sha256;
+use crate::replay::{supplied, supply_sha256};
 
 /// The live microphone's queue target, in samples: 60 ms at 8 kHz, the latency the steering holds (the speaker path's
 /// 50 ms plus a host capture period).
@@ -178,6 +182,8 @@ pub struct LiveStatus {
 pub(crate) struct Live {
     /// Emit [`Event::LiveInput`] for every logged input.
     pub(crate) keep: bool,
+    /// Emit [`Event::Supplied`] in place of a camera picture's record, while nothing is kept.
+    pub(crate) hand_over: bool,
     /// The SHA-256 of the last `GIVEN_RECALL` inputs handed out ([`Event::LiveInput`]), which are not handed out
     /// again. Host-side bookkeeping, never machine state.
     given: Vec<[u8; 32]>,
@@ -218,6 +224,7 @@ impl Live {
     pub(crate) fn new(base: Option<CameraScene>, camera_live: bool, mic_live: bool) -> Live {
         Live {
             keep: false,
+            hand_over: false,
             given: Vec::new(),
             given_at: 0,
             base,
@@ -262,18 +269,15 @@ impl Live {
         }
     }
 
-    /// Logs `input` at `(epoch, step)`. When the session keeps blobs, it also hands out the input's blob unless that
-    /// was among the last handed out.
+    /// Logs `input` at `(epoch, step)`, or hands a camera picture over for that. When the session keeps blobs, it also
+    /// hands out the input's blob unless that was among the last handed out.
     fn log(&mut self, events: &mut Vec<Event>, epoch: u32, step: u64, input: InputSupply) {
+        if self.hand_over && !self.keep && matches!(input, InputSupply::Camera(_)) {
+            events.push(Event::Supplied { epoch, step, input });
+            return;
+        }
         let sha256 = supply_sha256(&input);
-        events.push(Event::Replay(ReplayRecord {
-            epoch,
-            step,
-            entry: ReplayEntry::Supply {
-                kind: input.kind(),
-                sha256,
-            },
-        }));
+        events.push(Event::Replay(supplied(epoch, step, input.kind(), sha256)));
         if self.keep && !self.given.contains(&sha256) {
             if self.given.len() < GIVEN_RECALL {
                 self.given.push(sha256);
@@ -582,6 +586,37 @@ mod tests {
             sensor_picture(48, 64, rgb, (96, 96)).map(|s| (s.width, s.height)),
             Some((48, 48))
         );
+    }
+
+    /// A picture handed over names all its record needs, and is the only input handed over; while live inputs are kept
+    /// nothing is.
+    #[test]
+    fn a_picture_handed_over_makes_the_record_it_stands_for() {
+        let picture = InputSupply::Camera(Scene {
+            name: String::from(LIVE),
+            width: 2,
+            height: 1,
+            rgb: alloc::vec![1, 2, 3, 4, 5, 6],
+        });
+        let sound = InputSupply::Mic(Pcm {
+            rate: 8_000,
+            samples: alloc::vec![1, 2],
+        });
+        let logged = |hand_over: bool, keep: bool, input: &InputSupply| {
+            let mut l = Live::new(None, false, false);
+            (l.hand_over, l.keep) = (hand_over, keep);
+            let mut events = Vec::new();
+            l.log(&mut events, 3, 77, input.clone());
+            events
+        };
+        let handed = logged(true, false, &picture);
+        let [Event::Supplied { epoch, step, input }] = &handed[..] else {
+            panic!("{handed:?}");
+        };
+        let made = supplied(*epoch, *step, input.kind(), supply_sha256(input));
+        assert_eq!(logged(false, false, &picture), [Event::Replay(made)]);
+        assert_eq!(logged(true, false, &sound), logged(false, false, &sound));
+        assert_eq!(logged(true, true, &picture), logged(false, true, &picture));
     }
 
     #[test]

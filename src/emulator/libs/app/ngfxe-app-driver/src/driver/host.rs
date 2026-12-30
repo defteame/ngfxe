@@ -5,7 +5,7 @@
 //! keeper ([`Job`]). Each core's services answer it (the web core's in its worker, the desktop's on its core thread,
 //! `crate::native`); a test's host does natively.
 
-use ngfxe_emu_proto::payload::{NetAnswer, NetRequest};
+use ngfxe_emu_proto::payload::{InputKind, InputSupply, NetAnswer, NetRequest};
 
 use super::PageEvent;
 use super::files::FilesFeed;
@@ -106,6 +106,11 @@ pub trait Host {
     /// A file for the phone's folder, written when the host's keeper is free (snapshots, screenshots, logs, the replay
     /// log).
     fn job(&mut self, job: Job);
+    /// Whether this host reckons a camera picture's hash for the replay log itself, away from the phone
+    /// ([`Job::Supplied`]); otherwise the driver does, on the phone's thread.
+    fn hashes_apart(&self) -> bool {
+        false
+    }
     /// The running phone's moment ([`super::Launch::moment`]), on a way of its own: a long write of the phone's memory in
     /// front of it must not hold it back, and of two that wait only the newer is written. Nothing by default.
     fn moment(&mut self, m: MomentFile) {
@@ -337,6 +342,16 @@ pub enum Job {
     },
     /// A replay record's bytes, appended to the open log.
     Replay(Vec<u8>),
+    /// A camera picture's record for the open log ([`supply_record`]), to be made away from the phone: given only to a host
+    /// that does ([`Host::hashes_apart`]).
+    Supplied {
+        /// The record's epoch.
+        epoch: u32,
+        /// The record's step.
+        step: u64,
+        /// The picture.
+        input: InputSupply,
+    },
     /// A file taken out (one gone already is none to take out).
     Remove {
         /// Its path in storage.
@@ -363,12 +378,18 @@ pub enum Job {
     },
 }
 
+/// The bytes a replay log holds for an input of `kind` the phone took in at `(epoch, step)`, by its hash.
+pub(crate) fn supply_record((epoch, step): (u32, u64), kind: InputKind, sha256: [u8; 32]) -> Vec<u8> {
+    let record = ngfxe_emu_session::replay::supplied(epoch, step, kind, sha256);
+    ngfxe_emu_proto::encode_replay_record(&record).unwrap_or_default()
+}
+
 impl Job {
     /// Whether it appends to a file (the session log's lines, a replay record), which the browser's keeper batches
     /// (`crate::keeper`).
     #[must_use]
     pub fn appends(&self) -> bool {
-        matches!(self, Job::Log { .. } | Job::Replay(_))
+        matches!(self, Job::Log { .. } | Job::Replay(_) | Job::Supplied { .. })
     }
 
     /// Its file's path in storage; none for a replay record, which goes to the open log.
@@ -383,7 +404,7 @@ impl Job {
             | Job::Remove { path }
             | Job::Snapshot { path, .. }
             | Job::Capture { path, .. } => Some(path),
-            Job::Replay(_) => None,
+            Job::Replay(_) | Job::Supplied { .. } => None,
         }
     }
 }

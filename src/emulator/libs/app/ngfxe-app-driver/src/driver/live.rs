@@ -7,13 +7,14 @@
 
 use ngfxe_app_model::command::Notice;
 use ngfxe_app_proto::status::PhoneStatus;
+use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64};
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::options::PATTERN;
 use ngfxe_emu_proto::payload::{FrameFormat, InputSupply, Scene};
 use ngfxe_emu_session::replay::{LIVE_DIR, LIVE_NOTE, LIVE_NOTE_TEXT, live_bytes, live_file_name, supply_sha256};
 use ngfxe_hostlink::Opens;
 
-use super::host::{Host, Job};
+use super::host::{Host, Job, supply_record};
 use super::{PageEvent, Phone};
 
 /// The camera's previews, at most one each this long of the host's time (twice a second).
@@ -125,6 +126,24 @@ impl OwnScene {
     }
 }
 
+/// A picture the app gives the phone's camera itself (a card, a scene chosen while the phone runs), as the session logs
+/// it.
+struct AppsPicture {
+    /// What tells it from nearly every other picture at a glance ([`glance`]).
+    glance: u64,
+    /// Its hash in the log.
+    sha256: [u8; 32],
+    /// Its blob lies beside the log.
+    kept: bool,
+}
+
+/// A sum of a picture's size and of one of its bytes in every few thousand: two pictures with other sums are two.
+fn glance(p: &Scene) -> u64 {
+    let size = [p.width.to_le_bytes(), p.height.to_le_bytes()].concat();
+    let some: Vec<u8> = p.rgb.iter().step_by(4_099).copied().collect();
+    fnv1a64(fnv1a64(fnv1a64(FNV1A64_OFFSET, p.name.as_bytes()), &size), &some)
+}
+
 /// A running phone's live sources: the host's camera and microphone, where the machine's live inputs are kept, the
 /// camera's card and own scene, and the previews the page wants.
 pub(super) struct LiveState {
@@ -135,13 +154,14 @@ pub(super) struct LiveState {
     /// Where live inputs are kept (the replay log's folder), when the options ask; the folder's note written.
     dir: Option<String>,
     noted: bool,
-    /// The replay log's live folder whatever the options say, when a replay log is kept: where the camera's cards go.
+    /// A replay log is kept, and its live folder whatever the options say: where the camera's cards go.
+    logged: bool,
     replay: Option<String>,
     /// The words on the camera's card (`Live::Card`); empty: no card.
     card: Vec<String>,
-    /// The cards given to the session, by the SHA-256 of the picture the session logs, kept beside the replay log as
-    /// the session hands them back (and the camera's own scenes chosen while the phone runs, `own`).
-    card_shas: Vec<[u8; 32]>,
+    /// The cards given to the session, kept beside the replay log as the session hands them back (and the camera's own
+    /// scenes chosen while the phone runs, `own`).
+    cards: Vec<AppsPicture>,
     /// The camera's own scene chosen while the phone runs (`Live::Own`); none: the scene the session opened with.
     own: Option<OwnScene>,
     /// The page wants previews of what the camera sees (`Live::Preview`), and when the last went (host time, µs).
@@ -162,11 +182,12 @@ impl LiveState {
                 .and_then(|r| r.rsplit_once('/'))
                 .map(|(dir, _)| format!("{dir}/{LIVE_DIR}")),
             noted: false,
+            logged: replay.is_some(),
             replay: replay
                 .and_then(|r| r.rsplit_once('/'))
                 .map(|(dir, _)| format!("{dir}/{LIVE_DIR}")),
             card: Vec::new(),
-            card_shas: Vec::new(),
+            cards: Vec::new(),
             own: None,
             preview: false,
             preview_at: 0,
@@ -186,11 +207,28 @@ impl LiveState {
 
     /// A picture the session logs for the app (a card, a source chosen while the phone runs): its blob kept beside the
     /// replay log as the session hands it back.
-    fn keep_sha(&mut self, scene: &Scene) {
-        let sha = supply_sha256(&InputSupply::Camera(scene.clone()));
-        if !self.card_shas.contains(&sha) {
-            self.card_shas.push(sha);
+    fn keep_sha(&mut self, scene: Scene) {
+        let glance = glance(&scene);
+        let sha256 = supply_sha256(&InputSupply::Camera(scene));
+        if !self.cards.iter().any(|c| c.sha256 == sha256) {
+            self.cards.push(AppsPicture {
+                glance,
+                sha256,
+                kept: false,
+            });
         }
+    }
+
+    /// The hash of a picture the app gave ([`LiveState::keep_sha`]); `None` for any other, which is told from them
+    /// without its hash.
+    fn sha_of_card(&self, input: &InputSupply) -> Option<[u8; 32]> {
+        let InputSupply::Camera(p) = input else { return None };
+        let glance = glance(p);
+        if !self.cards.iter().any(|c| c.glance == glance) {
+            return None;
+        }
+        let sha256 = supply_sha256(input);
+        self.cards.iter().any(|c| c.sha256 == sha256).then_some(sha256)
     }
 
     /// The page asked for the live camera's next frame, covering the sensor.
@@ -207,8 +245,9 @@ impl LiveState {
     /// and, with the first, the folder's note that it holds personal data.
     pub(super) fn keep<H: Host>(&mut self, h: &mut H, sha256: &[u8; 32], input: &InputSupply) {
         // a card of the app's: no one's data, kept whatever the options say (the log replays), once
-        if self.card_shas.contains(sha256) {
-            if let Some(dir) = self.replay.as_deref() {
+        if let Some(card) = self.cards.iter_mut().find(|c| c.sha256 == *sha256) {
+            if let Some(dir) = self.replay.as_deref().filter(|_| !card.kept) {
+                card.kept = true;
                 h.job(Job::Write {
                     path: format!("{dir}/{}", live_file_name(sha256)),
                     bytes: live_bytes(input),
@@ -283,22 +322,32 @@ impl<E: Opens> Phone<E> {
     }
 
     /// Watches the phone's use of its camera and microphone from now (`on`: the options ask for this computer's on
-    /// demand), reported in the status, or stops. While watching, every live input the session logs is handed back, so
-    /// the camera's cards are kept beside the replay log (the person's own media only where the options ask).
+    /// demand), reported in the status, or stops. While watching, the camera's cards are kept beside the replay log (the
+    /// person's own media only where the options ask).
     pub fn watch_uses(&mut self, on: bool) {
         if on == self.uses.is_some() {
             return;
         }
         self.uses = on.then(super::uses::Uses::new);
-        self.keep_inputs();
     }
 
-    /// Whether the session hands back what it logs: the person's live media where a log-taking tool asked, and, while a
-    /// card or the camera's own source is the app's to give, the inputs the replay log needs.
-    fn keep_inputs(&mut self) {
-        let apps = self.uses.is_some() || self.live.own.is_some();
-        self.s
-            .keep_live_inputs(self.live.dir.is_some() || (apps && self.live.replay.is_some()));
+    /// A picture the phone's camera has read, for the replay log: one of the app's own under the hash known since it was
+    /// given, with its blob beside the log while a card or the camera's own source is the app's to give; any other by the
+    /// host, away from the phone where it can ([`Host::hashes_apart`]). Without a log nothing is reckoned.
+    pub(super) fn supplied<H: Host>(&mut self, h: &mut H, (epoch, step): (u32, u64), input: InputSupply) {
+        if !self.live.logged {
+            return;
+        }
+        let card = self.live.sha_of_card(&input);
+        if card.is_none() && h.hashes_apart() {
+            h.job(Job::Supplied { epoch, step, input });
+            return;
+        }
+        let sha256 = card.unwrap_or_else(|| supply_sha256(&input));
+        h.job(Job::Replay(supply_record((epoch, step), input.kind(), sha256)));
+        if card.is_some() && (self.uses.is_some() || self.live.own.is_some()) {
+            self.live.keep(h, &sha256, &input);
+        }
     }
 
     /// The camera's own scene from now on (`Live::Own`): in front of the lens at once unless a live camera or a card
@@ -309,7 +358,6 @@ impl<E: Opens> Phone<E> {
         }
         self.stats.camera_own = own.name().to_owned();
         self.live.own = Some(own);
-        self.keep_inputs();
         if self.live.camera.is_none() && self.live.card.is_empty() {
             self.show_own();
         }
@@ -336,12 +384,12 @@ impl<E: Opens> Phone<E> {
                     height: 0,
                     rgb: Vec::new(),
                 };
-                self.live.keep_sha(&scene);
+                self.live.keep_sha(scene.clone());
                 self.s.command(Command::Supply(InputSupply::Camera(scene)));
             }
             Some(OwnScene::Picture { width, height, rgb }) => {
                 if let Some(scene) = ngfxe_emu_session::live::sensor_picture(width, height, rgb.clone(), (w, hh)) {
-                    self.live.keep_sha(&scene);
+                    self.live.keep_sha(scene);
                 }
                 self.s.command(Command::CameraFrame {
                     width,
@@ -382,7 +430,7 @@ impl<E: Opens> Phone<E> {
         if let Some(scene) = ngfxe_emu_session::live::frame_rgb(w, hh, FrameFormat::Rgba8888, &rgba)
             .and_then(|rgb| ngfxe_emu_session::live::sensor_picture(w, hh, rgb, (w, hh)))
         {
-            self.live.keep_sha(&scene);
+            self.live.keep_sha(scene);
         }
         self.stats.cards += 1;
         self.s.command(Command::CameraFrame {
@@ -490,6 +538,45 @@ impl<E: Opens> Phone<E> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picture the app gave is known again by its hash, and any other is told from it, also one that differs in a point
+    /// the glance skips.
+    #[test]
+    fn a_picture_of_the_apps_own_is_told_from_every_other() {
+        let mut l = LiveState::new(Some("p/replays/1/session.ngrl"), false);
+        let picture = |change: Option<usize>| {
+            let mut rgb: Vec<u8> = (0..160 * 120 * 3).map(|n| (n * 7 % 251) as u8).collect();
+            if let Some(at) = change {
+                rgb[at] ^= 1;
+            }
+            Scene {
+                name: "live".to_owned(),
+                width: 160,
+                height: 120,
+                rgb,
+            }
+        };
+        assert_eq!(
+            l.sha_of_card(&InputSupply::Camera(picture(None))),
+            None,
+            "none given yet"
+        );
+        l.keep_sha(picture(None));
+        l.keep_sha(picture(None));
+        assert_eq!(l.cards.len(), 1);
+        let own = InputSupply::Camera(picture(None));
+        assert_eq!(l.sha_of_card(&own), Some(supply_sha256(&own)));
+        assert_eq!(glance(&picture(Some(1))), glance(&picture(None)), "a point skipped");
+        for at in [0, 1, 4_099] {
+            assert_eq!(l.sha_of_card(&InputSupply::Camera(picture(Some(at)))), None, "{at}");
+        }
+        let turned = Scene {
+            width: 120,
+            height: 160,
+            ..picture(None)
+        };
+        assert_eq!(l.sha_of_card(&InputSupply::Camera(turned)), None);
+    }
 
     #[test]
     fn a_camera_source_is_chosen_by_its_word_and_named_by_it() {

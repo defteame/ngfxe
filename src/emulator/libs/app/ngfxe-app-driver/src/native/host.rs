@@ -333,6 +333,10 @@ impl Host for Services {
         self.keeper.send(Work::Job(job));
     }
 
+    fn hashes_apart(&self) -> bool {
+        true
+    }
+
     fn moment(&mut self, m: MomentFile) {
         if let Some(w) = &self.moments {
             w.take(m);

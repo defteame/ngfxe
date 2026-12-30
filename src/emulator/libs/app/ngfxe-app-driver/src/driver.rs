@@ -86,6 +86,9 @@ mod vibra;
 pub use self::files::{FilesFeed, Flash, Memory};
 pub(crate) use self::files::{differing, same};
 pub use self::host::{FrameHeader, Given, Host, Job, Makings, MomentFile, Persist};
+// the hosts that make a picture's record themselves
+#[cfg(any(target_arch = "wasm32", feature = "native"))]
+pub(crate) use self::host::supply_record;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) use self::keep::GONE;
 pub use self::keep::StorePlace;
@@ -744,6 +747,7 @@ impl<E: Opens> Phone<E> {
             s,
         };
         p.s.keep_live_inputs(p.live.media_kept());
+        p.s.hand_over_pictures(true);
         if restoring {
             p.net.links_gone(&p.s);
             p.pen.forget(p.face.touch_screen());

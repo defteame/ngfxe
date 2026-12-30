@@ -100,7 +100,7 @@ impl ngfxe_app_driver::driver::Host for PageHost {
                 self.replay = header;
             }
             Job::Replay(b) => self.replay.extend_from_slice(&b),
-            Job::Log { .. } | Job::Add { .. } | Job::Remove { .. } => {}
+            Job::Log { .. } | Job::Supplied { .. } | Job::Add { .. } | Job::Remove { .. } => {}
         }
     }
     fn download(&mut self, name: &str, bytes: Vec<u8>) {

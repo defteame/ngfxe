@@ -554,10 +554,10 @@ pub(super) fn kick_keeper(w: &Shared) {
                     continue;
                 }
             }
-            let (next, store) = {
+            let (next, hashes, store) = {
                 let mut wb = w2.borrow_mut();
                 let next = wb.services.jobs.take();
-                (next, wb.store.clone())
+                (next, wb.services.hashes_due(), wb.store.clone())
             };
             let Some((job, n)) = next else { break };
             // a phone taken over as it closed here: its files are the other tab's, but for the person's snapshot
@@ -615,13 +615,18 @@ pub(super) fn kick_keeper(w: &Shared) {
                 Job::Replay(bytes) => {
                     let path = w2.borrow().replay_path.clone();
                     if let Some(p) = path
-                        && let Err(e) = store.append(&p, &bytes).await
+                        && let Err(e) = match super::host::hashed(bytes, hashes).await {
+                            Ok(bytes) => store.append(&p, &bytes).await,
+                            Err(e) => Err(e),
+                        }
                     {
                         // it ends here: records after a gap would replay another run
                         w2.borrow_mut().replay_path = None;
                         file_refused(&w2, &p, &e);
                     }
                 }
+                // made a record as it was given (`Host::job`)
+                Job::Supplied { .. } => {}
                 // a file let go (an old sound kept whole): one that stays is no loss, and not said
                 Job::Remove { path } => {
                     let _ = store.remove(&path).await;

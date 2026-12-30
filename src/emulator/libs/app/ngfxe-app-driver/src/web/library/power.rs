@@ -1780,7 +1780,7 @@ pub(in crate::web) fn taken_over(w: &Shared) {
         p.keep_off("this phone runs in another tab now");
         p.close(host);
     });
-    w.borrow_mut().services.jobs.clear();
+    w.borrow_mut().services.drop_jobs();
     closed_as(w, true);
     notice(w, Notice::error("This phone was taken over in another tab."));
 }
@@ -1788,7 +1788,7 @@ pub(in crate::web) fn taken_over(w: &Shared) {
 /// [`closed`]; `taken`: by another tab ([`taken_over`]) — nothing queued written, the journal left as it is.
 fn closed_as(w: &Shared, taken: bool) {
     if taken {
-        w.borrow_mut().services.jobs.clear();
+        w.borrow_mut().services.drop_jobs();
     }
     let (mut keep, had, dir, told, from) = {
         let mut wb = w.borrow_mut();

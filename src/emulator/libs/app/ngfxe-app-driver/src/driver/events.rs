@@ -322,6 +322,7 @@ impl<E: Opens> Phone<E> {
                 // the phone starts listening: it hears the microphone from now on
                 Event::Need(InputKind::Mic) => h.mic_flush(),
                 Event::LiveInput { sha256, input } => self.live.keep(h, &sha256, &input),
+                Event::Supplied { epoch, step, input } => self.supplied(h, (epoch, step), input),
                 Event::Lights(changes) => {
                     for c in &changes {
                         self.lights.change(c);

@@ -4,9 +4,12 @@
 //! running phone hands its host ([`Job`]), written one after another, appends to a file merged ([`Queue::take`]) and
 //! batched at a pace of their own ([`keeper_due`]). Each job is numbered as it is given, so a wait for what was given
 //! before it ([`Queue::caught_up`]) ends only once those are written, however appends given later were merged into
-//! earlier jobs. Portable, so tested natively.
+//! earlier jobs. A replay record may wait here without the hash it ends with, which the browser reckons meanwhile
+//! ([`Queue::push_blank`]). Portable, so tested natively.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
+
+use ngfxe_emu_session::replay::HASH;
 
 use crate::driver::Job;
 
@@ -20,7 +23,7 @@ fn remakes(job: &Job, path: &str) -> bool {
         | Job::Remove { path: p }
         | Job::Snapshot { path: p, .. }
         | Job::Capture { path: p, .. } => p == path,
-        Job::Log { .. } | Job::Replay(_) | Job::Add { .. } => false,
+        Job::Log { .. } | Job::Replay(_) | Job::Supplied { .. } | Job::Add { .. } => false,
     }
 }
 
@@ -32,6 +35,10 @@ pub(crate) struct Queue {
     given: u64,
     /// The number of the oldest job in the keeper's hand ([`Queue::take`]), until [`Queue::done`].
     in_hand: Option<u64>,
+    /// The numbers of the replay records in the queue whose hash is still to come.
+    blanks: BTreeSet<u64>,
+    /// Where such hashes go in the bytes of the job taken last, each with its record's number.
+    due: Vec<(usize, u64)>,
 }
 
 impl Queue {
@@ -39,6 +46,20 @@ impl Queue {
     pub(crate) fn push(&mut self, job: Job) {
         self.jobs.push_back((self.given, job));
         self.given += 1;
+    }
+
+    /// A replay record given like any job, but for the hash it ends with ([`ngfxe_emu_session::replay::supplied`]), left
+    /// blank: its number, by which [`Queue::due`] asks for the hash.
+    pub(crate) fn push_blank(&mut self, record: Vec<u8>) -> u64 {
+        let n = self.given;
+        self.blanks.insert(n);
+        self.push(Job::Replay(record));
+        n
+    }
+
+    /// Where the hashes still to come go in the bytes of the job taken last, each with its record's number, once.
+    pub(crate) fn due(&mut self) -> Vec<(usize, u64)> {
+        core::mem::take(&mut self.due)
     }
 
     /// How many jobs were ever given: a mark for [`Queue::caught_up`].
@@ -69,6 +90,7 @@ impl Queue {
     /// The jobs waiting dropped, never written (a phone taken over in another tab).
     pub(crate) fn clear(&mut self) {
         self.jobs.clear();
+        self.blanks.clear();
     }
 
     /// The keeper's next job and how many given jobs it stands for: the queue's first, with every later append to the
@@ -84,6 +106,14 @@ impl Queue {
         // taking in later appends to the same file until one makes the file anew (for replay records: until the next
         // log starts)
         let mut open = true;
+        let (blanks, due) = (&mut self.blanks, &mut self.due);
+        due.clear();
+        // a record's hash is its end, so the end of what was merged so far
+        let mut blank = |n: u64, bytes: &[u8]| {
+            if blanks.remove(&n) {
+                due.push((bytes.len().saturating_sub(HASH), n));
+            }
+        };
         match &mut job {
             Job::Log { path, lines } => self.jobs.retain_mut(|(_, j)| match j {
                 Job::Log { path: p, lines: more } if open && p == path => {
@@ -96,18 +126,23 @@ impl Queue {
                     true
                 }
             }),
-            Job::Replay(bytes) => self.jobs.retain_mut(|(_, j)| match j {
-                Job::Replay(more) if open => {
-                    bytes.append(more);
-                    n += 1;
-                    false
-                }
-                j => {
-                    open = open && !matches!(j, Job::ReplayOpen { .. });
-                    true
-                }
-            }),
-            Job::Write { .. }
+            Job::Replay(bytes) => {
+                blank(first, bytes);
+                self.jobs.retain_mut(|(m, j)| match j {
+                    Job::Replay(more) if open => {
+                        bytes.append(more);
+                        blank(*m, bytes);
+                        n += 1;
+                        false
+                    }
+                    j => {
+                        open = open && !matches!(j, Job::ReplayOpen { .. });
+                        true
+                    }
+                });
+            }
+            Job::Supplied { .. }
+            | Job::Write { .. }
             | Job::Cache { .. }
             | Job::Add { .. }
             | Job::ReplayOpen { .. }
@@ -230,6 +265,51 @@ mod tests {
             q.push(j);
         }
         q
+    }
+
+    /// Records whose hashes come later keep their places among the others, whatever is merged, and each hash goes to the
+    /// end of its own record; a queue that is dropped asks for none.
+    #[test]
+    fn a_record_waits_for_its_hash_in_its_place() {
+        let record = |head: u8, hash: u8| [vec![head], vec![hash; HASH]].concat();
+        let mut q = queue([Job::Replay(vec![1])]);
+        let a = q.push_blank(record(2, 0));
+        q.push(log("p/session.log", "a"));
+        q.push(Job::Replay(vec![3, 4]));
+        let b = q.push_blank(record(5, 0));
+        q.push(Job::Replay(vec![6]));
+        let opens = Job::ReplayOpen {
+            path: "p/2/log".into(),
+            header: vec![],
+        };
+        q.push(opens.clone());
+        let c = q.push_blank(record(7, 0));
+        let filled = |q: &mut Queue, n: u64| {
+            let Some((Job::Replay(mut bytes), jobs)) = q.take() else {
+                panic!("records are due");
+            };
+            assert_eq!(jobs, n);
+            for (at, of) in q.due() {
+                bytes[at..at + HASH].fill(100 + of as u8);
+            }
+            assert!(q.due().is_empty(), "asked for once");
+            q.done();
+            bytes
+        };
+        let hash = |n: u64| 100 + n as u8;
+        assert_eq!(
+            filled(&mut q, 5),
+            [vec![1], record(2, hash(a)), vec![3, 4], record(5, hash(b)), vec![6]].concat()
+        );
+        assert_eq!(q.take(), Some((log("p/session.log", "a"), 1)));
+        assert_eq!(q.take(), Some((opens, 1)));
+        assert!(q.due().is_empty());
+        // a blank first in the queue
+        assert_eq!(filled(&mut q, 1), record(7, hash(c)));
+        q.push_blank(record(8, 0));
+        q.clear();
+        q.push(Job::Replay(vec![9]));
+        assert_eq!(filled(&mut q, 1), vec![9]);
     }
 
     #[test]

@@ -830,6 +830,12 @@ impl Session {
         self.live.keep = keep;
     }
 
+    /// Whether the session hands over each camera picture it would log ([`Event::Supplied`]), so that the frontend makes
+    /// the record, away from the machine or not at all; off by default, and without effect while live inputs are kept.
+    pub fn hand_over_pictures(&mut self, on: bool) {
+        self.live.hand_over = on;
+    }
+
     /// The live camera's and microphone's counters.
     #[must_use]
     pub fn live_status(&self) -> LiveStatus {

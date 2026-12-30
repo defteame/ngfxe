@@ -13,8 +13,12 @@ use ngfxe_app_model::content::cable::{Exchanged, Seen, SyncTurn, Upload};
 use ngfxe_app_proto::protocol::sound_ring::carry;
 use ngfxe_app_proto::protocol::{Event, SoundAsk};
 use ngfxe_emu_proto::PcmHeader;
+use ngfxe_emu_proto::payload::InputSupply;
+use ngfxe_emu_session::replay::{HASH, supply_parts, supply_sha256};
 use ngfxe_hostlink::web::WsEndpoint;
+use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{Clamped, JsCast as _, JsValue};
+use wasm_bindgen_futures::JsFuture;
 use web_sys::{ImageData, MessagePort, OffscreenCanvas, OffscreenCanvasRenderingContext2d, Performance};
 
 use super::live::LiveMic;
@@ -24,7 +28,7 @@ use super::sink::Sink;
 use super::{Port, Shared, console_error, internet, post_on, relay};
 use crate::answers::Answers;
 use crate::display::Screen;
-use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone, RingCarry};
+use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone, RingCarry, supply_record};
 use crate::posted::Posted;
 use crate::refusals::{self, Refusals};
 use ngfxe_app_shell::journal::{Added, Commit, Journal, Media, State, With};
@@ -241,6 +245,8 @@ pub(super) struct Services {
     pub(super) files: Vec<MessagePort>,
     /// The folder's files waiting for the keeper, in order, numbered as given.
     pub(super) jobs: crate::keeper::Queue,
+    /// The hashes of the camera's pictures the browser reckons, by the numbers of their records in the queue.
+    hashes: BTreeMap<u64, js_sys::Promise>,
     /// The displays the page transferred a canvas for, by their index in the face's, and what each shows.
     pub(super) displays: BTreeMap<u8, Display>,
     /// The page's live microphone: kept across phones.
@@ -267,7 +273,54 @@ pub(super) struct Services {
     pub(super) relay: relay::Relay,
 }
 
+#[wasm_bindgen]
+extern "C" {
+    /// The browser's own hash of `data`, which it reckons on a thread of its own; refused where there is none (a page
+    /// served without TLS).
+    #[wasm_bindgen(catch, js_namespace = ["crypto", "subtle"], js_name = digest)]
+    fn digest(name: &str, data: &Uint8Array) -> Result<js_sys::Promise, JsValue>;
+}
+
+/// The hash a log names `input` by ([`supply_sha256`]), begun by the browser over a copy of its bytes, away from the
+/// phone; `None` where the browser takes it not.
+fn sha256_begun(input: &InputSupply) -> Option<js_sys::Promise> {
+    let (head, points) = supply_parts(input);
+    let part = |n: usize| u32::try_from(n).ok();
+    let (from, len) = (part(head.len())?, part(head.len().checked_add(points.len())?)?);
+    let all = Uint8Array::new_with_length(len);
+    all.subarray(0, from).copy_from(&head);
+    all.subarray(from, len).copy_from(points);
+    digest("SHA-256", &all).ok()
+}
+
+/// `bytes`, records from the keeper's queue, with the hashes that were still to come in their places; the reason where
+/// the browser gave one not.
+pub(super) async fn hashed(mut bytes: Vec<u8>, hashes: Vec<(usize, js_sys::Promise)>) -> Result<Vec<u8>, String> {
+    for (at, hash) in hashes {
+        let got = JsFuture::from(hash).await.map_err(|e| js_err(&e))?;
+        let got = Uint8Array::new(&got).to_vec();
+        let place = bytes.get_mut(at..).and_then(|b| b.get_mut(..HASH));
+        let place = place.filter(|p| p.len() == got.len());
+        place.ok_or("a hash of another length")?.copy_from_slice(&got);
+    }
+    Ok(bytes)
+}
+
 impl Services {
+    /// The hashes still to come of the job taken last, each with its place in the job's bytes.
+    pub(super) fn hashes_due(&mut self) -> Vec<(usize, js_sys::Promise)> {
+        let due = self.jobs.due();
+        due.into_iter()
+            .filter_map(|(at, n)| Some((at, self.hashes.remove(&n)?)))
+            .collect()
+    }
+
+    /// The files waiting for the keeper dropped, never written (a phone taken over in another tab).
+    pub(super) fn drop_jobs(&mut self) {
+        self.jobs.clear();
+        self.hashes.clear();
+    }
+
     /// The services of a core on `port`: no sound, kept die, display, microphone or hook yet; no internet or relay
     /// until the page's `hello` finds the site's.
     pub(super) fn new(port: Port, perf: Performance, gateway: internet::Shared) -> Services {
@@ -282,6 +335,7 @@ impl Services {
             beside_lost: false,
             files: Vec::new(),
             jobs: crate::keeper::Queue::default(),
+            hashes: BTreeMap::new(),
             displays: BTreeMap::new(),
             mic: None,
             busy: false,
@@ -656,7 +710,22 @@ impl Host for Services {
     }
 
     fn job(&mut self, job: Job) {
-        self.jobs.push(job);
+        let Job::Supplied { epoch, step, input } = job else {
+            self.jobs.push(job);
+            return;
+        };
+        let record = |sha256| supply_record((epoch, step), input.kind(), sha256);
+        // begun at once, so the picture itself waits for no one
+        if let Some(hash) = sha256_begun(&input) {
+            let n = self.jobs.push_blank(record([0; HASH]));
+            self.hashes.insert(n, hash);
+        } else {
+            self.jobs.push(Job::Replay(record(supply_sha256(&input))));
+        }
+    }
+
+    fn hashes_apart(&self) -> bool {
+        true
     }
 
     fn download(&mut self, name: &str, bytes: Vec<u8>) {

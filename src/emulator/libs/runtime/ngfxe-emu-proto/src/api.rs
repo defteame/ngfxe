@@ -498,6 +498,17 @@ pub enum Event {
     /// A picture the phone uploads to the operator's picture server, as it comes. Emitted at the stop after some of it
     /// came: how far it is by then, once. A replay emits it too.
     Upload(Upload),
+    /// A camera picture the machine took in, in place of its [`Event::Replay`]: where the frontend keeps a log, it makes
+    /// the record itself (the session's `replay::supplied`), at this place among the others. Emitted only where it asked
+    /// (`hand_over_pictures`): a phone that films takes some fifteen a second, and the hash is over every point.
+    Supplied {
+        /// The record's epoch.
+        epoch: u32,
+        /// The record's step.
+        step: u64,
+        /// The picture.
+        input: InputSupply,
+    },
 }
 
 impl Event {
@@ -537,6 +548,7 @@ impl Event {
             | Event::Rewind(_)
             | Event::Host(_)
             | Event::LiveInput { .. }
+            | Event::Supplied { .. }
             | Event::InternetRequest(_)
             | Event::PocFrame(_)
             | Event::MmsSent { .. }

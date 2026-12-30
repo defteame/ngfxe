@@ -24,10 +24,11 @@ use ngfxe_app_model::command::Notice;
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::protocol::envelope::event_json;
 use ngfxe_app_shell::native::folders::keep_together;
+use ngfxe_emu_session::replay::supply_sha256;
 use ngfxe_host::files;
 
 use super::Outlet;
-use crate::driver::Job;
+use crate::driver::{Job, supply_record};
 use crate::keeper_wait::{Look, Wait};
 use crate::refusals::Refusals;
 
@@ -334,6 +335,13 @@ impl Writer {
         }
     }
 
+    /// A record at the open replay log's end.
+    fn record(&mut self, bytes: &[u8]) {
+        if let Some(e) = self.replay.as_mut().and_then(|w| w.write_all(bytes).err()) {
+            self.end_replay(&e);
+        }
+    }
+
     fn job(&mut self, j: Job) {
         match j {
             // a capture's oldest go once the core thread finds it on disk (`Core::captured`)
@@ -391,9 +399,12 @@ impl Writer {
                     self.say(Notice::error(format!("The snapshot was not saved: {why}")));
                 }
             },
-            Job::Replay(bytes) => {
-                if let Some(e) = self.replay.as_mut().and_then(|w| w.write_all(&bytes).err()) {
-                    self.end_replay(&e);
+            Job::Replay(bytes) => self.record(&bytes),
+            // hashed here, on the keeper's own thread; a log that has ended asks for none
+            Job::Supplied { epoch, step, input } => {
+                if self.replay.is_some() {
+                    let sha256 = supply_sha256(&input);
+                    self.record(&supply_record((epoch, step), input.kind(), sha256));
                 }
             }
         }
@@ -456,6 +467,7 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+    use ngfxe_emu_proto::payload::{InputSupply, Scene};
     use ngfxe_testkit::scratch::TempDir;
 
     /// What changed on a card goes to its file's end, over the rest of a write that was cut short, and to no other file.
@@ -563,6 +575,19 @@ mod tests {
             header: vec![1],
         }));
         k.send(Work::Job(Job::Replay(vec![2, 3])));
+        let input = InputSupply::Camera(Scene {
+            name: "live".into(),
+            width: 2,
+            height: 1,
+            rgb: vec![1, 2, 3, 4, 5, 6],
+        });
+        let picture = supply_record((1, 2), input.kind(), supply_sha256(&input));
+        k.send(Work::Job(Job::Supplied {
+            epoch: 1,
+            step: 2,
+            input,
+        }));
+        k.send(Work::Job(Job::Replay(vec![4])));
         k.send(Work::Persist {
             dir: d.join("p"),
             files: vec![
@@ -581,7 +606,10 @@ mod tests {
         assert!(k.flush(Duration::from_secs(10)));
         assert_eq!(std::fs::read_to_string(&log).unwrap(), "a\nb\nc\n");
         assert_eq!(std::fs::read(&snap).unwrap(), vec![7; 3]);
-        assert_eq!(std::fs::read(&replay).unwrap(), vec![1, 2, 3]);
+        assert_eq!(
+            std::fs::read(&replay).unwrap(),
+            [vec![1, 2, 3], picture, vec![4]].concat()
+        );
         assert_eq!(
             std::fs::read(d.join("p").join("media").join("upp.nor")).unwrap(),
             vec![9; 4]

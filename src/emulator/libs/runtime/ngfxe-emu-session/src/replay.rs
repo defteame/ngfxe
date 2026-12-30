@@ -17,10 +17,10 @@
 
 use alloc::vec::Vec;
 
-use ngfxe_emu_proto::api::{Command, ReplayEntry};
+use ngfxe_emu_proto::api::{Command, ReplayEntry, ReplayRecord};
 #[cfg(doc)]
-use ngfxe_emu_proto::api::{Event, ReplayHeader, ReplayRecord};
-use ngfxe_emu_proto::payload::{InputKind, InputSupply};
+use ngfxe_emu_proto::api::{Event, ReplayHeader};
+use ngfxe_emu_proto::payload::{InputKind, InputSupply, Scene};
 
 pub mod player;
 
@@ -84,10 +84,47 @@ pub use ngfxe_digest::sha256;
 /// of the value), so the frontend stores the blob once and a replay finds it by the record.
 #[must_use]
 pub fn supply_sha256(s: &InputSupply) -> [u8; 32] {
+    let (head, points) = supply_parts(s);
+    let mut all = ngfxe_digest::Sha256::new();
+    all.update(&head);
+    all.update(points);
+    all.finalize()
+}
+
+/// A supplied input's canonical bytes in two parts, the second a camera picture's points where they lie: what is hashed
+/// ([`supply_sha256`]) without a copy of the picture made for it.
+#[must_use]
+pub fn supply_parts(s: &InputSupply) -> (Vec<u8>, &[u8]) {
     // postcard cannot refuse these types (no maps, no unsized sequences); an empty encoding would still hash
     // deterministically
-    sha256(&ngfxe_emu_proto::encode_value(s).unwrap_or_default())
+    let InputSupply::Camera(p) = s else {
+        return (ngfxe_emu_proto::encode_value(s).unwrap_or_default(), &[]);
+    };
+    let bare = InputSupply::Camera(Scene {
+        name: p.name.clone(),
+        rgb: Vec::new(),
+        ..*p
+    });
+    let mut head = ngfxe_emu_proto::encode_value(&bare).unwrap_or_default();
+    // the points come last, after their count: the bare one's is a zero, a byte
+    head.pop();
+    head.extend(ngfxe_emu_proto::encode_value(&(p.rgb.len() as u64)).unwrap_or_default());
+    (head, &p.rgb)
 }
+
+/// The record of an input of `kind` that the machine took in at `(epoch, step)`, by its hash ([`supply_sha256`]), which
+/// is the last [`HASH`] bytes of the record's own.
+#[must_use]
+pub fn supplied(epoch: u32, step: u64, kind: InputKind, sha256: [u8; 32]) -> ReplayRecord {
+    ReplayRecord {
+        epoch,
+        step,
+        entry: ReplayEntry::Supply { kind, sha256 },
+    }
+}
+
+/// How long the hash is that a supplied input's record ends with ([`supplied`]).
+pub const HASH: usize = 32;
 
 /// Where a replay log's live inputs are kept: a folder of this name beside the log, one file a blob.
 pub const LIVE_DIR: &str = "live";

@@ -166,6 +166,11 @@ pub(crate) fn event(e: &Event) -> Option<Value> {
             "kind": serde_json::to_value(input.kind()).unwrap_or(Value::Null),
             "sha256": ngfxe_digest::Hex(sha256).to_string(),
         }})),
+        Event::Supplied { epoch, step, input } => Some(json!({"Supplied": {
+            "epoch": epoch,
+            "step": step,
+            "kind": serde_json::to_value(input.kind()).unwrap_or(Value::Null),
+        }})),
         other => serde_json::to_value(other).ok(),
     }
 }
