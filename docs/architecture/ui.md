@@ -800,6 +800,10 @@ While the bars are hidden in either of the last two, a notice that is no error w
 browser's own full screen, where there is one, is also asked for by the first touch after such a turn, as a browser gives
 it to a press alone.
 
+A bar that comes beside a phone in *Screen and keys* changes the size of its display and its keys, never their
+arrangement: which keys lie at which side, in how many columns and rows, is chosen for the stage with the bar hidden
+(`open` in `src/model/skin/closeUp.ts`). So no key is somewhere else for as long as the bar shows.
+
 A camera or a microphone of this device that the phone has in use stays in sight with the bar hidden: a red mark with
 its sign stands in the arrow's place, and the arrow's name says it (*Show bar, camera in use*). A press brings the bar
 with its lamp, as before.

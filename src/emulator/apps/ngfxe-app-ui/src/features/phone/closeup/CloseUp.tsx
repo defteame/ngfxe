@@ -41,10 +41,10 @@ import { dimFactor } from "../../../model/status/status";
 import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { boxOf, frameNow, laidBoxOf, useLaid } from "@ngfxe/ui-kit/frame";
+import { boxOf, frameNow, laidBoxOf, pageTurned, useLaid } from "@ngfxe/ui-kit/frame";
 import { noteTabWide, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
-import { bars as pageBars, safeInsets, useStageRoom } from "../../../shared/layout/room";
+import { bars as pageBars, safeInsets, useStageRoom, type Room } from "../../../shared/layout/room";
 import { useApp } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
@@ -80,7 +80,7 @@ import { WordCopy } from "./WordCopy";
 /** What the view decides of a close up beside its room. */
 export type CloseUpChoice = Omit<
   CloseUpAsk,
-  "w" | "h" | "dpr" | "letters" | "programs" | "copied" | "ends" | "corner" | "foot" | "away"
+  "w" | "h" | "dpr" | "letters" | "programs" | "copied" | "ends" | "corner" | "open" | "foot" | "away"
 >;
 
 interface CloseUpProps {
@@ -154,25 +154,41 @@ export function CloseUp({
   // height at the page's foot
   const tab = useTabSize(useFloatProfile());
   const stowedTab = bars.shown ? null : tab;
-  const corner = useMemo(
-    () =>
-      !own || stowedTab === null || foot === "bottom" ? null : heldBox(lies, free, cornerBox(free, stowedTab, rail)),
-    [own, stowedTab, foot, lies, free, rail],
+  /** What a room of the stage beside such a tab has free at its ends, and of its corner. */
+  const beside = useCallback(
+    (at: Room, by: typeof tab): Pick<CloseUpAsk, "ends" | "corner"> => {
+      if (!own || foot === "bottom") return { ends: [END, END], corner: null };
+      const [far, near] = [2, Math.max(2, by?.w ?? 0)];
+      return {
+        ends: foot === "right" ? [far, near] : [near, far],
+        corner: by === null ? null : heldBox(lies, at, cornerBox(at, by, rail)),
+      };
+    },
+    [own, foot, lies, rail],
   );
-  const ends = useMemo<CloseUpAsk["ends"]>(() => {
-    if (!own || foot === "bottom") return [END, END];
-    const [far, near] = [2, Math.max(2, stowedTab?.w ?? 0)];
-    return foot === "right" ? [far, near] : [near, far];
-  }, [own, foot, stowedTab]);
   // what the glass keeps for itself at the foot of a page on its side, where nothing is under the stage: all of it, and
-  // how much of that lies under the stage's end, where the display goes on
-  const [kept, setKept] = useState({ foot: 0, under: 0 });
+  // how much of that lies under the stage's end, where the display goes on; and at the side of the page the bar is at,
+  // which the stage keeps free itself once the bar is hidden
+  const [kept, setKept] = useState({ foot: 0, under: 0, side: 0 });
   useLayoutEffect(() => {
     const at = boxOf(area.current);
-    const foot = rail === null || lies !== 0 || at === undefined ? 0 : safeInsets().bottom;
+    const safe = safeInsets();
+    const foot = rail === null || lies !== 0 || at === undefined ? 0 : safe.bottom;
     const past = foot === 0 || at === undefined ? 0 : frameNow().height - at.top - at.height;
-    setKept({ foot: Math.max(0, foot - Math.max(0, past - foot)), under: Math.max(0, Math.min(foot, past)) });
+    setKept({
+      foot: Math.max(0, foot - Math.max(0, past - foot)),
+      under: Math.max(0, Math.min(foot, past)),
+      // the bar of a page that turned itself lies beside it, that of one the system turned takes it in
+      side: rail === null || pageTurned() ? 0 : safe[rail],
+    });
   }, [area, whole, rail, lies]);
+  // the bar beside the keys takes its room from their size, never from their places: they lie as with the bar hidden
+  const open = useMemo<CloseUpAsk["open"]>(() => {
+    if (!own || foot === "bottom" || !bars.shown) return null;
+    const by = Math.max(0, pageBars().line - kept.side);
+    const at = lies === 0 ? { ...free, width: free.width + by } : { ...free, height: free.height + by };
+    return { w: heldRoom(lies, at).width, ...beside(at, tab) };
+  }, [own, foot, bars.shown, kept.side, lies, free, beside, tab]);
   const layout = useMemo(() => {
     const lay = (atFoot: number) =>
       closeUpLayout(face, facts, {
@@ -183,8 +199,8 @@ export function CloseUp({
         letters,
         programs,
         copied,
-        ends,
-        corner,
+        ...beside(free, stowedTab),
+        open,
         foot: kept.foot,
         away: atFoot > 0 ? Math.max(0, pageBars().line - atFoot) : 0,
       });
@@ -194,7 +210,7 @@ export function CloseUp({
     const whole = lay(0);
     const clear = keysClear(closeUpScene(facts, whole, 1, room.dpr), room, cornerBox(room, stowedTab));
     return clear ? whole : lay(stowedTab.h);
-  }, [face, facts, choice, room, own, foot, stowedTab, letters, programs, copied, ends, corner, kept]);
+  }, [face, facts, choice, room, free, own, foot, stowedTab, letters, programs, copied, beside, open, kept]);
 
   const { arrangement } = choice;
   const density = useDensity(room.dpr);

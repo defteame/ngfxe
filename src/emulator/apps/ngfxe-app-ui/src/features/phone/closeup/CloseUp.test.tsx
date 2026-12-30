@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askFrame, keepFrame, laidNow, pageTurned, UPRIGHT } from "@ngfxe/ui-kit/frame";
+import { invalidateTokens } from "@ngfxe/ui-kit/tokens";
 import { runningPhone } from "../../../test/app";
 import { shownScene } from "../stage/SceneView";
 import type { Harness } from "../../../test/harness";
@@ -492,6 +493,30 @@ describe("a phone held sideways in a phone's window", () => {
     expect(shown()).toBeNull();
     expect(one("[data-status-line]")).toBe(bar);
     expect(said()).toEqual(large);
+  });
+
+  it("keeps each key at its side of the display as the bar comes beside it", async () => {
+    // a stage with room for the keys at the display's sides, and with the bar's off it more for a line of them under it
+    page(630, 320, true);
+    document.documentElement.style.setProperty("--spacing-control", "44px");
+    invalidateTokens();
+    await running(FRONT);
+    const user = userEvent.setup();
+    /** Where the keys lie by the display's middle, and how wide the display is. */
+    const lies = () => {
+      const at = (el: HTMLElement) => [parseFloat(el.style.left), parseFloat(el.style.width)] as const;
+      const [x, w] = at(one("[data-phone-scroll]"));
+      const side = (el: HTMLElement) => (at(el)[0] >= x + w ? "right" : at(el)[0] + at(el)[1] <= x ? "left" : "under");
+      return [["send", "home", "power", "back"].map((k) => side(key(k))), w] as const;
+    };
+    const [bare, wide] = lies();
+    expect(bare).toEqual(["left", "left", "right", "right"]);
+    await user.click(screen.getByRole("button", { name: "Show bar" }));
+    const [beside, narrow] = lies();
+    expect(narrow).toBeLessThan(wide);
+    expect(beside).toEqual(bare);
+    document.documentElement.style.removeProperty("--spacing-control");
+    invalidateTokens();
   });
 
   it("puts the programs in the digits' place for one press, the letters where they are", async () => {

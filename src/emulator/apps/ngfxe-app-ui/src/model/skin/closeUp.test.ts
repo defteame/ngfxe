@@ -134,6 +134,7 @@ const ask = (w: number, h: number, more: Partial<CloseUpAsk> = {}): CloseUpAsk =
   copied: false,
   ends: [0, 0],
   corner: null,
+  open: null,
   foot: 0,
   away: 0,
   mouse: false,
@@ -148,6 +149,15 @@ const tabs = (w: number): Partial<CloseUpAsk>[] => [
   { ends: [44, 2], corner: { x: 0, y: 0, w: 24, h: 44 }, foot: 21 },
 ];
 
+/** The same stage with the page's bar beside it, `bar` wide: what a page asks for as the bar comes. */
+const barred = (a: CloseUpAsk, bar = 44): CloseUpAsk => ({
+  ...a,
+  w: a.w - bar,
+  ends: [2, 2],
+  corner: null,
+  open: { w: a.w, ends: a.ends, corner: a.corner },
+});
+
 /** Every stage, arrangement and set of keys a page may ask for. */
 function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
   const board = facts.cells.length > 0;
@@ -159,6 +169,8 @@ function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
         // a glass with round corners, or a notch at one end
         ask(w, h, { dpr, ...l, ends: [44, 6] }),
         ...tabs(w).map((more) => ask(w, h, { dpr, ...l, ...more })),
+        // the bar beside it, on the glass that much wider
+        ...tabs(w + 44).map((more) => barred(ask(w + 44, h, { dpr, ...l, ...more }))),
       ]),
     ),
     ...STANDING.map(([w, h]) => ask(w, h, { dpr: 3, arrangement: "upright", ...l })),
@@ -173,7 +185,7 @@ function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
 }
 
 const why = (a: CloseUpAsk) =>
-  `${String(a.w)}x${String(a.h)}@${String(a.dpr)} ${a.arrangement}${a.letters ? " letters" : ""}${a.programs ? " programs" : ""}${a.ends[0] > 0 ? " ends" : ""}${a.corner === null ? "" : ` tab at ${String(a.corner.x)}`}${a.mouse ? " mouse" : ""}${a.bare ? " bare" : ""}`;
+  `${String(a.w)}x${String(a.h)}@${String(a.dpr)} ${a.arrangement}${a.letters ? " letters" : ""}${a.programs ? " programs" : ""}${a.ends[0] > 0 ? " ends" : ""}${a.corner === null ? "" : ` tab at ${String(a.corner.x)}`}${a.open === null ? "" : ` barred on ${String(a.open.w)}`}${a.mouse ? " mouse" : ""}${a.bare ? " bare" : ""}`;
 
 /** The part of two boxes they share, wide and high. */
 const shared = (a: Box, b: Box): [number, number] => [
@@ -242,6 +254,57 @@ describe("the arrangement a stage shows", () => {
 describe.each(PHONES)("the close up of %s", (_, face) => {
   const facts = factsOf(face);
   const all = asksOf(facts).map((a) => [why(a), a, closeUpLayout(face, facts, a)] as const);
+
+  /** Where each key lies by the others and the display, whatever its size: at which side of the display, in which row
+   *  there, and which one in that row. */
+  const places = (l: CloseUpLayout) => {
+    const { x, w } = l.display;
+    const boxes = [
+      ...caps(l).map((k) => [face.names[k.key] ?? "", shapeBox(k.shape)] as const),
+      ...l.pads.map((b) => ["pad", b] as const),
+      ...turns(l),
+    ];
+    const beside = boxes.every(([, b]) => b.x + b.w <= x + 0.5 || b.x >= x + w - 0.5);
+    const all = boxes.map(([name, b]) => ({ name, b, side: beside ? (b.x < x ? "left" : "right") : "under" }));
+    const nth = (of: readonly number[], n: number) => new Set(of.filter((v) => v < n - 0.5).map(Math.round)).size;
+    return all
+      .map(({ name, b, side }) => {
+        const group = all.filter((o) => o.side === side).map((o) => o.b);
+        const row = group.filter((o) => Math.abs(o.y - b.y) < 1);
+        return `${name} ${side} ${String(
+          nth(
+            group.map((o) => o.y),
+            b.y,
+          ),
+        )} ${String(
+          nth(
+            row.map((o) => o.x),
+            b.x,
+          ),
+        )}`;
+      })
+      .sort();
+  };
+
+  it("keeps every key's place as the page's bar comes beside it, and changes its size alone", () => {
+    const sets = facts.cells.length > 0 ? [{}, { letters: true }, { letters: true, programs: true }] : [{}];
+    let nearly = 0;
+    for (let w = 480; w <= 932; w += 4)
+      for (const h of [276, 300, 320, 331, 343, 360, 368, 375, 393, 412, 430])
+        for (const more of tabs(w))
+          for (const foot of [0, 21])
+            for (const l of sets) {
+              const bare = ask(w, h, { dpr: 3, ...l, ...more, foot });
+              const [hidden, shown] = [bare, barred(bare)].map((a) => places(closeUpLayout(face, facts, a)));
+              const at = `${why(bare)} foot ${String(foot)}`;
+              // a key at the head of the side the tab was at takes the row it had
+              expect(shown, at).toEqual(hidden);
+              const alone = closeUpLayout(face, facts, { ...barred(bare), open: null });
+              if (places(alone).join() !== hidden?.join()) nearly++;
+            }
+    // the stages on which the bar's room alone would turn the choice
+    expect(nearly).toBeGreaterThan(0);
+  });
 
   it("lies in the stage, its display undistorted", () => {
     for (const [at, a, l] of all) {
