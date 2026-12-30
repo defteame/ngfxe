@@ -441,7 +441,7 @@ impl Fab {
     /// Most phases of a phone that takes a picture or runs its DSP have to do with few blocks: the camera's interface, the
     /// system DMA, the interrupt handlers, the timers, the mailboxes. **A near phase** looks at those alone. The others
     /// are what the last whole phase left, which found nothing more to do for them: none is due, and no access, no effect
-    /// and nobody outside the chip has reached one ([`Devs::stirred`]). Where a turn reaches one, the next turn is whole.
+    /// and nobody outside the chip has reached one (`Devs::stirred`). Where a turn reaches one, the next turn is whole.
     #[inline(never)]
     pub fn device_phase(&mut self, now: Time) {
         self.cx.now = now.0;

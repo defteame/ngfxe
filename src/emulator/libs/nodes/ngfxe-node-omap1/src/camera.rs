@@ -18,7 +18,7 @@
 //!
 //! **The DMA's part.** Both drivers have a channel lay the words in memory, the 9500's one a request, the 7710's four.
 //! A piece's words came one after the other in its time, each request served as it was made, so with the piece they are
-//! in memory, and only the last request's transfer is still under way ([`Fab::camera_words`]).
+//! in memory, and only the last request's transfer is still under way (`Fab::camera_words`).
 //!
 //! **The converter.** The 7710's module sends its pictures on a serial line, and a converter without registers puts them
 //! on the interface's eight. It is not modelled by itself: the same bytes come.
