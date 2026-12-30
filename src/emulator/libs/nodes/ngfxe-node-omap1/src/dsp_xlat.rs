@@ -50,6 +50,10 @@ pub(crate) type DspXlat = Box<dyn Blocks<Fab>>;
 /// The meetings of an address before its block is made: the other phones' DSPs'.
 const HOT: u32 = 128;
 
+/// The cycles left that a chain of blocks starts with at least. The core's run ends with each beat
+/// ([`crate::dsp_run::BEAT`]), so what a chain leaves of it to the interpreter counts each time.
+const LEFT: u32 = 2;
+
 /// The desktop's executor, compiling on `spawn`'s threads when given, else on the machine's.
 #[cfg(not(target_arch = "wasm32"))]
 fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
@@ -92,6 +96,7 @@ fn translator<E: Executor<C55x<DspRam>>>(exec: E, cfg: &Config) -> Dispatcher<E,
                 ..FrontOptions::default()
             },
             hot: HOT,
+            min_start: LEFT,
             ..DispatchOptions::default()
         },
     )
