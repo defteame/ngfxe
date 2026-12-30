@@ -6,7 +6,7 @@
 // `sizedWhen`, `tap`); the driving is drive.mjs's.
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { centre, isDown, powerOn, state } from "./drive.mjs";
-import { pinchStepOf } from "./touch.mjs";
+import { pinchedBy, pinchStepOf } from "./touch.mjs";
 
 export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
   const portrait = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true };
@@ -169,7 +169,8 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
       touchPoints: [on(lcd.x - 30, 0), on(lcd.x + 30, 1)],
     });
     for (let i = 1; i <= 12; i++) {
-      const h = 30 * (1 + ((fit / pinched - 1) * i) / 12);
+      // (30 px, and what the two of them move before the size follows)
+      const h = 30 + (36 * (fit / pinched) - 30) * (i / 12);
       await p.send("Input.dispatchTouchEvent", {
         type: "touchMove",
         touchPoints: [on(lcd.x - h, 0), on(lcd.x + h, 1)],
@@ -264,7 +265,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         !!pressed &&
         !!letGo &&
         after.phone.keys_down.length === 0 &&
-        pinched === pinchStepOf(fit * 0.6, fit) &&
+        pinched === pinchStepOf(fit * pinchedBy(0.6, 2 * wide), fit) &&
         spread === fit &&
         // laid out only as the fingers lift: twelve moves at the fit, twelve at the size pinched to
         steps.every((x, i) => x === (i < 12 ? fit : pinched)) &&

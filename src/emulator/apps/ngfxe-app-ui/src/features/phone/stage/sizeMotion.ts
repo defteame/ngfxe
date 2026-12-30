@@ -11,15 +11,16 @@
 //   `recentre`): a size is about the display, not where the pointer is.
 // - A pinch (`begin`, `follow`, `end`) never makes a free size: the fingers' distance ratio times `base` makes a scale,
 //   and each time it passes the next threshold the pinch's step moves on by one (`pinchStep`, with a margin against a
-//   hand's tremor). While the fingers are down the phone as it stands follows them (`pinchShown`, about the display's
-//   centre), a layer of its own that the browser moves and does not draw again; as they lift it is laid out once, at the
-//   step they reached, and eased into it from where it was seen. Laid out at every step on the way, a large photo was
-//   drawn anew each time, and an iPhone ended the page for its memory. Nothing of it is left on its holder. A layout
-//   the window makes meanwhile (turned, resized) ends the pinch where it is: the fingers begin another from there. From
-//   a fit between two scales the first step each way is the scale beside it.
-// - Where the display alone changes its size (`PinchHold`: `../closeup/useDisplayZoom.ts`) the two fingers move it as
-//   well: what lies between them stays there, and as they lift, the display is laid out with it in that place, or as near
-//   it as its frame allows.
+//   hand's tremor). Fit is a step among the whole scales, and a scale so near it that they look alike is none
+//   (`pinchSteps`). While the fingers are down the phone as it stands follows them (`pinchShown`), a layer of its own that
+//   the browser moves and does not draw again; as they lift it is laid out once, at the step they reached, and eased into
+//   it from where it was seen. Laid out at every step on the way, a large photo was drawn anew each time, and an iPhone
+//   ended the page for its memory. Nothing of it is left on its holder. A layout the window makes meanwhile (turned,
+//   resized) ends the pinch where it is: the fingers begin another from there.
+// - Two fingers move what they are on as well (`PinchHold`: the whole phone's in `./phoneHold.ts`, a display's by itself
+//   in `../closeup/useDisplayZoom.ts`): what lies between them stays there, its own edges no further than the glass's
+//   (`keptIn`), and as they lift it is laid out with it in that place, or as near it as the stage or the frame scrolls.
+//   Until their distance has changed by PINCH_SLOP they only move it.
 // - A room changed by a person (the menu expanded or collapsed: `expect`): the same ease over the layout changes that
 //   follow. A change the window alone makes (resized, turned) is immediate.
 // - A stage whose display and keys are laid out each in its place (the drawn keys: `../closeup/CloseUp.tsx`) gives these
@@ -35,28 +36,37 @@ import { laidBoxOf } from "@ngfxe/ui-kit/frame";
 
 /** How far past a step's half a pinch's scale must go to step (and back to step back), in scales. */
 export const PINCH_MARGIN = 0.1;
+/** By how much two fingers' distance changes before the size follows it, CSS pixels: less is a hand that moves both. */
+export const PINCH_SLOP = 12;
+/** How near Fit a whole scale is no step of its own, a share of Fit. */
+const NEAR_FIT = 0.1;
 /** The most the phone gives past the smallest and the largest size under two fingers, a share of its size. */
 export const PINCH_GIVE = 0.04;
 /** The longest the phone as the fingers left it waits for its step's layout, ms. */
 const HOLD_MS = 250;
 
+/** The sizes a pinch stops at, from the smallest on: the whole scales within `lo`..`hi` and `fit`, how many times its own
+ *  pixels Fit shows the display at. A scale that looks like Fit is left out, unless it is the largest; so is 1 where Fit
+ *  is below it, for it shows the same. `now`, the size shown, is always among them. */
+export function pinchSteps(lo: number, hi: number, fit: number, now: number): number[] {
+  const steps = new Set([now, fit]);
+  for (let n = Math.ceil(lo); n <= hi; n++)
+    if (n === hi || (Math.abs(n / fit - 1) >= NEAR_FIT && !(fit < 1 && n === 1))) steps.add(n);
+  return [...steps].sort((a, b) => a - b);
+}
+
 /** The step a pinch's scale `s` stands at, from `step`: one step on past each threshold (half way to the next step,
- *  plus PINCH_MARGIN of the way), within `lo`..`hi`. The steps are the whole scales and `own`, the size it began at
- *  (from below 1 on: 1 shows what is shown). */
-export function pinchStep(s: number, step: number, lo: number, hi: number, own = step): number {
-  const next = (n: number, dir: 1 | -1) => {
-    const whole = dir > 0 ? Math.max(2, Math.floor(n) + 1) : Math.ceil(n) - 1;
-    return (own - n) * dir > 0 && (whole - own) * dir > 0 ? own : whole;
+ *  plus PINCH_MARGIN of the way), within `lo`..`hi` (`pinchSteps`). */
+export function pinchStep(s: number, step: number, lo: number, hi: number, fit = step): number {
+  const steps = pinchSteps(lo, hi, fit, step);
+  let at = steps.indexOf(step);
+  const past = (dir: 1 | -1) => {
+    const [n, to] = [steps[at], steps[at + dir]];
+    return n !== undefined && to !== undefined && (s - (n + (to - n) * (0.5 + PINCH_MARGIN))) * dir >= -1e-9;
   };
-  const past = (n: number, dir: 1 | -1) => {
-    const to = next(n, dir);
-    if (dir > 0 ? to > hi : to < lo) return false;
-    return (s - (n + (to - n) * (0.5 + PINCH_MARGIN))) * dir >= -1e-9;
-  };
-  let n = step;
-  while (past(n, 1)) n = next(n, 1);
-  while (past(n, -1)) n = next(n, -1);
-  return n;
+  while (past(1)) at++;
+  while (past(-1)) at--;
+  return steps[at] ?? step;
 }
 
 /** How large the phone shown at `base` is while a pinch's scale is `s` (a factor): as the fingers have it from `lo` to
@@ -72,14 +82,36 @@ export interface Point {
   y: number;
 }
 
-/** What two fingers hold of a display that moves with them. The points are the fingers' middle, in the page. */
+/** What two fingers hold of the phone, or of a display by itself, that moves with them. The points are the fingers'
+ *  middle, in the page. */
 export interface PinchHold {
   /** They took hold there: that place on the holder, its own pixels; null: nothing to hold. */
   takes(mid: Point): Point | null;
-  /** They are there now: how far the place has gone with them, the holder's own pixels. */
-  moved(mid: Point): Point;
-  /** Lays the display out so that the place is where they had it last. */
+  /** They are there now, and it is shown `k` times as large as they took it (null: under reduced motion it is not shown
+   *  so, only laid out): how far the place has gone with them, the holder's own pixels. */
+  moved(mid: Point, k: number | null): Point;
+  /** Lays it out so that the place is where they had it last. */
   lays(): void;
+}
+
+/** A box, or the glass it is seen through, along one side: where it begins and how long it is. */
+export interface Side {
+  at: number;
+  long: number;
+}
+
+/** How far a box goes with two fingers along one side, `by` from where they took it, at `held`, and shown `k` times as
+ *  large about there. Longer than the glass, it goes until its own edge is at the glass's; else it stands where it is
+ *  laid out as well, about `middle` and whole. So it is where the layout to come has it, and nothing jumps. */
+export function keptIn(box: Side, glass: Side, middle: number, held: number, k: number, by: number): number {
+  const to = (k: number, by: number) => {
+    const long = box.long * k;
+    const end = glass.at + glass.long - long;
+    const at = end < glass.at ? held + (box.at - held) * k + by : middle - long / 2;
+    return Math.min(Math.max(at, Math.min(end, glass.at)), Math.max(end, glass.at));
+  };
+  // from exactly where it is laid out: a part of a pixel, if any
+  return to(k, by) + box.at - to(1, 0) - (held + (box.at - held) * k);
 }
 
 /** The phone's display in its box: its centre and its size, the box's own pixels. */
@@ -119,6 +151,9 @@ interface Pinch {
   step: number;
   lo: number;
   hi: number;
+  fit: number;
+  /** Their distance has changed the size: it follows them to the end. */
+  sizes: boolean;
 }
 
 /** Each part that was there before eased from its own old place; every new place is read before the first one moves. */
@@ -133,7 +168,7 @@ function flipParts(parts: readonly MovingPart[], places: ReadonlyMap<Element, DO
 /** The phone box's motion, for the box given it (`attach`). */
 export class SizeMotion {
   readonly #still: () => boolean;
-  readonly #onStep: ((n: number) => void) | undefined;
+  readonly #onStep: ((n: number | "fit") => void) | undefined;
   #el: HTMLElement | null = null;
   #host: HTMLElement | null = null;
   #display: () => DisplayAt | null = () => null;
@@ -154,15 +189,18 @@ export class SizeMotion {
   #frame = 0;
   /** The fingers are up and their step's layout is to come: what gives it up. */
   #waits: ReturnType<typeof setTimeout> | null = null;
+  /** Under reduced motion: a pinch's step is to be laid out, the fingers perhaps still down. */
+  #steps = false;
 
-  /** `still`: the person asked for less motion; `onStep`: a pinch step taken (the store lays it out). */
-  constructor(still: () => boolean, onStep?: (n: number) => void) {
+  /** `still`: the person asked for less motion; `onStep`: a pinch step taken, Fit by its name (the store lays it out). */
+  constructor(still: () => boolean, onStep?: (n: number | "fit") => void) {
     this.#still = still;
     this.#onStep = onStep;
   }
 
-  /** The phone's box and its holder (null: none); `display`: where its display is in it, about whose middle a pinch goes;
-   *  or `hold`: it goes with the fingers. `parts`: what moves as the room changes, where that is not the box as a whole. */
+  /** The phone's box and its holder (null: none); `display`: where its display is in it; `hold`: what two fingers move
+   *  (null: they only size it, about the display's middle). `parts`: what moves as the room changes, where that is not
+   *  the box as a whole. */
   attach(
     el: HTMLElement | null,
     host: HTMLElement | null = null,
@@ -228,11 +266,14 @@ export class SizeMotion {
   }
 
   /** The new layout is in: the box laid over its old place and eased into its own (not under reduced motion), after
-   *  `recentre` (the stage scrolled so the display is in its middle). A layout without `before` leaves the motion as it
-   *  is, but for a pinch: the phone the fingers moved is no longer the one laid out. */
+   *  `recentre` (the stage scrolled so the display is in its middle; where the layout is a pinch's step, so that it is
+   *  where the fingers had it). A layout without `before` leaves the motion as it is, but for a pinch: the phone the
+   *  fingers moved is no longer the one laid out. */
   after(recentre?: () => void): void {
     const el = this.#el;
     const first = this.#first;
+    const pinched = this.#waits !== null || this.#steps;
+    this.#steps = false;
     // the layout of a pinch's step, or one that comes under the fingers: the holder as it was, before the box's new place
     // is read (under reduced motion a pinch's steps are laid out as it goes)
     if (this.#waits !== null || (this.#pinch !== null && !this.#still())) {
@@ -243,7 +284,8 @@ export class SizeMotion {
     if (first === null) return;
     this.#first = null;
     for (const a of this.#anims.splice(0)) a.cancel();
-    recentre?.();
+    if (recentre !== undefined && pinched && this.#hold !== null) this.#hold.lays();
+    else recentre?.();
     if (!el || this.#still()) return;
     const last = this.#shown();
     const eased =
@@ -279,11 +321,15 @@ export class SizeMotion {
     anim.addEventListener("cancel", done);
   }
 
-  /** A pinch begins: the fingers' distance, the times shown, the smallest and largest scale, and the fingers' middle. */
-  begin(d: number, from: number, lo: number, hi: number, mid: Point | null = null): void {
+  /** A pinch begins: the fingers' distance, the times shown, the smallest and largest scale, the fingers' middle, and the
+   *  times Fit shows. */
+  begin(d: number, from: number, lo: number, hi: number, mid: Point | null = null, fit = from): void {
     if (d <= 0) return;
     if (this.#waits !== null) this.#release();
-    this.#pinch = { d, base: from, step: from, lo: Math.min(lo, from), hi: Math.max(hi, from) };
+    this.#steps = false;
+    // a fit below the least scale is the smallest size
+    const least = Math.min(lo, from, fit);
+    this.#pinch = { d, base: from, step: from, lo: least, hi: Math.max(hi, from), fit, sizes: false };
     const host = this.#host;
     if (this.#hold !== null) for (const a of this.#anims.splice(0)) a.cancel();
     const at = this.#hold === null || mid === null ? this.#display() : this.#hold.takes(mid);
@@ -300,17 +346,28 @@ export class SizeMotion {
   follow(d: number, mid: Point | null = null): void {
     const p = this.#pinch;
     if (!p || d <= 0) return;
-    const s = (p.base * d) / p.d;
-    const next = pinchStep(s, p.step, p.lo, p.hi, p.base);
+    if (!p.sizes && Math.abs(d - p.d) >= PINCH_SLOP) {
+      p.sizes = true;
+      // from here on, so that nothing jumps
+      p.d += Math.sign(d - p.d) * PINCH_SLOP;
+    }
+    const s = p.sizes ? (p.base * d) / p.d : p.base;
+    const next = pinchStep(s, p.step, p.lo, p.hi, p.fit);
     const stepped = next !== p.step;
     p.step = next;
-    const by = this.#hold === null || mid === null ? null : this.#hold.moved(mid);
-    if (this.#still()) {
-      if (stepped) this.#onStep?.(next);
-      else this.#hold?.lays();
-      return;
-    }
-    this.#show(pinchShown(s, p.base, p.lo, p.hi), by);
+    // under reduced motion it is laid out at each step and does not follow between them
+    const k = this.#still() ? null : pinchShown(s, p.base, p.lo, p.hi);
+    const by = this.#hold === null || mid === null ? null : this.#hold.moved(mid, k);
+    if (k !== null) this.#show(k, by);
+    else if (stepped) {
+      this.#steps = true;
+      this.#tell(p);
+    } else this.#hold?.lays();
+  }
+
+  /** The step a pinch reached, Fit by its name. */
+  #tell(p: Pinch): void {
+    this.#onStep?.(p.step === p.fit ? "fit" : p.step);
   }
 
   /** The fingers lifted: the pinch's step (null: no pinch), laid out now, the phone eased into it from where the fingers
@@ -337,7 +394,7 @@ export class SizeMotion {
       this.#waits = null;
       this.#back();
     }, HOLD_MS);
-    this.#onStep?.(p.step);
+    this.#tell(p);
     return p.step;
   }
 

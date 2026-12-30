@@ -118,6 +118,16 @@ export function pinchStepOf(s, step) {
   return n;
 }
 
+/** By how much two fingers' distance changes before a size follows it (the page's `PINCH_SLOP`), CSS pixels. */
+const SLOP = 12;
+
+/** How many times as large two fingers `d` px apart make the phone that are moved to `ratio` times that: the distance
+ *  counts from where the size began to follow it. */
+export function pinchedBy(ratio, d) {
+  const more = d * ratio - d;
+  return Math.abs(more) < SLOP ? 1 : (d * ratio) / (d + Math.sign(more) * SLOP);
+}
+
 /** Two fingers pinched on the phone: set down at `a` and `b`, moved along the line between them to `ratio` times their
  *  distance in `steps` moves `stepMs` apart, lifted together. Records per move how far the phone follows (`hint`: the
  *  most off 1), the scales it was laid out at (`scales`) and the keys held (`pressed`); whether it eased (`eased`, seen in
@@ -577,7 +587,8 @@ export async function touchApp({ page, url, devices: ids, shots }) {
       // it was until they lift, then once at a whole step, eased in, the display's centre staying put, no key pressed
       const lcd = await p.eval(`(() => { const r = document.querySelector('[data-lcd]').getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-      const settled = (r, ratio) => {
+      const settled = (r, by, d) => {
+        const ratio = pinchedBy(by, d);
         const n = pinchStepOf(r.before.scale * ratio, r.before.scale);
         return (
           r.after.scale === n &&
@@ -601,9 +612,9 @@ export async function touchApp({ page, url, devices: ids, shots }) {
       ];
       const slow = await pinchOn(p, ...across(80), 0.6, { steps: 30, stepMs: 16, mid: () => keep("pinch-mid") });
       await keep("pinch-settled");
-      row("Phone: a slow pinch closer", settled(slow, 0.6), slow);
+      row("Phone: a slow pinch closer", settled(slow, 0.6, 160), slow);
       const fast = await pinchOn(p, ...across(60), 1.5, { steps: 6, stepMs: 8 });
-      row("Phone: a fast pinch apart", settled(fast, 1.5), fast);
+      row("Phone: a fast pinch apart", settled(fast, 1.5, 120), fast);
       // a pinch whose first finger lands on a key (the 2), its second on the screen: the key pressed, let go as the
       // second finger lands, nothing more
       const two = await keyCentre(p, "2");
