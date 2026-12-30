@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The WebSocket client under both browser drivers, CDP (cdp.mjs's `Cdp`) and WebDriver BiDi (bidi.mjs's `Bidi`), on
-// Node 22's built-in WebSocket. A call is a numbered request and its answer; it fails on the browser's error, a closed
+// The WebSocket client under both browser drivers, CDP (cdp.mjs's `Cdp`, on Node 22's built-in WebSocket) and WebDriver
+// BiDi (bidi.mjs's `Bidi`, on `./ws-socket.mjs`: Firefox refuses the built-in one's frames after some time). A call is a numbered request and its answer; it fails on the browser's error, a closed
 // connection or its deadline. A message with no number is an event, sent to every listener. Each protocol supplies its
 // names, its error shape (`failure`) and its own `send`.
 
@@ -16,11 +16,13 @@ function noted(list, rec) {
 
 export class WsRpc {
   /// `url`: the browser's socket; `words`: the protocol's name in connection failures (`DevTools`: "the browser's
-  /// DevTools connection closed"); `socket`: its name in socket errors (`CDP`: "CDP socket: …").
-  constructor(url, { words, socket }) {
+  /// DevTools connection closed"); `socket`: its name in socket errors (`CDP`: "CDP socket: …"); `Socket`: what opens
+  /// the connection.
+  constructor(url, { words, socket, Socket = WebSocket }) {
     this.url = url;
     this.words = words;
     this.socket = socket;
+    this.Socket = Socket;
     this.next = 0;
     this.pending = new Map();
     this.listeners = new Set();
@@ -31,7 +33,7 @@ export class WsRpc {
   }
 
   open() {
-    this.ws = new WebSocket(this.url);
+    this.ws = new this.Socket(this.url);
     this.ws.onmessage = (m) => this.dispatch(JSON.parse(m.data));
     this.ws.onclose = () => this.lost();
     return new Promise((ok, fail) => {

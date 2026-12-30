@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-// A minimal WebDriver BiDi client for Firefox, the web build's tests' second engine, on Node 22's built-in WebSocket
-// (`./ws-rpc.mjs`, shared with cdp.mjs). Firefox speaks BiDi itself (`--remote-debugging-port`), so a stock Firefox
-// runs with no driver program or patched build. It launches its own browser with a throw-away profile, never the
-// person's browser or profile, and removes the profile after. Its page answers as cdp.mjs's `openPage` does (`eval`,
-// `state`, `click`, `key`, `setFiles`, `reload`, and the DevTools methods the drive helpers send: a screenshot, inserted
-// text, mouse events, a navigation, a desktop window size), and it says where downloads land (`downloadsTo`), so the
-// web app's drive helpers (src/emulator/apps/ngfxe-app-ui/test/drive.mjs) run over it unchanged. Tested with Firefox
-// 128.14 ESR, 155 (Playwright's build) and 158.
+// A minimal WebDriver BiDi client for Firefox, the web build's tests' second engine, over a WebSocket of the drivers'
+// own (`./ws-socket.mjs`, under `./ws-rpc.mjs`, which cdp.mjs shares). Firefox speaks BiDi itself
+// (`--remote-debugging-port`), so a stock Firefox runs with no driver program or patched build. It launches its own
+// browser with a throw-away profile, never the person's browser or profile, and removes the profile after. Its page
+// answers as cdp.mjs's `openPage` does (`eval`, `state`, `click`, `key`, `setFiles`, `reload`, and the DevTools methods
+// the drive helpers send: a screenshot, inserted text, mouse events, a navigation, a desktop window size), and it says
+// where downloads land (`downloadsTo`), so the web app's drive helpers (src/emulator/apps/ngfxe-app-ui/test/drive.mjs)
+// run over it unchanged. Tested with Firefox 128.14 ESR, 155 (Playwright's build) and 158.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +14,7 @@ import { basename, dirname, join } from "node:path";
 
 import { findFirefox } from "./find.mjs";
 import { WsRpc } from "./ws-rpc.mjs";
+import { WsSocket } from "./ws-socket.mjs";
 
 export { findFirefox };
 
@@ -94,7 +95,7 @@ function keyValue(k) {
 /// with no deadline.
 export class Bidi extends WsRpc {
   constructor(url) {
-    super(url, { words: "BiDi", socket: "BiDi" });
+    super(url, { words: "BiDi", socket: "BiDi", Socket: WsSocket });
   }
 
   failure(msg) {
