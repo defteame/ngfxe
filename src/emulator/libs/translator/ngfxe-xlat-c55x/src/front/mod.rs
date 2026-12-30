@@ -154,6 +154,7 @@ pub fn translate<B: C55xBus>(
     let mut t = Box::new(Tx::new(opts, B::CORE, snap));
     t.b.clean = opts.clean;
     t.b.widths = opts.widths;
+    t.b.forward = opts.clean;
     assume_key(&mut t);
     if opts.model.is_rev2() && t.mode(Mode::C54cm)? {
         return Err(no(C54X));

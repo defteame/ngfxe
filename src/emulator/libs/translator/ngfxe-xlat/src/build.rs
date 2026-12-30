@@ -23,20 +23,24 @@
 //! write) and its field count `N` (`G::FIELDS.len()`; the register cache is a fixed array, copied at every
 //! checkpoint): the C55x's `Builder<C55x, 88>`.
 
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::marker::PhantomData;
 
 use crate::field::Field;
+use crate::forward::{Comes, Facts};
 use crate::frame::{CYCLES, INSTR, NCTR, STEPS};
 use crate::guest::Guest;
 use crate::ir::{Acc, Bin, Func, Inst, Un, Val, Var, fold_bin, fold_un};
 
-/// A cached field: its variable, whether the block writes it, its value when known.
+/// A cached field: its variable, whether the block writes it, its value when known, and the variable written once
+/// whose value it holds ([`Builder::forward`]).
 #[derive(Clone, Copy, Debug)]
 struct Cached {
     var: Var,
     dirty: bool,
     known: Option<i64>,
+    held: Option<Var>,
 }
 
 /// A rollback point ([`Builder::checkpoint`]).
@@ -48,7 +52,8 @@ pub struct Checkpoint<const N: usize> {
     loop_writes: usize,
     depth: usize,
     len: usize,
-    cache: [Option<Cached>; N],
+    /// Not in a caller's frame, which may hold several of these.
+    cache: Box<[Option<Cached>; N]>,
     pend: [i64; NCTR],
     checks: usize,
     exits: usize,
@@ -140,6 +145,11 @@ pub struct Builder<G: Guest, const N: usize> {
     pub clean: bool,
     /// Whether the clean-up applies its width rules too ([`crate::opt::clean`]'s `widths_too`).
     pub widths: bool,
+    /// Whether the builder follows its values: a field written is read as the value written, and what the values'
+    /// bounds make redundant is never written down (`crate::forward`). Set before the block's first instruction.
+    pub forward: bool,
+    /// What it knows of them.
+    facts: Facts,
     /// The cache blocks checked so far at the body's top level: block, tag and lines; the check's position; the last
     /// position a later fetch relied on it (a resume point between the two has the dispatcher check it,
     /// [`ResumeMark::fetched`]); whether later bundles may still rely on it (not after a fill in the block).
@@ -204,6 +214,8 @@ impl<G: Guest, const N: usize> Builder<G, N> {
             deps: core::array::from_fn(|_| core::cell::Cell::new(0)),
             clean: true,
             widths: true,
+            forward: false,
+            facts: Facts::default(),
             fetch_checked: Vec::new(),
             guest: PhantomData,
         };
@@ -242,7 +254,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
             loop_writes: self.loop_writes.len(),
             depth: self.stack.len(),
             len: self.stack.last().map_or(0, Vec::len),
-            cache: self.cache,
+            cache: Box::new(self.cache),
             pend: self.pend,
             checks: self.checks.len(),
             exits: self.exits.len(),
@@ -262,7 +274,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         if let Some(top) = self.stack.last_mut() {
             top.truncate(c.len);
         }
-        self.cache = c.cache;
+        self.cache = *c.cache;
         self.pend = c.pend;
         self.checks.truncate(c.checks);
         self.exits.truncate(c.exits);
@@ -295,8 +307,19 @@ impl<G: Guest, const N: usize> Builder<G, N> {
             (Bin::And, _, Val::C(0)) | (Bin::And, Val::C(0), _) | (Bin::Mul, _, Val::C(0)) => return Val::C(0),
             _ => {}
         }
+        if self.forward {
+            match self.facts.bin(op, a, b) {
+                Comes::To(v) => return v,
+                Comes::And(v, m) => return self.bin(Bin::And, v, Val::C(m)),
+                Comes::Un(op, v) => return self.un(op, v),
+                Comes::Itself => {}
+            }
+        }
         let d = self.var();
         self.emit(Inst::Bin(d, op, a, b));
+        if self.forward {
+            self.facts.define_bin(d, op, a, b);
+        }
         Val::V(d)
     }
 
@@ -305,8 +328,19 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         match a {
             Val::C(x) => Val::C(fold_un(op, x)),
             Val::V(_) => {
+                if self.forward {
+                    match self.facts.un(op, a) {
+                        Comes::To(v) => return v,
+                        Comes::Un(op, v) => return self.un(op, v),
+                        Comes::And(v, m) => return self.bin(Bin::And, v, Val::C(m)),
+                        Comes::Itself => {}
+                    }
+                }
                 let d = self.var();
                 self.emit(Inst::Un(d, op, a));
+                if self.forward {
+                    self.facts.define_un(d, op, a);
+                }
                 Val::V(d)
             }
         }
@@ -409,8 +443,16 @@ impl<G: Guest, const N: usize> Builder<G, N> {
             }
             Val::V(_) if a == b => a,
             Val::V(_) => {
+                if self.forward
+                    && let Some(first) = self.facts.chosen(c)
+                {
+                    return if first { a } else { b };
+                }
                 let d = self.var();
                 self.emit(Inst::Select(d, c, a, b));
+                if self.forward {
+                    self.facts.define_either(d, a, b);
+                }
                 Val::V(d)
             }
         }
@@ -420,9 +462,14 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn copy(&mut self, v: Val) -> Val {
         match v {
             Val::C(_) => v,
+            // written once: no later write changes it
+            Val::V(_) if self.facts.once(v) => v,
             Val::V(_) => {
                 let d = self.var();
                 self.emit(Inst::Set(d, v));
+                if self.forward {
+                    self.facts.define_either(d, v, v);
+                }
                 Val::V(d)
             }
         }
@@ -436,10 +483,14 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         }
         let var = self.var();
         self.prologue.push(Inst::Load(var, f));
+        if self.forward {
+            self.facts.field(var, G::bits(f));
+        }
         let c = Cached {
             var,
             dirty: false,
             known: None,
+            held: None,
         };
         self.cache[f.index()] = Some(c);
         c
@@ -459,7 +510,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
                 self.consult(f, mask);
                 Val::C(k)
             }
-            None => Val::V(c.var),
+            None => Val::V(c.held.unwrap_or(c.var)),
         }
     }
 
@@ -470,12 +521,20 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn st(&mut self, f: Field, v: Val) {
         assert!(G::info(f).writable, "a block never writes {}", G::info(f).name);
         let mut c = self.cached(f);
-        if v == Val::V(c.var) {
+        // the value it holds already
+        if v == Val::V(c.var) || c.held.is_some_and(|h| v == Val::V(h)) {
             return;
         }
         self.emit(Inst::Set(c.var, v));
         self.wlog.push(f);
         c.dirty = true;
+        c.held = match v {
+            Val::V(x) if self.facts.once(v) => Some(x),
+            _ => None,
+        };
+        if self.forward {
+            self.facts.stored(c.var, v, G::bits(f));
+        }
         c.known = match v {
             Val::C(k) => Some(k),
             Val::V(_) => None,
@@ -540,10 +599,14 @@ impl<G: Guest, const N: usize> Builder<G, N> {
                 // bundles before it left it); its uses folded
                 let var = self.var();
                 self.prologue.push(Inst::Load(var, f));
+                if self.forward {
+                    self.facts.field(var, G::bits(f));
+                }
                 Cached {
                     var,
                     dirty: false,
                     known: Some(v),
+                    held: None,
                 }
             }
         };
@@ -571,6 +634,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         for f in fs {
             if let Some(c) = &mut self.cache[f.index()] {
                 c.known = None;
+                c.held = None;
             }
         }
     }
@@ -579,6 +643,25 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn forget_all(&mut self) {
         for c in self.cache.iter_mut().flatten() {
             c.known = None;
+            c.held = None;
+        }
+    }
+
+    /// Every field is read as its own variable from here on, whatever it was written with ([`Builder::forward`]): before
+    /// a loop's dry run, which must not decide by a value an iteration changes.
+    pub fn let_go(&mut self) {
+        for c in self.cache.iter_mut().flatten() {
+            c.held = None;
+        }
+    }
+
+    /// The fields written since `mark` (an index into the write log) are read as their own variables again: what they
+    /// were written with is another path's.
+    fn let_go_since(&mut self, mark: usize) {
+        for f in self.wlog.get(mark..).unwrap_or_default() {
+            if let Some(c) = &mut self.cache[f.index()] {
+                c.held = None;
+            }
         }
     }
 
@@ -607,12 +690,20 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         }
     }
 
+    /// Notes that variable `d` is written once, by the instruction just emitted, with a value of `bits` bits.
+    pub fn bits_of(&mut self, d: Var, bits: u8) {
+        if self.forward {
+            self.facts.bits(d, bits);
+        }
+    }
+
     // ---- memory and ports ----------------------------------------------------------------------------------------
 
     /// The memory's unit at `addr` as `acc` reads it (the fast path, [`Inst::Read`]).
     pub fn read(&mut self, addr: Val, acc: Acc) -> Val {
         let d = self.var();
         self.emit(Inst::Read(d, addr, acc));
+        self.bits_of(d, acc.w.bits());
         Val::V(d)
     }
 
@@ -625,6 +716,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn fetched(&mut self, block: u8, tag: u16, lines: u8) -> Val {
         let dst = self.var();
         self.emit(Inst::Fetched { dst, block, tag, lines });
+        self.bits_of(dst, 1);
         Val::V(dst)
     }
 
@@ -632,6 +724,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn mirrored(&mut self, index: Val, word: Val) -> Val {
         let dst = self.var();
         self.emit(Inst::Mirrored { dst, index, word });
+        self.bits_of(dst, 1);
         Val::V(dst)
     }
 
@@ -646,6 +739,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn attr(&mut self, index: Val) -> Val {
         let d = self.var();
         self.emit(Inst::Attr(d, index));
+        self.bits_of(d, 8);
         Val::V(d)
     }
 
@@ -664,6 +758,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
                 then(self);
                 let t = self.stack.pop().unwrap_or_default();
                 self.restore_known(&before);
+                self.let_go_since(mark);
                 self.pend = pend;
                 self.stack.push(Vec::new());
                 otherwise(self);
@@ -771,6 +866,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
     pub fn exit_with(&mut self, kind: ExitKind, pc: Val, before: impl FnOnce(&mut Self)) -> u16 {
         let known = self.known_set();
         let pend = self.pend;
+        let mark = self.wlog.len();
         before(self);
         // a constant pc and the counters' straight-line part are the site's, applied by the dispatcher: no code
         let static_pc = match pc {
@@ -799,6 +895,7 @@ impl<G: Guest, const N: usize> Builder<G, N> {
         });
         self.emit(Inst::Exit(site));
         self.restore_known(&known);
+        self.let_go_since(mark);
         self.pend = pend;
         site
     }
@@ -890,6 +987,8 @@ impl<G: Guest, const N: usize> Builder<G, N> {
             return None;
         }
         let at = self.stack.first().map_or(0, Vec::len);
+        // a run begun here has no variable of the body's
+        self.let_go();
         let mut dirty = [false; N];
         for (d, c) in dirty.iter_mut().zip(self.cache.iter()) {
             *d = c.is_some_and(|c| c.dirty);

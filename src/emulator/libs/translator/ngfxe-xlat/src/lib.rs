@@ -27,6 +27,7 @@
 //! | [`frame`] | the frame: the engine's head, then the guest's part |
 //! | [`mem`] | a guest's memory on the fast path: a window or a soft TLB |
 //! | [`build`] | the builder: folds, the register cache, guards, exits, checkpoints, resume points |
+//! | `forward` | what the builder knows of its variables: bounds, and whose low bits they hold |
 //! | [`opt`], `live` | the clean-up, and dead definitions by liveness |
 //! | [`exec`] | the `Executor` trait, the native code's ABI, links, the safe executor |
 //! | [`blocks`] | the block table: slots with generations, keyed by a guest's code identity |
@@ -50,6 +51,7 @@ pub mod blocks;
 pub mod build;
 pub mod exec;
 pub mod field;
+pub(crate) mod forward;
 pub mod frame;
 pub mod guest;
 pub mod ir;

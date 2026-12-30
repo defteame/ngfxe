@@ -308,6 +308,7 @@ impl Tx {
         let (dst, ok) = (self.b.var(), self.b.var());
         let at = self.op_pc;
         self.b.emit(ngfxe_xlat::ir::Inst::FarRead { dst, ok, word: a, at });
+        self.b.bits_of(dst, 16);
         self.after_bus_access(ok);
         self.bundle.io.read_done = true;
         self.bundle.io.far_read = true;
@@ -324,6 +325,7 @@ impl Tx {
         let (dst, ok) = (self.b.var(), self.b.var());
         let at = self.op_pc;
         self.b.emit(ngfxe_xlat::ir::Inst::FarRead2 { dst, ok, word: a, at });
+        self.b.bits_of(dst, 32);
         self.after_bus_access(ok);
         self.bundle.io.read_done = true;
         self.bundle.io.far_read = true;
@@ -556,6 +558,7 @@ impl Tx {
         let (dst, ok) = (self.b.var(), self.b.var());
         let at = self.op_pc;
         self.b.emit(ngfxe_xlat::ir::Inst::PortRead { dst, ok, port: a, at });
+        self.b.bits_of(dst, 16);
         self.after_bus_access(ok);
         self.bundle.io.read_done = true;
         Val::V(dst)

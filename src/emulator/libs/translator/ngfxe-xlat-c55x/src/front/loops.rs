@@ -131,6 +131,7 @@ fn repeat_inner<B: C55xBus>(
     let written = {
         let sp = t.save_point();
         let io_before = t.io_bundles;
+        t.b.let_go();
         let r = bundle(t, bd, None);
         let w = t.bundle.last_written.clone();
         t.roll(&sp);
@@ -415,6 +416,7 @@ pub(super) fn block_loop<B: C55xBus>(
         let sp = t.save_point();
         let mut w = Vec::new();
         let mut res = Ok(());
+        t.b.let_go();
         for (i, bd) in body.iter().enumerate() {
             let pre = if i + 1 == body.len() { Some(brc_pre(t, l)) } else { None };
             match bundle(t, bd, pre) {

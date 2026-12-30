@@ -113,6 +113,13 @@ pub trait Guest: Sized + 'static {
     /// The fields: field `f` is entry `f.index()`.
     const FIELDS: &'static [FieldInfo];
 
+    /// The bits field `f`'s value fits in, from 0 upwards: its width's, or fewer where the guest's register is narrower
+    /// than the place it lies in.
+    #[must_use]
+    fn bits(f: Field) -> u8 {
+        Self::FIELDS.get(f.index()).map_or(64, |i| i.w.bits())
+    }
+
     /// The program counter: what a computed exit writes (`build::Builder::exit_with`).
     const PC: Field;
 

@@ -43,6 +43,15 @@ impl<R: Geometry> Guest for C55x<R> {
     type Copied = wire::Copied;
 
     const FIELDS: &'static [FieldInfo] = &field::fields(offset_of!(Frame<R>, guest.wextra));
+    /// An accumulator has 40 bits.
+    fn bits(f: Field) -> u8 {
+        if Field::AC.contains(&f) {
+            40
+        } else {
+            Self::FIELDS.get(f.index()).map_or(64, |i| i.w.bits())
+        }
+    }
+
     const PC: Field = Field::PC;
     const BUDGET: Field = Field::BUDGET;
     const COUNTERS: [Field; ngfxe_xlat::frame::NCTR] = Field::COUNTERS;
