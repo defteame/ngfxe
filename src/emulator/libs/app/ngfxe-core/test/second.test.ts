@@ -3,7 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ringWriter } from "../src/maker-ring.ts";
 import type { XlatMaker } from "../src/maker.ts";
-import { FarEnd, NearEnd, ownMaker, runSecondWorker, secondCore, type SecondStart } from "../src/second.ts";
+import {
+  FarEnd,
+  NearEnd,
+  ownMaker,
+  runSecondWorker,
+  secondCore,
+  type SecondHeld,
+  type SecondStart,
+  watchSecond,
+} from "../src/second.ts";
+import { installLocks } from "./locks.ts";
 
 /** `x`, which is there. */
 function must<T>(x: T | null | undefined): T {
@@ -14,11 +24,17 @@ function must<T>(x: T | null | undefined): T {
 /** The machine's module, compiled: the shortest there is. */
 const MODULE = new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0));
 
-/** A page's worker scope with `cores` processor cores, isolated or not, and the workers it started. */
-function scope(cores: number, isolated = true): { sent: SecondStart[]; spawn: () => Worker } {
+/** A page's worker scope with `cores` processor cores, isolated or not, the workers it started, what ended one, and what
+ *  it told its page. */
+function scope(
+  cores: number,
+  isolated = true,
+): { sent: SecondStart[]; spawn: () => Worker; ended: ReturnType<typeof vi.fn>; said: SecondHeld[] } {
   const sent: SecondStart[] = [];
+  const ended = vi.fn();
   class Fake {
     onerror: (() => void) | null = null;
+    readonly terminate = ended;
     postMessage(start: SecondStart): void {
       sent.push(start);
     }
@@ -26,7 +42,9 @@ function scope(cores: number, isolated = true): { sent: SecondStart[]; spawn: ()
   vi.stubGlobal("Worker", Fake);
   vi.stubGlobal("crossOriginIsolated", isolated);
   vi.stubGlobal("navigator", { hardwareConcurrency: cores });
-  return { sent, spawn: () => new Fake() as unknown as Worker };
+  const said: SecondHeld[] = [];
+  vi.stubGlobal("postMessage", (x: SecondHeld) => said.push(x));
+  return { sent, spawn: () => new Fake() as unknown as Worker, ended, said };
 }
 
 /** The header's words that count the words put on the ring and taken off it. */
@@ -35,6 +53,13 @@ const HEAD = 7;
 /** Those that say the second worker runs no more, and that it runs. */
 const GONE = 12;
 const READY = 13;
+/** The latter where the second worker holds its lock. */
+const HOLDS = 2;
+/** The page's word for it, and that it watches. */
+const WATCHED = 15;
+const WATCHES = 1;
+/** That which moves with all the second worker does. */
+const ALIVE = 32;
 
 /** The second worker's end as its module has it: what it looks at and puts lies in that module's memory. */
 class Far {
@@ -64,15 +89,49 @@ class Far {
 const AT = 64;
 
 /** Both ends of a line whose second worker runs, its header, and what makes that worker be gone. */
-function line(): { near: NearEnd; far: Far; h: Int32Array; end: () => void } {
-  const { sent, spawn } = scope(8);
+function line(): {
+  near: NearEnd;
+  far: Far;
+  h: Int32Array;
+  end: () => void;
+  ended: ReturnType<typeof vi.fn>;
+  again: () => NearEnd | undefined;
+} {
+  const { sent, spawn, ended } = scope(8);
   const hook = secondCore(spawn);
   expect(hook?.near(MODULE)).toBeUndefined();
   const { sab } = must(sent[0]);
   const h = new Int32Array(sab);
   h[READY] = 1;
-  return { near: must(hook?.near(MODULE)), far: new Far(sab), h, end: () => (h[GONE] = 1) };
+  const near = must(hook?.near(MODULE));
+  return { near, far: new Far(sab), h, end: () => (h[GONE] = 1), ended, again: () => hook?.near(MODULE) };
 }
+
+/** The machine's worker sleeps without anything to wake it, `each` at every sleep. One without an end fails. */
+function sleeps(each: (n: number) => void = () => undefined): { n: number } {
+  const slept = { n: 0 };
+  vi.spyOn(Atomics, "wait").mockImplementation(() => {
+    slept.n += 1;
+    if (slept.n > 5000) throw new Error("the machine's worker waits for good");
+    each(slept.n);
+    return "timed-out";
+  });
+  return slept;
+}
+
+/** The machine's three waits, each for a second worker that has nothing on the line for it. */
+const WAITS: [string, (near: NearEnd) => number][] = [
+  ["what the DSP did", (near) => near.take(new Uint32Array(6), true)],
+  ["its state", (near) => near.body().length],
+  [
+    "an order to be taken",
+    (near) => {
+      near.order(Uint8Array.of(1));
+      near.order(Uint8Array.of(2));
+      return 0;
+    },
+  ],
+];
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -96,36 +155,45 @@ describe("the second worker", () => {
     expect(sent.length).toBe(1);
   });
 
-  it("runs the module it is handed, and loads none: the browser would hand it every compiled copy to keep", async () => {
-    const { sent, spawn } = scope(4);
-    must(secondCore(spawn)).near(MODULE);
-    const start = must(sent[0]);
-    expect(start.module).toBe(MODULE);
+  it.each([
+    ["holds the lock it was named", true, HOLDS],
+    ["says that it runs, where there are no locks", false, 1],
+  ])(
+    "runs the module it is handed and loads none, for a browser would hand it every copy; %s",
+    async (_, locks, says) => {
+      const { sent, spawn } = scope(4);
+      if (locks) installLocks();
+      must(secondCore(spawn)).near(MODULE);
+      const start = must(sent[0]);
+      expect(start.module).toBe(MODULE);
 
-    const far = {} as { onmessage: (ev: { data: SecondStart }) => Promise<void> };
-    vi.stubGlobal("self", far);
-    const load = vi.fn();
-    vi.stubGlobal("fetch", load);
-    const ran: unknown[] = [];
-    const glue = {
-      default: (given: unknown) => {
-        ran.push(given);
-        return Promise.resolve({ memory: new WebAssembly.Memory({ initial: 1 }) });
-      },
-      second_serve: (end: FarEnd) => {
-        expect(end).toBeInstanceOf(FarEnd);
-        ran.push(new Int32Array(start.sab)[READY]);
-        return false;
-      },
-    };
-    runSecondWorker(glue, () => {
-      throw new Error("no maker here");
-    });
-    await far.onmessage({ data: start });
-    expect(ran).toEqual([{ module_or_path: MODULE }, 1]);
-    expect(load).not.toHaveBeenCalled();
-    expect(new Int32Array(start.sab)[GONE]).toBe(1);
-  });
+      const far = {} as { onmessage: (ev: { data: SecondStart }) => Promise<void> };
+      vi.stubGlobal("self", far);
+      const load = vi.fn();
+      vi.stubGlobal("fetch", load);
+      const ran: unknown[] = [];
+      const glue = {
+        default: (given: unknown) => {
+          ran.push(given);
+          return Promise.resolve({ memory: new WebAssembly.Memory({ initial: 1 }) });
+        },
+        second_serve: (end: FarEnd) => {
+          expect(end).toBeInstanceOf(FarEnd);
+          ran.push(new Int32Array(start.sab)[READY]);
+          return false;
+        },
+      };
+      runSecondWorker(glue, () => {
+        throw new Error("no maker here");
+      });
+      await far.onmessage({ data: start });
+      expect(ran).toEqual([{ module_or_path: MODULE }, says]);
+      expect(load).not.toHaveBeenCalled();
+      // as long as it lives, whether it serves or not
+      if (locks) expect((await navigator.locks.query()).held?.map((l) => l.name)).toEqual([start.lock]);
+      expect(new Int32Array(start.sab)[GONE]).toBe(1);
+    },
+  );
 
   it("is not there without shared memory, nor on a computer with few processor cores", () => {
     expect(secondCore(scope(8, false).spawn)).toBeNull();
@@ -229,6 +297,67 @@ describe("the line", () => {
     expect(near.take(out, true)).toBe(0);
     near.order(Uint8Array.of(1));
     near.order(Uint8Array.of(2));
+  });
+
+  it.each(WAITS)("gives up a second worker that ended without a word, waiting for %s", (_, waits) => {
+    const { near, h, ended, again } = line();
+    const slept = sleeps();
+    expect(waits(near)).toBe(0);
+    // ten seconds of its own sleep, then never again
+    expect(slept.n).toBe(200);
+    expect(h[GONE]).toBe(1);
+    expect(ended).toHaveBeenCalledTimes(1);
+    for (const [, more] of WAITS) expect(more(near)).toBe(0);
+    expect(slept.n).toBe(200);
+    near.close();
+    expect(again()).toBeUndefined();
+  });
+
+  it.each(WAITS)("waits on for one that is silent but watched, until the page says it is gone, for %s", (_, waits) => {
+    const { near, h, ended } = line();
+    h[WATCHED] = WATCHES;
+    const slept = sleeps((n) => {
+      if (n === 3000) h[GONE] = 1;
+    });
+    expect(waits(near)).toBe(0);
+    expect(slept.n).toBe(3000);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it.each(WAITS)("waits on for one that is only slow, for %s", (_, waits) => {
+    const { near, far, h, ended } = line();
+    // a sign of life in every tenth second, for a quarter of an hour, then what was waited for
+    const slept = sleeps((n) => {
+      if (n % 199 === 0) far.look(new Uint32Array(4));
+      if (n < 4000) return;
+      far.put(Uint32Array.of(1, 2, 3, 4, 5, 6));
+      far.body(Uint8Array.of(9));
+      if (h[0] !== h[1]) far.order();
+    });
+    waits(near);
+    expect(slept.n).toBe(4000);
+    expect([h[GONE], ended.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it("has a sign of life in all the second worker does, its sleeps too", () => {
+    const { near, far, h } = line();
+    vi.spyOn(Atomics, "wait").mockReturnValue("timed-out");
+    let was = h[ALIVE];
+    const moved = (what: () => void): void => {
+      what();
+      expect(h[ALIVE]).not.toBe(was);
+      was = h[ALIVE];
+    };
+    moved(() => far.look(new Uint32Array(4)));
+    let naps = 0;
+    vi.spyOn(Atomics, "wait").mockImplementation(() => {
+      naps += 1;
+      if (naps === 3) near.order(Uint8Array.of(1));
+      return "timed-out";
+    });
+    const before = Number(h[ALIVE]);
+    far.order();
+    expect(Number(h[ALIVE]) - before).toBe(3);
   });
 
   it("carries words in order past the ring's end, and takes no more than there is room for", () => {
@@ -357,5 +486,109 @@ describe("the line", () => {
     };
     far.rest(1, 0);
     expect(slept).toBe(3);
+  });
+});
+
+describe("the page's watch over the second worker", () => {
+  /** The core's worker as its page has it, and the messages its client hears. */
+  function page() {
+    const worker = new EventTarget() as Worker;
+    watchSecond(worker);
+    const heard: unknown[] = [];
+    worker.addEventListener("message", (ev) => heard.push(ev.data));
+    const say = (data: unknown) => worker.dispatchEvent(new MessageEvent("message", { data }));
+    return { say, heard };
+  }
+
+  /** A second worker that holds the lock it was named, until it ends. */
+  async function holding(lock: string): Promise<() => void> {
+    let end: () => void = () => undefined;
+    await new Promise<void>((held) => {
+      void navigator.locks.request(lock, () => {
+        held();
+        return new Promise<void>((over) => (end = over));
+      });
+    });
+    return end;
+  }
+
+  /** A few turns of the event loop: the locks' answers come on later ones. */
+  const turns = async () => {
+    for (let i = 0; i < 10; i++) await new Promise((ok) => setImmediate(ok));
+  };
+
+  /** A phone that asked for its second worker, which holds its lock and runs. */
+  async function started() {
+    const { sent, spawn, said, ended } = scope(8);
+    installLocks();
+    const hook = must(secondCore(spawn));
+    expect(hook.near(MODULE)).toBeUndefined();
+    const { sab, lock } = must(sent[0]);
+    const h = new Int32Array(sab);
+    const end = await holding(lock);
+    h[READY] = HOLDS;
+    return { hook, h, end, said, ended };
+  }
+
+  it("lends it once the page watches it, and tells the wait at once when it ends", async () => {
+    const { hook, h, end, said, ended } = await started();
+    const { say, heard } = page();
+    expect(hook.near(MODULE)).toBeUndefined();
+    expect(hook.near(MODULE)).toBeUndefined();
+    expect(said.length).toBe(1);
+    say(said[0]);
+    await turns();
+    expect([h[WATCHED], h[GONE]]).toEqual([WATCHES, 0]);
+    const near = must(hook.near(MODULE));
+    // the core's own messages go on to its client, this one does not
+    say({ protocol: 1 });
+    expect(heard).toEqual([{ protocol: 1 }]);
+    await turns();
+    expect(h[GONE]).toBe(0);
+
+    const woken = vi.spyOn(Atomics, "notify");
+    end();
+    await turns();
+    expect(h[GONE]).toBe(1);
+    // whatever the machine's worker sleeps on
+    expect(woken.mock.calls.map(([, k]) => k)).toEqual(expect.arrayContaining([TAIL, 1, 8]));
+    const slept = sleeps();
+    for (const [, waits] of WAITS) expect(waits(near)).toBe(0);
+    expect(slept.n).toBe(0);
+    expect(ended).not.toHaveBeenCalled();
+    near.close();
+    expect(hook.near(MODULE)).toBeUndefined();
+  });
+
+  it("never lends one that ended before that: the phone stays on its one thread", async () => {
+    const { hook, h, end, said } = await started();
+    end();
+    await turns();
+    expect(hook.near(MODULE)).toBeUndefined();
+    page().say(said[0]);
+    await turns();
+    expect(h[GONE]).toBe(1);
+    expect(hook.near(MODULE)).toBeUndefined();
+  });
+
+  it("goes by the silence where the page has no locks, or knows nothing of it", async () => {
+    const { hook, h, said } = await started();
+    expect(hook.near(MODULE)).toBeUndefined();
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
+    page().say(said[0]);
+    await turns();
+    expect([h[WATCHED] === 0, h[WATCHED] === WATCHES, h[GONE]]).toEqual([false, false, 0]);
+    expect(hook.near(MODULE)).toBeDefined();
+
+    const other = await started();
+    expect(other.hook.near(MODULE)).toBeUndefined();
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 999);
+    expect(other.hook.near(MODULE)).toBeUndefined();
+    vi.spyOn(performance, "now").mockReturnValue(now + 1100);
+    const near = must(other.hook.near(MODULE));
+    const slept = sleeps();
+    expect(near.take(new Uint32Array(6), true)).toBe(0);
+    expect(slept.n).toBe(200);
   });
 });

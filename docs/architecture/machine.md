@@ -706,6 +706,14 @@ as the DSP first goes out in a later session: it makes them ahead or at their fi
 along. A live one comes from the host in pushes, further ahead than the DSP runs: the second node is told each, and only
 a push that changes a sample it has taken already sets the DSP back.
 
+A DSP that is out lives on the other side alone, so its loss ends the machine's core. A browser can end a second worker
+without a word. The page sees that by a lock the worker holds as long as it lives, and tells the machine's worker, which
+may be waiting for it at that moment and hears nothing else. A debugger, a page in the background or a computer asleep
+frees no lock. Where there are no locks, ten seconds of waiting without a sign of life count as the end. The page then
+starts the phone again from its memory, once, says so, and gives no core made after that a second worker until it is
+loaded again (`@ngfxe/core`'s `src/index.ts`, the page's `src/store/store.ts`). On the desktop the thread's end is seen
+by itself; one that hangs is waited for.
+
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
 DSPs to the rule.

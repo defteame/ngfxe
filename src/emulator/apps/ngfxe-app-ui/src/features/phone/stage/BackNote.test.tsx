@@ -19,9 +19,9 @@ const sound = () => document.querySelector<HTMLElement>('[data-hint="sound"]');
 const meters = () => document.querySelectorAll("[data-status-line] [data-toast-band] button").length;
 const room = () => document.querySelector<HTMLElement>("[data-phone-room]")?.getAttribute("style");
 
-const comesBack = (h: Harness) => {
+const comesBack = (h: Harness, text = CAME_BACK) => {
   act(() => {
-    h.store.getState().showNotice({ text: CAME_BACK, error: false });
+    h.store.getState().showNotice({ text, error: false });
   });
 };
 const later = (ms: number) => {
@@ -55,6 +55,17 @@ describe("a phone that the page started again", () => {
     expect(words()).toBeNull();
     expect(meters()).toBe(had);
     expect(room()).toBe(stood);
+  });
+
+  it.each([
+    ["in the bar", 430, 751, true],
+    ["beside the phone", 805, 368, false],
+  ])("is said in the same place without a reason where the page did not close: %s", async (_, w, h, bar) => {
+    page(w, h, true);
+    comesBack(await runningPhone("phone:everyday"), CAME_BACK_SHORT);
+    expect(words()?.textContent).toBe(CAME_BACK_SHORT);
+    expect(words()?.closest("[data-status-line]") != null).toBe(bar);
+    expect(document.querySelector("[data-toast]")).toBeNull();
   });
 
   it("is said on a phone shown by its screen and keys in the bar too", async () => {

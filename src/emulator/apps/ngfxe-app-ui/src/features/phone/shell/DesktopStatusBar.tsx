@@ -24,7 +24,7 @@ import { telephoneBeing } from "../../../model/skin/power";
 import { StatusItems } from "../meters/StatusItems";
 import { notKept } from "../../../model/status/storageWords";
 import { relayItem } from "../../../model/status/relayWords";
-import { CAME_BACK, failed, soundOut } from "../../../model/status/status";
+import { failed, saysBack, soundOut } from "../../../model/status/status";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useAskSigns } from "../panels/useAsks";
 import { useBarFit } from "./useBarFit";
@@ -181,7 +181,7 @@ export function DesktopStatusBar({
           {drawer === null ? null : (
             <span aria-hidden="true" className={cn("shrink-0", PAST_DRAWER[drawer])} data-hint-past={drawer} />
           )}
-          {text === null ? null : text === CAME_BACK ? (
+          {text === null ? null : saysBack(text) ? (
             // whole in a narrow window too, on two lines: no act of the person's says it again
             <span className="@container min-w-0 flex-1">
               <span className={cn("line-clamp-2 text-micro @sm:text-note", TONE[tone])} data-hint-words="">

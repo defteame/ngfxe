@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// A second worker that was gone while a phone ran: the phone stops and says why, and the cores this page makes after
-// that have none, for as long as it is open. Until then the page says which cores may have one.
+// A second worker that was gone while a phone ran: the core stops and says why, and the cores this page makes after
+// that have none, for as long as it is open. Until then the page says which cores may have one, and watches each.
 
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -68,6 +68,8 @@ it.each([
   const first = stopped(other);
   expect(first.second).toBe(true);
   expect(first.said).toContain(other);
+  // the page hears of its second worker (`watchSecond`)
+  expect(started.at(-1)?.addEventListener).toHaveBeenCalledWith("message", expect.any(Function));
   const gone = stopped(`panicked at line.rs:229: ${words}`);
   expect(gone.second).toBe(true);
   expect(gone.said).toContain(words);

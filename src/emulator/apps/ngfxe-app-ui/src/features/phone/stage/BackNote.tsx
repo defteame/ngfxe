@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // That the page started this phone again by itself, its browser having closed the page while it ran
-// (`../../../store/closedPage.ts`): news of the app, said where its bar says news and for as long. On a larger window
-// that is the status bar's line. A phone's bar has the words over its meters meanwhile, moving none of them
-// (`../shell/PhoneStatusLine.tsx`). Where the page's bar has no line of words (a rail, a narrow status bar) they stand
-// beside the phone, on nothing of it, or are left out: the phone neither moves nor changes its size for them.
+// (`../../../store/closedPage.ts`) or its core having lost its second worker (`../../../store/store.ts`): news of the
+// app, said where its bar says news and for as long. On a larger window that is the status bar's line. A phone's bar
+// has the words over its meters meanwhile, moving none of them (`../shell/PhoneStatusLine.tsx`). Where the page's bar
+// has no line of words (a rail, a narrow status bar) they stand beside the phone, on nothing of it, or are left out:
+// the phone neither moves nor changes its size for them.
 
 import { FLOATING } from "@ngfxe/ui-kit/components/surface";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { CAME_BACK } from "../../../model/status/status";
+import { saysBack } from "../../../model/status/status";
 import type { Room } from "../../../model/skin/layout";
 import type { Box, Scene } from "../../../model/skin/scene";
 import { useApp } from "../../../store/context";
 
 /** Whether the last word is that. */
 export function useSaysBack(): boolean {
-  return useApp((s) => s.notice?.text === CAME_BACK);
+  return useApp((s) => saysBack(s.notice?.text));
 }
 
 /** The widths its words are tried at beside the phone, CSS pixels, and the height they have at the narrowest. */
@@ -36,6 +37,7 @@ export function besidePhone(
 
 /** The words `at` that place; they are read out by the bar. */
 export function BackNote({ at }: { at: Box | null }) {
+  const text = useApp((s) => s.notice?.text);
   if (at === null) return null;
   return (
     <div
@@ -49,7 +51,7 @@ export function BackNote({ at }: { at: Box | null }) {
       aria-hidden="true"
     >
       <span className={cn(FLOATING, "px-3 py-2 text-note text-pretty")} data-hint="back" data-toast-clear="">
-        {CAME_BACK}
+        {text}
       </span>
     </div>
   );

@@ -23,7 +23,7 @@ import { BAR_LENGTHWISE, BAR_HEIGHT } from "../../../shared/layout/barHeights";
 import { useRail } from "../../../shared/layout/rail";
 import { useApp } from "../../../store/context";
 import { useNotice } from "./DesktopStatusBar";
-import { CAME_BACK, CAME_BACK_SHORT, failed } from "../../../model/status/status";
+import { CAME_BACK_SHORT, failed, saysBack } from "../../../model/status/status";
 import { StatusItems } from "../meters/StatusItems";
 import type { StageControl } from "../registry/stage";
 import { barSigns, DiagSlot, useDiagMarked } from "../../chrome";
@@ -91,7 +91,7 @@ export function PhoneStatusLine({ controls = [] }: { controls?: readonly StageCo
               <StatusItems status={phone.status} dsp={dsp} shape={shape} failed={failed(phone.state)} place="line" />
             ) : null}
             {/* over it for a moment, moving nothing: that the page started this phone again (`../stage/BackNote.tsx`) */}
-            {rail === null && notice?.text === CAME_BACK ? (
+            {rail === null && saysBack(notice?.text) ? (
               <span
                 className="absolute inset-x-0 inset-y-px flex items-center bg-background pl-(--start)"
                 aria-hidden="true"

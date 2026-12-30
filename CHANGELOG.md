@@ -93,6 +93,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - A text for which the phone has no room is kept and sent again once there is room.
 - A call ended while it is still being set up leaves the display. "Calling" could stay there.
 - On Windows the desktop app could stand still after Alt or F10 until Escape or a click. It goes on now.
+- A 6230, 7610 or 6600 stood still for good when the browser ended a part of it that runs on a second processor core. It
+  starts again by itself now, with its memory as last saved, and says so.
 - The status bar shows less: the lights, the machine's time and its steps are now in the menu's Status section only.
 - The bar under the phone and the *View* menu are the same for every phone. *Immersive view* is called *Full screen*
   now.

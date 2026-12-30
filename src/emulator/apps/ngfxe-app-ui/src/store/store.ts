@@ -18,7 +18,7 @@
 
 import { createStore } from "zustand/vanilla";
 
-import { familyOfFiles } from "@ngfxe/core";
+import { familyOfFiles, SECOND_GONE } from "@ngfxe/core";
 
 import type {
   Core,
@@ -76,7 +76,7 @@ import { drawnAsLights } from "../model/status/wave";
 import { askAfter, startAsked } from "../model/status/emptyBattery";
 import { noticeSubject } from "../model/status/noticeSubject";
 import { NO_PULSE, pulseApart, settled } from "../model/status/pulse";
-import { emptyStatus, failed, notStarted, statusSeen } from "../model/status/status";
+import { CAME_BACK_SHORT, emptyStatus, failed, notStarted, statusSeen } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
 import { unsavedOf } from "../model/status/storageWords";
 import { liveSlice } from "./live";
@@ -771,12 +771,25 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       core.on("cameraPreview", (preview) => {
         if (get().phone) set({ preview });
       });
+      let startedAgain = false;
       core.on("dead", (why) => {
-        if (get().closing) set({ closing: false });
+        const { closing, phone: p, storageSilent } = get();
+        if (closing) set({ closing: false });
         // what the core waited for ended with it
         set({ storageSilent: false });
-        const p = get().phone;
-        if (p && !failed(p.state)) patchPhone({ state: { panicked: why } });
+        if (!p || failed(p.state)) return;
+        patchPhone({ state: { panicked: why } });
+        // its second worker is gone and nothing else is wrong: the phone is started again from its memory, in a core that
+        // has none. Once, and not one that is being stopped or still starts, or whose memory is not kept: that is said
+        const kept = p.options.keep_state && unsavedOf(p.status, storageSilent) === null;
+        if (startedAgain || closing || p.state !== "running" || !kept || !why.includes(SECOND_GONE)) return;
+        startedAgain = true;
+        void get()
+          .restart("kept", {})
+          .then(() => {
+            const now = get().phone;
+            if (now?.key === p.key && !failed(now.state)) get().showNotice({ text: CAME_BACK_SHORT, error: false });
+          });
       });
     };
 

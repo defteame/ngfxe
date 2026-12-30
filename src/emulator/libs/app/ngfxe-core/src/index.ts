@@ -10,6 +10,7 @@ import { Client } from "./client.ts";
 import { Factory } from "./factory/host.ts";
 import { LazyTransport, inDesktop, nativeCore } from "@ngfxe/host-web/transport";
 import { PROTOCOL } from "./generated/protocol.ts";
+import { watchSecond } from "./second.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
 import { familyCoreWorker, familyFactoryWorker, secondIn } from "./families.ts";
 import { errorText } from "./images/rust-str.ts";
@@ -227,6 +228,7 @@ export function createCore(options: CoreOptions = {}): NgfxeCore {
     return new Client(options, worker, worker);
   }
   const worker = coreWorker(options);
+  watchSecond(worker);
   const core = new Client(options, worker, worker, new Factory(factoryWorker, familyFactoryWorker), filesWorker);
   core.on("dead", (e) => {
     secondGone ||= e.message.includes(SECOND_GONE);

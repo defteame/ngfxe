@@ -29,8 +29,10 @@ const BODY_LEN = 9;
 const ASLEEP = 10; // the second worker sleeps, and what for: 0 awake, else one of FOR_*
 const BELL = 11; // what wakes it
 const GONE = 12; // it runs no more
-const READY = 13;
+const READY = 13; // it runs: RUNS, or HOLDS with the lock it was named
+const WATCHED = 15; // the page's word for that lock: WATCHES, or that it can't
 const NEEDS = 14; // FOR_STEP's step, its low word
+const ALIVE = 32; // moves with all the second worker does, off the cache line of the words above
 const WORDS = 64;
 
 /** Words of an item, and those the ring holds. */
@@ -53,6 +55,21 @@ const FOR_ROOM = 3;
 /** Looks at the buffer before the machine's worker sleeps. */
 const LOOKS = 10_000;
 
+const RUNS = 1;
+const HOLDS = 2;
+const WATCHES = 1;
+const CANT = 2;
+
+/** How long the page has to say that it watches the second worker, ms: one that doesn't know of it says nothing. */
+const WATCH_MS = 1000;
+
+/** How long the machine's worker sleeps at a time, ms, and after how many such sleeps one after another without a sign of
+ *  life (`ALIVE`) a second worker that no page watches is gone. The sleeps are counted, not the time: a page that stood
+ *  still, or a computer, stops both workers and adds one sleep at the most. Ten seconds are far more than the longest a
+ *  second worker is busy between two signs: a start, with the blocks it makes. */
+const SLEEP_MS = 50;
+const SLEEPS = 200;
+
 const BYTES = WORDS * 4 + RING * 4 + ORDER_BYTES + BODY_BYTES;
 
 class Line {
@@ -67,10 +84,10 @@ class Line {
     this.bodies = new Uint8Array(sab, (WORDS + RING) * 4 + ORDER_BYTES, BODY_BYTES);
   }
 
-  /** Waits while word `k` is `was`: a while awake, then asleep, at most `ms`. */
-  hold(k: number, was: number, ms: number): void {
-    for (let i = 0; i < LOOKS; i++) if (Atomics.load(this.h, k) !== was) return;
-    Atomics.wait(this.h, k, was, ms);
+  /** Waits while word `k` is `was`: a while awake, then asleep, at most `ms`. Whether it slept that long for nothing. */
+  hold(k: number, was: number, ms: number): boolean {
+    for (let i = 0; i < LOOKS; i++) if (Atomics.load(this.h, k) !== was) return false;
+    return Atomics.wait(this.h, k, was, ms) === "timed-out";
   }
 
   ringBell(): void {
@@ -98,10 +115,29 @@ export class NearEnd {
   #l: Line;
   #bodies: number;
   #closed: () => void;
-  constructor(sab: SharedArrayBuffer, closed: () => void) {
+  #lost: () => void;
+  /** `lost` is called once, where the second worker is given up: it may live still, and is to be ended. */
+  constructor(sab: SharedArrayBuffer, closed: () => void, lost: () => void = () => undefined) {
     this.#l = new Line(sab);
     this.#bodies = Atomics.load(this.#l.h, CAME);
     this.#closed = closed;
+    this.#lost = lost;
+  }
+
+  /** Waits until word `k` is no longer `was`; at once where the second worker is gone, or is found to be. One that the
+   *  page watches is never found to be so by its silence: it lives, and a debugger holds it, or its work is long. */
+  #until(k: number, was: number): void {
+    const { h } = this.#l;
+    let alive = Atomics.load(h, ALIVE);
+    for (let slept = 0; Atomics.load(h, k) === was && Atomics.load(h, GONE) === 0;) {
+      if (!this.#l.hold(k, was, SLEEP_MS)) continue;
+      const now = Atomics.load(h, ALIVE);
+      slept = now === alive && Atomics.load(h, WATCHED) !== WATCHES ? slept + 1 : 0;
+      alive = now;
+      if (slept < SLEEPS) continue;
+      Atomics.store(h, GONE, 1);
+      this.#lost();
+    }
   }
 
   /** The phone that had it is gone: another may have it. */
@@ -116,10 +152,9 @@ export class NearEnd {
 
   order(b: Uint8Array): void {
     const { h, orders } = this.#l;
-    for (let got = Atomics.load(h, GOT); got !== Atomics.load(h, ASKED); got = Atomics.load(h, GOT)) {
-      if (Atomics.load(h, GONE) !== 0) return;
-      this.#l.hold(GOT, got, 50);
-    }
+    const got = Atomics.load(h, GOT);
+    if (got !== Atomics.load(h, ASKED)) this.#until(GOT, got);
+    if (Atomics.load(h, GONE) !== 0) return;
     orders.set(b);
     h[ORDER_LEN] = b.length;
     Atomics.add(h, ASKED, 1);
@@ -141,10 +176,8 @@ export class NearEnd {
     let n = onRing(Atomics.load(h, TAIL), head);
     if (n === 0 && wait) {
       Atomics.store(h, WAITS, 1);
-      while (n === 0 && Atomics.load(h, GONE) === 0) {
-        this.#l.hold(TAIL, head, 50);
-        n = onRing(Atomics.load(h, TAIL), head);
-      }
+      this.#until(TAIL, head);
+      n = onRing(Atomics.load(h, TAIL), head);
       Atomics.store(h, WAITS, 0);
     }
     n = Math.min(n, out.length);
@@ -161,7 +194,7 @@ export class NearEnd {
   /** The state that comes home; nothing from a second worker that is gone, never the one before. */
   body(): Uint8Array {
     const { h, bodies } = this.#l;
-    while (Atomics.load(h, CAME) === this.#bodies && Atomics.load(h, GONE) === 0) this.#l.hold(CAME, this.#bodies, 50);
+    this.#until(CAME, this.#bodies);
     if (Atomics.load(h, CAME) === this.#bodies) return new Uint8Array(0);
     this.#bodies = Atomics.load(h, CAME);
     return bodies.slice(0, h[BODY_LEN]);
@@ -185,6 +218,11 @@ export class FarEnd {
     this.#words = new Uint32Array(memory.buffer);
   }
 
+  /** A sign of life. */
+  #lives(): void {
+    Atomics.add(this.#l.h, ALIVE, 1);
+  }
+
   #own(): Uint32Array {
     if (this.#words.buffer !== this.#memory.buffer) this.#words = new Uint32Array(this.#memory.buffer);
     return this.#words;
@@ -198,6 +236,7 @@ export class FarEnd {
   /** Four words to `to`, an address in the module's memory. */
   look(to: number): void {
     const { h } = this.#l;
+    this.#lives();
     const own = this.#own();
     const at = to >>> 2;
     own[at] = Atomics.load(h, TAKEN);
@@ -209,7 +248,10 @@ export class FarEnd {
 
   order(): Uint8Array {
     const { h, orders } = this.#l;
-    for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) this.#l.hold(ASKED, got, 1000);
+    for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) {
+      this.#lives();
+      this.#l.hold(ASKED, got, 1000);
+    }
     const b = this.#order.subarray(0, h[ORDER_LEN]);
     b.set(orders.subarray(0, b.length));
     Atomics.add(h, GOT, 1);
@@ -258,17 +300,86 @@ export interface SecondCore {
   near(module: WebAssembly.Module): NearEnd | undefined;
 }
 
-/** What the second worker is started with: the line's buffer and the module it runs. */
+/** What the second worker is started with: the line's buffer, the module it runs, and the lock it holds as it lives. */
 export interface SecondStart {
   sab: SharedArrayBuffer;
   module: WebAssembly.Module;
+  lock: string;
+}
+
+/** What the machine's worker tells its page of a second worker that holds its lock (`watchSecond`). */
+export interface SecondHeld {
+  second: { sab: SharedArrayBuffer; lock: string };
+}
+
+/** The second worker is gone: said, and all that waits for it woken. */
+function over(h: Int32Array): void {
+  Atomics.store(h, GONE, 1);
+  for (const k of [GONE, GOT, TAIL, CAME]) Atomics.notify(h, k);
+}
+
+/** On the page: watches the second worker of the core in `worker`, called before anything else hears that one. A worker
+ *  that the browser ends says nothing, and what the browser says of it goes to the worker that started it, which waits
+ *  for it and hears nothing. But a browser lets a worker's locks go when it ends, however that comes, and at no other
+ *  time: not while a debugger holds it, nor while the page or the computer sleeps. */
+export function watchSecond(worker: Worker): void {
+  worker.addEventListener("message", (ev: MessageEvent<Partial<SecondHeld> | null>) => {
+    const held = ev.data?.second;
+    if (held === undefined) return;
+    // no message of the core's: its client knows none like it
+    ev.stopImmediatePropagation();
+    void watch(new Int32Array(held.sab, 0, WORDS), held.lock);
+  });
+}
+
+async function watch(h: Int32Array, lock: string): Promise<void> {
+  try {
+    const gone = await navigator.locks.request(lock, { ifAvailable: true }, (l) => l !== null);
+    if (!gone) {
+      Atomics.store(h, WATCHED, WATCHES);
+      await navigator.locks.request(lock, () => undefined);
+    }
+    over(h);
+  } catch {
+    Atomics.store(h, WATCHED, CANT);
+  }
+}
+
+/** Takes `lock` for as long as this worker lives; whether it has it. */
+function hold(lock: string): Promise<boolean> {
+  return new Promise((done) => {
+    if (!("locks" in navigator)) {
+      done(false);
+      return;
+    }
+    navigator.locks
+      .request(lock, () => {
+        done(true);
+        return new Promise<never>(() => undefined);
+      })
+      .catch(() => done(false));
+  });
 }
 
 /** Leaves the hook on this scope: the second worker is started by `spawn` when a phone first asks for it. */
 export function secondCore(spawn: () => Worker): SecondCore | null {
   if (typeof Worker !== "function" || !canShare() || navigator.hardwareConcurrency < CORES) return null;
   let sab: SharedArrayBuffer | null = null;
+  let worker: Worker | null = null;
   let given = false;
+  const lock = `ngfxe-second-${crypto.randomUUID()}`;
+  // the scope's own, which the core's layers have not taken over yet
+  const tell = postMessage.bind(globalThis) as (said: SecondHeld) => void;
+  let told: number | null = null;
+  /** Whether the page watches the second worker, or can't: one that is gone before that is never lent. */
+  const seen = (h: Int32Array, sab: SharedArrayBuffer): boolean => {
+    if (Atomics.load(h, READY) !== HOLDS || Atomics.load(h, WATCHED) !== 0) return true;
+    if (told === null) {
+      told = performance.now();
+      tell({ second: { sab, lock } });
+    }
+    return performance.now() - told > WATCH_MS;
+  };
   const hook: SecondCore = {
     near(module) {
       if (sab === null) {
@@ -276,20 +387,23 @@ export function secondCore(spawn: () => Worker): SecondCore | null {
         const h = new Int32Array(sab, 0, WORDS);
         try {
           const w = spawn();
-          w.onerror = () => {
-            Atomics.store(h, GONE, 1);
-          };
-          w.postMessage({ sab, module } satisfies SecondStart);
+          worker = w;
+          w.onerror = () => over(h);
+          w.postMessage({ sab, module, lock } satisfies SecondStart);
         } catch {
           Atomics.store(h, GONE, 1);
         }
       }
       const h = new Int32Array(sab, 0, WORDS);
-      if (given || Atomics.load(h, READY) === 0 || Atomics.load(h, GONE) !== 0) return undefined;
+      if (given || Atomics.load(h, READY) === 0 || !seen(h, sab) || Atomics.load(h, GONE) !== 0) return undefined;
       given = true;
-      return new NearEnd(sab, () => {
-        given = false;
-      });
+      return new NearEnd(
+        sab,
+        () => {
+          given = false;
+        },
+        () => worker?.terminate(),
+      );
     },
   };
   (globalThis as unknown as { ngfxeSecondCore?: SecondCore }).ngfxeSecondCore = hook;
@@ -326,18 +440,19 @@ export function ownMaker(spawn: () => Worker): Promise<void> {
  *  answers no message meanwhile. */
 export function runSecondWorker(glue: SecondGlue, maker: () => Worker): void {
   self.onmessage = async (ev: MessageEvent<SecondStart>) => {
-    const { sab, module } = ev.data;
+    const { sab, module, lock } = ev.data;
     const h = new Int32Array(sab, 0, WORDS);
     try {
-      const [{ memory }] = await Promise.all([glue.default({ module_or_path: module }), ownMaker(maker)]);
-      Atomics.store(h, READY, 1);
+      const [{ memory }, holds] = await Promise.all([
+        glue.default({ module_or_path: module }),
+        hold(lock),
+        ownMaker(maker),
+      ]);
+      Atomics.store(h, READY, holds ? HOLDS : RUNS);
       const far = new FarEnd(sab, memory);
       while (glue.second_serve(far));
     } finally {
-      for (const k of [GONE, GOT, TAIL, CAME]) {
-        if (k === GONE) Atomics.store(h, k, 1);
-        Atomics.notify(h, k);
-      }
+      over(h);
     }
   };
 }
