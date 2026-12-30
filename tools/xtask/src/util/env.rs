@@ -294,7 +294,7 @@ pub(crate) const VARS: [Var; 62] = [
     s(
         "NGFXE_RELEASE",
         "ngfxe-update, at build time",
-        "`desktop --version`",
+        "`desktop --version`, `android build --version`",
         "a developer's build, which never updates itself",
         "the release's version the program knows itself by",
     ),

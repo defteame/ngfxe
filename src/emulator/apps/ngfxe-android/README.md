@@ -21,6 +21,9 @@ mid-range device ringing and calls run at 40 to 80 % of full speed, depending on
   and `../ngfxe-app-ui/test/android-outside.mjs` tries every one of them on a device. Google's Safe Browsing is off in
   the app for that reason alone: it asks Google about a page's address before the page is shown.
 - The app keeps everything in its own folder and asks for no storage permission. It is in no backup of Google's.
+- A newer version is looked for as the desktop app does (`ngfxe-update`), and only told of: the browser downloads the
+  file and Android installs it. `--version V` stamps the version the app knows itself by; without it the app looks for
+  none.
 - The app has the whole screen from its first picture on. *Full screen* in the page's View menu brings Android's bars
   back.
 

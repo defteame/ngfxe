@@ -50,6 +50,8 @@ const PACKAGES: &str = "android-packages";
 struct Ask {
     id: String,
     version: Version,
+    /// The version was given: the app knows itself by it and looks for newer ones ([`Ask::release`]).
+    stamped: bool,
     /// The build's number within its version ([`android_code`]).
     build: u32,
     web: bool,
@@ -79,6 +81,7 @@ impl Ask {
                 other => bail!("android build: unknown option `{other}`"),
             }
         }
+        let stamped = version.is_some();
         let version = match version {
             Some(v) => v,
             None => crate::ship::desktop::workspace_version(root)?,
@@ -87,10 +90,23 @@ impl Ask {
             id: id.unwrap_or_else(|| String::from(if debug { DEBUG_ID } else { ID })),
             version: plain(&version)
                 .with_context(|| format!("android build: --version {version:?}: a SemVer version"))?,
+            stamped,
             build,
             web,
             debug,
             profile,
+        })
+    }
+
+    /// What the app knows itself by (`NGFXE_RELEASE`), as `desktop --version` stamps it: the version, and for an early
+    /// build its number behind it, which makes it older than the release. None where no version was given: it then looks
+    /// for no newer one.
+    fn release(&self) -> Option<String> {
+        let (v, n) = (&self.version, self.build);
+        self.stamped.then(|| match (n == ANDROID_RELEASE, v.is_release()) {
+            (true, _) => v.to_string(),
+            (false, true) => format!("{v}-{n}"),
+            (false, false) => format!("{v}.{n}"),
         })
     }
 
@@ -178,7 +194,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         );
     }
     let target = crate::util::workspace::target_dir(root)?;
-    let library = library(root, &tools, &target, ask.profile.as_deref())?;
+    let library = library(root, &tools, &target, &ask)?;
     let out = target.join(PACKAGES);
     let work = out.join("work");
     if out.exists() {
@@ -275,15 +291,19 @@ pub(super) fn shell(root: &Path, work: &Path) -> Result<Vec<String>> {
 
 /// The library, built for others: its path, its symbols still in it. It is made as the app's library and nothing else:
 /// as the package has it, for the tests a Rust library as well, Cargo leaves the link-time optimisation out.
-fn library(root: &Path, tools: &Tools, target: &Path, profile: Option<&Path>) -> Result<PathBuf> {
+fn library(root: &Path, tools: &Tools, target: &Path, ask: &Ask) -> Result<PathBuf> {
     let mut c = cargo_for_android(tools);
     c.current_dir(root)
         .args(["rustc", "--locked", "-p", "ngfxe-android"])
         .args(["--lib", "--crate-type", "cdylib"])
         .args(["--profile", "android", "--target", TARGET]);
+    match ask.release() {
+        Some(v) => c.env("NGFXE_RELEASE", v),
+        None => c.env_remove("NGFXE_RELEASE"),
+    };
     let home = super::setup::home(root)?;
     let (mut more, mut counts) = (Vec::new(), None);
-    if let Some(p) = profile {
+    if let Some(p) = &ask.profile {
         let p = p
             .canonicalize()
             .with_context(|| format!("cannot read {}", p.display()))?;
@@ -568,6 +588,28 @@ fn sign(tools: &Tools, target: &Path, apk: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An early build is told of its release, and a file whose maker gave no version of nothing.
+    #[test]
+    fn a_build_knows_itself_by_the_version_it_was_given() -> Result<()> {
+        let of = |words: &[&str]| -> Result<Option<Version>> {
+            let words: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+            let ask = Ask::read(&crate::util::tree::repo_root(), &words)?;
+            Ok(ask.release().as_deref().and_then(Version::parse))
+        };
+        let release = of(&["--version", "0.5.0", "--build", "90"])?.context("a release's")?;
+        assert_eq!(release.to_string(), "0.5.0");
+        let early = of(&["--version", "0.5.0", "--build", "2"])?.context("an early build's")?;
+        assert!(
+            Version::parse("0.4.9") < Some(early.clone()) && early < release,
+            "{early}"
+        );
+        assert!(early < of(&["--version", "0.5.0", "--build", "10"])?.context("a later one's")?);
+        let first = of(&["--version", "0.6.0-rc.1", "--build", "2"])?.context("a first look's")?;
+        assert!(first < Version::parse("0.6.0-rc.2").context("the next")?, "{first}");
+        assert_eq!(of(&["--build", "90"])?, None);
+        Ok(())
+    }
 
     #[test]
     fn a_class_for_newer_androids_says_so_in_its_name() {

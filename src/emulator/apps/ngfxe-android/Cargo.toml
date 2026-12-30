@@ -20,6 +20,9 @@ workspace = true
 
 [dependencies]
 ngfxe-app-driver = { workspace = true, features = ["native"] }
+# a newer version told of
+ngfxe-update = { workspace = true }
+serde_json = { workspace = true }
 # the shell's class and this library's methods in it; the version cpal brings on Android
 jni = { workspace = true }
 
@@ -30,4 +33,3 @@ ndk-context = { workspace = true }
 [dev-dependencies]
 ngfxe-app-proto = { workspace = true }
 ngfxe-testkit = { workspace = true }
-serde_json = { workspace = true }

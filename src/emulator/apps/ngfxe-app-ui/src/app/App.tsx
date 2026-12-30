@@ -38,7 +38,7 @@ import { usePanelStart } from "../features/phone/shell/panelStart";
 import { TryIt } from "../features/try/TryIt";
 import { CommandPalette } from "./CommandPalette";
 import { Installable } from "../features/pwa";
-import { DesktopUpdate } from "../features/update";
+import { AppUpdate } from "../features/update";
 import { ImageSourceDialog } from "../features/image-source";
 import { NoticesDialog } from "../features/notices";
 import { StorageDialog } from "../features/storage";
@@ -307,7 +307,7 @@ function AppBody() {
       {emulatorsOpen ? <OtherEmulatorsDialog /> : null}
       <Toasts />
       <Installable />
-      <DesktopUpdate />
+      <AppUpdate />
       {dropping ? (
         <div
           className="bg-scrim pointer-events-none fixed inset-0 z-(--z-toast) grid place-items-center p-4"

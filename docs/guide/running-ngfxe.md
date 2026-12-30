@@ -974,7 +974,9 @@ Android updates an app only with a file signed by the same key. To compare the k
 CE:4B:13:05:24:A3:D6:30:EF:08:DA:70:DF:A6:53:B3:92:E3:6E:C1:D8:DA:59:D9:B1:C8:41:9C:27:9F:DF:1F
 ```
 
-- Updates: the app doesn't look for them. Download the newer file and open it. Your phones stay.
+- Updates: the app asks GitHub for a newer version at its start and once a day, sending only its name and version. A
+  notice on Home then offers *Download*. Your browser gets the file: open it to install it over the app. Your phones
+  stay. In the *Settings* menu, *Check now* asks at once and *Update check* turns the daily look off.
 - Full screen: Android's bars are away. Swipe from an edge to see them for a moment, or turn *Full screen* off in the
   *View* menu.
 - The screen stays on while a phone runs, until you haven't touched it for ten minutes.

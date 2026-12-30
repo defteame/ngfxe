@@ -3,12 +3,17 @@
 //! The process's core: one at a time, for the page that asked for it.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use ngfxe_app_driver::native::{BLOB_TAG, Dialogs, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
+use ngfxe_update::net::Api;
+use ngfxe_update::{ByBrowser, Status, Timing, Updater, release_version};
 
 use crate::{Pickers, Pictures};
+
+/// The app's file in a release.
+const FILE: &str = "ngfxe-android.apk";
 
 /// How often a running phone's moment is kept: Android ends a program in sight without a word when its web view is
 /// updated, and this much of a phone's time is lost then at most.
@@ -40,6 +45,13 @@ pub trait Shell: Send + Sync + 'static {
     /// # Errors
     /// Why it did not get there, in the person's words.
     fn written(&self, path: &Path) -> Result<String, String>;
+    /// Whether a newer version is out, to the page shown: `ngfxe_update::Status` as JSON.
+    fn update(&self, status: &str);
+    /// Opens a page or a file on the web in the person's browser.
+    ///
+    /// # Errors
+    /// Why not, in the person's words.
+    fn browse(&self, url: &str) -> Result<(), String>;
 }
 
 /// What a core starts with.
@@ -113,6 +125,8 @@ pub struct Program {
     /// What HTTPS is trusted by; the system's store until the shell says (it finds none on Android).
     trust: Mutex<Trust>,
     pickers: Arc<Pickers>,
+    /// The look for newer versions, from the first core on: it needs the app's folder and what HTTPS is trusted by.
+    updates: OnceLock<Updater>,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -141,6 +155,7 @@ impl Program {
             starting: Mutex::new(()),
             now: Mutex::new(Now::default()),
             trust: Mutex::new(Trust::System),
+            updates: OnceLock::new(),
         }
     }
 
@@ -164,6 +179,7 @@ impl Program {
         if let Some(r) = earlier {
             r.end();
         }
+        self.updates.get_or_init(|| self.look(&start.files));
         let pictures = Arc::new(Mutex::new(Pictures::default()));
         let to_page = ToPage {
             page,
@@ -190,6 +206,49 @@ impl Program {
         }
         now.running = Some(Running { page, core, pictures });
         Ok(())
+    }
+
+    /// Looks for newer versions from now on. A page that asked before this is told.
+    fn look(&self, files: &Path) -> Updater {
+        let way = ByBrowser {
+            asset: FILE.to_owned(),
+            config: Roots::under(files).config,
+            trust: held(&self.trust).clone(),
+            open: {
+                let shell = Arc::clone(&self.shell);
+                Box::new(move |url| shell.browse(url))
+            },
+        };
+        let shell = Arc::clone(&self.shell);
+        let tell = move |s: &Status| {
+            if let Ok(json) = serde_json::to_string(s) {
+                shell.update(&json);
+            }
+        };
+        let u = Updater::by_browser(
+            way,
+            release_version(),
+            Api::from_env(),
+            Timing::default(),
+            Box::new(tell.clone()),
+        );
+        tell(&u.status());
+        u
+    }
+
+    /// What the page asks of the updates (`ngfxe_update::Ask` as JSON; empty: how they stand): how they stand after it,
+    /// as [`Shell::update`] has it, `null` before the first core.
+    ///
+    /// # Errors
+    /// Why it could not be, in the person's words.
+    pub fn updates(&self, ask: &str) -> Result<String, String> {
+        let Some(u) = self.updates.get() else {
+            return Ok("null".to_owned());
+        };
+        if !ask.is_empty() {
+            u.act(serde_json::from_str(ask).map_err(|e| e.to_string())?)?;
+        }
+        serde_json::to_string(&u.status()).map_err(|e| e.to_string())
     }
 
     /// `page`'s core, while it is the one that runs.
@@ -252,6 +311,9 @@ impl Program {
         now.away = false;
         if let Some(r) = &now.running {
             r.core.back();
+        }
+        if let Some(u) = self.updates.get() {
+            u.awake();
         }
     }
 

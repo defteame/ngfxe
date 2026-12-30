@@ -2479,6 +2479,7 @@ dependencies = [
  "ngfxe-app-driver",
  "ngfxe-app-proto",
  "ngfxe-testkit",
+ "ngfxe-update",
  "serde_json",
 ]
 

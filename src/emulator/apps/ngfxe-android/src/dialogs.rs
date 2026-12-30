@@ -110,6 +110,10 @@ mod tests {
         fn written(&self, path: &Path) -> Result<String, String> {
             Ok(format!("Download/{}", path.file_name().unwrap().to_string_lossy()))
         }
+        fn update(&self, _: &str) {}
+        fn browse(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
     }
 
     fn over(answer: &'static str) -> (Arc<Script>, Arc<Pickers>) {

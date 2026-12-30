@@ -495,6 +495,8 @@ It takes an update only from a release whose update manifest (`ngfxe-update.json
 
 The gate updates one build of the app to the next this way, over a fake GitHub (`tests/tests/desktop_update.rs`).
 
+The Android app is only told of a newer version ([below](#its-newer-versions)).
+
 ### The Android app
 
 `ngfxe-android` is a small shell in Java around the system's web view, with the web app's build and the core's library
@@ -526,7 +528,9 @@ and carries a few words. `!bars away` and `!bars there` put Android's own bars a
 from the app's first picture on, and the page brings them back when the person leaves *Full screen*. `!back page` and
 `!back away` say whether the next Back is the page's, which it is while the page has something to close; the shell then
 answers a Back with `!back`. Any other Back puts the app away. `!screen on` and `!screen off` say whether a phone runs:
-the device's screen then stays on until nobody has touched it for ten minutes.
+the device's screen then stays on until nobody has touched it for ten minutes. `!update` asks how the app's updates
+stand, or, with an ask behind it as JSON, something of them. The shell gives one `!answer` to each, and says `!update`
+with the new state at each change.
 
 `ngfxeCore` carries the protocol (`@ngfxe/host-web`'s `android.ts`, the shell's `Bridge`):
 
@@ -556,6 +560,17 @@ again. `Addresses` holds the rules, `cargo xtask android test` tests them on a c
 
 The built-in sounds are unpacked into the app's folder once for each installed version, since the core reads files. A
 core without them would run a phone differently, so it does not start.
+
+#### Its newer versions
+
+The library looks for a newer version as the desktop app does (`ngfxe_update::Updater::by_browser`): at its start and
+once a day, anonymously, unless *Update check* is off. *Check now* in the *Settings* menu asks at once. It reads the list
+of the newest releases and takes the newest published one that carries `ngfxe-android.apk`. A release that carries an
+older release's file again is no newer version.
+
+The app installs nothing and has no permission to. A notice on Home, never over a running phone, offers *Download*,
+which opens the file's address in the person's browser. Android then installs it over the app, and only if the same key
+signed it.
 
 ## Phone skins
 

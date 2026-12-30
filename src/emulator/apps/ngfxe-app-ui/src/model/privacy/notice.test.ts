@@ -76,7 +76,7 @@ describe("the privacy notice", () => {
     expect(noticeText(desktop)).not.toMatch(/gateway|browser|counts/);
   });
 
-  it("says the Android app's own: nothing of a browser it runs in, a computer or GitHub", () => {
+  it("says the Android app's own: GitHub and a registry turned on alone, nothing of a browser it runs in or a computer", () => {
     const links =
       "Links open in your browser. The app shows no page but its own, so Google's check of addresses (Safe Browsing) " +
       "is off in it.";
@@ -84,9 +84,10 @@ describe("the privacy notice", () => {
     expect(app.lead).toBe(`${RUNS_ON_DEVICE}:`);
     expect(noticeText(app)).toBe(
       "ngfxe runs on this device: your phones, their data and the phone network stay here, and the phone's internet " +
-        `uses your own connection. Otherwise the app contacts only a flash image registry you turn on. ${links}`,
+        "uses your own connection. Otherwise the app contacts only GitHub, for new versions, and a flash image registry " +
+        `you turn on. ${links}`,
     );
-    expect(noticeText(app)).not.toMatch(/computer|GitHub|gateway|counts|in this browser/);
+    expect(noticeText(app)).not.toMatch(/computer|gateway|counts|in this browser/);
     expect(inBrowser("android")).toBe(false);
   });
 

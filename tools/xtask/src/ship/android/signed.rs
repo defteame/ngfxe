@@ -164,7 +164,8 @@ mod tests {
             held(&signed(&[(V2, one.clone()), (V3, one.clone()), padding]), ours),
             Vec::<String>::new()
         );
-        let cases: [(&[(u32, Vec<u8>)], &str); 5] = [
+        type Case<'a> = (&'a [(u32, Vec<u8>)], &'a str);
+        let cases: [Case<'_>; 5] = [
             (&[(V2, one.clone())], "no signature of the scheme v3"),
             (&[(V3, one.clone())], "no signature of the scheme v2"),
             (

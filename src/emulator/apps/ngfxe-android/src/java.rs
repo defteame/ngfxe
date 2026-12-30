@@ -25,6 +25,8 @@ bind_java_type! {
         static fn on_picture(page: jint),
         static fn on_ask(id: jint, what: JString, name: JString),
         static fn on_written(path: JString) -> JString,
+        static fn on_update(status: JString),
+        static fn on_browse(url: JString) -> jboolean,
     },
     native_methods {
         /// Once, before all else, with the app's own context: the sound finds the device through it.
@@ -37,6 +39,7 @@ bind_java_type! {
         static extern fn picture(page: jint) -> jbyte[],
         static extern fn drawn(page: jint, late: jboolean) -> jbyte[],
         static extern fn answered(id: jint, paths: JString),
+        static extern fn updates(ask: JString) -> JString,
         static extern fn sounding() -> jboolean,
         static extern fn hush(on: jboolean),
         static extern fn leave(limit_ms: jint) -> jboolean,
@@ -45,9 +48,9 @@ bind_java_type! {
     },
 }
 
-/// What `Core.onWritten`'s answer starts with where the file got there, and its place follows; and where it did not, and
-/// why follows.
-const WHERE: char = '+';
+/// What an answer in words starts with where it was done, and what came of it follows (`Core.onWritten`: the file's place;
+/// `Core.updates`: how they stand); and where it was not, and why follows.
+const DONE: char = '+';
 const WHY: char = '-';
 
 /// The process's program, from its first core on.
@@ -105,9 +108,27 @@ impl Shell for JavaShell {
             Core::on_written(env, &path)?.try_to_string(env)
         });
         let said = said.map_err(|e| e.to_string())?;
-        said.strip_prefix(WHERE)
+        said.strip_prefix(DONE)
             .map(str::to_owned)
             .ok_or_else(|| said.strip_prefix(WHY).unwrap_or(&said).to_owned())
+    }
+
+    fn update(&self, status: &str) {
+        let _ = self.call(|env| {
+            let status = JString::from_str(env, status)?;
+            Core::on_update(env, &status)
+        });
+    }
+
+    fn browse(&self, url: &str) -> std::result::Result<(), String> {
+        let opened = self.call(|env| {
+            let url = JString::from_str(env, url)?;
+            Core::on_browse(env, &url)
+        });
+        match opened {
+            Ok(true) => Ok(()),
+            _ => Err("No browser opened on this device".to_owned()),
+        }
     }
 }
 
@@ -205,6 +226,16 @@ impl CoreNativeInterface for CoreAPI {
             p.answered(id, &paths);
         }
         Ok(())
+    }
+
+    fn updates<'local>(env: &mut Env<'local>, _: JClass<'local>, ask: JString<'local>) -> Result<JString<'local>> {
+        let ask = ask.try_to_string(env)?;
+        let said = PROGRAM.get().map_or_else(|| Ok("null".to_owned()), |p| p.updates(&ask));
+        let (mark, words) = match said {
+            Ok(status) => (DONE, status),
+            Err(why) => (WHY, why),
+        };
+        JString::from_str(env, format!("{mark}{words}"))
     }
 
     fn sounding<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<jboolean> {

@@ -36,9 +36,13 @@ import java.util.Set;
 
 /** One web view with the page in it: the page's files answered from the app, its ways out, its end. */
 @SuppressLint("ViewConstructor")
-final class PageHost {
+final class PageHost implements Core.Updates {
   /** The shell's own port, on every page: by its name the page knows that it is in the app. */
   private static final String SHELL = "ngfxeShell";
+
+  /** What the page's words about newer versions start with, and the shell's; an answer to one starts with the other. */
+  private static final String UPDATE = "!update";
+  private static final String ANSWER = "!answer ";
 
   private static final Set<String> OURS = Collections.singleton(Addresses.ORIGIN);
 
@@ -79,6 +83,9 @@ final class PageHost {
   /** The way back over the shell's port, from the page's first word on. */
   private JavaScriptReplyProxy shell;
 
+  /** The page has said a word that it says once its first view is made. */
+  private boolean viewMade;
+
   /** Why this device's web view cannot show the page, in the person's words; null where it can. */
   static String lacking() {
     PackageInfo p = WebView.getCurrentWebViewPackage();
@@ -110,11 +117,18 @@ final class PageHost {
     s.setBlockNetworkLoads(true);
     WebViewCompat.addWebMessageListener(
         web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> {
-          if (!mainFrame) return;
-          if (shell == null) view.postVisualStateCallback(0, new Drawn());
+          String word = mainFrame ? message.getData() : null;
+          if (word == null) return;
           shell = proxy;
-          said(message.getData());
+          if (word.startsWith(UPDATE)) {
+            shell.postMessage(ANSWER + Core.updates(word.substring(UPDATE.length()).trim()));
+            return;
+          }
+          if (!viewMade) view.postVisualStateCallback(0, new Drawn());
+          viewMade = true;
+          said(word);
         });
+    Core.updates = this;
     WebViewCompat.addWebMessageListener(web, Bridge.NAME, OURS, bridge);
     if (still) WebViewCompat.addDocumentStartJavaScript(web, STILL, OURS);
     web.setWebViewClient(new Client());
@@ -129,6 +143,8 @@ final class PageHost {
   /** The web view taken away, its page with it. */
   void close() {
     bridge.close();
+    shell = null;
+    if (Core.updates == this) Core.updates = null;
     ViewGroup in = (ViewGroup) web.getParent();
     if (in != null) in.removeView(web);
     web.destroy();
@@ -136,7 +152,6 @@ final class PageHost {
 
   /** A word of the page's to the shell (`@ngfxe/host-web`'s android.ts, `ShellWord`). */
   private void said(String word) {
-    if (word == null) return;
     switch (word) {
       case "!bars away":
         owner.bars(true);
@@ -166,6 +181,27 @@ final class PageHost {
     if (shell != null) shell.postMessage("!back");
   }
 
+  @Override
+  public void onUpdate(String status) {
+    activity.runOnUiThread(
+        () -> {
+          if (shell != null) shell.postMessage(UPDATE + " " + status);
+        });
+  }
+
+  @Override
+  public boolean browse(String url) {
+    if (!Addresses.browsers(url)) return false;
+    try {
+      activity.startActivity(
+          new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      return true;
+    } catch (ActivityNotFoundException e) {
+      Log.w(NgfxeApp.TAG, "no browser on this device");
+      return false;
+    }
+  }
+
   /** The page speaks once its first view is made; this is called when that view is what the web view draws next. */
   private final class Drawn extends WebView.VisualStateCallback {
     @Override
@@ -183,15 +219,9 @@ final class PageHost {
     /** Links out open in the person's browser; the page itself stays. */
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-      Uri to = request.getUrl();
-      if (Addresses.ours(to.toString())) return false;
-      if (Addresses.browsers(to.toString())) {
-        try {
-          activity.startActivity(new Intent(Intent.ACTION_VIEW, to).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException e) {
-          Log.w(NgfxeApp.TAG, "no browser on this device");
-        }
-      }
+      String to = request.getUrl().toString();
+      if (Addresses.ours(to)) return false;
+      browse(to);
       return true;
     }
 

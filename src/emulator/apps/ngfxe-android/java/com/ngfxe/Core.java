@@ -26,6 +26,17 @@ final class Core {
     String written(String path) throws IOException;
   }
 
+  /** What the library says of newer versions, from any thread. */
+  interface Updates {
+    /** How they stand, for the page. */
+    void onUpdate(String status);
+
+    /** Opens an address in the person's browser: whether one did. */
+    boolean browse(String url);
+  }
+
+  static volatile Updates updates;
+
   /** The app's pickers. */
   static volatile Files files;
 
@@ -61,6 +72,10 @@ final class Core {
   /** The answer to a question of the core's (Files.ask): the paths, a line each, or empty where nothing was picked. */
   static native void answered(int id, String paths);
 
+  /** What the page asks of the updates, or empty for how they stand: `+` and how they stand after it, or `-` and why
+   * not. */
+  static native String updates(String ask);
+
   /** Whether the Nokia made a sound just now, heard or hushed. */
   static native boolean sounding();
 
@@ -95,6 +110,16 @@ final class Core {
     Files f = files;
     if (f != null) f.ask(id, what, name);
     else answered(id, "");
+  }
+
+  private static void onUpdate(String status) {
+    Updates u = updates;
+    if (u != null) u.onUpdate(status);
+  }
+
+  private static boolean onBrowse(String url) {
+    Updates u = updates;
+    return u != null && u.browse(url);
   }
 
   /** `+` and where the file is now, or `-` and why it is not there. */

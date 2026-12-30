@@ -16,7 +16,7 @@
 //   straight out through the computer's connection; it asks GitHub's releases for a newer version (anonymously: name
 //   and version; `ngfxe-update`; the theme menu turns it off) and a registry only where the person turned one on; no
 //   counts;
-// - the Android app: over its native core as the desktop app, but that it asks for no newer version; over the page's own
+// - the Android app: over its native core as the desktop app, GitHub's releases asked the same way; over the page's own
 //   core as a browser whose page names no gateway. In both its web view shows the app's own page alone and a link opens
 //   in the person's browser (`ngfxe-android`'s `Addresses`), so Google's Safe Browsing, which looks an address up with
 //   Google before a page is shown, has nothing to look up and is off.
@@ -50,15 +50,10 @@ function serverUses(place: "web" | "local", counts: boolean, gateway: string): s
   return uses.length === 0 ? last : `${uses.join(", ")} and ${last}`;
 }
 
-/** The desktop app's words after the lead: what stays, and what goes over the network. */
-const DESKTOP =
+/** An app's words after the lead, over its native core: what stays, and what goes over the network. */
+const APP =
   "your phones, their data and the phone network stay here, and the phone's internet uses your own connection. " +
   "Otherwise the app contacts only GitHub, for new versions, and a flash image registry you turn on.";
-
-/** The Android app's words after the lead, over its native core. */
-const ANDROID =
-  "your phones, their data and the phone network stay here, and the phone's internet uses your own connection. " +
-  "Otherwise the app contacts only a flash image registry you turn on.";
 
 /** Why the Android app asks Google about no address. */
 const ANDROID_LINKS =
@@ -80,8 +75,8 @@ export interface Notice {
 
 /** The notice for a host; in a browser, naming the counts where the page can send them (`counts`: `countsOffered`). */
 export function privacyNotice(place: PrivacyPlace, counts: boolean): Notice {
-  if (place === "desktop") return { lead: `${RUNS_ON_COMPUTER}:`, rest: DESKTOP };
-  if (place === "android") return { lead: `${RUNS_ON_DEVICE}:`, rest: `${ANDROID} ${ANDROID_LINKS}` };
+  if (place === "desktop") return { lead: `${RUNS_ON_COMPUTER}:`, rest: APP };
+  if (place === "android") return { lead: `${RUNS_ON_DEVICE}:`, rest: `${APP} ${ANDROID_LINKS}` };
   return {
     lead: `${RUNS_IN_BROWSER}:`,
     rest: `${STAYS} A server is used only for ${serverUses(place, counts, " (ngfxe's gateway)")}.`,

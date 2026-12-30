@@ -43,6 +43,13 @@ impl Shell for Hears {
     fn written(&self, _path: &Path) -> Result<String, String> {
         panic!("nothing is written for the person");
     }
+    fn update(&self, status: &str) {
+        // a build for no release asks nobody
+        assert!(status.contains(r#""phase":{"state":"off"}"#), "{status}");
+    }
+    fn browse(&self, url: &str) -> Result<(), String> {
+        panic!("{url}: nothing is opened");
+    }
 }
 
 fn program() -> (Program, Receiver<Told>) {
@@ -168,6 +175,28 @@ fn a_core_that_starts_out_of_sight_waits_until_the_app_is_back() {
         format!(r#"{{"protocol":{PROTOCOL},"command":{{"type":"refresh"}}}}"#),
     );
     heard(&rx, "library");
+    p.stop();
+}
+
+#[test]
+fn the_page_hears_of_updates_from_the_first_core_on() {
+    let scratch = TempDir::new("android-updates").expect("a scratch directory");
+    let (p, _rx) = program();
+    assert_eq!(p.updates("").as_deref(), Ok("null"), "no core yet, no folder");
+    p.start(1, &start(scratch.path())).expect("a core");
+    let stand: Value = serde_json::from_str(&p.updates("").expect("how they stand")).expect("JSON");
+    assert_eq!((&stand["check"], &stand["current"]), (&true.into(), &Value::Null));
+    let off = p.updates(r#"{"do":"check","on":false}"#).expect("turned off");
+    assert!(off.contains(r#""check":false"#), "{off}");
+    assert!(
+        scratch.path().join("config/update.json").is_file(),
+        "kept beside the app's other settings"
+    );
+    assert!(p.updates("{}").is_err());
+    assert_eq!(
+        p.updates(r#"{"do":"page"}"#),
+        Err("no release's page to open".to_owned())
+    );
     p.stop();
 }
 
