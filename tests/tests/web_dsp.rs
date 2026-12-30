@@ -524,8 +524,9 @@ fn the_web_cores_settings_command_answers_what_is_true_of_the_phone() {
             }
             matches!(p.state(), ngfxe_app_model::command::PhoneState::Running)
         };
-        // to the idle screen and, with a cell, onto the network (both by 450 M steps on these builds)
-        while p.session().steps() < 450_000_000 {
+        // to the idle screen and, with a cell, onto the network (both by 450 M steps on these builds), and on until the
+        // phone's programs are up: before that the network holds what is for them, and the answer says so
+        while p.session().steps() < 450_000_000 || p.session().network().is_some_and(|n| n.programs_wait) {
             assert!(
                 step(&mut p, &mut h),
                 "{test}: {what}: the phone stopped at {}",
