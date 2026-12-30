@@ -154,7 +154,7 @@ impl Omap1Builder {
             ..mpu
         };
         dsp.domain.gate.hold(GateReasons::HOLD);
-        Omap1Node::of(cpu, fab, [mpu, dsp], keys, accel.spawn.clone())
+        Omap1Node::of(cpu, fab, [mpu, dsp], keys, accel.clone())
     }
 }
 

@@ -197,6 +197,7 @@ impl Default for State {
 }
 
 /// The subsystem.
+#[derive(Clone)]
 pub struct Side {
     /// Its memory management unit, the MPU's to write.
     pub mmu: DspMmu,

@@ -30,6 +30,8 @@ use ngfxe_ip_omap::omap1::i2c::Op;
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ};
 use ngfxe_ip_omap::omap1::latches::{MOD_CONF_CTRL_0, MPUI_CTRL};
 
+use crate::ahead::Log;
+use crate::beside::Out;
 use crate::bluetooth;
 use crate::boot::{self, Boot};
 use crate::clocks::Tree;
@@ -95,6 +97,8 @@ pub(crate) enum Needs {
     /// Nothing.
     #[default]
     Nothing,
+    /// Nothing but the node's look at what is due next: the DSP came home ([`crate::beside`]).
+    Look,
     /// The DSP is to be brought to the access's time, no more.
     Dsp,
     /// A near phase: the access reached a block that one looks at.
@@ -127,10 +131,19 @@ pub struct Fab {
     pub(crate) late: Late,
     /// The DSP did more than run its core on its memories since a phase last asked.
     pub(crate) dsp_moved: bool,
+    /// The time the DSP's core ran here, awake, in ticks: never state.
+    pub(crate) dsp_woke: u64,
     /// Whose steps [`StepCrossing`] is asked about.
     pub(crate) dsp_turn: Turn,
     /// The DSP's translator, where it is on ([`crate::dsp_xlat`]). Not state.
     pub(crate) dsp_xlat: Option<DspXlat>,
+    /// The machine's side of a DSP that may run on a second fabric ([`crate::beside`]), where that is switched on. Not
+    /// state.
+    pub(crate) out: Option<Box<Out>>,
+    /// The DSP is there now.
+    pub(crate) dsp_out: bool,
+    /// What the fabric notes, where it is the second one ([`crate::ahead`]).
+    pub(crate) log: Option<Box<Log>>,
     /// The clocks the models have.
     pub tree: Tree,
     /// What the SDRAM takes, by those clocks.
@@ -206,8 +219,12 @@ impl Fab {
             needs: Needs::Nothing,
             late: Late::default(),
             dsp_moved: false,
+            dsp_woke: 0,
             dsp_turn: Turn::None,
             dsp_xlat: None,
+            out: None,
+            dsp_out: false,
+            log: None,
             mpu_clock: None,
             woken: false,
             boot,
@@ -327,6 +344,9 @@ impl Fab {
             nets: self.d.nets(),
         };
         self.cx.drain(&mut sink);
+        if self.log.is_some() {
+            self.drained();
+        }
     }
 
     /// `f` on the bus.
@@ -354,6 +374,12 @@ impl Fab {
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
         self.dsp_first(pa);
+        if self.dsp_out
+            && self.out_meets(pa, false)
+            && let Some(value) = self.read_plain(pa, w.bytes())
+        {
+            return Data::ok(value);
+        }
         let may = self.may_rest();
         let ac = self.cpu_ac(ctx);
         let value = self.on_bus(|bus| match w {
@@ -373,6 +399,9 @@ impl Fab {
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
         self.dsp_first(pa);
+        if self.dsp_out && self.out_meets(pa, true) && self.write_plain(pa, w.bytes(), value) {
+            return Ack::OK;
+        }
         let may = self.may_rest();
         let ac = self.cpu_ac(ctx);
         self.on_bus(|bus| match w {
@@ -448,7 +477,10 @@ impl Fab {
     pub fn device_phase(&mut self, now: Time) {
         self.cx.now = now.0;
         self.cx.steps = now.0 / crate::TIME_BASE.ticks_per_step();
-        let needs = core::mem::take(&mut self.needs);
+        let needs = match core::mem::take(&mut self.needs) {
+            Needs::Look => Needs::Nothing,
+            needs => needs,
+        };
         if self.held() {
             // in reset nothing of the chip runs
             let _ = self.cx.fx.take_touched();
@@ -456,14 +488,19 @@ impl Fab {
             return;
         }
         let touched = self.cx.fx.touched();
-        if now < self.due && !touched && needs == Needs::Nothing {
+        let met = touched || needs != Needs::Nothing;
+        if now < self.due && !met {
             return;
         }
-        if touched || needs != Needs::Nothing || now >= self.dsp_due() {
-            self.run_dsp(now);
+        if self.dsp_out {
+            self.out_begins(now, met);
+        }
+        if met || now >= self.dsp_due() {
+            self.dsp_to_phase(now, met);
             let asked = touched || needs == Needs::Near;
             if !asked && now < self.devs_due && !core::mem::take(&mut self.dsp_moved) {
                 // a beat of the DSP's alone, in which its core reached memory only: nothing else is due or was asked
+                self.out_rests(now);
                 self.due = self.devs_due.min(self.dsp_due());
                 return;
             }
@@ -526,6 +563,7 @@ impl Fab {
         );
         self.rest_due = self.d.next_due_beside(self.far_due);
         self.devs_due = self.d.next_due_from(self.rest_due);
+        self.out_goes(now);
         self.due = self.devs_due.min(self.dsp_due());
     }
 
@@ -571,6 +609,7 @@ impl Fab {
     /// in the boot device's place is laid again ([`Boot`]); where none is at hand the run stops in words, after `what`.
     /// The reset takes no time.
     pub(crate) fn restart(&mut self, warm: Option<u16>, what: &str) {
+        self.out_leaves(self.now());
         let found;
         let boot = core::mem::replace(&mut self.boot, Boot::Unknown);
         let start = match &boot {
@@ -619,6 +658,7 @@ impl Fab {
     fn retune(&mut self, now: Time) {
         let tree = self.d.tree();
         if tree != self.tree {
+            self.out_leaves(now);
             self.tree = tree;
             self.sdram = tree.sdram();
             self.selects = Selects::default();
@@ -648,6 +688,7 @@ impl Fab {
             self.dsp_released(now);
         }
         if o.has(Orders::PERIPHERALS) && self.d.clkm.rstct2 == 0 {
+            self.out_leaves(now);
             self.d.reset_peripherals(&mut self.cx);
             self.drain();
         }
@@ -795,12 +836,13 @@ impl Fab {
     /// it, the amplifier those of its port, and nobody the others'. Whether anything went out or a frame began.
     fn serial_ports(&mut self) -> bool {
         let now = self.now();
-        let d = &mut *self.d;
         let mut moved = false;
-        if let Some(far) = d.codec_clocks()
-            && far != d.mcbsps[0].far
+        if let Some(far) = self.d.codec_clocks()
+            && far != self.d.mcbsps[0].far
         {
             moved = true;
+            self.out_leaves(now);
+            let d = &mut *self.d;
             d.mcbsps[0].set_far(far, now, &mut self.cx.fx);
             if let Some(sound) = &mut d.sound {
                 sound.end();
@@ -960,6 +1002,12 @@ impl Fab {
         let mut moved = false;
         while let Some(mut b) = self.d.dma.next_burst() {
             moved = true;
+            if self.dsp_out {
+                let (from, to, _) = b.element();
+                if matches!(from >> 24, 0xE0 | 0xE1) || matches!(to >> 24, 0xE0 | 0xE1) {
+                    self.out_leaves(now);
+                }
+            }
             if self.camera_words(&mut b, now) {
                 continue;
             }
@@ -999,6 +1047,9 @@ impl Fab {
         self.d.stirred = true;
         self.late.unwatched();
         self.fetch.id = u32::MAX;
+        if let Some(o) = self.out.as_deref_mut() {
+            o.loaded();
+        }
     }
 }
 

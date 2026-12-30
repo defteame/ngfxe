@@ -47,7 +47,7 @@ const WINDOW: u32 = 0xE100_0000;
 /// A page of [`Pages`].
 const PAGE: u32 = 1 << 12;
 /// The most bytes of the DMA's that move in one go.
-const ROW: usize = 512;
+pub(crate) const ROW: usize = 512;
 
 /// How the traffic controller lays the bytes of the DSP's words into the MPU's memory \[C:doc: SPRU890A tables 87 and
 /// 88\].
@@ -98,6 +98,13 @@ pub struct Pages {
     pages: [Page; 64],
     /// The order the traffic controller lays bytes in.
     order: Order,
+}
+
+impl Pages {
+    /// The pages are looked up anew, the order kept.
+    pub(crate) fn forgets(&mut self) {
+        self.pages = [NONE; 64];
+    }
 }
 
 /// A page: the DSP's page number above the write's bit, its store and the offset there.
@@ -209,6 +216,12 @@ impl Fab {
                 offset: offset - first,
             };
         }
+        if self.log.is_some() {
+            let end = if whole { offset + to_end } else { offset | 1 };
+            self.page_here(b.store, offset, at);
+            self.page_here(b.store, if whole { offset - first } else { offset }, at);
+            self.page_here(b.store, end, at);
+        }
         Ok((b.store, offset))
     }
 
@@ -240,6 +253,9 @@ impl Fab {
             return self.rom.word(word);
         }
         let (store, at) = self.dsp_outside(b, false).ok()?;
+        if self.log.is_some() {
+            self.note_read(store, at);
+        }
         self.dsp_stored(store, at, self.places.order.data())
     }
 
@@ -266,6 +282,9 @@ impl Fab {
             Ok((store, at)) => Ok((store, at, self.places.order.data())),
             Err(Missed::Nothing) => Err(BusFault::Unmapped),
             Err(Missed::Fault(cause)) => {
+                if self.halts() {
+                    return Err(BusFault::Stall);
+                }
                 self.d.side.mmu.faults(b, cause, &mut self.cx.fx);
                 self.cx.fx.touch();
                 self.drain();
@@ -287,7 +306,7 @@ impl Fab {
             return None;
         }
         let known = self.rom.word(word);
-        if known.is_none() {
+        if known.is_none() && !self.halts() {
             let s = &mut self.d.side.s;
             s.rom_gaps = s.rom_gaps.wrapping_add(1);
             let n = s.rom_gaps;
@@ -321,8 +340,16 @@ impl Fab {
     }
 
     /// A word at `port`, read, or `value` written.
-    fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
+    pub(crate) fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
         self.words_first();
+        if self.log.is_some() && crate::ahead::shares(port) {
+            return self.port_noted(port, value, pc);
+        }
+        self.port_access(port, value, pc)
+    }
+
+    /// The access itself.
+    pub(crate) fn port_access(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
         let window = port & !(port::WINDOW - 1);
         if window != port::DMA {
             // the core returns after this bundle: a line or a due may have moved
@@ -473,6 +500,9 @@ impl Fab {
         }
         let mut row = [0; ROW];
         let row = &mut row[..len];
+        if self.log.is_some() {
+            self.note_reads(from, a as u32, len);
+        }
         match self.stores.bytes(from).get(a..a + len) {
             Some(bytes) => row.copy_from_slice(bytes),
             None => return 0,
@@ -481,6 +511,9 @@ impl Fab {
             for [high, low] in row.as_chunks_mut::<2>().0 {
                 core::mem::swap(high, low);
             }
+        }
+        if self.log.is_some() {
+            self.note_writes(to, b as u32, row);
         }
         match self.stores.bytes_mut(to).get_mut(b..b + len) {
             Some(bytes) => bytes.copy_from_slice(row),
@@ -602,8 +635,12 @@ impl C55xBus for Fab {
                     }
                 }
             };
-            let bytes = self.stores.bytes(store);
             let from = if b < RAM { b } else { b % PAGE };
+            if self.log.is_some() && from < end {
+                let to = end.min(from + (buf.len() - n) as u32);
+                self.note_fetch(store, first.wrapping_add(from), first.wrapping_add(to));
+            }
+            let bytes = self.stores.bytes(store);
             for (out, at) in buf[n..].iter_mut().zip(from..end) {
                 let Some(&byte) = bytes.get(first.wrapping_add(at ^ x) as usize) else {
                     return n;
@@ -622,6 +659,9 @@ impl C55xBus for Fab {
             Ok(place) => place,
             Err(fault) => return self.dsp_rom_word(word).ok_or(fault),
         };
+        if self.log.is_some() {
+            self.note_read(store, at);
+        }
         self.dsp_stored(store, at, x).ok_or(BusFault::Unmapped)
     }
 
@@ -631,15 +671,19 @@ impl C55xBus for Fab {
             self.words_first();
         }
         let (store, at, x) = self.dsp_word(word << 1, true)?;
+        let raw = if x == 0 {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        };
+        if self.log.is_some() {
+            self.note_write(store, at, raw);
+        }
         let at = at as usize;
         let Some(to) = self.stores.bytes_mut(store).get_mut(at..at + 2) else {
             return Err(BusFault::Unmapped);
         };
-        to.copy_from_slice(&if x == 0 {
-            value.to_be_bytes()
-        } else {
-            value.to_le_bytes()
-        });
+        to.copy_from_slice(&raw);
         if store != self.dsp_ram {
             // the MPU's translated code may lie there
             self.stores.mark_dirty(store, at as u32, 2);
@@ -656,6 +700,7 @@ impl C55xBus for Fab {
         if port & !(port::WINDOW - 1) == port::CLOCKS && self.d.kept[DSP_CLKM].take_any_written() {
             let (ckctl, idlect2) = crate::dsp::clock_registers(&self.d);
             let at = self.d.side.at;
+            self.note_taken();
             self.d.side.set_clocks(ckctl, idlect2, at, &mut self.cx.fx);
             self.d.give_dsp_clocks(at);
         }
@@ -663,6 +708,7 @@ impl C55xBus for Fab {
     }
 
     fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
+        let _ = self.halts();
         if self.prints {
             self.cx.fx.print(Stream::Stderr, format_args!("dsp       {e}"));
         }
@@ -680,8 +726,10 @@ impl C55xBus for Fab {
         self.words_first();
         let s = &mut self.d.side.s;
         s.istr = s.icr;
-        self.d.clkm.dsp_idle = s.istr == DOMAINS;
-        let waits = s.istr & CPU_DOMAIN != 0;
+        let (whole, waits) = (s.istr == DOMAINS, s.istr & CPU_DOMAIN != 0);
+        if core::mem::replace(&mut self.d.clkm.dsp_idle, whole) != whole {
+            self.note_idle();
+        }
         // the core returns after this bundle: an interrupt taken next ends its domain's idle
         self.cx.fx.touch();
         Some(waits)

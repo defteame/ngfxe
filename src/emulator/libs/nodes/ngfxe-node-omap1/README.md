@@ -11,7 +11,8 @@ chip's register blocks as TI's documents describe them. A block is a model of `n
 its accesses (`map`, `catchall`). The clock manager's registers give every block its clock (`clocks`). The DSP runs
 beside the MPU: the C55x core in its second revision, with TI's extensions for image and video (`ngfxe-ip-tiku`'s
 `hwe`), on its own memories, blocks and management unit (`dsp`, `dsp_bus`, `dsp_run`); what its boot ROM leaves behind
-stands in the ROM's place.
+stands in the ROM's place. With the switch `app-two-cores` it runs ahead on a processor core of its own, on a second
+fabric with copies of the blocks it reaches (`beside`, `ahead`, `far`).
 
 Of the board's parts the DiskOnChip, a memory card in its slot (`card`), the keys (`keys`), the displays (`screens`)
 and, on I²C, the audio codec and the keyboard's controller answer. The codec and the amplifier behind it hang on the

@@ -622,7 +622,7 @@ impl Omap1Node {
         if mode == MpuXlatMode::Off {
             return Ok(());
         }
-        let spawn = self.spawn.as_ref().filter(|_| !setup.here);
+        let spawn = self.accel.spawn.as_ref().filter(|_| !setup.here);
         let execs = [executor(spawn)?, executor(spawn)?];
         arena(f);
         let x = MpuXlat::new(f, execs, mode, &setup)?;

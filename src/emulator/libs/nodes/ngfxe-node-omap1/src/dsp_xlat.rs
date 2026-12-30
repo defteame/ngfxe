@@ -112,6 +112,34 @@ fn window(f: &mut Fab) {
     }
 }
 
+/// The second fabric `f` ([`crate::ahead`]) has a translator for its DSP's code, the blocks made on `spawn`'s threads.
+pub(crate) fn second_xlat(f: &mut Fab, spawn: Option<&ngfxe_emu_core::build::Spawner>) {
+    if let Some(core) = f.dsp.as_deref()
+        && let Ok(exec) = executor(spawn)
+    {
+        let x: DspXlat = Box::new(translator(exec, core.config()));
+        window(f);
+        f.dsp_xlat = Some(x);
+    }
+}
+
+/// The blocks `f`'s translator made since `told`, for the other fabric's, `most` bytes of them at most.
+pub(crate) fn blocks_since(f: &Fab, told: &mut Option<usize>, most: usize) -> alloc::vec::Vec<u8> {
+    f.dsp_xlat
+        .as_deref()
+        .map(|x| x.profile_since(told, most))
+        .unwrap_or_default()
+}
+
+/// `f`'s translator makes the blocks that the other fabric's told of when it first meets them.
+pub(crate) fn blocks_told(f: &mut Fab, blocks: &[u8]) {
+    if !blocks.is_empty()
+        && let Some(x) = f.dsp_xlat.as_deref_mut()
+    {
+        let _ = x.warm_from(blocks);
+    }
+}
+
 impl Omap1Node {
     /// Turns the DSP's translator on or off.
     ///
@@ -119,6 +147,13 @@ impl Omap1Node {
     ///
     /// No executor for this host: the DSP's code is interpreted.
     pub fn set_dsp_xlat(&mut self, on: bool) -> Result<(), String> {
+        self.fab.out_whole(crate::beside::Why::Whole);
+        let done = self.dsp_xlat_turned(on);
+        self.two_cores_xlat();
+        done
+    }
+
+    fn dsp_xlat_turned(&mut self, on: bool) -> Result<(), String> {
         self.fab.late.unwatched();
         if !on {
             // its profile goes to the next one
@@ -133,7 +168,7 @@ impl Omap1Node {
                     x.rebind();
                     x
                 }
-                None => Box::new(translator(executor(self.spawn.as_ref())?, core.config())),
+                None => Box::new(translator(executor(self.accel.spawn.as_ref())?, core.config())),
             };
             self.dsp_ahead.give(&mut x);
             window(&mut self.fab);

@@ -2,6 +2,10 @@
 
 //! A line ([`crate::line`]) between two threads of one process that share nothing else, as a page's two workers do: one
 //! order at a time and a ring of so many items. The native tests and tools run a second node over it as a browser does.
+//!
+//! An end that waits sleeps at once ([`line`]), or looks again and again for a while first ([`line_that_looks`]): where
+//! the two have to do with each other every few microseconds, most waits are shorter than the system's way to wake a
+//! thread.
 
 // the times are for the split's account and the report alone
 #![allow(clippy::disallowed_types, clippy::disallowed_methods)]
@@ -12,7 +16,7 @@ use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::time::Duration;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use ngfxe_emu_core::build::Spawner;
 use ngfxe_emu_core::line::{FarLine, Look, NearLine, Until};
@@ -35,29 +39,53 @@ struct Held {
     taken: u32,
     step: u32,
     waits: bool,
+    /// How many ends sleep.
+    sleep: u32,
     /// The near end, or the far end's thread, has gone.
     closed: bool,
     gone: bool,
 }
 
-/// One end.
-struct End(Arc<(Mutex<Held>, Condvar)>, Since);
+/// Looks before an end of [`line_that_looks`] sleeps, some tens of microseconds in all, and the pause between two.
+const LOOKS: u32 = 400;
+const PAUSE: u32 = 24;
+
+/// One end, and how often it looks before it sleeps.
+struct End(Arc<(Mutex<Held>, Condvar)>, Since, u32);
 
 impl End {
     /// `f` on what is held, again and again until it gives something.
     fn until<R>(&self, mut f: impl FnMut(&mut Held) -> Option<R>) -> R {
         let (m, bell) = &*self.0;
-        let mut h = m.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut looks = 0;
         loop {
+            let mut h = m.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(r) = f(&mut h) {
-                bell.notify_all();
+                if h.sleep != 0 {
+                    bell.notify_all();
+                }
                 return r;
             }
-            h = bell
-                .wait_timeout(h, Duration::from_millis(100))
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
+            looks += 1;
+            if looks < self.2 {
+                drop(h);
+                (0..PAUSE).for_each(|_| core::hint::spin_loop());
+            } else {
+                self.sleeps(h, 100);
+            }
         }
+    }
+
+    /// Sleeps until the other end does something, `ms` milliseconds at most.
+    fn sleeps(&self, mut h: MutexGuard<'_, Held>, ms: u64) {
+        h.sleep += 1;
+        let mut h = self
+            .0
+            .1
+            .wait_timeout(h, Duration::from_millis(ms))
+            .unwrap_or_else(PoisonError::into_inner)
+            .0;
+        h.sleep -= 1;
     }
 
     fn with(&self, f: impl FnOnce(&mut Held)) {
@@ -81,7 +109,7 @@ impl NearLine for Near {
     }
     fn last(&mut self, order: &[u8]) -> bool {
         let from = self.clock();
-        let End(_, since) = &self.0;
+        let End(_, since, _) = &self.0;
         self.0.until(|h| {
             if h.gone || h.order.is_none() {
                 h.order = Some(order.to_vec());
@@ -158,15 +186,22 @@ impl FarLine for Far {
         self.0.with(|h| h.saved = Some(state.to_vec()));
     }
     fn rest(&mut self, until: Until) {
-        let (m, bell) = &*self.0.0;
-        let h = m.lock().unwrap_or_else(PoisonError::into_inner);
-        let there = match until {
-            Until::Step(s) => h.step.wrapping_sub(s) as i32 >= 0,
-            Until::Room => h.words.len() < h.room,
-            Until::Order => false,
-        };
-        if h.order.is_none() && !h.closed && !there {
-            drop(bell.wait_timeout(h, Duration::from_millis(20)));
+        for look in 0..=self.0.2 {
+            let h = self.0.0.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let there = match until {
+                Until::Step(s) => h.step.wrapping_sub(s) as i32 >= 0,
+                Until::Room => h.words.len() < h.room,
+                Until::Order => false,
+            };
+            if h.order.is_some() || h.closed || there {
+                return;
+            }
+            if look == self.0.2 {
+                self.0.sleeps(h, 20);
+            } else {
+                drop(h);
+                (0..PAUSE).for_each(|_| core::hint::spin_loop());
+            }
         }
     }
     fn clock(&mut self) -> u64 {
@@ -300,6 +335,25 @@ pub fn shared(near: Box<dyn NearLine>, every: u32) -> Box<dyn NearLine> {
 pub fn line(
     core: &Spawner,
     items: usize,
+    serve: impl FnMut(&mut dyn FarLine) -> bool + Send + 'static,
+) -> Box<dyn NearLine> {
+    laid(core, items, 0, serve)
+}
+
+/// [`line`], each end of which looks for some tens of microseconds before it sleeps.
+#[must_use]
+pub fn line_that_looks(
+    core: &Spawner,
+    items: usize,
+    serve: impl FnMut(&mut dyn FarLine) -> bool + Send + 'static,
+) -> Box<dyn NearLine> {
+    laid(core, items, LOOKS, serve)
+}
+
+fn laid(
+    core: &Spawner,
+    items: usize,
+    looks: u32,
     mut serve: impl FnMut(&mut dyn FarLine) -> bool + Send + 'static,
 ) -> Box<dyn NearLine> {
     let held = Held {
@@ -311,13 +365,14 @@ pub fn line(
         taken: 0,
         step: 0,
         waits: false,
+        sleep: 0,
         closed: false,
         gone: false,
     };
     let held = Arc::new((Mutex::new(held), Condvar::new()));
-    let mut far = Far(End(Arc::clone(&held), Since::now()));
+    let mut far = Far(End(Arc::clone(&held), Since::now(), looks));
     core.spawn(Box::new(move || while serve(&mut far) {}));
-    Box::new(Near(End(held, Since::now())))
+    Box::new(Near(End(held, Since::now(), looks)))
 }
 
 #[cfg(test)]

@@ -12,6 +12,8 @@ mod support;
 
 use ngfxe_cpu_arm::{ArmBus as _, Data};
 use ngfxe_cpu_c55x::C55xBus as _;
+use ngfxe_emu_core::build::Spawner;
+use ngfxe_emu_core::line::{FarLine, Lines};
 use ngfxe_emu_core::surface::Switch;
 use ngfxe_emu_core::xlat::store::Key;
 use ngfxe_emu_core::{Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
@@ -22,6 +24,7 @@ use ngfxe_isa_c55x::operand::{ar_indirect, dual_indirect};
 use ngfxe_isa_c55x::table::Qual;
 use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE};
+use ngfxe_subsys_lead3::pipe;
 use support::{bytes, ms};
 
 /// Where the MPU's program lies and starts, and where it leaves the last command it had.
@@ -1393,5 +1396,179 @@ fn a_saved_node_goes_on_with_its_dsp() {
             run(&mut b, ms(5));
             same(&mut a, &mut b);
         }
+    }
+}
+
+/// What the switch for the DSP's second fabric is told besides: how far it goes ahead, in microseconds, and which of
+/// its times it is set back or brought home for no reason. The words that begin with a line's ([`lines`]) have it at one's
+/// far end, the others by turns.
+const AHEAD: [&str; 19] = [
+    "turns",
+    "turns lead.1",
+    "turns lead.137",
+    "turns lead.20000",
+    "turns back.3",
+    "turns home.2",
+    "turns random.7",
+    "turns lead.90 random.8",
+    "line:16384 made",
+    "line:16384 made pays lead.1",
+    "line:7 made pays lead.137",
+    "line:40 made pays back.3",
+    "line:16384 made pays home.2",
+    "line:300 made pays random.7",
+    "line:16384 made pays lead.90 random.8",
+    "goes:30 made",
+    "goes:900 made pays lead.200",
+    "goes:5000 made pays random.9",
+    "shared:3 made",
+];
+
+/// A line as `way` has it: with room for so many items, to a processor core that goes after so many calls, or to one
+/// that others take at every so many questions for it.
+#[expect(clippy::disallowed_methods, reason = "the host's cores are the test's threads")]
+fn lines(way: &str) -> Option<Lines> {
+    let (kind, n) = way.split_once(':')?;
+    let (kind, n) = (kind.to_string(), n.parse().unwrap());
+    Some(Lines::new(move || {
+        let core = Spawner::new(|job| {
+            std::thread::spawn(job);
+        });
+        let serve = |l: &mut dyn FarLine| {
+            let mut order = Vec::new();
+            l.order(&mut order);
+            ngfxe_node_omap1::serve(l, &order, None)
+        };
+        Some(match kind.as_str() {
+            "line" => pipe::line_that_looks(&core, n, serve),
+            "goes" => pipe::line_that_goes(&core, 1 << 14, n as u32, serve),
+            _ => pipe::shared(pipe::line(&core, 1 << 14, serve), n as u32),
+        })
+    }))
+}
+
+/// The node `start` builds with its DSP on a second fabric that is told `words`.
+fn ahead(start: impl Fn() -> Omap1Node, words: &str) -> Omap1Node {
+    let line = words.split_whitespace().next().and_then(lines);
+    let words = words.split_whitespace().skip(usize::from(line.is_some()));
+    let mut n = start();
+    n.lend_line(line);
+    assert!(n.set_speed("app-two-cores", true));
+    for word in words {
+        assert!(n.set_speed(&format!("app-two-cores.{word}"), true), "{word}");
+    }
+    n
+}
+
+/// Where the node of `start` with its DSP on a second fabric, told each of `ways` ([`AHEAD`]), leaves another state than
+/// one with it beside the machine, its code translated or not (`on`).
+fn apart(start: impl Fn() -> Omap1Node, ways: &[&str], on: bool) -> Vec<String> {
+    let times = [Time(ms(1).0 + 4_321), Time(ms(3).0 + 55), ms(8)];
+    let (mut wrong, mut plain) = (Vec::new(), start());
+    plain.set_dsp_xlat(on).unwrap();
+    let whole = times.map(|t| {
+        run(&mut plain, t);
+        saved(&mut plain)
+    });
+    for words in ways {
+        let mut n = ahead(&start, words);
+        n.set_dsp_xlat(on).unwrap();
+        for (t, whole) in times.iter().zip(&whole) {
+            run(&mut n, *t);
+            let both = whole.iter().zip(saved(&mut n));
+            let names: Vec<_> = both.filter(|(a, b)| **a != *b).map(|(a, _)| &a.0).collect();
+            // where it goes out only when that pays, a busy host may keep it at home
+            let goes = words.contains("turns") || words.contains("pays");
+            let never = goes && *t == ms(8) && n.two_cores_stats().unwrap().outs == 0;
+            if never || !names.is_empty() {
+                let lines = n.two_cores_lines();
+                wrong.push(format!("\"{words}\", translated {on}, {}: {names:?} {lines:?}", t.0));
+                break;
+            }
+        }
+    }
+    wrong
+}
+
+/// A DSP that runs ahead of the machine on a second fabric leaves what one beside it does, whatever it is told, for
+/// the interpreter and for the translated blocks.
+#[test]
+fn a_dsp_on_a_second_fabric_changes_nothing() {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let one = || {
+        let mut wrong = Vec::new();
+        loop {
+            let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(start) = starts().nth(n / 2) else {
+                break wrong;
+            };
+            let these = apart(start, &AHEAD, !n.is_multiple_of(2));
+            wrong.extend(these.into_iter().map(|w| format!("program {}, {w}", n / 2)));
+        }
+    };
+    let wrong: Vec<String> = std::thread::scope(|s| {
+        let all = [s.spawn(one), s.spawn(one), s.spawn(one), s.spawn(one)];
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// The same for a DSP whose DMA feeds a serial port word after word, set back again and again: what the DMA moved since
+/// is moved once and counted once.
+#[test]
+fn a_second_fabric_set_back_beside_its_dma_changes_nothing() {
+    const SET_BACK: [&str; 5] = [
+        "turns back.3",
+        "turns random.7",
+        "line:16384 made pays home.2",
+        "line:300 made pays random.7",
+        "goes:5000 made pays lead.90 random.8",
+    ];
+    let port = |of: u32| mcbsp::DSP_BASES[0] + of;
+    for mpu in [Mpu::Polls, Mpu::Sleeps] {
+        let start = || {
+            let mut n = node_beside(mpu, &paced(), 9, true);
+            // the channel is on before the port's first event
+            run(&mut n, Time(ms(1).0 / 2));
+            // the port's clock, `DSP_IDLECT2`'s `EN_XORPCK`
+            poke(&mut n, 0xE100_8008, 1 << 1);
+            settle(&mut n);
+            for (of, v) in [
+                (mcbsp::SRGR1, 1),
+                (mcbsp::PCR, mcbsp::CLKXM | mcbsp::FSXM),
+                (mcbsp::SPCR2, mcbsp::GRST),
+                (mcbsp::SPCR2, mcbsp::GRST | mcbsp::RST | 3 << 4),
+            ] {
+                poke(&mut n, port(of), v);
+            }
+            n
+        };
+        for on in [false, true] {
+            let mut plain = start();
+            run(&mut plain, ms(8));
+            let moved = plain.fab().d.side.dma.n_elements;
+            assert!(moved > 500, "{mpu:?}: {moved} words in 8 ms");
+            let wrong = apart(start, &SET_BACK, on);
+            assert!(wrong.is_empty(), "{mpu:?}, {}:\n{}", wrong.len(), wrong.join("\n"));
+        }
+    }
+}
+
+/// Cut anywhere it does not run otherwise, and its lines tell how often it was out.
+#[test]
+fn the_cuts_of_a_run_do_not_change_a_second_fabric() {
+    for start in starts() {
+        let (mut whole, mut cut) = (start(), ahead(&start, "turns lead.300"));
+        run(&mut whole, ms(3));
+        let mut t = cut.now().0;
+        for step in (0u64..).map(|k| 1 + (k * 7_919) % 10_007) {
+            t = (t + step).min(ms(3).0);
+            run(&mut cut, Time(t));
+            if t == ms(3).0 {
+                break;
+            }
+        }
+        same(&mut whole, &mut cut);
+        assert!(cut.two_cores_lines()[0].starts_with("two-cores the DSP was out "));
     }
 }

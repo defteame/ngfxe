@@ -35,6 +35,8 @@ extern crate alloc;
 
 use ngfxe_emu_core::{ClockDomain, TimeBase};
 
+mod ahead;
+mod beside;
 pub mod bluetooth;
 mod board;
 pub mod boot;
@@ -58,6 +60,7 @@ mod dsp_xlat;
 #[path = "dsp_xlat_none.rs"]
 mod dsp_xlat;
 pub mod fabric;
+mod far;
 pub mod flash_host;
 pub mod images;
 pub mod infrared;
@@ -95,11 +98,13 @@ mod xlat_profile;
 #[path = "xlat_profile_none.rs"]
 mod xlat_profile;
 
+pub use beside::TwoCoresStats;
 pub use board::{
     BluetoothFacts, BoardFacts, CameraFacts, CameraSensor, KeyboardFacts, LinkPins, TouchFacts, WlanFacts, board_facts,
 };
 pub use builder::Omap1Builder;
 pub use config::Omap1Options;
+pub use far::{MAKE, serve};
 pub use node::Omap1Node;
 pub use xlat_profile::plain_profile;
 

@@ -236,6 +236,23 @@ impl Timed {
         }
     }
 
+    /// Turns on the engine's speed switches `names`, by commas (`ngfxe-node-omap1`'s `levers.rs`), before the first step.
+    pub(crate) fn engine_on(&mut self, names: &str) -> Result<(), String> {
+        for name in names.split(',') {
+            if !ngfxe_emu_core::PhoneIo::set_speed(self.a.machine.node_mut(1), name, true) {
+                return Err(format!("--engine {name}: no switch of the engine's"));
+            }
+        }
+        Ok(())
+    }
+
+    /// What the engine's DSP on a core of its own did, as lines.
+    pub(crate) fn engine_report(&self) -> Vec<String> {
+        self.engine()
+            .map(ngfxe_node_omap1::Omap1Node::two_cores_lines)
+            .unwrap_or_default()
+    }
+
     /// The translators warmed from an earlier session's profile, before the first step.
     ///
     /// # Errors
@@ -449,7 +466,7 @@ fn clock() -> String {
 
 /// The options of `phone` that a value follows.
 #[cfg(not(target_arch = "wasm32"))]
-const VALUED: [&str; 12] = [
+const VALUED: [&str; 13] = [
     "--to",
     "--card",
     "--rtc",
@@ -460,6 +477,7 @@ const VALUED: [&str; 12] = [
     "--mpu-xlat",
     "--dsp-xlat",
     "--modem",
+    "--engine",
     "--warm",
     "--keep",
 ];
@@ -497,15 +515,16 @@ fn seconds(name: &str, list: Option<String>, to: u64) -> Result<Vec<u64>, String
 }
 
 /// `phone NOR NAND --to SECONDS [--card FILE] [--rtc "SECONDS MAR HAR CAL"] [--keys LIST] [--shots FOLDER] [--copies SECONDS,...] [--every-access]
-/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off] [--modem SWITCH,...] [--warm FILE] [--keep FILE]`:
+/// [--pages SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD]]] [--dsp-xlat on|off] [--modem SWITCH,...] [--engine SWITCH,...]
+/// [--warm FILE] [--keep FILE]`:
 /// each second of the phone's time with the host's clock at its end, the machine's thread's and the whole process's
 /// processor time, and the counts. The pictures are kept and the copies of the machine timed between the seconds, three
 /// at each of `--copies`, with the sum of its whole state.
 /// `--every-access` lets no access go on without a device phase. `--pages` shows how the engine's software maps its
 /// memory and where its MPU runs ([`crate::pages`]). `--mpu-xlat` says how the engine's MPU runs ([`Timed::mpu_xlat`]);
 /// a run found different fails the command. `--dsp-xlat` says how its DSP runs ([`Timed::dsp_xlat`]).
-/// `--modem` turns on speed switches of the modem's ([`Timed::modem`]). `--warm` gives
-/// the translators an earlier run's profile, `--keep` writes this run's at its end. What it doesn't know, or can't use,
+/// `--modem` turns on speed switches of the modem's ([`Timed::modem`]), `--engine` the engine's
+/// ([`Timed::engine_on`]). `--warm` gives the translators an earlier run's profile, `--keep` writes this run's at its end. What it doesn't know, or can't use,
 /// ends the command before the phone starts.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn main(args: &[String]) -> Result<(), String> {
@@ -545,6 +564,9 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
     }
     if let Some(names) = value("--modem") {
         t.modem(&names)?;
+    }
+    if let Some(names) = value("--engine") {
+        t.engine_on(&names)?;
     }
     let cpu = || {
         let ns = |n: Option<u64>| n.unwrap_or(0) as f64 / 1e6;
@@ -595,7 +617,7 @@ pub(crate) fn main(args: &[String]) -> Result<(), String> {
         std::fs::write(&to, &kept).map_err(|e| format!("{to}: {e}"))?;
         println!("PROFILE {} bytes", kept.len());
     }
-    for l in t.modem_report() {
+    for l in t.modem_report().iter().chain(&t.engine_report()) {
         println!("{l}");
     }
     if let Some(lines) = t.dsp_xlat_report() {

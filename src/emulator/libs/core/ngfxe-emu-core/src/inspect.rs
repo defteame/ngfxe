@@ -183,4 +183,6 @@ pub mod names {
     pub const SECOND_CORE: &str = "second-core";
     /// [`SECOND_CORE`]'s counter: how long it ran there so far, machine time in milliseconds.
     pub const SECOND_CORE_MS: &str = "ms";
+    /// ... whether that core went with it: 1, and it stays on the machine's thread from then on.
+    pub const SECOND_CORE_LOST: &str = "lost";
 }

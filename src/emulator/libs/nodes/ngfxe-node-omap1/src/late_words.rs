@@ -183,7 +183,9 @@ impl Fab {
             self.drain();
             self.codec_words();
             self.requests(t);
+            self.moves_begin(t, true);
             self.dsp_dma(t);
+            self.moves_end();
             self.late.n += 1;
         }
         self.late.until = until;

@@ -88,6 +88,9 @@ pub(crate) fn core() -> Box<Core> {
 impl Fab {
     /// When the DSP next needs the node.
     pub(crate) fn dsp_due(&self) -> Time {
+        if self.dsp_out {
+            return self.out_due();
+        }
         let side = &self.d.side;
         let Some(core) = self.dsp.as_deref().filter(|_| side.runs()) else {
             return Time::NEVER;
@@ -108,7 +111,9 @@ impl Fab {
 
     /// The DSP brought to `to`.
     pub(crate) fn run_dsp(&mut self, to: Time) {
-        if self.d.side.runs() {
+        if self.dsp_out {
+            self.out_run(to, true);
+        } else if self.d.side.runs() {
             self.dsp_runs(to, false);
         }
     }
@@ -120,6 +125,9 @@ impl Fab {
     /// The codec's words up to a time have no phase either where nothing sees them ([`crate::late_words`]): the run goes
     /// over them, and they go before anything that could see them.
     pub(crate) fn dsp_alone(&mut self, h: Time) -> Time {
+        if self.dsp_out {
+            return self.out_alone(h);
+        }
         let now = self.cx.now;
         if self.d.side.runs() && !self.cx.fx.touched() {
             let due = self.words_late();
@@ -168,6 +176,7 @@ impl Fab {
     #[inline(never)]
     fn dsp_runs(&mut self, to: Time, alone: bool) {
         // out of the fabric while it runs on it
+        let from = self.out_paces();
         let Some(mut core) = self.dsp.take() else { return };
         let (touched, needs) = (self.cx.fx.take_touched(), core::mem::take(&mut self.needs));
         self.dsp_sees(&mut core);
@@ -179,6 +188,9 @@ impl Fab {
         self.needs = needs;
         if touched {
             self.cx.fx.touch();
+        }
+        if let Some(from) = from {
+            self.out_paced(from);
         }
     }
 
@@ -210,15 +222,20 @@ impl Fab {
                 turns = if at > when { 1 } else { turns + 1 };
                 when = at;
                 if turns == TURNS {
+                    if self.halts() {
+                        return;
+                    }
                     self.cx
                         .fx
                         .invariant("the DSP's own blocks found work at one time without end (loop cut)");
                     return;
                 }
                 self.dsp_moved = true;
+                self.notes_for(Some((waits, at)));
                 self.d.side.advance(at, &mut self.cx);
                 self.drain();
                 self.dsp_dma(at);
+                self.notes_for(None);
                 self.dsp_sees_dma(core);
                 if waits {
                     self.dsp_wakes(core, at);
@@ -226,16 +243,25 @@ impl Fab {
                 continue;
             }
             self.dsp_bundles(core, to.min(due));
+            self.dsp_woke += core.local().0.saturating_sub(from.0);
+            // what the DMA does now belongs to the last bundle
+            self.notes_for(Some((false, self.d.side.at)));
             self.dsp_dma(core.local());
+            self.notes_for(None);
             self.dsp_sees_dma(core);
         }
     }
 
     /// The DMA's part of a device phase at `now`: the events the phase brought. Whether there was one.
     pub(crate) fn dsp_dma_moves(&mut self, now: Time) -> bool {
+        if self.dsp_out {
+            return self.out_moves(now);
+        }
         let asked = self.d.side.asks != 0;
         if asked {
+            self.moves_begin(now, false);
             self.dsp_dma(now);
+            self.moves_end();
         }
         asked
     }
@@ -249,6 +275,8 @@ impl Fab {
                 self.dsp_moved = true;
                 let mut asks = core::mem::take(&mut side.asks);
                 let twice = core::mem::take(&mut side.twice);
+                self.note_asks(asks, twice);
+                let side = &mut *self.d.side;
                 while asks != 0 {
                     let line = asks.trailing_zeros();
                     asks &= asks - 1;
@@ -275,7 +303,7 @@ impl Fab {
                 failed = !self.dsp_element(e);
                 if !failed {
                     b.step();
-                } else if self.prints {
+                } else if !self.halts() && self.prints {
                     let n = b.channel;
                     self.cx.fx.print(
                         Stream::Stderr,
@@ -304,7 +332,9 @@ impl Fab {
             if step == Step::Ran && !core.regs().idle {
                 self.dsp_moved = true;
                 self.d.side.s.istr &= !CPU_DOMAIN;
-                self.d.clkm.dsp_idle = false;
+                if core::mem::take(&mut self.d.clkm.dsp_idle) {
+                    self.note_idle();
+                }
             }
             match step {
                 Step::Ran => RunExit::Yield,
@@ -360,7 +390,7 @@ impl Fab {
 
     /// The same at the end of a device phase, for the lines the phase moved.
     pub(crate) fn dsp_after_phase(&mut self, now: Time) {
-        if !self.d.side.runs() {
+        if !self.d.side.runs() || self.dsp_out && self.out_after_phase(now) {
             return;
         }
         let Some(mut core) = self.dsp.take() else { return };
@@ -371,6 +401,9 @@ impl Fab {
     /// The core stopped: a fetch its memory management unit has no entry for waits for the MPU; an instruction whose
     /// effect it does not know is left out where the phone is to go on; anything else stops the run in words.
     fn dsp_stops(&mut self, core: &mut Core) {
+        if self.halts() {
+            return;
+        }
         let Some(report) = core.stopped().copied() else { return };
         let fetch = matches!(
             report.stop,
@@ -427,6 +460,7 @@ impl Fab {
         if on && does != Does::Held {
             return;
         }
+        self.out_leaves(now);
         self.d.side.reset(&mut self.cx);
         self.d.clkm.dsp_idle = false;
         self.drain();
@@ -464,6 +498,7 @@ impl Fab {
 
     /// The clocks of the DSP's core and its own blocks are the registers', from `now` on.
     pub(crate) fn dsp_clocks(&mut self, now: Time) {
+        self.out_leaves(now);
         let clock = self.tree.dsp;
         if self.d.side.clock != clock {
             if let Some(core) = self.dsp.as_deref_mut() {

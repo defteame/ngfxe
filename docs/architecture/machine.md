@@ -724,6 +724,17 @@ The UPP node's DSP does it the same way (`two-cores`, off as built). The radio's
 the flash window it runs from, as a copy: a command to the die brings it home first. So does the MCU's access to a
 memory bank the DSP holds, to the word that hands banks over, and to the DSP's own DMA.
 
+The OMAP1 node's DSP, the engine's of the 9500 and the 7710, has a way of its own (`app-two-cores`, off as built), up to
+a millisecond ahead, or to the next word of the voice bus while one is on its way. A second fabric runs it, with copies
+of the mailboxes, the serial ports and the DSP's clock manager, and the pages of the memories it has reached. It notes
+what the chip would see: the words it read and wrote, its accesses to blocks, its DMA's moves, the lines it saw. The
+machine's node carries each note out where the DSP's own run would have come to it, and holds what was read against what
+stands there. Where they differ, the DSP goes back to that place on its own side, or comes home. It goes out while it is
+awake and comes home once it has slept for three milliseconds. It stays home for a time where the core is not free or
+where the split saves nothing: now and then it runs at home for a moment, so that both paces are known. The node keeps
+what the DSP went out with and all it was told since. If the other side is lost, the DSP is made again from that at
+home, at the step the phone stood at.
+
 On a page such a phone's DSP goes out only while a processor core is free for it. That is tried, not counted: the second
 worker and the machine's compute for three milliseconds, each alone and then both at once, and the core is free where
 each keeps nearly its own pace. Where it is not, the next try comes a minute later at the soonest. A page in the
@@ -749,6 +760,7 @@ DSPs to the rule.
 | the two DSPs apart: a window of pure steps, the C-DSP through it first, then the A-DSP | the TIKU node's `src/dsps_apart.rs` |
 | the A-DSP on a processor core of its own, ahead of the phone on copies, each access made and compared here in its step | the TIKU node's `src/beside.rs`, `src/second.rs`; a thread the host lends (`src/link.rs`), a page's second worker (`src/line.rs`, `@ngfxe/core`'s `src/second.ts`) |
 | the WD2 node's DSP, and the UPP node's in a phone of two nodes, on a processor core of its own, the same way, the quiet accesses made together | `ngfxe-subsys-lead3`'s `src/ahead.rs` (the DSP that runs ahead, over any node), `src/beside.rs` (the machine's node with its DSP out), `src/link.rs` (a thread), `src/line.rs` (a page's second worker); `ngfxe-node-wd2`'s and `ngfxe-node-upp`'s `src/beside.rs`, `src/second.rs`, `src/wire.rs` |
+| the OMAP1 node's DSP on a processor core of its own, ahead on a second fabric, its notes carried out here in their time | `ngfxe-node-omap1`'s `src/ahead.rs` (the fabric that runs ahead, its copies and ways back), `src/beside.rs` (the machine's side), `src/far.rs` (the line between them, a thread or a page's worker) |
 | the WD2 node's MCU: its steps together while the DSP is gated and nothing is due, the DSP's inputs sampled once, a loop that only polls passed whole, an interrupt controller's empty `SOURCE` read kept quiet; its instructions through many steps in one run of the core | `ngfxe-node-wd2`'s `src/node/plain.rs`, `src/node/wait.rs`, `src/node/stretch.rs`, `src/levers.rs` |
 | an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs`, and `src/arch/count.rs` for the TI925T |
 | translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |

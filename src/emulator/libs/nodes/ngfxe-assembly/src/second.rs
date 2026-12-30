@@ -1,22 +1,29 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A processor of a phone run ahead on a processor core the host lends, in a module of its own (`ngfxe_node_tiku::line`,
-//! `ngfxe_node_wd2::serve`, `ngfxe_node_upp::serve_second`): the service at the far end of the line, over the
-//! catalogue's boards. An order's first byte names the family whose second node it makes.
+//! `ngfxe_node_wd2::serve`, `ngfxe_node_upp::serve_second`, `ngfxe_node_omap1::serve`): the service at the far end of
+//! the line, over the catalogue's boards. An order's first byte names the family whose second node it makes.
 
 #[cfg(all(feature = "node-wd2", not(target_arch = "wasm32")))]
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ngfxe_desc::ResolvedNode;
+use ngfxe_emu_core::build::Spawner;
 use ngfxe_emu_core::line::FarLine;
+#[cfg(all(feature = "node-wd2", not(target_arch = "wasm32")))]
+use ngfxe_emu_core::line::NearLine;
 #[cfg(feature = "node-tiku")]
 use ngfxe_emu_core::line::{Look, Until};
-#[cfg(all(feature = "node-wd2", not(target_arch = "wasm32")))]
-use ngfxe_emu_core::{build::Spawner, line::NearLine};
 
 /// One service at the far end of `l`; false where the phone asked for cannot be served.
 pub fn serve(l: &mut dyn FarLine) -> bool {
+    serve_with(l, None)
+}
+
+/// [`serve`], a translator's blocks made on `spawn`'s threads where the node there has it so, else beside the run.
+fn serve_with(l: &mut dyn FarLine, spawn: Option<&Spawner>) -> bool {
+    let _ = spawn;
     #[cfg(any(feature = "node-tiku", feature = "node-wd2", feature = "node-upp"))]
     let find = |id: &str| {
         let b = ngfxe_catalogue::CATALOGUE.board(id)?;
@@ -32,6 +39,10 @@ pub fn serve(l: &mut dyn FarLine) -> bool {
     if order.first() == Some(&ngfxe_node_upp::MAKE_UPP) {
         return ngfxe_node_upp::serve_second(l, &order, find, |b| Some(ngfxe_vnet::Vnet::of_facts(b)?));
     }
+    #[cfg(feature = "node-omap1")]
+    if order.first() == Some(&ngfxe_node_omap1::MAKE) {
+        return ngfxe_node_omap1::serve(l, &order, spawn);
+    }
     #[cfg(feature = "node-tiku")]
     return ngfxe_node_tiku::line::serve(&mut Again(l, Some(order)), find);
     #[cfg(not(feature = "node-tiku"))]
@@ -42,7 +53,8 @@ pub fn serve(l: &mut dyn FarLine) -> bool {
 #[cfg(all(feature = "node-wd2", not(target_arch = "wasm32")))]
 #[must_use]
 pub fn line(core: &Spawner) -> Box<dyn NearLine> {
-    ngfxe_node_wd2::pipe::line(core, 1 << 14, serve)
+    let makes = core.clone();
+    ngfxe_node_wd2::pipe::line(core, 1 << 14, move |l| serve_with(l, Some(&makes)))
 }
 
 /// A line whose first order, read already, is there again.

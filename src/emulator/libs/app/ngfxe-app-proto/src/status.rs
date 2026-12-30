@@ -231,8 +231,8 @@ pub struct PhoneStatus {
     /// The phone's compass, where it has one: whether it is calibrating (the page asks the person to turn the phone).
     #[serde(default)]
     pub compass: CompassView,
-    /// How long a processor of the phone has run on a second core of the host's, machine time in milliseconds; omitted
-    /// where none has. It sends no status by itself.
+    /// How long the phone's processors have run on other cores of the host's, machine time in milliseconds, all of them
+    /// together; omitted where none has. It sends no status by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub second_core_ms: Option<u64>,

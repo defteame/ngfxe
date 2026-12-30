@@ -3852,6 +3852,7 @@ dependencies = [
  "ngfxe-part-usb",
  "ngfxe-part-wireless",
  "ngfxe-parts",
+ "ngfxe-subsys-lead3",
  "ngfxe-usb",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",

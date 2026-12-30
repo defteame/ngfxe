@@ -50,6 +50,8 @@ ngfxe-part-mem = { workspace = true }
 ngfxe-part-usb = { workspace = true }
 # the wireless network's controller
 ngfxe-part-wireless = { workspace = true }
+# the account and, natively, the line of a DSP that runs on a processor core of its own (src/far.rs)
+ngfxe-subsys-lead3 = { workspace = true }
 # the translator of the MPU's code: the engine, the ARM front ends and their dispatcher (src/mpu_xlat.rs)
 ngfxe-xlat = { workspace = true, optional = true }
 ngfxe-xlat-arm = { workspace = true, optional = true }

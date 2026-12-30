@@ -190,6 +190,11 @@ impl Links {
         self.held
     }
 
+    /// Whether a frame of the voice bus reaches the chip.
+    pub(crate) const fn hears(&self) -> bool {
+        self.pins.voice && !self.held
+    }
+
     /// The pin the far end wakes the node by, on MPUIO.
     pub(crate) const fn wake_in(&self) -> u32 {
         self.pins.wake_in as u32

@@ -23,8 +23,8 @@ use alloc::vec::Vec;
 use ngfxe_cpu_arm::arch::UNITS;
 use ngfxe_cpu_arm::{Arm, Ti925tPagesLe};
 use ngfxe_emu_bus::SpaceState;
-use ngfxe_emu_core::build::{NodeRefusal, Spawner};
-use ngfxe_emu_core::inspect::Inspect;
+use ngfxe_emu_core::build::{Accel, NodeRefusal};
+use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, names};
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, HostPort, Input, MediaView, Panel, PhoneIo, PortKind, ReportAsk, ReportSection,
     SoundContent, SoundStream, SurfaceParts, Switch, Tone,
@@ -45,6 +45,7 @@ use ngfxe_part_input::{cop8, tsc2046};
 use ngfxe_part_mem::{docg3, mmc};
 use ngfxe_part_wireless::{Controller, bluecore2, tnetw};
 
+use crate::beside::{TwoCoresStats, Why};
 use crate::bluetooth::{self, AIR_WAITS};
 use crate::boot::Boot;
 use crate::camera::{self, CameraPins};
@@ -56,7 +57,7 @@ use crate::infrared::{self, Infrared};
 use crate::keys::{self, KeyLine};
 use crate::levers;
 use crate::line;
-use crate::links::{self, Purx, port};
+use crate::links::{self, Links, Purx, port};
 use crate::map::KEPT;
 use crate::screens::Port;
 use crate::usb::{self, Socket};
@@ -209,9 +210,8 @@ pub struct Omap1Node {
     pub(crate) mpu_refused: Option<String>,
     /// Why the DSP's code is interpreted though its translator was switched on.
     pub(crate) dsp_refused: Option<String>,
-    /// The host's way to start a thread, for the translator's makings.
-    #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
-    pub(crate) spawn: Option<Spawner>,
+    /// The host's threads, for the translators' makings, and the core or the line it lends the DSP ([`crate::beside`]).
+    pub(crate) accel: Accel,
     /// Which of [`LATER`] the load under way has brought.
     came: [bool; LATER.len()],
     /// The board's keys on the node: each key's index in the board's set and its wire.
@@ -263,7 +263,7 @@ impl Omap1Node {
         fab: Box<Fab>,
         agents: [AgentInfo; 2],
         keys: Vec<(u16, KeyLine)>,
-        spawn: Option<Spawner>,
+        accel: Accel,
     ) -> Result<Omap1Node, NodeRefusal> {
         let (secs, mut decls) = sections(&fab.d)
             .finish()
@@ -284,7 +284,7 @@ impl Omap1Node {
             dsp_ahead: Default::default(),
             mpu_refused: None,
             dsp_refused: None,
-            spawn,
+            accel,
             came: [false; LATER.len()],
             keys,
             rest: Rest::default(),
@@ -354,9 +354,32 @@ impl Omap1Node {
 
     /// The fabric, mutably.
     pub fn fab_mut(&mut self) -> &mut Fab {
-        // whoever asks may change a model
+        self.fab.out_whole(Why::Whole);
+        self.stirs()
+    }
+
+    /// The fabric for who changes a model the DSP does not reach.
+    fn stirs(&mut self) -> &mut Fab {
         self.fab.d.stirred = true;
         &mut self.fab
+    }
+
+    /// The host lends `line` from here on ([`Accel::with_line`]), where [`crate::levers::TWO_CORES`] is turned on after it.
+    pub fn lend_line(&mut self, line: Option<ngfxe_emu_core::line::Lines>) {
+        self.accel.line = line;
+    }
+
+    /// What the DSP did on a second fabric ([`crate::levers::TWO_CORES`]); `None` where that is off.
+    #[must_use]
+    pub fn two_cores_stats(&self) -> Option<TwoCoresStats> {
+        self.fab.out.as_deref().map(|o| o.stats(self.fab.dsp_woke))
+    }
+
+    /// The same as lines for a report: nothing where it never went out.
+    #[must_use]
+    pub fn two_cores_lines(&self) -> Vec<String> {
+        let out = self.fab.out.as_deref();
+        out.map(|o| o.lines(self.fab.dsp_woke)).unwrap_or_default()
     }
 
     /// What a device phase leaves for the core: its clock, its interrupt inputs; and the agents' records.
@@ -396,6 +419,12 @@ impl Omap1Node {
         if f.held() {
             mpu.domain.gate.hold(GateReasons::RESET);
         }
+        self.dsp_gate();
+    }
+
+    /// The DSP's agent as the DSP stands.
+    fn dsp_gate(&mut self) {
+        let f = &*self.fab;
         let side = &f.d.side;
         let agent = &mut self.agents[1];
         agent.domain = f.tree.dsp.unwrap_or(f.tree.mpu);
@@ -411,6 +440,13 @@ impl Omap1Node {
     fn link_in(&mut self, at: PortId, item: LinkItem) {
         let now = self.fab.now();
         let f = &mut *self.fab;
+        match (at, &item) {
+            (port::PURX, _) => f.out_whole(Why::Whole),
+            (port::VOICE, LinkItem::Word(word)) if f.d.links.as_deref().is_some_and(Links::hears) => {
+                f.out_voice(now, *word as u16);
+            }
+            _ => {}
+        }
         let d = &mut *f.d;
         let Some(l) = d.links.as_deref_mut() else { return };
         let fx = &mut f.cx.fx;
@@ -494,6 +530,7 @@ impl Omap1Node {
         if let Some(why) = &self.dsp_refused {
             lines.push(format!("dsp       its code is interpreted: {why}"));
         }
+        lines.extend(self.two_cores_lines());
         if let Some(doc) = &f.d.doc {
             lines.push(format!(
                 "mdoc      {} page read(s), {} program(s), {} erase(s), {} command(s) not modelled",
@@ -734,6 +771,7 @@ impl Node for Omap1Node {
             self.came[n] = true;
         }
         let f = &mut *self.fab;
+        f.out_whole(Why::Whole);
         let d = &mut *f.d;
         match s {
             Sec::Ctx => f.cx.visit(v),
@@ -896,6 +934,20 @@ impl Node for Omap1Node {
         }
     }
 
+    fn settle(&mut self) {
+        if self.fab.dsp_out {
+            self.fab.out_whole(Why::Whole);
+            self.dsp_gate();
+        }
+    }
+
+    fn keep_whole(&mut self, on: bool) {
+        Node::settle(self);
+        if let Some(o) = self.fab.out.as_deref_mut() {
+            o.whole = on;
+        }
+    }
+
     fn loaded(&mut self) {
         let came = core::mem::take(&mut self.came);
         for (s, _) in LATER.into_iter().zip(came).filter(|(_, came)| !came) {
@@ -1036,7 +1088,7 @@ impl Omap1Node {
         if self.port_names().nth(port) != Some(crate::IR_PORT) {
             return None;
         }
-        self.fab_mut().d.infrared.as_deref_mut()
+        self.stirs().d.infrared.as_deref_mut()
     }
 
     /// The Bluetooth controller whose air the host port `port` is.
@@ -1044,11 +1096,7 @@ impl Omap1Node {
         if self.port_names().nth(port) != Some(crate::BT_PORT) {
             return None;
         }
-        self.fab_mut()
-            .d
-            .bluetooth
-            .as_deref_mut()
-            .map(|b| &mut b.chip.controller)
+        self.stirs().d.bluetooth.as_deref_mut().map(|b| &mut b.chip.controller)
     }
 
     /// The PC's end of the USB cable, if it is what the host port `port` is.
@@ -1056,7 +1104,7 @@ impl Omap1Node {
         if self.port_names().nth(port) != Some(crate::USB_PORT) {
             return None;
         }
-        self.fab_mut().d.socket.as_deref_mut()
+        self.stirs().d.socket.as_deref_mut()
     }
 }
 
@@ -1301,6 +1349,7 @@ impl PhoneIo for Omap1Node {
         let Switch::DspLeavesOut(on) = switch else {
             return false;
         };
+        self.fab.out_whole(Why::Whole);
         self.fab.dsp_leaves_out = on;
         true
     }
@@ -1359,12 +1408,50 @@ impl PhoneIo for Omap1Node {
 
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
         if matches!(ask, ReportAsk::Run { .. }) {
+            self.fab.out_whole(Why::Whole);
             out.push(ReportSection::of(crate::NODE, self.lines()));
         }
     }
 }
 
-impl Inspect for Omap1Node {}
+/// The DSP's place, for its inspectors.
+const DSP_AT: &str = "ape.dsp";
+
+/// What the DSP did on a core of its own ([`crate::beside`]), listed once it went out: how long, and the whole of it.
+const SECOND_CORE: [InspectorInfo; 2] = [
+    InspectorInfo {
+        at: DSP_AT,
+        name: names::SECOND_CORE,
+        kind: InspectorKind::Counters,
+        about: "the engine's DSP on a second core of the host's: how long it ran there",
+    },
+    InspectorInfo {
+        at: DSP_AT,
+        name: names::XLAT_REPORT,
+        kind: InspectorKind::Report,
+        about: "the engine's DSP on a second core of the host's: why it came home, what the line carried",
+    },
+];
+
+impl Inspect for Omap1Node {
+    fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
+        if self.two_cores_stats().is_some_and(|s| s.outs != 0) {
+            out.extend(SECOND_CORE);
+        }
+    }
+
+    fn inspect(&self, at: &str, name: &str) -> Option<Inspection> {
+        let s = self.two_cores_stats().filter(|s| s.outs != 0 && at == DSP_AT)?;
+        match name {
+            names::SECOND_CORE => Some(Inspection::Counters(alloc::vec![
+                (names::SECOND_CORE_MS, s.away / (crate::TIME_BASE.master_hz() / 1000)),
+                (names::SECOND_CORE_LOST, u64::from(s.lost)),
+            ])),
+            names::XLAT_REPORT => Some(Inspection::Text(self.two_cores_lines().join("\n"))),
+            _ => None,
+        }
+    }
+}
 
 /// The machine's node type steps, so this one has the calls; the machine makes them on its first node alone, which
 /// this one never is (the assembly refuses it).
