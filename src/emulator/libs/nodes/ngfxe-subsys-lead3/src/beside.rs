@@ -31,10 +31,12 @@
 //! What of it all is a node's own: its blocks and their copies, its memories, what makes an access quiet, what must
 //! stand still before the DSP goes out, and the second node itself.
 
+pub mod bytes;
 mod count;
 mod force;
 mod near;
 mod node;
+pub mod parts;
 mod written;
 
 use alloc::boxed::Box;
@@ -121,8 +123,8 @@ pub struct Came {
     pub blocks: Vec<u8>,
     /// How many those are.
     pub made: u64,
-    /// [`TwoCoresStats::places`].
-    pub places: [u64; 2],
+    /// What its translator took out there.
+    pub taken: parts::Taken,
 }
 
 /// The machine's node's side. Nothing of it is state.
@@ -169,7 +171,7 @@ pub struct Beside<F: Near> {
     after: bool,
     /// What its clock follows, as it went out.
     marks: Option<F::Marks>,
-    /// The step and the DSP's instructions at the last look whether it works ([`NearNode::beside_works`]); `None` where
+    /// The step and the DSP's instructions at the last look whether it works (half a millisecond apart); `None` where
     /// what it did before says nothing.
     look: Option<(u64, u64)>,
     /// The step the device phase must come to for the DSP.

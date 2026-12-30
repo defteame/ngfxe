@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 
 use ngfxe_bts::Network;
 use ngfxe_cpu_c55x::BusFault;
-use ngfxe_emu_bus::{DevId, SpaceCounters, words};
+use ngfxe_emu_bus::{DevId, words};
 use ngfxe_emu_core::{AddrRange, IrqInputs, Origin, RunExit, StoreId, Time};
 use ngfxe_ip_lead3::rhea;
 use ngfxe_ip_upp::ctsi::{self, Ctsi, GROUPS, dsp};
@@ -25,20 +25,17 @@ use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
 use ngfxe_ip_upp::uif::codec::UifCodec;
 use ngfxe_subsys_lead3::agent::{AgentSave, Inputs};
 use ngfxe_subsys_lead3::ahead::{Kind, Log, Rec, Replaced, Runner};
+use ngfxe_subsys_lead3::beside::parts::{Body, Counts, Kept, PAGE, put};
 use ngfxe_subsys_lead3::beside::{Ears, Near};
 use ngfxe_subsys_lead3::bus as lead3;
-use ngfxe_subsys_lead3::instance::{Foreign, IO, MEM};
+use ngfxe_subsys_lead3::instance::IO;
 
 use crate::answer::{Answer, of_row};
 use crate::devs::DspSide;
 use crate::dsp_views::{LARGE_RAM, LARGE_RAM_BYTES, RAM40, RESET_IN_RAM, RESET_PAGE, SDRAM_WINDOW, in_sdram};
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
-use crate::room::Taken;
 use crate::voice::VoicePort;
-
-/// A page of memory that is compared and copied at a time, in bytes.
-pub(crate) const PAGE: u32 = 256;
 
 /// Why the second node cannot take a step (`ngfxe_subsys_lead3::ahead`'s reasons are above them).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -76,31 +73,6 @@ pub struct Truth {
     pub(crate) mic: Option<ngfxe_part_audio::Mic>,
 }
 
-/// The counts of the DSP's side of the bus that go home with it.
-#[derive(Clone)]
-pub(crate) struct Counts {
-    pub(crate) mem: SpaceCounters,
-    pub(crate) io: SpaceCounters,
-    pub(crate) foreign: [Foreign; 16],
-    pub(crate) announced: u32,
-    pub(crate) n_stalled: u64,
-    pub(crate) fetch_busy: u64,
-    pub(crate) read_busy: u64,
-}
-
-/// The DSP itself: its core, its memory, its counts.
-pub struct Body {
-    pub(crate) agent: AgentSave,
-    /// Its internal RAM, its 32 KiB, its large RAM ([`Fab::own_stores`]).
-    pub(crate) memory: [Vec<u8>; 3],
-    pub(crate) counts: Counts,
-    /// What its translator took so far.
-    pub(crate) taken: Taken,
-    /// The blocks its translator made, as the DSP's part of a profile: as it first goes out those the phone kept from earlier
-    /// sessions, as it comes home those made out there since it last did.
-    pub(crate) blocks: Vec<u8>,
-}
-
 /// The bytes of [`Body::blocks`] at most as it comes home: a page's line has room for no more beside the rest
 /// (`ngfxe-core`'s `src/second.ts`: `BODY_BYTES`). What is left over comes the next time.
 const BLOCKS_HOME: usize = 1 << 18;
@@ -110,12 +82,6 @@ pub struct Start {
     pub(crate) body: Body,
     pub(crate) truth: Box<Truth>,
     pub(crate) steps: u64,
-}
-
-/// What a kept point holds of the DSP's beside its core.
-pub struct Kept {
-    iram: Vec<u8>,
-    counts: Counts,
 }
 
 /// The second node's place on its bus: its record and what it holds of the machine's.
@@ -128,17 +94,6 @@ pub(crate) struct Side {
     air: Option<u64>,
     /// The last quiet port access brought its block's due nearer: the machine's quiet window may have to end there.
     pub(crate) nearer: bool,
-}
-
-/// Copies `new` over store `id` page by page where they differ; `f` takes each differing page's offset.
-pub(crate) fn put(fab: &mut Fab, id: StoreId, new: &[u8], mut f: impl FnMut(u32)) {
-    let old = fab.mem.stores.bytes_mut(id);
-    for (k, (o, n)) in old.chunks_mut(PAGE as usize).zip(new.chunks(PAGE as usize)).enumerate() {
-        if o[..n.len()] != *n {
-            o[..n.len()].copy_from_slice(n);
-            f(k as u32 * PAGE);
-        }
-    }
 }
 
 /// The program bytes at which the DSP sees the page at `off` of its own store `k` ([`Fab::own_stores`]): up to two
@@ -175,27 +130,7 @@ impl Fab {
 
     /// The DSP's counts on its bus.
     pub(crate) fn dsp_counts(&self) -> Option<Counts> {
-        let d = self.dsp.as_deref()?;
-        Some(Counts {
-            mem: *d.views[MEM].counters(),
-            io: *d.views[IO].counters(),
-            foreign: d.foreign,
-            announced: d.announced,
-            n_stalled: d.n_stalled,
-            fetch_busy: d.n_flash_fetch_busy,
-            read_busy: d.n_flash_read_busy,
-        })
-    }
-
-    pub(crate) fn set_dsp_counts(&mut self, c: &Counts) {
-        let Some(d) = self.dsp.as_deref_mut() else { return };
-        *d.views[MEM].counters_mut() = c.mem;
-        *d.views[IO].counters_mut() = c.io;
-        d.foreign = c.foreign;
-        d.announced = c.announced;
-        d.n_stalled = c.n_stalled;
-        d.n_flash_fetch_busy = c.fetch_busy;
-        d.n_flash_read_busy = c.read_busy;
+        self.dsp.as_deref().map(Counts::of)
     }
 
     /// Takes the machine's blocks for this node's own.
@@ -638,9 +573,9 @@ impl Runner for Twin {
                 }
             }
         }
-        put(f, own[0], &kept.iram, |off| pages.push((0, off)));
-        f.set_dsp_counts(&kept.counts);
+        put(&mut f.mem.stores, own[0], &kept.iram, |off| pages.push((0, off)));
         if let Some(d) = f.dsp.as_deref_mut() {
+            kept.counts.put(d);
             d.wait = 0;
         }
         f.cx.steps = f.cx.steps.wrapping_sub(f.cx.now.wrapping_sub(step));
@@ -718,7 +653,7 @@ impl Wd2Node {
         let f = &*self.fab;
         Body {
             agent: self.dsp.lead3().expect("the DSP").agent.save(),
-            memory: f.own_stores().map(|s| f.mem.stores.bytes(s).to_vec()),
+            memory: f.own_stores().map(|s| f.mem.stores.bytes(s).to_vec()).into(),
             counts: f.dsp_counts().expect("the DSP"),
             taken: self.room_taken(),
             blocks: Vec::new(),
@@ -730,11 +665,11 @@ impl Fab {
     /// Takes the DSP's memory and counts of `b`; returns the pages that differed, by their store
     /// ([`Fab::own_stores`]) and offset.
     pub(crate) fn second_memory(&mut self, b: &Body) -> Vec<(usize, u32)> {
-        let mut pages = Vec::new();
-        for (k, (id, bytes)) in self.own_stores().into_iter().zip(&b.memory).enumerate() {
-            put(self, id, bytes, |off| pages.push((k, off)));
+        let own = self.own_stores();
+        let pages = b.put_memory(&mut self.mem.stores, &own);
+        if let Some(d) = self.dsp.as_deref_mut() {
+            b.counts.put(d);
         }
-        self.set_dsp_counts(&b.counts);
         pages
     }
 }

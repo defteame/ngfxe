@@ -20,6 +20,7 @@ use ngfxe_emu_core::line::Lines;
 use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, Time};
 use ngfxe_part_audio::Mic;
 use ngfxe_subsys_lead3::ahead::{Kind, Pace, Rec, Second};
+use ngfxe_subsys_lead3::beside::parts::{Body, PAGE};
 use ngfxe_subsys_lead3::beside::{ApiRam, Beside, Came, For, Maker, Making, Near, NearNode, TwoCoresStats};
 use ngfxe_subsys_lead3::instance::RINGS_READY;
 
@@ -29,8 +30,8 @@ use crate::dsp_xlat::blocks_in;
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
 use crate::room::{PLACES, Room};
-use crate::second::{Body, PAGE, Start, Truth, Twin, goes_along, is_dma, mcu_alone, seen_at};
-use crate::wire::{Make, Wire};
+use crate::second::{Start, Truth, Twin, goes_along, is_dma, mcu_alone, seen_at};
+use crate::wire::{Make, Wire, wire};
 
 /// What the second node is built of.
 pub(crate) type MadeOf = (ResolvedNode, NodeBuildOptions, Wd2Options);
@@ -292,7 +293,7 @@ impl Near for Fab {
             pages,
             made: blocks_in(&body.blocks),
             blocks: body.blocks,
-            places: [body.taken.most, body.taken.anew].map(u64::from),
+            taken: body.taken,
         }
     }
 
@@ -442,7 +443,7 @@ impl NearNode for Wd2Node {
     }
 
     fn second_wire(&self) -> Wire {
-        Wire::new()
+        wire()
     }
 
     fn second_maker(&self, own: &MadeOf, m: Making) -> Option<Maker<Fab>> {

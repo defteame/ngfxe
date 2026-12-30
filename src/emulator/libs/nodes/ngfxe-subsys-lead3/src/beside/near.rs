@@ -137,7 +137,7 @@ pub trait Near: Sized + 'static {
         if let Some(p) = b.peer.as_mut() {
             let body = p.home(self, n, step);
             let came = self.take_body(body);
-            b.count.places = came.places;
+            b.count.places = [came.taken.most, came.taken.anew].map(u64::from);
             b.count.blocks[1] += came.made;
             b.came = Some(came);
         }

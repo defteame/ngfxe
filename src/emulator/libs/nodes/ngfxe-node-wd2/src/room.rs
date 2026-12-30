@@ -8,21 +8,14 @@
 
 use alloc::vec::Vec;
 
+use ngfxe_subsys_lead3::beside::parts::Taken;
+
 use crate::node::Wd2Node;
 
 /// The places at which the second node's translator begins anew. In a page a worker has little memory, and a day with ten
 /// calls takes 112,000. Elsewhere that day's blocks are larger and take 206,000: a limit under these would have a call make
 /// its blocks again and again.
 pub(crate) const PLACES: u32 = if cfg!(target_arch = "wasm32") { 1 << 17 } else { 1 << 19 };
-
-/// What it took.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Taken {
-    /// The most places at once.
-    pub(crate) most: u32,
-    /// The times it began anew.
-    pub(crate) anew: u32,
-}
 
 /// The room a node's DSP translator has.
 #[derive(Copy, Clone, Debug)]
