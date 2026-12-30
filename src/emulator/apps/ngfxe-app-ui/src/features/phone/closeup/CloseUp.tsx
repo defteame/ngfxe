@@ -401,7 +401,6 @@ export function CloseUp({
                   hands={hands}
                   acts={ui.acts}
                   face={face}
-                  round={facts.stick !== null}
                 />
               ) : null}
               {layout.keys.filter((k) => k.look !== "arm" && k.look !== "centre").map(cap)}
@@ -593,18 +592,14 @@ const Pads = memo(function Pads({
   hands,
   acts,
   face,
-  round,
 }: {
   layout: CloseUpLayout;
   down: string;
   hands: Hands;
   acts: PhoneActs;
   face: PhoneSession["face"];
-  /** Round at its ends, for a stick. */
-  round: boolean;
 }) {
   const clip = useId();
-  const corner = (b: Box) => (round ? Math.min(b.w, b.h) / 2 : CORNER);
   const { w, h, pads, keys } = layout;
   const parts = keys
     .map((k, i) => ({ ...k, down: down[i] === "1" }))
@@ -617,13 +612,11 @@ const Pads = memo(function Pads({
       <clipPath id={clip}>
         <path
           clipRule="evenodd"
-          d={[...pads.map((b) => rounded(b, corner(b))), ...middles.map((m) => rounded(m.rect, m.r?.[0] ?? 0))].join(
-            "",
-          )}
+          d={[...pads.map((b) => rounded(b, CORNER)), ...middles.map((m) => rounded(m.rect, m.r?.[0] ?? 0))].join("")}
         />
       </clipPath>
       {pads.map((b) => (
-        <path key={`${String(b.x)}-${String(b.y)}`} data-pad="" className={styles.cap} d={rounded(b, corner(b))} />
+        <path key={`${String(b.x)}-${String(b.y)}`} data-pad="" className={styles.cap} d={rounded(b, CORNER)} />
       ))}
       {parts.map((k) => {
         const name = face.names[k.key] ?? "";
