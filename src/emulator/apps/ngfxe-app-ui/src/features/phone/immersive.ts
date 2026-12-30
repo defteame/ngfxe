@@ -22,7 +22,8 @@
 //
 // A full screen may have keys that a browser keeps otherwise (`KEPT_ELSEWHERE`), and asks for them for a phone with a Ctrl
 // key: Chrome by its Keyboard Lock (https://wicg.github.io/keyboard-lock/), Safari and Firefox by an option of the
-// request, which another browser leaves unread. Held, Esc leaves such a full screen all the same.
+// request, which another browser leaves unread. Held, Esc leaves such a full screen all the same, and the desktop
+// app's, where the phone has every key.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
@@ -126,6 +127,9 @@ export function useLying(sideways: boolean, doc: Document = document): void {
   );
 }
 
+/** How long Escape is held to leave the desktop app's full screen, ms: about as long as in a browser's. */
+export const HOLD_MS = 1500;
+
 /** The keys that a browser keeps from a page outside such a full screen: Esc, and with Ctrl a new window, a new tab and
  *  the tab's end. */
 const KEPT_ELSEWHERE = ["Escape", "KeyN", "KeyT", "KeyW"];
@@ -212,7 +216,8 @@ export function useFullscreenLeft(doc: Document = document): void {
 }
 
 /** Escape leaves the full screen (`on`), unless the phone took it (a key map binding: the key listener prevented its
- *  default, `../../app/keyListeners.ts`) or an open menu, dialog or list owns the keys. */
+ *  default, `../../app/keyListeners.ts`) or an open menu, dialog or list owns the keys. In the desktop app one held for
+ *  `HOLD_MS` leaves it though the phone took it. */
 export function useEscapeLeaves(on: boolean, win: Window = window): void {
   const store = useAppStore();
   const latest = useRef(store);
@@ -221,8 +226,12 @@ export function useEscapeLeaves(on: boolean, win: Window = window): void {
   });
   useEffect(() => {
     if (!on) return;
+    let since = 0;
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== "Escape" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!e.repeat) since = e.timeStamp;
+      const held = inDesktop() && e.repeat && e.timeStamp - since >= HOLD_MS;
+      if (e.defaultPrevented && !held) return;
       // an open overlay owns the keys: its Escape closes it
       if (overlayOpen()) return;
       setImmersiveFrom(latest.current.getState(), false, win.document);

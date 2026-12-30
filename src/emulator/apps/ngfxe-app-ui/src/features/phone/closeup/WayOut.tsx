@@ -6,14 +6,12 @@ import { Minimize2Icon } from "lucide-react";
 
 import { ClusterButton, ControlCluster } from "@ngfxe/ui-kit/components/control-cluster";
 import { Kbd } from "@ngfxe/ui-kit/components/form";
-import { inDesktop } from "../../../core/env";
 import { useAppStore } from "../../../store/context";
 import { setImmersiveFrom } from "../immersive";
 
-/** `esc`: the phone has an Esc key, which the computer's is: held, that leaves a browser's full screen. */
+/** `esc`: the phone has an Esc key, which the computer's is: held, that leaves the full screen. */
 export function WayOut({ esc }: { esc: boolean }) {
   const store = useAppStore();
-  const key = !esc ? "Esc" : inDesktop() ? null : "Hold Esc";
   return (
     <ControlCluster
       className="absolute top-(--chrome-inset) right-(--chrome-inset) z-(--z-chrome)"
@@ -29,7 +27,7 @@ export function WayOut({ esc }: { esc: boolean }) {
       >
         <Minimize2Icon aria-hidden="true" />
         Leave full screen
-        {key === null ? null : <Kbd>{key}</Kbd>}
+        <Kbd>{esc ? "Hold Esc" : "Esc"}</Kbd>
       </ClusterButton>
     </ControlCluster>
   );

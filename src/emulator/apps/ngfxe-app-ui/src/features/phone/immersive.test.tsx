@@ -2,14 +2,14 @@
 // Full screen: switched on from a menu, with the browser's own where it has one; on a phone's window that alone, and not
 // offered where there is none; the bars away and back in their rows at their arrow (`./bars.test.tsx` walks it).
 
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { overlayRef } from "@ngfxe/ui-kit/overlay";
 
 import { installStore } from "../../store/install";
 import { type Harness, setWindowWidth } from "../../test/harness";
-import { fullNow, fullOffered, setImmersiveFrom } from "./immersive";
+import { fullNow, fullOffered, HOLD_MS, setImmersiveFrom } from "./immersive";
 import { runningPhone } from "../../test/app";
 import { page } from "../../test/page";
 
@@ -214,5 +214,69 @@ describe("full screen", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(h.store.getState().immersive).toBe(false);
     expect(view()).toBeNull();
+  });
+
+  describe("of a phone with an Esc of its own", () => {
+    /** The computer's Escape at `at` ms. */
+    const escape = (at: number, down = true, repeat = false) => {
+      const on = document.activeElement ?? document.body;
+      const e = createEvent[down ? "keyDown" : "keyUp"](on, { code: "Escape", key: "Escape", repeat });
+      Object.defineProperty(e, "timeStamp", { value: at });
+      fireEvent(on, e);
+    };
+    async function open() {
+      setWindowWidth(1440, { resize: false });
+      const h = await runningPhone("phone:communicator", { mock: { tickMs: 20, skins: "communicator" } });
+      act(() => {
+        h.store.getState().setPose(1);
+      });
+      act(() => {
+        h.store.getState().setImmersive(true);
+      });
+      const held = () => {
+        const p = h.store.getState().phone;
+        return p?.status.keys_down.map((k) => p.face.names[k]);
+      };
+      return { held, on: () => h.store.getState().immersive };
+    }
+    afterEach(() => {
+      Reflect.deleteProperty(document, "fullscreenElement");
+      Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
+    });
+
+    it("gives the phone the Escape that a browser's full screen gives the page", async () => {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: document.documentElement });
+      const { held, on } = await open();
+      escape(0);
+      expect([held(), on()]).toEqual([["kb-esc"], true]);
+      // the browser leaves by a held one itself
+      escape(5000, true, true);
+      expect(on()).toBe(true);
+      escape(5010, false);
+      expect(held()).toEqual([]);
+    });
+
+    it("is left at once in a browser without a full screen", async () => {
+      const { held, on } = await open();
+      escape(0);
+      expect([held(), on()]).toEqual([[], false]);
+    });
+
+    it("gives it the phone in the desktop app, and is left there by one held", async () => {
+      Object.defineProperty(globalThis, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+      const { held, on } = await open();
+      expect(screen.getByRole("button", { name: /^Leave full screen/ })).toHaveTextContent("Hold Esc");
+      for (const at of [0, 4000]) {
+        escape(at);
+        escape(at + HOLD_MS - 1, true, true);
+        expect([held(), on()]).toEqual([["kb-esc"], true]);
+        escape(at + HOLD_MS + 10, false);
+      }
+      escape(9000);
+      escape(9000 + HOLD_MS, true, true);
+      expect(on()).toBe(false);
+      escape(9000 + HOLD_MS + 10, false);
+      expect(held()).toEqual([]);
+    });
   });
 });

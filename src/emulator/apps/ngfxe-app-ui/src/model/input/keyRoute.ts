@@ -11,6 +11,8 @@
 // A key-up always goes to the core (it drops an up it holds no press for), as does every modifier edge. A held key is
 // one press: the repeat flag travels with it and the core drops the repeat.
 
+import { inDesktop } from "../../core/env";
+
 type KeyRoute = "phone" | "shortcuts" | "none";
 
 const NOT_TEXT = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
@@ -33,14 +35,23 @@ export const STAGE = "[data-phone-keys]";
 const KEY = `${STAGE} [data-key]`;
 const WORKS = new Set(["Tab", "Enter", "NumpadEnter", "Space"]);
 
-/** A full screen that Escape leaves, though the phone has an Esc of its own. */
+/** A full screen that Escape leaves, though the phone has an Esc of its own: the page's own, in a browser that has none.
+ *  A browser's and the desktop app's are left by an Escape held (`../../features/phone/immersive.ts`), so one that the
+ *  page is given there is the phone's. */
 const LEFT_BY_ESCAPE = '[data-escape="leaves"]';
 
 /** Where a key-down goes with the focus at `active`; `code`: the key, which goes by the place alone without it. */
-export function routeFor(active: Element | null, doc: Document = document, code?: string): KeyRoute {
+export function routeFor(
+  active: Element | null,
+  doc: Document = document,
+  code?: string,
+  desktop: boolean = inDesktop(),
+): KeyRoute {
   if (code !== undefined && WORKS.has(code) && active?.matches(KEY) === true) return "shortcuts";
   if (
     code === "Escape" &&
+    !desktop &&
+    doc.fullscreenElement == null &&
     !isTextEntry(active) &&
     doc.querySelector(LEFT_BY_ESCAPE) !== null &&
     !active?.closest(OWNS_KEYS)

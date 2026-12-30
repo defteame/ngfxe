@@ -100,8 +100,9 @@ These keys are the app's:
 Tab goes to the phone while the lid is open. Use F6 to reach the app's buttons without a mouse.
 
 *Full screen* gives the phone some keys that a browser keeps for itself in a tab: Esc, Ctrl+N, Ctrl+T and Ctrl+W. Hold
-Esc to leave it. In a browser that cannot do this, Esc leaves the full screen at once, and the phone's own Esc is on the
-drawn keyboard.
+Esc to leave it. In Firefox on Linux holding it may do nothing: move the mouse and press *Leave full screen*, or press
+F11. In a browser that cannot give the phone these keys, Esc leaves the full screen at once, and the phone's own Esc is
+on the drawn keyboard.
 
 ## The 7710
 

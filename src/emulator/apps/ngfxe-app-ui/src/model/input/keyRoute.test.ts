@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Where a key-down goes, by where the keyboard is (`./keyRoute.ts`).
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isModifier, isTextEntry, routeFor } from "./keyRoute";
 
@@ -64,6 +64,11 @@ describe("the key's route", () => {
     const dialog = el('<div role="dialog"><button>Close</button><input></div>');
     expect(routeFor(dialog.firstElementChild, document, "Escape")).toBe("none");
     expect(routeFor(dialog.lastElementChild, document, "Escape")).toBe("none");
+    // one that a page is given in a browser's full screen or in the desktop app is the phone's
+    const full = Object.create(document, { fullscreenElement: { value: document.body } }) as Document;
+    vi.spyOn(full, "querySelector").mockImplementation((what: string) => document.querySelector(what));
+    expect(routeFor(stage.firstElementChild, full, "Escape")).toBe("phone");
+    expect(routeFor(stage.firstElementChild, document, "Escape", true)).toBe("phone");
     stage.removeAttribute("data-escape");
     expect(routeFor(stage.firstElementChild, document, "Escape")).toBe("phone");
   });

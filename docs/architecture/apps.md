@@ -572,7 +572,8 @@ line presses the phone's key of its own name, so the map has no line for a figur
 - Without NumLock the number block's keys are Home, End and the arrows on a phone's keyboard, as their names say. On
   number keys they stay the figures.
 - A browser's full screen gives the phone the keys that a browser keeps otherwise, Escape and Ctrl with N, T and W,
-  where the phone has a Ctrl key and the browser can (`src/features/phone/immersive.ts`). Escape held leaves it.
+  where the phone has a Ctrl key and the browser can (`src/features/phone/immersive.ts`). Escape held leaves it, and the
+  desktop app's.
 - No key has the power key, a charger, a headset, a cable or the SIM card: the menus have them, and a person may give
   each a line. The hint line says once where a phone without letter keys is written on: with its number keys, or on its
   display.
