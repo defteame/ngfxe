@@ -653,13 +653,33 @@ fn a_phone_that_was_reset_is_new() {
     let mut far = case.start();
     let reset = json!({ "type": "reset", "key": far.key });
     far.post(&reset);
-    wait_for("the reset", || !case.dir.join(DIE).exists());
+    // the flash goes first, the SIM card's file after it
+    wait_for("the reset", || [DIE, SIM].iter().all(|f| !case.dir.join(f).exists()));
     drop(far);
     let mut far = case.powers_on(CHANGED);
     far.steps(BOOTED);
     far.phone("persist");
     wait_for("its new state", || case.dir.join(SIM).exists());
     drop(far);
+    assert!(!holds(&case.read(SIM), "The first text"), "a new phone has no text");
+}
+
+/// A reset that ended with the flash gone and the SIM card's file still there: the new phone has a new card, which it
+/// writes over that file with its first state.
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_reset_cut_short_leaves_the_new_phone_no_text() {
+    let Some(b) = base("a_reset_cut_short_leaves_the_new_phone_no_text") else {
+        return;
+    };
+    let case = Case::of(b);
+    assert!(holds(&case.read(SIM), "The first text"));
+    std::fs::remove_file(case.dir.join(DIE)).unwrap();
+    let mut far = case.powers_on(CHANGED);
+    far.steps(BOOTED);
+    far.phone("persist");
+    wait_for("its first state", || case.dir.join(DIE).exists());
+    far.stop();
     assert!(!holds(&case.read(SIM), "The first text"), "a new phone has no text");
 }
 
