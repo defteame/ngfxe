@@ -150,23 +150,20 @@ describe("the stage", () => {
     expect(room.style.right).toBe(`${String(column + 16)}px`);
   });
 
-  it("leaves the phone its room as it asks for the camera, the card beside it", async () => {
-    // every card 96 px tall as drawn, whichever holder has it
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.querySelector("[data-media-ask]") ? 96 : 0;
-    });
+  it("says that there is no camera in the line over it, the phone where it was, and has a sign for it", async () => {
     const h = await phone();
     const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
     const scale = h.store.getState().phone?.scale;
-    // the page has none: the card that says so, its height read as it comes (by the observer of what its holder has)
     act(() => {
       (h.core as DemoCore).useMedia("camera", true);
     });
-    const card = await screen.findByRole("alert", { name: /camera/ });
-    expect(card.closest("[data-stage-corner]")).not.toBeNull();
-    expect(card).toHaveAttribute("data-toast-clear");
-    expect(room.style.right).toBe("0px");
+    const said = await screen.findByRole("alert");
+    expect(said).toHaveTextContent(/camera/);
+    const strip = must(said.closest("[data-note-strip]"));
+    expect(strip).toHaveAttribute("data-toast-clear");
+    expect([room.style.right, room.style.bottom]).toEqual(["0px", "0px"]);
     expect(h.store.getState().phone?.scale).toBe(scale);
+    expect(document.querySelector("[data-meters] [data-camera-wanted]")).not.toBeNull();
   });
 
   it("lays the phone out anew only once nobody has pressed its keys for a second", async () => {

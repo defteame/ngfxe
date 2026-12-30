@@ -34,7 +34,7 @@ export function SoundNote({ quiet }: { quiet: boolean }) {
   }, [stands]);
   if (!stands || over) return null;
   return (
-    <StageNote rank="sound" data-hint="sound" data-passing="">
+    <StageNote rank="sound" room="none" data-hint="sound">
       {heldHint(touch)}
     </StageNote>
   );

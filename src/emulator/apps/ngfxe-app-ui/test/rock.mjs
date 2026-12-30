@@ -23,7 +23,7 @@ import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
-import { askOver, CAMERA_MS, closeOf, openCamera, WINDOWS } from "./asks.mjs";
+import { askOver, CAMERA_MS, openCamera, SAID_MS, sayAgain, WINDOWS } from "./asks.mjs";
 import {
   altShift,
   drawnDown,
@@ -632,54 +632,60 @@ async function walk(p, shots) {
   return { ok: wrong.length === 0, five, tries: Object.keys(tries), lines, wrong };
 }
 
-/** The page's notice that there is no camera, over a phone that opened its own (`key`, pressed until it has: S60 asks for
- *  the time and the date before its first idle screen): in every window of `widths` the phone stands where it does once
- *  the notice is closed; the notice covers no key but the power key and not the lowest eighth of the display, and shows
- *  its words whole; on a phone's window it is at the stage's top edge, 150 px high at most at 390 px. A computer with a
- *  camera asks for it instead: the same notice in other words. Then `held` as the notice comes, where named
- *  (`heldAsItComes`). */
+/** What the page says as a phone opens its camera and the computer has none (`key`, pressed until it has: S60 asks for
+ *  the time and the date before its first idle screen): in every window of `widths` it stands in the strip at the
+ *  stage's foot, over no key and no display once the phone has made what room it has to, its words whole, 80 px high at
+ *  most at 390 px; after eight seconds it has folded into the camera's sign in the bar, which stays, and the phone
+ *  stands where it does without it. A computer with a camera asks for it instead: the same in other words. Then `held`
+ *  as it comes, where named (`heldAsItComes`). */
 async function noticeOver(p, key, widths, { shots, name, held }) {
   await openCamera(p, key);
-  const look = async (w) => {
-    await p.send("Emulation.setDeviceMetricsOverride", WINDOWS[w]);
-    await sleep(600);
+  const said = await until(async () => (await askOver(p)).said, 10000, "what is said of the camera");
+  const look = async () => {
     await stillMiddle(p);
     return askOver(p);
   };
-  const said = await until(async () => (await askOver(p)).said, 10000, "the notice about the camera");
+  const folded = () =>
+    until(async () => (await askOver(p)).card === null || null, SAID_MS + 4000, "what is said of the camera folded");
+  const windows = [];
   const noticed = {};
   for (const w of widths) {
-    noticed[w] = await look(w);
+    await folded();
+    await p.send("Emulation.setDeviceMetricsOverride", WINDOWS[w]);
+    await sleep(600);
+    const before = await look();
+    await sayAgain(p, "camera");
+    await sleep(1200);
+    const a = await look();
+    noticed[w] = a;
     await shot(p, shots, `${name}-notice-${w}`);
-  }
-  const close = await closeOf(p);
-  await p.click(close.x, close.y);
-  const windows = [];
-  for (const w of widths) {
-    const [a, z] = [noticed[w], await look(w)];
-    const free = Math.round(a.lcd.y + a.lcd.h - (a.card.y + a.card.h));
-    const moved = ["x", "y", "w", "h"].some((k) => Math.abs(a.phone[k] - z.phone[k]) > 0.5);
-    const beside = a.card.x >= a.lcd.x + a.lcd.w;
-    const top = Math.round(a.card.y - a.stage.y);
+    await folded();
+    await sleep(1200);
+    const z = await look();
+    const back = ["x", "y", "w", "h"].every((k) => Math.abs(before.phone[k] - z.phone[k]) <= 0.5);
+    const gave = ["x", "y", "w", "h"].some((k) => Math.abs(before.phone[k] - a.phone[k]) > 0.5);
     const ok =
-      z.card === null &&
-      !moved &&
+      a.stands.join(" ") === "camera" &&
+      a.foot &&
       a.covered.length === 0 &&
-      (beside || free >= a.lcd.h / 8) &&
+      !a.shown &&
       a.whole &&
-      (Number(w) > 390 || top <= 8) &&
-      (w !== "390" || a.card.h <= 150);
+      a.cut.length === 0 &&
+      z.signs.camera !== null &&
+      back &&
+      (w !== "390" || a.card.h <= 80);
     windows.push({
       width: Number(w),
       ok,
-      moved,
-      closed: z.card === null,
+      gave,
+      back,
+      sign: z.signs.camera,
       covered: a.covered,
-      power: a.power,
+      shown: a.shown,
       whole: a.whole,
+      foot: a.foot,
+      cut: a.cut,
       wide: Math.round(a.card.w),
-      free,
-      top,
       high: Math.round(a.card.h),
     });
   }
@@ -700,12 +706,17 @@ async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
   await stillMiddle(p);
   const at = await keyCentre(p, held);
   const { card } = notice;
-  // over the notice's title, where no button is
-  const onIt = { x: card.x + card.w / 2, y: card.y + 6 };
+  // on the notice's edge, where no button is
+  const onIt = { x: card.x + 3, y: card.y + card.h / 2 };
   const shown = () => p.eval(`document.querySelector('[data-media-ask="camera"]') !== null`);
   const downNow = async () => [await drawnDown(p), (await facts(p)).down].join(" / ");
   const both = `${held} / ${held}`;
-  await pressPhone(p, "end");
+  // said as the phone leaves its camera, it is said again as it opens it the next time
+  const leave = async () => {
+    if ((await state(p)).live.in_use?.camera) await sayAgain(p, "camera").catch(() => undefined);
+    await pressPhone(p, "end");
+  };
+  await leave();
   await settingsCome(p);
   const tries = [];
   for (const { by: name, mouse, to } of [
@@ -716,7 +727,7 @@ async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
     const from = await guestMs(p);
     do {
       if ((await guestMs(p)) - from > CAMERA_MS) throw new Error("the phone left its camera on");
-      await pressPhone(p, "end");
+      await leave();
       await guestWait(p, await guestMs(p), 2000);
     } while ((await state(p)).live.in_use?.camera || (await shown()));
     const open = await keyCentre(p, opens);

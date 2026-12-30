@@ -641,13 +641,14 @@ export interface AskSide {
   reason: AskRefusal | null;
   /** What stood in the way, in words, for a reason the bar has no words of its own for (`failed`). */
   refusal: string | null;
-  /** Kept to the phone's own by the person's kept answer (the desktop app's *Don't allow*): no bar says it. */
+  /** Kept to the phone's own by the person's kept answer (the desktop app's *Don't allow*): nothing says it. */
   answered: boolean;
   /** How many times in a row the browser refused it without a prompt (`../model/options/mediaWhere.ts`'s
    *  `markUnasked`); 0 once a refusal came otherwise, or it opened. */
   unasked: number;
-  /** Its bar closed by the person, until the answer is another one: a new use by the phone brings it back no more. */
-  closed: boolean;
+  /** What is said of it has folded into its sign on the phone's bar, until the answer is another one or the sign is
+   *  pressed: a new use by the phone doesn't say it again. */
+  folded: boolean;
 }
 
 /** A line under a choice: what the browser said, or what the source is doing. */
@@ -700,8 +701,8 @@ export interface LiveState {
   allowAsked(kind: LiveKind): void;
   /** *Use the test card* / *Use the built-in sound*: the phone keeps its own for the rest of this run. */
   declineAsked(kind: LiveKind): void;
-  /** The bar's ×: not said again as it stands. */
-  closeAskBar(kind: LiveKind): void;
+  /** What is said of a kind folds into its sign on the phone's bar, or is said again. */
+  foldAsk(kind: LiveKind, folded: boolean): void;
   /** The LIVE sign: lets this device's camera and microphone go now (a kind asked for on demand keeps the phone's
    *  own for the rest of the run). */
   stopLive(): void;

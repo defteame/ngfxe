@@ -180,28 +180,28 @@ describe("this computer's camera and microphone asked for when the phone uses th
     });
   });
 
-  it("closed by the person: until the answer is another, however often the phone uses it", async () => {
+  it("folded into its sign: until the answer is another, however often the phone uses it", async () => {
     const answer: Partial<Record<LiveKind, string>> = { camera: "NotFoundError" };
     const { st, core } = await phone(browser(answer));
     const ask = () => st.getState().asks.camera;
     core.useMedia("camera", true);
     await vi.waitFor(() => {
-      expect(ask()).toMatchObject({ state: "denied", reason: "missing", closed: false });
+      expect(ask()).toMatchObject({ state: "denied", reason: "missing", folded: false });
     });
-    st.getState().closeAskBar("camera");
-    expect(ask()).toMatchObject({ state: "denied", reason: "missing", closed: true });
+    st.getState().foldAsk("camera", true);
+    expect(ask()).toMatchObject({ state: "denied", reason: "missing", folded: true });
     st.getState().allowAsked("camera");
     await vi.waitFor(() => {
-      expect(ask()).toMatchObject({ state: "denied", closed: false });
+      expect(ask()).toMatchObject({ state: "denied", folded: false });
     });
-    st.getState().closeAskBar("camera");
+    st.getState().foldAsk("camera", true);
     core.useMedia("camera", false);
     await vi.waitFor(() => {
       expect(ask().inUse).toBe(false);
     });
     core.useMedia("camera", true);
     await vi.waitFor(() => {
-      expect(ask()).toMatchObject({ inUse: true, closed: true });
+      expect(ask()).toMatchObject({ inUse: true, folded: true });
     });
   });
 
@@ -214,10 +214,10 @@ describe("this computer's camera and microphone asked for when the phone uses th
     await vi.waitFor(() => {
       expect(ask()).toMatchObject({ state: "denied", reason: "blocked" });
     });
-    st.getState().closeAskBar("mic");
+    st.getState().foldAsk("mic", true);
     core.useMedia("mic", false);
     await vi.waitFor(() => {
-      expect(ask()).toMatchObject({ inUse: false, closed: true });
+      expect(ask()).toMatchObject({ inUse: false, folded: true });
     });
     b.media.permission = () => Promise.resolve("granted");
     delete answer.mic;

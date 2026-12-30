@@ -97,7 +97,7 @@ function askSide(): AskSide {
     refusal: null,
     answered: false,
     unasked: 0,
-    closed: false,
+    folded: false,
   };
 }
 
@@ -268,10 +268,10 @@ export function liveSlice(
     const o = get().phone?.options;
     return (kind === "camera" ? o?.camera_access : o?.mic_access) ?? "";
   };
-  /** Its bar is there again for a new answer, not for a new use alone (`usesSaid`). */
+  /** A new answer is said again, a new use alone isn't (`usesSaid`). */
   const askPatch = (kind: LiveKind, p: Partial<AskSide>) => {
     const asks = get().asks;
-    set({ asks: { ...asks, [kind]: { ...asks[kind], closed: false, ...p } } });
+    set({ asks: { ...asks, [kind]: { ...asks[kind], folded: false, ...p } } });
   };
   /** The running phone's options ask for this kind on demand. */
   const asksFor = (kind: LiveKind): boolean => {
@@ -471,8 +471,8 @@ export function liveSlice(
         const inUse = now[kind];
         const was = get().asks[kind];
         if (inUse === was.inUse) continue;
-        // a bar the person closed stays away: the phone says nothing new by using it once more
-        askPatch(kind, { inUse, closed: was.closed });
+        // what has folded into its sign stays there: the phone says nothing new by using it once more
+        askPatch(kind, { inUse, folded: was.folded });
         if (!asksFor(kind)) continue;
         if (inUse) {
           unrelease(kind);
@@ -515,8 +515,8 @@ export function liveSlice(
       card(kind, []);
     },
 
-    closeAskBar(kind) {
-      askPatch(kind, { closed: true });
+    foldAsk(kind, folded) {
+      askPatch(kind, { folded });
     },
 
     answerAccess(kind, allow) {

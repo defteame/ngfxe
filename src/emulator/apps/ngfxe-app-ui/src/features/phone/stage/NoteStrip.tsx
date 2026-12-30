@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The one place where the page says what it has to say of the phone (`./StageNote.tsx`), whatever phone it is and
 // whatever it does: a line at the stage's foot, over the bar on a phone's window, under the phone on a larger one. The
-// phone gives it room for as long as it stands (`noteRoom` of `./docks.ts`), but not where it goes by itself in a moment
-// (`passes`): no display and no key moves for that. Without a word in it, it has no room, whatever ended the last one.
+// phone gives it room for as long as it stands, but not for every word (`NoteRoom`). Without a word in it, it has no
+// room, whatever ended the last one.
 
-import { createContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@ngfxe/ui-kit/utils";
 import { useRail } from "../../../shared/layout/rail";
@@ -14,25 +14,35 @@ import styles from "./NoteStrip.module.css";
 /** The strip as drawn; null before that, and where a view keeps what it says out of it. */
 export const NoteStripContext = createContext<HTMLElement | null>(null);
 
+/** What the phone gives a note: nothing where it goes by itself in a moment or at the next tap (`none`: no display and
+ *  no key moves for that); its room only where it would lie on a key or a display (`clear`: what the phone wants, said
+ *  for a few seconds after a press of its keys); or its room for as long as it stands (`all`). */
+export type NoteRoom = "none" | "clear" | "all";
+
+/** What a note is about; of several the first of these is seen (`./NoteStrip.module.css`). */
+const RANKS = ["phone", "media", "sound", "turn"] as const;
+export type NoteRank = (typeof RANKS)[number];
+
 export interface NoteStrip {
   place: HTMLElement | null;
   /** How high it is as drawn at the stage's foot, CSS pixels. */
   height: number;
-  /** All that stands in it goes by itself in a moment, or at the next tap. */
-  passes: boolean;
+  /** The most that any note in it is given. */
+  gives: NoteRoom;
   strip: ReactNode;
 }
 
 /** The side a hidden bar's tab lies on in the strip's corner (`../shell/BarTab.tsx`), and the room it is left there. */
 const BESIDE_TAB = { foot: "pr-11", left: "pl-6", right: "" } as const;
 
-/** Whether all that stands in `place` passes (`data-passing`). */
-function usePasses(place: HTMLElement | null): boolean {
-  const [passes, setPasses] = useState(false);
+/** The most that any note in `place` is given (`data-gives`; without it all of its room). */
+function useGives(place: HTMLElement | null): NoteRoom {
+  const [gives, setGives] = useState<NoteRoom>("all");
   useLayoutEffect(() => {
     if (place === null) return;
     const read = () => {
-      setPasses(place.childElementCount > 0 && [...place.children].every((n) => n.hasAttribute("data-passing")));
+      const asked = new Set([...place.children].map((n) => n.getAttribute("data-gives")));
+      setGives(asked.size === 0 || asked.has(null) ? "all" : asked.has("clear") ? "clear" : "none");
     };
     read();
     const seen = new MutationObserver(read);
@@ -41,7 +51,27 @@ function usePasses(place: HTMLElement | null): boolean {
       seen.disconnect();
     };
   }, [place]);
-  return passes;
+  return gives;
+}
+
+/** Whether a note of `rank` stands unseen under one that goes before it. */
+export function useOutranked(rank: NoteRank): boolean {
+  const place = useContext(NoteStripContext);
+  const [under, setUnder] = useState(false);
+  useLayoutEffect(() => {
+    if (place === null) return;
+    const before: readonly string[] = RANKS.slice(0, RANKS.indexOf(rank));
+    const read = () => {
+      setUnder([...place.children].some((n) => before.includes(n.getAttribute("data-rank") ?? "")));
+    };
+    read();
+    const seen = new MutationObserver(read);
+    seen.observe(place, { childList: true });
+    return () => {
+      seen.disconnect();
+    };
+  }, [place, rank]);
+  return under;
 }
 
 /** The stage's strip. `tab`: the phone's bar is hidden to its tab. */
@@ -50,7 +80,7 @@ export function useNoteStrip(tab: boolean): NoteStrip {
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const rail = useRail();
   const height = useDrawnHeight(box, true, place);
-  const passes = usePasses(place);
+  const gives = useGives(place);
   const beside = tab ? BESIDE_TAB[rail ?? "foot"] : "";
   const strip = useMemo(
     () => (
@@ -74,5 +104,5 @@ export function useNoteStrip(tab: boolean): NoteStrip {
     ),
     [beside],
   );
-  return { place, height, passes, strip };
+  return { place, height, gives, strip };
 }

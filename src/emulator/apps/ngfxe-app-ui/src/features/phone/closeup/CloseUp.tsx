@@ -43,7 +43,6 @@ import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { Lcd } from "../face/Lcd";
-import { MediaAskBar } from "../panels/MediaAskBar";
 import { RestartBar } from "../panels/RestartBar";
 import { holdHandlers, isShownDown, letGoAll, usePhoneUi, type PhoneActs, type useStageTouch } from "../PhoneUi";
 import { useBarStowed } from "../shell/BarToggle";
@@ -55,9 +54,10 @@ import { sayShown } from "../stage/SceneView";
 import { useDensity } from "../stage/SizeControl";
 import { useTyping, type StageImmersive } from "../stage/StageArea";
 import { BandsContext, useBandsVersion } from "../stage/toastBands";
-import { useWhenQuiet } from "../stage/docks";
+import { lineOnPhone, useWhenQuiet } from "../stage/docks";
 import { HeldBox, heldBox, heldRoom } from "../stage/held";
 import { NoteStripContext, useNoteStrip } from "../stage/NoteStrip";
+import { MediaNote } from "../stage/MediaNote";
 import { OffNote } from "../stage/OffNote";
 import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
@@ -139,7 +139,10 @@ export function CloseUp({
   const { turn: lies, foot } = useLaid();
   const stowed = useBarStowed();
   const notes = useNoteStrip(own && (stowed || immersive.away));
-  const said = useWhenQuiet(area, notes.passes ? 0 : notes.height);
+  // a note that needs none but where it would lie on a key or a display, and does: until it goes
+  const [meets, setMeets] = useState(false);
+  const gives = notes.gives === "all" || (notes.gives === "clear" && meets);
+  const said = useWhenQuiet(area, gives ? notes.height : 0);
   const free = useMemo(() => ({ ...whole, height: Math.max(0, whole.height - said) }), [whole, said]);
   const room = useMemo(() => heldRoom(lies, free), [lies, free]);
   const [letters, setLetters] = useState(false);
@@ -185,6 +188,9 @@ export function CloseUp({
   const scale = phone.scale;
 
   const scene = useMemo(() => closeUpScene(facts, layout, scale, room.dpr), [facts, layout, scale, room.dpr]);
+  const line = heldBox(lies, free, { x: 0, y: free.height - notes.height, w: free.width, h: notes.height });
+  const on = notes.height > 0 && notes.gives === "clear" && (meets || lineOnPhone(scene, room, line, false));
+  if (on !== meets) setMeets(on);
   const density = useDensity(room.dpr);
   const reach = useMemo(() => reachOf(density.perMm / Math.max(room.dpr, 1)), [density, room.dpr]);
   useEffect(() => {
@@ -304,6 +310,7 @@ export function CloseUp({
         {silent ? <StorageNote /> : <CardOff covered={sheetOver} />}
         <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
         <OffNote covered={sheetOver} onPressed={ui.focusStage} />
+        <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
         <SoundNote quiet={immersive.on} />
         <TurnHint />
         <HeldBox turn={lies} room={free}>
@@ -392,13 +399,9 @@ export function CloseUp({
             </OwnKey>
           )}
         </HeldBox>
-        {/* the asks in the strip on a phone's window alone */}
-        <NoteStripContext value={own ? notes.place : null}>
-          <div className="pointer-events-none absolute inset-x-2 top-2 z-(--z-raised) mx-auto flex max-w-md flex-col gap-2 *:pointer-events-auto">
-            <RestartBar />
-            <MediaAskBar />
-          </div>
-        </NoteStripContext>
+        <div className="pointer-events-none absolute inset-x-2 top-2 z-(--z-raised) mx-auto flex max-w-md flex-col gap-2 *:pointer-events-auto">
+          <RestartBar />
+        </div>
       </NoteStripContext>
       {notes.strip}
       {choice.bare && immersive.away && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}

@@ -805,14 +805,7 @@ others, and to one that came from the phone unless its person is using the list 
 phone's window the card is as tall in every state, so the phone above it keeps its size.
 
 The phone never moves under a finger or a pressed mouse button. What would move it waits until its keys have been let
-alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`). The asks (camera, microphone, compass)
-come from the phone's own keys, so it doesn't move for them at all. One stands at a time: what the browser asks about
-first, the next when that is answered or closed. It stands in what is free at the phone's right. An upright phone's
-window has nothing free there, so it lies over the stage's top edge. It never covers a key but the power key: beside a
-key on the phone's edge it is narrower, and it ends above the display's last line and scrolls where its words need more
-(`asksSpan`, `stage/docks.ts`; every look of every board in every window in `docks.test.ts`). The camera's and the
-microphone's have a × (*Close*). Once closed it stays away until the phone is opened anew or the browser's answer
-changes. In *Screen and keys* it stands in the strip of notes.
+alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`).
 
 What the page says of the phone has one place, the same for every phone: a strip at the stage's foot, over the bar on a
 phone's window and over the status bar on a larger one (`stage/NoteStrip.tsx`). It never lies over the bar. One message
@@ -825,11 +818,17 @@ asks for, then its sound held back, then how it is held.
 - *Tap anywhere for sound* (*Click for sound* with a mouse) goes with that tap or after four seconds
   (`stage/SoundNote.tsx`). The bar's sound sign shows for as long as the sound is held.
 - *Hold it sideways* goes when it is answered or after ten seconds, not at a press of the phone.
+- What the phone wants of this device's camera or microphone (*Microphone access is blocked*, `stage/MediaNote.tsx`)
+  comes from its own keys. It is said for eight seconds, one kind at a time, what the browser asks about first. Then it
+  folds into a sign of the phone's bar: the sound's for the microphone, one of its own for the camera
+  (`meters/CameraWanted.tsx`). The sign is a warning for as long as the phone wants it and has none. Pressed, it says it
+  again; while it is said, the sign opens the menu as always. While a call rings, nothing of this is said or shown.
+- *The phone asks to be turned* stands for as long as its compass calibrates (`stage/CompassNote.tsx`).
 
 On a phone's window the phone gives the strip room for as long as something stands in it. On a larger one it does so only
 where the strip would lie on a key, a display, or the case of a phone sized to its room (`lineOnPhone`,
-`stage/docks.ts`). For a message that goes by itself in a moment (`data-passing`) nothing moves. So nothing on the page
-moves because of a touch.
+`stage/docks.ts`). For what the phone wants, room is made on both only where the strip would lie on a key or a display,
+and for a message that goes by itself in a moment nothing moves (`NoteRoom`, `stage/NoteStrip.tsx`).
 
 *This display takes no touch* answers a press of such a display, once for each phone. It stands on the display, as that
 reads, along its lower edge and beside the words at its side (`closeup/UntouchedNote.tsx`). It goes after 4.5 seconds

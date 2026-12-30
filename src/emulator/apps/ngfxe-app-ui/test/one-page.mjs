@@ -82,7 +82,7 @@ const ITEMS = {
 /** What the page has of the app beside the phone, over the stage. */
 const OVER = `:is([data-pill], [data-lid-edge], [data-note-strip], [data-hint]:not([data-hint="untouched"]),
   [data-hint="untouched"] > p, [data-telephone-note], [data-start-line],
-  [data-bars-handle], [data-bar-tab], [data-stage-corner] button, [data-stage-cards] > *, [data-stage-asks] > *)`;
+  [data-bars-handle], [data-bar-tab], [data-stage-corner] button, [data-stage-cards] > *)`;
 
 /** The page as it stands: boxes in the glass's CSS pixels, however the page lies. */
 const READ = `(() => {

@@ -29,11 +29,11 @@ afterEach(() => {
 const ROUND = { words: "Turn the menus", act: () => undefined };
 
 describe("the strip's room", () => {
-  type Note = Pick<ComponentProps<typeof StageNote>, "acts" | "rank"> & { "data-passing"?: string };
+  type Note = Pick<ComponentProps<typeof StageNote>, "acts" | "rank" | "room">;
   function Stage({ notes }: { notes: readonly Note[] }) {
-    const { place, height, passes, strip } = useNoteStrip(false);
+    const { place, height, gives, strip } = useNoteStrip(false);
     return (
-      <main data-room={passes ? 0 : height}>
+      <main data-room={gives === "none" ? 0 : height} data-most={gives}>
         <NoteStripContext value={place}>
           {notes.map((note, i) => (
             <StageNote key={i} {...note}>
@@ -50,8 +50,8 @@ describe("the strip's room", () => {
     ["words and a button", [{ acts: [ROUND] }], 44],
     ["words and two buttons", [{ acts: [ROUND, { ...ROUND, words: "Turn with my phone" }] }], 44],
     ["two notes in one place", [{}, { rank: "turn", acts: [ROUND] }], 44],
-    ["words that pass", [{ rank: "sound", "data-passing": "" }], 0],
-    ["words that pass before words that stay", [{ rank: "sound", "data-passing": "" }, { rank: "turn" }], 44],
+    ["words that pass", [{ rank: "sound", room: "none" }], 0],
+    ["words that pass before words that stay", [{ rank: "sound", room: "none" }, { rank: "turn" }], 44],
   ] satisfies [string, Note[], number][])("is right with %s, and gone with them", async (_, notes, high) => {
     const { rerender } = render(<Stage notes={[]} />);
     const roomWith = async (of: ComponentProps<typeof Stage>["notes"]) => {

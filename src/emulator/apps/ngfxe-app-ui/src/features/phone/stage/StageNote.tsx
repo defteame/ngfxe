@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the page says of the phone on its stage, a line of the strip at the stage's foot (`./NoteStrip.tsx`): what it
 // waits for while it is off for its memory card (`./CardOff.tsx`) or cannot start (`./StorageNote.tsx`,
-// `./EmptyBattery.tsx`), that it or its telephone is off (`./OffNote.tsx`), how its sound comes back
-// (`./SoundNote.tsx`), and how it is held (`../closeup/TurnHint.tsx`). Its words stand over its buttons where the stage
-// is too narrow for one line.
+// `./EmptyBattery.tsx`), that it or its telephone is off (`./OffNote.tsx`), what it wants of this device or its person
+// (`./MediaNote.tsx`), how its sound comes back (`./SoundNote.tsx`), and how it is held (`../closeup/TurnHint.tsx`).
+// Its words stand over its buttons where the stage is too narrow for one line.
 
 import { useContext, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 
-import { NoteStripContext } from "./NoteStrip";
+import { NoteStripContext, type NoteRank } from "./NoteStrip";
 
 /** What a person can do about it: a button with these words, two at most. */
 export interface NoteAct {
@@ -18,16 +18,29 @@ export interface NoteAct {
   readonly act: () => void;
 }
 
-/** `children`: the words; `acts`: their buttons; `icon`: a sign before them; `rank`: which of several is seen
- *  (`./NoteStrip.module.css`). */
+/** `children`: the words, a refusal's (`alert`) read out at once; `acts`: their buttons, or `control`, one of its own;
+ *  `icon`: a sign before them; `rank`: which of several is seen (`./NoteStrip.module.css`); `room`: what the phone
+ *  gives it less than all of its room (`./NoteStrip.tsx`'s `NoteRoom`). */
 interface NoteProps extends Omit<ComponentProps<"div">, "children"> {
-  rank?: "phone" | "sound" | "turn";
+  rank?: NoteRank;
+  room?: "clear" | "none";
+  alert?: boolean;
   icon?: ReactNode;
   acts?: readonly NoteAct[] | undefined;
+  control?: ReactNode;
   children: ReactNode;
 }
 
-export function StageNote({ rank = "phone", icon, acts = [], children, ...props }: NoteProps) {
+export function StageNote({
+  rank = "phone",
+  room,
+  alert = false,
+  icon,
+  acts = [],
+  control,
+  children,
+  ...props
+}: NoteProps) {
   const strip = useContext(NoteStripContext);
   if (strip === null) return null;
   return createPortal(
@@ -35,15 +48,17 @@ export function StageNote({ rank = "phone", icon, acts = [], children, ...props 
       // as high with words alone as with a bar's buttons
       className="flex min-h-[calc(var(--spacing-control-sm)+0.25rem)] flex-wrap items-center justify-center gap-x-2 px-2 py-1 text-note"
       data-rank={rank}
+      data-gives={room}
       {...props}
     >
       <span
         className="flex min-h-[calc(var(--spacing-icon)+0.75rem)] min-w-0 items-center gap-2 px-1 [&>svg]:shrink-0"
-        role="status"
+        role={alert ? "alert" : "status"}
       >
         {icon}
         {children}
       </span>
+      {control}
       {acts.length === 0 ? null : (
         <span className="flex items-center gap-1">
           {acts.map(({ words, act }) => (

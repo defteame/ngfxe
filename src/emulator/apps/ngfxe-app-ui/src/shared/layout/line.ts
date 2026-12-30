@@ -97,7 +97,7 @@ export interface LineHas {
   told?: boolean;
   /** The phone has failed: no speed. */
   failed?: boolean;
-  /** The browser holds the sound back. */
+  /** The sound's sign says what is wrong: the browser holds the sound back, or the phone wants a microphone. */
   held?: boolean;
   /** How many signs of what is live or wrong stand among the status. */
   lamps?: number;

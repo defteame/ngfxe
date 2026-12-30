@@ -3083,10 +3083,13 @@ async function test_media_ask(answer) {
     // the camera's picture: a second of machine time to reach the screen
     await guestWait(p, await guestMs(p), 1500);
     await keep(`camera-${want}`);
-    const bar = await p.eval(`(() => {
+    // said for eight seconds, then the bar's sign of it
+    const said = await p.eval(`(() => {
       const b = document.querySelector('[data-media-ask="camera"]');
-      return b ? { state: b.dataset.askState, text: b.textContent } : null;
+      const sign = document.querySelector("[data-camera-wanted]");
+      return b || sign ? { state: b?.dataset.askState ?? null, text: b?.textContent ?? sign.ariaLabel } : null;
     })()`);
+    const bar = said && { ...said, state: said.state ?? (await asks()).camera.state };
     const pill = await p.eval(`!!document.querySelector("[data-live]")`);
     const framesThen = (await stats()).live_frames;
     await guestWait(p, await guestMs(p), 1500);

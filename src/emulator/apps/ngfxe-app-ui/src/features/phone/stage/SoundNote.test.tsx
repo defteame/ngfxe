@@ -42,7 +42,7 @@ describe("the sound held back", () => {
     expect(note()).toHaveTextContent(words);
     expect(note()?.closest("[data-note-strip]")).not.toBeNull();
     // it goes by itself: no room is made for it
-    expect(note()).toHaveAttribute("data-passing");
+    expect(note()).toHaveAttribute("data-gives", "none");
     expect(document.querySelector<HTMLElement>("[data-phone-room]")?.style.bottom).toBe("0px");
     held(h, false);
     expect(note()).toBeNull();

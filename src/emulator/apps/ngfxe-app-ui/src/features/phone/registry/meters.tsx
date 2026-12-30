@@ -11,6 +11,7 @@ import type { SoundOut } from "../../../model/status/status";
 import { notKept } from "../../../model/status/storageWords";
 import type { BarShape } from "../../../shared/layout/shell";
 import { useApp } from "../../../store/context";
+import { CameraWanted } from "../meters/CameraWanted";
 import { Clock } from "../meters/Clock";
 import { DspMeter } from "../meters/DspMeter";
 import { Indicators } from "../meters/Indicators";
@@ -20,19 +21,22 @@ import { NetworkMeter } from "../meters/NetworkMeter";
 import { NotKeptMark } from "../meters/NotKeptMark";
 import { RelayMeter } from "../meters/RelayMeter";
 import { SpeedMeter } from "../meters/SpeedMeter";
+import type { AskSigns } from "../panels/useAsks";
 
 /** Where a meter stands: the desktop's status bar or the phone's status line. */
 export type MeterPlace = "bar" | "line";
 
 /** What a meter is drawn from: the phone's status, the DSP, the place's room, where the sound goes, the place itself,
- *  and whether the phone has failed. What moves with every report (the speed, the time, the steps) its meter asks the
- *  store for. */
+ *  what the phone wants of this device, and whether the phone has failed. What moves with every report (the speed, the
+ *  time, the steps) its meter asks the store for. */
 export interface MeterProps {
   status: SteadyStatus;
   dsp: DspMode;
   shape: BarShape;
   sound: SoundOut;
   place: MeterPlace;
+  /** What the phone wants of this device's camera and microphone. */
+  asks: AskSigns;
   /** The phone has failed: nothing of it runs. */
   failed: boolean;
 }
@@ -73,14 +77,17 @@ function Keys({ status, shape, sound }: MeterProps) {
 function Vibra({ status, shape, sound }: MeterProps) {
   return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.vibra} />;
 }
-function Sound({ status, shape, sound }: MeterProps) {
-  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.sound} />;
+function Sound({ status, shape, sound, asks }: MeterProps) {
+  return <Indicators status={status} levels={shape.levels} out={sound} mic={asks.mic} only={LAMPS.sound} />;
 }
 function Live({ status, shape }: MeterProps) {
   return <LivePill camera={status.live_camera} mic={status.live_mic} words={shape.live} />;
 }
 function Lamps({ status }: MeterProps) {
   return <LiveLamps camera={status.live_camera} mic={status.live_mic} />;
+}
+function Camera({ asks }: MeterProps) {
+  return asks.camera === null ? null : <CameraWanted ask={asks.camera} />;
 }
 function NotKept({ status, shape }: MeterProps) {
   return <NotKeptMark status={status} words={shape.unsaved} />;
@@ -118,6 +125,7 @@ export const METERS: readonly Meter[] = [
   { id: "live", group: "live", at: ["bar"], View: Live, shows: liveNow },
   { id: "relay-line", group: "live", at: ["line"], View: Relay },
   { id: "lamps-live", group: "live", at: ["line"], View: Lamps, shows: liveNow },
+  { id: "camera-wanted", group: "live", at: ["bar", "line"], View: Camera, shows: ({ asks }) => asks.camera !== null },
   { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: unsavedNow },
   { id: "clock", group: "clock", at: ["bar", "line"], View: Time, shows: ({ shape }) => shape.clock },
 ];

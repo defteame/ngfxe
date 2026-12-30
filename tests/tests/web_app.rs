@@ -1175,8 +1175,7 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
 /// push-to-talk at the edge), the 2300 (C and the power key on its front), the 1100 (no arrow on its Menu key, up and
 /// down beside it), the 7610 and the 6600 (the Menu, Edit and C keys), each key
 /// pressed by the mouse, by a finger and by its PC keys has the machine hold that key alone. The 5140 first has its
-/// camera open where there is none: the page's notice of it leaves every key but the power key reachable, and doesn't
-/// move the phone.
+/// camera open where there is none: what the page says of it leaves every key reachable and the display free.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
@@ -1255,10 +1254,10 @@ fn one_finger_rocks_the_navigation_key() {
 /// order, each at least 50 ms of its time. A finger that lands beside the middle of the 6600's small stick rocks across
 /// it. On the 6220 (no middle key) and the 6230 the phone itself is watched too: a tap on each direction, and on the
 /// 6230 a tap and a long hold of the middle key and a walk through its menu by both, do the same with the choice on and
-/// off; down moves the bar of a list one line. Each phone then opens its camera where there is none: the page's notice
-/// of it moves no phone and covers neither a key but the power key nor the display's lowest line, at a phone's (390 and
-/// 320 px), a tablet's and a desktop's width. The 6230's Volume up, on its edge, is held as the notice comes: it stays
-/// down, and is up as the finger or the mouse's button lifts, from the key or from the notice.
+/// off; down moves the bar of a list one line. Each phone then opens its camera where there is none: what the page says
+/// of it lies over no key and no display, at a phone's (390 and 320 px), a tablet's and a desktop's width. The 6230's
+/// Volume up, on its edge, is held as that comes: it stays down, and is up as the finger or the mouse's button lifts,
+/// from the key or from the strip.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn one_finger_rocks_the_navigation_key_of_real_phones() {
@@ -1356,9 +1355,11 @@ fn a_finger_draws_on_a_display_that_takes_touch() {
     }
 }
 
-/// The phone's asks (`asks`), on the demo core with the camera and the microphone in use and the compass calibrating, in
-/// an old small phone's window (320 px), a newer one's, a tablet's and a desktop's: one at a time, what the browser asks
-/// about first and the next as that is answered or closed; none over a key but the power key, none moving the phone.
+/// What the phone wants (`asks`), on the demo core with the camera and the microphone in use and the compass
+/// calibrating, in an old small phone's window (320 px), a newer one's, a tablet's and a desktop's: one at a time in
+/// the strip at the stage's foot, what the browser asks about first and the next as that is answered or folds into its
+/// sign on the phone's bar, whose press says it again; none over a key or a display, none moving the phone under a
+/// finger.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn the_phones_asks_come_one_after_another_over_no_key() {

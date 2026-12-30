@@ -79,8 +79,8 @@ async function shot(p, file, more = 12) {
 }
 
 /** The phone's camera opened by `opens` where the computer has none or asks, then left: what is wrong of the phone while
- *  the page's notice of it stands and once that is gone. It stands where it was both times, and each of `keys` but the
- *  power key can be reached. */
+ *  that is said and once it is gone. Each of `keys` can be reached while it is said, and the phone stands where it was
+ *  after it. */
 async function underNotice(p, opens, keys) {
   const box = () =>
     p.eval(`(() => {
@@ -99,9 +99,9 @@ async function underNotice(p, opens, keys) {
   };
   await openCamera(p, opens);
   await until(async () => (await stands()) || null, 10000, "the notice about the camera");
-  await same("the notice stands");
-  for (const { key: name } of keys)
-    if (name !== "power") await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
+  // the phone has made room for it, where it has to
+  await sleep(1200);
+  for (const { key: name } of keys) await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
   await pressPhone(p, "end");
   await until(async () => !(await stands()) || null, 60000, "the notice gone with the camera");
   await same("the notice is gone");

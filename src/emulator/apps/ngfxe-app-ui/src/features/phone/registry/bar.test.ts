@@ -30,7 +30,7 @@ const items = (place: BarPlace, phone: BarNow["phone"], shape: BarShape) => {
   if (running === null) throw new Error("no phone runs");
   const all = barItems(place, {
     phone,
-    meters: { status: running.status, dsp, shape, sound: "on", failed: false },
+    meters: { status: running.status, dsp, shape, sound: "on", asks: { camera: null, mic: null }, failed: false },
   });
   return { status: all.status.map((m) => m.id), controls: all.controls.map((c) => c.id) };
 };

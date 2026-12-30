@@ -20,6 +20,7 @@ import { USED_KEY } from "../../../store/ui";
 import { StatusItems } from "../meters/StatusItems";
 import { itemsFor, PLACEMENTS } from "../registry/commands";
 import { METERS, type Meter } from "../registry/meters";
+import { ASK_SAID_MS } from "../stage/MediaNote";
 import { App } from "../../../app/App";
 import { resolveFlags, setPage } from "../../../core/flags";
 import type { DemoCore } from "../../../core/mock";
@@ -507,32 +508,41 @@ describe("the phone's shell", () => {
     });
   });
 
-  it("lets the phone stand where it is as it asks for the camera: the card over the stage's top, gone by its Close", async () => {
+  it.each([
+    ["stands clear of the phone, which stays", 844, 0],
+    ["would lie on its keys, for which the phone makes room", 480, 44],
+  ])("says that there is no camera in the strip over the bar: it %s", async (_, high, given) => {
     mediaLists();
-    viewport(390, 844);
-    // every card 96 px tall as drawn, whichever holder has it
+    viewport(390, high);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.querySelector("[data-media-ask]") ? 96 : 0;
+      return this.matches("[data-note-strip]") && this.querySelector("[data-media-ask]") !== null ? 44 : 0;
     });
     const h = await phone();
     const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
     const where = () => [room.style.top, room.style.right, room.style.bottom, h.store.getState().phone?.scale];
     const before = where();
     expect(before.slice(0, 3)).toEqual(["0px", "0px", "0px"]);
-    // the page has none: the card that says so, its height read as it comes (by the observer of what its holder has)
-    act(() => {
-      (h.core as DemoCore).useMedia("camera", true);
-    });
-    const card = await screen.findByRole("alert", { name: /camera/ });
-    expect(where()).toEqual(before);
-    expect(must(card.closest<HTMLElement>("[data-stage-asks]")).style.top).toBe("8px");
-    fireEvent.click(within(card).getByRole("button", { name: "Close" }));
-    expect(card).not.toBeInTheDocument();
-    // turned on its side, the window has another place for it: closed there too
-    act(() => {
-      viewport(844, 390);
-    });
-    expect(screen.queryByRole("alert", { name: /camera/ })).toBeNull();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      act(() => {
+        (h.core as DemoCore).useMedia("camera", true);
+      });
+      const said = await screen.findByRole("alert");
+      expect(said).toHaveTextContent(/camera/);
+      expect(said.closest("[data-note-strip]")).not.toBeNull();
+      await waitFor(() => {
+        expect(room.style.bottom).toBe(`${String(given)}px`);
+      });
+      // folded into the camera's sign, it leaves the phone as it was
+      await act(() => vi.advanceTimersByTimeAsync(ASK_SAID_MS));
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(document.querySelector("[data-status-line] [data-camera-wanted]")).not.toBeNull();
+      await waitFor(() => {
+        expect(where()).toEqual(before);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives the keyboard back to the menu's row that opened a window, the menu open over the phone still", async () => {

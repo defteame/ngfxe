@@ -34,7 +34,7 @@
   --along: var(--line-sound);
 }
 
-.bar :is([data-relay], [data-live-lamp]) {
+.bar :is([data-relay], [data-live-lamp], [data-camera-wanted]) {
   --along: var(--line-lamp);
 }
 

@@ -13,6 +13,7 @@ import { useRail } from "../../../shared/layout/rail";
 import { safeInsets } from "../../../shared/layout/room";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp } from "../../../store/context";
+import { useAskSigns } from "../panels/useAsks";
 import { lidTold } from "./lid";
 
 export function usePhoneLine(): LineShape {
@@ -21,16 +22,19 @@ export function usePhoneLine(): LineShape {
   const lid = useApp((s) => s.phone !== null && nextMove(s.phone) !== null);
   const told = useApp(lidTold);
   const down = useApp((s) => s.phone !== null && failed(s.phone.state));
-  const held = useApp(
-    (s) => s.phone !== null && soundOut(s.phone.status, s.phone.options.sound, s.soundHeld) === "held",
-  );
+  const asks = useAskSigns();
+  // the sound's sign says what is wrong: the browser holds the sound back, or the phone wants a microphone
+  const held =
+    useApp((s) => s.phone !== null && soundOut(s.phone.status, s.phone.options.sound, s.soundHeld) === "held") ||
+    asks.mic !== null;
   const unsaved = useApp((s) => s.phone !== null && notKept(s.phone.status) !== "");
-  const lamps = useApp((s) => {
+  const live = useApp((s) => {
     const st = s.phone?.status;
     if (st === undefined) return 0;
     const relay = st.internet != null && s.gateway !== null && relayItem(s.gateway.health) !== null;
     return [st.live_camera !== null, st.live_mic !== null, relay].filter(Boolean).length;
   });
+  const lamps = live + (asks.camera === null ? 0 : 1);
   return useMemo(() => {
     const safe = safeInsets();
     // a rail starts at the glass's left end: the page's foot, or its head where it lies the other way

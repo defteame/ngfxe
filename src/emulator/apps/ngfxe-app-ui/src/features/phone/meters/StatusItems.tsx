@@ -14,6 +14,7 @@ import type { DspMode } from "../../../core/types";
 import type { BarShape } from "../../../shared/layout/shell";
 import type { SteadyStatus } from "../../../model/status/pulse";
 import type { SoundOut } from "../../../model/status/status";
+import { useAskSigns } from "../panels/useAsks";
 import { metersShown, type Meter, type MeterPlace, type MeterProps } from "../registry/meters";
 
 /** The phone's status: the meters registered for `place` (`../registry/meters.tsx`); the desktop status bar's (`bar`)
@@ -37,7 +38,8 @@ export function StatusItems({
   place?: MeterPlace;
   meters?: readonly Meter[];
 }) {
-  const props: MeterProps = { status, dsp, shape, sound, place, failed };
+  const asks = useAskSigns();
+  const props: MeterProps = { status, dsp, shape, sound, place, asks, failed };
   const shown = metersShown(props, meters);
   return (
     <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="The phone's status" data-meters="">

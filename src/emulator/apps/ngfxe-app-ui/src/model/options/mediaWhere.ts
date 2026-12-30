@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// Where to allow a camera or microphone the browser blocked, by browser (`MediaAskBar.tsx` says it): the site's
-// settings; or, in another browser app on iOS (each is WebKit in the app's own view), both the app in iOS Settings and
-// the site in the app. With either off such an app refuses at once without asking; that refusal (`markUnasked`) is said
-// as such, so Ask again never looks dead.
+// Where to allow a camera or microphone the browser blocked, by browser (`features/phone/stage/MediaNote.tsx` says it):
+// the site's settings; or, in another browser app on iOS (each is WebKit in the app's own view), both the app in iOS
+// Settings and the site in the app. With either off such an app refuses at once without asking; that refusal
+// (`markUnasked`) is said as such, so Ask again never looks dead.
 
 /** The browser on iOS or iPadOS: Safari, or another app (named where its user agent says). */
 export type IosBrowser = { kind: "safari" } | { kind: "app"; name: string | null };

@@ -18,6 +18,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import type { SteadyStatus } from "../../../model/status/pulse";
 import { indicators, type Indicator, type SoundOut } from "../../../model/status/status";
 import { useTouch } from "../../../shared/layout/touch";
+import type { AskSign } from "../panels/useAsks";
 import { MeterItem, TONE } from "./MeterItem";
 import { MeterSlot } from "./MeterSlot";
 
@@ -43,17 +44,20 @@ function LampSign({ kind, lit, out }: { kind: Indicator["kind"]; lit: boolean; o
 /** The four indicators (screen and keypad light with their levels, vibra, sound), each icon lit in its lamp's colour
  *  while on and in the secondary words' colour while off. Each opens Status; the sound, off, opens Configuration (held
  *  back by the browser, any click lets it through). `levels`: with their values (a narrow bar has the icons alone, but
- *  the keypad's figure, as its grip has no off icon); `out`: where the sound goes. */
+ *  the keypad's figure, as its grip has no off icon); `out`: where the sound goes; `mic`: that the phone wants a
+ *  microphone and has none, for which the sound's sign is a warning and says so. */
 export const Indicators = memo(
   function Indicators({
     status,
     levels,
     out = "on",
+    mic = null,
     only,
   }: {
     status: SteadyStatus;
     levels: boolean;
     out?: SoundOut;
+    mic?: AskSign | null;
     /** The indicators shown, where not all four are (the phone's status line: the sound alone). */
     only?: readonly Indicator["kind"][] | undefined;
   }) {
@@ -63,23 +67,28 @@ export const Indicators = memo(
       <>
         {indicators(status, out, touch)
           .filter((m) => only === undefined || only.includes(m.kind))
+          .map((m) => ({ ...m, wants: m.kind === "sound" ? mic : null }))
           .map((m) => (
             <MeterItem
               key={m.kind}
-              said={m.said}
+              said={m.wants === null ? m.said : `${m.said}. ${m.wants.title}`}
               opens={m.kind === "sound" && out === "off" ? "config" : "status"}
+              again={m.wants?.folded === true ? "mic" : null}
               data-indicator={m.kind}
+              {...(m.wants === null ? {} : { "data-wants": "mic" })}
               {...(m.kind === "sound" ? { "data-sound": out } : {})}
               {...(m.lit ? { "data-lit": "" } : {})}
             >
               <span
                 className={cn(
                   "inline-flex",
-                  m.lit
-                    ? LAMP[m.kind].lit
-                    : m.kind === "sound" && (out === "held" || out === "none")
-                      ? TONE.warn
-                      : TONE.dim,
+                  m.wants !== null
+                    ? TONE.warn
+                    : m.lit
+                      ? LAMP[m.kind].lit
+                      : m.kind === "sound" && (out === "held" || out === "none")
+                        ? TONE.warn
+                        : TONE.dim,
                 )}
               >
                 <LampSign kind={m.kind} lit={m.lit} out={out} />
@@ -98,6 +107,7 @@ export const Indicators = memo(
   (a, b) =>
     a.levels === b.levels &&
     a.out === b.out &&
+    a.mic === b.mic &&
     a.only === b.only &&
     a.status.powered === b.status.powered &&
     a.status.display_light === b.status.display_light &&

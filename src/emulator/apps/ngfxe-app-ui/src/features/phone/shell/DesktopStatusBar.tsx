@@ -26,6 +26,7 @@ import { relayItem } from "../../../model/status/relayWords";
 import { clockText, failed, soundOut } from "../../../model/status/status";
 import { stepsShort } from "../../../model/status/meterWords";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
+import { useAskSigns } from "../panels/useAsks";
 import { useBarFit } from "./useBarFit";
 import { TypeHint } from "../names/TypeHint";
 import { useTypeHint } from "../names/useTypeHint";
@@ -112,6 +113,7 @@ export function DesktopStatusBar({
 
   const state = usePhoneState(phone);
   const switching = phone ? telephoneBeing(phone) : null;
+  const asks = useAskSigns();
   const out = phone ? soundOut(phone.status, phone.options.sound, soundHeld) : "on";
   // what the bar holds: the table's shape for the width, less what its room cannot hold (`./useBarFit.ts`), tried again
   // whole where what it holds may have grown (shape, state word, density, the meters' set, the digit count of growing
@@ -126,6 +128,7 @@ export function DesktopStatusBar({
         phone.status.telephone,
         phone.status.live_camera,
         phone.status.live_mic,
+        asks.camera !== null,
         notKept(phone.status),
         clockLength,
         stepsLength,

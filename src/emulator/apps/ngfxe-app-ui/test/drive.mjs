@@ -506,8 +506,8 @@ export function stageFacts(p) {
       on_stage: area.querySelectorAll(
         "[data-status-panel], [data-panel-toggle], [data-dsp], [data-speed], [data-net], [data-indicator], [data-live]",
       ).length,
-      // what stands beside the phone: the install queue while it is open, the restart card, the asks (the stage's
-      // controls are the bar's)
+      // what stands beside the phone: the install queue while it is open, the restart card, and what the phone wants of
+      // this device in the strip of notes (the stage's controls are the bar's)
       corner: (() => {
         const c = area.querySelector("[data-stage-corner]");
         if (!c) return null;

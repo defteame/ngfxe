@@ -1679,8 +1679,8 @@ const SCREENS = {
 
   // The phone's sensors (`?core=demo&compass=…`: the Demo phone with the 5140's compass and thermometer), running: the
   // configuration's Sensors section open (the compass heading with its turn, the field folded under the Earth's, the
-  // temperature, each Live) and closed, its line giving its values; then, its compass calibrating from power-on, the
-  // phone's ask to be turned at the stage's top right with its Turn. A demo core without a compass: absent.
+  // temperature, each Live) and closed, its line giving its values; then, its compass calibrating from power-on, that
+  // the phone asks to be turned, in the strip at the stage's foot with its Turn. A demo core without a compass: absent.
   async compassSensors(d) {
     await d.go({ compass: "measuring" });
     await startDemo(d);
