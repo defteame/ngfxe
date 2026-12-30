@@ -6,7 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { keptIn, PINCH_GIVE, PINCH_MARGIN, pinchShown, pinchStep, pinchSteps, SizeMotion } from "./sizeMotion";
+import { PINCH_GIVE, PINCH_MARGIN, pinchShown, pinchStep, SizeMotion } from "./sizeMotion";
 
 /** An animation as `flip` gives it: its end (`finish`, by hand) and its cancel told to its listeners. */
 function animation() {
@@ -73,47 +73,13 @@ describe("a pinch's steps", () => {
 
   it("does not step back at the threshold it just passed (a hand's tremor)", () => {
     // from between two scales: either one beside it, and back to where it began
-    expect([3.4, 3.7, 3.77, 3.2, 3.15].map((s) => pinchStep(s, 3.4, 2, 8))).toEqual([3.4, 3.4, 4, 3.4, 3]);
-    expect([3.7, 3.6].map((s) => pinchStep(s, 4, 2, 8, 3.4))).toEqual([4, 3.4]);
-    expect(pinchStep(5.6, 3.4, 2, 8)).toBe(6);
+    expect([3.2, 3.6, 3.68, 3.1, 3.07].map((s) => pinchStep(s, 3.2, 2, 8))).toEqual([3.2, 3.2, 4, 3.2, 3]);
+    expect([3.55, 3.3].map((s) => pinchStep(s, 4, 2, 8, 3.2))).toEqual([4, 3.2]);
+    expect(pinchStep(5.6, 3.2, 2, 8)).toBe(6);
     const up = pinchStep(4.62, 4, 1, 8);
     expect(up).toBe(5);
     expect(pinchStep(4.55, up, 1, 8)).toBe(5);
     expect(pinchStep(4.45, up, 1, 8)).toBe(5);
-  });
-
-  it("stops at Fit among the whole scales, and at none that looks like it", () => {
-    expect(pinchSteps(1, 4, 2, 2)).toEqual([1, 2, 3, 4]);
-    expect(pinchSteps(1, 4, 2.4, 4)).toEqual([1, 2, 2.4, 3, 4]);
-    // 2 is Fit but for a twentieth: left out, unless it is what is shown
-    expect(pinchSteps(1, 4, 2.1, 4)).toEqual([1, 2.1, 3, 4]);
-    expect(pinchSteps(1, 4, 2.1, 2)).toEqual([1, 2, 2.1, 3, 4]);
-    // the largest stays, however near
-    expect(pinchSteps(1, 4, 3.8, 4)).toEqual([1, 2, 3, 3.8, 4]);
-    // 1 shows a fit below it
-    expect(pinchSteps(0.7, 3, 0.7, 3)).toEqual([0.7, 2, 3]);
-    // closed from 4x to a little under Fit, or to a little over it: Fit
-    expect([2.4, 2.1, 2].map((s) => pinchStep(s, 4, 1, 4, 2.1))).toEqual([2.1, 2.1, 2.1]);
-  });
-
-  it("moves with two fingers until its own edge is at the glass's, and one that is seen whole stays where it is", () => {
-    const glass = { at: 10, long: 100 };
-    const kept = (box: { at: number; long: number }, held: number, k: number, by: number) =>
-      keptIn(box, glass, 60, held, k, by);
-    // twice as long as the glass, its middle in the middle: 50 each way
-    const long = { at: -40, long: 200 };
-    expect([30, 50, 70, -70].map((by) => kept(long, 60, 1, by))).toEqual([30, 50, 50, -50]);
-    // shown twice as large about the middle: 150 each way
-    expect([140, 170].map((by) => kept(long, 60, 2, by))).toEqual([140, 150]);
-    // half as long as the glass, in the middle: it stays there, and so it does larger, until it is as long
-    const short = { at: 35, long: 50 };
-    expect([20, -40].map((by) => kept(short, 60, 1, by))).toEqual([0, 0]);
-    expect(kept(short, 35, 2, 9)).toBe(-25);
-    expect(kept(short, 35, 3, -30)).toBe(-30);
-    // made smaller at its end, its other end comes no further in than the glass's
-    expect(kept(long, 10, 0.6, 0)).toBe(10);
-    // laid out a part of a pixel off: no jump as the fingers take it
-    expect(kept({ at: 35.25, long: 50 }, 60, 1, 0)).toBe(0);
   });
 
   it("shows the phone as large as the fingers have it, a few percent past the smallest and the largest, never more", () => {
@@ -131,7 +97,7 @@ describe("a pinch's steps", () => {
 describe("the phone box's motion", () => {
   it("moves the phone as it stands while the fingers are down, and lays it out once as they lift, at their step", () => {
     const b = box(100, 200, 300);
-    const steps: (number | "fit")[] = [];
+    const steps: number[] = [];
     const m: SizeMotion = new SizeMotion(
       () => false,
       (n) => {
@@ -143,7 +109,7 @@ describe("the phone box's motion", () => {
       },
     );
     m.attach(b.el, b.host, () => ({ x: 150, y: 120, w: 100, h: 50 }));
-    m.begin(88, 4, 1, 8);
+    m.begin(100, 4, 1, 8);
     expect(m.pinching).toBe(true);
     expect(b.host.style.transformOrigin).toBe("150px 120px");
     // a layer of its own, the stage's dither hidden with it
@@ -171,7 +137,7 @@ describe("the phone box's motion", () => {
   it("eases back to the size it began at where the fingers passed no threshold, or its step is never laid out", () => {
     vi.useFakeTimers();
     const b = box(0, 0, 300);
-    const steps: (number | "fit")[] = [];
+    const steps: number[] = [];
     const m = new SizeMotion(
       () => false,
       (n) => {
@@ -186,12 +152,12 @@ describe("the phone box's motion", () => {
       expect(b.host.getAttribute("style") ?? "").toBe("");
       expect(b.el.hasAttribute("data-easing")).toBe(false);
     };
-    m.begin(88, 5, 1, 8);
+    m.begin(100, 5, 1, 8);
     m.follow(104);
     expect(m.end()).toBe(5);
     expect(steps).toEqual([]);
     back();
-    m.begin(88, 5, 1, 8);
+    m.begin(100, 5, 1, 8);
     m.follow(130);
     expect(m.end()).toBe(6);
     expect(steps).toEqual([6]);
@@ -225,7 +191,7 @@ describe("the phone box's motion", () => {
 
   it("ends a pinch at a layout the window makes under the fingers, and takes another from there", () => {
     const b = box(100, 200, 300);
-    const steps: (number | "fit")[] = [];
+    const steps: number[] = [];
     const m = new SizeMotion(
       () => false,
       (n) => {
@@ -233,7 +199,7 @@ describe("the phone box's motion", () => {
       },
     );
     m.attach(b.el, b.host, () => ({ x: 10, y: 10, w: 20, h: 10 }));
-    m.begin(88, 4, 1, 8);
+    m.begin(100, 4, 1, 8);
     m.follow(150);
     // the phone turned: laid out anew, at the size it has there
     b.layout(new DOMRect(40, 20, 200, 400));
@@ -247,7 +213,7 @@ describe("the phone box's motion", () => {
     expect(m.end()).toBeNull();
     expect(steps).toEqual([]);
     // the fingers, still down
-    m.begin(158, 2, 1, 8);
+    m.begin(170, 2, 1, 8);
     m.follow(340);
     expect(Number(b.host.style.scale)).toBeCloseTo(2, 9);
     expect(m.end()).toBe(4);
@@ -272,7 +238,7 @@ describe("the phone box's motion", () => {
       moved: (mid) => ({ x: mid.x - from.x, y: mid.y - from.y }),
       lays: () => said.push("lays"),
     });
-    m.begin(88, 3, 2, 8, { x: 70, y: 50 });
+    m.begin(100, 3, 2, 8, { x: 70, y: 50 });
     expect(b.host.style.transformOrigin).toBe("70px 50px");
     m.follow(140, { x: 90, y: 45 });
     expect(Number(b.host.style.scale)).toBeCloseTo(1.4, 9);
@@ -291,37 +257,6 @@ describe("the phone box's motion", () => {
     expect(b.el.hasAttribute("data-easing")).toBe(false);
   });
 
-  it("is only moved until the fingers' distance has changed, then follows it to the end, and names Fit", () => {
-    const b = box(100, 200, 300);
-    const said: (number | "fit")[] = [];
-    const lays = vi.fn();
-    const m: SizeMotion = new SizeMotion(
-      () => false,
-      (n) => {
-        said.push(n);
-        m.before();
-        b.layout(new DOMRect(40, 100, 400, 800));
-        m.after(() => {
-          throw new Error("the fingers have the place");
-        });
-      },
-    );
-    m.attach(b.el, b.host, undefined, null, { takes: (mid) => mid, moved: (mid) => ({ x: mid.x - 70, y: 0 }), lays });
-    m.begin(100, 4, 1, 8, { x: 70, y: 50 }, 2.1);
-    const scales = [105, 92, 111, 112, 114, 112, 105].map((d, i) => {
-      m.follow(d, { x: 80 + i, y: 50 });
-      return b.host.style.scale === "" ? 1 : Number(b.host.style.scale);
-    });
-    // from the twelfth pixel on, without a jump, and back past where it began
-    expect(scales.slice(0, 4)).toEqual([1, 1, 1, 1]);
-    expect(scales.slice(4)).toEqual([114 / 112, 1, 105 / 112]);
-    expect(b.host.style.translate).toBe("16px 0px");
-    m.follow(60, { x: 80, y: 50 });
-    expect(m.end()).toBe(2.1);
-    expect(said).toEqual(["fit"]);
-    expect(lays).toHaveBeenCalledTimes(1);
-  });
-
   it("scrolls the display after the fingers under reduced motion, a step at once", () => {
     const b = box(100, 200, 300);
     const said: string[] = [];
@@ -334,7 +269,7 @@ describe("the phone box's motion", () => {
       moved: () => ({ x: 9, y: 9 }),
       lays: () => said.push("lays"),
     });
-    m.begin(88, 3, 2, 8, { x: 70, y: 50 });
+    m.begin(100, 3, 2, 8, { x: 70, y: 50 });
     m.follow(100, { x: 90, y: 45 });
     m.follow(150, { x: 90, y: 45 });
     expect(m.end()).toBe(4);
@@ -525,7 +460,7 @@ describe("the phone box's motion", () => {
 
   it("changes at once under reduced motion: no ease, each of a pinch's steps laid out, the phone not after the fingers", () => {
     const b = box(100, 200, 300);
-    const steps: (number | "fit")[] = [];
+    const steps: number[] = [];
     const m = new SizeMotion(
       () => true,
       (n) => {
@@ -538,7 +473,7 @@ describe("the phone box's motion", () => {
     m.after();
     expect(b.animate).not.toHaveBeenCalled();
     expect(b.el.hasAttribute("data-easing")).toBe(false);
-    m.begin(88, 4, 1, 8);
+    m.begin(100, 4, 1, 8);
     m.follow(130);
     expect(steps).toEqual([5]);
     expect(b.host.style.scale).toBe("");

@@ -396,8 +396,7 @@ async function pinch(p, to) {
   ];
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(h0)[0]] });
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(h0) });
-  // the size follows once each has moved by 6 px
-  const target = ((h0 + 6 * Math.sign(to - s0)) * to) / s0;
+  const target = (h0 * to) / s0;
   const moves = 4 * Math.abs(to - s0);
   for (let i = 1; i <= moves; i++) {
     await p.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(h0 + ((target - h0) * i) / moves) });

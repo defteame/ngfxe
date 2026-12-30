@@ -33,7 +33,7 @@ import { useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import type { PhoneUi } from "../PhoneUi";
 import { pinchSizes, useRealStep, useSizeGestures } from "../stage/SizeControl";
-import { keptIn, type MovingPart, type Point } from "../stage/sizeMotion";
+import type { MovingPart, Point } from "../stage/sizeMotion";
 import type { StageTransition } from "../stage/StageTransition";
 
 /** The largest and the smallest size offered, in sizes of Fit. */
@@ -185,11 +185,10 @@ export function useDisplayZoom({
     if (el !== null) scrolledTo({ x: el.scrollLeft, y: el.scrollTop });
   }, [frameRef, scrolledTo]);
 
-  // two fingers: what is between them goes with them; `home`, the middle the display has at Fit, in its frame
-  const home = { x: at.x + at.w / 2 - free.x, y: at.y + at.h / 2 - free.y };
-  const latest = useRef({ on, home, kept, lay });
+  // two fingers: what is between them goes with them
+  const latest = useRef({ on, kept, lay });
   useLayoutEffect(() => {
-    latest.current = { on, home, kept, lay };
+    latest.current = { on, kept, lay };
   });
   useLayoutEffect(() => {
     const { motion } = transition;
@@ -206,19 +205,11 @@ export function useDisplayZoom({
         from = heldAt(on, { x: el.scrollLeft, y: el.scrollTop }, inFrame(mid));
         return { x: from.u * on.at.w, y: from.v * on.at.h };
       },
-      moved(mid, k) {
+      moved(mid) {
         if (from === null) return { x: 0, y: 0 };
-        const now = inFrame(mid);
-        const by = { x: now.x - from.x, y: now.y - from.y };
-        if (k !== null) {
-          const { on, home } = latest.current;
-          const across = { at: from.x - from.u * on.at.w, long: on.at.w };
-          const down = { at: from.y - from.v * on.at.h, long: on.at.h };
-          by.x = keptIn(across, { at: 0, long: on.pane.w }, home.x, from.x, k, by.x);
-          by.y = keptIn(down, { at: 0, long: on.pane.h }, home.y, from.y, k, by.y);
-        }
-        held.current = { in: latest.current.kept, at: { ...from, x: from.x + by.x, y: from.y + by.y } };
-        return by;
+        const to = inFrame(mid);
+        held.current = { in: latest.current.kept, at: { ...from, ...to } };
+        return { x: to.x - from.x, y: to.y - from.y };
       },
       lays() {
         latest.current.lay();

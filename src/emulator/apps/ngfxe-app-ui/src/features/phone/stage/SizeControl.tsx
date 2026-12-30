@@ -4,7 +4,7 @@
 //   smaller, the size's name (Fit, Real or ≈ Real, `N×`) opening its menu, a step larger; the bar's quiet controls (the
 //   kit's `bar` buttons). Folded into one button, the steps first in its menu, where the bar cannot hold it whole
 //   (`barShape`);
-// - the gestures over the stage: two fingers have the phone follow them, larger, smaller and to where they go, and as they
+// - the gestures over the stage: two fingers pinched or spread have the phone follow them about its display, and as they
 //   lift it is laid out at the step they reached and eased into it (`./sizeMotion.ts`); Ctrl with the wheel, or a
 //   trackpad's pinch, steps the size too (the browser's zoom kept from the stage);
 // - the real size's step the view measures from the skin's millimetres and the screen's density (the desktop app's
@@ -120,10 +120,9 @@ export function useRealStep(
   return useMemo(() => (perMm === null ? null : realStep(density.perMm / perMm, measured(density))), [perMm, density]);
 }
 
-/** The sizes a pinch goes from, the times shown, and to: the least and the largest scale; `fit`, the times Fit shows. */
+/** The sizes a pinch goes from, the times shown, and to: the least and the largest scale. */
 export interface PinchSizes {
   from: number;
-  fit: number;
   least: number;
   most: number;
 }
@@ -131,7 +130,6 @@ export interface PinchSizes {
 /** The sizes of a phone's, or its display's, shown now. */
 export const pinchSizes = ({ size, scale, measure }: Pick<PhoneSession, "size" | "scale" | "measure">): PinchSizes => ({
   from: shownTimes(size, scale, measure),
-  fit: measure === null ? scale : fitTimes(measure),
   least: measure?.least ?? 1,
   most: mostOf(measure),
 });
@@ -213,8 +211,8 @@ export function useSizeGestures(
       const [a, b] = [laidPointOf(one), laidPointOf(two)];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const { from, fit, least, most } = latest.current.sizes;
-      if (!motion.pinching) motion.begin(d, from, least, most, middle, fit);
+      const { from, least, most } = latest.current.sizes;
+      if (!motion.pinching) motion.begin(d, from, least, most, middle);
       else motion.follow(d, middle);
     };
     // the fingers lifted (or taken from the stage): the size is the pinch's step
