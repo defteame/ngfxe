@@ -1277,6 +1277,11 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(2, &[0x50, 6, 0, 0xFF]),
         of(2, &rom_edit("d.dll", 3, 0x70)),
         of(2, &rom_edit("Libs", 7, 0x60)),
+        // the images a phone with a DiskOnChip starts from as they are, a byte of the core's ROFS and one of the language's
+        // changed, and one of the directory
+        of(4, &[]),
+        of(4, &[0x90, 0, 0, 0x7F, 0xA0, 0, 1, 0x7F]),
+        of(4, &[0x34, 0, 9]),
     ];
     // a Series 60 phone's databases and the files of its messages, each in its place
     let databases = [

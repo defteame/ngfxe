@@ -36,6 +36,7 @@ mod calls;
 mod clock;
 mod contacts;
 mod drive;
+mod images;
 mod kept;
 mod messages;
 mod multimedia;
@@ -167,7 +168,7 @@ impl<'a> Series60<'a> {
                 return false;
             }
             let bytes = self.drive.read(n.number);
-            bytes.is_some_and(|b| alike.any(|r| r.bytes(self.image).is_some_and(|own| own[..] == b[..])))
+            bytes.is_some_and(|b| alike.any(|r| rom.bytes(r, self.image).is_some_and(|own| own[..] == b[..])))
         };
         self.nodes()
             .filter(is_copy)

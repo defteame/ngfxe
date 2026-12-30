@@ -6,6 +6,7 @@
 mod support;
 
 use miniz_oxide::deflate::compress_to_vec;
+use ngfxe_card::images::{DIRECTORY, ROWS as IMAGES, sum as sum_from_0};
 use ngfxe_card::volumes::{IN_USE, ROWS, SECTORS, TABLE};
 use ngfxe_digest::sum::adler32;
 use ngfxe_emu_core::build::LaidMedia;
@@ -101,27 +102,13 @@ fn sign(image: &mut [u8]) {
 /// A directory that names `stored` at [`AT`], under `id`, behind another image.
 fn directory(id: u32, stored: &[u8]) -> Vec<u8> {
     let mut out = vec![ERASED; 1024];
-    let head = [
-        images::DIRECTORY,
-        0,
-        0x2_0000,
-        1024,
-        512,
-        0,
-        0x4000,
-        0x8000,
-        0,
-        24,
-        2,
-        0,
-        0,
-    ];
+    let head = [DIRECTORY, 0, 0x2_0000, 1024, 512, 0, 0x4000, 0x8000, 0, 24, 2, 0, 0];
     lay(&mut out, 0, &head);
     let sectors = stored.len().div_ceil(PAGE) as u32;
-    lay(&mut out, images::ROWS.0, &[2, 0x8000, 1, 512, 0]);
-    let row = [id, AT, sectors, stored.len() as u32, images::sum(stored)];
-    lay(&mut out, images::ROWS.0 + images::ROWS.1, &row);
-    let sum = images::sum(&out[8..]);
+    lay(&mut out, IMAGES.0, &[2, 0x8000, 1, 512, 0]);
+    let row = [id, AT, sectors, stored.len() as u32, sum_from_0(stored)];
+    lay(&mut out, IMAGES.0 + IMAGES.1, &row);
+    let sum = sum_from_0(&out[8..]);
     lay(&mut out, 4, &[sum]);
     out
 }
@@ -268,7 +255,7 @@ fn the_directory_s_sum_begins_at_nothing() {
             a = (a + u32::from(*x)) % 65_521;
             b = (b + a) % 65_521;
         }
-        assert_eq!(images::sum(&bytes), b << 16 | a, "{} bytes", bytes.len());
+        assert_eq!(sum_from_0(&bytes), b << 16 | a, "{} bytes", bytes.len());
     }
 }
 

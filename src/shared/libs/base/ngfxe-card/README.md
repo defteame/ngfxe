@@ -12,6 +12,7 @@ apps read and make one.
 - `disk`: a DiskOnChip's blocks, as a phone was made with them and as they are now, and its file
   ([the format](../../../../../docs/formats/diskonchip.md)).
 - `volumes`: the volumes its maker's software lays on a DiskOnChip, each read as the bytes a phone sees there.
+- `images`: the directory of the images in one of them, which the phone starts from.
 - The card's password, which the phone sets and the card checks. The file keeps it, a raw image does not.
 
 A file or an image may be a stranger's: lengths are bounded before anything is allocated, and nothing panics.

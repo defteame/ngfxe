@@ -21,6 +21,7 @@
     )
 )]
 
+use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::sync::Arc;
@@ -29,7 +30,8 @@ use alloc::vec::Vec;
 use ngfxe_bytes::Window;
 use ngfxe_bytes::endian::le_u32;
 use ngfxe_digest::sum::{Adler32, adler32};
-use ngfxe_fw_codec::deflate::{End, InflateFactory};
+use ngfxe_fw_codec::deflate::{End, InflateFactory, Inflater};
+use ngfxe_fw_codec::{CodecError, CodecLimits};
 use ngfxe_fw_core::entry::{Entry, EntryOrigin, EntrySource, Name, StreamSpec};
 use ngfxe_fw_core::format::{Candidate, Container, Format, Probe, ProbeFit};
 use ngfxe_fw_core::integrity::{Check, CheckKind, Verdict};
@@ -116,6 +118,42 @@ impl ApeHeader {
     pub fn window(&self) -> core::ops::Range<u64> {
         let from = HEADER_LEN as u64;
         from..from.saturating_add(u64::from(self.stored))
+    }
+
+    /// The image out of `node`, which begins with this header; `None` where it is not all there, or is not what the header
+    /// says.
+    #[must_use]
+    pub fn image<'a>(&self, node: &'a [u8]) -> Option<Cow<'a, [u8]>> {
+        let whole = self.first(node, self.size as usize)?;
+        (whole.len() == self.size as usize && adler32(&whole) == self.image_sum).then_some(whole)
+    }
+
+    /// The first bytes of the image out of `node`, which begins with this header: `most` of them, or all there are. No more
+    /// of it is unpacked than that takes.
+    #[must_use]
+    pub fn first<'a>(&self, node: &'a [u8], most: usize) -> Option<Cow<'a, [u8]>> {
+        let most = most.min(self.size as usize);
+        let stored = node.get(HEADER_LEN..)?.get(..self.stored as usize)?;
+        if !self.deflated {
+            return stored.get(..most).map(Cow::Borrowed);
+        }
+        let limits = CodecLimits {
+            output: u64::from(self.size),
+            ..CodecLimits::default()
+        };
+        let mut out: Vec<u8> = Vec::new();
+        out.try_reserve_exact(most).ok()?;
+        // the limit, met, ends the unpacking
+        let enough = CodecError::OutputLimit {
+            codec: CodecId::DEFLATE,
+            limit: most as u64,
+        };
+        let read = Inflater::new(&limits).ok()?.feed(stored, false, &mut |piece| {
+            let left = most.saturating_sub(out.len());
+            out.extend_from_slice(piece.get(..left).unwrap_or(piece));
+            if out.len() < most { Ok(()) } else { Err(enough.clone()) }
+        });
+        (out.len() == most || read.is_ok()).then_some(Cow::Owned(out))
     }
 }
 

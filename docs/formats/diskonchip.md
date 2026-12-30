@@ -80,3 +80,39 @@ One unit of each floor starts with `CNAND` and a zero byte. Its first cell names
 
 The phone's drive is the volume that begins with a boot sector: a FAT volume without a partition table. A phone makes it at its
 first start. `ngfxe-card` reads the volumes (its module `volumes`), and never writes them.
+
+## The images a phone starts from
+
+The other volume begins with a directory of 1 KiB, and has a second copy of it 16 KiB on:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | `0x12345678` |
+| 4 | 4 | the sum of the directory from offset 8 to its end |
+| 0x0C | 4 | the directory's length |
+| 0x28 | 4 | the count of its rows |
+| 0x34 | 0x28 × rows | the rows, one for each image |
+
+A row:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | the image's id |
+| 4 | 4 | its place in the volume |
+| 8 | 4 | its sectors |
+| 0x0C | 4 | its length |
+| 0x10 | 4 | the sum of its bytes |
+| 0x14 | | its name |
+
+The sums are Adler-32s that begin at 0, not at 1. `ngfxe-card` reads the directory (its module `images`).
+
+The phone's drive Z: is made of four of the images, which `ngfxe-fw-media` lays over each other as the phone does:
+
+| Id | Image |
+|---|---|
+| 2 | the core ROM, packed |
+| 3 | the extension ROM, packed, of the phone's first language; one for another language has id 0x21 or a later one. Its folders name the files of both ROMs |
+| 5 | the core's ROFS, which lies as it is |
+| 6 | the ROFx with the files of all its languages, which lies as it is. Its folders name the files of the ROFS too. The 7710 has none |
+
+The files of the ROMs and those of the ROFS are one tree: a folder can have files of both.

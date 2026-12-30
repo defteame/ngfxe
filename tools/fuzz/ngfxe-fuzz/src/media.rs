@@ -220,8 +220,8 @@ pub const PAGES: usize = (phone::PAGES_BASE - 0x0100_0000) as usize;
 /// A phone's flash image whose permanent memory is the input's, or, after a first byte with its low bit set, whose
 /// sector store is: hostile pages or blocks, as many as it fills, under a real firmware's tables; after a first byte 2, a
 /// Series 60 phone's image whose ROM the input edits; after a first byte 3, one with a database or a message that is the
-/// input. Every file is listed, read and placed; the files, their folders and the bytes they give are within what the
-/// image holds.
+/// input; after a first byte 4, the images a phone with a DiskOnChip starts from, which the input edits. Every file is
+/// listed, read and placed; the files, their folders and the bytes they give are within what the image holds.
 pub fn phone_media(data: &[u8]) {
     let (sel, rest) = pick(data);
     if sel == 2 {
@@ -230,6 +230,9 @@ pub fn phone_media(data: &[u8]) {
     if sel == 3 {
         lists(rest);
         return;
+    }
+    if sel == 4 {
+        return starts_from(rest);
     }
     if sel & 1 == 1 {
         const SECTORS: usize = (phone::SECTORS_BASE - 0x0100_0000) as usize;
@@ -333,6 +336,47 @@ fn series60(edits: &[u8]) {
         bytes += b.len();
     }
     assert!(bytes <= 2 * image.len(), "{bytes} bytes of files in {}", image.len());
+}
+
+/// The images a phone with a DiskOnChip starts from, the bytes of its two ROFS images changed as `edits` say (where, in
+/// which, then a byte), and after the last of them one of the volume they lie in, read whole.
+fn starts_from(edits: &[u8]) {
+    use ngfxe_testkit::synth::images::{Images, ROFS, ROFX};
+    static IMAGES: std::sync::OnceLock<Images> = std::sync::OnceLock::new();
+    let made = IMAGES.get_or_init(|| {
+        Images::of(
+            &[("System/Libs/a.dll", b"a library")],
+            &[("System/Apps/b/b.rsc", b"words")],
+            &[("System/Data/c.mid", b"MThd"), ("Documents/d", b"text")],
+            &[("System/Data/e.rsc", b"more words")],
+        )
+    });
+    let mut images = made.clone();
+    let place = |e: &[u8]| usize::from(u16::from_le_bytes([e[0], e[1]]));
+    let edits = edits.chunks_exact(4);
+    let last = edits.remainder();
+    for e in edits {
+        let image = images.get(if e[2] & 1 == 0 { ROFS } else { ROFX });
+        let n = image.len();
+        image[place(e) % n] = e[3];
+    }
+    let mut volume = images.volume();
+    if let [_, _, byte] = last {
+        let n = volume.len();
+        volume[place(last) % n] = *byte;
+    }
+    let rom = Rom::of_images(volume.clone());
+    let mut held = 0;
+    for n in rom.nodes() {
+        assert!(n.folder.len() <= MAX_DEPTH && !(n.is_folder && n.size > 0));
+        // the core ROM's are listed though it may not unpack
+        let bytes = rom.bytes(n, &[]).map(|b| b.len());
+        assert!(bytes.is_none_or(|b| b == n.size as usize), "{}", n.path());
+        assert!(bytes.is_none() || !n.marks.has(Mark::NoData));
+        held += bytes.unwrap_or(0);
+    }
+    // the two ROMs unpack to a few times what they are packed
+    assert!(held <= 0x10_0000, "{held} bytes of files in {}", volume.len());
 }
 
 /// What holds of the files and folders of either drive of a Series 60 phone's `image`: a file has all of its bytes or says

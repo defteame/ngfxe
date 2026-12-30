@@ -11,8 +11,9 @@ and the facade.
 - `Media::open` finds the stores by the tables in the image's own firmware: no per-build table.
 - `entries` are the live files: path, size, time, kind (by `ngfxe-media`, from the bytes), attributes, checksum and marks.
   `read` gives one's bytes.
-- `nodes` and `Rom` are every file and folder of a Series 60 phone's drives, C: and Z:, the system's own among them: names,
-  sizes, attributes and places, no file's bytes read for them.
+- `nodes` and `Rom` are every file and folder of a Symbian phone's drives, C: and Z:, the system's own among them: names,
+  sizes, attributes and places, no file's bytes read for them. A Series 60 phone's Z: is in its flash image, that of a phone
+  with a DiskOnChip in the images it starts from (`Rom::of_images`).
 - `extents` and `spans` say where in the image a file and the stores lie, for a caller that follows a running phone.
 - `PrebuiltSet` is what a phone came with, taken from its image as it left the factory or from its content pack.
 - `Integrity` says whether the phone was writing when the image was taken.

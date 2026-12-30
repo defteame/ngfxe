@@ -10,7 +10,7 @@
 //! flash, its C:, and its tones in its ROM. [`Media::entries`] are the live files of all of them; [`Media::read`] gives one's
 //! bytes. A deleted file is never among them. Every file and folder of a Series 60 phone's drives, the system's own among
 //! them, are [`Media::nodes`], C:, and [`Rom::nodes`], Z:. A phone with a DiskOnChip has its C: there: its image is
-//! that volume alone ([`is_symbian`]).
+//! that volume alone ([`is_symbian`]), and its Z: is put together from the images it starts from ([`Rom::of_images`]).
 //!
 //! - [`card`]: a memory card's files, and a new card made from files.
 //! - [`entry`]: an [`Entry`] and what it says of a file.

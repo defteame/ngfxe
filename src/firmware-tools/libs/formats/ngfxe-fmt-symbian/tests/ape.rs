@@ -106,6 +106,38 @@ fn an_image_reads_as_it_was_stored_or_inflated() {
 }
 
 #[test]
+fn an_image_is_taken_out_of_its_partition_whole_or_its_first_bytes() {
+    let mut r = Rng::seeded(8);
+    let mut image = r.bytes(5000);
+    image.resize(200_000, 0x5A);
+    for deflated in [false, true] {
+        let p = partition(&image, deflated);
+        let h = ApeHeader::parse(&p).unwrap();
+        assert!(*h.image(&p).unwrap() == image, "deflated: {deflated}");
+        for most in [0, 1, 4999, 70_000, 200_000] {
+            assert!(
+                *h.first(&p, most).unwrap() == image[..most],
+                "{most}, deflated: {deflated}"
+            );
+        }
+        assert_eq!(h.first(&p, 1 << 30).unwrap().len(), image.len());
+        // cut off in what is stored, and another image than the header's
+        assert_eq!((h.image(&p[..HEADER_LEN + 40]), h.first(&[], 4)), (None, None));
+        let mut other = h.clone();
+        other.image_sum ^= 1;
+        assert_eq!(other.image(&p), None);
+        other = h.clone();
+        other.size += 1;
+        assert_eq!(other.image(&p), None);
+    }
+    // what is stored is no stream
+    let mut p = partition(&image, true);
+    let h = ApeHeader::parse(&p).unwrap();
+    p[HEADER_LEN..][..64].fill(0xFF);
+    assert_eq!((h.image(&p), h.first(&p, 100)), (None, None));
+}
+
+#[test]
 fn each_sum_has_its_own_check() {
     let good = partition(&[7; 300], false);
     let mut p = good.clone();
