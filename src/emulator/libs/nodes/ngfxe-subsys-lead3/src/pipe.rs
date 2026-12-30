@@ -224,7 +224,7 @@ impl FarLine for Goes<'_> {
     }
 }
 
-/// [`line`] to a far end whose processor core goes after `calls` calls on it.
+/// [`line()`] to a far end whose processor core goes after `calls` calls on it.
 #[must_use]
 pub fn line_that_goes(
     core: &Spawner,
