@@ -544,6 +544,30 @@ describe("the phone box's motion", () => {
     expect(lays).toHaveBeenCalledTimes(1);
   });
 
+  it("comes back to Fit from a larger size, however close the fingers, and smaller by another pinch", () => {
+    const b = box(100, 200, 300);
+    const said: (number | "fit")[] = [];
+    const m = new SizeMotion(
+      () => false,
+      (n) => {
+        said.push(n);
+        m.after();
+      },
+    );
+    m.attach(b.el, b.host, () => ({ x: 10, y: 10, w: 20, h: 10 }));
+    const pinch = (from: number, d: number) => {
+      m.begin(170, from, 1, 8, null, 2.4);
+      m.follow(d);
+      m.end();
+      landed();
+      return said.splice(0);
+    };
+    expect(pinch(4, 45)).toEqual(["fit"]);
+    expect(pinch(2.4, 45)).toEqual([1]);
+    expect(pinch(2, 45)).toEqual([1]);
+    expect(pinch(1, 520)).toEqual([3]);
+  });
+
   it("scrolls the display after the fingers under reduced motion, a step at once", () => {
     const b = box(100, 200, 300);
     const said: string[] = [];

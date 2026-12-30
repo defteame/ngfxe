@@ -8,7 +8,7 @@
 // more. After each the holder is as it was, a finger alone is no second one, and the pen touches the display at its own
 // pixel.
 // Two fingers move the phone as well: what is between them stays there, larger, smaller or only moved, its own edges no
-// further than the stage's; and closed again they come back to Fit itself.
+// further than the stage's; and closed again, however close, they come back to Fit itself.
 //
 // The fingers are the page's own events in every browser (pointer events, and the touch events that carry both places):
 // no driver but Chrome's moves two (`size-control.mjs` pinches with those).
@@ -252,12 +252,12 @@ export async function pinchScene({ page, url, browser }) {
       alone,
     });
 
-    // in again: back towards the fit
-    const inward = await spread(0.55);
+    // in again, the fingers close together: Fit, and nothing smaller
+    const inward = await spread(0.3);
     const back = await ended(lift("touchend", 2, 1));
     steps.push({
       name: "pinched back",
-      ok: back.clean && back.joins && larger(inward.before, back.then),
+      ok: back.clean && back.joins && larger(inward.before, back.then) && back.then.size === "fit",
       ...back,
     });
 

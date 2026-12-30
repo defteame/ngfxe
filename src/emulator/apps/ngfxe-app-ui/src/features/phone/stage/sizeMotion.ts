@@ -15,12 +15,14 @@
 // - A pinch (`begin`, `follow`, `end`) never makes a free size: the fingers' distance ratio times `base` makes a scale,
 //   and each time it passes the next threshold the pinch's step moves on by one (`pinchStep`, with a margin against a
 //   hand's tremor). Fit is a step among the whole scales, and a scale so near it that they look alike is none
-//   (`pinchSteps`). While the fingers are down the phone as it stands follows them (`pinchShown`), a layer of its own that
-//   the browser moves and does not draw again. As they lift, that layer eases on to where the step they reached has it
-//   (`#slide`), and there the phone is laid out, once and at rest: nothing is left on its holder, and it needs no layer of
-//   its new size to ease. Laid out at every step on the way, a large photo was drawn anew each time, and an iPhone ended
-//   the page for its memory; laid out first and eased then, it was drawn twice at its new size. A layout the window makes
-//   meanwhile (turned, resized) ends the pinch where it is: the fingers begin another from there.
+//   (`pinchSteps`). A pinch from a larger size ends at Fit at the least, so fingers drawn together always bring the phone
+//   back there; a smaller size takes another from Fit. While the fingers are down the phone as it stands follows them
+//   (`pinchShown`), a layer of its own that the browser moves and does not draw again. As they lift, that layer eases on
+//   to where the step they reached has it (`#slide`), and there the phone is laid out, once and at rest: nothing is left
+//   on its holder, and it needs no layer of its new size to ease. Laid out at every step on the way, a large photo was
+//   drawn anew each time, and an iPhone ended the page for its memory; laid out first and eased then, it was drawn twice
+//   at its new size. A layout the window makes meanwhile (turned, resized) ends the pinch where it is: the fingers begin
+//   another from there.
 // - Two fingers move what they are on as well (`PinchHold`: the whole phone's in `./phoneHold.ts`, a display's by itself
 //   in `../closeup/useDisplayZoom.ts`): what lies between them stays there, its own edges no further than the glass's
 //   (`keptIn`), and it is laid out with it in that place, or as near it as the stage or the frame scrolls.
@@ -432,8 +434,8 @@ export class SizeMotion {
     }
     if (this.#waits !== null) this.#release();
     this.#steps = false;
-    // a fit below the least scale is the smallest size
-    const least = Math.min(lo, from, fit);
+    // from above Fit no further than Fit; a fit below the least scale is the smallest size
+    const least = from > fit ? fit : Math.min(lo, from, fit);
     // no place taken before is where the fingers find it
     this.#first = null;
     this.#pinch = { d, base: from, step: from, lo: least, hi: Math.max(hi, from), fit, sizes: false, mid };
