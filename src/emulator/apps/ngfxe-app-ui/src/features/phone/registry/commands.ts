@@ -936,8 +936,10 @@ const PHONE: readonly PhoneRegistration[] = [
         on,
         ...greyed(waits),
         run: () => {
-          ctx.s.setUpright(id === "upright");
-          ctx.s.showAs(id === "upright" ? "large" : id);
+          // chosen on a page on its side it is for there alone: the upright one stays as it was
+          const across = id === "upright";
+          if (across || ctx.s.shownOn !== "sideways") ctx.s.setUpright(across);
+          ctx.s.showAs(across ? "large" : id, across ? "upright" : undefined);
         },
       })),
   },

@@ -17,6 +17,11 @@ export function page(width: number, height: number, finger = false): void {
     Object.defineProperty(list, "matches", { get: () => answer ?? real(q).matches });
     return list;
   });
+  resized(width, height);
+}
+
+/** The same window in another size: a device that is turned, or a window that is dragged. */
+export function resized(width: number, height: number): void {
   (
     window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }
   ).happyDOM.setViewport({ width, height });

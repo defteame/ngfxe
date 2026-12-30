@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // How the phone is shown (`../../../model/skin/shownAs.ts`), and the arrangement of its close up: only one held sideways
-// before a wide display has any, the way the person has chosen for it in this pose, else the first. It also has the keys kept for the next one (`../../../model/input/latch.ts`), on the whole phone as well.
+// before a wide display has any, the way the person has chosen for it in this pose and this way of holding the device,
+// else the first. All of it is read as the page is laid out, so a device that turns changes the view, the bar and the
+// room at once. It also has the keys kept for the next one (`../../../model/input/latch.ts`), on the whole phone as well.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
-import { useLaid } from "@ngfxe/ui-kit/frame";
+import { useFrame, useLaid } from "@ngfxe/ui-kit/frame";
 import type { Core } from "../../../core/types";
 import { isModifier, routeFor } from "../../../model/input/keyRoute";
 import { Latch, type Hands } from "../../../model/input/latch";
 import { closeUpFacts, type CloseUpFacts } from "../../../model/skin/closeUp";
-import { arrangementOf, firstShown } from "../../../model/skin/shownAs";
+import { arrangementOf, firstShown, keptUnder, type PageLies } from "../../../model/skin/shownAs";
 import { poseId, shownPose } from "../../../model/skin/views";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
@@ -40,20 +42,22 @@ export function useCloseUp(
   const pose = shownPose(phone);
   const { phoneWindow, coarse } = useShellLayout();
   const facts = useMemo(() => closeUpFacts(face, pose), [face, pose]);
-  const kept = useApp((s) => s.shownAs[phone.key]?.[poseId(phone)]);
+  const frame = useFrame();
+  const page: PageLies = !phoneWindow ? null : frame.width > frame.height ? "sideways" : "upright";
+  const kept = useApp((s) => s.shownAs[phone.key]?.[keptUnder(poseId(phone), page)]);
   const stands = useApp((s) => s.upright[phone.key] === true);
   // on a phone's window how the phone lies decides beside the choice
   const { width, height } = useLaid();
   // one the person keeps upright has the window's width alone: whole, its keys would be lost there
   const upright = phoneWindow && facts !== null && stands;
-  const shown = facts === null ? null : (kept ?? (upright ? "large" : firstShown(face, phoneWindow)));
+  const shown = facts === null ? null : (kept ?? (upright ? "large" : firstShown(face, page)));
   const chosen = shown === null ? null : arrangementOf(shown, phoneWindow ? { w: width, h: height } : { w: 2, h: 1 });
   useLayoutEffect(() => {
-    store.getState().noteShown(shown);
+    store.getState().noteShown(shown, page);
     return () => {
       store.getState().noteShown(null);
     };
-  }, [store, shown]);
+  }, [store, shown, page]);
 
   const { caps, pressed } = useCaps(phone);
   // a tap on Shift, Ctrl or Chr keeps it for the next key; the arrow keys go on under Shift

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // How a phone is shown: whole, or a phone held sideways before a wide display as that display large, its keys laid out
-// again round it (`./closeUp.ts`). What a person sees is chosen for a phone in each of its positions; how the page lies
-// under it is a choice of its own, for the phone in all of them. The View menus have both in one list of ways
+// again round it (`./closeUp.ts`). What a person sees is chosen for a phone in each of its positions, on a phone's
+// screen for each way of holding that; how the page lies under it on a screen that stands is a choice of its own, for
+// the phone in all of its positions. The View menus have both in one list of ways
 // (`waysOf`), the same in every window and every position.
 
 import type { Face } from "../../core/types";
@@ -68,9 +69,18 @@ export function waysOf(
 /** Whether the display is large, the keys laid out again round it; null: a phone shown the one way it has. */
 export const isLarge = (shown: ShownAs | null): boolean => shown === "large";
 
-/** The way it is shown until a person chooses: whole, but on a phone's window (`own`) one that was opened there for its
- *  display large, its keys at a finger's size, whatever the window's height. */
-export const firstShown = (face: Face, own: boolean): ShownAs => (own && face.poses.length > 1 ? "large" : "whole");
+/** How the page lies on a phone's window, whoever turned it there; null: on another window. */
+export type PageLies = "upright" | "sideways" | null;
+
+/** The way a phone before a wide display is shown until a person chooses: whole, but on a phone's window its display
+ *  large, its keys at a finger's size, where the device is held on its side as that phone is, and upright too for one
+ *  that was opened for its display. */
+export const firstShown = (face: Face, page: PageLies): ShownAs =>
+  page === "sideways" || (page === "upright" && face.poses.length > 1) ? "large" : "whole";
+
+/** What a choice of the way is kept under, for the phone in a position (`pose`: its id): apart for a page on its side,
+ *  so a choice made there leaves the upright one as it was. */
+export const keptUnder = (pose: string, page: PageLies): string => (page === "sideways" ? `${pose}/sideways` : pose);
 
 /** What a stage lays out for it: on one that stands, as a page kept upright does, the display goes across the top. */
 export function arrangementOf(shown: ShownAs, stage: { readonly w: number; readonly h: number }): Arrangement {

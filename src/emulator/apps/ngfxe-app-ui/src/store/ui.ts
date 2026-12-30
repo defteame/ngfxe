@@ -16,7 +16,7 @@ import { USUAL, type Side } from "@ngfxe/ui-kit/frame";
 import type { Core, CoreInfo, Face } from "../core/types";
 import { lightOf, lightValue, SATURATION_KEY, STRENGTH_KEY, type StageLight } from "../model/lights/stageLight";
 import type { Prefs, SeenAt } from "../model/privacy/seen";
-import { SHOWN_AS, type ShownAs } from "../model/skin/shownAs";
+import { keptUnder, SHOWN_AS, type PageLies, type ShownAs } from "../model/skin/shownAs";
 import { poseId } from "../model/skin/views";
 import {
   DITHER_DEFAULT,
@@ -204,7 +204,7 @@ function entriesBy<T>(all: unknown, read: (value: unknown) => T | null): Readonl
   );
 }
 
-/** Each phone's choices of how it is shown, by its key and its pose's id. */
+/** Each phone's choices of how it is shown, by its key and its pose's id, apart for a page on its side (`keptUnder`). */
 export type ShownAsKept = Readonly<Record<string, Readonly<Record<string, ShownAs>>>>;
 
 /** The kept ways the phones are shown; what cannot be read is none. */
@@ -291,6 +291,8 @@ export interface UiState {
   shownAs: ShownAsKept;
   /** How the phone on the page is shown now; null: it has one way alone, or there is no phone. */
   shownNow: ShownAs | null;
+  /** How the page lies under it, which a choice of the way is kept for. */
+  shownOn: PageLies;
   /** The phones the person keeps the page upright for on a phone's window, whatever the pose, kept in this browser. */
   upright: Readonly<Record<string, true>>;
   /** The phones whose command keys, drawn on an upright page, have the words of their display, not names of their own,
@@ -376,10 +378,11 @@ export interface UiSlice extends UiState {
   setImmersive(on: boolean): void;
   /** The phone's bar hidden to its handle, or shown, kept in this browser. */
   setBarCollapsed(on: boolean): void;
-  /** The phone on the page shown this way in its pose from now on, kept in this browser. */
-  showAs(shown: ShownAs): void;
-  /** What is shown now, and whether its keyboard has a picture. */
-  noteShown(shown: ShownAs | null): void;
+  /** The phone on the page shown this way in its pose from now on, as the page lies now (else `on`), kept in this
+   *  browser. */
+  showAs(shown: ShownAs, on?: PageLies): void;
+  /** What is shown now, and how the page lies under it. */
+  noteShown(shown: ShownAs | null, on?: PageLies): void;
   /** The page upright under the phone on it, or turned with it, kept in this browser. */
   setUpright(on: boolean): void;
   /** The display's words on the command keys of the phone on the page, or their names, kept in this browser. */
@@ -463,6 +466,7 @@ export function uiSlice(
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
     shownAs: shownAsOf(prefs.get(SHOWN_AS_KEY)),
     shownNow: null,
+    shownOn: null,
     upright: saidOf(prefs.get(UPRIGHT_KEY)),
     commandWords: saidOf(prefs.get(COMMAND_WORDS_KEY)),
     pageTurn: pageTurnOf(prefs.get(PAGE_TURN_KEY)),
@@ -553,16 +557,17 @@ export function uiSlice(
       set({ barCollapsed: on });
     },
 
-    showAs(shown) {
+    showAs(shown, on = get().shownOn) {
       const { phone, shownAs: before } = get();
       if (phone === null) return;
-      const shownAs = { ...before, [phone.key]: { ...before[phone.key], [poseId(phone)]: shown } };
+      const shownAs = { ...before, [phone.key]: { ...before[phone.key], [keptUnder(poseId(phone), on)]: shown } };
       prefs.set(SHOWN_AS_KEY, JSON.stringify(shownAs));
       set({ shownAs });
     },
 
-    noteShown(shown) {
-      if (get().shownNow !== shown) set({ shownNow: shown });
+    noteShown(shown, on = null) {
+      const s = get();
+      if (s.shownNow !== shown || s.shownOn !== on) set({ shownNow: shown, shownOn: on });
     },
 
     setUpright(on) {

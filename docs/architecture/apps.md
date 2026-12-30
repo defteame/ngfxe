@@ -594,9 +594,11 @@ stage lets it be, and its keys laid out again round it. It has that one size, so
 | *Screen and keys* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
 | *Upright* | a phone's screen that stands | the display in the middle and the keys at the foot, on a page that stands |
 
-It starts with the whole phone. On a phone's screen a phone that opens starts with *Screen and keys* once it is open: it
-was opened for its large display, and there the keys in its picture are too small for a finger (`firstShown` in
-`src/model/skin/shownAs.ts`). What a person chooses is kept for that phone in that position, in this browser.
+It starts with the whole phone. On a phone's screen it starts with *Screen and keys* where the device is held on its side
+as that phone is, and a phone that opens does so upright too once it is open: it was opened for its large display, and
+the keys in its picture are too small for a finger (`firstShown` in `src/model/skin/shownAs.ts`, by the positions in the
+face). What a person chooses is kept in this browser for that phone in that position, on a phone's screen apart for each
+way of holding it (`keptUnder`): a choice made on its side leaves the upright view as it was.
 
 On a phone's screen that stands the page lies turned a quarter ([the frame](ui.md#the-frame)). *Upright* is
 kept for the phone in all of its positions, until another way is chosen.

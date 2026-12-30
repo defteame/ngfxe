@@ -16,7 +16,7 @@ import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
 import { BAR_KEY, COMMAND_WORDS_KEY, SHOWN_AS_KEY, TURN_KEY, UPRIGHT_KEY } from "../../../store/ui";
 import { untouchedWords } from "./untouchedWords";
-import { page } from "../../../test/page";
+import { page, resized } from "../../../test/page";
 import { markLines } from "../../../model/skin/marks";
 import { phoneState } from "../shell/phoneState";
 
@@ -24,6 +24,8 @@ const LID = "phone:communicator";
 const FRONT = "phone:wide";
 /** The communicator's display large, as a page keeps it for the pose held sideways. */
 const LARGE = { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "large" } }) };
+/** The communicator whole, for either way of holding a phone's screen. */
+const WHOLE = { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "whole", "open/sideways": "whole" } }) };
 
 /** The phone `key` running, held sideways: the communicator opened first. */
 const running = async (key: string, kept: Record<string, string> = {}) => {
@@ -317,7 +319,7 @@ describe("the display's words for the command keys", () => {
     ["by a finger", 852, 393, true, "touch"],
   ] as const)("press nothing on the whole phone, whose picture has the keys: %s", async (_, w, h, finger, by) => {
     page(w, h, finger);
-    const run = await running(LID, { [SHOWN_AS_KEY]: JSON.stringify({ [LID]: { open: "whole" } }) });
+    const run = await running(LID, WHOLE);
     expect(places()).toEqual([["key", false]]);
     const said = sent(run);
     pressWords(by);
@@ -515,7 +517,7 @@ describe("a phone held sideways in a phone's window", () => {
     expect(within(ways).getByRole("radio", { name: /^Upright/ })).toBeDisabled();
     await user.click(within(ways).getByRole("radio", { name: "Whole phone" }));
     expect(shown()).toBeNull();
-    expect(h.store.getState().shownAs).toEqual({ [LID]: { open: "whole" } });
+    expect(h.store.getState().shownAs).toEqual({ [LID]: { "open/sideways": "whole" } });
   });
 
   it("closes to the phone it is then, held upright", async () => {
@@ -577,6 +579,85 @@ describe("a phone that is off while its processors run on", () => {
       },
       { timeout: 4000 },
     );
+  });
+});
+
+describe("a phone's screen that is turned", () => {
+  /** The device held another way: its window's size, and nothing else of it. */
+  const hold = async (width: number, height: number) => {
+    await act(async () => {
+      resized(width, height);
+      await Promise.resolve();
+    });
+  };
+  const onItsSide = () => hold(844, 390);
+  const upright = () => hold(390, 760);
+  const now = (h: Harness) => [shown() !== null, h.store.getState().shownNow];
+
+  it.each([
+    [LID, true],
+    [FRONT, false],
+  ])("starts with the keys drawn on its side, upright as before: %s", async (phone, drawnUpright) => {
+    page(844, 390, true);
+    const h = await running(phone);
+    expect(now(h)).toEqual([true, "large"]);
+    await upright();
+    expect(now(h)).toEqual([drawnUpright, drawnUpright ? "large" : "whole"]);
+    await onItsSide();
+    expect(now(h)).toEqual([true, "large"]);
+    expect(h.deps.stored.get(SHOWN_AS_KEY) ?? "{}").toBe("{}");
+  });
+
+  it("keeps a choice for the way it was held, the other as it was", async () => {
+    page(390, 760, true);
+    const h = await running(FRONT);
+    act(() => {
+      h.store.getState().showAs("large");
+    });
+    await onItsSide();
+    act(() => {
+      h.store.getState().showAs("whole");
+    });
+    expect(now(h)).toEqual([false, "whole"]);
+    await upright();
+    expect(now(h)).toEqual([true, "large"]);
+    await onItsSide();
+    expect(now(h)).toEqual([false, "whole"]);
+    expect(JSON.parse(h.deps.stored.get(SHOWN_AS_KEY) ?? "{}")).toEqual({
+      [FRONT]: { front: "large", "front/sideways": "whole" },
+    });
+  });
+
+  it("has a choice kept before the two were apart for the upright one alone", async () => {
+    page(844, 390, true);
+    const h = await running(FRONT, { [SHOWN_AS_KEY]: JSON.stringify({ [FRONT]: { front: "whole" } }) });
+    expect(now(h)).toEqual([true, "large"]);
+    await upright();
+    expect(now(h)).toEqual([false, "whole"]);
+  });
+
+  it("has no smaller display on its side than upright", async () => {
+    page(390, 760, true);
+    const h = await running(FRONT);
+    const area = () => {
+      const box = shownScene()?.scene.items[0]?.screens[0]?.box ?? { w: 0, h: 0 };
+      return box.w * box.h;
+    };
+    const stood = area();
+    expect(stood).toBeGreaterThan(0);
+    await onItsSide();
+    expect(now(h)).toEqual([true, "large"]);
+    expect(area()).toBeGreaterThanOrEqual(stood);
+  });
+
+  it("lets go of a key that is down as it turns", async () => {
+    page(844, 390, true);
+    const h = await running(FRONT);
+    const said = sent(h);
+    fireEvent.pointerDown(key("menu"), { button: 0, buttons: 1, pointerId: 7, pointerType: "touch" });
+    expect(said()).toEqual(["+menu"]);
+    await upright();
+    expect(said()).toEqual(["-menu"]);
   });
 });
 
