@@ -65,7 +65,26 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    - release immutability off. The workflow makes the Release, or edits the one its tag has already, and then
      uploads its files. An immutable Release would refuse them once published.
 
-6. The issues this release finishes are in the milestone *Next release*.
+6. The desktop programs are built, if the release shall not wait for them.
+
+   GitHub takes the better part of an hour to build them. Started on `main` once the commit the tag will point at is
+   pushed, that hour runs before the tag:
+
+   ```sh
+   gh workflow run desktop.yml --ref main
+   ```
+
+   It waits for dev's build of the commit, then builds the programs at the version `Cargo.toml` names. It publishes
+   nothing. The release takes its files where they are of the tagged commit, at the tag's version and over the app build
+   it ships, each as that run made it, and waits for a run that still goes. Otherwise it builds them itself, and says why
+   (`deploy/release/desktop-ahead.mjs`).
+
+   - The run is kept a week. After a new commit, or a failure, start a new one: a re-run's files stand beside the first
+     ones, and the release takes neither.
+   - Tag once its job `plan` has begun. It refuses a version whose tag is there.
+   - Its artifact `desktop` holds the very files the release will attach, so step 4 can be done on them.
+
+7. The issues this release finishes are in the milestone *Next release*.
 
    An issue goes there once its work is on `main` and the public app will have it. A phone the public app hides (its
    family's flag, `models.early` or `models.next`, off in `deploy/env/prod.json`,
@@ -105,7 +124,8 @@ Its jobs, in the order they wait on each other:
    `plan`, `app catalogue` and `desktop update manifest`, which hold a token or a key, run that build and compile
    nothing. The build jobs that run xtask (`gateway`, `app site` and `desktop`), which hold only the assets' read key,
    compile no xtask of their own. `gateway` and `app site` run the build of `tools`. `desktop` runs the build of
-   `tools on windows`, a job that builds xtask once for Windows.
+   `tools on windows`, a job that builds xtask once for Windows. `desktop built ahead` holds a token too, and runs no
+   xtask.
 
 2. `plan` works out what the change since that release touched (`cargo xtask affected`). For a first release, that is
    everything. It also finds dev's build of the app (step 1 of [Before tagging](#before-tagging)) and writes the
@@ -133,8 +153,9 @@ Its jobs, in the order they wait on each other:
 
 6. The desktop programs:
 
-   1. `desktop` builds them on Windows from dev's app build (up to two hours).
-   2. `desktop update manifest` makes their signed update manifest, what the programs check an update against.
+   1. `desktop built ahead` looks for the ones built before the tag (step 6 of [Before tagging](#before-tagging)).
+   2. `desktop` hands those on, or builds them on Windows from dev's app build (up to two hours).
+   3. `desktop update manifest` makes their signed update manifest, what the programs check an update against.
 
    Where the change leaves them untouched and the release below has every file this one attaches, they are not built.
    That release's files are attached again, with an update manifest made for this version.

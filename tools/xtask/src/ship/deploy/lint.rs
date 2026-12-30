@@ -25,6 +25,8 @@
 //!   last `gh release` command publishes it (`--draft=false`), when its files are there.
 //! - A run that publishes the gateway waits on its deployment (`deploy/argocd/wait.mjs`) before any GitHub Release;
 //!   that job holds its Argo CD and Access tokens alone, writes nothing, builds nothing and uses only checkout.
+//! - The desktop programs are built one way ([`desktop_builds_apart`]): by the release, and ahead of its tag by
+//!   `desktop.yml`, on the same runner, by the same action, with an xtask made by the same job.
 //! - Clean logs, which are public: no `vars.CLOUDFLARE_ACCOUNT_ID`; a presigned link masked; no remote log printed
 //!   ([`REMOTE_LOGS`]); artifacts kept seven days at most but [`LONG_ARTIFACTS`], none of installers or firmware.
 //! - A submodule's own workflows: `permissions: {}`, guarded jobs, no action but the App token's, no build tool, no
@@ -227,6 +229,10 @@ pub(crate) fn workflows(root: &Path, r: &mut Report) -> Result<usize> {
         workflow(&file, &text, &pinned, r);
     }
     satellite_workflows(root, &pinned, r)?;
+    let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
+    for why in desktop_builds_apart(&read("release.yml"), &read("desktop.yml")) {
+        r.fail(why);
+    }
     // the workflows' own composite actions: each action they use pinned by its commit too
     let actions = root.join(".github/actions");
     if actions.is_dir() {
@@ -239,6 +245,78 @@ pub(crate) fn workflows(root: &Path, r: &mut Report) -> Result<usize> {
         }
     }
     Ok(names.len())
+}
+
+/// The action that builds the desktop programs' downloads: the one way they are built.
+const DESKTOP_ACTION: &str = "uses: ./.github/actions/desktop-programs";
+
+/// A job's lines in a workflow's text, its name's line left out; empty where there is none.
+fn job_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
+    let head = format!("  {job}:");
+    text.lines()
+        .skip_while(|l| *l != head)
+        .skip(1)
+        .take_while(|l| l.starts_with("   ") || l.trim().is_empty())
+        .collect()
+}
+
+/// Where the two builds of the desktop programs differ, each in words: `release` (release.yml's, from the tag) and
+/// `ahead` (desktop.yml's, from main before the tag), whose files a release attaches as its own. Alike are the runner
+/// their `desktop` jobs name, the action they build with ([`DESKTOP_ACTION`]), the job that makes the xtask it runs
+/// (from its `runs-on` on) and the workflows' `env`.
+pub(crate) fn desktop_builds_apart(release: &str, ahead: &str) -> Vec<String> {
+    let mut why = Vec::new();
+    let env = |text: &str| -> Vec<String> {
+        text.lines()
+            .skip_while(|l| *l != "env:")
+            .skip(1)
+            .take_while(|l| l.starts_with("  "))
+            .map(str::to_owned)
+            .collect()
+    };
+    if env(release).is_empty() || env(release) != env(ahead) {
+        why.push("release.yml and desktop.yml differ in their `env`: both build the desktop programs".to_owned());
+    }
+    let tools = |text: &str| -> Vec<String> {
+        job_lines(text, "tools-windows")
+            .into_iter()
+            .skip_while(|l| !l.starts_with("    runs-on:"))
+            .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+            .map(str::to_owned)
+            .collect()
+    };
+    if tools(release).is_empty() || tools(release) != tools(ahead) {
+        why.push(
+            "release.yml and desktop.yml differ in their job `tools-windows`, whose xtask builds the desktop programs"
+                .to_owned(),
+        );
+    }
+    let runner = |text: &str| {
+        job_lines(text, "desktop")
+            .into_iter()
+            .find(|l| l.starts_with("    runs-on:"))
+            .map(str::to_owned)
+    };
+    if runner(release).is_none() || runner(release) != runner(ahead) {
+        why.push("release.yml's and desktop.yml's jobs `desktop` run on different runners".to_owned());
+    }
+    for (file, text) in [("release.yml", release), ("desktop.yml", ahead)] {
+        let job = job_lines(text, "desktop");
+        if job.iter().filter(|l| l.contains(DESKTOP_ACTION)).count() != 1 {
+            why.push(format!(
+                ".github/workflows/{file}: its job `desktop` builds the programs by `{DESKTOP_ACTION}`, once"
+            ));
+        }
+        if text
+            .lines()
+            .any(|l| artifact_xtask(l).is_some_and(|c| c.split(' ').next() == Some("desktop")))
+        {
+            why.push(format!(
+                ".github/workflows/{file}: builds the desktop programs beside `{DESKTOP_ACTION}`"
+            ));
+        }
+    }
+    why
 }
 
 /// The submodules' own workflows, where the tree holds them.
@@ -1300,6 +1378,28 @@ mod tests {
             documents("kind: A\nmetadata:\n  name: one\n---\n# c\nkind: B\nmetadata:\n  labels: {}\n  name: two\n");
         let got: Vec<_> = docs.iter().map(|(_, k, n)| (k.as_str(), n.as_str())).collect();
         assert_eq!(got, [("A", "one"), ("B", "two")]);
+    }
+
+    /// The tree's own two builds of the desktop programs are alike, and each way apart is told.
+    #[test]
+    fn the_desktop_programs_are_built_one_way() {
+        let root = crate::util::tree::repo_root();
+        let read = |p: &str| std::fs::read_to_string(root.join(".github/workflows").join(p)).unwrap();
+        let (release, ahead) = (read("release.yml"), read("desktop.yml"));
+        assert_eq!(desktop_builds_apart(&release, &ahead), Vec::<String>::new());
+        let apart = |ahead: &str| desktop_builds_apart(&release, ahead).len();
+        // another runner is another in both of its Windows jobs
+        assert_eq!(apart(&ahead.replace("windows-2025", "windows-2022")), 2);
+        assert_eq!(apart(&ahead.replace("--quiet -p xtask", "--release -p xtask")), 1);
+        assert_eq!(
+            apart(&ahead.replace("CARGO_INCREMENTAL: \"0\"", "CARGO_INCREMENTAL: \"1\"")),
+            1
+        );
+        assert_eq!(apart(&ahead.replace("actions/desktop-programs", "actions/other")), 1);
+        let beside = "        run: |\n          \"$RUNNER_TEMP/xtask-windows/xtask.exe\" desktop --bundle\n";
+        assert_eq!(apart(&format!("{ahead}{beside}")), 1);
+        // no such workflow, or none of its jobs
+        assert_eq!(apart(""), 4);
     }
 
     #[test]

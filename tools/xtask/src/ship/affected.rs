@@ -132,6 +132,7 @@ pub(crate) const DEPLOYABLES: [Deployable; 4] = [
             "src/firmware-tools/apps/ngfxe-fw-studio-ui",
         ],
         paths: &[
+            ".github/actions/desktop-programs/",
             "modules/ngfxe-assets",
             "tools/xtask/src/ship/desktop.rs",
             "tools/xtask/src/ship/web.rs",

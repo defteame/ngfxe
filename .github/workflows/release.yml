@@ -7,6 +7,8 @@
 # (`release downloads`).
 # The app is never rebuilt: prod gets dev's kept build of this commit, or the plan stops and says why
 # (deploy/release/dev-build.mjs). Once that build has expired, dispatch dev with `app: rebuild` to build main's head.
+# The desktop programs are taken where they were built ahead of the tag, of this commit, at this version and over this
+# app build (desktop.yml, started by hand on main; deploy/release/desktop-ahead.mjs), and built here where they were not.
 # Secrets: package writes only in `gateway publish`, past deploy/publish/guard.mjs (a release only from this workflow's
 # run of its own tag); prod's Workers token only in `release` jobs. The GitHub Release comes last, after `gateway
 # landed` saw prod's Argo CD run this gateway (ten minutes at most; its token reads that one application), from a job
@@ -583,65 +585,117 @@ jobs:
           WORKER: ${{ vars.NGFXE_SITE_WORKER }}
         run: deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site/wrangler.jsonc" --name "$WORKER"
 
+  # The desktop programs built ahead of the tag (desktop.yml on main): looked for, a run of them that still goes waited
+  # for (75 minutes at most), and handed to `desktop` as this run's artifact. They are taken only from a green run of
+  # that workflow on main, of this very commit, whose own log names this version, this app build and the files' SHA-256,
+  # and only as those files. Everything else is said in the log, and `desktop` builds. So nothing here stops a release,
+  # as the script ends green whatever it finds, and no later job asks for this one's success.
+  desktop-ahead:
+    name: desktop built ahead
+    needs: [tools, plan]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      # the files' SHA-256 (.github/scripts/tree-sha256.sh), empty where none were taken: `desktop` holds its download to it
+      sha256: ${{ steps.ahead.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/release
+      - name: the programs built ahead of this tag, each check in words (deploy/release/desktop-ahead.mjs)
+        id: ahead
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.tools.outputs.version }}
+          DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+          APP_SHA256: ${{ needs.plan.outputs.app-sha256 }}
+        run: >-
+          node deploy/release/desktop-ahead.mjs --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --version "$VERSION"
+          --app "$APP_SHA256" --files "$DOWNLOADS" --dir "$RUNNER_TEMP/desktop-ahead" --wait 75 --output "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.ahead.outputs.sha256 != ''
+        with:
+          name: desktop-ahead
+          path: ${{ runner.temp }}/desktop-ahead
+          if-no-files-found: error
+          retention-days: 7
+
   desktop:
-    needs: [tools, tools-windows, plan, app-from-dev]
+    needs: [tools, tools-windows, plan, app-from-dev, desktop-ahead]
     if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && needs.plan.outputs.desktop == 'true' && needs.app-from-dev.result == 'success' && needs.tools-windows.result == 'success'
     runs-on: windows-2025
     timeout-minutes: 120
     outputs:
       # the files' SHA-256 (.github/scripts/tree-sha256.sh): the update manifest is made over these files alone, and the
       # GitHub Release attaches them, each job holding its download to it first
-      sha256: ${{ steps.downloads.outputs.sha256 }}
+      sha256: ${{ steps.ahead.outputs.sha256 || steps.programs.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/satellites
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.desktop-ahead.outputs.sha256 != ''
+        # one that hangs or fails leaves the time to build them
+        timeout-minutes: 10
+        continue-on-error: true
         with:
-          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: the web workspace's packages (their licences, for the programs' notices)
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools on windows` starts (started directly, it inherits none)
+          name: desktop-ahead
+          path: ${{ runner.temp }}/desktop-ahead
+      - name: the programs built ahead, held to the SHA-256 `desktop built ahead` gave -- the release's downloads then; else they are built below
+        id: ahead
+        if: needs.desktop-ahead.outputs.sha256 != ''
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          AHEAD_SHA256: ${{ needs.desktop-ahead.outputs.sha256 }}
         shell: bash
         run: |
-          cargo --version
-          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/desktop-ahead" "$AHEAD_SHA256"
+          mkdir -p "$RUNNER_TEMP/downloads"
+          cp "$RUNNER_TEMP/desktop-ahead/"* "$RUNNER_TEMP/downloads/"
+          (cd "$RUNNER_TEMP/downloads" && sha256sum -b -- *)
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/downloads" "$AHEAD_SHA256"
+          echo "sha256=$AHEAD_SHA256" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/satellites
+        if: steps.ahead.outputs.sha256 == ''
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
       - name: the app build the release ships, where the programs embed it from (no hidden file -- an artifact keeps none -- and the programs need none)
+        if: steps.ahead.outputs.sha256 == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-build
           path: target/web
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.ahead.outputs.sha256 == ''
         with:
           name: xtask-windows
           path: ${{ runner.temp }}/xtask-windows
-      - name: the desktop programs, each checked to carry its page, and their downloads at the release's version (the app build and the xtask of `tools on windows`, each held first to its job's SHA-256)
+      - name: the app build and the xtask of `tools on windows`, each held to its job's SHA-256
+        if: steps.ahead.outputs.sha256 == ''
         env:
-          VERSION: ${{ needs.tools.outputs.version }}
           APP_SHA256: ${{ needs.app-from-dev.outputs.app-build }}
           XTASK_SHA256: ${{ needs.tools-windows.outputs.xtask }}
         shell: bash
         run: |
           .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
           echo "$XTASK_SHA256  $RUNNER_TEMP/xtask-windows/xtask.exe" | sha256sum --strict -c -
-          "$RUNNER_TEMP/xtask-windows/xtask.exe" desktop --bundle --no-web --version "$VERSION"
-      - name: the release's downloads, each `release downloads` names (one missing fails the job), each file's SHA-256 here and theirs together, this job's output
-        id: downloads
-        env:
-          DOWNLOADS: ${{ needs.tools.outputs.downloads }}
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/downloads"
-          for f in $DOWNLOADS; do
-            cp "target/desktop-packages/$f" "$RUNNER_TEMP/downloads/"
-          done
-          (cd "$RUNNER_TEMP/downloads" && sha256sum -b -- *)
-          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/downloads")
-          echo "the release's downloads: SHA-256 $sum"
-          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+          # nothing of programs that were built ahead and not taken
+          rm -rf "$RUNNER_TEMP/downloads"
+      - name: the desktop programs and their downloads at the release's version, built from the tag
+        id: programs
+        if: steps.ahead.outputs.sha256 == ''
+        uses: ./.github/actions/desktop-programs
+        with:
+          version: ${{ needs.tools.outputs.version }}
+          app-sha256: ${{ needs.app-from-dev.outputs.app-build }}
+          xtask-sha256: ${{ needs.tools-windows.outputs.xtask }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop

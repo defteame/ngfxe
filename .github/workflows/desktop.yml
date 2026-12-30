@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: MPL-2.0
+# desktop: the desktop programs built ahead of a release's tag. A maintainer starts it on main at the commit the tag
+# will point at (`gh workflow run desktop.yml --ref main`), any time after the push: it waits for dev's build of that
+# commit's app, then builds the programs at the workspace's version. The release of that tag takes them instead of
+# building them again (release.yml's `desktop-ahead`, deploy/release/desktop-ahead.mjs), and waits for a run that still
+# goes. A run of another commit, version or app build, or one that failed, is never taken: the release builds then.
+# The programs are built one way, here and in a release: .github/actions/desktop-programs, on the same runner, with the
+# xtask of the same `tools on windows` (`cargo xtask deploy check` holds both workflows to it). No job here names an
+# environment or holds a secret but the assets' read key; the two that read the runs of `dev` hold the job's own token,
+# read-only, and compile nothing. Nothing is published: the update manifest is made and signed by the release.
+name: desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one run a commit: a second start waits for the first
+concurrency:
+  group: desktop-${{ github.sha }}
+  cancel-in-progress: false
+
+# as release.yml's: cargo's dev-profile builds here (xtask) run once on a fresh runner
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  tools-windows:
+    name: tools on windows
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    outputs:
+      # xtask.exe's SHA-256: the desktop job checks it first (any job of the run can replace an artifact, none can
+      # change another job's outputs)
+      xtask: ${{ steps.xtask.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: xtask for Windows, built here -- the desktop job runs it, checked by its SHA-256
+        id: xtask
+        shell: bash
+        run: |
+          cargo build --locked --quiet -p xtask
+          mkdir -p "$RUNNER_TEMP/xtask-windows"
+          cp target/debug/xtask.exe "$RUNNER_TEMP/xtask-windows/xtask.exe"
+          sum=$(sha256sum < "$RUNNER_TEMP/xtask-windows/xtask.exe" | cut -d' ' -f1)
+          echo "xtask.exe's SHA-256: $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xtask-windows
+          path: ${{ runner.temp }}/xtask-windows/xtask.exe
+          # a week: the desktop job can be run again for that long
+          retention-days: 7
+
+  plan:
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # dev's run of the commit is waited for, an hour and a half at most
+    timeout-minutes: 110
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      app-run: ${{ steps.dev.outputs.run }}
+      app-sha256: ${{ steps.app.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the version the tag will name, the workspace's own -- one that has its tag already is out, and stops here
+        id: version
+        run: |
+          v=$(sed -n '/^version = "[0-9.]*"/{s/^version = "\([0-9.]*\)".*/\1/p;q}' Cargo.toml)
+          [ -n "$v" ] || { echo "::error::Cargo.toml names no version of the workspace's"; exit 1; }
+          tags=$(git ls-remote --tags origin "refs/tags/v$v")
+          [ -z "$tags" ] || { echo "::error::v$v is out already: raise the version first"; exit 1; }
+          echo "the programs' version: $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: dev's run of this commit, waited for to its end
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/dev.yml/runs?branch=main&head_sha=$GITHUB_SHA&per_page=1"
+          for i in $(seq 1 180); do
+            state=$(gh api "$runs" --jq '.workflow_runs[0].status // "none"') || state="not told"
+            [ "$state" != completed ] || exit 0
+            if [ "$state" = none ] && [ "$i" -gt 20 ]; then
+              echo "::error::dev has no run of $GITHUB_SHA"
+              exit 1
+            fi
+            [ $((i % 10)) != 1 ] || echo "$(date -u +%T) dev's run of this commit: $state"
+            sleep 30
+          done
+          echo "::error::dev's run of $GITHUB_SHA has not ended after an hour and a half"
+          exit 1
+      - name: dev's build of this commit's app -- its run's own, or, where that run found the app unchanged, the one dev last deployed (deploy/release/dev-build.mjs)
+        id: dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/dev-runs"
+          mkdir -p "$dir"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dev.yml/runs?branch=main&per_page=100" > "$dir/runs.json"
+          # main is linear: dev's runs from this commit's down are of it and of what it stands on. A run that builds no
+          # app found it unchanged since the last deploy, so the first one below that built it has this commit's app
+          v=other
+          for sha in $(node deploy/release/dev-build.mjs shas --dir "$dir"); do
+            [ "$sha" != "$GITHUB_SHA" ] || v=same
+            echo "$sha $v" >> "$dir/commits.txt"
+          done
+          for id in $(node deploy/release/dev-build.mjs candidates --dir "$dir" | sed -n '1,20p'); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" > "$dir/jobs-$id.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" > "$dir/artifacts-$id.json"
+          done
+          node deploy/release/dev-build.mjs choose --dir "$dir" --sha "$GITHUB_SHA" --needed true --output "$GITHUB_OUTPUT"
+      - name: the SHA-256 of that build's files, as its app-build job gave it in its own log
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.dev.outputs.run }}
+        run: |
+          set -o pipefail
+          job=$(jq -r '[.jobs[] | select(.name == "app-build")] | if length == 1 then .[0].id else empty end' \
+            "$RUNNER_TEMP/dev-runs/jobs-$RUN.json")
+          [ -n "$job" ] || { echo "dev's run $RUN has no single app-build job"; exit 1; }
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \
+            | tr -d '\r' > "$RUNNER_TEMP/app-build.log"
+          sums=$(grep -oE "app-build: the build's files, SHA-256 [0-9a-f]{64}$" "$RUNNER_TEMP/app-build.log" | cut -d' ' -f6 || true)
+          [ "$(printf '%s' "$sums" | grep -c .)" = 1 ] || {
+            echo "dev's app-build job $job gave no single SHA-256 of its build in its log"
+            exit 1
+          }
+          echo "dev's app-build job $job: the build's files, SHA-256 $sums"
+          echo "sha256=$sums" >> "$GITHUB_OUTPUT"
+
+  app-from-dev:
+    name: app from dev
+    needs: plan
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      # the build's SHA-256, dev's app-build job's own: the desktop job holds its download to it
+      app-build: ${{ steps.dev-build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: dev's build of this commit's app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: ${{ runner.temp }}/web
+          run-id: ${{ needs.plan.outputs.app-run }}
+          github-token: ${{ github.token }}
+      - name: the build as dev's app-build job made it, and its SHA-256, this job's output
+        id: dev-build
+        env:
+          WANT: ${{ needs.plan.outputs.app-sha256 }}
+        run: |
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/web" "$WANT"
+          echo "sha256=$WANT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-build
+          path: ${{ runner.temp }}/web
+          retention-days: 7
+
+  desktop:
+    needs: [tools-windows, plan, app-from-dev]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: the app build the release will ship, where the programs embed it from
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: target/web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask-windows
+          path: ${{ runner.temp }}/xtask-windows
+      - name: the app build and the xtask of `tools on windows`, each held to its job's SHA-256
+        env:
+          APP_SHA256: ${{ needs.app-from-dev.outputs.app-build }}
+          XTASK_SHA256: ${{ needs.tools-windows.outputs.xtask }}
+        shell: bash
+        run: |
+          .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask-windows/xtask.exe" | sha256sum --strict -c -
+      - name: the desktop programs, built as a release builds them
+        id: programs
+        uses: ./.github/actions/desktop-programs
+        with:
+          version: ${{ needs.plan.outputs.version }}
+          app-sha256: ${{ needs.app-from-dev.outputs.app-build }}
+          xtask-sha256: ${{ needs.tools-windows.outputs.xtask }}
+      - name: what these files are, in this job's own log -- a release takes them by this line alone (deploy/release/desktop-ahead.mjs)
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          APP_SHA256: ${{ needs.app-from-dev.outputs.app-build }}
+          FILES_SHA256: ${{ steps.programs.outputs.sha256 }}
+        shell: bash
+        run: |
+          echo "desktop: built ahead, commit $GITHUB_SHA, version $VERSION, app $APP_SHA256, files $FILES_SHA256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/downloads
+          if-no-files-found: error
+          retention-days: 7

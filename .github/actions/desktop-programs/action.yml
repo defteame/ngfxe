@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MPL-2.0
+# desktop-programs: the desktop programs' release downloads, built on Windows. The one way they are built: by a release
+# from its tag (release.yml's `desktop`), and ahead of the tag from main (desktop.yml's). `cargo xtask deploy check`
+# holds the two workflows to it.
+#
+# Before it, in the job: the checkout and its submodule (./.github/actions/satellites), the app build in `target/web` and
+# the xtask of `tools on windows` in the runner's temporary folder. Both are held here again to the SHA-256 the job that
+# made them gave. After it: the files in `downloads` of the runner's temporary folder, and their SHA-256
+# (.github/scripts/tree-sha256.sh). It takes no secret.
+name: desktop-programs
+description: the desktop programs' release downloads, built on Windows from an app build and an xtask made before
+inputs:
+  version:
+    description: the release's version, which the programs know themselves by
+    required: true
+  app-sha256:
+    description: the app build's SHA-256, as the job that made it gave it
+    required: true
+  xtask-sha256:
+    description: the SHA-256 of xtask.exe, as `tools on windows` gave it
+    required: true
+outputs:
+  sha256:
+    description: the files' SHA-256 (.github/scripts/tree-sha256.sh)
+    value: ${{ steps.downloads.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+    - name: the web workspace's packages (their licences, for the programs' notices)
+      shell: pwsh
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools on windows` starts (started directly, it inherits none)
+      shell: bash
+      run: |
+        cargo --version
+        echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+    - name: the desktop programs, each checked to carry its page, and their downloads at the release's version (the app build and the xtask of `tools on windows`, each held first to its job's SHA-256)
+      env:
+        VERSION: ${{ inputs.version }}
+        APP_SHA256: ${{ inputs.app-sha256 }}
+        XTASK_SHA256: ${{ inputs.xtask-sha256 }}
+      shell: bash
+      run: |
+        .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
+        echo "$XTASK_SHA256  $RUNNER_TEMP/xtask-windows/xtask.exe" | sha256sum --strict -c -
+        "$RUNNER_TEMP/xtask-windows/xtask.exe" desktop --bundle --no-web --version "$VERSION"
+    - name: the release's downloads, each `release downloads` names (one missing fails the job), each file's SHA-256 here and theirs together
+      id: downloads
+      env:
+        XTASK_SHA256: ${{ inputs.xtask-sha256 }}
+      shell: bash
+      run: |
+        echo "$XTASK_SHA256  $RUNNER_TEMP/xtask-windows/xtask.exe" | sha256sum --strict -c -
+        names=$("$RUNNER_TEMP/xtask-windows/xtask.exe" release downloads | tr -d '\r')
+        [ -n "$names" ]
+        mkdir -p "$RUNNER_TEMP/downloads"
+        for f in $names; do
+          cp "target/desktop-packages/$f" "$RUNNER_TEMP/downloads/"
+        done
+        (cd "$RUNNER_TEMP/downloads" && sha256sum -b -- *)
+        sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/downloads")
+        echo "the release's downloads: SHA-256 $sum"
+        echo "sha256=$sum" >> "$GITHUB_OUTPUT"
