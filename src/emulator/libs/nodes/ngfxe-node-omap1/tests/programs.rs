@@ -598,6 +598,52 @@ fn a_reset_of_the_chip_makes_the_start_again() {
     }
 }
 
+/// A reset of the chip stops the clocks the DSP's clock manager gave, with the chip's own clocks as they were too: its
+/// watchdog's and its serial ports'.
+#[test]
+fn a_reset_of_the_chip_stops_the_dsp_s_clocks() {
+    let mut a = Asm::default();
+    // the starts are counted; the second one ends here
+    a.load(1, RESULT).ldr(2, 1, 0).add(2, 1).str(2, 1, 0);
+    a.op(0xE352_0002); // CMP r2, #2
+    let second = a.here();
+    a.op(0);
+    // DSP_IDLECT2's EN_XORPCK and EN_WDTCK, a while with them, then the reset
+    a.load(3, latches::DSP_CLKM.base).put16(3, 0x08, 0x0003);
+    a.load(4, 100);
+    let wait = a.here();
+    a.op(0xE254_4001).branch(1, wait); // SUBS r4, r4, #1; BNE
+    a.load(0, CLKM).put16(0, 0x10, 0x0008);
+    let end = a.here();
+    a.branch(14, end);
+    a.words[second] = 0x0A00_0000 | (end - second - 2) as u32; // BEQ end
+    let mut n = support::node_of(Start {
+        pieces: vec![(CODE, bytes(&a.done()))],
+        entry: CODE,
+        regs: Vec::new(),
+        at_reset: true,
+    });
+    let clocks = |n: &Omap1Node| {
+        let d = &n.fab().d;
+        [
+            d.mcbsps[0].clock.is_some(),
+            d.mcbsps[2].clock.is_some(),
+            d.side.watchdog.clocked,
+        ]
+    };
+    let mut ran = false;
+    for k in 1..=500 {
+        run(&mut n, Time(ms(5).0 / 500 * k));
+        ran |= clocks(&n) == [true; 3];
+    }
+    assert_eq!(
+        (word(&n, RESULT), ran),
+        (2, true),
+        "two starts, the clocks on in the first"
+    );
+    assert_eq!(clocks(&n), [false; 3]);
+}
+
 /// The memory card's power-up and the first command, as the phone's code writes them \[C:fw\].
 #[test]
 fn the_card_controller_s_first_command_ends_with_its_interrupt() {

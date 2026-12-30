@@ -595,6 +595,8 @@ impl Fab {
         self.drain();
         self.dsp_port_order(self.d.kept[MPUI].get(MPUI_CTRL));
         self.retune(self.now());
+        // its registers are at their reset too, whatever the chip's own clocks were
+        self.dsp_clocks(self.now());
         self.restarted = true;
     }
 
