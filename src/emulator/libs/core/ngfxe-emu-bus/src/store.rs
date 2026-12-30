@@ -66,10 +66,16 @@ impl DirtyMap {
 
     /// The changed chunks, ascending.
     pub fn chunks(&self) -> impl Iterator<Item = usize> + '_ {
-        self.bits
-            .iter()
-            .enumerate()
-            .flat_map(|(i, w)| (0..64).filter(move |b| w & (1 << b) != 0).map(move |b| i * 64 + b))
+        // a map is mostly clean, and one processor asks before each of its runs beside another
+        let words = self.bits.iter().enumerate().filter(|(_, w)| **w != 0);
+        words.flat_map(|(i, &w)| {
+            let mut left = w;
+            core::iter::from_fn(move || {
+                let b = (left != 0).then(|| left.trailing_zeros() as usize)?;
+                left &= left - 1;
+                Some(i * 64 + b)
+            })
+        })
     }
 
     /// Forgets every change.
