@@ -615,8 +615,8 @@ kept for the phone in all of its positions, until another way is chosen.
   letter's, and the page held on its side shows the display no smaller than the page that stands, where the window has
   the room.
 - Beside a display that shows what the keys at its side do, the display's words are these keys. An upright page draws
-  the keys themselves, *Command 1* to *Command 4*, since a program that fills the display shows no words. *Display's
-  words on the command keys* in *View* puts a copy of each word there, taken from the display's picture
+  the keys themselves, *Command 1* to *Command 4*, since a program that fills the display shows no words. *Words on
+  command keys* in *View* puts a copy of each word there, taken from the display's picture
   (`features/phone/closeup/words.ts`).
 - On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. *ABC 123* and *Arrows* go
   from one to the other, at the lower left of both. With the letters *Programs* and *Numbers* change some of the rows

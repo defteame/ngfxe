@@ -790,10 +790,9 @@ it to a press alone.
 
 *View* and the app's sheet are one list for every phone as well (`registry/menus.test.ts`). View has the ways a phone is
 shown, of a phone with more than one (*Screen and keys*, *Whole phone*, on a phone's window *Upright*), then *Full
-screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Display's
-words on the command keys*, *Turn with my phone*, *Turn the menus*, whose words say what its next press turns), then
-*Appearance*. The View menus of the top bar
-and at the bar's end have the same order. What a state forbids now (a closed lid, *Screen and keys*, a window that lies
+screen*, *Screen size* and *Look*, then the rows only some phones have (their views, *Precise pen*, *Words on command
+keys*, *Turn with my phone*, *Turn the menus*, whose words say what its next press turns), then *Appearance*. The View
+menus of the top bar and at the bar's end have the same order. What a state forbids now (a closed lid, *Screen and keys*, a window that lies
 on its side) stays in its place, grey, with its reason where its control was. What a phone can never use is left out, so
 such a row stands after those every phone has. The app's sheet has five tabs, *Actions*, *Content*, *Config*, *Snaps*
 and *Status*, and the rest under its ⋯; of a phone whose files can't be read *Content* says so. In a window that lies on

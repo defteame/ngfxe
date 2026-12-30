@@ -56,7 +56,7 @@ const ROWS: readonly (readonly [string, string])[] = [
   ["pose", "Pose"],
   ["views", "Views"],
   ["precise-pen", "Precise pen"],
-  ["command-words", "Display's words on the command keys"],
+  ["command-words", "Words on command keys"],
   ["turn-with", "Turn with my phone"],
   ["turn-round", "Turn the menus"],
 ];

@@ -182,7 +182,7 @@ function popPortOf(p: PhoneSession): { choices: { value: string; label: string }
 export const PRECISE_PEN = "Precise pen";
 
 /** What the display's words on the keys drawn for them are called. */
-export const COMMAND_WORDS = "Display's words on the command keys";
+export const COMMAND_WORDS = "Words on command keys";
 
 /** A command as a placement shows it now. */
 export type Item = KitItem<Placement>;

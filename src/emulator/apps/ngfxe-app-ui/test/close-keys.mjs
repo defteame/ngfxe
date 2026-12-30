@@ -15,7 +15,7 @@
 // The communicator's own words: `named`, its command keys have names of their own, the same while a program fills the
 // display and shows no word; `beside`, there the four places at the display's right edge press them all the same, on a
 // page on its side; `silent`, on the whole phone and on an upright page, which have the keys, these places press nothing;
-// `copied`, with *Display's words on the command keys* they have the display's, and nothing moves. And
+// `copied`, with *Words on command keys* they have the display's, and nothing moves. And
 // `own`: the keys that change the keys have the keyboard's sign and no other key has it, every key has a ground, and the
 // one at the lower left is under the same finger with the letters and without.
 //

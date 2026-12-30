@@ -538,7 +538,7 @@ describe("the commands' registry", () => {
         .flatMap((g) => g.items)
         .find((i) => i.id === "command-words");
     expect(row({ narrow: false })).toBeUndefined();
-    expect(row({ narrow: true })).toMatchObject({ words: "Display's words on the command keys", on: false });
+    expect(row({ narrow: true })).toMatchObject({ words: "Words on command keys", on: false });
     row({ narrow: true })?.run();
     expect(row({ narrow: true })).toMatchObject({ on: true });
     expect(s.store.getState().commandWords).toEqual({ "phone:communicator": true });
