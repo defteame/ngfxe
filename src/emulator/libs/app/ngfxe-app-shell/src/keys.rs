@@ -190,7 +190,8 @@ mod tests {
     /// The built-in map untouched, as the editor checks it and as a phone's opening reads it, on every registered
     /// board's keys: nothing to say, neither an error nor a note, though most boards lack a key it binds (`select`; the
     /// 3220's the volume keys, the 6230's the plugs); those lines alone are left out, but where the board has the key
-    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses.
+    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses, and where
+    /// the phone does the line's work with several of its keys (the 6600's Edit key and an arrow mark text).
     #[test]
     fn the_built_in_map_has_nothing_to_say_on_the_registered_boards() {
         let built_in = KeyMap::builtin();
@@ -214,6 +215,9 @@ mod tests {
                     let t = e.target.as_str();
                     if names.contains(&t) {
                         return Some((e.key, t));
+                    }
+                    if let Some((_, presses)) = phone.strokes.iter().find(|(name, _)| name == t) {
+                        return Some((e.key, presses.as_str()));
                     }
                     keymap::STAND_INS
                         .iter()
