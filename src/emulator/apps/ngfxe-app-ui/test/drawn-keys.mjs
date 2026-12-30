@@ -4,8 +4,8 @@
 // (`@ngfxe/core`'s generated `tap-cases.json` holds it), which every key but the power key has. Each time the machine has
 // that key down and no other (`keys_down`), the page draws it pressed, and nothing is down once let go. The power key
 // comes last, tapped.
-// `--camera KEY`: before that the phone's camera is opened by KEY where the computer has none or asks: the page's notice
-// of it stands over no key but the power key, and the phone moves neither as it comes nor as it goes.
+// `--camera KEY`: before that the phone's camera is opened by KEY where the computer has none or asks: every key can be
+// pressed while the page says so, and the phone stands where it was once that is gone.
 //
 // `--shots DIR`: the drawn phone in a phone's, a tablet's and a desktop's window, dark, light and in forced colours; on
 // the desktop, dark and light, also with the pointer on its middle, Menu, Edit and C keys, and with each held. The
@@ -67,6 +67,32 @@ async function press(p, name, down, up) {
   return after === null ? null : { still: after };
 }
 
+/** The middle of the drawn key `name` (a page expression; null: none is drawn), and whether a press there is that key's
+ *  own: on the key as drawn, or on its button beside the case, which reaches over a key of the edge. */
+const middle = (name) => `(() => {
+  const r = document.querySelector('[data-phone-keys] [data-key=${JSON.stringify(name)}]:not([data-pill] *)')?.getBoundingClientRect();
+  if (r === undefined) return null;
+  const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+  return { x, y, own: document.elementFromPoint(x, y)?.closest("[data-key]")?.dataset.key === ${JSON.stringify(name)} };
+})()`;
+
+/** The middle of key `name` once it holds still (the same twice, 250 ms apart) and a press there is that key's own. */
+async function settledKey(p, name) {
+  let last = null;
+  return until(
+    async () => {
+      const c = await p.eval(middle(name));
+      const still = c && last && Math.abs(last.x - c.x) <= 0.5 && Math.abs(last.y - c.y) <= 0.5;
+      last = c;
+      if (still && c.own) return c;
+      await sleep(250);
+      return null;
+    },
+    10000,
+    `the ${name} key at rest, a press of its middle its own`,
+  );
+}
+
 /** One shot of the drawn phone's box, and `more` CSS pixels round it. */
 async function shot(p, file, more = 12) {
   const clip = await p.eval(`(() => {
@@ -101,7 +127,16 @@ async function underNotice(p, opens, keys) {
   await until(async () => (await stands()) || null, 10000, "the notice about the camera");
   // the phone has made room for it, where it has to
   await sleep(1200);
-  for (const { key: name } of keys) await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
+  // all of them in one look: what is said folds into its sign a few seconds later
+  const names = keys.map((k) => k.key);
+  const covered = async () => {
+    const at = await p.eval(`[${names.map(middle).join(", ")}]`);
+    return names.filter((_, i) => at[i]?.own !== true);
+  };
+  const none = async () => ((await covered()).length === 0 ? [] : null);
+  const under = await until(none, 2000, "every key in reach").catch(covered);
+  if (under.length > 0) wrong.push({ covered: under });
+  if (!(await stands())) wrong.push({ notice: "gone before its keys were looked at" });
   await pressPhone(p, "end");
   await until(async () => !(await stands()) || null, 60000, "the notice gone with the camera");
   await same("the notice is gone");
@@ -164,9 +199,10 @@ export async function drawnKeys({ page, importDie, steps, opt }) {
     await powerOn(p, 1);
     if (!(await toGeneric(p))) return { ok: false, error: "no drawn phone to choose" };
     await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
-    // the keys on the drawn phone: its face's, but the connectors, each once and named
+    // the keys on the drawn phone: its face's, but the connectors, each once and named (a button beside the case is the
+    // page's, for a key that is drawn too)
     rows = await p.eval(
-      `[...document.querySelectorAll("[data-phone-keys] [data-key]")].map((k) => ({ key: k.dataset.key, name: k.getAttribute("aria-label"), on: k.dataset.on }))`,
+      `[...document.querySelectorAll("[data-phone-keys] [data-key]:not([data-pill] *)")].map((k) => ({ key: k.dataset.key, name: k.getAttribute("aria-label"), on: k.dataset.on }))`,
     );
     const face = (await state(p)).phone.names.filter((n) => !CONNECTORS.has(n));
     if (JSON.stringify(rows.map((r) => r.key).sort()) !== JSON.stringify([...face].sort()))
@@ -177,7 +213,7 @@ export async function drawnKeys({ page, importDie, steps, opt }) {
     const opens = opt("--camera", null);
     if (opens) wrong.push(...(await underNotice(p, opens, order)));
     for (const { key: name } of order) {
-      const at = await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
+      const at = await settledKey(p, name);
       const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };
       await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
       const tries = [
