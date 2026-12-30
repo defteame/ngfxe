@@ -6,7 +6,7 @@
 //! | # | Finding | Severity |
 //! |---|---|---|
 //! | F1 | the registry's own rules: keys, duplicates and clashing names (a key's `flag.<key>`, an alias, a parameter), a Release flag's stage and expiry (at most 180 days), an Ops flag's review, a Host flag's carrier and determinism trial, a switch's name, a default among the values | error |
-//! | F2 | a registered flag the app's code uses nowhere (its key named, or its carrier one the core's switches read for it) — a key used but not registered is TypeScript's own error (`FlagKey`); a determinism trial named that no test has | error |
+//! | F2 | a registered flag the app's code uses nowhere (its key named, or its carrier one the core's switches read for it; the families' two may wait for one, [`FAMILY_FLAGS`]) — a key used but not registered is TypeScript's own error (`FlagKey`); a determinism trial named that no test has | error |
 //! | F3 | a Release flag expired by the commit's own date (`git log -1 --format=%cs`: a commit's verdict never changes with the calendar); a warning 14 days before | error, warning |
 //! | F4 | `deploy/env/*.json`: the file read as the app reads it, its name its file's, its flags registered and typed, no Diagnostic flag set, no Experimental one outside `local`, prod's overrides `listed` | error |
 //! | F5 | a Preview flag off in `dev.json`, or on in `prod.json` | warning |
@@ -43,6 +43,11 @@ const SOURCES: &[&str] = &[
     "src/emulator/apps/ngfxe-app-ui/src",
     "src/emulator/libs/app/ngfxe-core/src",
 ];
+
+/// The flags that offer the families of phones with web modules of their own. The page's table of the families
+/// (`families.ts`) names for each the one that offers it, so once every such family has a phone in a release, no code
+/// names `models.next`, and it waits for the next family. F2 lets these two stand; their expiry (F3) still ends them.
+const FAMILY_FLAGS: [&str; 2] = ["models.early", "models.next"];
 
 /// Where the determinism trials are looked for (F2): the tests' crates and every crate's tests.
 const TRIALS: &[&str] = &["tests", "src"];
@@ -137,13 +142,14 @@ fn unregistered(reads: &BTreeSet<String>, flags: &[Flag], params: &[Param]) -> V
 }
 
 /// F2: the flags of `flags` that `code` (the sources' text) never names and whose carrier the core's switches do not
-/// read for them.
+/// read for them, those of the families ([`FAMILY_FLAGS`]) left out.
 fn dead<'a>(flags: &'a [Flag], code: &str) -> Vec<&'a str> {
     flags
         .iter()
         .filter(|f| {
             let generic = matches!(f.carrier, Carrier::Xlat | Carrier::Speed | Carrier::Log);
-            !generic && !code.contains(&format!("\"{}\"", f.key))
+            let family = FAMILY_FLAGS.contains(&f.key);
+            !generic && !family && !code.contains(&format!("\"{}\"", f.key))
         })
         .map(|f| f.key)
         .collect()
@@ -449,8 +455,8 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
 }
 
 /// Negative controls: a read of an unregistered name is found (inline and through a variable), a registered one is
-/// not; a flag no code names is dead, one named or carried is not; the registry's and the environments' rules find
-/// what they must (`check_registry`, `check_env`).
+/// not; a flag no code names is dead, one named, carried or a family's is not; the registry's and the environments'
+/// rules find what they must (`check_registry`, `check_env`).
 pub(crate) fn self_test() -> Report {
     let mut r = Report::new("check-flags --self-test");
     let text = "const q = new URLSearchParams(search);\nq.get(\"xlat\");\nq.has(\"nope\");\n\
@@ -467,6 +473,13 @@ pub(crate) fn self_test() -> Report {
     let d = dead(FLAGS, code);
     if d.contains(&"images.premade") || d.contains(&"dsp.xlat") || !d.contains(&"debug.measure") {
         r.fail(format!("F2: the dead flags found are {d:?}"));
+    }
+    for k in FAMILY_FLAGS {
+        if d.contains(&k) || !FLAGS.iter().any(|f| f.key == k) {
+            r.fail(format!(
+                "F2: the families' flag {k} is registered, and no family has to name it"
+            ));
+        }
     }
     let bad = [Flag {
         alias: Some("power"),
