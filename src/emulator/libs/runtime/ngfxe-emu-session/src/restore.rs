@@ -2,7 +2,8 @@
 
 //! A snapshot's bytes into the session's machine: one rule for a start from a snapshot (`--snapshot-in`) and for a load
 //! into the running phone. The snapshot is compared by the options it was taken under, this phone's as it is made now
-//! or as it was made before ([`crate::made_before`]); one of another `--dsp` mode, or with a memory card in or out, is
+//! or as it was made before ([`crate::made_before`]), and under the behaviour number it was taken under, where that is
+//! one this phone goes on from (`Assembled::goes_on`); one of another `--dsp` mode, or with a memory card in or out, is
 //! refused before the machine is touched. A refusal says what took the snapshot where that is why ([`TakenBy`]).
 
 use alloc::string::String;
@@ -15,7 +16,7 @@ use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_spec::TakenBy;
 use ngfxe_emu_state::SectionSource;
 
-use crate::identity::{identity_list, numbered_by, of_another_mode, taken_by, written_by};
+use crate::identity::{behaviour_in, identity_list, numbered_by, of_another_mode, taken_by, written_by};
 use crate::made_before::{MadeBefore, taken};
 use crate::open::{card_refusal, dsp_mode_refusal};
 
@@ -39,7 +40,8 @@ pub(crate) fn restore(
     label: &str,
     x: &mut dyn SectionSource,
 ) -> Result<Vec<String>, NotRestored> {
-    let (dsp, behaviour) = (&o.machine.dsp, a.behaviour());
+    let (dsp, ours) = (&o.machine.dsp, a.behaviour());
+    let behaviour = behaviour_in(file).filter(|n| a.goes_on(*n)).unwrap_or(ours);
     let taken = taken(o, a, file);
     let mode = taken.as_ref().map(|t| t.mode);
     let other_mode = dsp_mode_refusal(dsp, mode, label);
@@ -61,13 +63,14 @@ pub(crate) fn restore(
     // a snapshot of this phone made before: restored under the identity it was taken under, then the machine's set back
     let before = taken.and_then(|t| t.before);
     let id = before.as_ref().map_or(a.id, |b| b.id);
-    if before.is_some() {
+    let other = before.is_some() || behaviour != ours;
+    if other {
         a.machine.set_identity(identity_list(&id, dsp, behaviour));
     }
     // one taken when the die answered the UPP8M v3 pair's other id: tried once more with that id
-    let r = crate::die_ids::restore_either(a, dsp, &id, file, label, x);
-    if before.is_some() {
-        a.machine.set_identity(identity_list(&a.id, dsp, behaviour));
+    let r = crate::die_ids::restore_either(a, (dsp, behaviour), &id, file, label, x);
+    if other {
+        a.machine.set_identity(identity_list(&a.id, dsp, ours));
     }
     match r {
         Ok((_, other)) => {

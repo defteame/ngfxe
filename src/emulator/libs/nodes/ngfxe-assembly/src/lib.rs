@@ -78,7 +78,8 @@ pub use assemble::{
 #[cfg(feature = "node-upp")]
 pub use build::BEHAVIOUR_OF_RECORD;
 pub use build::{
-    NodeKnobs, behaviour, board_behaviour, boot_medium, card_medium, node_crate_builds, plain_profile, runs_beside,
+    NodeKnobs, behaviour, board_behaviour, board_goes_on, boot_medium, card_medium, node_crate_builds, plain_profile,
+    runs_beside,
 };
 pub use dsp::{DspSlotInfo, dsp_slots, dsp_slots_on};
 pub use facts::MachineFacts;

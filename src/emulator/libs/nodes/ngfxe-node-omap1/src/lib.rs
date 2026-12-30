@@ -169,3 +169,8 @@ pub mod masters {
 /// an image of one. Keep it one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md`.
 pub const BEHAVIOUR: u32 = 2;
+
+/// The oldest [`BEHAVIOUR`] whose phones go on under today's, and the number of the UPP node beside this one they were
+/// kept under. A kept phone or a snapshot from this one on is continued, unasked; a die is made anew all the same. With
+/// another number of the UPP node none is. Raise it to [`BEHAVIOUR`] with a change a phone kept before can't go on over.
+pub const GOES_ON_FROM: (u32, u32) = (2, 38);

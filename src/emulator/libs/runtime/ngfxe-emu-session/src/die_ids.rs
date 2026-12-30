@@ -86,7 +86,7 @@ pub(crate) fn other_try(a: &Assembled, first: &SnapId, file: &[u8]) -> Option<Ot
 
 /// Restores `file` (`label` names it in a refusal) under `first`, with the caller's extra sections `x`; when the
 /// machine refuses it, once more with the die answering the pair's other id ([`other_try`]), the identity list set for
-/// that try and set back to `first`'s after it. The second try's refusal leaves the die as it was and returns the
+/// that try, with the behaviour number `behaviour`, and set back to `first`'s after it. The second try's refusal leaves the die as it was and returns the
 /// first refusal, or the second's where it was tried under the header's configuration from before (whose refusal then
 /// names what is wrong); a broken machine (its undo failed) is never tried again. Where no die-id try applies, a
 /// snapshot under a configuration the board had before ([`named_before`]) is tried under that one. That try's refusal
@@ -98,7 +98,7 @@ pub(crate) fn other_try(a: &Assembled, first: &SnapId, file: &[u8]) -> Option<Ot
 /// [`LoadError`]: a try's refusal, or a broken machine.
 pub(crate) fn restore_either(
     a: &mut Assembled,
-    dsp: &DspChoice,
+    (dsp, behaviour): (&DspChoice, u32),
     first: &SnapId,
     file: &[u8],
     label: &str,
@@ -114,10 +114,10 @@ pub(crate) fn restore_either(
         let Some(id) = named_before(board, digests_before(board.id), first, file) else {
             return Err(refused);
         };
-        return restore_as(a, dsp, first, &id, file, label, x).map(|info| (info, None));
+        return restore_as(a, (dsp, behaviour), first, &id, file, label, x).map(|info| (info, None));
     };
     a.answer_die_id(t.die_id);
-    match restore_as(a, dsp, first, &t.id, file, label, x) {
+    match restore_as(a, (dsp, behaviour), first, &t.id, file, label, x) {
         Ok(info) => Ok((info, Some(t))),
         Err(e @ LoadError::Broken { .. }) => Err(e),
         Err(again) => {
@@ -153,14 +153,13 @@ fn named_before<'a>(
 /// Restores `file` under `id`, the identity list set for the try and set back to `first`'s after it.
 fn restore_as(
     a: &mut Assembled,
-    dsp: &DspChoice,
+    (dsp, behaviour): (&DspChoice, u32),
     first: &SnapId,
     id: &SnapId,
     file: &[u8],
     label: &str,
     x: &mut dyn SectionSource,
 ) -> Result<SnapInfo, LoadError> {
-    let behaviour = a.behaviour();
     a.machine.set_identity(identity_list(id, dsp, behaviour));
     let info = a.machine.restore_with(file, id, label, x);
     a.machine.set_identity(identity_list(first, dsp, behaviour));
@@ -226,7 +225,7 @@ mod tests {
         let _ = today.run(GuestDuration::Steps(2_000));
         let mut s = open();
         let (board, dsp) = (s.assembled.resolved.board, s.options.machine.dsp.clone());
-        let first = s.assembled.id;
+        let (first, behaviour) = (s.assembled.id, s.assembled.behaviour());
         for v in HAD {
             let _ = s.run(GuestDuration::Steps(500));
             let old = saved_under(&mut today, v.config_hash_before(board));
@@ -235,8 +234,8 @@ mod tests {
             assert_eq!(named_before(board, HAD[..0].iter(), &first, &old), None, "no entry");
             let mut x = ScnSection(s.drivers.scenario.as_deref_mut());
             // as the machine is, it refuses it; under its own identity it takes it
-            assert!(restore_either(&mut s.assembled, &dsp, &first, &old, "old", &mut x).is_err());
-            assert!(restore_as(&mut s.assembled, &dsp, &first, &id, &old, "old", &mut x).is_ok());
+            assert!(restore_either(&mut s.assembled, (&dsp, behaviour), &first, &old, "old", &mut x).is_err());
+            assert!(restore_as(&mut s.assembled, (&dsp, behaviour), &first, &id, &old, "old", &mut x).is_ok());
             assert_eq!(s.steps(), today.steps());
         }
         let other = saved_under(&mut today, had(0x4444).config_hash_before(board));
@@ -244,6 +243,6 @@ mod tests {
         // the identity list is today's again: a snapshot of today restores as it is
         let (now, _) = today.schema().unwrap();
         let mut x = ScnSection(s.drivers.scenario.as_deref_mut());
-        assert!(restore_either(&mut s.assembled, &dsp, &first, &now, "now", &mut x).is_ok());
+        assert!(restore_either(&mut s.assembled, (&dsp, behaviour), &first, &now, "now", &mut x).is_ok());
     }
 }

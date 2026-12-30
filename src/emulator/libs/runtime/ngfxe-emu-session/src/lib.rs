@@ -73,13 +73,22 @@ pub use ngfxe_assembly::config::SyncService;
 /// The machine-behaviour numbers of a SoC line (its node crate's) and of a board: what the factory keys a die by and
 /// the images name one by; and a die's translators' profile in the form its image brings. Re-exported from
 /// `ngfxe-assembly`: hosts reach the machine only through the session.
-pub use ngfxe_assembly::{behaviour, board_behaviour, plain_profile};
+pub use ngfxe_assembly::{behaviour, board_behaviour, board_goes_on, plain_profile};
 
 /// The machine-behaviour number of the registered board `id` ([`board_behaviour`]): what an app holding only a board's
 /// id judges a kept phone by. `None` for a board this build does not register or links no node crate for.
 #[must_use]
 pub fn behaviour_of_board(id: &str) -> Option<u32> {
     ngfxe_catalogue::CATALOGUE.board(id).and_then(board_behaviour)
+}
+
+/// Whether a phone of the registered board `id` kept under the machine-behaviour number `saved` goes on under today's
+/// ([`board_goes_on`]); not for a board this build does not register.
+#[must_use]
+pub fn goes_on_board(id: &str, saved: u32) -> bool {
+    ngfxe_catalogue::CATALOGUE
+        .board(id)
+        .is_some_and(|b| board_goes_on(b, saved))
 }
 pub use inputs::{CoverSuiteFiles, Input, InputError, InputWhy, SessionInputs, XlatSlot, XlatStore};
 pub use live::LiveStatus;

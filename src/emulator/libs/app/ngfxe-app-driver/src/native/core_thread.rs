@@ -441,11 +441,12 @@ fn slash(p: &Path) -> String {
     p.display().to_string().replace('\\', "/")
 }
 
-/// The machine behaviour a kept phone's state was last written under, when it is not `ours` (its board's in this core,
-/// `crate::kept::behaviour_of`): its folder's `machine.txt`, or `kept::UNRECORDED` where there is none, as the web core
-/// reads it. `None` for its board's own.
-fn other_behaviour(dir: &PhoneDir, ours: u32) -> Option<u32> {
-    kept::other(std::fs::read_to_string(dir.path.join(kept::FILE)).ok().as_deref(), ours)
+/// The machine behaviour a kept phone's state was last written under, when it doesn't go on from it in this core
+/// (`goes_on`: `crate::kept::goes_on`): its folder's `machine.txt`, or `kept::UNRECORDED` where there is none, as the web
+/// core reads it. `None` for one it goes on from.
+fn other_behaviour(dir: &PhoneDir, goes_on: impl Fn(u32) -> bool) -> Option<u32> {
+    let found = std::fs::read_to_string(dir.path.join(kept::FILE)).ok();
+    kept::other(found.as_deref(), goes_on)
 }
 
 /// Identifies everything (on the scan thread), leaving out the recent list's entries no phone ngfxe runs can take
@@ -466,7 +467,7 @@ fn scan(roots: &Roots, recent: &[String], defaults: &PhoneOptions) -> Scanned {
     let behaviours = found
         .phones
         .iter()
-        .filter_map(|(d, _, img)| other_behaviour(d, crate::kept::behaviour_of(Some(img))).map(|b| (d.slug(), b)))
+        .filter_map(|(d, _, img)| other_behaviour(d, crate::kept::goes_on(Some(img))).map(|b| (d.slug(), b)))
         .collect();
     let (folders, facts) = phones::facts(roots, &found, defaults);
     Scanned {
@@ -1624,9 +1625,9 @@ mod tests {
             machine_behaviour: Some(3),
         };
         write_atomic(&log.join("session.ngrl"), &encode_replay_header(&header).unwrap()).unwrap();
-        assert_eq!(other_behaviour(&dir, 4), Some(kept::UNRECORDED));
+        assert_eq!(other_behaviour(&dir, |b| b == 4), Some(kept::UNRECORDED));
         write_atomic(&dir.path.join(kept::FILE), kept::text(3, false).as_bytes()).unwrap();
-        assert_eq!(other_behaviour(&dir, 4), Some(3), "an older ngfxe's");
-        assert_eq!(other_behaviour(&dir, 3), None, "this core's own");
+        assert_eq!(other_behaviour(&dir, |b| b == 4), Some(3), "an older ngfxe's");
+        assert_eq!(other_behaviour(&dir, |b| b == 3), None, "this core's own");
     }
 }

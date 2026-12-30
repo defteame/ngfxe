@@ -448,6 +448,12 @@ The number is folded in wherever a result must match the machine that made it:
   not read, whichever it is, tells another version's too);
 - a published image's id names it.
 
+A node crate may name the oldest of its numbers whose phones go on (`GOES_ON_FROM`, the OMAP1510 node's), with the
+number of the UPP node beside it. A phone kept under one of those numbers starts without the question, and a snapshot
+is restored under the number it was taken under (`board_goes_on`). A die of an older number is still made anew, and a
+replay log of one still reported. With another number of the UPP node none goes on. A change that a phone kept before
+can't go on over raises `GOES_ON_FROM` too.
+
 The session's `MACHINE_BEHAVIOUR` is the UPP node's, for readers with no board in hand. `cargo xtask images` reads the
 constant's own line, never these tables. A bump adds its row below, in the commit that raises the number, with the
 moves file that recorded it.

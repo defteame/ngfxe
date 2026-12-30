@@ -17,7 +17,7 @@ use ngfxe_emu_proto::payload::Scene;
 use ngfxe_emu_session::dsp::{self, DspRequest};
 use ngfxe_emu_session::open::media::media_beside;
 use ngfxe_emu_session::open::program_asks;
-use ngfxe_emu_session::{GuestDuration, InputError, OpenError, Session, SessionInputs, XlatSlot, XlatStore};
+use ngfxe_emu_session::{GuestDuration, InputError, OpenError, Session, SessionInputs, TakenBy, XlatSlot, XlatStore};
 use ngfxe_emu_state::d4sn::{File, HEADER_BYTES};
 use ngfxe_emu_testkit::synthetic;
 
@@ -92,6 +92,51 @@ fn the_modem_s_image_starts_its_phone_with_an_empty_application_engine() {
     assert!(!lines.iter().any(|l| l.starts_with("absent")), "{lines:#?}");
     let _ = s.run(GuestDuration::Steps(4_000_000));
     assert!(s.steps() >= 4_000_000, "stopped at {}", s.steps());
+}
+
+/// A snapshot taken under an earlier behaviour number the phone goes on from is continued, by a start and by a load, as
+/// the same one taken today is; one from before that, or from a later number, is another version's.
+#[test]
+fn a_snapshot_goes_on_from_the_numbers_its_board_names() {
+    let mut s = open(None);
+    let _ = s.run(GuestDuration::Steps(4_000_000));
+    let (now, schema) = s.schema().expect("the snapshot and its schema");
+    let ours = s.behaviour();
+    let at = schema
+        .rows()
+        .iter()
+        .find(|r| r.kind == "fact" && r.note.starts_with("the machine's behaviour"))
+        .map(|r| usize::try_from(r.at).expect("a file in memory"))
+        .expect("the number");
+    assert_eq!(now[at..at + 8], u64::from(ours).to_le_bytes());
+    let end = |mut s: Session| {
+        let _ = s.run(GuestDuration::Steps(100_000));
+        s.schema().expect("the snapshot and its schema").0
+    };
+    let on = end(open(Some(now.clone())));
+    let mut went_on = 0;
+    for saved in ours - 3..=ours + 1 {
+        let mut then = now.clone();
+        then[at..at + 8].copy_from_slice(&u64::from(saved).to_le_bytes());
+        if ngfxe_emu_session::goes_on_board("ra2-r1", saved) {
+            assert!(end(open(Some(then.clone()))) == on, "{saved}: started from it");
+            s.command(Command::LoadSnapshot(then));
+            assert_eq!(s.load_taken_by(), None, "{saved}: loaded");
+            // the machine is today's again: it takes and gives today's number
+            assert!(
+                s.schema().expect("the snapshot and its schema").0 == now,
+                "{saved}: loaded"
+            );
+            went_on += 1;
+            continue;
+        }
+        let by = if saved > ours { TakenBy::Later } else { TakenBy::Earlier };
+        let e = open_with(Some(then.clone()), SessionInputs::default()).err();
+        assert_eq!(e.and_then(|e| e.taken_by), Some(by), "{saved}: started from it");
+        s.command(Command::LoadSnapshot(then));
+        assert_eq!(s.load_taken_by(), Some(by), "{saved}: loaded");
+    }
+    assert!(went_on > 0);
 }
 
 /// A switch is the node's that has it, and a name neither has is refused with both nodes' names.

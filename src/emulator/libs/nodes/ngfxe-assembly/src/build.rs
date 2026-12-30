@@ -325,6 +325,22 @@ pub fn board_behaviour(board: &Board) -> Option<u32> {
     sum
 }
 
+/// Whether a phone of `board` kept under the machine-behaviour number `saved`, or a snapshot of it, goes on under the
+/// board's of today ([`board_behaviour`]): that number itself, and on a board with an OMAP1 node those since the oldest
+/// its node crate names (`ngfxe_node_omap1::GOES_ON_FROM`), while the UPP node beside it has the number it had then.
+#[must_use]
+pub fn board_goes_on(board: &Board, saved: u32) -> bool {
+    let Some(ours) = board_behaviour(board) else {
+        return false;
+    };
+    #[cfg(all(feature = "node-omap1", feature = "node-upp"))]
+    if board.nodes.iter().any(|n| n.silicon.soc == SocKind::Omap1) {
+        let (oldest, beside) = ngfxe_node_omap1::GOES_ON_FROM;
+        return saved == ours || (ngfxe_node_upp::BEHAVIOUR == beside && (beside + oldest..=ours).contains(&saved));
+    }
+    saved == ours
+}
+
 /// The translators' `profile` of a phone of `board` in the form a flash image brings one: what it says of the firmware
 /// in the image's `media` (the main one, then the others in the board's order) and nothing of the run that left it, so
 /// the same from every run that met the same code. `None` for bytes that are no profile of that firmware, and for a
@@ -746,6 +762,7 @@ mod tests {
         for b in ngfxe_catalogue::CATALOGUE.boards() {
             if b.nodes.iter().all(|n| n.silicon.soc == SocKind::Upp) {
                 assert_eq!(board_behaviour(b), Some(BEHAVIOUR_OF_RECORD), "{}", b.id);
+                assert!(board_goes_on(b, BEHAVIOUR_OF_RECORD) && !board_goes_on(b, BEHAVIOUR_OF_RECORD - 1));
             }
         }
         let b = ngfxe_catalogue::CATALOGUE.boards().next().expect("a registered board");
@@ -783,6 +800,18 @@ mod tests {
         );
         for media in [&[][..], &[&[][..]], &[&[][..], &[]]] {
             assert_eq!(plain_profile(b, media, &[]), None);
+        }
+        // the oldest number that goes on was one of the node's, beside the UPP node's of today or of before
+        let (oldest, beside) = ngfxe_node_omap1::GOES_ON_FROM;
+        assert!(oldest <= ngfxe_node_omap1::BEHAVIOUR && beside <= ngfxe_node_upp::BEHAVIOUR);
+        let ours = ngfxe_node_upp::BEHAVIOUR + ngfxe_node_omap1::BEHAVIOUR;
+        let from = if beside == ngfxe_node_upp::BEHAVIOUR {
+            beside + oldest
+        } else {
+            ours
+        };
+        for saved in 0..=ours + 2 {
+            assert_eq!(board_goes_on(b, saved), (from..=ours).contains(&saved), "{saved}");
         }
     }
 

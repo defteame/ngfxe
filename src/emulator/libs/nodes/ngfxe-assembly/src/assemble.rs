@@ -268,6 +268,13 @@ impl Assembled {
             .expect("the node crate that built the machine is linked")
     }
 
+    /// Whether a snapshot taken under the behaviour number `saved` goes on on this machine: under its own number, or an
+    /// earlier one its board's phones go on from ([`crate::board_goes_on`]).
+    #[must_use]
+    pub fn goes_on(&self, saved: u32) -> bool {
+        saved == self.behaviour() || crate::board_goes_on(self.resolved.board, saved)
+    }
+
     /// The id the UPP node's die answers (`ngfxe_node_upp::UppNode::die_id`); `None` on a machine without one.
     #[must_use]
     pub fn die_id(&self) -> Option<u16> {

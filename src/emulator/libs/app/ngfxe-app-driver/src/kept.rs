@@ -94,6 +94,14 @@ pub fn behaviour_of(img: Option<&ngfxe_app_shell::image::PhoneImage>) -> u32 {
         .unwrap_or(ngfxe_emu_session::MACHINE_BEHAVIOUR)
 }
 
+/// Whether a phone of `img` kept under a machine-behaviour number goes on unasked: under its board's of today
+/// ([`behaviour_of`]), or an earlier one the board's phones go on from (`ngfxe_emu_session::goes_on_board`).
+pub(crate) fn goes_on(img: Option<&ngfxe_app_shell::image::PhoneImage>) -> impl Fn(u32) -> bool {
+    let ours = behaviour_of(img);
+    let board = img.and_then(|i| i.machine.as_ref()).map(|m| &*m.board_id);
+    move |saved| saved == ours || board.is_some_and(|b| ngfxe_emu_session::goes_on_board(b, saved))
+}
+
 /// The SIM card's contents, with the file they are kept in beside the kept die `die_path` by the session's rule for what
 /// lies beside a die (`ngfxe_emu_session::open::media::beside`: `upp.sim` beside `upp.nor`); `None` with no card. They are
 /// small, and go into each write of the kept state whole, with the clock.

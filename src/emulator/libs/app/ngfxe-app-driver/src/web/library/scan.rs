@@ -447,7 +447,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
             m.panels.push((key.clone(), row));
         })
         .await;
-        if kept && let Some(b) = other_behaviour(store, &dir, crate::kept::behaviour_of(Some(img))).await {
+        if kept && let Some(b) = other_behaviour(store, &dir, crate::kept::goes_on(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
         }
         m.options
@@ -461,7 +461,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
             m.panels.push((key.clone(), row));
         })
         .await;
-        if let Some(b) = other_behaviour(store, dir, crate::kept::behaviour_of(Some(img))).await {
+        if let Some(b) = other_behaviour(store, dir, crate::kept::goes_on(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
         }
         let mut o = Box::pin(phone_options(store, dir, &defaults)).await;
@@ -487,12 +487,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
             .await;
         }
         if f.die.is_some()
-            && let Some(b) = Box::pin(other_behaviour(
-                store,
-                &dir,
-                crate::kept::behaviour_of(f.machine(&s.facts)),
-            ))
-            .await
+            && let Some(b) = Box::pin(other_behaviour(store, &dir, crate::kept::goes_on(f.machine(&s.facts)))).await
         {
             m.kept_behaviours.push((key.clone(), b));
         }
@@ -511,15 +506,15 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
     m
 }
 
-/// The machine behaviour a kept phone's state was last written under, when it is not `ours` (its board's in this core,
-/// [`crate::kept::behaviour_of`]): its folder's `machine.txt`, or [`kept::UNRECORDED`] where there is none. `None` for
-/// its board's own.
-async fn other_behaviour(store: &Store, dir: &PhoneDir, ours: u32) -> Option<u32> {
+/// The machine behaviour a kept phone's state was last written under, when it doesn't go on from it in this core
+/// (`goes_on`: [`crate::kept::goes_on`]): its folder's `machine.txt`, or [`kept::UNRECORDED`] where there is none. `None`
+/// for one it goes on from.
+async fn other_behaviour(store: &Store, dir: &PhoneDir, goes_on: impl Fn(u32) -> bool) -> Option<u32> {
     let text = match store.read(&format!("{}/{}", dir.path, kept::FILE)).await {
         Ok(Some(b)) => Some(String::from_utf8_lossy(&b).into_owned()),
         _ => None,
     };
-    kept::other(text.as_deref(), ours)
+    kept::other(text.as_deref(), goes_on)
 }
 
 /// A row's machine panel: its rows are both hosts' (`ngfxe_app_shell::library::panel`), from what this browser's

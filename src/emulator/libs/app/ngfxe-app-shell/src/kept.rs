@@ -4,8 +4,8 @@
 //! in one with it:
 //!
 //! - **Which machine behaviour it was last written under** (the number of the machine that ran, its node kind's). The
-//!   launcher's model lists the kept phones whose file names another behaviour than their board's in this core (the
-//!   driver's `behaviour_of`), or that have none, so the web app warns at start and offers to keep the phone or start it
+//!   launcher's model lists the kept phones whose file names a behaviour they don't go on from in this core (the
+//!   driver's `goes_on`), or that have none, so the web app warns at start and offers to keep the phone or start it
 //!   afresh from its image (`ngfxe_app_proto::library::Model::kept_behaviours`).
 //! - **Whether the phone has yet to get the operator's settings** (`ngfxe_emu_session::Session::settings_due`). The
 //!   network sends them by itself once, to a new phone; one closed before they reached it is sent them the next time it
@@ -58,12 +58,13 @@ pub fn settings_due(found: Option<&str>) -> bool {
     found.and_then(|t| value(t, "settings_due")) == Some("true")
 }
 
-/// What the launcher lists a kept phone with: `None` when its state was written under `ours`; else the behaviour it was
-/// written under (`found`, the file's), or [`UNRECORDED`] when the folder has no readable file.
+/// What the launcher lists a kept phone with: `None` when its state was written under a behaviour it goes on from
+/// (`goes_on`: its board's own, or an earlier one); else the behaviour it was written under (`found`, the file's), or
+/// [`UNRECORDED`] when the folder has no readable file.
 #[must_use]
-pub fn other(found: Option<&str>, ours: u32) -> Option<u32> {
+pub fn other(found: Option<&str>, goes_on: impl Fn(u32) -> bool) -> Option<u32> {
     match found.and_then(parse) {
-        Some(b) if b == ours => None,
+        Some(b) if goes_on(b) => None,
         Some(b) => Some(b),
         None => Some(UNRECORDED),
     }
@@ -76,10 +77,20 @@ mod tests {
     #[test]
     fn a_kept_phone_says_which_behaviour_wrote_it_and_one_that_does_not_is_listed_as_unrecorded() {
         assert_eq!(parse(&text(4, false)), Some(4));
-        assert_eq!(other(Some(&text(4, true)), 4), None, "this core's own");
-        assert_eq!(other(Some(&text(3, false)), 4), Some(3), "an older ngfxe's");
-        assert_eq!(other(None, 4), Some(UNRECORDED), "kept before the file was written");
-        assert_eq!(other(Some("garbage"), 4), Some(UNRECORDED));
+        let own = |b| b == 4;
+        assert_eq!(other(Some(&text(4, true)), own), None, "this core's own");
+        assert_eq!(other(Some(&text(3, false)), own), Some(3), "an older ngfxe's");
+        assert_eq!(other(None, own), Some(UNRECORDED), "kept before the file was written");
+        assert_eq!(other(Some("garbage"), own), Some(UNRECORDED));
+        assert_eq!(other(None, |_| true), Some(UNRECORDED), "whatever it goes on from");
+        let from_3 = |b| (3..=4).contains(&b);
+        assert_eq!(
+            other(Some(&text(3, false)), from_3),
+            None,
+            "an earlier one it goes on from"
+        );
+        assert_eq!(other(Some(&text(2, false)), from_3), Some(2), "one before that");
+        assert_eq!(other(Some(&text(5, false)), from_3), Some(5), "a later ngfxe's");
         assert_eq!(parse("machine_behaviour=12"), Some(12));
     }
 
@@ -91,7 +102,7 @@ mod tests {
             (Some(text(3, true)), true),
         ] {
             let made = made_from_a_snapshot(found.as_deref(), 4);
-            assert_eq!(other(Some(&made), 4), None, "{found:?}");
+            assert_eq!(other(Some(&made), |b| b == 4), None, "{found:?}");
             assert_eq!(settings_due(Some(&made)), due, "{found:?}");
         }
     }
