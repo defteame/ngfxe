@@ -33,9 +33,10 @@ export default defineConfig({
   },
   test: {
     restoreMocks: true,
-    // a test's own waits are short; the long budget covers a busy machine
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    // a test's own waits are short; the long budget covers a busy machine (a test that types a query, a letter at a
+    // time, took 4 s on a free one and over 30 s on a busy one)
+    testTimeout: 120000,
+    hookTimeout: 120000,
     projects: [
       {
         extends: true,
