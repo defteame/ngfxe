@@ -265,6 +265,11 @@ impl Fab {
             self.dsp_moved = true;
             let mut failed = false;
             while b.count != 0 && !failed {
+                let n = self.dsp_row(&b);
+                if n != 0 {
+                    b.pass(n);
+                    continue;
+                }
                 let e = b.element();
                 failed = !self.dsp_element(e);
                 if !failed {

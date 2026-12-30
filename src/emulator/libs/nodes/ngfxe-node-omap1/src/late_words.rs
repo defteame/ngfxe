@@ -67,6 +67,11 @@ impl Late {
         self.from[0].contains(&word) || self.from[1].contains(&word)
     }
 
+    /// Whether one of `words` is one of those.
+    pub(crate) fn sends_of(&self, words: &Range<u32>) -> bool {
+        self.from.iter().any(|f| f.start < words.end && words.start < f.end)
+    }
+
     /// Whether each of `words` is one of those.
     fn has(&self, words: &[Range<u32>; 2]) -> bool {
         let within = |w: &Range<u32>, f: &Range<u32>| f.start <= w.start && w.end <= f.end;

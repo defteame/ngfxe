@@ -15,7 +15,7 @@
 //! the subsystem as 32 bits.
 //!
 //! **The DMA** moves its elements over the same memory and ports (`Fab::dsp_element`), each address at the port it
-//! belongs to.
+//! belongs to; those that lie one behind the other in plain memory go together (`Fab::dsp_row`).
 //!
 //! **Ports.** A block of the DSP's own is a model of [`crate::dsp::Side`]. The clock manager and the serial ports are
 //! the chip's one block, reached through the MPU's window on the same registers. The mailboxes have a side for each
@@ -25,7 +25,7 @@ use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult, Shape};
 use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, Mode, VectorSlot};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Origin, StoreId, Stream, Width};
-use ngfxe_ip_omap::omap1::dsp::dma::{Element, Place, Port};
+use ngfxe_ip_omap::omap1::dsp::dma::{Burst, Element, Place, Port};
 use ngfxe_ip_omap::omap1::dsp::{port, rom};
 use ngfxe_ip_omap::omap1::latches::ENDIANISM;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
@@ -46,6 +46,8 @@ pub const ROM: u32 = rom::FIRST << 1;
 const WINDOW: u32 = 0xE100_0000;
 /// A page of [`Pages`].
 const PAGE: u32 = 1 << 12;
+/// The most bytes of the DMA's that move in one go.
+const ROW: usize = 512;
 
 /// How the traffic controller lays the bytes of the DSP's words into the MPU's memory \[C:doc: SPRU890A tables 87 and
 /// 88\].
@@ -381,14 +383,91 @@ impl Fab {
             port if holds(port, p.at) => {
                 if p.at < RAM {
                     let lo = p.at & !1;
-                    match self.dsp_dma_wrote.last_mut() {
-                        Some(last) if last.1 == lo => last.1 += 2,
-                        _ => self.dsp_dma_wrote.push((lo, lo + 2)),
-                    }
+                    self.dma_wrote(lo, lo + 2);
                 }
                 C55xBus::write(self, p.at >> 1, v, Origin::default()).is_ok()
             }
             _ => false,
+        }
+    }
+
+    /// The next elements of `b` moved in one go, where they lie one behind the other in plain memory at both ends: the
+    /// same words, marks and order as one by one ([`Fab::dsp_element`]). How many; 0, and nothing done, where the next
+    /// one is to go by itself.
+    pub(crate) fn dsp_row(&mut self, b: &Burst) -> u16 {
+        let (e, size) = (b.element(), u32::from(b.element().width.bytes()));
+        let most = b.row().min((ROW as u32 / size) as u16);
+        if most < 2 || size < 2 || (e.from.at | e.to.at) & 1 != 0 {
+            return 0;
+        }
+        // to the end of a page of the memory outside
+        let left = |p: Place| {
+            if p.at < RAM {
+                u32::from(most)
+            } else {
+                (PAGE - p.at % PAGE) / size
+            }
+        };
+        let n = u32::from(most).min(left(e.from)).min(left(e.to));
+        let len = n * size;
+        let words = e.to.at >> 1..(e.to.at + len) >> 1;
+        if n < 2 || self.late.sends_of(&words) {
+            return 0;
+        }
+        let (Some((from, a, x)), Some((to, b, y))) = (self.dma_row(e.from, len, false), self.dma_row(e.to, len, true))
+        else {
+            return 0;
+        };
+        let len = len as usize;
+        if from == to && a < b + len && b < a + len {
+            // each element may read what the one before wrote
+            return 0;
+        }
+        let mut row = [0; ROW];
+        let row = &mut row[..len];
+        match self.stores.bytes(from).get(a..a + len) {
+            Some(bytes) => row.copy_from_slice(bytes),
+            None => return 0,
+        }
+        if (x == 0) != (y == 0) {
+            for [high, low] in row.as_chunks_mut::<2>().0 {
+                core::mem::swap(high, low);
+            }
+        }
+        match self.stores.bytes_mut(to).get_mut(b..b + len) {
+            Some(bytes) => bytes.copy_from_slice(row),
+            None => return 0,
+        }
+        if to == self.dsp_ram {
+            self.dma_wrote(e.to.at, e.to.at + len as u32);
+        } else {
+            self.stores.mark_dirty(to, b as u32, len as u32);
+        }
+        n as u16
+    }
+
+    /// Where the DMA's `len` bytes from `p` on lie together, and what exchanges their bytes; `None` where a word of them
+    /// has no plain memory, or may have another place.
+    fn dma_row(&mut self, p: Place, len: u32, write: bool) -> Option<(StoreId, usize, u32)> {
+        let last = p.at + len - 1;
+        if !holds(p.port, p.at) || !holds(p.port, last) || self.dsp_rom(last) {
+            return None;
+        }
+        if p.at < RAM {
+            return Some((self.dsp_ram, p.at as usize, 0));
+        }
+        let (store, at) = self.dsp_outside(p.at, write).ok()?;
+        // the page is one that lies whole behind one entry
+        let page = ((p.at / PAGE) << 1) | u32::from(write);
+        let known = self.places.pages[(page % 64) as usize].page == page;
+        known.then_some((store, at as usize, self.places.order.data()))
+    }
+
+    /// The DMA wrote the subsystem's RAM from `lo` to `hi`.
+    fn dma_wrote(&mut self, lo: u32, hi: u32) {
+        match self.dsp_dma_wrote.last_mut() {
+            Some(last) if last.1 == lo => last.1 = hi,
+            _ => self.dsp_dma_wrote.push((lo, hi)),
         }
     }
 

@@ -147,6 +147,42 @@ fn a_channel_without_an_event_runs_through_its_frames() {
     round_trip("dsp-dma", &mut d, &mut dma());
 }
 
+/// Elements one behind the other at both ends pass together as they do one by one, however many of them go.
+#[test]
+fn elements_in_a_row_pass_as_they_do_one_by_one() {
+    let mut rows = 0;
+    // each end's way of stepping, with an index that leads to the next element, stays, skips one or goes back
+    for ways in 0..16 {
+        for (from, to) in [(1, 1), (1, 3), (3, 1), (0xFFFF, 1), (1, 0xFFFE)] {
+            for kind in 0..3 {
+                let (mut b, mut d) = (Bench::new("dsp"), dma());
+                b.wr16(&mut d, 2 * GSCR, u32::from(DINDXMD));
+                for (r, v) in [(reg::CSEI, from), (reg::CSFI, 9), (reg::CDEI, to), (reg::CDFI, 5)] {
+                    b.wr16(&mut d, at(N, r), v);
+                }
+                for elements in [1, 2, 3, 8] {
+                    let mut d = d.clone();
+                    Copy { kind, elements, ..ONE }.set(&mut b, &mut d, ways << 12 | ccr::EN);
+                    let whole = d.next_burst(false).expect("work");
+                    let (row, first) = (whole.row(), whole.element());
+                    rows += u32::from(row > 1);
+                    assert!(row == 1 || row == elements, "{row} of {elements}");
+                    let mut one = whole;
+                    for n in 1..=row {
+                        let (e, by) = (one.element(), u32::from(n - 1) * u32::from(first.width.bytes()));
+                        assert_eq!((e.from.at, e.to.at), (first.from.at + by, first.to.at + by));
+                        one.step();
+                        let mut together = whole;
+                        together.pass(n);
+                        assert_eq!(together, one, "{n} of {row}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(rows > 100, "{rows}");
+}
+
 #[test]
 fn an_event_moves_an_element_or_with_fs_a_frame() {
     for (fs, moved) in [(0, 1), (ccr::FS, 4)] {

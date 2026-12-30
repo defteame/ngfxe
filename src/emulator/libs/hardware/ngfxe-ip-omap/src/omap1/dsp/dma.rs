@@ -389,6 +389,37 @@ impl Burst {
         }
     }
 
+    /// How many of the elements left lie one behind the other at both ends, from the next one on: 1 where the second
+    /// does not follow the first.
+    #[must_use]
+    pub fn row(&self) -> u16 {
+        let c = &self.at;
+        let size = u32::from(c.width().bytes());
+        // an index counts from the element's last byte
+        let follows = |mode: u16, index: u16| mode == 1 || mode > 1 && index == 1;
+        let whole = |a: u32| a + size * u32::from(self.count) <= 1 << 24;
+        if follows(c.control() >> 12 & 3, c.index[0])
+            && follows(c.control() >> 14 & 3, c.index[2])
+            && whole(c.src)
+            && whole(c.dst)
+        {
+            self.count
+        } else {
+            self.count.min(1)
+        }
+    }
+
+    /// `n` elements of a [`Burst::row`] moved.
+    pub fn pass(&mut self, n: u16) {
+        let Some(before) = n.checked_sub(1) else { return };
+        let c = &mut self.at;
+        let by = u32::from(c.width().bytes()) * u32::from(before);
+        (c.src, c.dst) = (c.src + by, c.dst + by);
+        c.left -= before;
+        self.count -= before;
+        self.step();
+    }
+
     /// One element moved: the addresses step.
     pub fn step(&mut self) {
         let c = &mut self.at;
@@ -499,12 +530,18 @@ impl DspDma {
     /// The channel whose turn it is, of those that are ready.
     fn chosen(&self, rests: bool) -> Option<usize> {
         let first = usize::from(self.turn);
-        let turn = |high: bool| {
-            (1..=CHANNELS)
-                .map(|k| (first + k) % CHANNELS)
-                .find(|n| self.ch[*n].ready(rests) && (self.ch[*n].control() & PRIO != 0) == high)
-        };
-        turn(true).or_else(|| turn(false))
+        let mut low = None;
+        for n in (1..=CHANNELS).map(|k| (first + k) % CHANNELS) {
+            let c = &self.ch[n];
+            if !c.ready(rests) {
+                continue;
+            }
+            if c.control() & PRIO != 0 {
+                return Some(n);
+            }
+            low = low.or(Some(n));
+        }
+        low
     }
 
     /// The next piece of work; `None` when none is ready. The controller `rests` while its domain idles.

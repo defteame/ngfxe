@@ -39,6 +39,8 @@ const BOOT: u32 = 0xFFFE_C918;
 const PORT: u32 = 0xFFFE_C900;
 const MMU: u32 = 0xFFFE_D200;
 const MAILBOX: u32 = 0xFFFC_F000;
+/// The traffic controller's `ENDIANISM`.
+const ENDIANISM: u32 = 0xFFFE_CC34;
 /// The MPU's first interrupt handler: its requests, and the setting of source 10, the DSP's first mailbox.
 const REQUESTS: u32 = 0xFFFE_CB00;
 const SOURCE_10: u32 = REQUESTS + 0x44;
@@ -135,6 +137,11 @@ const EVER: u16 = ONCE | 0x0300;
 /// A program that has the DMA's channel 1 copy a frame of four elements from the byte address `0x12000` to `to`, by the
 /// type and the ports `csdp` names, with an interrupt at the block's end.
 fn copies(csdp: u16, to: u32, ccr: u16) -> Vec<u8> {
+    copies_from(csdp, 0x1_2000, to, (4, 1), ccr)
+}
+
+/// The same from `from`, with `count` elements a frame and frames.
+fn copies_from(csdp: u16, from: u32, to: u32, count: (u16, u16), ccr: u16) -> Vec<u8> {
     let mut code = vec![
         0x46, 0x52, // BCLR C54CM
         0xFB, 0x92, 0x01, 0x08, 0x98, // MOV #0108h, mmap(@IVPD)
@@ -144,12 +151,12 @@ fn copies(csdp: u16, to: u32, ccr: u16) -> Vec<u8> {
         (0x0001, 1),
         (0x0C20, csdp),
         (0x0C22, 0x20),
-        (0x0C24, 0x2000),
-        (0x0C25, 0x0001),
+        (0x0C24, from as u16),
+        (0x0C25, (from >> 16) as u16),
         (0x0C26, to as u16),
         (0x0C27, (to >> 16) as u16),
-        (0x0C28, 4),
-        (0x0C29, 1),
+        (0x0C28, count.0),
+        (0x0C29, count.1),
         (0x0C21, ccr),
     ] {
         let [vh, vl] = u16::to_be_bytes(v);
@@ -408,6 +415,48 @@ fn the_dma_copies_and_interrupts_at_the_end() {
             assert_eq!(got, want, "kind {kind} to {at:#x}");
             assert_eq!(half(&n, TICKS).swap_bytes(), 1, "one block, one interrupt");
             assert_eq!(n.fab().d.side.dma.n_elements, 4);
+        }
+    }
+}
+
+/// A frame of elements one behind the other goes in one go, frames of one element each go one by one: both leave the
+/// same memory.
+#[test]
+fn a_frame_leaves_what_its_elements_do_one_by_one() {
+    const COUNT: u16 = 24;
+    // each end's port and address: the two RAMs; the SDRAM, over the ends of its pages; places that overlap, where an
+    // element reads what one before it wrote; the RAM from one memory into the other
+    let ways = [
+        ((0, 0x1_2000), (1, 0x1000)),
+        ((0, 0x1_2000), (2, 0x10_3FF0)),
+        ((2, 0x10_3FE4), (0, 0x1_4000)),
+        ((2, 0x10_3FF4), (2, 0x10_5FE8)),
+        ((0, 0x1_2000), (0, 0x1_2004)),
+        ((0, 0x1_2004), (0, 0x1_2000)),
+        ((2, 0x10_3FF8), (2, 0x10_3FFC)),
+        ((1, 0xFFA0), (0, 0x1_4000)),
+    ];
+    // what the traffic controller makes of the SDRAM's bytes
+    for order in [0, 1, 3] {
+        for kind in [1, 2] {
+            for ((from_port, from), (to_port, to)) in ways {
+                let csdp = to_port << 9 | from_port << 2 | kind;
+                let [whole, single] = [(COUNT, 1), (1, COUNT)].map(|count| {
+                    let mut n = node_with(&copies_from(csdp, from, to, count, ONCE), 9, true);
+                    let _ = n.fab_mut().write32(ENDIANISM, order, &Origin::default());
+                    for i in 0..0x40 {
+                        for at in [RAM + 0xFF80, RAM + 0x1_2000, SDRAM_BASE + 0x3FC0] {
+                            poke(&mut n, at + 2 * i, 0x0101 * i as u16 + (at >> 8) as u16);
+                        }
+                    }
+                    run(&mut n, ms(1));
+                    assert_eq!(n.fab().d.side.dma.n_elements, u64::from(COUNT));
+                    assert_eq!(half(&n, TICKS).swap_bytes(), 1, "one block");
+                    let memory = [(RAM, 0x1_0000), (RAM + 0x1_1000, 0x4000), (SDRAM_BASE + 0x2000, 0x5000)];
+                    memory.map(|(at, len)| n.fab().peek(at, len).unwrap().to_vec())
+                });
+                assert!(whole == single, "order {order}, kind {kind}, {from:#x} to {to:#x}");
+            }
         }
     }
 }
