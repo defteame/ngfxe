@@ -11,9 +11,10 @@ pub mod sound;
 pub mod typing;
 
 use std::ops::Range;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 use ngfxe_assembly::any::AnyNode;
+use ngfxe_catalogue::CATALOGUE;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::common::{DisplayId, PoseId};
@@ -78,26 +79,25 @@ pub struct Drawn {
     pub sha256: &'static str,
 }
 
-/// Each of [`PHONES`]' desk, known where no clock, date or sign changes \[C:run\]: on the 9500 the command buttons
-/// beside the list of its programs, on the 7710 the desk's title, which a box over the desk covers.
-pub const DESK: [Drawn; 2] = [
-    Drawn {
-        part: Part {
-            display: MAIN,
-            columns: 556..640,
-            rows: 0..200,
-        },
-        sha256: "c0df455c6ec88b3d00ceff56e02ce5dfd6d654e0b86b227e05b0cca60789b147",
-    },
-    Drawn {
-        part: Part {
-            display: MAIN,
-            columns: 20..290,
-            rows: 10..46,
-        },
-        sha256: "9a654be9b74476820cb4f584347ca783826181905a8a05f20ad5269fa31f2287",
-    },
-];
+/// Each of [`PHONES`]' desk, known where no clock, date or sign changes, as the factory knows it at the end of a new
+/// phone's first start (`FirstStartRule::desk`): on the 9500 the command buttons beside the list of its programs, on the
+/// 7710 the desk's title, which a box over the desk covers.
+pub static DESK: LazyLock<[Drawn; 2]> = LazyLock::new(|| {
+    PHONES.map(|(build, name)| {
+        let rule = CATALOGUE.build(build).and_then(|(p, b)| p.package_of(b));
+        let desk = rule.and_then(|(_, r)| r.first_desk());
+        let desk = desk.unwrap_or_else(|| panic!("the {name}'s package rule says its desk"));
+        let part = |(from, to): (u16, u16)| usize::from(from)..usize::from(to);
+        Drawn {
+            part: Part {
+                display: MAIN,
+                columns: part(desk.columns),
+                rows: part(desk.rows),
+            },
+            sha256: desk.sha256,
+        }
+    })
+});
 
 /// What a phone keeps: its modem's flash and its engine's DiskOnChip.
 #[derive(Clone)]

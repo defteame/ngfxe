@@ -19,7 +19,7 @@ use crate::error::{FactoryError, Stage};
 use crate::procedure::dct4::MACHINE_HZ;
 
 /// Steps per run slice (`ngfxe run`'s): the events are drained between slices.
-const SLICE: u64 = 1 << 22;
+pub(crate) const SLICE: u64 = 1 << 22;
 
 /// What a stage's run left.
 #[derive(Clone, Debug)]

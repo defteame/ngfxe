@@ -760,6 +760,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         // ngfxe writes no setting of its own on this die: the phone sets it itself, at its first start
         settings: &[],
         first_start: rule.first_keys(),
+        first_desk: rule.first_desk(),
         switches_off: rule.first_start_switches_off(),
         first_use: rule.first_use(),
         trust: build

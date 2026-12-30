@@ -444,6 +444,9 @@ pub struct FirstKey {
     pub after_ms: u32,
     /// What is pressed.
     pub press: FirstPress,
+    /// The page it is meant for, as the build's own variant shows it. The factory leaves the start out where another
+    /// stands as the press comes, and the phone asks its person. `None`: not looked at.
+    pub on: Option<Shown>,
 }
 
 impl FactValue for FirstKey {}
@@ -471,26 +474,52 @@ pub enum FirstPress {
 
 impl FactValue for FirstPress {}
 
+/// A page of a phone's, known by a part of its display: one without the time, a date or a cursor, whose pixels are the
+/// same whenever the page stands.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Shown {
+    /// The part's first column, and the one behind its last.
+    pub columns: (u16, u16),
+    /// Its first row, and the one behind its last.
+    pub rows: (u16, u16),
+    /// The SHA-256 of its pixels, row by row, each its red, green and blue.
+    pub sha256: &'static str,
+}
+
+impl FactValue for Shown {}
+
 impl FirstKey {
     /// The key `name`, `after_ms` after the press before it.
     #[must_use]
     pub const fn key(after_ms: u32, name: &'static str) -> Self {
-        let press = FirstPress::Key(name);
-        Self { after_ms, press }
+        Self::new(after_ms, FirstPress::Key(name))
     }
 
     /// The touch screen at `x`, `y`, `after_ms` after the press before it.
     #[must_use]
     pub const fn touch(after_ms: u32, x: u16, y: u16) -> Self {
-        let press = FirstPress::Touch { x, y };
-        Self { after_ms, press }
+        Self::new(after_ms, FirstPress::Touch { x, y })
     }
 
     /// The touch screen at the empty place `x`, `y`, only to light the display.
     #[must_use]
     pub const fn light(after_ms: u32, x: u16, y: u16) -> Self {
-        let press = FirstPress::Light { x, y };
-        Self { after_ms, press }
+        Self::new(after_ms, FirstPress::Light { x, y })
+    }
+
+    const fn new(after_ms: u32, press: FirstPress) -> Self {
+        Self {
+            after_ms,
+            press,
+            on: None,
+        }
+    }
+
+    /// The same press, meant for the page `on`.
+    #[must_use]
+    pub const fn on(mut self, on: Shown) -> Self {
+        self.on = Some(on);
+        self
     }
 }
 
@@ -503,6 +532,9 @@ pub struct FirstStartRule {
     /// where that chip is new: it is no part of the die, so an app gives it to a phone made from one, which then takes
     /// the time from its network. `None` on a phone that asks nothing with a new chip either.
     pub clock: Option<ClockLeft>,
+    /// The phone's desk, where the presses bring it: what stands at the end, or before the phone is switched off.
+    /// `None`: not looked at.
+    pub desk: Option<Shown>,
     /// Whether the last press switches the phone off, so that its display shows nothing at the end.
     pub switches_off: bool,
     /// What a person then does with a phone made from the die in its first minutes, in its order: the blocks of code the
@@ -710,6 +742,12 @@ impl PackageRule {
             .as_ref()
             .and_then(Fact::value)
             .map_or(&[], |f| f.first_use)
+    }
+
+    /// The desk the first start brings the phone to ([`FirstStartRule::desk`]).
+    #[must_use]
+    pub fn first_desk(&self) -> Option<Shown> {
+        self.first_start.as_ref().and_then(Fact::value)?.desk
     }
 
     /// What the first start leaves in the power chip's clock, where a phone with a new one asks for the time and the

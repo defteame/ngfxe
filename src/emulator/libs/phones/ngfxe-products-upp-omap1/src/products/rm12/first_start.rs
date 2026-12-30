@@ -24,8 +24,11 @@
 //! desk and left the assistant for its next start, with the last at any of nine times from 143 to 161 s it asked at once
 //! \[C:run\]. The display's light goes out 30 s after the last touch or key, and the next touch only lights it
 //! \[C:run\], so an empty place is touched first where the wait is longer.
+//!
+//! Each press is held to its page, by the part of the display that says which it is: without the marks, which grow and
+//! shrink, and without the time \[C:run\].
 
-use ngfxe_desc::{FirstKey, FirstStartRule};
+use ngfxe_desc::{FirstKey, FirstStartRule, Shown};
 
 const fn touch(after_ms: u32, x: u16, y: u16) -> FirstKey {
     FirstKey::touch(after_ms, x, y)
@@ -36,29 +39,72 @@ const fn light(after_ms: u32) -> FirstKey {
     FirstKey::light(after_ms, 430, 20)
 }
 
+/// The part `columns` and `rows` of the display, whose pixels have the digest `sha256`.
+const fn part(columns: (u16, u16), rows: (u16, u16), sha256: &'static str) -> Shown {
+    Shown { columns, rows, sha256 }
+}
+
+/// The line that says which mark is asked for.
+const fn mark(sha256: &'static str) -> Shown {
+    part((15, 625), (140, 180), sha256)
+}
+
+/// The text of "Setup, Auto-update" and its box.
+const fn setup(sha256: &'static str) -> Shown {
+    part((10, 505), (52, 300), sha256)
+}
+
+/// Its box empty, as a new phone has it.
+const EMPTY_BOX: Shown = setup("cf56f18647f984ff732c8636bfe21f28eede21f4fbe6b8a9fd89a3d92bbb02fc");
+
+/// Its box ticked, "Auto-update of date and time not available" below.
+const TICKED_BOX: Shown = setup("2f3adabeb5eb1103a601436de9bcd801910583abb38e9981af790083b63f7e1e");
+
+/// The question whether to save the changes, "Finish" at its left.
+const QUESTION: Shown = part(
+    (100, 540),
+    (56, 266),
+    "34540b851178551e4db72ce23681805be6b437a79a347ef6febc1d115e7bc360",
+);
+
+/// The desk's name, "Desk, All": a list over it covers its lower edge.
+const DESK: Shown = part(
+    (20, 290),
+    (10, 46),
+    "9a654be9b74476820cb4f584347ca783826181905a8a05f20ad5269fa31f2287",
+);
+
+/// The list of profiles, "Switch off!" marked.
+const PROFILES: Shown = part(
+    (70, 570),
+    (45, 270),
+    "e945ca687adfaa6185fcd2b14cbdaf41745a36bfda97980397a3dd55f4359b62",
+);
+
 /// The 7710's: its touch screen, and the power key.
 static RM12: [FirstKey; 11] = [
     // the four marks
-    touch(136_000, 64, 32),
-    touch(8_000, 576, 288),
-    touch(8_000, 64, 288),
-    touch(8_000, 576, 32),
+    touch(136_000, 64, 32).on(mark("1602515647f22d9f2f3f401c0a5b526e7e7baf523da11bfa15db71663692d753")),
+    touch(8_000, 576, 288).on(mark("edbf82ab9b0f491a37b1460aab3705ca3c097c0deec015fa1f4ef76f3293e641")),
+    touch(8_000, 64, 288).on(mark("49a3fdfa24e646fd0fabdce4ac8cc5917e818155295b0fb60bb95121b126dbb5")),
+    touch(8_000, 576, 32).on(mark("5987e3aefee10cb8bddc65bf9f32aa97daf4bbe77989f9b926ff12ad7803cc78")),
     // "Setup, Auto-update": its box, empty in a new phone, so that the network sets the clock and its person is not
     // asked to; Finish, and Finish to "will save the changes"
-    light(50_000),
-    touch(5_000, 147, 146),
-    touch(10_000, 573, 246),
-    touch(10_000, 264, 240),
+    light(50_000).on(EMPTY_BOX),
+    touch(5_000, 147, 146).on(EMPTY_BOX),
+    touch(10_000, 573, 246).on(TICKED_BOX),
+    touch(10_000, 264, 240).on(QUESTION),
     // the desk: the list of profiles, "Switch off!" marked, and its OK
-    light(65_500),
-    FirstKey::key(5_000, "power"),
-    touch(10_000, 207, 247),
+    light(65_500).on(DESK),
+    FirstKey::key(5_000, "power").on(DESK),
+    touch(10_000, 207, 247).on(PROFILES),
 ];
 
 /// The 7710's first start. The clock it leaves is not the die's, but the network sets a new one.
 pub(super) const RM12_RULE: FirstStartRule = FirstStartRule {
     keys: &RM12,
     clock: None,
+    desk: Some(DESK),
     switches_off: true,
     first_use: &super::first_use::RM12,
 };

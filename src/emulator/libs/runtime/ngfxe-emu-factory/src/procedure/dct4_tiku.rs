@@ -204,6 +204,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         made: &[],
         settings: pins.settings.value().unwrap_or_default(),
         first_start: &[],
+        first_desk: None,
         switches_off: false,
         first_use: &[],
         trust: build

@@ -22,7 +22,7 @@
 
 use ngfxe_desc::{
     Board, Build, BuildPins, Digest, FilePin, FirmwarePairing, FirstKey, FirstUse, ImageRole, LoaderPin, MadeRecord,
-    PackageRule, PmSource, ProcedureId, Product, SwTypeRule,
+    PackageRule, PmSource, ProcedureId, Product, Shown, SwTypeRule,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use serde::{Deserialize, Serialize};
@@ -132,6 +132,8 @@ pub struct BuildRecipe {
     /// The keys pressed at the die's first start (`PackageRule::first_start`), by a procedure that starts the phone for
     /// a person's part (`dct4-wd2`). Empty where the rule names none.
     pub first_start: &'static [FirstKey],
+    /// The desk that start brings the phone to (`FirstStartRule::desk`).
+    pub first_desk: Option<Shown>,
     /// Whether that start ends with the phone switched off (`FirstStartRule::switches_off`).
     pub switches_off: bool,
     /// What a person does with a phone made from the die in its first minutes (`FirstStartRule::first_use`), for the
@@ -554,6 +556,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         },
         settings: pins.settings.value().unwrap_or_default(),
         first_start: rule.first_keys(),
+        first_desk: rule.first_desk(),
         switches_off: rule.first_start_switches_off(),
         first_use: rule.first_use(),
         trust: build

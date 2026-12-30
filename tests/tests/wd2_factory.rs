@@ -234,6 +234,7 @@ fn synthetic_recipe() -> BuildRecipe {
         made: &[],
         settings: &[],
         first_start: &[],
+        first_desk: None,
         switches_off: false,
         first_use: &[],
         trust: Trust::Unverified,

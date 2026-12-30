@@ -13,7 +13,7 @@
 //! | 2 | the modem's image (the product code's `[Flashing] ImageFile`) | deciphered, its checksum closed, and laid at its own address, the start of the board's NOR; behind it, in the modem's permanent memory, the records the package rule makes (`PackageRule::made`); the rest of the NOR is erased |
 //! | 3 | the engine's core, its variant and its user disk (`[ProductInfo] AdspSwId`, `AdspCpId`, `AdspCp2Id`), written by the chip maker's flash loader, which the flashing tool brings | written by that loader itself, run by the emulated engine alone with its chip erased (`ngfxe_emu_session::chip`): the 9300's packages hold the 9500's too, and the package rule names one (`PackageRule::loader`) |
 //! | 4 | the product code's restore: its product profile | laid with the image, one of the records the package rule makes |
-//! | 5 | the phone's first start: the engine lays its files on the user disk, asks for the city, the date and an own contact card, and shows its desk; a 7710 has its touch screen calibrated first | the die started with both processors, the built-in SIM and no network, the assistant answered with a person's keys and touches ([`first_start`], `PackageRule::first_start`), the 7710 then switched off at its desk, and the run ended when the phone is at rest ([`AT_REST`]) |
+//! | 5 | the phone's first start: the engine lays its files on the user disk, asks for the city, the date and an own contact card, and shows its desk; a 7710 has its touch screen calibrated first | the die started with both processors, the built-in SIM and no network, the assistant answered with a person's keys and touches, each on the page it is meant for ([`first_start`], `PackageRule::first_start`), the 7710 then switched off at its desk, and the run ended when the phone is at rest ([`AT_REST`]) |
 //!
 //! **The DiskOnChip is the loader's own work.** Its translation layer, its spare areas and its block tables are written
 //! by no code of ngfxe's, and two lays of the same files give the same chip. A command of the loader's that the chip's
@@ -28,9 +28,12 @@
 //! chip left on \[C:doc: its service manual's system chapter p. 11\]; the rule's last presses choose it, and its
 //! display is dark at the end. So either run ends as a battery taken out of a phone at rest: nothing written on the
 //! DiskOnChip for [`AT_REST`]. Where the rule names no presses, or the phone went another way than they mean, the die
-//! is the laid one and its first start its person's.
+//! is the laid one and its first start its person's: each press is held to its page (`FirstKey::on`), the end to the
+//! phone's desk (`FirstStartRule::desk`) or to a dark display. That only looks: it is no part of what is made. The pages
+//! are those of the build's own variant; another one's are in its languages, and its presses are held to an answer
+//! alone, another picture before the next.
 
-use ngfxe_desc::{Build, FirstKey, FirstPress, ImageRole, ProcedureId, Product};
+use ngfxe_desc::{Build, FirstKey, FirstPress, ImageRole, ProcedureId, Product, Shown};
 use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
@@ -38,7 +41,7 @@ use ngfxe_emu_proto::common::{DisplayId, HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, MediaOptions, SessionOptions};
 use ngfxe_emu_session::chip::{ChipFiles, LaidChip, lay_chip};
 use ngfxe_emu_session::open::media::beside;
-use ngfxe_emu_session::{Session, SessionInputs};
+use ngfxe_emu_session::{Frame, Session, SessionInputs};
 use ngfxe_fw_core::Limits;
 use ngfxe_fw_facade::die::Nor;
 use ngfxe_fw_facade::phoenix::FlashFile;
@@ -118,6 +121,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         // nothing is written through the phone's services
         settings: &[],
         first_start: rule.first_keys(),
+        first_desk: rule.first_desk(),
         switches_off: rule.first_start_switches_off(),
         first_use: rule.first_use(),
         trust: build
@@ -252,6 +256,56 @@ pub fn first_start(keys: &[FirstKey]) -> SessionOptions {
     o
 }
 
+/// Whether `page` stands on the display `f`.
+fn stands(page: &Shown, f: &Frame<'_>) -> bool {
+    let (from, to) = (usize::from(page.columns.0) * 3, usize::from(page.columns.1) * 3);
+    let part: Option<Vec<&[u8]>> = (page.rows.0..page.rows.1)
+        .map(|y| {
+            f.rgb
+                .chunks_exact(usize::from(f.width) * 3)
+                .nth(usize::from(y))?
+                .get(from..to)
+        })
+        .collect();
+    part.is_some_and(|rows| sha256_hex(&rows.concat()) == *page.sha256)
+}
+
+/// How long before a press the display is first looked at for its page: two of a run's slices.
+const LOOKED_AT: u64 = 2 * stages::SLICE;
+
+/// The presses of a first start, each held to the page it is meant for: the one that stood at the last look before it.
+struct Pages<'a> {
+    keys: &'a [FirstKey],
+    steps: &'a [u64],
+    /// Whether the phone shows the pages the rule names: a build's own variant does, another one has other languages.
+    known: bool,
+    /// Whether the page of the first of `keys` stood at the last look.
+    stood: bool,
+}
+
+impl Pages<'_> {
+    /// The display `f` at `now`: how many presses are left from the first that came to another page than its own;
+    /// `None` while all did well.
+    fn astray(&mut self, now: u64, f: Option<&Frame<'_>>) -> Option<usize> {
+        while let (Some((key, keys)), Some((at, steps))) = (self.keys.split_first(), self.steps.split_first()) {
+            if now <= *at {
+                if at - now <= LOOKED_AT {
+                    self.stood = key
+                        .on
+                        .is_none_or(|page| !self.known || f.is_some_and(|f| stands(&page, f)));
+                }
+                return None;
+            }
+            // the press has come
+            if !std::mem::take(&mut self.stood) {
+                return Some(self.keys.len());
+            }
+            (self.keys, self.steps) = (keys, steps);
+        }
+        None
+    }
+}
+
 /// What is seen of the phone at its first start, slice by slice.
 #[derive(Default)]
 struct Seen {
@@ -321,6 +375,15 @@ fn run_first_start(
     let display = r.board.touch_display().map(DisplayId);
     let touches = display.map_or_else(Vec::new, |d| stages::touches(r.first_start, d));
     let mut seen = Seen::default();
+    let mut pages = Pages {
+        keys: r.first_start,
+        steps: &steps,
+        known: r.variant.is_none(),
+        stood: false,
+    };
+    let desk = r.first_desk.filter(|_| pages.known);
+    // the first press on another page, by those left from it; whether the desk stands at the end
+    let (mut astray, mut home) = (None, false);
     // the chip as the phone left it is what a phone is made with
     let mut file = None;
     let run = stages::run_seen(
@@ -335,12 +398,14 @@ fn run_first_start(
         &touches,
         &mut |s| {
             seen.look(s);
-            let now = s.steps();
+            let (now, frames) = (s.steps(), s.frames());
+            astray = pages.astray(now, frames.first());
             let rests = now >= last + AT_REST && seen.at_rest(now);
             if rests {
                 file = s.disk().map(|d| d.as_made().to_file());
+                home = desk.is_none_or(|desk| frames.first().is_some_and(|f| stands(&desk, f)));
             }
-            !rests && !host.cancelled()
+            !rests && astray.is_none() && !host.cancelled()
         },
     )?;
     make::check_cancel(host, Stage::FirstBoot)?;
@@ -352,6 +417,13 @@ fn run_first_start(
     }
     if let Some((_, line)) = run.started_again.first() {
         return Ok(Err(format!("the phone started again: {line}")));
+    }
+    if let Some(left) = astray {
+        return Ok(Err(format!(
+            "the new phone didn't reach its home screen: another page stood at press {} of {}",
+            steps.len() + 1 - left,
+            steps.len()
+        )));
     }
     // a touch that only lights the display has no other picture to wait for
     let asks = |k: &FirstKey| !matches!(k.press, FirstPress::Light { .. });
@@ -369,6 +441,9 @@ fn run_first_start(
     }
     if r.switches_off && !seen.dark {
         return Ok(Err(String::from("the phone is not switched off at the end")));
+    }
+    if !r.switches_off && !home {
+        return Ok(Err(String::from("the new phone didn't reach its home screen")));
     }
     let Some(file) = file else {
         return Ok(Err(String::from("the phone still wrote on its DiskOnChip at the end")));
@@ -748,6 +823,118 @@ mod tests {
         let told = [0, start.end / 2, start.end, u64::MAX].map(|s| start.at(s));
         assert!(told.is_sorted() && told[1] > told[0] && told[2] > told[1], "{told:?}");
         assert!(told[3] < crate::watch::MILLE, "the build's end is the host's to tell");
+    }
+
+    /// A page is known by the part of the display its rule names, wherever the rest changes; a part that is not on the
+    /// display never stands.
+    #[test]
+    fn a_page_is_known_by_its_part_of_the_display() {
+        // four columns, two rows; the part is the two columns in the middle of the second row
+        let mut rgb: Vec<u8> = (0..24).collect();
+        let sum: &'static str = Box::leak(sha256_hex(&rgb[15..21]).to_string().into_boxed_str());
+        let part = Shown {
+            columns: (1, 3),
+            rows: (1, 2),
+            sha256: sum,
+        };
+        let on = |page: &Shown, rgb: &[u8]| stands(page, &frame(rgb));
+        assert!(on(&part, &rgb));
+        rgb[14] = 0xFF;
+        rgb[21] = 0xFF;
+        assert!(on(&part, &rgb), "beside the part");
+        rgb[15] = 0xFF;
+        assert!(!on(&part, &rgb), "in the part");
+        for (columns, rows) in [((1, 5), (1, 2)), ((1, 3), (1, 3))] {
+            let outside = Shown { columns, rows, ..part };
+            assert!(!on(&outside, &rgb), "{outside:?}");
+        }
+    }
+
+    /// A display of four columns and two rows.
+    fn frame(rgb: &[u8]) -> Frame<'_> {
+        Frame {
+            display: DisplayId(0),
+            width: 4,
+            height: 2,
+            generation: 0,
+            rgb,
+        }
+    }
+
+    /// A press is held to the page that stood just before it: what it opens itself, and what came and went earlier, is
+    /// not asked. The first press on another page ends the start, and so does one before which nobody looked.
+    #[test]
+    fn a_press_is_held_to_the_page_it_is_meant_for() {
+        let (first, second) = ([1; 24], [2; 24]);
+        let page = |rgb: &[u8]| Shown {
+            columns: (0, 4),
+            rows: (0, 2),
+            sha256: Box::leak(sha256_hex(rgb).to_string().into_boxed_str()),
+        };
+        let second_ms = MACHINE_HZ / 1_000;
+        let keys = [
+            FirstKey::key(1_000, "cba1").on(page(&first)),
+            FirstKey::light(1_000, 1, 1),
+            FirstKey::key(1_000, "cba1").on(page(&second)),
+        ];
+        let steps = stages::steps_of(&keys);
+        assert_eq!(steps, [1_000, 2_000, 3_000].map(|ms| ms * second_ms));
+        // the display from each of the times on, looked at every 100 ms
+        let of = |known: bool, shown: &[(u64, &[u8])], every: u64| {
+            let mut pages = Pages {
+                keys: &keys,
+                steps: &steps,
+                known,
+                stood: false,
+            };
+            (1..=40).map(|n| n * every).find_map(|ms| {
+                let rgb = shown.iter().rfind(|(from, _)| *from <= ms).map(|(_, rgb)| *rgb)?;
+                pages.astray(ms * second_ms, Some(&frame(rgb)))
+            })
+        };
+        let run = |shown: &[(u64, &[u8])], every: u64| of(true, shown, every);
+        assert_eq!(run(&[(0, &first), (1_100, &second)], 100), None);
+        assert_eq!(of(false, &[(0, &second)], 100), None, "another variant's pages");
+        assert_eq!(
+            run(&[(0, &second), (900, &first), (1_100, &second)], 100),
+            None,
+            "the page came in time"
+        );
+        assert_eq!(run(&[(0, &second)], 100), Some(3), "the first press");
+        assert_eq!(
+            run(&[(0, &first), (3_100, &second)], 100),
+            Some(1),
+            "the page came after its press"
+        );
+        assert_eq!(
+            run(&[(0, &first), (1_100, &second)], 700),
+            Some(2),
+            "nobody looked just before the second"
+        );
+    }
+
+    /// Every registered first start says each press's page, the last of them its phone's desk where it is switched off
+    /// there, and the digests are SHA-256.
+    #[test]
+    fn every_press_has_its_page() {
+        for (p, b) in CATALOGUE.builds() {
+            let Some(r) = recipe(p, b, &NoLibrary) else { continue };
+            let desk = r.first_desk.expect("its desk");
+            let pages: Vec<Shown> = r.first_start.iter().filter_map(|k| k.on).collect();
+            assert_eq!(pages.len(), r.first_start.len(), "{}: a press without its page", b.id);
+            assert!(
+                !r.switches_off || pages.contains(&desk),
+                "{}: switched off elsewhere",
+                b.id
+            );
+            for s in pages.iter().chain([&desk]) {
+                assert!(
+                    s.columns.0 < s.columns.1 && s.rows.0 < s.rows.1 && s.sha256.len() == 64,
+                    "{}: {s:?}",
+                    b.id
+                );
+            }
+        }
     }
 
     /// A key is answered by another picture before the next one, the last by one before the end; the phone is at rest

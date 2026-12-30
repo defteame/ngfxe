@@ -65,7 +65,7 @@ pub use build::{
     Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ChipArea, ClockLeft, CodeId, Digest, DspDefaults, DspImpl,
     DspPlace, DspProgram, FilePin, FirstKey, FirstPress, FirstStartRule, FirstUse, ImageVersion, LoaderPin,
     MadePayload, MadeRecord, MailboxLayout, PackageForm, PackageRule, PmSource, PmSourceUse, ProcedureId, SetKey,
-    SlotPath, SwTypeRule, UseOf, Variant, VariantBy,
+    Shown, SlotPath, SwTypeRule, UseOf, Variant, VariantBy,
 };
 pub use clock::{BusKind, Clock, ClockGraph, ClockRole, ClockSource};
 pub use connector::{
