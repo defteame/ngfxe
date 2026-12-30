@@ -75,6 +75,14 @@ impl Down {
             .saturating_sub(self.counts_by(t).min(u64::from(u32::MAX)) as u32)
     }
 
+    /// The count at `t`, `None` where it passed a zero by then that is not caught up.
+    #[inline]
+    #[must_use]
+    pub fn count_before_zero(&self, t: Time) -> Option<u32> {
+        let k = self.counts_by(t);
+        (k <= u64::from(self.at_epoch)).then(|| self.at_epoch - k as u32)
+    }
+
     /// When it next passes zero: one count after reaching it.
     #[must_use]
     pub fn zero_time(&self) -> Time {

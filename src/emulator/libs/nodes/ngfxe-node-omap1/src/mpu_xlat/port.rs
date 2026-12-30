@@ -158,7 +158,8 @@ impl Port<'_> {
         let pa = held.pa | (va & (SIZE - 1));
         let lets = if t.write { held.write } else { held.read };
         let whole = va & u32::from(t.bytes - 1) == 0;
-        (lets && whole && self.bus.fab.may_reach(pa, w, t.write)).then_some((pa, w))
+        let count = !t.write && t.bytes == 4 && Fab::counts(pa).is_some();
+        (lets && whole && (count || self.bus.fab.may_reach(pa, w, t.write))).then_some((pa, w))
     }
 
     fn reaches(&mut self, t: Transfer, va: u32, value: u32, pc: u32, now: u64, ready: &Ready) -> Option<Reached> {
@@ -176,23 +177,16 @@ impl Port<'_> {
         if !f.may_rest() {
             return None;
         }
-        // nothing is refused from here on. The block counts the access itself
-        let (reads, writes) = (f.view.counters().n_reads, f.view.counters().n_writes);
-        let value = match (t.write, w) {
-            (true, w) => {
-                match w {
-                    Width::W8 => f.write8(pa, value as u8, &origin),
-                    Width::W16 => f.write16(pa, value as u16, &origin),
-                    Width::W32 => f.write32(pa, value, &origin),
-                };
-                0
-            }
-            (false, Width::W8) => f.read8(pa, &origin).value,
-            (false, Width::W16) => f.read16(pa, &origin).value,
-            (false, Width::W32) => f.read32(pa, &origin).value,
+        // nothing is refused from here on
+        let count = if t.write || w != Width::W32 {
+            None
+        } else {
+            Fab::counts(pa)
         };
-        let c = f.view.counters_mut();
-        (c.n_reads, c.n_writes) = (reads, writes);
+        let value = match count.and_then(|n| f.count(n, pa, &origin)) {
+            Some(v) => v,
+            None => long_way(f, t.write, w, pa, value, &origin),
+        };
         let ends = f.yield_after_step();
         let mut wait = 0;
         let line = pc / LINE;
@@ -210,6 +204,28 @@ impl Port<'_> {
         wait += self.cpu.waits_in_run(&mut self.bus, what, va, 1, now + u64::from(wait));
         Some(Reached { value, wait, ends })
     }
+}
+
+/// The access over the bus, which the block counts itself.
+#[inline(never)]
+fn long_way(f: &mut Fab, write: bool, w: Width, pa: u32, value: u32, origin: &Origin) -> u32 {
+    let (reads, writes) = (f.view.counters().n_reads, f.view.counters().n_writes);
+    let value = match (write, w) {
+        (true, w) => {
+            match w {
+                Width::W8 => f.write8(pa, value as u8, origin),
+                Width::W16 => f.write16(pa, value as u16, origin),
+                Width::W32 => f.write32(pa, value, origin),
+            };
+            0
+        }
+        (false, Width::W8) => f.read8(pa, origin).value,
+        (false, Width::W16) => f.read16(pa, origin).value,
+        (false, Width::W32) => f.read32(pa, origin).value,
+    };
+    let c = f.view.counters_mut();
+    (c.n_reads, c.n_writes) = (reads, writes);
+    value
 }
 
 impl Ports for Port<'_> {

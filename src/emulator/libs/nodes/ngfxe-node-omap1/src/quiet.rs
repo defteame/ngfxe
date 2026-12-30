@@ -32,10 +32,12 @@
 //! phase does ([`Needs::Dsp`]). An access to one of the blocks most phases have to do with leaves it a near phase
 //! ([`Needs::Near`], [`Fab::device_phase`]).
 
-#[cfg(mpu_xlat)]
-use ngfxe_emu_core::Width;
 use ngfxe_emu_core::{Effects, EffectsMark, Time, Timed};
+#[cfg(mpu_xlat)]
+use ngfxe_emu_core::{Origin, Width};
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ, Intc};
+#[cfg(mpu_xlat)]
+use ngfxe_ip_omap::omap1::timer;
 use ngfxe_ip_omap::omap1::{clocks, uart};
 use ngfxe_ip_omap::w2fc;
 
@@ -148,6 +150,30 @@ impl Fab {
             what => may(what, off, write),
         };
         r.accepts(w) && r.dev.is_some_and(rests)
+    }
+
+    /// Whether the word at `pa` is an MPU timer's count, and which one's.
+    #[cfg(mpu_xlat)]
+    #[inline]
+    pub(crate) fn counts(pa: u32) -> Option<usize> {
+        timer::BASES.iter().position(|base| base + timer::READ == pa)
+    }
+
+    /// The count of MPU timer `n` for the access at hand, one that may end nothing ([`Fab::may_rest`]), where the timer
+    /// has passed no zero by then: the word the bus would bring, and all that the access would leave. The software of
+    /// both phones starts timer 3 when it has nothing to do and reads it until it is 0, 216 reads a time \[C: counted\].
+    #[cfg(mpu_xlat)]
+    #[inline]
+    pub(crate) fn count(&mut self, n: usize, pa: u32, origin: &Origin) -> Option<u32> {
+        let v = self.d.timers[n].down.count_before_zero(self.reached())?;
+        self.obs.poll.read(&mut self.cx.fx, origin.pc, pa, v, 4, 0);
+        if !self.clear() {
+            // the detector has a line to tell
+            self.cx.fx.touch();
+        } else if self.d.side.runs() {
+            self.needs = self.needs.max(Needs::Dsp);
+        }
+        Some(v)
     }
 
     /// Whether nothing waits for a phase and no instrument looks on.
