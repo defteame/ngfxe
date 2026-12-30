@@ -281,7 +281,8 @@ In the browser the phone's sound never crosses the page's main thread: the core'
 worklet. On a cross-origin isolated page it goes through memory the two share (`sound_ring::share` in
 `ngfxe-app-proto`), elsewhere as messages on the worklet's port. Everything else the worklet is told (a key, a pause, the
 vibra, a call) is a message in both, taken in its place in the sound. How much sound waits before it plays, and how much
-stays queued after the machine fell behind, is `sound_ring`'s rule, the desktop's too.
+stays queued after the machine fell behind, is `sound_ring`'s rule, the desktop's too. A connected call has rules of its
+own there (`sound_ring::talk`), so that the other side is heard no later than the machine needs.
 
 #### Its WebAssembly modules
 

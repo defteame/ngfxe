@@ -1260,8 +1260,7 @@ impl<E: Opens> Phone<E> {
                 self.input.set_reached(pose.map(|p| p.keys.as_slice()));
                 let _ = self.input.pc_key(code, mods, typed, down, repeat);
                 self.give_edges();
-                h.audio_key();
-                self.tl.key(h.wall_us());
+                self.say_key(h, down);
             }
             PhoneCmd::FocusLost => {
                 self.input.focus_lost();
@@ -1274,15 +1273,13 @@ impl<E: Opens> Phone<E> {
                 self.give_edges();
                 // the start and the end of a stroke, as a key's; not each place of it
                 if was != t.down {
-                    h.audio_key();
-                    self.tl.key(h.wall_us());
+                    self.say_key(h, t.down);
                 }
             }
             PhoneCmd::Pointer { key, down } => {
                 self.input.pointer(key, down);
                 self.give_edges();
-                h.audio_key();
-                self.tl.key(h.wall_us());
+                self.say_key(h, down);
             }
             PhoneCmd::Hold { key, ms } => {
                 self.input.hold(key, ms);

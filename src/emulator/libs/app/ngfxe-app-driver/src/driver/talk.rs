@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A call in the sound stream: the output keeps no cover after a run dry while one is connected (`sound_ring::Cover`:
-//! the other side would be heard that much later), so the network's word for it goes to the sink in order with the
-//! sound ([`Host::audio_talk`]) and to the driver's model of the ring.
+//! A call in the sound stream: the output keeps rules of its own while one is connected (`sound_ring::talk`), so the
+//! network's word for it goes to the sink in order with the sound ([`Host::audio_talk`]) and to the driver's model of
+//! the ring.
 //!
 //! - It lands at a slice's end, after the slice's sound, as the motor's state does (`vibra`).
 //! - A sink knows of no call: a call is said where it is connected and again to a new sink ([`Host::audio_sink`]), its
@@ -33,10 +33,19 @@ impl<E: Opens> Phone<E> {
     pub(super) fn say_talk<H: Host>(&mut self, h: &mut H) {
         let s = &self.last_status;
         let on = !self.ended && !self.closed && [s.call, s.other_call].contains(&CallView::Active);
-        self.tl.talk(on);
+        self.tl.talk(h.wall_us(), on);
         if self.talk_said.next(h.audio_sink(), on) {
             self.post_pcm(h);
             h.audio_talk(on);
+        }
+    }
+
+    /// A key, or a finger on the display, `down` or let go: said to the sound, so that what it starts or stops is heard
+    /// at once. In a call only a press is: letting go would cut the tone it started, or words queued since.
+    pub(super) fn say_key<H: Host>(&mut self, h: &mut H, down: bool) {
+        if self.tl.takes_key(down) {
+            h.audio_key();
+            self.tl.key(h.wall_us());
         }
     }
 }

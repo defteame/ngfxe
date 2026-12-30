@@ -155,8 +155,8 @@ pub trait Host {
     fn audio_vibra(&mut self, on: Option<bool>) {
         let _ = on;
     }
-    /// Whether a call is connected, from the sound sent so far on: the output keeps no cover after a run dry meanwhile
-    /// (`sound_ring::Cover`). Nothing by default.
+    /// Whether a call is connected, from the sound sent so far on: the output keeps a call's rules meanwhile
+    /// (`sound_ring::talk`). Nothing by default.
     fn audio_talk(&mut self, on: bool) {
         let _ = on;
     }

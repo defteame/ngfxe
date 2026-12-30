@@ -126,7 +126,7 @@ fn pretty<T: Serialize>(v: &T) -> String {
 
 /// The sound's part of the protocol's file: the ring's rules, the worklet's numbers and the memory it shares.
 fn sound(out: &mut String) {
-    use crate::protocol::sound_ring::{self, carry, report, share};
+    use crate::protocol::sound_ring::{self, carry, report, share, talk};
     out.push_str(&format!(
         "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
          (Hz), the fill it aims at (ms), a sample of `quiet` (of 32,768) and more is loud, one under it no silence \
@@ -155,6 +155,28 @@ fn sound(out: &mut String) {
             ("cover_ease_ppm", u64::from(sound_ring::COVER_EASE_PPM)),
             ("again_ms", u64::from(sound_ring::AGAIN_MS)),
             ("again_within_ms", sound_ring::AGAIN_WITHIN_US / 1_000),
+        ])
+    ));
+    out.push_str(&format!(
+        "\n/** A connected call's rules in the ring (`sound_ring::talk`): the least and the most queued of the talk, how \
+         much of what the machine fell behind before the call counts, and how far past the queue chosen the talk is \
+         dropped (ms); the quiet played before the ring waits or skips in it, the same after a key until its tone, how \
+         long that is waited for, and how many samples but zeros without a loud one make the talk itself low (16 kHz \
+         samples); how far the machine fell behind from one quiet to the next, or within a stretch this long (ms), \
+         counts for turns this long (ms), the one that runs and this many before it. */\nexport const CALL_RING = {} as \
+         const;\n",
+        object(&[
+            ("least_ms", u64::from(talk::LEAST_MS)),
+            ("most_ms", u64::from(talk::MOST_MS)),
+            ("before_ms", u64::from(talk::BEFORE_MS)),
+            ("late_ms", u64::from(talk::LATE_MS)),
+            ("still", talk::STILL),
+            ("before_tone", talk::BEFORE_TONE),
+            ("tone_within", talk::TONE_WITHIN),
+            ("low", talk::LOW),
+            ("stretch_ms", talk::STRETCH_US / 1_000),
+            ("turn_ms", talk::TURN_US / 1_000),
+            ("turns", talk::TURNS as u64),
         ])
     ));
     let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
@@ -1888,6 +1910,9 @@ mod tests {
             "  drain_silence: 16000,",
             "  steady_low_pct: 75,",
             "  steady_high_pct: 125,",
+            "export const CALL_RING = {",
+            "  least_ms: 300,",
+            "  turn_ms: 10000,",
             "export const GAP_KINDS = {",
             "  ran_dry: 1,",
             "  model_key_at_once: 16,",

@@ -84,6 +84,9 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - A key map you changed keeps your lines and takes all others from the new built-in map. The earlier file stays beside
   it.
 - On the 7610 and the 6600, Shift with an arrow marks text, Shift+F1 copies it and Shift+F2 inserts it.
+- With *Sound buffer* on, as it is in the browser at first, the other side in a call is heard about 0.3 s late. It could
+  be a second and a half. On a slow computer a call stops less often, also as it ends. The tone of a key you press in a
+  call comes at once.
 - Texts go out and come in during a call.
 - A text for which the phone has no room is kept and sent again once there is room.
 - A call ended while it is still being set up leaves the display. "Calling" could stay there.

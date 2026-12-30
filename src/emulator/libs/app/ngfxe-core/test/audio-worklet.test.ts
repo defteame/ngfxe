@@ -7,7 +7,8 @@
 // start sent in silence is itself an onset, its sound queued behind it at the machine's spacing however late that sound
 // comes (fed and rendered at real time, as a context renders); and the page's port is the first one the page's message
 // carries, whenever it comes, never a second or one sent otherwise. An output that starts late, or stands still for a
-// while, loses that sound and no more: the delay after it is the usual one. The sound handed over in shared memory
+// while, loses that sound and no more: the delay after it is the usual one. A call's words are heard whole, as late as
+// the machine needs and no later. The sound handed over in shared memory
 // (src/sound-share.ts) is heard sample for sample as the same sound posted, whatever the core says between.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -959,16 +960,17 @@ describe("a soft place in a sound that goes on", () => {
 describe("a machine that stops again and again", () => {
   // a loud sound in which the machine stands still for a quarter of a second, makes it up at once and goes on for two
   // seconds, four times: the queue (s), whether in a call, and how many of the stops are heard: the rows of the
-  // desktop's output's test and of the driver's model's (`native::audio`, `driver::census`)
+  // desktop's output's test and of the driver's model's (`native::audio`, `driver::census`). A call holds what it needs
+  // by rules of its own, and goes on holding it
   const ROWS: [number, boolean, number][] = [
     [1.5, false, 1],
     [0.4, false, 1],
-    [1.5, true, 4],
+    [1.5, true, 1],
     [0, false, 4],
   ];
 
   for (const [queue, talk, stops] of ROWS) {
-    it(`queue ${queue} s${talk ? ", in a call" : ""}: ${stops} heard, and no delay stays`, () => {
+    it(`queue ${queue} s${talk ? ", in a call" : ""}: ${stops} heard, and no delay ${talk ? "past what it needs" : "stays"}`, () => {
       const { p, render } = sink(queue);
       if (talk) send(p, "talk-on");
       const four = () => {
@@ -992,10 +994,10 @@ describe("a machine that stops again and again", () => {
       four();
       const covered = stops === 1;
       // the key's own cut comes with it, where a queue was held
-      expect(runsAndTrims(p)).toEqual([runs + stops, trims + (covered ? 1 : talk ? 5 : 4)]);
+      expect(runsAndTrims(p)).toEqual([runs + stops, trims + (covered ? 1 : 4)]);
       const late = delay();
       expect(late).toBeGreaterThan(covered ? 180 : 20);
-      expect(late).toBeLessThan(covered ? 260 : 100);
+      expect(late).toBeLessThan(covered ? 280 : 100);
       // a key's sound isn't behind it
       live(p, render, 8000, 8000, seen());
       send(p, "key");
@@ -1004,16 +1006,17 @@ describe("a machine that stops again and again", () => {
       live(p, render, 8000, 8000, seen());
       four();
       live(p, render, 16_000 * 72, 8000, seen());
-      expect(delay()).toBeLessThan(100);
+      expect(delay()).toBeLessThan(talk ? 340 : 100);
       expect(runsAndTrims(p)[0]).toBe(runs + 2 * stops);
     });
   }
 
-  // a sound the machine makes at a third of its time, 32 ms every 96 ms, for six seconds: how often it stops
+  // a sound the machine makes at a third of its time, 32 ms every 96 ms, for six seconds after a key: how often it
+  // stops. In the key's own interval, 300 ms of sound, in a call a second, it waits for no more than the target
   const SLOW: [number, boolean, number][] = [
-    [1.5, false, 7],
-    [0.1, false, 13],
-    [1.5, true, 31],
+    [1.5, false, 11],
+    [0.1, false, 16],
+    [1.5, true, 19],
     [0, false, 31],
   ];
 
@@ -1044,6 +1047,36 @@ describe("a machine that stops again and again", () => {
       let loudest = 0;
       for (let i = 0; i < 19; i++) loudest = Math.max(loudest, ...render().out);
       expect(loudest).toBeGreaterThan(0.4);
+    });
+  }
+
+  for (const talk of [false, true]) {
+    it(`a key's tone waits for the target alone, however often the sound before it stopped${talk ? ", in a call" : ""}`, () => {
+      const { p, render } = sink(1.5);
+      if (talk) send(p, "talk-on");
+      live(p, render, 6400, 0, seen());
+      live(p, render, 16_000, 8000, seen());
+      send(p, "key");
+      const from = runsAndTrims(p)[0];
+      const loudest = (n: number) => {
+        let most = 0;
+        for (let i = 0; i < n; i++) most = Math.max(most, ...render().out);
+        return most;
+      };
+      // two stops
+      for (let k = 0; k < 2; k++) {
+        live(p, render, 6400, 8000, seen());
+        watch(render, 150, seen());
+      }
+      send(p, "key");
+      // the tone comes in two pieces, the ring run dry between them: each is heard as soon as the target is there
+      for (let k = 0; k < 2; k++) {
+        pcm(p, 800, 16_000);
+        expect(loudest(19)).toBeGreaterThan(0.4);
+        watch(render, 20, seen());
+      }
+      live(p, render, 3200, 0, seen());
+      expect(runsAndTrims(p)[0] - from).toBeGreaterThanOrEqual(4);
     });
   }
 
@@ -1226,6 +1259,236 @@ describe("an output that starts late or stands still", () => {
       expect(ms).toBeLessThan(1550);
     },
   );
+});
+
+describe("a call", () => {
+  const WORD = 1.6 * IN_RATE;
+  const ROUND = 2 * IN_RATE; // a word and a quiet of 0.4 s
+  const level = (n: number) => 3000 + 1100 * n;
+  /** A word as it is heard: how long after its sending it begins, the silence inside it and what of it is not played,
+   *  milliseconds. */
+  interface Word {
+    late: number;
+    broken: number;
+    missing: number;
+  }
+  /** `n` words sent at `pace` of real time, each at a level of its own; at each of `stalls` (seconds) nothing comes for
+   *  `ms`, then all of it at once. `at`: what is said to the sink before the word of that number. */
+  function talk(
+    s: ReturnType<typeof sink>,
+    n: number,
+    pace = 1,
+    stalls: number[] = [],
+    ms = 0,
+    at: [number, string][] = [],
+  ) {
+    const { p, render } = s;
+    const words = Array.from({ length: n }, () => ({ sent: 0, first: 0, last: 0, heard: 0 }));
+    let sent = 0;
+    let before = 0;
+    const start = now();
+    while ((now() - start) / RATE < (n * 2) / pace + 3) {
+      const t = (now() - start) / RATE;
+      const held = stalls.some((from) => t >= from && t < from + ms / 1000);
+      const due = held ? sent : Math.min(n * ROUND, Math.floor((t + 0.008) * pace * IN_RATE));
+      while (sent < due) {
+        const word = Math.floor(sent / ROUND);
+        const within = sent % ROUND;
+        if (within === 0) {
+          const w = words[word];
+          if (w) w.sent = now();
+          for (const [, what] of at.filter(([before]) => before === word)) send(p, what);
+        }
+        const loud = within < WORD;
+        const end = word * ROUND + (loud ? WORD : ROUND);
+        pcm(p, Math.min(due, end) - sent, loud ? level(word) : 0);
+        sent = Math.min(due, end);
+      }
+      for (let k = 0; k < 3; k++) {
+        const { out } = render();
+        out.forEach((v, i) => {
+          const steady = v === before; // not the slope between a word and its quiet
+          before = v;
+          const word = Math.round((v * 32768 - level(0)) / 1100);
+          const w = words[word];
+          if (!steady || w === undefined || Math.abs(v * 32768 - level(word)) > 2) return;
+          w.last = now() - QUANTUM + i;
+          if (w.heard++ === 0) w.first = w.last;
+        });
+      }
+    }
+    const inMs = (samples: number) => Math.round((samples * 1000) / RATE);
+    return words.map((w): Word => ({
+      late: inMs(w.first - w.sent),
+      broken: inMs(w.last - w.first + 1 - w.heard),
+      missing: inMs(WORD * 3 * 0.995 - w.heard),
+    }));
+  }
+  /** A sink in a call just connected. */
+  const called = (queueS: number, adaptive = false) => {
+    const s = sink(queueS, undefined, adaptive);
+    live(s.p, s.render, IN_RATE, 0, seen());
+    send(s.p, "talk-on");
+    return s;
+  };
+  const late = (words: Word[], n: number) => words[n]?.late ?? NaN;
+  const whole = (words: Word[]) => {
+    for (const w of words) {
+      expect(w.broken).toBeLessThan(2);
+      expect(w.missing).toBeLessThan(2);
+    }
+  };
+
+  it("is heard a third of a second late at real time, not the queue's length, each word whole", () => {
+    for (const [queueS, adaptive, least, most] of [
+      [1.5, false, 280, 320],
+      [2, false, 280, 320],
+      [0.4, false, 280, 320],
+      [1.5, true, 40, 80],
+      [0, false, 40, 80],
+    ] as const) {
+      const words = talk(called(queueS, adaptive), 6);
+      whole(words);
+      for (const w of words.slice(1)) {
+        expect(w.late).toBeGreaterThan(least);
+        expect(w.late).toBeLessThan(most);
+      }
+    }
+  });
+
+  it("is heard broken by a stall once: it keeps as much from then on, and lets it go after thirty seconds and more", () => {
+    const words = talk(called(1.5), 25, 1, [4.8, 14.8], 500);
+    expect(words.filter((w) => w.broken >= 2)).toHaveLength(1);
+    for (const w of words) expect(w.broken).toBeLessThan(260);
+    for (const w of words) expect(w.missing).toBeLessThan(2);
+    expect(late(words, 4)).toBeGreaterThan(520);
+    expect(late(words, 4)).toBeLessThan(580);
+    const once = talk(called(1.5), 25, 1, [4.8], 500);
+    expect(late(once, 18)).toBeGreaterThan(520);
+    expect(late(once, 24)).toBeLessThan(320);
+  });
+
+  it("on a machine under real time waits in the quiets, not in the words, never longer than a second", () => {
+    for (const pace of [0.9, 0.8, 0.7]) {
+      const words = talk(called(1.5), 20, pace);
+      whole(words.slice(4));
+      for (const w of words) expect(w.late).toBeLessThan(1000 / pace + 60);
+    }
+  });
+
+  it("sets itself right in the quiet it is connected in: a stop in the first word is not heard", () => {
+    const words = talk(called(1.5), 3, 1, [0.5], 250);
+    whole(words);
+    expect(late(words, 0)).toBeLessThan(320);
+  });
+
+  /** `seconds` of `v` sent at `pace` of real time: the milliseconds of silence played meanwhile. */
+  function slow({ p, render }: ReturnType<typeof sink>, seconds: number, v: number, pace: number): number {
+    let silent = 0;
+    let part = 0;
+    for (let q = 0; q < (seconds * RATE) / QUANTUM; q++) {
+      part += (pace * QUANTUM * IN_RATE) / RATE;
+      if (part >= 128) {
+        pcm(p, 128, v);
+        part -= 128;
+      }
+      for (const x of render().out) silent += Math.abs(x) < 0.01 ? 1 : 0;
+    }
+    return (silent * 1000) / RATE;
+  }
+
+  it("holds a tune without a quiet on a machine a little slow: half a second from before it, then as the tune took", () => {
+    const s = sink(1.5);
+    slow(s, 40, 0, 0.95);
+    slow(s, 3, 8000, 0.95); // it rings
+    send(s.p, "talk-on");
+    slow(s, 0.4, 0, 0.95);
+    slow(s, 3, 8000, 0.95); // the quiet before it is heard late
+    // half a second of ten is missing: what the call began with holds it
+    expect(slow(s, 7, 8000, 0.95)).toBeLessThan(20);
+    slow(s, 10, 8000, 0.95);
+    slow(s, 1, 0, 0.95);
+    slow(s, 5, 8000, 0.95);
+    // and again: the stretch before told how much it takes
+    expect(slow(s, 13, 8000, 0.95)).toBeLessThan(20);
+  });
+
+  it("plays a key's tone at once, the words after it whole, and a tune after the call waits its queue again", () => {
+    const s = called(1.5);
+    const words = talk(s, 3);
+    whole(words);
+    // the key in a word: what is queued of it goes, down to the target
+    live(s.p, s.render, IN_RATE, 8000, seen());
+    send(s.p, "key");
+    const pressed = now();
+    const tone = seen(0.4);
+    live(s.p, s.render, IN_RATE / 10, 16_000, tone);
+    expect((tone.sound - pressed) / RATE).toBeLessThan(0.06);
+    // also after the phone's silence before it; a longer one is a quiet that waits
+    live(s.p, s.render, IN_RATE, 8000, seen());
+    for (const [silence, atOnce] of [
+      [0.4, true],
+      [1, false],
+    ] as const) {
+      send(s.p, "key");
+      live(s.p, s.render, silence * IN_RATE, 0, seen());
+      const later = now();
+      const second = seen(0.4);
+      live(s.p, s.render, IN_RATE, 16_000, second);
+      expect((second.sound - later) / RATE < 0.06).toBe(atOnce);
+    }
+    live(s.p, s.render, 0.4 * IN_RATE, 0, seen());
+    const after = talk(s, 5);
+    whole(after);
+    expect(late(after, 2)).toBeGreaterThan(280);
+    expect(late(after, 2)).toBeLessThan(320);
+    send(s.p, "talk-off");
+    live(s.p, s.render, IN_RATE, 0, seen());
+    const at = now();
+    const tune = seen();
+    live(s.p, s.render, 2 * IN_RATE, 8000, tune);
+    expect((tune.sound - at) / RATE).toBeGreaterThan(1.4);
+  });
+
+  it("ends as it went on: its last sound whole on a slow machine, and nothing of it stays queued", () => {
+    const s = called(1.5);
+    talk(s, 6, 0.8);
+    slow(s, 0.5, 0, 0.8);
+    // two seconds of a last sound, hung up in the middle of it
+    slow(s, 1.2, 8000, 0.8);
+    send(s.p, "talk-off");
+    expect(slow(s, 0.8, 8000, 0.8)).toBeLessThan(2);
+    slow(s, 2, 0, 1);
+    const said = (s.p.port.posted as Float64Array[]).filter((m) => m[0] === WORKLET_REPORT.counters).at(-1);
+    expect(said?.[WORKLET_COUNTER.fill]).toBeLessThan(2 * TARGET);
+  });
+
+  it("begins with what was queued before it: a tone's rest goes, the first word stays whole", () => {
+    // the tone a caller hears, a second and a half of it queued; a ring, cut short by the key that answers
+    for (const before of [[], [[0, "key"]] as [number, string][]]) {
+      const s = sink(1.5);
+      live(s.p, s.render, IN_RATE, 0, seen());
+      live(s.p, s.render, 2 * IN_RATE, 1000, seen());
+      live(s.p, s.render, IN_RATE / 4, 0, seen());
+      const words = talk(s, 4, 1, [], 0, [...before, [0, "talk-on"]]);
+      whole(words);
+      expect(late(words, 1)).toBeLessThan(320);
+    }
+  });
+
+  it("keeps the motor with its sound where a quiet is made longer or shorter", () => {
+    for (const waiting of [0, 0.6]) {
+      const { p, render } = called(1.5);
+      if (waiting > 0) pcm(p, waiting * IN_RATE, 0); // more than the call holds: skipped in the quiet
+      live(p, render, IN_RATE, 0, seen());
+      send(p, "vibra-on");
+      const at = now();
+      const s = seen();
+      live(p, render, IN_RATE, 8000, s);
+      expect(Math.abs(s.motor - s.sound)).toBeLessThanOrEqual(6); // the two samples between which the sink stands
+      expect((s.sound - at) / RATE).toBeLessThan(0.32);
+    }
+  });
 });
 
 describe("the sound in shared memory", () => {

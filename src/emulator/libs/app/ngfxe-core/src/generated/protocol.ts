@@ -9276,6 +9276,21 @@ export const SOUND_RING = {
   again_within_ms: 5000,
 } as const;
 
+/** A connected call's rules in the ring (`sound_ring::talk`): the least and the most queued of the talk, how much of what the machine fell behind before the call counts, and how far past the queue chosen the talk is dropped (ms); the quiet played before the ring waits or skips in it, the same after a key until its tone, how long that is waited for, and how many samples but zeros without a loud one make the talk itself low (16 kHz samples); how far the machine fell behind from one quiet to the next, or within a stretch this long (ms), counts for turns this long (ms), the one that runs and this many before it. */
+export const CALL_RING = {
+  least_ms: 300,
+  most_ms: 1000,
+  before_ms: 500,
+  late_ms: 1000,
+  still: 3200,
+  before_tone: 9600,
+  tone_within: 16000,
+  low: 160000,
+  stretch_ms: 30000,
+  turn_ms: 10000,
+  turns: 3,
+} as const;
+
 /** The sound's queues offered, milliseconds (`sound_ring::QUEUES_MS`): off, then the lengths. */
 export const AUDIO_QUEUES = [0, 400, 800, 1500, 2000] as const;
 

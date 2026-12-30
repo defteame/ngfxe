@@ -331,7 +331,8 @@ Both run the same core, so a phone behaves the same in each. What differs is wha
 | Camera and microphone | the browser's, as it allows; for the 9500 and the 7710 not tried in Safari yet | the computer's, which the app asks once per phone |
 | The DSP stand-in | a second module: switching restarts the core, the phone stopped | one core runs both |
 | The DSP's own code | translated to WebAssembly; a call's first seconds are slower on a page that is not cross-origin isolated | translated to native code |
-| Short stops in the sound | with *Sound buffer* on, as it is at first, a call can stop for a second or two at a pause in the speech after a key; when the computer fell behind shortly before, at any pause in the speech, and the FM radio in a soft passage; a recording you play can stop once, for about a second and a half, shortly after it begins | the same, but *Sound buffer* is off at first |
+| The other side in a call | with *Sound buffer* on, as it is at first, heard 0.3 s late; where the computer falls behind, later, up to a second, with waits at pauses in the speech; a key you press drops what was still to be heard of it | the same, but *Sound buffer* is off at first |
+| Short stops in the sound | with *Sound buffer* on, as it is at first, the FM radio can stop for a second or two in a soft passage when the computer fell behind shortly before; a recording you play can stop once, for about a second and a half, shortly after it begins | the same, but *Sound buffer* is off at first |
 | Snapshots | kept in the browser's storage, each also downloaded | files |
 | The 6230, the 7610, the 6600, the 9500 and the 7710 | modules of their own, one for the 6230, one for the 7610 and the 6600 and one for the other two, downloaded on a page that holds or makes one | in the same program |
 

@@ -9,7 +9,8 @@
 //! The model ring ([`ModelRing`]) applies the worklet's rule (a 50 ms target, silence until primed, a run dry heard
 //! until primed again, a fill past twice the target trimmed to it, and the queue: a sound after a silence plays once
 //! the queue's length of it is queued, held until a run dry or a key, let go in a long silence once the machine keeps
-//! up, and what stays queued after a run dry) to the sound as the driver hands it out, drained
+//! up; what stays queued after a run dry; a call by its own rules, [`talk`]) to the sound as the driver hands it out,
+//! drained
 //! at 16 kHz of wall time: the gaps a listener would hear on any host (kinds 11 and 12; the queue at work 15 and 16),
 //! where a host plays none (Linux WebKit in WSL has no audio device) or beside the one it reports (Chrome's worklet,
 //! the desktop's `cpal`).
@@ -22,7 +23,7 @@ use ngfxe_app_proto::protocol::{AudioGap, TraceRow};
 use super::takes::{FLOOR, RATE};
 use ngfxe_app_proto::protocol::sound_ring::{
     Behind, Cover, DRAIN_CALM_US, DRAIN_SILENCE, FAINT, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET,
-    QUIET, STEADY_BAND_PCT, TARGET_MS,
+    QUIET, STEADY_BAND_PCT, TARGET_MS, talk,
 };
 
 /// A row's length, wall microseconds.
@@ -112,8 +113,6 @@ struct ModelRing {
     goal: f64,
     /// What stays queued past the target after a run dry; none while a queue is held.
     cover: Cover,
-    /// A call is connected: no cover.
-    talk: bool,
     /// What a key leaves queued of a held cushion, 16 kHz samples (`sound_ring::KEY_FLOOR_MS`, or a run's own).
     floor: f64,
     /// Adaptive (`sound_ring::ADAPTIVE_ARMED_MS`): calm (in step, no queue) from the start and after a flush, armed
@@ -148,6 +147,14 @@ struct ModelRing {
     /// A silence's rest being let go now: the goal follows the fill down as it plays, never under the target (a loud
     /// sample ends it, and the cushion stays where it was left).
     draining: bool,
+    /// A call's rules hold ([`talk`]), and the call is over: they do until what it left is played.
+    call: bool,
+    call_ends: bool,
+    /// Whether the sound put in ends in a quiet of the call.
+    still: talk::Still,
+    /// The samples handed out so far, and how far the machine fell behind by them.
+    came: u64,
+    fell: talk::Fell,
 }
 
 impl Default for ModelRing {
@@ -160,7 +167,6 @@ impl Default for ModelRing {
             queue: 0.0,
             goal: MODEL_TARGET,
             cover: Cover::default(),
-            talk: false,
             floor: MODEL_TARGET,
             adaptive: false,
             since_loud: u64::MAX / 2,
@@ -175,6 +181,11 @@ impl Default for ModelRing {
             behind: Behind::default(),
             calm: false,
             draining: false,
+            call: false,
+            call_ends: false,
+            still: talk::Still::default(),
+            came: 0,
+            fell: talk::Fell::default(),
         }
     }
 }
@@ -205,7 +216,7 @@ impl ModelRing {
                 self.goal = MODEL_TARGET;
                 self.steady_from = Some(at);
                 self.behind.ran_dry(at);
-                let inside = !self.hearing.rested() && !self.talk;
+                let inside = !self.hearing.rested() && !self.keyed(at) && !(self.call && self.still.hurries());
                 self.cover.runs_dry(at, if inside { self.queue } else { 0.0 });
                 self.calm = false;
             } else {
@@ -214,6 +225,37 @@ impl ModelRing {
             }
         }
         self.last = Some(now);
+    }
+
+    /// A call is connected at the sound's end, or over; the queue off, it plays as everything else does.
+    fn talk(&mut self, now: u64, on: bool) {
+        let on = on && self.queue > 0.0;
+        self.call_ends = self.call && !on;
+        if on && !self.call {
+            self.call = true;
+            self.fell.connects(now, self.came);
+            self.still = talk::Still::since(self.since_loud);
+            self.onset_at = None;
+            self.draining = false;
+            self.cover = Cover::default();
+            self.goal = self.call_goal();
+            self.fill = self.fill.min(self.goal);
+        }
+    }
+
+    /// The fill a call's ring aims at.
+    fn call_goal(&self) -> f64 {
+        f64::from(talk::goal(self.queue as u32, self.adaptive, self.fell.most()))
+    }
+
+    /// Whether the last key was within [`KEY_HOLDOFF_US`] of `now`.
+    fn key_within(&self, now: u64) -> bool {
+        self.key_at.is_some_and(|k| now.saturating_sub(k) <= KEY_HOLDOFF_US)
+    }
+
+    /// Whether what is put in at `now` is within the last key's interval, by the wall or by the samples since.
+    fn keyed(&self, now: u64) -> bool {
+        self.key_left > 0 || self.key_within(now)
     }
 
     /// A sound begins at `now`: the silence queued before it is dropped, and it waits for the queue.
@@ -235,6 +277,7 @@ impl ModelRing {
     /// queue held, not calm.
     fn queues(&self) -> bool {
         self.queue > 0.0
+            && !self.call
             && !self.calm
             && self.goal <= MODEL_TARGET
             && self.since_loud >= ONSET_QUIET
@@ -245,7 +288,7 @@ impl ModelRing {
     /// where a sound begins faint.
     fn queue_next(&mut self, now: u64) {
         self.calm = false;
-        if self.queue > 0.0 && self.goal <= MODEL_TARGET {
+        if self.queue > 0.0 && !self.call && self.goal <= MODEL_TARGET {
             self.onset(now);
         }
         self.hearing.loud();
@@ -257,12 +300,17 @@ impl ModelRing {
     /// `pcm` handed out at `now`: what it heard since, as gaps.
     fn post(&mut self, now: u64, pcm: &[i16], gaps: &mut Vec<AudioGap>) {
         self.drain(now);
-        let keyed = self.key_at.is_some_and(|k| now.saturating_sub(k) <= KEY_HOLDOFF_US);
+        self.fell.look(now, self.came, self.call && self.still.quiet());
+        self.came += pcm.len() as u64;
+        // a call's rules, where the host's output has them at the sample it plays: here at the one that comes in
+        let call = self.call.then(|| self.call_goal());
+        let keyed = self.key_within(now);
         let steady = now.saturating_sub(*self.steady_from.get_or_insert(now)) >= DRAIN_CALM_US;
         let key_left = self.key_left;
         self.key_left = key_left.saturating_sub(pcm.len());
         for (i, &v) in pcm.iter().enumerate() {
             self.hearing.sample(v.unsigned_abs());
+            self.still.sample(v.unsigned_abs());
             let keyed = keyed || i < key_left;
             if v.unsigned_abs() >= QUIET {
                 let rested = self.hearing.loud();
@@ -295,9 +343,13 @@ impl ModelRing {
                 } else {
                     self.since_loud
                 };
+                if call.is_some_and(|goal| self.still.quiet() && self.fill >= goal) {
+                    continue;
+                }
                 // the cushion let go: past the silence kept whole, while the machine keeps up, nothing more of the
                 // silence until the ring is back at its target
-                if quiet >= DRAIN_SILENCE
+                if call.is_none()
+                    && quiet >= DRAIN_SILENCE
                     && self.fill > MODEL_TARGET
                     && (self.calm || (self.goal > MODEL_TARGET && steady))
                 {
@@ -313,13 +365,24 @@ impl ModelRing {
             };
             self.fill += 1.0;
         }
+        if let Some(goal) = call {
+            if self.primed && self.still.quiet() && self.fill < goal - MODEL_TARGET {
+                self.primed = false;
+                self.goal = goal;
+            }
+            if self.call_ends && self.since_loud as f64 >= self.fill {
+                (self.call, self.call_ends) = (false, false);
+                self.fill = self.fill.min(MODEL_TARGET);
+                self.goal = MODEL_TARGET;
+            }
+        }
         if !self.primed && self.fill >= self.goal.max(self.cover.again()) {
             if self.late(now) {
                 self.late_at = Some(now);
             }
             self.primed = true;
             if let Some(at) = self.dry.take() {
-                if !self.hearing.rested() && !self.talk {
+                if !self.hearing.rested() && !self.call {
                     self.cover
                         .ran_dry(now, now.saturating_sub(at) as f64 * 0.016, self.queue);
                 }
@@ -337,6 +400,9 @@ impl ModelRing {
                 });
             }
         }
+        if self.call && self.primed {
+            self.goal = self.call_goal();
+        }
         // the cushion let go: while a silence's rest is let go, the goal follows the fill down as it plays (never a
         // jump, which would trim the sound still queued before the silence)
         if self.draining && self.goal > MODEL_TARGET {
@@ -346,21 +412,23 @@ impl ModelRing {
             self.cover.keep(self.fill - MODEL_TARGET);
         }
         // a held cushion this short would have run dry at the target: the machine fell behind
-        if self.goal > MODEL_TARGET && self.primed && !self.draining && self.fill < self.goal - MODEL_TARGET {
+        let held = self.goal > MODEL_TARGET && self.primed && !self.draining && !self.call;
+        if held && self.fill < self.goal - MODEL_TARGET {
             self.behind.short(now);
         }
         // a held cushion's fill out of its band: the machine fell behind, or is catching up (a pacing debt paid back)
         let (low, high) = STEADY_BAND_PCT;
-        if self.goal > MODEL_TARGET
-            && self.primed
-            && !self.draining
-            && (self.fill * 100.0 < self.goal * f64::from(low) || self.fill * 100.0 > self.goal * f64::from(high))
-        {
+        if held && (self.fill * 100.0 < self.goal * f64::from(low) || self.fill * 100.0 > self.goal * f64::from(high)) {
             self.steady_from = Some(now);
             self.calm = false;
         }
         let aim = self.aim();
-        if self.primed && self.fill > 2.0 * aim {
+        let most = if self.call {
+            self.queue + f64::from(talk::samples(talk::LATE_MS))
+        } else {
+            2.0 * aim
+        };
+        if self.primed && self.fill > most {
             gaps.push(AudioGap {
                 t: now,
                 len: sat32(((self.fill - aim) / 0.016) as u64),
@@ -377,10 +445,13 @@ impl ModelRing {
         self.drain(now);
         self.key_at = Some(now);
         self.key_left = KEY_HOLDOFF_SAMPLES;
+        self.still.pressed();
+        // what a sound run dry again waits for is cut too
+        let held = self.aim().max(self.cover.again());
         self.cover.at_once();
-        if self.aim() > MODEL_TARGET {
+        if held > MODEL_TARGET {
             // what the key leaves queued: the floor (the target unless a run set more), never more than the cushion
-            let keep = self.floor.max(MODEL_TARGET).min(self.aim());
+            let keep = self.floor.max(MODEL_TARGET).min(held);
             if self.fill > keep {
                 gaps.push(AudioGap {
                     t: now,
@@ -510,7 +581,8 @@ impl ModelRing {
             floor: self.floor,
             adaptive: self.adaptive,
             calm: self.adaptive,
-            talk: self.talk,
+            call: self.call,
+            call_ends: self.call_ends,
             ..ModelRing::default()
         };
     }
@@ -588,6 +660,16 @@ impl Timeline {
         }
     }
 
+    /// A call is connected now, or none is (the model ring's).
+    pub(super) fn talk(&mut self, now: u64, on: bool) {
+        self.ring.talk(now, on);
+    }
+
+    /// Whether a key `down` or let go is said to the sound: in a call only one pressed (`Phone::say_key`).
+    pub(super) fn takes_key(&self, down: bool) -> bool {
+        down || !self.ring.call
+    }
+
     /// The sound's queue the page or the launcher chose, milliseconds (the model ring's).
     pub(super) fn queue(&mut self, ms: u32) {
         self.ring.queue = f64::from(ms) * 16.0;
@@ -606,19 +688,13 @@ impl Timeline {
         }
     }
 
-    /// Whether a call is connected (the model ring's: no cover after a run dry meanwhile).
-    pub(super) fn talk(&mut self, on: bool) {
-        self.ring.talk = on;
-        if on {
-            self.ring.cover = Cover::default();
-        }
-    }
-
     /// The window pacer's debt now, microseconds: the queue's length while a cushion may be held (a fixed queue, or an
     /// adaptive one armed), none while calm (in step: no cushion to take a payback's burst, so a lag is given up as
-    /// with the queue off).
+    /// with the queue off); in a call what its ring aims at, so that what is made up never lies in the ring past it.
     pub(super) fn debt_us(&self) -> u64 {
-        if self.ring.calm {
+        if self.ring.call {
+            (self.ring.call_goal() * 62.5) as u64
+        } else if self.ring.calm {
             0
         } else {
             (self.ring.queue * 62.5) as u64
@@ -1169,16 +1245,17 @@ mod tests {
     }
 
     /// A machine that stands still for a quarter of a second again and again in a loud sound, and makes it up at once:
-    /// the first stop is heard, and then what was made up covers the others ([`Cover`]), but in a call and with the
-    /// queue off. It goes at a key and, once nothing stops any more, by itself. The rows of the desktop's output's test
-    /// and of the worklet's (`native::audio`, `audio-worklet.test.ts`).
+    /// the first stop is heard, and then what was made up covers the others ([`Cover`]), but with the queue off. It goes
+    /// at a key and, once nothing stops any more, by itself; a call holds as much by rules of its own, and goes on
+    /// holding it. The rows of the desktop's output's test and of the worklet's (`native::audio`,
+    /// `audio-worklet.test.ts`).
     #[test]
     fn what_is_made_up_after_a_run_dry_covers_the_next() {
-        for (queue, talk, heard) in [(1_500, false, 1), (400, false, 1), (1_500, true, 4), (0, false, 4)] {
+        for (queue, talk, heard) in [(1_500, false, 1), (400, false, 1), (1_500, true, 1), (0, false, 4)] {
             let what = format!("{queue} ms queued, a call: {talk}");
             let mut t = Timeline::default();
             t.queue(queue);
-            t.talk(talk);
+            t.talk(0, talk);
             let mut now = 0;
             posts(&mut t, &mut now, 100, 640, 1_000);
             t.key(now);
@@ -1196,7 +1273,7 @@ mod tests {
             assert_eq!(dries(&t), heard, "{what}: {:?}", t.gaps);
             let trims = t.gaps.iter().filter(|g| g.kind == AudioGap::MODEL_TRIM).count();
             assert_eq!(trims, if heard == 1 { 0 } else { 4 }, "{what}: {:?}", t.gaps);
-            let late = if heard == 1 { 180..=260 } else { 10..=100 };
+            let late = if heard == 1 { 180..=280 } else { 10..=100 };
             assert!(late.contains(&lag(&t, now)), "{what}: {} ms", lag(&t, now));
             // a key's sound isn't behind it
             t.key(now);
@@ -1210,19 +1287,19 @@ mod tests {
     }
 
     /// A sound made at a third of its time, 32 ms every 96 ms, stops less often than at the target alone (the worklet's
-    /// rows), and a key's sound after it waits for the target's worth.
+    /// rows) once the key's own interval is over, and a key's sound after it waits for the target's worth.
     #[test]
     fn a_sound_that_goes_on_running_dry_waits_for_more_at_a_time() {
         for (queue, talk, stops) in [
-            (1_500, false, 6..=8),
-            (100, false, 12..=14),
-            (1_500, true, 29..=33),
+            (1_500, false, 9..=12),
+            (100, false, 14..=17),
+            (1_500, true, 17..=21),
             (0, false, 29..=33),
         ] {
             let what = format!("{queue} ms queued, a call: {talk}");
             let mut t = Timeline::default();
             t.queue(queue);
-            t.talk(talk);
+            t.talk(0, talk);
             let mut now = 0;
             posts(&mut t, &mut now, 100, 640, 1_000);
             t.key(now);
@@ -1235,6 +1312,10 @@ mod tests {
             assert!(stops.contains(&heard), "{what}: {heard}");
             now += 96_000;
             t.key(now);
+            t.pcm(now, &[1_000; 800]);
+            assert!(t.ring.primed, "{what}: {:?}", t.ring);
+            // the rest of it as well, though the ring ran dry again before it came
+            now += 90_000;
             t.pcm(now, &[1_000; 800]);
             assert!(t.ring.primed, "{what}: {:?}", t.ring);
         }
@@ -1478,9 +1559,21 @@ mod tests {
         loud: std::ops::Range<u64>,
         key: Option<u64>,
     ) -> (Vec<AudioGap>, u64) {
-        use ngfxe_host::pace::{PaceRule, Pacer};
-        let (mut t, mut p) = (Timeline::default(), Pacer::new(PaceRule::WINDOW, 1_000_000));
+        let mut t = Timeline::default();
         t.queue(queue);
+        runs_on(&mut t, us, slow, loud, key)
+    }
+
+    /// The same on a timeline of its own.
+    fn runs_on(
+        t: &mut Timeline,
+        us: u64,
+        slow: std::ops::Range<u64>,
+        loud: std::ops::Range<u64>,
+        key: Option<u64>,
+    ) -> (Vec<AudioGap>, u64) {
+        use ngfxe_host::pace::{PaceRule, Pacer};
+        let mut p = Pacer::new(PaceRule::WINDOW, 1_000_000);
         p.anchor(0, 0);
         let (mut guest, mut now, mut key) = (0, 0, key);
         let mut gaps = Vec::new();
@@ -1500,6 +1593,72 @@ mod tests {
             gaps.extend(t.gaps.drain(..).filter(|g| g.t >= 1_000_000));
         }
         (gaps, now.saturating_sub(guest))
+    }
+
+    /// In a call the machine makes up no more of a stall than its ring aims at: the sound made up doesn't lie in it, and
+    /// the call is no further behind after it.
+    #[test]
+    fn what_is_made_up_after_a_stall_leaves_a_call_no_later() {
+        for us in SLICES {
+            for slow in [200_000, 600_000, 2_000_000] {
+                let mut t = Timeline::default();
+                t.queue(1_500);
+                t.talk(0, true);
+                let from = 3_000_000;
+                let (gaps, _) = runs_on(&mut t, us, from..from + slow, 0..u64::MAX, None);
+                let (aims, holds) = (t.ring.call_goal(), t.ring.fill);
+                assert!(holds < aims + 2.0 * MODEL_TARGET, "{us} {slow}: {holds} of {aims}");
+                assert!(
+                    gaps.iter().all(|g| g.kind != AudioGap::MODEL_TRIM),
+                    "{us} {slow}: {gaps:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_call_holds_what_the_machine_needs_and_the_tune_after_it_its_queue() {
+        let (mut t, mut now) = (Timeline::default(), 0);
+        t.queue(1_500);
+        posts(&mut t, &mut now, 25, 640, 0);
+        t.talk(now, true);
+        let word = |t: &mut Timeline, now: &mut u64| {
+            posts(t, now, 40, 640, 1_000);
+            let lag = t.sound_lag_us(*now).expect("a word plays") / 1_000;
+            posts(t, now, 10, 640, 0);
+            lag
+        };
+        let _ = word(&mut t, &mut now);
+        let lag = word(&mut t, &mut now);
+        assert!((220..=340).contains(&lag), "{lag} ms");
+        assert_eq!(t.debt_us(), 300_000, "no more made up than it holds");
+        // a key's tone is heard at once: the ring is cut, and the silence before it doesn't wait. The key let go isn't
+        // said
+        assert!(t.takes_key(true) && !t.takes_key(false));
+        t.key(now);
+        assert!(t.ring.fill <= MODEL_TARGET);
+        posts(&mut t, &mut now, 14, 640, 0);
+        assert!(t.ring.primed && t.ring.left(now) <= MODEL_TARGET, "{:?}", t.ring);
+        posts(&mut t, &mut now, 10, 640, 0);
+        assert!(t.ring.left(now) > 4_000.0, "{:?}", t.ring);
+        // 500 ms with nothing: as much from then on
+        now += 500_000;
+        posts(&mut t, &mut now, 1, 640 + 8_000, 0);
+        assert_eq!(t.debt_us(), 550_000);
+        let _ = word(&mut t, &mut now);
+        let lag = word(&mut t, &mut now);
+        assert!((470..=590).contains(&lag), "{lag} ms");
+        // over: the queue before it again, once what is left is played
+        t.talk(now, false);
+        posts(&mut t, &mut now, 25, 640, 0);
+        assert_eq!(t.debt_us(), 1_500_000);
+        t.gaps.clear();
+        posts(&mut t, &mut now, 60, 640, 1_000);
+        assert!(t.gaps.iter().any(|g| g.kind == AudioGap::MODEL_QUEUE_WAIT));
+        // off, a call plays as everything else does
+        t.queue(0);
+        t.talk(now, true);
+        assert!(!t.ring.call && t.takes_key(false));
     }
 
     /// The slices the tests run in, guest microseconds: a link's, a paced one, a full-speed one.

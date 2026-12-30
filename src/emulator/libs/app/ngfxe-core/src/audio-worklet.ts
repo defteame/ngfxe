@@ -49,8 +49,8 @@
 // the target (none with the queue off). It goes with the next sound after a silence, which has the queue, at a key, at
 // a flush, and by 0.4 % of the sound played once 10 s passed in which the ring would not have run dry without it. A
 // sound that runs dry a second time within 5 s goes on once 200 ms are queued, not 50 (at most the queue's length): a
-// machine that goes on stopping is heard as a few stops, not as many, with no more silence in all. Neither in a call
-// (the core's "talk-on" to its "talk-off"), whose other side would be heard that much later, nor after a key.
+// machine that goes on stopping is heard as a few stops, not as many, with no more silence in all. Not within a key's
+// interval, whose tone would wait. No cover in a call, which has rules of its own (below) until what it left is played.
 //
 // A sound may begin faint: after a silence its first sample above a lower mark (`FAINT`) is the onset of one that would
 // queue, so its beginning waits with the rest and it is heard in one piece. Not in the 300 ms after a key, where the
@@ -70,6 +70,18 @@
 // machine kept up for 10 s. Only if the machine fell behind lately, three run drys in 10 s or a held cushion short by
 // more than the target, does a soft place count as a silence: its wait saves more run drys than it costs.
 //
+// A call ("talk-on" to "talk-off", the core's word) has rules of its own (`CALL_RING`, every host's): a queue as long
+// as a tune's would keep every word of it that late. The ring aims at as much as the machine fell behind lately from
+// one quiet to the next (30 s without one count as one), the most of the last 30 to 40 s, at least 300 ms and at most a
+// second and the queue chosen (none with the queue off). For the call's first 10 s the half minute before it counts
+// too, up to half a second: nobody knows yet how long the other side goes on for without a quiet. What was queued
+// before the call past that goes. In a quiet, once 200 ms of it played (the one the call is connected in counts), what
+// is past the goal is skipped, and play waits where the ring falls short. Run dry, it plays on from the target, and as
+// above from 200 ms the second time. A key cuts the queue as ever, and until its tone has begun, the first sound after
+// a quiet, or a second has played, no quiet under 600 ms waits: a phone is silent for a third of a second before the
+// tone. A key let go is not said in a call. Else talk is dropped only where more than a second past the queue lies in
+// the ring. Over, the call keeps these rules until what it left is played.
+//
 // A "vibra-on" counts as a loud sample (`loud`). After 300 ms of silence it is the onset and queues like sound, so the
 // sound after it keeps the machine's spacing however late it reaches the sink. Otherwise it restarts the 300 ms quiet
 // count, so no later onset leaves it behind. A start with no sound after it waits the queue too.
@@ -81,7 +93,14 @@
 // gave the motor's model), and each heard state goes to the page's own port.
 
 import { AUDIO_QUEUE_MAX_MS, CAPACITY, IN_RATE, TARGET } from "./audio-ring.ts";
-import { GAP_KINDS, SOUND_RING, WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "./generated/protocol.ts";
+import {
+  CALL_RING,
+  GAP_KINDS,
+  SOUND_RING,
+  WORKLET_CARRY,
+  WORKLET_COUNTER,
+  WORKLET_REPORT,
+} from "./generated/protocol.ts";
 import { AHEAD, isPagePort, Motor, motorModelOf, vibraCode, VibraMarks, vibraOf, type VibraState } from "./motor.ts";
 import { PCM_HEADER } from "./pcm.ts";
 import { type SoundReader, soundReader, type TakesPcm } from "./sound-share.ts";
@@ -135,6 +154,11 @@ const COVER_EASE = SOUND_RING.cover_ease_ppm / 1e6;
 // a sound that ran dry twice within so long waits for this much (module head)
 const AGAIN = (SOUND_RING.again_ms * IN_RATE) / 1000;
 const AGAIN_WITHIN_MS = SOUND_RING.again_within_ms;
+// a call's rules (module head), samples
+const CALL_LEAST = (CALL_RING.least_ms * IN_RATE) / 1000;
+const CALL_MOST = (CALL_RING.most_ms * IN_RATE) / 1000;
+const CALL_BEFORE = (CALL_RING.before_ms * IN_RATE) / 1000;
+const CALL_LATE = (CALL_RING.late_ms * IN_RATE) / 1000;
 const MAX_STEER = 0.005;
 const GAIN = 0.01;
 const SMOOTHING = 0.05;
@@ -174,7 +198,6 @@ class NgfxePcm extends AudioWorkletProcessor {
   private spareFrom = 0; // Date.now() since when the cover wasn't needed
   private dryAt = -Infinity; // Date.now() of the last run dry
   private again = 0; // the fill a sound run dry again waits for (module head); 0: the goal alone
-  private talk = false; // a call is connected (the core's word)
   private sinceLoud = 1 << 30; // input samples since the last loud one
   private soft = 0; // the input samples other than 0, less those that were 0, up to twice `SOFT`
   private silent = 0; // input samples since the last one heard, loud or in soft music (`hears`)
@@ -189,6 +212,19 @@ class NgfxePcm extends AudioWorkletProcessor {
   private steadyFrom = Date.now(); // since when the machine has kept up: the last run dry, resync's trim, stall, flush
   private calm = false; // the cushion let go in a long silence: no onset queues until the machine stops keeping up
   private draining = false; // a silence's rest let go now: the goal follows the fill down (a loud sample ends it)
+  private connected = false; // a call is, by the core's word
+  private talk = false; // a call's rules hold (module head)
+  private still = 0; // a call's samples played since the last loud one
+  private low = 0; // those of them that were not 0
+  private due = 0; // a call's key was pressed, and its tone hasn't begun: samples it is still waited for
+  // How far the machine fell behind (module head): since when it owes its sound (0: no sound yet, or none since a flush),
+  // the least samples it owed in this stretch, when the stretch and the turn began, and the most past that least in this
+  // turn and those before it
+  private owedFrom = 0;
+  private owedLeast = 0;
+  private stretchAt = 0;
+  private turnAt = 0;
+  private readonly fell = Array<number>(CALL_RING.turns + 1).fill(0);
   private readonly reportEvery = Math.max(1, Math.round((sampleRate * 0.25) / 128));
   // the vibra in the sound (module head): its marks, the motor where the page gave its model, the page's port, and the
   // states taken for the next quantum: [output sample, 1 on | 0 off]…
@@ -229,13 +265,15 @@ class NgfxePcm extends AudioWorkletProcessor {
       const vibra = vibraOf(event.data);
       if (event.data === "flush") {
         this.flush();
+      } else if (event.data === "talk-on" || event.data === "talk-off") {
+        this.connected = event.data === "talk-on";
+        this.call();
       } else if (event.data === "key") {
         this.keyAt = Date.now();
         this.keyLeft = KEY_HOLDOFF_SAMPLES;
         this.cutQueue();
-      } else if (event.data === "talk-on" || event.data === "talk-off") {
-        this.talk = event.data === "talk-on";
-        if (this.talk) this.cover = this.again = 0;
+        this.due = this.talk ? CALL_RING.tone_within : 0;
+        this.still = this.low = 0; // a quiet begins anew
       } else if (event.data === "queue") {
         // a sound's start (module head), whatever was heard before it
         this.calm = false;
@@ -266,6 +304,92 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.adaptive = ring[WORKLET_CARRY.adaptive] === 1;
     this.rested = ring[WORKLET_CARRY.rested] === 1;
     this.steadyFrom = Date.now() - DRAIN_CALM_MS;
+  }
+
+  // A call's rules (module head): from where it is connected, the queue on, until what it left is played.
+  private call(): void {
+    const on = this.connected && this.queue > 0;
+    if (on && !this.talk) {
+      this.talk = true;
+      this.due = 0; // the key that answered has none
+      this.connects(Date.now());
+      this.still = Math.max(0, this.sinceLoud - this.count); // a quiet it is connected in
+      this.low = 0;
+      this.onsetAt = 0;
+      this.draining = false;
+      this.cover = this.again = 0;
+      this.goal = this.talkGoal();
+      this.keepNewest(this.goal, false);
+    } else if (!on && this.talk && this.sinceLoud >= this.count) {
+      this.talk = false;
+      this.keepNewest(TARGET, false);
+      this.goal = TARGET;
+    }
+  }
+
+  // What the call's ring aims at: as much as the machine fell behind lately, within the call's least and the queue.
+  private talkGoal(): number {
+    const most = Math.min(this.queue, CALL_MOST);
+    const least = this.adaptive ? TARGET : Math.max(TARGET, Math.min(CALL_LEAST, most));
+    return Math.max(least, Math.min(most, Math.round(Math.max(...this.fell)) + TARGET));
+  }
+
+  // The samples the machine owes at `now`, and from them how far it fell behind.
+  private measure(now: number): void {
+    if (this.owedFrom === 0) return;
+    // rendering stood still: what came meanwhile may still wait on the port
+    if (this.lastRender !== 0 && now - this.lastRender > 100) this.owedFrom += now - this.lastRender;
+    const owed = this.owes(now);
+    this.owedLeast = Math.min(this.owedLeast, owed);
+    this.fell[0] = Math.max(this.fell[0] ?? 0, owed - this.owedLeast);
+    if ((this.talk && this.quiet()) || now - this.stretchAt >= CALL_RING.stretch_ms) {
+      this.stretchAt = now;
+      this.owedLeast = owed;
+    }
+    if (now - this.turnAt >= CALL_RING.turn_ms) {
+      this.turnAt = now;
+      this.fell.pop();
+      this.fell.unshift(0);
+    }
+  }
+
+  private owes(now: number): number {
+    return ((now - this.owedFrom) * IN_RATE) / 1000 - this.received;
+  }
+
+  // A call begins: the most the machine fell behind before it counts for one more turn, within `CALL_BEFORE`.
+  private connects(now: number): void {
+    const before = Math.min(CALL_BEFORE, Math.max(...this.fell));
+    this.fell.fill(0);
+    this.fell[CALL_RING.turns] = before;
+    this.turnAt = this.stretchAt = now;
+    if (this.owedFrom !== 0) this.owedLeast = this.owes(now);
+  }
+
+  // Whether what a call played last ends in a quiet.
+  private quiet(): boolean {
+    return this.still >= (this.due > 0 ? CALL_RING.before_tone : CALL_RING.still) && this.low < CALL_RING.low;
+  }
+
+  // Before a call's quantum: in a quiet, what is queued past the goal is skipped, and where the ring falls short of it
+  // play waits.
+  private talks(): void {
+    const goal = this.talkGoal();
+    if (this.primed) this.goal = goal;
+    if (!this.quiet()) return;
+    let past = 0;
+    while (this.count - past > goal && this.level(past) < QUIET) past++;
+    if (past > 0) this.keepNewest(this.count - past, false);
+    if (this.count < goal - TARGET) {
+      this.primed = false;
+      this.goal = goal;
+    }
+  }
+
+  // The magnitude of the `n`th sample still to play, of two channels the larger.
+  private level(n: number): number {
+    const at = (this.head + n) % CAPACITY;
+    return Math.abs(this.ring[at] ?? 0) + Math.abs(this.sides[at] ?? 0);
   }
 
   // The page's own port: the first the page's message carries (module head); a later one, or one that comes otherwise,
@@ -325,6 +449,8 @@ class NgfxePcm extends AudioWorkletProcessor {
 
   private flush(): void {
     this.unsteady();
+    this.owedFrom = 0; // the machine owes nothing for a pause
+    this.fell.fill(0);
     this.calm = this.adaptive; // adaptive: in step again after a pause or a restore, until a slowdown arms the queue
     this.closeGap(); // a pause or a restore ends the silence a listener heard as a gap
     this.letGo(this.count);
@@ -343,14 +469,15 @@ class NgfxePcm extends AudioWorkletProcessor {
   // `floor` parameter: that much kept, the key's sound that much later), so the key's own sound, or the sound it
   // stops, is heard at once; logged as a trim (kind 2).
   private cutQueue(): void {
+    // what a sound run dry again waits for is cut too
+    const held = Math.max(this.aim(), this.again);
     this.again = 0;
-    const aim = this.aim();
-    if (aim > TARGET) {
+    if (held > TARGET) {
       // the floor's worth kept (the target unless a run set more), never more than the cushion held
-      const keep = Math.min(aim, Math.max(TARGET, this.floor));
+      const keep = Math.min(held, Math.max(TARGET, this.floor));
       this.keepNewest(keep, true);
       this.goal = Math.min(this.goal, keep);
-      this.cover = keep - this.goal;
+      this.cover = Math.min(this.cover, keep - this.goal);
       this.fillAvg = keep;
     }
   }
@@ -396,6 +523,7 @@ class NgfxePcm extends AudioWorkletProcessor {
   private queues(): boolean {
     return (
       this.queue > 0 &&
+      !this.talk &&
       !this.calm &&
       this.goal === TARGET &&
       this.sinceLoud >= ONSET_QUIET &&
@@ -446,7 +574,7 @@ class NgfxePcm extends AudioWorkletProcessor {
       } else {
         this.sinceLoud++;
         const quiet = this.faint ? Math.min(this.silent, this.sinceLoud) : this.sinceLoud;
-        if (quiet >= DRAIN_SILENCE && this.count > TARGET && (this.calm || steady)) {
+        if (!this.talk && quiet >= DRAIN_SILENCE && this.count > TARGET && (this.calm || steady)) {
           this.calm = true;
           this.draining = true;
           this.flushed++;
@@ -464,6 +592,11 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.marks.written++;
     }
     this.keyLeft = Math.max(0, this.keyLeft - n);
+    if (this.owedFrom === 0) {
+      this.turnAt = this.stretchAt = Date.now();
+      this.owedFrom = this.turnAt - (this.received * 1000) / IN_RATE;
+      this.owedLeast = 0;
+    }
     this.received += n;
     if (this.lastRender === 0) {
       // not rendering yet (suspended until a click): only the newest samples, the target's worth or a carried ring's goal
@@ -498,6 +631,12 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.head = (this.head + 1) % CAPACITY;
     this.count--;
     this.marks.read++;
+    if (this.talk) {
+      const level = Math.abs(v ?? 0) + Math.abs(this.side);
+      this.due = level >= QUIET && this.still >= CALL_RING.still ? 0 : Math.max(0, this.due - 1);
+      this.still = level < QUIET ? this.still + 1 : 0;
+      this.low = this.still === 0 ? 0 : level > 0 ? this.low + 1 : this.low;
+    }
     return v;
   }
 
@@ -520,7 +659,10 @@ class NgfxePcm extends AudioWorkletProcessor {
     if (this.lastRender !== 0 && now - this.lastRender > 100 && this.primed) {
       this.logGap(this.lastRender, (now - this.lastRender) * 1000, GAP_KINDS.stalled); // the worklet's rendering stopped
     }
-    if (this.lastRender === 0 || now - this.lastRender > 100) {
+    this.measure(now);
+    this.call();
+    if (this.talk) this.talks();
+    if (this.lastRender === 0 || (now - this.lastRender > 100 && !this.talk)) {
       const heard = this.lastRender !== 0 && this.primed;
       this.keepNewest(this.aim(), false); // what is queued past the goal is latency, not sound
       this.primed = false;
@@ -536,25 +678,17 @@ class NgfxePcm extends AudioWorkletProcessor {
     if (this.draining && this.goal > TARGET) this.goal = Math.min(this.goal, Math.max(TARGET, this.count));
     if (this.draining) this.cover = Math.min(this.cover, Math.max(0, this.count - TARGET));
     // a held cushion this short would have run dry at the target: the machine fell behind (module head)
-    if (this.goal > TARGET && this.primed && !this.draining && this.count < this.goal - TARGET) {
-      this.dries.fill(now);
-    }
+    const held = this.goal > TARGET && this.primed && !this.draining && !this.talk;
+    if (held && this.count < this.goal - TARGET) this.dries.fill(now);
     // a held cushion's fill out of its band: the machine fell behind, or is catching up (module head)
-    if (
-      this.goal > TARGET &&
-      this.primed &&
-      !this.draining &&
-      (this.count < this.goal * STEADY_LOW || this.count > this.goal * STEADY_HIGH)
-    ) {
-      this.unsteady();
-    }
+    if (held && (this.count < this.goal * STEADY_LOW || this.count > this.goal * STEADY_HIGH)) this.unsteady();
     // the cover goes once the ring would not have run dry without it for 10 s (module head)
     if (this.primed && this.cover > 0) {
       if (this.count < this.cover) this.spareFrom = now;
       else if (now - this.spareFrom >= DRAIN_CALM_MS)
         this.cover = Math.max(0, this.cover - out.length * this.step * COVER_EASE);
     }
-    if (this.primed && this.count > 2 * this.aim()) {
+    if (this.primed && this.count > (this.talk ? this.queue + CALL_LATE : 2 * this.aim())) {
       this.keepNewest(this.aim(), true); // the burst after a stall: resynchronised, not steered
       this.fillAvg = this.aim();
       this.unsteady();
@@ -632,7 +766,8 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.underrunEvents++;
       this.dries.shift();
       this.dries.push(now);
-      const soon = now - this.dryAt < AGAIN_WITHIN_MS && !this.rested && !this.talk;
+      const soon =
+        now - this.dryAt < AGAIN_WITHIN_MS && !this.rested && !this.keyed(now, 0) && !(this.talk && this.due > 0);
       this.again = soon ? Math.min(this.queue, AGAIN) : 0;
       this.dryAt = now;
       this.underrunSamples += missing;
