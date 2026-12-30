@@ -119,6 +119,28 @@ const READS_ROM: &[u8] = &[
     0xC9, 0x31, 0x00, 0x02, 0x01, // MOV AR1, *(#000201h)
     0x4A, 0x7E, // B to itself
 ];
+/// A program that reads the boot ROM's tables again and again, as the coders do, six words a round and one of them
+/// twice, a pair at once among them, copies them from the word `0x201` on, takes the ROM out of its map and back, and
+/// counts at [`TICKS`].
+const COPIES_ROM: &[u8] = &[
+    0x46, 0x52, // BCLR C54CM
+    0xA9, 0x31, 0x7F, 0xEF, 0xD4, // MOV *(#7FEFD4h), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x01, // MOV AR1, *(#000201h)
+    0xA9, 0x31, 0x7F, 0xF2, 0xBA, // MOV *(#7FF2BAh), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x02, // MOV AR1, *(#000202h)
+    0xA9, 0x31, 0x7F, 0xF0, 0x81, // MOV *(#7FF081h), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x03, // MOV AR1, *(#000203h)
+    0xED, 0x31, 0x08, 0x7F, 0xF2, 0xBA, // MOV dbl(*(#7FF2BAh)), AC0
+    0xEB, 0x31, 0x08, 0x00, 0x02, 0x04, // MOV AC0, dbl(*(#000204h))
+    0xA9, 0x31, 0x7F, 0xF3, 0xF1, // MOV *(#7FF3F1h), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x06, // MOV AR1, *(#000206h)
+    0xA9, 0x31, 0x7F, 0xF5, 0x1E, // MOV *(#7FF51Eh), AR1
+    0xC9, 0x31, 0x00, 0x02, 0x07, // MOV AR1, *(#000207h)
+    0x46, 0x67, // BSET MPNMC
+    0x46, 0x66, // BCLR MPNMC
+    0xF7, 0x31, 0x00, 0x01, 0x00, 0x02, 0x00, // ADD #1, *(#000200h)
+    0x06, 0xFF, 0xB4, // B to the first MOV
+];
 /// A program that reads a word of the boot ROM's that is not known.
 const READS_A_GAP: &[u8] = &[
     0xA9, 0x31, 0x7F, 0xEF, 0xDE, // MOV *(#7FEFDEh), AR1
@@ -965,6 +987,29 @@ fn the_boot_rom_answers_while_the_cores_bit_lets_it() {
     assert!(side.mmu.held());
     assert_eq!((side.mmu.n_faults, side.s.rom_gaps), (1, 0));
     assert_eq!(half(&n, TICKS + 2), 0x1234, "the second read has not ended");
+}
+
+/// Blocks read the ROM's tables themselves: the same words and the same state as without them, and most rounds pass
+/// without a way out of the blocks at each word.
+#[test]
+fn the_boot_roms_tables_are_read_in_the_blocks() {
+    let start = || node_with(COPIES_ROM, 8, true);
+    let (mut plain, mut with) = (start(), start());
+    with.set_dsp_xlat(true).unwrap();
+    for t in [ms(1), Time(ms(4).0 + 777), ms(9)] {
+        run(&mut plain, t);
+        run(&mut with, t);
+        same(&mut plain, &mut with);
+    }
+    let words: Vec<u16> = (0..8).map(|k| half(&with, TICKS + 2 * k).swap_bytes()).collect();
+    assert_eq!(words[1..], [30000, 32728, 4, 32728, 11904, 32729, 206]);
+    assert_eq!(with.fab().d.side.s.rom_gaps, 0);
+    let (rounds, entries) = (u64::from(words[0]), blocks_entered(&with));
+    assert!(
+        rounds > 1_000 && entries < 5 * rounds,
+        "{entries} entries for {rounds} rounds\n{}",
+        with.dsp_xlat_report().unwrap()
+    );
 }
 
 #[test]

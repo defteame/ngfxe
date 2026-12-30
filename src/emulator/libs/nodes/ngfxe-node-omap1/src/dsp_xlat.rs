@@ -4,9 +4,10 @@
 //! core's own runs ([`crate::dsp_run`]). A run-time switch ([`Omap1Node::set_dsp_xlat`]), never state.
 //!
 //! **Memory.** A block has the subsystem's RAM whole, the DSP's words big-endian in it whatever the MPU's port does
-//! ([`crate::dsp_bus`]). What lies behind the DSP's memory management unit is reached by the interpreter's own calls
-//! ([`FabPorts`]); an access the unit has no entry for, and one with no memory behind it, is left to the interpreter with
-//! nothing done.
+//! ([`crate::dsp_bus`]). What lies behind the DSP's memory management unit, and the boot ROM's tables, which the speech
+//! coder of a film's sound reads at every step, are reached through the fabric as the interpreter reaches them
+//! ([`FabPorts`]); an access the unit has no entry for, one with no memory behind it and a word of the ROM that is not
+//! known are left to the interpreter with nothing done.
 //!
 //! **Ports.** A block reaches one in its first bundle only. The fabric is told when that bundle starts, as it is of each
 //! interpreted one, and the core returns after it ([`crate::fabric`]). Where words of the codec's have to go first
@@ -179,14 +180,6 @@ impl FabPorts<'_> {
             Access::Done
         }
     }
-
-    /// The word at `word`, `None` with nothing done where the interpreter is to read it.
-    fn word(&mut self, word: u32, at: u32) -> Option<u16> {
-        if !self.fab.dsp_plain(word, false) {
-            return None;
-        }
-        C55xBus::read(self.fab, word, origin(at)).ok()
-    }
 }
 
 impl Ports for FabPorts<'_> {
@@ -210,19 +203,21 @@ impl Ports for FabPorts<'_> {
         }
     }
 
-    fn data_read(&mut self, word: u32, at: u32) -> (u16, Access) {
-        self.word(word, at).map_or((0, Access::Refused), |v| (v, Access::Done))
+    fn data_read(&mut self, word: u32, _: u32) -> (u16, Access) {
+        self.fab
+            .dsp_gives(word)
+            .map_or((0, Access::Refused), |v| (v, Access::Done))
     }
 
-    fn data_read2(&mut self, word: u32, at: u32) -> (u32, Access) {
-        match (self.word(word, at), self.word(word ^ 1, at)) {
+    fn data_read2(&mut self, word: u32, _: u32) -> (u32, Access) {
+        match (self.fab.dsp_gives(word), self.fab.dsp_gives(word ^ 1)) {
             (Some(hi), Some(lo)) => (u32::from(hi) << 16 | u32::from(lo), Access::Done),
             _ => (0, Access::Refused),
         }
     }
 
     fn data_write(&mut self, word: u32, value: u16, at: u32) -> Access {
-        if self.fab.dsp_plain(word, true) && C55xBus::write(self.fab, word, value, origin(at)).is_ok() {
+        if self.fab.dsp_takes(word) && C55xBus::write(self.fab, word, value, origin(at)).is_ok() {
             Access::Done
         } else {
             Access::Refused

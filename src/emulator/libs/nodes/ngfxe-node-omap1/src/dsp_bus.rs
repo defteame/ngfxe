@@ -212,12 +212,39 @@ impl Fab {
         Ok((b.store, offset))
     }
 
-    /// Whether the DSP's word at `word` outside the subsystem is a memory's that answers at once: no fault, no hole.
-    /// Nothing is done.
+    /// Whether the DSP's word at `word` outside the subsystem's RAM is a memory's that takes a write at once, without a
+    /// fault or a hole. Nothing is done.
     #[cfg(mpu_xlat)]
-    pub(crate) fn dsp_plain(&mut self, word: u32, write: bool) -> bool {
+    pub(crate) fn dsp_takes(&mut self, word: u32) -> bool {
         let b = word << 1;
-        b >= RAM && !self.dsp_rom(b) && self.dsp_outside(b, write).is_ok()
+        b >= RAM && !self.dsp_rom(b) && self.dsp_outside(b, true).is_ok()
+    }
+
+    /// The DSP's word at `word` outside the subsystem's RAM where a read only answers: a memory's, or one of the boot
+    /// ROM's that is known. `None` with nothing done for a fault, a hole and a word that is not known, of which the
+    /// interpreter's read tells.
+    #[cfg(mpu_xlat)]
+    pub(crate) fn dsp_gives(&mut self, word: u32) -> Option<u16> {
+        let b = word << 1;
+        if b < RAM {
+            return None;
+        }
+        if self.dsp_rom(b) {
+            return self.rom.word(word);
+        }
+        let (store, at) = self.dsp_outside(b, false).ok()?;
+        self.dsp_stored(store, at, self.places.order.data())
+    }
+
+    /// The DSP's word at `at` in `store`, its bytes exchanged where `x` is not 0.
+    #[inline]
+    fn dsp_stored(&self, store: StoreId, at: u32, x: u32) -> Option<u16> {
+        let at = at as usize;
+        match self.stores.bytes(store).get(at..at + 2) {
+            Some(&[a, b]) if x == 0 => Some(u16::from_be_bytes([a, b])),
+            Some(&[a, b]) => Some(u16::from_le_bytes([a, b])),
+            _ => None,
+        }
     }
 
     /// Where the DSP's word at byte `b` lies, and what exchanges its bytes.
@@ -564,12 +591,7 @@ impl C55xBus for Fab {
             Ok(place) => place,
             Err(fault) => return self.dsp_rom_word(word).ok_or(fault),
         };
-        let at = at as usize;
-        match self.stores.bytes(store).get(at..at + 2) {
-            Some(&[a, b]) if x == 0 => Ok(u16::from_be_bytes([a, b])),
-            Some(&[a, b]) => Ok(u16::from_le_bytes([a, b])),
-            _ => Err(BusFault::Unmapped),
-        }
+        self.dsp_stored(store, at, x).ok_or(BusFault::Unmapped)
     }
 
     #[inline]
