@@ -1947,7 +1947,7 @@ describe("where typing goes (a glow round the phone, not a border)", () => {
     // a thin light at the outline and a small halo, no bright rim (just enough to tell it apart): the
     // photo's two shadows of 1.5 and 5 px; the drawn phone's body a ring of the accent with the keyboard's focus alone
     expect(sheet).toMatch(
-      /\.photoGlow \{[^}]*filter: brightness\(0\) drop-shadow\(0 0 1\.5px var\(--focus-glow\)\) drop-shadow\(0 0 5px var\(--focus-glow\)\);/,
+      /\.photoGlow \{[^}]*filter: brightness\(0\) drop-shadow\(0 0 calc\(1\.5px \/ var\(--small, 1\)\) var\(--focus-glow\)\) drop-shadow\(0 0 calc\(5px \/ var\(--small, 1\)\) var\(--focus-glow\)\);/,
     );
     expect(sheet).toMatch(/\.drawnShadow \{[^}]*outline: calc\(2 \* var\(--drawn-line-width\)\) solid transparent;/);
     expect(sheet).toContain(

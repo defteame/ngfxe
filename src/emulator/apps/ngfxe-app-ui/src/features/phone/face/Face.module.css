@@ -564,11 +564,15 @@
 }
 
 /* the picture's typing glow: its silhouette once more beneath the picture, blackened so nothing shows through the
-   picture's edge, throwing the glow as a near and a wide shadow; drawn once, shown by its opacity alone */
+   picture's edge, throwing the glow as a near and a wide shadow; drawn once, --small times smaller than it is shown
+   (`PhotoPhone.tsx`), shown by its opacity alone */
 .photoGlow {
   position: absolute;
   background-repeat: no-repeat;
-  filter: brightness(0) drop-shadow(0 0 1.5px var(--focus-glow)) drop-shadow(0 0 5px var(--focus-glow));
+  filter: brightness(0) drop-shadow(0 0 calc(1.5px / var(--small, 1)) var(--focus-glow))
+    drop-shadow(0 0 calc(5px / var(--small, 1)) var(--focus-glow));
+  transform: scale(var(--small, 1));
+  transform-origin: 0 0;
   opacity: var(--focus-level);
   transition: opacity 160ms ease-out;
   pointer-events: none;

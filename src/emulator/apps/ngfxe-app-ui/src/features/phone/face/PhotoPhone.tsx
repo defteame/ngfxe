@@ -75,8 +75,12 @@ import { shadeMask } from "../../../model/skin/shade";
 import { diag, diagNow } from "../../../shared/lib/diag";
 
 /** How many times smaller than it is shown a picture's shadow is drawn. Its blur is 10 to 16 CSS pixels, so the picture
- *  stays the same to three levels of 255; the glow's near one is 1.5, and it is drawn as it is shown. */
+ *  stays the same to three levels of 255. */
 const SHADOW_SMALL = 4;
+
+/** The same of its typing glow, whose near blur is 1.5 CSS pixels: as small as leaves that blur two device pixels, so
+ *  half as wide and as high on a phone's screen of three device pixels a CSS pixel, and as it is shown on a monitor. */
+const glowSmall = (dpr: number) => Math.max(1, Math.floor((1.5 * dpr) / 2));
 
 /** The style that lays `mask` (`shadeMask`) over the whole of a picture's box. */
 function maskedBy(mask: string): CSSProperties {
@@ -435,9 +439,9 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
       />
     );
   const mask = shown === null ? null : `url("${shown}")`;
-  // the picture's silhouette in its place: its shadow drawn `small` times smaller and shown as much larger
+  // the picture's silhouette in its place: its shadow and its glow drawn `small` times smaller and shown as much larger
   // (`Face.module.css`), as a browser holds several copies of what it filters at the size it is laid out at; the vibra
-  // look's anchor and the glow as they are
+  // look's anchor as it is
   const silhouette = (small: number) =>
     ({
       left: `${L.cardPad}px`,
@@ -466,7 +470,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             [
               [styles.photoShadow, SHADOW_SMALL],
               [styles.photoVibra, 1],
-              [styles.photoGlow, 1],
+              [styles.photoGlow, glowSmall(dpr)],
             ] as const
           ).map(([layer, small]) => (
             <div

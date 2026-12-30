@@ -34,7 +34,7 @@ const STEPS = 20;
 const MB = 1024 * 1024;
 
 /** The ceilings, MB (module head). */
-export const CAPS = { fit: 52, large: 105, core: 2, webkit: 700, kept: 200 };
+export const CAPS = { fit: 40, large: 70, core: 2, webkit: 700, kept: 200 };
 
 /** A step of the size: Ctrl and the wheel over the stage. */
 const WHEEL = (dir) =>
