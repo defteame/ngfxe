@@ -95,6 +95,9 @@ const MARKED = `(() => {
   return true;
 })()`;
 
+/** The mark in the bar as it is now. The bar of another window may be another element, so each window asks anew. */
+const marked = (p) => until(() => p.eval(MARKED), 15000, "the diagnostics mark");
+
 /** The figure beside the speed's gauge, or none: the phone stands still and has none of its own. */
 const says = (figure) => `(() => {
   const speed = document.querySelector("footer [data-speed]");
@@ -320,6 +323,7 @@ async function live({ page, url, windows, finger, settled, shots }) {
         await windowOf(p, WINDOWS[w]);
         await settled(p);
         await barBack(p);
+        await marked(p);
         await p.eval(says("99 %"));
         const what = `live ${w} ${mark}`;
         const bar = await settled(p);
@@ -361,7 +365,6 @@ async function live({ page, url, windows, finger, settled, shots }) {
       return Boolean(now?.camera && now.mic);
     };
     await until(async () => (await used()) || null, 30000, "the phone's status naming both");
-    await until(() => p.eval(MARKED), 15000, "the diagnostics mark");
     await walk("in use");
     // the computer's bar has the button that lets them go
     await windowOf(p, WINDOWS["1280x800"]);
@@ -425,6 +428,7 @@ export async function barEven({ page, url, opt }) {
           await windowOf(p, WINDOWS[w]);
           await settled(p);
           await barBack(p);
+          if (what[1] === "marked") await marked(p);
           const at = [id, w, ...what].join(" ");
           let first = null;
           for (const figure of FIGURES) {
@@ -458,12 +462,11 @@ export async function barEven({ page, url, opt }) {
         await windowOf(p, WINDOWS[windows[0]]);
         // the phone stands still (`still`), so no report of its own writes the figure anew
         await start(p, phone);
-        await until(() => p.eval(MARKED), 15000, "the diagnostics mark");
         // as it is met, its lid's button in full where there is room, then opened, then closed again
         const steps = phone.opens === true ? ["new", "open", "closed"] : ["new"];
         for (const mark of ["marked", "plain"]) {
           if (mark === "plain") {
-            await p.eval(`document.getElementById("ngfxe-diag-mark").remove()`);
+            await p.eval(`document.getElementById("ngfxe-diag-mark")?.remove()`);
             await sleep(200);
           }
           for (const step of mark === "marked" ? steps : steps.slice(-1)) {
