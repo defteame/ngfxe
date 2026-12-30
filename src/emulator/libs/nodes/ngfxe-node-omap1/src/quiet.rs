@@ -3,10 +3,24 @@
 //! Accesses that end nothing. The run stops after an instruction that reached a model, for the device phase to take in
 //! what the access moved ([`crate::node`]). An access that moved nothing a phase looks at leaves it nothing to do: the
 //! MPU goes on, and the phase comes at the next due as if there had been no access. Software waits for the DiskOnChip,
-//! the 32 kHz timer and a UART's transmitter by such reads, millions a second in the chip's start.
+//! the 32 kHz timer and a UART's transmitter by such reads, millions a second in the chip's start. EPOC waits for some
+//! microseconds by an MPU timer: it writes the clock manager's registers as they stand, stops the timer, loads and
+//! starts it and reads its count until it is 0, 19 accesses a wait and 2,500 waits in the first third of a second after
+//! a touch \[C: the 7710's accesses counted\]. The start alone moves something.
 //!
-//! **What moves nothing**: an access to one of these models after which its next due and its line are what they were and
-//! no effect is queued ([`Devs::rest`]). What a model holds may move, as the DiskOnChip's place in a page does.
+//! **What moves nothing**: an access to one of these models after which its next due and its lines are what they were
+//! and no effect is queued ([`Devs::rest`]). What a model holds may move, as the DiskOnChip's place in a page does.
+//!
+//! | Model | Accesses | What a phase looks at |
+//! |---|---|---|
+//! | the DiskOnChip | all | its due, its line |
+//! | the 32 kHz timer, the MicroWire | reads | its due |
+//! | an MPU timer | all | its due |
+//! | a UART | reads of `LSR` | its due |
+//! | an interrupt handler | all | its two outputs |
+//! | the clock manager | reads; writes of `ARM_CKCTL`, `ARM_IDLECT1` and `ARM_IDLECT2` | the register's value |
+//!
+//! Every effect a model queues, a net's edge among them, is seen beside these.
 //!
 //! **Exact.** The access lies before the end of the batch, which is no later than the next due, so the phase left out
 //! would have found no model due; the DSP does not run, so there is nothing to bring to the access's time; and an
@@ -16,7 +30,8 @@
 #[cfg(mpu_xlat)]
 use ngfxe_emu_core::Width;
 use ngfxe_emu_core::{Effects, EffectsMark, Time, Timed};
-use ngfxe_ip_omap::omap1::uart;
+use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ, Intc};
+use ngfxe_ip_omap::omap1::{clocks, uart};
 
 use crate::devs::Devs;
 #[cfg(mpu_xlat)]
@@ -28,9 +43,23 @@ use crate::map::Answer;
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Rest {
     due: Time,
-    /// Its line to the board: held, and pulsed.
+    /// Its lines: held and pulsed to the board, or an interrupt handler's two outputs.
     line: (bool, bool),
+    /// The clock manager's register, whose orders a phase carries out.
+    clocks: u32,
     queued: EffectsMark,
+}
+
+/// Whether an access at `off` of the model `what` (`write`: a store) may end nothing.
+#[inline]
+const fn may(what: Answer, off: u32, write: bool) -> bool {
+    match what {
+        Answer::BootDevice | Answer::Timer(_) | Answer::Level1 | Answer::Level2 => true,
+        Answer::Timer32k | Answer::Uwire => !write,
+        Answer::Uart(_) => !write && off & !3 == uart::LSR,
+        Answer::Clkm => !write || matches!(off & !3, clocks::CKCTL | clocks::IDLECT1 | clocks::IDLECT2),
+        _ => false,
+    }
 }
 
 impl Devs {
@@ -38,22 +67,31 @@ impl Devs {
     /// accesses all end the batch.
     #[inline]
     pub(crate) fn rest(&self, what: Answer, off: u32, write: bool, fx: &Effects) -> Option<Rest> {
-        let (due, line) = match what {
+        if !may(what, off, write) {
+            return None;
+        }
+        let mut r = Rest {
+            due: Time::NEVER,
+            line: (false, false),
+            clocks: 0,
+            queued: fx.mark(),
+        };
+        let outputs = |i: &Intc| (i.out(IRQ), i.out(FIQ));
+        match what {
             Answer::BootDevice => {
                 let doc = self.doc.as_ref()?;
-                (doc.next_due(), (doc.asks(), doc.pulsed()))
+                (r.due, r.line) = (doc.next_due(), (doc.asks(), doc.pulsed()));
             }
-            Answer::Timer32k if !write => (self.timer32k.next_due(), (false, false)),
-            Answer::Uart(n) if !write && off & !3 == uart::LSR => {
-                (self.uarts[usize::from(n) % 3].next_due(), (false, false))
-            }
+            Answer::Timer32k => r.due = self.timer32k.next_due(),
+            Answer::Timer(n) => r.due = self.timers[usize::from(n) % 3].next_due(),
+            Answer::Uart(n) => r.due = self.uarts[usize::from(n) % 3].next_due(),
+            Answer::Uwire => r.due = self.uwire.next_due(),
+            Answer::Level1 => r.line = outputs(&self.level1),
+            Answer::Level2 => r.line = outputs(&self.level2),
+            Answer::Clkm => r.clocks = self.clkm.value(off),
             _ => return None,
-        };
-        Some(Rest {
-            due,
-            line,
-            queued: fx.mark(),
-        })
+        }
+        Some(r)
     }
 }
 
@@ -81,7 +119,10 @@ impl Fab {
             return false;
         };
         let off = pa.wrapping_sub(r.base);
-        let rests = |dev| self.d.rest(answer(dev).1, off, write, &self.cx.fx).is_some();
+        let rests = |dev| match answer(dev).1 {
+            Answer::BootDevice => self.d.doc.is_some(),
+            what => may(what, off, write),
+        };
         r.accepts(w) && r.dev.is_some_and(rests)
     }
 
@@ -100,6 +141,8 @@ mod tests {
     use ngfxe_cpu_arm::ArmBus as _;
     use ngfxe_emu_bus::{Le, Stores, View};
     use ngfxe_emu_core::{AddrSpace, Ctx, Origin, Time, ViewId};
+    use ngfxe_ip_omap::omap1::clocks::Orders;
+    use ngfxe_ip_omap::omap1::intc::{self, IRQ};
 
     use super::Fab;
     use crate::boot::Boot;
@@ -129,5 +172,26 @@ mod tests {
         assert!(f.d.rested && f.cx.fx.take_touched());
         f.quiet = true;
         assert!(f.may_rest() && !f.d.rested);
+
+        // a register of the clocks written as it stands orders nothing; another value does
+        let clocks = base(Answer::Clkm);
+        let stands = f.d.clkm.value(0);
+        f.write32(clocks, stands, &Origin::default());
+        assert!(!f.cx.fx.touched() && f.d.clkm.take_orders() == Orders::NONE);
+        f.write32(clocks, stands ^ 1, &Origin::default());
+        assert!(f.cx.fx.take_touched() && f.d.clkm.take_orders() == Orders::CLOCKS);
+
+        // a handler's mask moves its output only where a source asks
+        let handler = base(Answer::Level1) + intc::MIR;
+        f.write32(handler, !0x20, &Origin::default());
+        assert!(!f.cx.fx.touched(), "no source asks");
+        f.write32(handler, !0, &Origin::default());
+        f.d.level1.pulse(5);
+        assert!(!f.cx.fx.touched());
+        f.write32(handler, !0x20, &Origin::default());
+        assert!(f.cx.fx.take_touched() && f.d.level1.out(IRQ));
+        f.d.level2.pulse(5);
+        f.write32(base(Answer::Level2) + intc::MIR, !0x20, &Origin::default());
+        assert!(f.cx.fx.take_touched() && f.d.level2.out(IRQ));
     }
 }

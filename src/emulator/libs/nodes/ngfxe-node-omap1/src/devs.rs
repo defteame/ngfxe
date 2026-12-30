@@ -728,6 +728,10 @@ impl DeviceSet for Devs {
             self.catch.access(row, a, value, fx);
         });
         self.rested = rest.is_some() && rest == self.rest(what, a.off, true, fx);
+        if self.rested && what == Answer::Clkm {
+            // the register as it stood: the clocks it orders are the tree's
+            let _ = self.clkm.take_orders();
+        }
         if what == Answer::Level2 {
             self.nets().cascade();
         }

@@ -908,11 +908,86 @@ fn waits_by_reading() -> Omap1Node {
     node(&a.done(), vec![])
 }
 
+/// A program of the privileged mode with the MMU on that waits as EPOC's drivers do, by timer 2's count: the clock
+/// manager's registers written as they stand, the timer stopped, loaded, started and read until it is 0. Then both
+/// interrupt handlers let a request out and take the next, a frame goes by the MicroWire, its status read meanwhile,
+/// and the timers' clock changes, again and again.
+fn waits_as_a_driver() -> Omap1Node {
+    const TIMER2: u32 = 0xFFFE_C600;
+    const LEVEL2: u32 = 0xFFFE_0000;
+    // MVN r3, #0; ADD r6, r6, r3
+    const ONES: u32 = 0xE3E0_3000;
+    const SUM: u32 = 0xE086_6003;
+    let mut p = Asm::default();
+    p.load(0, CLKM)
+        .load(1, TIMER2)
+        .load(2, RESULT)
+        .load(8, LEVEL1)
+        .load(9, LEVEL2)
+        .load(10, uwire::BASE);
+    // the timers' clock, the peripherals' and the reference on; the MicroWire's
+    p.put16(0, clocks::IDLECT2, 0x0086)
+        .put16(10, uwire::SR3, u32::from(uwire::CLK_EN))
+        .mov(6, 0)
+        .mov(7, 0);
+    let again = p.here();
+    for off in [clocks::CKCTL, clocks::IDLECT1, clocks::IDLECT2] {
+        p.ldrh(3, 0, off).strh(3, 0, off).op(SUM);
+    }
+    p.ldr(3, 1, 0)
+        .op(0xE3C3_3001) // BIC r3, r3, #1
+        .str(3, 1, 0)
+        .mov(3, 30)
+        .str(3, 1, 4)
+        .ldr(3, 1, 0)
+        .op(0xE383_3021) // ORR r3, r3, #0x21
+        .str(3, 1, 0);
+    let count = p.here();
+    p.ldr(3, 1, 8)
+        .add(6, 1)
+        .op(0xE353_0000) // CMP r3, #0
+        .branch(1, count);
+    // level 1: the timer's request seen, let out, taken and ended
+    p.ldr(3, 8, intc::ITR).op(SUM);
+    p.mov(3, 0).str(3, 8, intc::MIR);
+    p.ldr(3, 8, intc::SIR_IRQ).op(SUM);
+    p.mov(3, 1).str(3, 8, intc::CONTROL);
+    p.op(ONES).str(3, 8, intc::MIR);
+    p.ldr(3, 8, intc::MIR).str(3, 8, intc::MIR);
+    // level 2: one of the software's, on to level 1's source 0
+    p.load(3, !0x20).str(3, 9, intc::MIR);
+    p.mov(3, 0x20).str(3, 9, intc::ISR);
+    p.ldr(3, 9, intc::SIR_IRQ).op(SUM);
+    p.ldr(3, 8, intc::ITR).op(SUM);
+    p.mov(3, 1).str(3, 9, intc::CONTROL);
+    p.op(ONES).str(3, 9, intc::MIR);
+    p.mov(3, 0).str(3, 8, intc::ITR);
+    // eight bits out
+    p.put16(10, uwire::TDR, 0x5500)
+        .put16(10, uwire::CSR, u32::from(uwire::START) | 8 << 5)
+        .mov(4, 8);
+    let goes = p.here();
+    p.ldrh(3, 10, uwire::CSR)
+        .op(SUM)
+        .op(0xE254_4001) // SUBS r4, r4, #1
+        .branch(1, goes)
+        .ldrh(3, 10, uwire::TDR)
+        .op(SUM);
+    // the timers from DPLL1, or from the reference
+    p.ldrh(3, 0, clocks::CKCTL)
+        .op(0xE223_3A01) // EOR r3, r3, #0x1000
+        .strh(3, 0, clocks::CKCTL);
+    p.add(7, 1).str(7, 2, 0).str(6, 2, 4).branch(14, again);
+    privileged(&p.done())
+}
+
 #[test]
 fn an_access_that_moves_nothing_leaves_the_state_as_every_phase_would() {
     for (what, make) in [
         ("the timer and the UART", waits_by_reading as fn() -> Omap1Node),
         ("the DiskOnChip", finds_the_disk_on_chip as fn() -> Omap1Node),
+        ("a driver's wait", waits_as_a_driver as fn() -> Omap1Node),
+        ("a timer's interrupts", busy as fn() -> Omap1Node),
     ] {
         let (mut quiet, mut every) = (make(), make());
         every.fab_mut().quiet = false;
@@ -1143,11 +1218,8 @@ fn a_read_of_the_disk_on_chip_takes_what_its_chip_select_is_set_to() {
     assert!((more - 16.0).abs() < 0.1, "{more} cycles more");
 }
 
-/// A program of the privileged mode with the MMU on that resets the DiskOnChip's flash and waits for it, reads and writes
-/// its registers and its data port, and reads the 32 kHz timer's count, again and again.
-fn reaches_devices() -> Omap1Node {
-    const DOC: u32 = 0x2000_0000;
-    const TIMER32K: u32 = 0xFFFB_9000;
+/// A node with a DiskOnChip that runs `program` at [`TEXT`] in the privileged mode, the MMU on.
+fn privileged(program: &[u32]) -> Omap1Node {
     let mut a = Asm::default();
     a.load(0, TABLE)
         .op(0xEE02_0F10) // MCR p15, 0, r0, c2, c0
@@ -1161,6 +1233,30 @@ fn reaches_devices() -> Omap1Node {
         .op(0xE1A0_0000)
         .load(15, TEXT);
 
+    let mut table = vec![0u32; 4096];
+    let section = |pa: u32| pa & 0xFFF0_0000 | 0xC12;
+    table[0x100] = section(SDRAM_BASE);
+    table[0x101] = section(TEXT_AT);
+    table[0x200] = section(0);
+    table[0x500] = TEXT_AT | 0x812 | 1 << 5 | 0xC;
+    table[0xFFF] = section(0xFFF0_0000);
+    let start = Start {
+        pieces: vec![
+            (CODE, bytes(&a.done())),
+            (TABLE, bytes(&table)),
+            (TEXT_AT, bytes(program)),
+        ],
+        entry: CODE,
+        ..Start::default()
+    };
+    support::doc_node_of(start, LaidMedia::default()).unwrap()
+}
+
+/// A program of the privileged mode with the MMU on that resets the DiskOnChip's flash and waits for it, reads and writes
+/// its registers and its data port, and reads the 32 kHz timer's count, again and again.
+fn reaches_devices() -> Omap1Node {
+    const DOC: u32 = 0x2000_0000;
+    const TIMER32K: u32 = 0xFFFB_9000;
     let mut p = Asm::default();
     let put = |p: &mut Asm, puts: &[(u32, u32)]| {
         for &(r, v) in puts {
@@ -1203,38 +1299,27 @@ fn reaches_devices() -> Omap1Node {
         .str(7, 2, 0)
         .str(6, 2, 0x100)
         .branch(14, outer);
-
-    let mut table = vec![0u32; 4096];
-    let section = |pa: u32| pa & 0xFFF0_0000 | 0xC12;
-    table[0x100] = section(SDRAM_BASE);
-    table[0x101] = section(TEXT_AT);
-    table[0x200] = section(0);
-    table[0x500] = TEXT_AT | 0x812 | 1 << 5 | 0xC;
-    table[0xFFF] = section(0xFFF0_0000);
-    let start = Start {
-        pieces: vec![
-            (CODE, bytes(&a.done())),
-            (TABLE, bytes(&table)),
-            (TEXT_AT, bytes(&p.done())),
-        ],
-        entry: CODE,
-        ..Start::default()
-    };
-    support::doc_node_of(start, LaidMedia::default()).unwrap()
+    privileged(&p.done())
 }
 
 /// The devices' registers that the blocks reach themselves leave the state of the interpreted machine, those that move
 /// something among them; a run that is undone to be checked reaches none.
 #[test]
 fn the_registers_a_block_reaches_leave_the_state_of_the_interpreted_machine() {
+    for make in [reaches_devices as fn() -> Omap1Node, waits_as_a_driver] {
+        reached_from_blocks(make);
+    }
+}
+
+fn reached_from_blocks(make: fn() -> Omap1Node) {
     let setup = MpuXlatSetup {
         hot: 2,
         here: true,
         ..MpuXlatSetup::default()
     };
-    let mut plain = reaches_devices();
+    let mut plain = make();
     let mut others = [MpuXlatMode::On, MpuXlatMode::Check].map(|mode| {
-        let mut n = reaches_devices();
+        let mut n = make();
         n.set_mpu_xlat(mode, setup).unwrap();
         (mode, n)
     });
