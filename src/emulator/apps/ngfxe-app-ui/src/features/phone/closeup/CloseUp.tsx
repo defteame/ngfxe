@@ -302,7 +302,8 @@ export function CloseUp({
     const at = boxOf(area.current);
     if (at === undefined) return;
     // over the keys under the display; where they are at its sides, over the display's own foot
-    const under = Math.min(layout.display.y + layout.display.h, at.height - FOOT);
+    const { x, y, w, h } = layout.display;
+    const under = Math.min(y + h, at.height - FOOT);
     setToasts(
       rail !== null
         ? {
@@ -314,6 +315,7 @@ export function CloseUp({
                 heldBox(lies, free, { x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height }),
               ),
             bar: null,
+            over: under < y + h && lies === 0 ? { left: at.left + x, top: at.top + y, width: w, height: h } : null,
             quiet: bars.quiet,
           }
         : {

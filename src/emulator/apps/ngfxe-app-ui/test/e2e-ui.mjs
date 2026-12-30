@@ -755,8 +755,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
   }
 
   /** Beside a phone on its side, in each way it is shown: two notices held and counted on the arrow, none drawn; then an
-   *  error's toast, over no key, no display and not the arrow, which brings the bar back at its press; the toast clear
-   *  of all still. */
+   *  error's toast, whole on the page, over no key and not the arrow, which brings the bar back at its press; the same
+   *  still. The phone leaves nothing clear there but its display's foot. */
   async function toastOnSide() {
     const rows = [];
     for (const way of ["as-large", "as-whole"]) {
@@ -778,6 +778,9 @@ export function uiScenes({ page, opt, url, withQuery }) {
             held: corner.querySelector("[data-held-notices]")?.dataset.heldNotices ?? "0",
             away: corner.hasAttribute("data-away"),
             free: toggle.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+            stands: toasts.every((t) => t.left >= 0 && t.top >= 0 && t.right <= innerWidth && t.bottom <= innerHeight &&
+              ![...document.querySelectorAll("[data-phone-keys] [data-key]")].some((k) => box(k).width > 0 && over(t, box(k))) &&
+              !over(t, r) && !(bar.closest("[inert]") === null && over(t, box(bar)))),
             under: toasts.flatMap((t) => [
               ...[...document.querySelectorAll("[data-phone-keys] :is([data-key], [data-lcd], [data-sub-display])")]
                 .filter((k) => box(k).width > 0 && over(t, box(k))).map((k) => k.dataset.key ?? "the display"),
@@ -820,11 +823,11 @@ export function uiScenes({ page, opt, url, withQuery }) {
             error.toasts.length === 1 &&
             error.away &&
             error.free &&
-            error.under.length === 0 &&
+            error.stands &&
             !back.away &&
             back.free &&
             back.toasts.length >= 1 &&
-            back.under.length === 0 &&
+            back.stands &&
             errors.length === 0,
           quiet,
           error,

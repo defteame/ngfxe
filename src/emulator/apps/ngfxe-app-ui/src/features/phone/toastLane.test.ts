@@ -163,6 +163,28 @@ describe("the toasts' lane", () => {
     expect([high.left + high.width, high.width]).toEqual([head.left - 4, L.width]);
   });
 
+  it("stands over the display, at its foot, where nothing is clear, and never beyond the page", () => {
+    const L = TOAST_LANE;
+    const none = () => false;
+    const words = () => 60;
+    // a phone that fills a page on its side, its keys round the display
+    const stage = { left: 0, top: 0, width: 844, height: 390 };
+    const over = { left: 119, top: 79, width: 594, height: 297 };
+    const lane = laneOf({ stage, clear: none, bar: null, over }, true, [], words, true);
+    expect(lane).toMatchObject({ left: 119 + 594 - L.inset - L.width, width: L.width, foot: 79 + 297 - L.inset });
+    expect(lane.top).toBeGreaterThanOrEqual(over.top);
+    // where the hidden bars' arrow is in its way, or a display too small for it: the stage's corner
+    const arrow = { left: 680, top: 300, width: 24, height: 44 };
+    const corner = { top: L.inset, width: L.width };
+    expect(laneOf({ stage, clear: none, bar: null, over }, true, [arrow], words)).toMatchObject(corner);
+    const small = { ...over, width: L.width };
+    expect(laneOf({ stage, clear: none, bar: null, over: small }, true, [], words)).toMatchObject(corner);
+    // the page's last strip, lower than the toast: up from the page's end, its words whole
+    const strip = { left: 0, top: 334, width: 844, height: 56 };
+    const high = laneOf({ stage: strip, clear: none, bar: null }, true, [], words);
+    expect(high.top + high.height).toBe(390 - L.inset);
+  });
+
   it("keeps a toast that stays as wide as is clear, and on a phone never in the bar's band nor over its controls", () => {
     const L = TOAST_LANE;
     const right = 352 + 672 - L.inset;

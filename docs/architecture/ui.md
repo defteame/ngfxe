@@ -949,8 +949,9 @@ The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) a
 7. Toasts cover no primary action, and never the running phone's keys or screens.
 
    - The running phone's view gives the kit its room (`useToastRoom`), and the kit's `toastLane` places each toast
-     where it covers nothing, short of the hidden bars' arrow. A notice that is no error is held while the phone has the
-     whole screen.
+     where it covers nothing, short of the hidden bars' arrow. A phone that fills a page on its side leaves no such
+     place: an error's toast stands over the foot of its display there, over no key. A notice that is no error is held
+     while the phone has the whole screen.
    - A menu or a popover that opens over a toast has it step aside, once, as it opens. The toast then stays where it
      stepped, so nothing moves under the pointer as the menu closes.
    - On a phone's window, words no clear lane holds stand across the whole bar, rising from its foot. They stand over

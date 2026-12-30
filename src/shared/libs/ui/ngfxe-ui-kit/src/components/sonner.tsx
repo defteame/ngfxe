@@ -86,6 +86,8 @@ export interface ToastRoom {
   stage: ToastBox;
   clear: (box: ToastBox) => boolean;
   bar: ToastBox | null;
+  /** The display of a phone that leaves no place clear: a toast stands over its foot, never over a key. */
+  over?: ToastBox | null;
   /** A notice that is no error held, not drawn. */
   quiet?: boolean;
   /** Narrower than a notice: its words take the lane's whole width, under its close, with no icon. */
@@ -249,11 +251,17 @@ export function toastLane(
       along(line) ?? along(line, true) ?? along(line, false, L.narrow * 0.7) ?? along(line, true, L.narrow * 0.7);
     if (s) return { left: s.left, top: s.top, width: s.width, height: s.height, compact: s.height === L.band };
   }
-  // nowhere clear (no stage measured has come to it): the stage's top right corner
+  // nowhere clear: over the display's foot, at its right; else the stage's top right corner, short of the stage's end
   const w = Math.min(L.width, stage.width - 2 * L.inset);
   const compact = phone && need(w) <= L.band;
   const height = compact ? L.band : tall(w, L.height);
-  const top = stage.top + L.inset;
+  const { over = null } = room;
+  if (over !== null && over.width >= w + 2 * L.inset && over.height >= height + 2 * L.inset) {
+    const foot = over.top + over.height - L.inset;
+    const b = { left: over.left + over.width - L.inset - w, top: foot - height, width: w, height };
+    if (!avoid.some((a) => overlaps(a, b))) return { ...b, compact, foot };
+  }
+  const top = Math.min(stage.top + L.inset, stage.top + stage.height - L.inset - height);
   const right = end({ left: stage.left + stage.width - L.inset - w, top, width: w, height });
   return { left: Math.max(stage.left + L.inset, right - w), top, width: w, height, compact };
 }

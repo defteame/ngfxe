@@ -54,6 +54,7 @@ import {
   fitScale,
   floatingSets,
   keysClear,
+  largestScreen,
   overhang,
   posesFit,
   standsIn,
@@ -574,6 +575,7 @@ export function StageArea({
       height: box.height - docks.bottom,
     };
     const rest = !bars.shown;
+    const screen = lies === 0 ? largestScreen(scene, room) : null;
     setToasts({
       stage: at,
       clear: larger
@@ -583,6 +585,7 @@ export function StageArea({
             return keysClear(scene, room, heldBox(lies, free, over));
           },
       bar: bands?.at("top")?.(rest) ?? bands?.at("bottom")?.(rest) ?? null,
+      over: screen && { left: at.left + screen.x, top: at.top + screen.y, width: screen.w, height: screen.h },
       // the phone on the whole screen: a notice that is no error is held for the menu's badge, never drawn over it
       quiet: bars.quiet,
     });

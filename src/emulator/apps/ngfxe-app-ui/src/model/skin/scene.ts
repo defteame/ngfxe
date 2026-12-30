@@ -466,6 +466,16 @@ export function keysClear(scene: Pick<Scene, "w" | "h" | "items">, room: Pick<Ro
   );
 }
 
+/** The largest display of a scene centred in the stage (stage pixels from its top left corner); null without one. */
+export function largestScreen(
+  scene: Pick<Scene, "w" | "h" | "items">,
+  room: Pick<Room, "width" | "height">,
+): Box | null {
+  const boxes = scene.items.flatMap((i) => i.screens.map((d) => d.box));
+  const at = boxes.reduce<Box | null>((most, b) => (most !== null && most.w * most.h >= b.w * b.h ? most : b), null);
+  return at && { ...at, x: at.x + (room.width - scene.w) / 2, y: at.y + (room.height - scene.h) / 2 };
+}
+
 /** A size, CSS pixels: what floats on the stage as its shell measured it (the chrome's own, never the model's). */
 export interface Size {
   w: number;
