@@ -69,7 +69,7 @@ describe("the status card", () => {
       ["Keypad light", "Off"],
       ["Vibra", "Off"],
       ["Sound", "Silent"],
-      ["Battery", "Full (3.95 V, never drains)"],
+      ["Battery", "Full, never drains"],
       ["Network", "Test cell"],
       ["Call", "None"],
       ["Speed", "Realtime"],
@@ -91,8 +91,8 @@ describe("the status card", () => {
     expect(statusRows({ ...s, battery_cell: true, battery_permille: 805, charger: true })[5]?.value).toBe(
       "80.5 %, charger in",
     );
-    expect(statusRows({ ...s, vbat_mv: 4005, charging: true })[5]).toMatchObject({
-      value: "Full (4.00 V, never drains), charging",
+    expect(statusRows({ ...s, vbat_mv: 4584, charging: true })[5]).toMatchObject({
+      value: "Full, never drains, charging",
       tone: "on",
     });
     // charging a battery too empty to start: off, as the head says, whatever its power says

@@ -90,8 +90,8 @@ export function statusRows(
     const tail = s.charging ? ", charging" : s.charger ? ", charger in" : "";
     battery = `${Math.floor(s.battery_permille / 10)}.${s.battery_permille % 10} %${tail}`;
   } else {
-    const cents = String(Math.floor((s.vbat_mv % 1000) / 10)).padStart(2, "0");
-    battery = `Full (${Math.floor(s.vbat_mv / 1000)}.${cents} V, never drains)${s.charging ? ", charging" : ""}`;
+    // no voltage: the boards' reading of a full battery is a stand-in, and some are above what a cell has
+    battery = `Full, never drains${s.charging ? ", charging" : ""}`;
   }
   rows.push({ label: "Battery", value: battery, tone: s.charging ? "on" : "text" });
   switch (netOf(s)) {
