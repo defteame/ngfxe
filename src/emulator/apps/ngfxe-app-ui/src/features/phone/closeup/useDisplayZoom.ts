@@ -214,8 +214,8 @@ export function useDisplayZoom({
           const { on, home } = latest.current;
           const across = { at: from.x - from.u * on.at.w, long: on.at.w };
           const down = { at: from.y - from.v * on.at.h, long: on.at.h };
-          by.x = keptIn(across, { at: 0, long: on.view.w }, home.x, from.x, k, by.x);
-          by.y = keptIn(down, { at: 0, long: on.view.h }, home.y, from.y, k, by.y);
+          by.x = keptIn(across, { at: 0, long: on.pane.w }, home.x, from.x, k, by.x);
+          by.y = keptIn(down, { at: 0, long: on.pane.h }, home.y, from.y, k, by.y);
         }
         held.current = { in: latest.current.kept, at: { ...from, x: from.x + by.x, y: from.y + by.y } };
         return by;

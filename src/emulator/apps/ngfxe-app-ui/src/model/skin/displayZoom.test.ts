@@ -106,9 +106,9 @@ describe("a display in its frame", () => {
 
   it("gives a scroll bar its room, which may make it larger the other way as well", () => {
     const on = displayIn(frame, fit, { w: 400, h: 190 }, 8, 1);
-    expect([on.view, on.larger, on.at.y]).toEqual([{ w: 300, h: 192 }, { x: true, y: false }, 2]);
+    expect([on.pane, on.larger, on.at.y]).toEqual([{ w: 300, h: 192 }, { x: true, y: false }, 2]);
     const both = displayIn(frame, fit, { w: 400, h: 196 }, 8, 1);
-    expect([both.view, both.larger]).toEqual([
+    expect([both.pane, both.larger]).toEqual([
       { w: 292, h: 192 },
       { x: true, y: true },
     ]);

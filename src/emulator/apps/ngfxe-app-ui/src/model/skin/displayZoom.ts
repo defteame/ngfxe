@@ -69,8 +69,8 @@ export interface DisplayIn {
   /** The frame, in the stage. */
   readonly frame: Box;
   /** What of the frame shows it: all but a scroll bar beside or under it. */
-  readonly view: { readonly w: number; readonly h: number };
-  /** What the frame scrolls over: no smaller than `view`. */
+  readonly pane: { readonly w: number; readonly h: number };
+  /** What the frame scrolls over: no smaller than `pane`. */
   readonly content: { readonly w: number; readonly h: number };
   /** The display's box in that. */
   readonly at: Box;
@@ -98,20 +98,20 @@ export function displayIn(
   // a bar for one way takes room of the other
   if (y && size.w > frame.w - bar + EPS) x = true;
   if (x && size.h > frame.h - bar + EPS) y = true;
-  const view = { w: frame.w - (y ? bar : 0), h: frame.h - (x ? bar : 0) };
-  /** Along one side: the display's place, and how long what holds it is. Smaller than the view it is about the middle it
+  const pane = { w: frame.w - (y ? bar : 0), h: frame.h - (x ? bar : 0) };
+  /** Along one side: the display's place, and how long what holds it is. Smaller than the pane it is about the middle it
    *  has at Fit; larger, scrolled to either end it still begins or ends at a whole pixel. */
-  const side = (over: boolean, edge: number, at: number, long: number, view: number, own: number) => {
-    if (own === long && !over) return { at: at - edge, held: view };
-    const [first, end] = [next(edge, dpr) - edge, last(edge + view, dpr) - edge];
-    if (over) return { at: first, held: first + own + view - end };
-    return { at: Math.max(first, Math.min(near(at + long / 2 - own / 2, dpr) - edge, end - own)), held: view };
+  const side = (over: boolean, edge: number, at: number, long: number, pane: number, own: number) => {
+    if (own === long && !over) return { at: at - edge, held: pane };
+    const [first, end] = [next(edge, dpr) - edge, last(edge + pane, dpr) - edge];
+    if (over) return { at: first, held: first + own + pane - end };
+    return { at: Math.max(first, Math.min(near(at + long / 2 - own / 2, dpr) - edge, end - own)), held: pane };
   };
-  const across = side(x, from.x + frame.x, from.x + fit.x, fit.w, view.w, size.w);
-  const down = side(y, from.y + frame.y, from.y + fit.y, fit.h, view.h, size.h);
+  const across = side(x, from.x + frame.x, from.x + fit.x, fit.w, pane.w, size.w);
+  const down = side(y, from.y + frame.y, from.y + fit.y, fit.h, pane.h, size.h);
   return {
     frame,
-    view,
+    pane,
     content: { w: across.held, h: down.held },
     at: { x: across.at, y: down.at, ...size },
     larger: { x, y },
@@ -128,14 +128,14 @@ export interface Held {
 }
 
 /** The display's middle in the frame's: where it is first shown larger than its frame. */
-export const middleOf = ({ view }: DisplayIn): Held => ({ u: 0.5, v: 0.5, x: view.w / 2, y: view.h / 2 });
+export const middleOf = ({ pane }: DisplayIn): Held => ({ u: 0.5, v: 0.5, x: pane.w / 2, y: pane.h / 2 });
 
 /** How far the frame is scrolled for a held place to be where it is to be, or as near that as there is display. */
-export function scrollTo({ view, content, at, larger, dpr }: DisplayIn, held: Held): { x: number; y: number } {
+export function scrollTo({ pane, content, at, larger, dpr }: DisplayIn, held: Held): { x: number; y: number } {
   const along = (over: boolean, by: number, most: number) => (over ? Math.max(0, Math.min(near(by, dpr), most)) : 0);
   return {
-    x: along(larger.x, at.x + held.u * at.w - held.x, content.w - view.w),
-    y: along(larger.y, at.y + held.v * at.h - held.y, content.h - view.h),
+    x: along(larger.x, at.x + held.u * at.w - held.x, content.w - pane.w),
+    y: along(larger.y, at.y + held.v * at.h - held.y, content.h - pane.h),
   };
 }
 
@@ -169,9 +169,9 @@ export interface DisplaySeen {
   readonly seen: Box;
 }
 
-export function displaySeen({ frame, view, at }: DisplayIn, scroll: { x: number; y: number }): DisplaySeen {
+export function displaySeen({ frame, pane, at }: DisplayIn, scroll: { x: number; y: number }): DisplaySeen {
   const whole = { ...at, x: frame.x + at.x - scroll.x, y: frame.y + at.y - scroll.y };
-  return { whole, seen: within(whole, { x: frame.x, y: frame.y, ...view }) ?? { ...whole, w: 0, h: 0 } };
+  return { whole, seen: within(whole, { x: frame.x, y: frame.y, ...pane }) ?? { ...whole, w: 0, h: 0 } };
 }
 
 /** The part of box `a` that is in `b`; null: none is. */
