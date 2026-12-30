@@ -23,6 +23,8 @@ use ngfxe_usb::cable::{Outcome, Pipe, Report, Request, length};
 use support::{bytes, later_parts, load_from_before, ms, node_of, usb_node_of};
 
 const CODE: u32 = SDRAM_BASE + 0x8000;
+/// [`driver`]'s word that lets it begin, and behind it its sum.
+const WORD: u32 = SDRAM_BASE + 0x1000;
 /// The controller in the MPU's map.
 const BLOCK: u32 = 0xFFFB_4000;
 /// The line on the supply's enable input.
@@ -46,10 +48,15 @@ fn idle() -> Start {
     }
 }
 
-/// The board's node, its MPU in a loop, the chip's configuration as both phones' software leaves it: the pins' supply
-/// says whether a cable is there.
+/// The board's node with its MPU in a loop.
 fn node() -> Omap1Node {
-    let mut n = usb_node_of(idle(), ENABLE).unwrap();
+    node_at(idle())
+}
+
+/// The board's node at `start`, the chip's configuration as both phones' software leaves it: the pins' supply says
+/// whether a cable is there.
+fn node_at(start: Start) -> Omap1Node {
+    let mut n = usb_node_of(start, ENABLE).unwrap();
     config(&mut n, latches::COMP_MODE_CTRL_0, NATIVE);
     config(&mut n, MOD_CONF_CTRL_0, BY_SUPPLY);
     for source in [l2::USB_GENERAL, l2::USB_PACKETS] {
@@ -154,7 +161,12 @@ fn said(what: &str) -> [(String, Vec<u8>); 1] {
 
 /// A phone the PC has reset, addressed and configured, its software at rest.
 fn configured() -> Omap1Node {
-    let mut n = node();
+    configured_at(idle())
+}
+
+/// The same with the software of `start`, which leaves the controller alone until it is told.
+fn configured_at(start: Start) -> Omap1Node {
+    let mut n = node_at(start);
     supply(&mut n, true);
     assert!(cable(&mut n, PlugHow::In));
     let e = u32::from(ENDPOINT) * 4;
@@ -335,18 +347,124 @@ fn a_snapshot_from_before_the_controller_loads_with_it_at_its_reset() {
     assert_eq!(n.panel().usb, Some(false));
 }
 
+/// What `n` saves: each section's name and bytes.
+fn saved(n: &mut Omap1Node) -> Vec<(String, Vec<u8>)> {
+    let names: Vec<String> = n.sections().iter().map(|s| s.name.to_string()).collect();
+    let one = |(i, name)| {
+        let mut w = Saver::new("a node's section");
+        n.visit_section(i, &mut w);
+        (name, w.finish().unwrap())
+    };
+    names.into_iter().enumerate().map(one).collect()
+}
+
+/// A driver that moves the bytes itself once the word at [`WORD`] says so: it lets a packet in, adds up its halfwords
+/// as it takes them from the FIFO, and answers with the sum's low half.
+fn driver() -> Start {
+    const STRH: u32 = 0xE1C1_00B0; // to [r1, #off]
+    const LDRH: u32 = 0xE1D1_00B0;
+    let half = |op: u32, rd: u32, off: u32| op | rd << 12 | (off & 0xF0) << 4 | off & 0xF;
+    let mov = |v: u16| {
+        assert!(v < 256);
+        0xE3A0_3000 | u32::from(v) // MOV r3, #v
+    };
+    let n = u16::from(ENDPOINT);
+    let program = [
+        0xE59F_106C, // LDR r1, the controller's base
+        0xE59F_206C, // LDR r2, the word's
+        0xE592_3000, // LDR r3, [r2]
+        0xE353_0000, // CMP r3, #0
+        0x0AFF_FFFC, // BEQ to the load
+        0xE3A0_5000, // MOV r5, #0
+        // again:
+        mov(n),
+        half(STRH, 3, w2fc::EP_NUM),
+        mov(order::ENABLE),
+        half(STRH, 3, w2fc::CTRL),
+        half(LDRH, 3, w2fc::IRQ_SRC),
+        0xE313_0000 | u32::from(interrupt::EPN_RX), // TST r3, #EPN_RX
+        0x0AFF_FFFC,                                // BEQ to the load
+        mov(interrupt::EPN_RX | interrupt::EPN_TX),
+        half(STRH, 3, w2fc::IRQ_SRC),
+        mov(n | select::FIFO),
+        half(STRH, 3, w2fc::EP_NUM),
+        half(LDRH, 4, w2fc::RXFSTAT),
+        half(LDRH, 3, w2fc::DATA),
+        0xE085_5003, // ADD r5, r5, r3
+        0xE254_4002, // SUBS r4, r4, #2
+        0xCAFF_FFFB, // BGT to the FIFO's load
+        0xE582_5004, // STR r5, [r2, #4]
+        mov(n | select::FIFO | select::TO_HOST),
+        half(STRH, 3, w2fc::EP_NUM),
+        half(STRH, 5, w2fc::DATA),
+        mov(order::ENABLE),
+        half(STRH, 3, w2fc::CTRL),
+        0xEAFF_FFE8, // B again
+        BLOCK,
+        WORD,
+    ];
+    Start {
+        pieces: vec![(CODE, bytes(&program))],
+        entry: CODE,
+        ..Start::default()
+    }
+}
+
+/// The driver's accesses that move nothing a phase looks at end no run, and what it leaves is what a phase after each
+/// of them leaves.
+#[test]
+fn a_driver_that_moves_the_bytes_itself_leaves_the_state_as_every_phase_would() {
+    let pipe = |endpoint| Pipe {
+        address: 1,
+        endpoint,
+        packet: 64,
+        interval: 0,
+    };
+    let mut nodes = [configured_at(driver()), configured_at(driver())];
+    nodes[1].fab_mut().quiet = false;
+    for n in &mut nodes {
+        put(n, w2fc::IRQ_EN, interrupt::EPN_RX);
+        let _ = bus(n).write32(WORD, 1, &Origin::default());
+    }
+    let mut sum = 0_u32;
+    for turn in 0..40_u32 {
+        let data: Vec<u8> = (0..[64, 10, 2, 38][turn as usize % 4])
+            .map(|i| (i * 7 + turn) as u8)
+            .collect();
+        sum += data
+            .chunks(2)
+            .map(|c| u32::from(u16::from_le_bytes([c[0], c[1]])))
+            .sum::<u32>();
+        let answers = nodes.each_mut().map(|n| {
+            let out = Request::Out {
+                pipe: pipe(ENDPOINT),
+                data: &data,
+            };
+            ask(n, &out);
+            // the end of the run falls anywhere in the driver's work
+            wait(n, Time(60_000 + u64::from(turn) * 7_919));
+            let within = saved(n);
+            let back = Request::In {
+                pipe: pipe(ENDPOINT | 0x80),
+                most: 64,
+            };
+            ask(n, &back);
+            wait(n, ms(1));
+            (within, heard(n), saved(n))
+        });
+        let [(within, said, after), (within_every, said_every, after_every)] = answers;
+        assert_eq!(said, said_every);
+        let sent = said.iter().find(|(what, _)| what.starts_with("endpoint 83")).unwrap();
+        assert_eq!(sent.1, (sum as u16).to_le_bytes(), "turn {turn}");
+        for (a, b) in within.iter().chain(&after).zip(within_every.iter().chain(&after_every)) {
+            assert!(a == b, "turn {turn}: {} differs", a.0);
+        }
+    }
+}
+
 /// A node saved with a request on the bus goes on as the one it was saved from.
 #[test]
 fn a_request_under_way_is_saved() {
-    let saved = |n: &mut Omap1Node| -> Vec<(String, Vec<u8>)> {
-        let names: Vec<String> = n.sections().iter().map(|s| s.name.to_string()).collect();
-        let one = |(i, name)| {
-            let mut w = Saver::new("a node's section");
-            n.visit_section(i, &mut w);
-            (name, w.finish().unwrap())
-        };
-        names.into_iter().enumerate().map(one).collect()
-    };
     let mut a = configured();
     let mut b = node();
     let descriptor = Request::Control {

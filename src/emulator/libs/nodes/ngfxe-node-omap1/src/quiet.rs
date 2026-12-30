@@ -6,7 +6,8 @@
 //! the 32 kHz timer and a UART's transmitter by such reads, millions a second in the chip's start. EPOC waits for some
 //! microseconds by an MPU timer: it writes the clock manager's registers as they stand, stops the timer, loads and
 //! starts it and reads its count until it is 0, 19 accesses a wait and 2,500 waits in the first third of a second after
-//! a touch \[C: the 7710's accesses counted\]. The start alone moves something.
+//! a touch \[C: the 7710's accesses counted\]. The start alone moves something. And the drivers move USB's bytes
+//! themselves, two by two through one register: half a million reads for a song of a megabyte.
 //!
 //! **What moves nothing**: an access to one of these models after which its next due and its lines are what they were
 //! and no effect is queued ([`Devs::rest`]). What a model holds may move, as the DiskOnChip's place in a page does.
@@ -19,6 +20,7 @@
 //! | a UART | reads of `LSR` | its due |
 //! | an interrupt handler | all | its two outputs |
 //! | the clock manager | reads; writes of `ARM_CKCTL`, `ARM_IDLECT1` and `ARM_IDLECT2` | the register's value |
+//! | the USB controller | all | the cable's due, its two interrupts; a read, or a write of `DATA`, moves neither |
 //!
 //! Every effect a model queues, a net's edge among them, is seen beside these.
 //!
@@ -35,6 +37,7 @@ use ngfxe_emu_core::Width;
 use ngfxe_emu_core::{Effects, EffectsMark, Time, Timed};
 use ngfxe_ip_omap::omap1::intc::{FIQ, IRQ, Intc};
 use ngfxe_ip_omap::omap1::{clocks, uart};
+use ngfxe_ip_omap::w2fc;
 
 use crate::devs::Devs;
 #[cfg(mpu_xlat)]
@@ -46,7 +49,7 @@ use crate::map::Answer;
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Rest {
     due: Time,
-    /// Its lines: held and pulsed to the board, or an interrupt handler's two outputs.
+    /// Its lines: held and pulsed to the board, an interrupt handler's two outputs, or the USB controller's.
     line: (bool, bool),
     /// The clock manager's register, whose orders a phase carries out.
     clocks: u32,
@@ -57,7 +60,7 @@ pub(crate) struct Rest {
 #[inline]
 const fn may(what: Answer, off: u32, write: bool) -> bool {
     match what {
-        Answer::BootDevice | Answer::Timer(_) | Answer::Level1 | Answer::Level2 => true,
+        Answer::BootDevice | Answer::Timer(_) | Answer::Level1 | Answer::Level2 | Answer::Usb => true,
         Answer::Timer32k | Answer::Uwire => !write,
         Answer::Uart(_) => !write && off & !3 == uart::LSR,
         Answer::Clkm => !write || matches!(off & !3, clocks::CKCTL | clocks::IDLECT1 | clocks::IDLECT2),
@@ -92,6 +95,12 @@ impl Devs {
             Answer::Level1 => r.line = outputs(&self.level1),
             Answer::Level2 => r.line = outputs(&self.level2),
             Answer::Clkm => r.clocks = self.clkm.value(off),
+            // a FIFO's place moves, and no more
+            Answer::Usb if !write || off & !3 == w2fc::DATA => {}
+            Answer::Usb => {
+                r.due = self.socket.as_deref().map_or(Time::NEVER, |s| s.next_due(&self.usb));
+                r.line = (self.usb.general_irq(), self.usb.packets_irq());
+            }
             _ => return None,
         }
         Some(r)
@@ -158,6 +167,7 @@ mod tests {
     use ngfxe_emu_core::{AddrSpace, Ctx, Origin, Time, ViewId};
     use ngfxe_ip_omap::omap1::clocks::Orders;
     use ngfxe_ip_omap::omap1::intc::{self, IRQ};
+    use ngfxe_ip_omap::w2fc;
 
     use super::{Fab, Needs};
     use crate::boot::Boot;
@@ -180,6 +190,16 @@ mod tests {
         assert!(!f.cx.fx.touched(), "the count's read ends nothing");
         f.read32(other, &Origin::default());
         assert!(f.cx.fx.take_touched(), "a clock's read ends the batch");
+
+        // the USB controller's FIFO and its choice of one end nothing; an interrupt let out does
+        let usb = base(Answer::Usb);
+        f.d.usb.set_attached(true);
+        f.write16(usb + w2fc::EP_NUM, w2fc::select::FIFO | 1, &Origin::default());
+        f.read16(usb + w2fc::DATA, &Origin::default());
+        f.write16(usb + w2fc::DATA, 1, &Origin::default());
+        assert!(!f.cx.fx.touched());
+        f.write16(usb + w2fc::IRQ_EN, w2fc::interrupt::STATE, &Origin::default());
+        assert!(f.cx.fx.take_touched() && f.d.usb.general_irq());
 
         // with every phase asked for, the read's own word stays: the next access does not take it
         f.quiet = false;
