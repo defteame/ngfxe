@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { App } from "../app/App";
 import { renderIn, runningStore, started, type Harness } from "../test/harness";
-import { CAME_BACK } from "../model/status/status";
+import { CAME_BACK, CAME_BACK_SHORT } from "../model/status/status";
 import {
   afterClosed,
   AGAIN_MS,
@@ -65,8 +65,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** What the next load of the tab finds: the note's phone, and whether it runs again. */
-async function nextLoad(type: string): Promise<{ key: string | undefined; back: boolean }> {
+/** What the next load of the tab finds: the note's phone, whether it runs again, and what the page `says` of that. */
+async function nextLoad(type: string): Promise<{ key: string | undefined; back: boolean; says?: string }> {
   loadedBy(type);
   const note = takeNote();
   if (note === null) return { key: undefined, back: false };
@@ -75,13 +75,14 @@ async function nextLoad(type: string): Promise<{ key: string | undefined; back: 
   const s = h.store.getState();
   expect(s.closedPhone).toBeNull();
   expect(s.goesOn).toBe(false);
-  return { key: note.key, back: s.phone?.key === note.key };
+  const says = s.notice?.text;
+  return { key: note.key, back: s.phone?.key === note.key, ...(says === undefined ? {} : { says }) };
 }
 
 describe("the note of the running phone", () => {
   it("is found by the next load of a page that was told nothing, once, and leaves the entry's own state", async () => {
     const { key } = await noted();
-    expect(await nextLoad("navigate")).toEqual({ key, back: true });
+    expect(await nextLoad("navigate")).toEqual({ key, back: true, says: CAME_BACK });
     expect(takeNote()).toBeNull();
     expect(window.history.state).toEqual({ other: 1 });
   });
@@ -89,7 +90,7 @@ describe("the note of the running phone", () => {
   it("is found in a tab opened again from its session, whose storage is empty", async () => {
     const { key } = await noted();
     window.sessionStorage.clear();
-    expect(await nextLoad("back_forward")).toEqual({ key, back: true });
+    expect(await nextLoad("back_forward")).toEqual({ key, back: true, says: CAME_BACK });
   });
 
   it("goes when the phone fails", async () => {
@@ -122,14 +123,32 @@ describe("the note of the running phone", () => {
   });
 
   it("is of a page left for the back-forward cache: its phone runs again at Back, not at its address opened anew", async () => {
-    await noted();
+    const { key } = await noted();
     leave(true);
     // back, and loaded again: that second leaving says nothing
     leave(false);
-    expect((await nextLoad("reload")).back).toBe(true);
+    // no browser closed it, and the words don't say so
+    expect(await nextLoad("reload")).toEqual({ key, back: true, says: CAME_BACK_SHORT });
     await noted();
     leave(true);
     expect((await nextLoad("navigate")).back).toBe(false);
+  });
+
+  it("is of a page come back to twice within AGAIN_MS: its phone runs again each time", async () => {
+    const h = await started();
+    watchRunning(h.store);
+    const key = saved(h);
+    await afterClosed(h.store, { key, id: "closed", anew: false });
+    leave(true);
+    loadedBy("reload");
+    const note = takeNote();
+    if (note === null) throw new Error("no note");
+    expect(note).toHaveProperty("back");
+    const next = await started();
+    awaitBack(next.store, note);
+    expect(next.store.getState().goesOn).toBe(true);
+    await afterClosed(next.store, note);
+    expect(next.store.getState()).toMatchObject({ goesOn: false, closedPhone: null, phone: { key } });
   });
 
   it("is of a page that was left, though its word comes after the next load has read the note", async () => {

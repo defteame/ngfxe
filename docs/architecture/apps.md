@@ -266,7 +266,8 @@ a word. `NativeCore::back` lets the phone go on; a program ended in between star
 In a browser no such moment is kept. A page that its browser ended while a phone ran, as one short of memory does,
 starts that phone again as it loads (`src/store/closedPage.ts` of the web app): from power-on, with its memory as last
 saved, and shown at Fit. The bar says so for a moment. Where the page is ended again within ten minutes, or the phone
-keeps no memory, Home offers the phone's Start instead.
+keeps no memory, Home offers the phone's Start instead. A phone whose page was left for another site runs again in the
+same way at Back, where the browser had kept that page.
 
 ### The web app
 
