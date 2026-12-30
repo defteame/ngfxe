@@ -24,14 +24,14 @@
 use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult, Shape};
 use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, Mode, VectorSlot};
 use ngfxe_emu_bus::Device;
-use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Origin, StoreId, Stream, Width};
+use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Effects, Origin, StoreId, Stream, Width};
 use ngfxe_ip_omap::omap1::dsp::dma::{Burst, Element, Place, Port};
 use ngfxe_ip_omap::omap1::dsp::{port, rom};
 use ngfxe_ip_omap::omap1::latches::ENDIANISM;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_tiku::hwe::{self, Flow};
 
-use crate::dsp::{CPU_DOMAIN, DOMAINS};
+use crate::dsp::{CPU_DOMAIN, DOMAINS, Side};
 use crate::dsp_run::Core;
 use crate::fabric::Fab;
 use crate::map::{DSP_CLKM, DSP_MEMORY, MEMORIES, TRAFFIC};
@@ -372,10 +372,12 @@ impl Fab {
             port::LEVEL2 => return at!(&mut side.level2, &near),
             port::DMA => {
                 // the phones' coders lay a channel's registers one by one, 150,000 a second, before they turn it on:
-                // such an access leaves nothing for the node, and the core goes on
-                let (off, queued) = (side.dma.off(word), fx.mark());
+                // such an access leaves nothing for the node, and the core goes on. An event that came between two
+                // runs waits for the first stop, which stays where it is
+                let nothing = |side: &Side, fx: &Effects| side.asks == 0 && side.dma.off(word) && !fx.is_live();
+                let before = nothing(side, fx);
                 let v = at!(&mut side.dma, &near);
-                if !(self.quiet && off && side.dma.off(word) && fx.mark() == queued) {
+                if !(self.quiet && before && nothing(side, fx)) {
                     fx.touch();
                 }
                 return v;

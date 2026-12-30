@@ -16,6 +16,7 @@ use ngfxe_emu_core::surface::Switch;
 use ngfxe_emu_core::xlat::store::Key;
 use ngfxe_emu_core::{Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
+use ngfxe_ip_omap::omap1::mcbsp;
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::operand::{ar_indirect, dual_indirect};
 use ngfxe_isa_c55x::table::Qual;
@@ -200,6 +201,34 @@ fn copies_again(csdp: u16, to: u32) -> Vec<u8> {
     let end = code.len() - 3; // in place of the branch back to IDLE
     code.truncate(end);
     code.extend([0x06, 0xFF, 0xBB]); // B to the first of the ten to a port
+    code
+}
+
+/// A program whose DMA has a word for McBSP1's transmitter at each of its events, on channel 1, and which lays registers
+/// of channel 0, which is off, without end.
+fn paced() -> Vec<u8> {
+    let mut code = vec![0x46, 0x52]; // BCLR C54CM
+    let mut lay = |port: u16, v: u16| {
+        let ([vh, vl], [ph, pl]) = (v.to_be_bytes(), port.to_be_bytes());
+        code.extend([0xFB, 0x51, vh, vl, ph, pl]); // MOV #v, port(#port)
+    };
+    for (port, v) in [
+        (0x0C20, 3 << 9 | 1),
+        (0x0C22, 0),
+        (0x0C24, 0x2000),
+        (0x0C25, 1),
+        (0x0C26, 0x1806), // `DXR1`, a byte's address
+        (0x0C27, 1),
+        (0x0C28, 4),
+        (0x0C29, 1),
+        (0x0C21, 0x1388), // the source post-incremented, block after block, by event 8
+    ] {
+        lay(port, v);
+    }
+    for v in 0..8 {
+        lay(0x0C08, v);
+    }
+    code.extend([0x06, 0xFF, 0xCD]); // B to the first of the eight
     code
 }
 
@@ -1201,6 +1230,33 @@ fn near_phases_leave_what_whole_ones_do() {
             run(&mut whole, Time(t));
             same(&mut near, &mut whole);
         }
+    }
+}
+
+/// An event of the DMA's that came between two runs is served at the DSP's next access to a port, one to a register of a
+/// channel that is off too: not later where such an access ends no run.
+#[test]
+fn an_event_between_two_runs_is_served_as_soon() {
+    let sender = mcbsp::DSP_BASES[0] + mcbsp::SPCR2;
+    for mpu in [Mpu::Polls, Mpu::Sleeps, Mpu::Waits] {
+        let start = || node_beside(mpu, &paced(), 9, true);
+        let (mut near, mut whole) = (start(), start());
+        whole.fab_mut().quiet = false;
+        let mut t = near.now().0 + ms(1).0;
+        for k in 0..16 {
+            t += ms(1).0 / 500 + (k * 7_919) % 10_007;
+            for n in [&mut near, &mut whole] {
+                run(n, Time(t));
+                // out of its reset the transmitter wants a word
+                poke(n, sender, 0);
+                poke(n, sender, mcbsp::RST | 3 << 4);
+            }
+            let t = Time(t + ms(1).0 / 500);
+            run(&mut near, t);
+            run(&mut whole, t);
+            same(&mut near, &mut whole);
+        }
+        assert_eq!(near.fab().d.side.dma.n_elements, 16, "{mpu:?}");
     }
 }
 
