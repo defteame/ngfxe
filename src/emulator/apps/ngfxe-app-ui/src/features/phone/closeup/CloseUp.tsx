@@ -11,6 +11,7 @@ import {
   memo,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -32,15 +33,16 @@ import { keyTip } from "../../../model/skin/keycaps";
 import { keyInfo, keyTitle, ownMark } from "../../../model/skin/keys";
 import { CHEVRON } from "../../../model/skin/marks";
 import type { Presenter } from "../../../model/skin/presenter";
-import { cornerBox, keysClear, shapeBox, type Box, type Scene, type Shape } from "../../../model/skin/scene";
+import { contains, cornerBox, keysClear, shapeBox, type Box, type Scene, type Shape } from "../../../model/skin/scene";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { dimFactor } from "../../../model/status/status";
 import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
-import { boxOf, laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
+import { cn } from "@ngfxe/ui-kit/utils";
+import { boxOf, frameNow, laidPointOf, useLaid } from "@ngfxe/ui-kit/frame";
 import { noteTabWide, TAB_REACH, useFloaters, useFloatProfile } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
-import { useStageRoom } from "../../../shared/layout/room";
+import { bars, safeInsets, useStageRoom } from "../../../shared/layout/room";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
@@ -65,7 +67,7 @@ import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
-import { KeyPrint, together } from "./KeyPrint";
+import { fitted, KeyPrint, printSize, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
 import { KeyboardPicture } from "./KeyboardPicture";
 import type { KeyboardPhoto } from "./photo";
@@ -78,7 +80,10 @@ import { WayOut } from "./WayOut";
 import { WordCopy } from "./WordCopy";
 
 /** What the view decides of a close up beside its room. */
-export type CloseUpChoice = Omit<CloseUpAsk, "w" | "h" | "dpr" | "letters" | "programs" | "photo" | "ends">;
+export type CloseUpChoice = Omit<
+  CloseUpAsk,
+  "w" | "h" | "dpr" | "letters" | "programs" | "photo" | "ends" | "corner" | "foot" | "away"
+>;
 
 interface CloseUpProps {
   /** Where the keys go: the core, or what holds some of them down for the next one. */
@@ -103,6 +108,10 @@ interface CloseUpProps {
 
 /** The widest a notice is on a phone's window held sideways, CSS pixels. */
 const TOAST = 300;
+/** The least height a notice has at the foot of such a window, CSS pixels. */
+const FOOT = 56;
+/** The corners of a key, CSS pixels (`.key`). */
+const CORNER = 6;
 /** What a close up keeps free at both ends where the bar is at neither, CSS pixels. */
 const END = 6;
 
@@ -153,28 +162,44 @@ export function CloseUp({
   const silent = useStorageSilent();
   const rail = useRail();
   // beside the bar the display goes up to it; with the bar hidden its tab has that end of the page, or the strip of its
-  // height at the page's foot
+  // height at the page's foot; in full screen also while the bar is back over the stage, so no key moves as it goes
   const { tab, handle } = useFloaters(useFloatProfile());
-  const stowedTab = !own ? null : stowed ? tab : immersive.away ? handle : null;
+  const stowedTab = !own ? null : stowed ? tab : immersive.on ? handle : null;
   const atFoot = foot === "bottom" ? (stowedTab?.h ?? 0) : 0;
+  const corner = useMemo(
+    () => (stowedTab === null || foot === "bottom" ? null : heldBox(lies, free, cornerBox(free, stowedTab, rail))),
+    [stowedTab, foot, lies, free, rail],
+  );
   const ends = useMemo<CloseUpAsk["ends"]>(() => {
     if (!own || foot === "bottom") return [END, END];
     const [far, near] = [2, Math.max(2, stowedTab?.w ?? 0)];
     return foot === "right" ? [far, near] : [near, far];
   }, [own, foot, stowedTab]);
+  // what the glass keeps for itself at the foot of a page on its side, where nothing is under the stage: all of it, and
+  // how much of that lies under the stage's end, where the display goes on
+  const [kept, setKept] = useState({ foot: 0, under: 0 });
+  useLayoutEffect(() => {
+    const at = boxOf(area.current);
+    const foot = rail === null || lies !== 0 || at === undefined ? 0 : safeInsets().bottom;
+    const past = foot === 0 || at === undefined ? 0 : frameNow().height - at.top - at.height;
+    setKept({ foot: Math.max(0, foot - Math.max(0, past - foot)), under: Math.max(0, Math.min(foot, past)) });
+  }, [area, whole, rail, lies]);
   const layout = useMemo(
     () =>
       closeUpLayout(face, facts, {
         ...choice,
         w: room.width,
-        h: room.height - atFoot,
+        h: room.height - atFoot + kept.under,
         dpr: room.dpr,
         letters,
         programs,
         photo: photo?.photo ?? null,
         ends,
+        corner,
+        foot: kept.foot,
+        away: atFoot > 0 ? Math.max(0, bars().line - atFoot) : 0,
       }),
-    [face, facts, choice, room, atFoot, letters, programs, photo, ends],
+    [face, facts, choice, room, atFoot, letters, programs, photo, ends, corner, kept],
   );
 
   // the canvas a whole number of times the display's own pixels, at least as large as it is shown: drawn smaller than
@@ -234,6 +259,11 @@ export function CloseUp({
       ),
     [layout, facts, face],
   );
+  // the layout's own keys too, as the programs' beside them, or as both of them over the letters
+  const ownSize =
+    layout.programs === null
+      ? words
+      : Math.min(...["Arrows", "Programs"].map((word) => fitted(word, 13, layout.programs?.w ?? 0)));
   const down = (key: number) => isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
   const chr = face.typing?.third;
   const withChr = chr !== undefined && down(chr);
@@ -287,7 +317,8 @@ export function CloseUp({
   useLayoutEffect(() => {
     const at = boxOf(area.current);
     if (at === undefined) return;
-    const under = layout.display.y + layout.display.h;
+    // over the keys under the display; where they are at its sides, over the display's own foot
+    const under = Math.min(layout.display.y + layout.display.h, at.height - FOOT);
     setToasts(
       rail !== null
         ? {
@@ -305,126 +336,158 @@ export function CloseUp({
   }, [area, layout, rail, own, bands, bandsAt, choice.bare]);
   useToastRoom(toasts);
   return (
-    <TapArea
-      lift={ui.lift}
-      ref={area}
-      className="relative min-w-0 flex-1 overflow-clip bg-stage"
-      data-stage-area=""
-      data-surface="stage"
-      data-close-up={arrangement}
-      data-escape={choice.bare ? "leaves" : undefined}
-      {...fingers}
-    >
-      <NoteStripContext value={notes.place}>
-        {silent ? <StorageNote /> : <CardOff covered={sheetOver} />}
-        <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
-        <OffNote covered={sheetOver} onPressed={ui.focusStage} />
-        <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
-        <RestartNote covered={sheetOver} onPressed={ui.focusStage} />
-        <SoundNote quiet={immersive.on} />
-        <TurnHint />
-        <HeldBox turn={lies} room={free}>
-          <div
-            ref={box}
-            className={`${styles.board ?? ""} ${cardOff === null ? "" : cardOffScreens}`}
-            data-phone-keys=""
-            data-lit={untouched.lit ? "" : undefined}
-            role="application"
-            aria-roledescription="phone"
-            aria-label={
-              facts.cells.length > 0 || !facts.display.touch ? "The phone (typing presses its keys)" : "The phone"
-            }
-            tabIndex={0}
-            onPointerDown={() => {
-              ui.focusStage();
-            }}
-          >
+    <>
+      {rail === null ? null : (
+        // the glass beside a notch, where no bar stands: a finger beside a key at the stage's end has that key
+        <TapArea
+          lift={ui.lift}
+          ref={null}
+          className={cn("absolute inset-y-0", rail === "right" ? "left-0 w-(--safe-left)" : "right-0 w-(--safe-right)")}
+          data-beside-stage=""
+          {...fingers}
+        >
+          {null}
+        </TapArea>
+      )}
+      <TapArea
+        lift={ui.lift}
+        ref={area}
+        className="relative min-w-0 flex-1 bg-stage"
+        data-stage-area=""
+        data-surface="stage"
+        data-close-up={arrangement}
+        data-escape={choice.bare ? "leaves" : undefined}
+        {...fingers}
+      >
+        <NoteStripContext value={notes.place}>
+          {silent ? <StorageNote /> : <CardOff covered={sheetOver} />}
+          <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
+          <OffNote covered={sheetOver} onPressed={ui.focusStage} />
+          <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
+          <RestartNote covered={sheetOver} onPressed={ui.focusStage} />
+          <SoundNote quiet={immersive.on} />
+          <TurnHint />
+          <HeldBox turn={lies} room={free}>
             <div
-              className={styles.window}
-              style={placed(display)}
-              {...(facts.display.touch
-                ? {}
-                : {
-                    onPointerDown: (e) => {
-                      const { x, y } = laidPointOf(e);
-                      if (ui.keyAt(x, y, 0, e.target) === null) untouched.tapped();
-                    },
-                  })}
+              ref={box}
+              className={`${styles.board ?? ""} ${cardOff === null ? "" : cardOffScreens}`}
+              data-phone-keys=""
+              data-lit={untouched.lit ? "" : undefined}
+              role="application"
+              aria-roledescription="phone"
+              aria-label={
+                facts.cells.length > 0 || !facts.display.touch ? "The phone (typing presses its keys)" : "The phone"
+              }
+              tabIndex={0}
+              onPointerDown={() => {
+                ui.focusStage();
+              }}
             >
-              <Lcd
-                widthPx={facts.display.w * scale}
-                heightPx={facts.display.h * scale}
-                dpr={(facts.display.w * scale) / display.w}
-                dim={dimFactor(status.powered, status.display_light)}
-                at={{ left: 0, top: 0 }}
-              />
+              <div
+                className={styles.window}
+                style={placed(display)}
+                {...(facts.display.touch
+                  ? {}
+                  : {
+                      onPointerDown: (e) => {
+                        const { x, y } = laidPointOf(e);
+                        if (ui.keyAt(x, y, 0, e.target) === null) untouched.tapped();
+                      },
+                    })}
+              >
+                <Lcd
+                  widthPx={facts.display.w * scale}
+                  heightPx={facts.display.h * scale}
+                  dpr={(facts.display.w * scale) / display.w}
+                  dim={dimFactor(status.powered, status.display_light)}
+                  at={{ left: 0, top: 0 }}
+                />
+              </div>
+              <StartLine at={display} />
+              {layout.photo !== null && photo !== null ? <KeyboardPicture photo={photo} at={layout.photo} /> : null}
+              {layout.pads.length > 0 ? (
+                <Pads
+                  layout={layout}
+                  down={layout.keys
+                    .map((k) => ((k.look === "arm" || k.look === "centre") && down(k.key) ? "1" : "0"))
+                    .join("")}
+                  hands={hands}
+                  acts={ui.acts}
+                  face={face}
+                  round={facts.stick !== null}
+                />
+              ) : null}
+              {layout.keys.filter((k) => k.look !== "arm" && k.look !== "centre").map(cap)}
+              {layout.photo !== null && photo !== null ? (
+                <PressedCopy layout={layout} photo={photo} at={layout.photo} held={ui.held} />
+              ) : null}
+              {untouched.words ? (
+                <UntouchedNote at={display} display={facts.display} by={facts.words.length > 0 ? "words" : null} />
+              ) : null}
             </div>
-            <StartLine at={display} />
-            {layout.photo !== null && photo !== null ? <KeyboardPicture photo={photo} at={layout.photo} /> : null}
-            {layout.discs.length > 0 ? (
-              <Discs
-                layout={layout}
-                down={layout.keys
-                  .map((k) => ((k.look === "arm" || k.look === "centre") && down(k.key) ? "1" : "0"))
-                  .join("")}
-                hands={hands}
-                acts={ui.acts}
-                face={face}
-              />
-            ) : null}
-            {layout.keys.filter((k) => k.look !== "arm" && k.look !== "centre").map(cap)}
-            {layout.photo !== null && photo !== null ? (
-              <PressedCopy layout={layout} photo={photo} at={layout.photo} held={ui.held} />
-            ) : null}
-            {untouched.words ? (
-              <UntouchedNote at={display} display={facts.display} by={facts.words.length > 0 ? "words" : null} />
-            ) : null}
-          </div>
-          {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
-          {layout.swap === null ? null : (
-            <OwnKey
-              at={layout.swap}
-              data-swap={letters ? "arrows" : "letters"}
-              onClick={() => {
-                setLetters(!letters);
-                setPrograms(false);
-                ui.focusStage();
-              }}
-            >
-              {letters ? "Arrows" : "ABC 123"}
-            </OwnKey>
-          )}
-          {layout.programs === null ? null : (
-            <OwnKey
-              at={layout.programs}
-              data-swap="programs"
-              data-down={programs ? "" : undefined}
-              aria-pressed={programs}
-              onClick={() => {
-                setPrograms(!programs);
-                ui.focusStage();
-              }}
-            >
-              Programs
-            </OwnKey>
-          )}
-        </HeldBox>
-      </NoteStripContext>
-      {notes.strip}
-      {choice.bare && immersive.away && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}
-      {immersive.away ? (
-        <BarsHandle at={own ? "corner" : "middle"} unseen={immersive.unseen} show={immersive.show} />
-      ) : null}
-      <MediaAccessDialog />
-    </TapArea>
+            {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
+            {layout.swap === null ? null : (
+              <OwnKey
+                at={layout.swap}
+                size={ownSize}
+                data-swap={letters ? "arrows" : "letters"}
+                onClick={() => {
+                  setLetters(!letters);
+                  setPrograms(false);
+                  ui.focusStage();
+                }}
+              >
+                {letters ? "Arrows" : "ABC 123"}
+              </OwnKey>
+            )}
+            {layout.programs === null ? null : (
+              <OwnKey
+                at={layout.programs}
+                size={ownSize}
+                data-swap="programs"
+                data-down={programs ? "" : undefined}
+                aria-pressed={programs}
+                onClick={() => {
+                  setPrograms(!programs);
+                  ui.focusStage();
+                }}
+              >
+                Programs
+              </OwnKey>
+            )}
+          </HeldBox>
+        </NoteStripContext>
+        {notes.strip}
+        {choice.bare && immersive.away && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}
+        {immersive.away || (own && immersive.on) ? (
+          // there while the bar is back over it too, unseen: its place is measured before the keys need it
+          <span className={cn("contents", !immersive.away && "invisible")} inert={!immersive.away}>
+            <BarsHandle at={own ? "corner" : "middle"} unseen={immersive.unseen} show={immersive.show} />
+          </span>
+        ) : null}
+        <MediaAccessDialog />
+      </TapArea>
+    </>
   );
 }
 
 /** A key of the layout itself, in the look of the phone's. */
-function OwnKey({ at, children, ...button }: { at: Box; children: string } & ComponentProps<"button">) {
+function OwnKey({
+  at,
+  size,
+  children,
+  ...button
+}: { at: Box; size: number; children: string } & ComponentProps<"button">) {
   return (
-    <button type="button" className={styles.key} style={placed(at)} data-look="cap" data-own="" {...button}>
-      {children}
+    <button
+      type="button"
+      className={styles.key}
+      style={{ ...placed(at), ...printSize(size) }}
+      data-look="cap"
+      data-own=""
+      {...button}
+    >
+      <span className={cn(styles.own, styles.sized)}>{children}</span>
     </button>
   );
 }
@@ -505,93 +568,104 @@ const Key = memo(function Key({
   );
 });
 
-/** The five-way keys, drawn as discs; their parts are the keys. `down`: a sign for each of the layout's keys, 1 where a
- *  part is down (one word, so nothing is drawn again while it says the same). */
-const Discs = memo(function Discs({
+/** A box with round corners as path data. */
+const rounded = ({ x, y, w, h }: Box, r: number): string => {
+  const at = (n: number) => String(Math.round(n * 100) / 100);
+  const arc = (dx: number, dy: number) => `a${at(r)} ${at(r)} 0 0 1 ${at(dx)} ${at(dy)}`;
+  const [across, down] = [w - 2 * r, h - 2 * r];
+  return (
+    `M${at(x + r)} ${at(y)}h${at(across)}${arc(r, r)}v${at(down)}${arc(-r, r)}` +
+    `h${at(-across)}${arc(-r, -r)}v${at(-down)}${arc(r, -r)}Z`
+  );
+};
+
+/** The five-way keys: each one key, the arms' signs at its edges and its middle's word between them. Their parts are the
+ *  keys. `down`: a sign for each of the layout's keys, 1 where a part is down (one word, so nothing is drawn again while
+ *  it says the same). */
+const Pads = memo(function Pads({
   layout,
   down,
   hands,
   acts,
   face,
+  round,
 }: {
   layout: CloseUpLayout;
   down: string;
   hands: Hands;
   acts: PhoneActs;
   face: PhoneSession["face"];
+  /** Round at its ends, for a stick. */
+  round: boolean;
 }) {
-  const { w, h, discs, keys } = layout;
+  const clip = useId();
+  const corner = (b: Box) => (round ? Math.min(b.w, b.h) / 2 : CORNER);
+  const { w, h, pads, keys } = layout;
   const parts = keys
     .map((k, i) => ({ ...k, down: down[i] === "1" }))
     .filter((k) => k.look === "arm" || k.look === "centre")
     .reverse();
+  const middles = parts.flatMap(({ shape }) => ("rect" in shape ? [shape] : []));
   return (
-    <svg className={styles.disc} width={w} height={h} viewBox={`0 0 ${String(w)} ${String(h)}`}>
-      {discs.map((d) => (
-        <circle key={`${String(d.cx)}-${String(d.cy)}`} cx={d.cx} cy={d.cy} r={d.r} />
+    <svg className={styles.pad} width={w} height={h} viewBox={`0 0 ${String(w)} ${String(h)}`}>
+      {/* the arms are lit up to the middle alone */}
+      <clipPath id={clip}>
+        <path
+          clipRule="evenodd"
+          d={[...pads.map((b) => rounded(b, corner(b))), ...middles.map((m) => rounded(m.rect, m.r?.[0] ?? 0))].join(
+            "",
+          )}
+        />
+      </clipPath>
+      {pads.map((b) => (
+        <path key={`${String(b.x)}-${String(b.y)}`} data-pad="" className={styles.cap} d={rounded(b, corner(b))} />
       ))}
       {parts.map((k) => {
         const name = face.names[k.key] ?? "";
-        const shared = {
-          "data-key": name,
-          "data-down": k.down ? "" : undefined,
-          role: "button",
-          "aria-label": keyTitle(name, face),
-          "aria-pressed": k.down,
-          ...holdHandlers(hands, acts, k.key, false),
-        };
         const s = k.shape;
-        if ("ellipse" in s) {
-          const { x, y, w } = s.ellipse;
-          return (
-            <circle
-              key={name}
-              {...shared}
-              className={`${styles.arm ?? ""} ${styles.centre ?? ""}`}
-              cx={x + w / 2}
-              cy={y + w / 2}
-              r={w / 2}
-            />
-          );
-        }
-        if ("polygon" in s)
-          return (
-            <polygon
-              key={name}
-              {...shared}
-              className={styles.arm}
-              points={s.polygon.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")}
-            />
-          );
-        return null;
-      })}
-      {layout.discs.map((d) => {
-        const size = Math.max(11, d.r * 0.3);
-        const out = (d.r + d.centre) / 2;
+        const d =
+          "rect" in s ? rounded(s.rect, s.r?.[0] ?? 0) : "polygon" in s ? `M${s.polygon.map(String).join("L")}Z` : "";
         return (
-          <g key={`${String(d.cx)}-${String(d.cy)}`}>
-            {(
-              [
-                ["up", 0, -out],
-                ["down", 0, out],
-                ["left", -out, 0],
-                ["right", out, 0],
-              ] as const
-            ).map(([at, x, y]) => (
-              <path
-                key={at}
-                className={styles.arrow}
-                d={CHEVRON[at]}
-                strokeWidth={(1.7 * 24) / size}
-                transform={`translate(${String(d.cx + x - size / 2)} ${String(d.cy + y - size / 2)}) scale(${String(size / 24)})`}
-              />
-            ))}
-            {d.centre > 10 ? (
-              <text className={styles.ok} x={d.cx} y={d.cy + d.centre * 0.2} fontSize={Math.min(17, d.centre * 0.62)}>
-                OK
-              </text>
-            ) : null}
-          </g>
+          <path
+            key={name}
+            data-key={name}
+            data-down={k.down ? "" : undefined}
+            className={styles.arm}
+            d={d}
+            clipPath={k.look === "arm" ? `url(#${clip})` : undefined}
+            role="button"
+            aria-label={keyTitle(name, face)}
+            aria-pressed={k.down}
+            {...holdHandlers(hands, acts, k.key, false)}
+          />
+        );
+      })}
+      {parts.map(({ key, at, shape }) => {
+        const b = shapeBox(shape);
+        const name = face.names[key] ?? "";
+        const own = pads.find((p) => contains({ rect: p }, b.x + b.w / 2, b.y + b.h / 2));
+        if (own === undefined || at === undefined) return null;
+        const short = Math.min(own.w, own.h);
+        const [cx, cy] = [own.x + own.w / 2, own.y + own.h / 2];
+        if (at === "centre")
+          return b.w < 20 ? null : (
+            <text key={name} className={styles.ok} x={cx} y={cy} dy="0.36em" fontSize={Math.min(17, b.w * 0.46)}>
+              OK
+            </text>
+          );
+        // the signs as far from the key's edges at every side
+        const size = Math.max(12, Math.min(22, short * 0.17));
+        const off = Math.max(size * 0.7, short * 0.15);
+        const x = at === "left" ? own.x + off : at === "right" ? own.x + own.w - off : cx;
+        const y = at === "up" ? own.y + off : at === "down" ? own.y + own.h - off : cy;
+        return (
+          <path
+            key={name}
+            className={styles.arrow}
+            d={CHEVRON[at]}
+            strokeWidth={(1.7 * 24) / size}
+            transform={`translate(${String(x - size / 2)} ${String(y - size / 2)}) scale(${String(size / 24)})`}
+          />
         );
       })}
     </svg>

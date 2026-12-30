@@ -148,10 +148,18 @@ function onScreen(item: SceneItem, x: number, y: number): boolean {
   return item.screens.some((s) => x >= s.box.x && y >= s.box.y && x < s.box.x + s.box.w && y < s.box.y + s.box.h);
 }
 
+/** Whether a point is past the side of a close up that a key's box stands at: past its end there is only glass, so any
+ *  key at it, whatever its form, is the one a finger beside it means. */
+function pastEnd(b: Box, body: Box, near: number, x: number): boolean {
+  const right = body.x + body.w;
+  return (x < body.x && b.x - body.x <= near) || (x >= right && right - (b.x + b.w) <= near);
+}
+
 /** How far a key's touch area reaches round its outline, at a point. */
-function reachAt(shape: Shape, body: Box, reach: Reach, x: number, y: number): number {
+function reachAt(shape: Shape, { body, view }: SceneItem, reach: Reach, x: number, y: number): number {
   const b = boxOf(shape);
   const round = Math.min(reach.most, Math.max(reach.grow, (reach.least - Math.min(b.w, b.h)) / 2));
+  if (view === "close-up") return pastEnd(b, body, reach.near, x) ? Math.max(round, reach.edge) : round;
   const edge = edgeOf(shape, body, reach.near);
   return edge !== null && beyond(edge, body, x, y) ? Math.max(round, reach.edge) : round;
 }
@@ -170,7 +178,7 @@ export function touchHit(scene: Pick<Scene, "items">, x: number, y: number, reac
     for (const p of item.places) {
       if (!("key" in p)) continue;
       const d = distanceTo(p.shape, x, y);
-      if (d >= bestD || d > reachAt(p.shape, item.body, reach, x, y) + wide) continue;
+      if (d >= bestD || d > reachAt(p.shape, item, reach, x, y) + wide) continue;
       best = { device: item.device, key: p.key };
       bestD = d;
     }

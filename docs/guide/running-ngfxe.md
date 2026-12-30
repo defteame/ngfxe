@@ -189,9 +189,9 @@ You hold these two sideways, so the apps can also show only their screen and key
 and keys* and *Whole phone* at the top of *View*. Your choice is kept for that phone.
 
 - On a phone's screen the page lies on its side: turn your phone as well. The open 9500 starts with *Screen and keys*
-  there, since the keys of its picture are too small for a finger. *Upright* in *View* puts the display across the top
-  and the keys under it.
-- *Letters* shows the 9500's keyboard, and *Keys* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
+  there, since the keys of its picture are too small for a finger. *Upright* in *View* puts the display in the
+  middle and the keys under it.
+- *ABC 123* shows the 9500's letters, and *Arrows* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
   to keep it down for the next key.
 - *Close lid* and *Open lid* close and open the 9500, and so does F8. Closed, it is a telephone with a small display and
   its own keys: letters are typed with the lid open.

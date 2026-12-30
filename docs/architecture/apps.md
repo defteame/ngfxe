@@ -585,7 +585,7 @@ stage lets it be, and its keys laid out again round it. It has that one size, so
 | *Whole phone* | all pages | the skin's picture of the whole phone, as for every phone |
 | *Screen and keys* | all pages | the display, and the keys drawn at the size a finger or a mouse needs |
 | *Photo keyboard* | a phone's screen, where the skin has the picture | the display over a picture of the phone's own keyboard |
-| *Upright* | a phone's screen that stands | the display across the top and the keys under it, on a page that stands |
+| *Upright* | a phone's screen that stands | the display in the middle and the keys at the foot, on a page that stands |
 
 It starts with the whole phone. On a phone's screen a phone that opens starts with *Screen and keys* once it is open: it
 was opened for its large display, and there the keys in its picture are too small for a finger (`firstShown` in
@@ -599,10 +599,16 @@ kept for the phone in all of its positions, until another way is chosen.
 - The layout is a pure function of those facts and the stage's size (`closeUpLayout`, `src/model/skin/closeUp.ts`). It
   gives a scene as a skin's view does, so fingers, the mouse, the pen and the sliding on the navigation key find the
   keys the same way.
+- The drawn keys lie on one grid (`Grid`): the same gap between any two of them, across and down, and from them to the
+  display, and half of it at the page's edge. A key fills its cells, so there is no hole among them. They stand under
+  the display or at both its sides as on the case, whichever leaves the display larger. None is under 44 px but a
+  letter's, and the page held on its side shows the display no smaller than the page that stands, where the window has
+  the room.
 - The keys beside a display that shows their words stand beside those words. On an upright page they are under the
   display, each with a copy of its word, taken from the display's picture (`features/phone/closeup/words.ts`).
-- On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. The buttons *Letters* and
-  *Keys* go from one to the other.
+- On a phone's screen a keyboard has two pages: the keys to get about with, and the letters. The buttons *ABC 123*
+  and *Arrows* go from one to the other. On an upright page *Programs* has the programs' keys in the place of two rows
+  of the letters' page.
 - The picture of the keyboard is a view of the skin, whose side is `keyboard`
   ([the format](../formats/skin.md#a-keyboard-by-itself)). Without it the arrangement is not offered.
 - Before a picture with a whole keyboard, a screen reader has a button that goes past its keys

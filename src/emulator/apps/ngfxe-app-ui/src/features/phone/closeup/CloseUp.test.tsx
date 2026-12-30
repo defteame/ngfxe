@@ -610,6 +610,17 @@ describe("a phone's own signs on its keys", () => {
     expect(key("home").textContent).toBe("");
     expect(key("home")).toHaveAccessibleName(/desk/i);
   });
+
+  it.each([
+    [844, 390, true, 1],
+    [1440, 900, false, 0],
+  ])("have the glass beside a notch in a page on its side alone: %i by %i", async (w, h, finger, there) => {
+    page(w, h, finger);
+    await running(FRONT, front);
+    expect(shown()).toBe("drawn");
+    expect(document.querySelectorAll("[data-beside-stage]")).toHaveLength(there);
+    expect(document.querySelector("[data-beside-stage] [data-key]")).toBeNull();
+  });
 });
 
 describe("a phone that is off while its processors run on", () => {

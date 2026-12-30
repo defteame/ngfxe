@@ -33,6 +33,8 @@
 //            network item opening Status and its speed item Actions, the phone's box unchanged)
 //   one-page  (--phones, --windows; --shots DIR) one bar, one View and one App for every phone, and nothing of the app over
 //            its display or its keys, in every way it is shown (`./one-page.mjs`)
+//   close-keys  (--phones; --shots DIR) the keys drawn beside a display held on its side: one gap, no hole, in line and
+//            of a finger's size, clear of the camera; the five-way key rocked, the pen at the corners (`./close-keys.mjs`)
 //   card-still  the phone's box while files go to it and come from it (`./card-still.mjs`)
 //   card-queue  the card beside the phone with fifteen files: added, opened, cancelled, come from the phone, in a desktop's
 //            window, an upright phone's and a turned one's (`./card-queue.mjs`)
@@ -267,6 +269,7 @@ import { storageSilent } from "./storage-silent.mjs";
 import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
 import { touchKeys, twoFingers } from "./fingers.mjs";
+import { closeKeys } from "./close-keys.mjs";
 import { onePage } from "./one-page.mjs";
 import { phoneSizeControl } from "./size-control.mjs";
 import { cardQueue } from "./card-queue.mjs";
@@ -5917,6 +5920,7 @@ const all = {
   retired: test_retired,
   "home-cards": () => homeCards({ page, shots: opt("--shots", null) }),
   "one-page": () => onePage({ page, url, opt }),
+  "close-keys": () => closeKeys({ page, url, opt }),
   live: test_live,
   "live-denied": test_live_denied,
   "ask-granted": () => test_media_ask("granted"),

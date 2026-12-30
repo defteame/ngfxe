@@ -2,7 +2,7 @@
 // The phone close up: its display as large as the stage lets it be, and its keys laid out again round it at a finger's
 // size, for a phone held sideways, whose whole picture leaves both too small on a phone's screen. Three arrangements
 // are laid out here: the keys drawn (`drawn`), a picture of the phone's own keyboard (`photo`), and the page upright
-// with the display across its top (`upright`); the fourth, the whole phone (`whole`), is the stage's own
+// with the display in its middle (`upright`); the fourth, the whole phone (`whole`), is the stage's own
 // (`./presenter.ts`).
 //
 // `closeUpFacts` reads what a face says of its keys, by their places, never the phone's name; `closeUpLayout` is a pure
@@ -11,7 +11,6 @@
 // the page's own controls.
 
 import type { Face } from "../../core/types";
-import { discPart } from "./drawn";
 import { BOARD, boardKey, keyInfo, keyPlaces, navPart, placeOrder, type KeyPlace } from "./keys";
 import { seenDisplay } from "./layout";
 import { PHONE, type Box, type Scene, type Shape } from "./scene";
@@ -53,6 +52,9 @@ export interface CloseUpFacts {
   readonly left: readonly number[];
   readonly right: readonly number[];
   readonly edges: readonly number[];
+  /** The latter by where they are on it, the one that switches the phone off among them: at the display's left, those of
+   *  the left edge and of the top one; at its right, those of the right edge. */
+  readonly rim: { readonly left: readonly number[]; readonly right: readonly number[] };
   /** The one of these that switches the phone off and on: beside the others on a computer alone. */
   readonly power: readonly number[];
 }
@@ -85,6 +87,8 @@ export function closeUpFacts(face: Face, pose: number): CloseUpFacts | null {
   // the phone's own power key is the page's: one that ends its run is no key to lie beside the others
   const ends = (key: number) => face.functions[key]?.includes("power") === true;
   const arrows = named(BOARD.arrows);
+  const rim = (...sides: readonly string[]) =>
+    keys.filter(({ place }) => place.on === "edge" && sides.includes(place.side)).map((k) => k.key);
   return {
     pose,
     display: { index, w: display.w, h: display.h, touch: display.touch === true, commands: display.commands ?? 0 },
@@ -103,6 +107,7 @@ export function closeUpFacts(face: Face, pose: number): CloseUpFacts | null {
     left: beside("left"),
     right: worded ? [] : beside("right"),
     edges: keys.filter(({ key, place }) => place.on === "edge" && !ends(key)).map((k) => k.key),
+    rim: { left: rim("left", "top"), right: rim("right") },
     power: keys.filter(({ key, place }) => place.on === "edge" && ends(key)).map((k) => k.key),
   };
 }
@@ -134,6 +139,14 @@ export interface CloseUpAsk {
   readonly photo: CloseUpPhoto | null;
   /** What stays free at the left and the right end of a phone held sideways, CSS pixels. */
   readonly ends: readonly [number, number];
+  /** What the bar's tab takes of a corner of that stage: nothing else is free for it where the keys go round it. */
+  readonly corner: Box | null;
+  /** What the glass keeps for itself at the stage's foot, CSS pixels: no key lies in it, a display ends over the line that
+   *  the glass draws there. */
+  readonly foot: number;
+  /** How much higher the stage is than with the page's bar at its foot, CSS pixels: an upright page's display stays
+   *  where it is as the bar goes and comes. */
+  readonly away: number;
   /** A mouse's page: the display as large as it may be, the keys in what is left under it. */
   readonly mouse: boolean;
   /** A computer's full screen: the display as wide or as high as the screen, the keys in what is left under it. */
@@ -165,7 +178,8 @@ export interface CloseUpLayout {
   readonly h: number;
   readonly display: Box;
   readonly keys: readonly CloseUpKey[];
-  readonly discs: readonly { readonly cx: number; readonly cy: number; readonly r: number; readonly centre: number }[];
+  /** The five-way keys, each one key from edge to edge. */
+  readonly pads: readonly Box[];
   /** The key of the layout itself that changes the letters for the keys for getting about, and back; null: all of them
    *  are there. */
   readonly swap: Box | null;
@@ -189,42 +203,97 @@ export function arrangementOn(
   return chosen === "upright" ? "drawn" : chosen;
 }
 
-/** The gap between two keys, CSS pixels. */
+/** The one gap of a close up, CSS pixels: between two keys, across and down, and between the keys and the display. Half of
+ *  it is free at the page's edges. */
 const G = 4;
-/** What a group of keys is further apart from the next. */
-const GROUP = 12;
-/** The keys held with another one, and how much further from the next key each of the two stands. */
-const HELD: ReadonlySet<string> = new Set(BOARD.hold);
-const OFF = 3;
-/** The pitch of a row of letters: as low as a thumb can bear (5.5 mm), and the most it is given. */
-const ROW_LEAST = 33;
-const ROW_MOST = 58;
-/** The programs' row over the letters of an upright page, and over the other keys of a phone held sideways. */
-const PROGRAMS_LOW = 29;
-const PROGRAMS = 37;
-/** Each of the two rows under it: the least, and the most. */
-const ABOUT_ROW = 46;
-const ABOUT_ROW_MOST = 96;
-/** The height of a row at which a finger has all of them. */
-const FINGER = 44;
-/** What a wide display keeps free of the page's edge over it, CSS pixels: as at its ends; and of the keys under it. */
-const EDGE = 2;
-const TO_KEYS = 6;
-/** The one line of keys under the display of a phone without a keyboard, the same on every stage that lies. */
-const LINE = 76;
-/** The keys under a display that is narrower than the stage are as wide as it is, but this at least where there is
- *  room: a program's name fits its key. */
-const KEYS_LEAST = 611;
-const keysWide = (display: number, stage: number): number => Math.max(display, Math.min(stage, KEYS_LEAST));
+const EDGE = G / 2;
+/** How much of what the glass keeps for itself at the foot is that of its line: an iPhone's is 5 points high, 8 over the
+ *  end of the 21. */
+const LINE_OF_GLASS = 2 / 3;
+/** On a computer's page there is air round the display: between it and its keys, and at the window's edges. */
+const AIR = 3 * G;
+
+/** The least height of a row of keys with its gap: a finger's; of a row of letters, as low as a thumb can bear
+ *  (5.5 mm); of a computer's, which has a mouse, and of its letters. */
+const FINGER = 44 + G;
+const LETTERS = 33;
+const MOUSE = 38 + G;
+const MOUSE_LETTERS = 36;
+/** The most: of a finger's keys, of the letters, and of a computer's. */
+const FINGER_MOST = 100;
+const LETTERS_MOST = 58;
+const MOUSE_MOST = 52;
+const MOUSE_LETTERS_MOST = 76;
+/** The least a column is wide with its gap that has a program's name on its keys, over two rows and over three. */
+const NAMED = 56;
+const NAMED_LARGE = 64;
+/** The most a column of letters is wide. */
+const LETTER_MOST = 72;
+
+/** The keys of a phone without a keyboard. In one line under its display: the line's height, and the least and the most
+ *  a column of it is wide. */
+const LINE = 78;
+const LINE_LEAST = 48;
+const LINE_MOST = 116;
+/** At both sides of its display, as on its case. The left column with the five-way key: the least and the most it is
+ *  wide, and how wide it is before the other one gets any of the free width; the least and the most of the other. */
+const PAD_LEAST = 60;
+const PAD_MOST = 148;
+const PAD_FIRST = 76;
+const SIDE_LEAST = 44;
+const SIDE_MOST = 88;
+/** The middle of a five-way key, a square: its side in shares of the key's shorter one, the least a finger finds, CSS
+ *  pixels, and the most it takes of a low key; and its corners. */
+const MIDDLE = 0.36;
+const MIDDLE_LEAST = 28;
+const MIDDLE_MOST = 0.5;
+const MIDDLE_ROUND = 8;
 
 const rect = (x: number, y: number, w: number, h: number): Shape => ({
   rect: { x, y, w: Math.max(0, w), h: Math.max(0, h) },
 });
 
+/** Equal columns and rows of keys from edge to edge of a box, the gap between every two: a key takes one or more of them,
+ *  or a part of one, and all that begin or end on a line lie in line. The lines are whole device pixels. */
+class Grid {
+  readonly box: Box;
+  readonly cols: number;
+  readonly rows: number;
+  readonly dpr: number;
+
+  constructor(box: Box, cols: number, rows: number, dpr: number) {
+    this.box = box;
+    this.cols = cols;
+    this.rows = rows;
+    this.dpr = dpr;
+  }
+
+  /** The box of `cols` by `rows` of them from a column and a row on. */
+  at(col: number, row: number, cols = 1, rows = 1): Box {
+    const { x, y, w, h } = this.box;
+    const line = (from: number, long: number, n: number, i: number) =>
+      Math.round((from + (i * (long + G)) / n) * this.dpr) / this.dpr;
+    const [left, right] = [line(x, w, this.cols, col), line(x, w, this.cols, col + cols)];
+    const [top, foot] = [line(y, h, this.rows, row), line(y, h, this.rows, row + rows)];
+    return { x: left, y: top, w: right - left - G, h: foot - top - G };
+  }
+}
+
+/** The height of `n` rows of keys, each `pitch` with its gap. */
+const rowsHigh = (n: number, pitch: number) => n * pitch - G;
+
+/** `total` columns among keys, a whole number to each: those with the longest names have one more. */
+function shares(total: number, lengths: readonly number[]): number[] {
+  const each = Math.floor(total / lengths.length);
+  const longest = lengths.map((n, i) => [n, i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const more = new Set(longest.slice(0, total - each * lengths.length).map(([, i]) => i));
+  return lengths.map((_, i) => each + (more.has(i) ? 1 : 0));
+}
+
 /** A close up being laid out. */
 class Sheet {
   readonly keys: CloseUpKey[] = [];
-  readonly discs: { cx: number; cy: number; r: number; centre: number }[] = [];
+  readonly pads: Box[] = [];
   swap: Box | null = null;
   programs: Box | null = null;
   photo: Box | null = null;
@@ -235,132 +304,97 @@ class Sheet {
     this.facts = facts;
   }
 
-  cap(key: number | undefined, x: number, y: number, w: number, h: number): void {
+  cap(key: number | undefined, { x, y, w, h }: Box): void {
     if (key !== undefined) this.keys.push({ key, look: "cap", shape: rect(x, y, w, h) });
   }
 
-  /** Keys in `cols` columns, row by row. */
-  grid(keys: readonly number[], cols: number, x: number, y: number, w: number, h: number): void {
-    const rows = Math.ceil(keys.length / cols);
-    const [kw, kh] = [(w - (cols - 1) * G) / cols, (h - (rows - 1) * G) / rows];
+  /** Keys side by side in a row, each `cols` columns wide. */
+  row(keys: readonly (number | undefined)[], grid: Grid, col: number, row: number, cols = 1): void {
     keys.forEach((key, i) => {
-      this.cap(key, x + (i % cols) * (kw + G), y + Math.floor(i / cols) * (kh + G), kw, kh);
+      this.cap(key, grid.at(col + i * cols, row, cols));
     });
   }
 
-  /** Groups of keys in one row, a wider gap between two of them; those of the first group `first` times as wide as the
-   *  others. */
-  groups(groups: readonly (readonly number[])[], first: number, x: number, y: number, w: number, h: number): void {
-    const some = groups.filter((g) => g.length > 0);
-    const n = some.reduce((s, g) => s + g.length, 0);
-    const units = n + (some[0]?.length ?? 0) * (first - 1);
-    const u = (w - (n - 1) * G - (some.length - 1) * GROUP) / units;
-    let at = x;
-    some.forEach((group, i) => {
-      for (const key of group) {
-        const kw = i === 0 ? first * u : u;
-        this.cap(key, at, y, kw, h);
-        at += kw + G;
-      }
-      at += GROUP;
+  /** The programs' keys in a row over `cols` columns, one with a longer name wider. */
+  named(names: readonly string[], grid: Grid, col: number, row: number, cols: number, step: number): void {
+    const { programs } = this.facts;
+    const wide = shares(
+      cols / step,
+      programs.map((k) => keyInfo(names[k] ?? "")?.label.length ?? 0),
+    );
+    let at = col;
+    programs.forEach((key, i) => {
+      const own = (wide[i] ?? 0) * step;
+      this.cap(key, grid.at(at, row, own));
+      at += own;
     });
   }
 
-  /** Keys in one row, each as wide as its name asks for: all of them are read at one size. */
-  worded(keys: readonly number[], names: readonly string[], x: number, y: number, w: number, h: number): void {
-    const least = 7;
-    const letters = keys.map((k) => Math.max(4, keyInfo(names[k] ?? "")?.label.length ?? 0));
-    const each = (w - (keys.length - 1) * G - keys.length * least) / letters.reduce((s, n) => s + n, 0);
-    let at = x;
-    keys.forEach((key, i) => {
-      const kw = least + (letters[i] ?? 0) * each;
-      this.cap(key, at, y, kw, h);
-      at += kw + G;
-    });
-  }
-
-  /** The five-way key as a disc in the middle of a box. */
-  disc(x: number, y: number, w: number, h: number): void {
-    const r = Math.min(w, h) / 2;
-    const d = { cx: x + w / 2, cy: y + h / 2, r, centre: r * 0.38 };
-    this.discs.push(d);
+  /** The five-way key as one key: its middle a square, all round it the arms, parted on the key's diagonals. */
+  pad({ x, y, w, h }: Box): void {
+    if (this.facts.nav.length === 0) return;
+    this.pads.push({ x, y, w, h });
+    const [cx, cy, short] = [x + w / 2, y + h / 2, Math.min(w, h)];
+    const c = Math.max(Math.min(MIDDLE_LEAST, short * MIDDLE_MOST), short * MIDDLE);
+    const corners = { nw: [x, y], ne: [x + w, y], se: [x + w, y + h], sw: [x, y + h] } satisfies Record<
+      string,
+      [number, number]
+    >;
+    const ends = { up: ["nw", "ne"], right: ["ne", "se"], down: ["se", "sw"], left: ["sw", "nw"] } as const;
     // the middle first: the arms' areas end at it
     const order = [...this.facts.nav].sort((a, b) => Number(b.at === "centre") - Number(a.at === "centre"));
-    for (const { key, at } of order)
-      this.keys.push({ key, look: at === "centre" ? "centre" : "arm", shape: discPart(at, d, 0), at });
+    for (const { key, at } of order) {
+      if (at === "centre") {
+        const r = Math.min(MIDDLE_ROUND, c / 3);
+        const rect = { x: cx - c / 2, y: cy - c / 2, w: c, h: c };
+        this.keys.push({ key, look: "centre", shape: { rect, r: [r, r, r, r] }, at });
+      } else {
+        const [from, to] = ends[at];
+        this.keys.push({ key, look: "arm", shape: { polygon: [corners[from], corners[to], [cx, cy]] }, at });
+      }
+    }
   }
 
-  /** The arrow keys as on every keyboard: up over down, left and right beside it. */
-  arrows(x: number, y: number, w: number, h: number): void {
-    const [left, up, down, right] = this.facts.arrows;
-    const [kw, kh] = [(w - 2 * G) / 3, (h - G) / 2];
-    this.cap(up, x + kw + G, y, kw, kh);
-    [left, down, right].forEach((key, i) => {
-      this.cap(key, x + i * (kw + G), y + kh + G, kw, kh);
-    });
+  /** The arrow keys as on every keyboard, up over down, from a column and a row on, `cols` columns each; Shift and Tab
+   *  beside the one that goes up, so there is no hole, and Enter at the end, as high as both rows. */
+  arrows(grid: Grid, col: number, row: number, cols = 1): void {
+    const { arrows, hold, go } = this.facts;
+    const [left, up, down, right] = arrows;
+    this.row([hold[1], up, go[0]], grid, col, row, cols);
+    this.row([left, down, right], grid, col, row + 1, cols);
+    this.cap(go[1], grid.at(col + 3 * cols, row, cols, 2));
   }
 
-  /** All the keys of a phone with a five-way key in one line of equal columns: those beside its display, those for a
-   *  call and the other edges' (`callKeys`) one over the other, and the five-way key's as arrow keys, up over down, with
-   *  its middle at their right. */
-  lined(keys: readonly number[], edges: readonly number[], x: number, y: number, w: number, h: number): void {
-    const nav = (at: NavAt) => this.facts.nav.filter((k) => k.at === at).map((k) => k.key);
-    const pairs = Array.from({ length: Math.ceil(edges.length / 2) }, (_, i) => edges.slice(2 * i, 2 * i + 2));
-    const columns = [
-      ...keys.map((k) => [k]),
-      ...pairs,
-      nav("left"),
-      [...nav("up"), ...nav("down")],
-      nav("right"),
-      nav("centre"),
-    ].filter((c) => c.length > 0);
-    const u = (w - (columns.length - 1) * G) / columns.length;
-    columns.forEach((column, i) => {
-      this.grid(column, 1, x + i * (u + G), y, u, h);
-    });
+  /** All the keys of a phone without a keyboard in one line, in the order they have on its case: the five-way key and
+   *  those left of the display, those of the case's edges, those right of the display. */
+  lined({ x, y, w, h }: Box, dpr: number): void {
+    const { nav, left, right, rim } = this.facts;
+    const keys = [...left, ...rim.left, ...rim.right, ...right];
+    const { length: n } = keys;
+    // the five-way key as two of the others, or as one and a half where they would be too narrow for a finger; one that is
+    // wider than high is as they are
+    const pad = nav.length === 0 ? 0 : (w + G) / (n + 1) > h ? 1 : (w + G) / (n + 2) >= LINE_LEAST ? 2 : 1.5;
+    const cols = n + pad;
+    const wide = Math.min(w, cols * LINE_MOST - G);
+    const grid = new Grid({ x: x + (w - wide) / 2, y, w: wide, h }, cols, 1, dpr);
+    if (pad > 0) this.pad(grid.at(0, 0, pad));
+    this.row(keys, grid, pad, 0);
   }
 
-  /** The key that changes the keys first in their row, and what it leaves of the row. */
-  swapIn(x: number, y: number, w: number, h: number, cols: number): { x: number; w: number } {
-    const kw = (w - (cols - 1) * G) / cols;
-    this.swap = { x, y, w: kw, h };
-    return { x: x + kw + G, w: w - kw - G };
-  }
-
-  /** The keyboard's rows as the phone has them, from side to side of a box; `programs`: the programs' keys in the first
-   *  of these between its two ends. */
-  board(x: number, y: number, w: number, h: number, apart = OFF, programs = false): void {
+  /** The keyboard's rows as the phone has them, in the columns and rows of a grid from a column and a row on; `names`: the
+   *  programs' keys in the first of these between its two ends. */
+  board(grid: Grid, col: number, row: number, names: readonly string[] | null = null): void {
     const { stick } = this.facts;
-    const all = this.facts.cells.map((c) => c.cell);
-    const across = Math.max(...all.map((c) => c.start + c.width));
-    const top = Math.min(...all.map((c) => c.row));
-    const rows = Math.max(...all.map((c) => c.row + c.rows)) - top;
-    const [u, v] = [(w + G) / across, (h + G) / rows];
+    const top = Math.min(...this.facts.cells.map((c) => c.cell.row));
     const line = this.facts.cells.filter((c) => c.cell.row === top);
-    const between = programs ? line.slice(1, -1) : [];
-    const cells = this.facts.cells.filter((c) => !between.includes(c));
+    const between = names === null ? [] : line.slice(1, -1);
     const [one, last] = [between[0]?.cell, between[between.length - 1]?.cell];
-    if (one !== undefined && last !== undefined) {
-      const n = this.facts.programs.length;
-      this.grid(this.facts.programs, n, x + one.start * u, y, (last.start + last.width - one.start) * u - G, v - G);
-    }
-    // a key held with another stands off from the one after it: a finger that slips writes no sign
-    const held = cells.filter((c) => HELD.has(c.name));
-    for (const { key, name, cell } of cells) {
-      const after = held.some(
-        (c) => c.cell.row === cell.row && Math.abs(c.cell.start + c.cell.width - cell.start) < 0.01,
-      );
-      const [from, to] = [after && !HELD.has(name) ? apart : 0, HELD.has(name) ? apart : 0];
-      this.cap(
-        key,
-        x + cell.start * u + from,
-        y + (cell.row - top) * v,
-        cell.width * u - G - from - to,
-        cell.rows * v - G,
-      );
-    }
-    if (stick !== null)
-      this.disc(x + stick.start * u, y + (stick.row - top) * v, stick.width * u - G, stick.rows * v - G);
+    if (names !== null && one !== undefined && last !== undefined)
+      this.named(names, grid, col + one.start, row, last.start + last.width - one.start, LETTER / 2);
+    for (const { key, cell } of this.facts.cells)
+      if (!between.some((c) => c.key === key))
+        this.cap(key, grid.at(col + cell.start, row + cell.row - top, cell.width, cell.rows));
+    if (stick !== null) this.pad(grid.at(col + stick.start, row + stick.row - top, stick.width, stick.rows));
   }
 
   /** The words' places on the display `d`: the key beside each word is the word itself. */
@@ -377,46 +411,31 @@ class Sheet {
       });
     });
   }
-
-  /** The keys for getting about without a letter, two rows high in the columns of the row over them, `pitch` apart: out
-   *  of a menu and into it; those held with another; the arrow keys, up over down; on and into; and the five-way key in
-   *  the middle of the columns left. */
-  about(x: number, y: number, h: number, pitch: number, cols: number): void {
-    const { leave, hold, go, arrows } = this.facts;
-    const at = (i: number) => x + i * pitch;
-    const w = pitch - G;
-    this.grid(leave, 1, at(0), y, w, h);
-    this.grid(hold, 1, at(1), y, w, h);
-    if (arrows.length > 0) this.arrows(at(2), y, 3 * pitch - G, h);
-    this.grid(go, 1, at(5), y, w, h);
-    const rest = (cols - 6) * pitch - G;
-    const p = Math.min(h, rest);
-    this.disc(at(6) + (rest - p) / 2, y + (h - p) / 2, p, p);
-  }
 }
 
 /** The keyboard's letters on an upright page: rows of ten, as on a phone of today, each key a share of them wide.
- *  Those of its signs that fit are in the row over the digits. */
+ *  Those of its signs that fit are in the row over the digits. All of them begin and end on the lines of halves of a
+ *  letter's key. */
 const NARROW: readonly (readonly (readonly [string, number])[])[] = [
   [
-    ["tab", 1.5],
-    ["caps", 1.5],
-    ["equals", 1.75],
-    ["hash", 1.75],
-    ["semicolon", 1.75],
-    ["slash", 1.75],
+    ["tab", 2],
+    ["caps", 2],
+    ["equals", 1.5],
+    ["hash", 1.5],
+    ["semicolon", 1.5],
+    ["slash", 1.5],
   ],
   Array.from("1234567890", (c) => [c, 1] as const),
   Array.from("qwertyuiop", (c) => [c, 1] as const),
   Array.from("asdfghjkl'", (c) => [c === "'" ? "quote" : c, 1] as const),
   [["lshift", 1.5], ...Array.from("zxcvbnm", (c) => [c, 1] as const), ["backspace", 1.5]],
   [
-    ["ctrl", 1.25],
-    ["func", 1.25],
+    ["ctrl", 1.5],
+    ["func", 1.5],
     ["comma", 1],
     ["space", 3],
     ["fullstop", 1],
-    ["enter", 2.5],
+    ["enter", 2],
   ],
 ];
 
@@ -425,16 +444,6 @@ const NARROW: readonly (readonly (readonly [string, number])[])[] = [
 export function wordPart({ display, words }: Pick<CloseUpFacts, "display" | "words">, i: number): Box {
   const h = display.h / words.length;
   return { x: display.w - display.commands, y: i * h, w: display.commands, h };
-}
-
-/** The keys on the phone's edges as every layout has them, two in a row: the one that takes a call and the one that ends
- *  it, then the others, the one that switches the phone off last. */
-export function callKeys(face: Pick<Face, "names">, { edges, power }: Pick<CloseUpFacts, "edges" | "power">): number[] {
-  const rank = (k: number) => {
-    const mark = keyInfo(face.names[k] ?? "")?.mark;
-    return mark === "call" ? 0 : mark === "end" ? 1 : 2;
-  };
-  return [...[...edges].sort((a, b) => rank(a) - rank(b)), ...power];
 }
 
 /** The close up of a phone with these facts on a stage. */
@@ -446,7 +455,7 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
     h: ask.h,
     display,
     keys: sheet.keys,
-    discs: sheet.discs,
+    pads: sheet.pads,
     swap: sheet.swap,
     programs: sheet.programs,
     photo: sheet.photo,
@@ -454,8 +463,9 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
   const board = facts.cells.length > 0;
   if (ask.arrangement === "upright") return (board ? uprightBoard : uprightPad)(face, sheet, ask, done);
   if (ask.mouse) return large(face, sheet, ask, done);
+  if (!board) return widePad(face, sheet, ask, done);
   const [left, right] = ask.ends;
-  return moved((board ? wideBoard : widePad)(face, sheet, { ...ask, w: ask.w - left - right }, done), left);
+  return moved(wideBoard(face, sheet, { ...ask, w: ask.w - left - right, h: ask.h - ask.foot }, done), left);
 }
 
 /** A shape `by` further right. */
@@ -472,7 +482,7 @@ function moved(layout: CloseUpLayout, by: number): CloseUpLayout {
     ...layout,
     display: box(layout.display),
     keys: layout.keys.map((k) => ({ ...k, shape: shifted(k.shape, by) })),
-    discs: layout.discs.map((d) => ({ ...d, cx: d.cx + by })),
+    pads: layout.pads.map(box),
     swap: layout.swap === null ? null : box(layout.swap),
     programs: layout.programs === null ? null : box(layout.programs),
     photo: layout.photo === null ? null : box(layout.photo),
@@ -480,6 +490,12 @@ function moved(layout: CloseUpLayout, by: number): CloseUpLayout {
 }
 
 type Names = Pick<Face, "names">;
+
+/** The width of a letter's key as a keyboard's places have it. */
+const LETTER = 8;
+
+/** How wide a keyboard is, in those. */
+const boardWide = ({ cells }: CloseUpFacts): number => Math.max(...cells.map((c) => c.cell.start + c.cell.width));
 
 /** How many rows the keyboard has under the programs' keys. */
 const boardRows = ({ cells }: CloseUpFacts): number =>
@@ -490,46 +506,54 @@ type Done = (display: Box) => CloseUpLayout;
 /** A length on whole device pixels. */
 const whole = (n: number, dpr: number) => Math.floor(n * dpr) / dpr;
 
+/** The keys for getting about under a display held sideways: how many columns and rows of them there are. Over two rows
+ *  the programs' names have less room, the display more. */
+const ABOUT = { low: [12, 2], high: [8, 3] } as const;
+
+/** They themselves: the programs' keys over those out of a menu and into it, those held with another, the arrow keys and
+ *  those that go on, the five-way key at the right end as high as two rows. */
+function about(sheet: Sheet, grid: Grid): void {
+  const { programs, leave, hold, arrows, go } = sheet.facts;
+  const [esc, menu] = leave;
+  if (grid.rows === 2) {
+    sheet.swap = grid.at(0, 0);
+    sheet.row(programs, grid, 1, 0);
+    sheet.row([esc, menu, ...hold, ...arrows, go[0]], grid, 0, 1);
+    sheet.cap(go[1], grid.at(9, 0, 1, 2));
+    sheet.pad(grid.at(10, 0, 2, 2));
+    return;
+  }
+  sheet.row(programs, grid, 0, 0);
+  sheet.swap = grid.at(0, 1);
+  sheet.cap(hold[0], grid.at(1, 1));
+  sheet.row([esc, menu], grid, 0, 2);
+  sheet.arrows(grid, 2, 1);
+  sheet.pad(grid.at(6, 1, 2, 2));
+}
+
 /** A phone with a keyboard, sideways: the display with its words over the keys. */
-function wideBoard(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
+function wideBoard({ names }: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
   const { w: W, dpr } = ask;
   const H = ask.h - 2 * EDGE;
   const { facts } = sheet;
   const wide = facts.display.w / facts.display.h;
   const n = boardRows(facts);
   const photo = ask.arrangement === "photo" ? ask.photo : null;
-  // the display as wide as the stage where the keys under it are no lower than a finger finds them, the letters' rows
-  // no lower than a thumb can bear
-  const low =
-    photo !== null
-      ? Math.min(W / photo.wide, Math.max(H - W / wide - 2 * G, H * 0.51))
-      : ask.letters
-        ? n * ROW_LEAST
-        : PROGRAMS + 2 * (G + ABOUT_ROW);
-  const dw = whole(Math.min(W, (H - low - (photo === null ? TO_KEYS : 2 * G)) * wide), dpr);
-  const dh = dw / wide;
-  // a stage with room for a finger's keys in every row has all of them; one with less changes its letters for the keys
-  // for getting about
-  const gap = photo === null ? TO_KEYS : G;
-  const under = H - dh - gap;
-  const both = photo === null && under >= (n + 1) * FINGER;
-  const pitch = Math.min(ROW_MOST, under / (both ? n + 1 : n));
-  const foot =
-    photo !== null
-      ? low
-      : both || ask.letters
-        ? pitch * (both ? n + 1 : n)
-        : Math.min(under, PROGRAMS + 2 * (G + ABOUT_ROW_MOST));
-  // a stage with room to spare keeps display and keys together, in its middle
-  const spare = Math.max(0, H - dh - gap - foot);
-  const top = EDGE + (spare < 60 ? 0 : spare / 2);
-  const d = { x: Math.round(((W - dw) / 2) * dpr) / dpr, y: Math.round(top * dpr) / dpr, w: dw, h: dh };
-  sheet.words(d);
-  const y = d.y + dh + gap;
-  const h = Math.min(foot, H + EDGE - y);
+  /** The display over keys `low` high, `gaps` between them. */
+  const over = (low: number, gaps = G) => whole(Math.min(W, (H - low - gaps) * wide), dpr);
+  const centred = (dw: number, foot: number): Box => {
+    const at = (v: number) => Math.round(v * dpr) / dpr;
+    // a stage with room to spare keeps display and keys together, in its middle
+    const spare = Math.max(0, H - dw / wide - G - foot);
+    return { x: at((W - dw) / 2), y: at(EDGE + spare / 2), w: dw, h: dw / wide };
+  };
   if (photo !== null) {
-    const pw = h * photo.wide;
-    const box = { x: Math.max(0, (W - pw) / 2), y, w: pw, h };
+    const low = Math.min(W / photo.wide, Math.max(H - W / wide - 2 * G, H * 0.51));
+    const d = centred(over(low, 2 * G), low);
+    sheet.words(d);
+    const y = d.y + d.h + 2 * G;
+    const h = Math.min(low, H + EDGE - y);
+    const box = { x: Math.max(0, (W - h * photo.wide) / 2), y, w: h * photo.wide, h };
     sheet.photo = box;
     for (const { key, ring } of photo.keys)
       sheet.keys.push({
@@ -539,33 +563,49 @@ function wideBoard(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUp
       });
     return done(d);
   }
-  const { programs } = facts;
-  if (both) {
+  /** The grid of the keys under a display, as wide as they are asked for and as high as there is room up to `most`. */
+  const under = (dw: number, kw: number, cols: number, rows: number, most: number): readonly [Box, Grid] => {
+    const pitch = Math.min(most, (H - dw / wide) / rows);
+    const d = centred(dw, rowsHigh(rows, pitch));
+    const w = whole(Math.min(W, kw), dpr);
+    const box = { x: whole((W - w) / 2, dpr), y: d.y + d.h + G, w, h: rowsHigh(rows, pitch) };
+    return [d, new Grid(box, cols, rows, dpr)];
+  };
+  const across = boardWide(facts);
+  // a stage with room for a finger's keys in every row has all of them; one with less changes its letters for the keys
+  // for getting about
+  const all = over(rowsHigh(3, FINGER));
+  if (H - all / wide >= (n + 1) * FINGER) {
     // no wider than the keys are high: a letter's key on a large stage
-    const w = Math.min(W, pitch * 13 * 1.35);
-    const x = (W - w) / 2;
-    sheet.grid(programs, programs.length, x, y, w, pitch - G);
-    sheet.board(x, y + pitch, w, h - pitch - 1);
+    const pitch = Math.min(LETTERS_MOST, (H - all / wide) / (n + 1));
+    const [d, grid] = under(all, pitch * 1.35 * (across / LETTER), across, n + 1, LETTERS_MOST);
+    const { programs } = facts;
+    sheet.words(d);
+    sheet.row(programs, grid, 0, 0, across / programs.length);
+    sheet.board(grid, 0, 1);
     return done(d);
   }
-  // the layout's own keys in the first of the columns, the first of them at the same place over the letters and over the
-  // other keys
-  const cols = programs.length + 1;
-  const kw = keysWide(dw, W);
-  const x = (W - kw) / 2;
-  const pitchX = (kw + G) / cols;
-  const own = pitchX - G;
-  const rest = kw - pitchX;
   if (ask.letters) {
-    const half = (h - G) / 2;
-    sheet.swap = { x, y, w: own, h: half };
-    sheet.programs = { x, y: y + half + G, w: own, h: half };
-    sheet.board(x + pitchX, y, rest, h, OFF, ask.programs);
+    const dw = over(rowsHigh(n, LETTERS));
+    // the layout's own keys in the first column, the first of them at the same place as among the other keys; it is half
+    // as wide again as a letter's on a stage where their words need that
+    const own = ((W + G) * LETTER) / (across + LETTER) < FINGER ? 1.5 * LETTER : LETTER;
+    const [d, grid] = under(dw, ((across + own) / LETTER) * LETTER_MOST, across + own, n, LETTERS_MOST);
+    const high = Math.ceil(n / 2);
+    sheet.words(d);
+    sheet.swap = grid.at(0, 0, own, high);
+    sheet.programs = grid.at(0, high, own, n - high);
+    sheet.board(grid, own, 0, ask.programs ? names : null);
     return done(d);
   }
-  sheet.swap = { x, y, w: own, h: PROGRAMS };
-  sheet.grid(programs, programs.length, x + pitchX, y, rest, PROGRAMS);
-  sheet.about(x, y + PROGRAMS + G, h - PROGRAMS - G, pitchX, cols);
+  // two rows where the display gains by it, or where the names have as much room as over three
+  const large = over(rowsHigh(2, FINGER));
+  const two = ((large > all ? W : large) + G) / ABOUT.low[0] >= (large > all ? NAMED : NAMED_LARGE);
+  const [cols, rows] = two ? ABOUT.low : ABOUT.high;
+  const dw = two ? large : all;
+  const [d, grid] = under(dw, Math.max(dw, cols * NAMED - G), cols, rows, FINGER_MOST);
+  sheet.words(d);
+  about(sheet, grid);
   return done(d);
 }
 
@@ -584,201 +624,309 @@ function sized(
   return { w: (own.w * times) / dpr, h: (own.h * times) / dpr };
 }
 
-/** The rows of letters under a computer's display: the pitch a mouse needs, and the most they are given; the rows of the
- *  keys for getting about, and the width under which the programs' have one of their own. */
-const MOUSE_ROW = 36;
-const MOUSE_ROW_MOST = 76;
-const LOW = 38;
-const LOW_MOST = 48;
+/** The width under which the programs' keys have a row of their own under a computer's display. */
 const TWO_ROWS = 1180;
 
 /** A computer's window: the display as large as it may be, and under it, as wide as it is with the buttons beside its
  *  words, the phone's keyboard; where the room it leaves is less, the programs' keys and those for getting about, in two
  *  rows or one. The display gives way to these alone. */
-function large(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
+function large(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
   const { w: W, h: H, dpr } = ask;
   const { facts } = sheet;
-  const pad = ask.bare ? 0 : 12;
+  const pad = ask.bare ? 0 : AIR;
+  const fits: Fits = (most) => sized(facts.display, most, dpr, ask.bare);
   const rows = facts.cells.length === 0 ? 0 : boardRows(facts);
   const narrow = rows > 0 && W < TWO_ROWS;
   // over the display, between it and its keys, and under them: a full screen's display begins at the glass
-  const gaps = pad + 2 * 12;
-  const most = { w: W - 2 * pad, h: H - gaps - (rows === 0 ? LINE : narrow ? 2 * LOW + G : LOW_MOST) };
-  const s = sized(facts.display, most, dpr, ask.bare);
-  const under = H - s.h - gaps;
-  const pitch = Math.min(MOUSE_ROW_MOST, (under + G) / (rows + 1));
-  const all = rows > 0 && pitch >= MOUSE_ROW;
-  const two = rows > 0 && !all && (narrow || under >= 2 * LOW + G);
-  const low = rows === 0 ? LINE : Math.min(LOW_MOST, two ? (under - G) / 2 : under);
-  const foot = all ? (rows + 1) * pitch - G : two ? 2 * low + G : low;
-  const spare = H - s.h - foot - 12 - (ask.bare ? 12 : 0);
-  const at = (n: number) => Math.round(n * dpr) / dpr;
-  const x = at((W - s.w) / 2);
-  const y = at(Math.max(pad, spare / 2));
-  const d = { x, y, ...s };
-  sheet.words(d);
-  const w = keysWide(Math.min(s.w, W - 24), W - 24);
-  const [kx, ky] = [(W - w) / 2, y + s.h + 12];
+  const gaps = pad + 2 * AIR;
+  const s = fits({ w: W - 2 * pad, h: H - gaps - (rows === 0 ? LINE : rowsHigh(narrow ? 2 : 1, MOUSE)) });
+  const under = H - s.h - gaps + G;
+  const all = rows > 0 && under / (rows + 1) >= MOUSE_LETTERS;
+  const two = rows > 0 && !all && (narrow || under >= 2 * MOUSE);
+  const n = all ? rows + 1 : two ? 2 : 1;
+  const foot = rows === 0 ? LINE : rowsHigh(n, Math.min(all ? MOUSE_LETTERS_MOST : MOUSE_MOST, under / n));
+  const spare = H - s.h - foot - AIR - (ask.bare ? AIR : 0);
+  const at = (v: number) => Math.round(v * dpr) / dpr;
+  const d = { x: at((W - s.w) / 2), y: at(Math.max(pad, spare / 2)), ...s };
+  const inset = Math.max(pad, EDGE);
   if (rows === 0) {
-    sheet.lined([...facts.left, ...facts.right], callKeys(face, facts), kx, ky, w, low);
+    const sides = sided(facts, { w: W - 2 * pad, h: H - 2 * inset, foot: 0 }, null, AIR, fits);
+    if (sides !== null && sides.d.w >= s.w)
+      return done(besides(sheet, sides, { ...ask, corner: null, foot: 0 }, inset));
+  }
+  sheet.words(d);
+  const w = Math.min(W - 2 * AIR, Math.max(s.w, (rows === 0 ? 10 : 8) * NAMED));
+  const box = { x: at((W - w) / 2), y: at(d.y + s.h + AIR), w: at(w), h: foot };
+  if (rows === 0) {
+    sheet.lined(box, dpr);
     return done(d);
   }
-  const { programs } = facts;
+  const { programs, leave, arrows } = facts;
   if (all) {
-    sheet.grid(programs, programs.length, kx, ky, w, pitch - G);
-    // a mouse hits what it points at: every key on one grid
-    sheet.board(kx, ky + pitch, w, foot - pitch, 0);
+    const grid = new Grid(box, boardWide(facts), n, dpr);
+    sheet.row(programs, grid, 0, 0, boardWide(facts) / programs.length);
+    sheet.board(grid, 0, 1);
     return done(d);
   }
   const cells = (...names: readonly string[]) =>
     names.flatMap((name) => facts.cells.filter((c) => c.name === name).map((c) => c.key));
   const middle = facts.nav.filter((k) => k.at === "centre").map((k) => k.key);
-  const others = [
-    [...facts.leave, ...cells(BOARD.chr, BOARD.ctrl)],
-    [...facts.arrows, ...middle],
-    cells(...BOARD.line),
-  ];
+  const others = [...leave, ...cells(BOARD.chr, BOARD.ctrl), ...arrows, ...middle, ...cells(...BOARD.line)];
   if (two) {
-    sheet.grid(programs, programs.length, kx, ky, w, low);
-    sheet.groups(others, 1, kx, ky + low + G, w, low);
-  } else sheet.groups([programs, ...others], 1.6, kx, ky, w, low);
+    const each = others.length * programs.length;
+    const grid = new Grid(box, each, 2, dpr);
+    sheet.row(programs, grid, 0, 0, others.length);
+    sheet.row(others, grid, 0, 1, programs.length);
+  } else {
+    // a program's name has half as much room again as a sign
+    const grid = new Grid(box, 3 * programs.length + 2 * others.length, 1, dpr);
+    sheet.row(programs, grid, 0, 0, 3);
+    sheet.row(others, grid, 3 * programs.length, 0, 2);
+  }
   return done(d);
 }
 
-/** An upright page: the height of a row of keys, and of each of the two beside its five-way key; a row's of a phone
- *  without a keyboard, which has fewer. */
-const UP_ROW = 44;
-const UP_ABOUT = 66;
-const UP_PAD_ROW = 52;
-/** The height a row of letters is given before the five-way key over them takes more than its least. */
-const LETTERS_ROW = 32;
-const RING_LEAST = 60;
+/** An upright page's keys: the most a row is high with its gap, and all of them. */
+const UP_ROW = 72;
+const UP_HIGH = 336;
+/** The rows of a phone with a keyboard there: with its keys for getting about, and what those of its letters have over
+ *  them. */
+const UP_ROWS = 6;
+const UP_OVER = 3;
 
-/** A phone with a keyboard on an upright page: the display across the top, the keys at its foot for a thumb, what is
- *  free between them. From the foot up: the ways out of a menu and the arrow keys beside the five-way key; the keys
- *  held with another and those that go on; the programs'; and the display's words again on keys of their own. With the
- *  letters these are under all the others. */
-function uprightBoard(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
-  const { w: W, h: H, dpr } = ask;
+/** The keys at an upright page's foot, for a thumb: `rows` of them in `cols` columns, under what ends at `from`. */
+function atFoot({ w, h, dpr }: CloseUpAsk, cols: number, rows: number, from: number, most: number): Grid {
+  const pitch = Math.min(most, (h - EDGE - from) / rows);
+  const high = whole(rowsHigh(rows, pitch), dpr);
+  return new Grid({ x: EDGE, y: h - EDGE - high, w: whole(w - 2 * EDGE, dpr), h: high }, cols, rows, dpr);
+}
+
+/** The display across an upright page, in the middle between its top and its keys; `least` stays free under it. */
+function amid(facts: CloseUpFacts, keys: Grid, { w: W, h, away, dpr }: CloseUpAsk, least = 0): Box {
+  const w = whole(W - 2 * EDGE, dpr);
+  const high = (w * facts.display.h) / facts.display.w;
+  const top = keys.box.y;
+  const y = Math.min((top - away - high) / 2, top - G - high, h - away - EDGE - least - high);
+  return { x: EDGE, y: Math.max(EDGE, whole(y, dpr)), w, h: high };
+}
+
+/** A phone with a keyboard on an upright page: its keys at the page's foot for a thumb, the display in the middle of
+ *  what the keys for getting about leave. The letters, which are higher, get along with what is under it: it stays where
+ *  it is as they come and go. The display's words are again on keys of their own over all the others. */
+function uprightBoard(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
   const { facts } = sheet;
-  const d = across(facts, W, dpr);
-  const x = EDGE;
-  const w = W - 2 * EDGE;
-  const room = H - EDGE - d.h - TO_KEYS;
-  const n = facts.words.length;
-  const words = (y: number, h: number) => {
-    const kw = (w - (n - 1) * G) / n;
-    facts.words.forEach((key, i) => {
-      sheet.keys.push({
-        key,
-        look: "copy",
-        shape: rect(x + i * (kw + G), y, kw, h),
-        part: wordPart(facts, i),
-      });
+  const { words, programs, leave, hold } = facts;
+  const from = EDGE + ((ask.w - 2 * EDGE) * facts.display.h) / facts.display.w;
+  const low = atFoot(ask, 8, UP_ROWS, from, UP_HIGH / UP_ROWS);
+  const n = UP_OVER + NARROW.length;
+  const d = amid(facts, low, ask, n * FINGER);
+  const copies = (grid: Grid) => {
+    const each = grid.cols / words.length;
+    words.forEach((key, i) => {
+      const { x, y, w, h } = grid.at(i * each, 0, each);
+      sheet.keys.push({ key, look: "copy", shape: rect(x, y, w, h), part: wordPart(facts, i) });
     });
   };
-  /** The ways out of a menu, the arrow keys and the five-way key, `p` high. */
-  const about = (y: number, p: number) => {
-    const u = (w - p - 4 * G) / 4;
-    sheet.grid(facts.leave, 1, x, y, u, p);
-    sheet.arrows(x + u + G, y, 3 * u + 2 * G, p);
-    sheet.disc(x + w - p, y, p, p);
+  const named = (grid: Grid, row: number) => {
+    const each = grid.cols / 4;
+    programs.forEach((key, i) => {
+      sheet.cap(key, grid.at((i % 4) * each, row + Math.floor(i / 4), each));
+    });
   };
-  if (ask.letters) {
-    const kh = Math.min(UP_ROW, H * 0.09);
-    // on a low page the letters' rows come first
-    const over = room - kh - 4 * G - PROGRAMS_LOW - NARROW.length * LETTERS_ROW;
-    const p = Math.max(RING_LEAST, Math.min(2 * UP_ABOUT + G, w * 0.38, over));
-    const line = PROGRAMS_LOW + G;
-    const left = room - kh - p - line - 3 * G;
-    const h = Math.min(left, NARROW.length * ROW_MOST - G);
-    let y = H - EDGE - h;
-    narrow(sheet, x, y, w, h);
-    y -= line + G;
-    const rest = sheet.swapIn(x, y, w, line, 7);
-    sheet.worded(facts.programs, face.names, rest.x, y, rest.w, line);
-    y -= p + G;
-    about(y, p);
-    words(y - kh - G, kh);
+  if (!ask.letters) {
+    copies(low);
+    named(low, 1);
+    sheet.swap = low.at(0, 3, 2);
+    sheet.row([...leave, hold[0]], low, 2, 3, 2);
+    sheet.arrows(low, 0, 4);
+    sheet.pad(low.at(4, 4, 4, 2));
     return done(d);
   }
-  const cols = 4;
-  const lines = Math.ceil(facts.programs.length / cols);
-  // all of them lower together where the page is
-  const k = Math.min(1, (room - (lines + 2) * G) / ((lines + 2) * UP_ROW + 2 * UP_ABOUT + G));
-  const row = UP_ROW * k;
-  const p = (2 * UP_ABOUT + G) * k;
-  let y = H - EDGE - p;
-  about(y, p);
-  y -= row + G;
-  const more = [...facts.hold, ...facts.go];
-  const rest = sheet.swapIn(x, y, w, row, more.length + 1);
-  sheet.grid(more, more.length, rest.x, y, rest.w, row);
-  y -= lines * (row + G);
-  sheet.grid(facts.programs, cols, x, y, w, lines * (row + G) - G);
-  words(y - row - G, row);
-  return done(d);
-}
-
-/** The display across the top of an upright page. */
-function across(facts: CloseUpFacts, W: number, dpr: number): Box {
-  const w = whole(W - 2 * EDGE, dpr);
-  return { x: EDGE, y: EDGE, w, h: (w * facts.display.h) / facts.display.w };
-}
-
-/** The letters in rows of ten. */
-function narrow(sheet: Sheet, x: number, y: number, w: number, h: number): void {
-  const u = (w + G) / 10;
-  const v = Math.min(ROW_MOST, (h + G) / NARROW.length);
-  NARROW.forEach((row, j) => {
+  // in halves of a letter's key
+  const grid = atFoot(ask, 20, n, d.y + d.h, LETTERS_MOST);
+  const [left, up, down, right] = facts.arrows;
+  copies(grid);
+  sheet.swap = grid.at(0, 1, 4);
+  sheet.programs = grid.at(0, 2, 4);
+  sheet.row([leave[0], up, leave[1]], grid, 4, 1, 3);
+  sheet.row([left, down, right], grid, 4, 2, 3);
+  sheet.pad(grid.at(13, 1, 7, 2));
+  // the programs' keys are in the place of the two rows over the letters
+  const rows = ask.programs ? 2 : 0;
+  if (rows > 0) named(grid, UP_OVER);
+  NARROW.slice(rows).forEach((row, j) => {
     let at = 0;
     for (const [name, wide] of row) {
-      const key = sheet.facts.cells.find((c) => c.name === boardKey(name))?.key;
-      sheet.cap(key, x + at * u, y + j * v, wide * u - G, v - G);
-      at += wide;
+      const key = facts.cells.find((c) => c.name === boardKey(name))?.key;
+      sheet.cap(key, grid.at(at, UP_OVER + rows + j, 2 * wide));
+      at += 2 * wide;
     }
   });
+  return done(d);
 }
 
-/** A phone with a wide display and no keyboard, sideways: all its keys in one line under the display, in one order,
- *  whatever the stage's shape. */
-function widePad(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
-  const { w: W, h: H, dpr } = ask;
+/** The size of a display that has `most` of the room. */
+type Fits = (most: { w: number; h: number }) => { w: number; h: number };
+
+/** A display between its phone's keys: its size, how wide the columns at its sides are and what is between them and it,
+ *  in how many rows of one height the keys of both are, how many of the keys of the case's left and upper edges are at the
+ *  head of the left one, and how many of them side by side. */
+interface Sided {
+  readonly d: { readonly w: number; readonly h: number };
+  readonly left: number;
+  readonly right: number;
+  readonly gap: number;
+  readonly rows: number;
+  readonly kept: number;
+  readonly head: number;
+}
+
+/** Whether a corner's box is at the stage's right. */
+const atRight = ({ x, w }: Box, W: number): boolean => x + w / 2 > W / 2;
+
+/** The five-way key at a display's side is as high as two rows of the keys over it. */
+const PAD_ROWS = 2;
+
+/** The keys of a phone without a keyboard at both sides of its display, as they are on its case: at the left those of
+ *  its left and upper edge, those left of the display and at the foot, for a thumb, the five-way key; at the right those
+ *  of its right edge and those right of the display. Where the left has no room for all of its edges' keys, the last of
+ *  them go to the head of the right. A corner that is not theirs has the first row of its side. The display is as large
+ *  as they leave it; null: they have no room so. */
+function sided(
+  facts: CloseUpFacts,
+  stage: { w: number; h: number; foot: number },
+  corner: Box | null,
+  gap: number,
+  fits: Fits,
+): Sided | null {
+  const { left, right, rim, nav } = facts;
+  if (nav.length === 0 || left.length === 0 || right.length === 0) return null;
+  const [ofLeft, ofRight] = corner === null ? [0, 0] : atRight(corner, stage.w) ? [0, 1] : [1, 0];
+  const n = rim.left.length;
+  const ways = Array.from({ length: n + 1 }, (_, i) => n - i).flatMap((kept) =>
+    // no row of them ends in a hole
+    Array.from({ length: Math.max(1, kept) }, (_, i) => [kept, i + 1] as const).filter(([, head]) => kept % head === 0),
+  );
+  const plans = ways.flatMap(([kept, head]): Sided[] => {
+    const cl = Math.max(PAD_LEAST, head * FINGER - G);
+    const rows = Math.max(
+      ofLeft + Math.ceil(kept / head) + left.length + PAD_ROWS,
+      ofRight + rim.right.length + n - kept + right.length,
+    );
+    const room = { w: stage.w - cl - SIDE_LEAST - 2 * gap, h: stage.h };
+    if (rowsHigh(rows, FINGER) > stage.h - stage.foot || room.w <= 0) return [];
+    const d = fits(room);
+    // what the display leaves of the width goes to the keys: to the five-way key's column first, then to both
+    const spare = Math.max(0, room.w - d.w);
+    const first = Math.min(spare, Math.max(0, PAD_FIRST - cl));
+    const more = Math.min(SIDE_MOST - SIDE_LEAST, (spare - first) * 0.4);
+    const wide = Math.min(Math.max(cl, PAD_MOST), cl + spare - more);
+    return [{ d, left: wide, right: SIDE_LEAST + more, gap, rows, kept, head }];
+  });
+  // of two with as large a display the one closer to the case, which comes first
+  return plans.sort((a, b) => b.d.w - a.d.w)[0] ?? null;
+}
+
+/** That arrangement in the middle of a stage; the display's box. `inset`: what stays free at the stage's edges. */
+function besides(
+  sheet: Sheet,
+  plan: Sided,
+  ask: Pick<CloseUpAsk, "w" | "h" | "dpr" | "corner" | "foot">,
+  inset: number,
+): Box {
+  const { left, right, rim } = sheet.facts;
+  const { gap, rows, kept, head } = plan;
+  const { w: W, h: H, dpr, corner } = ask;
+  const at = (n: number) => Math.round(n * dpr) / dpr;
+  const [lw, rw] = [at(plan.left), at(plan.right)];
+  const x = (W - lw - plan.d.w - rw - 2 * gap) / 2;
+  // in the middle of what the glass leaves; a display that is higher begins at its top
+  const end = H - Math.max(inset, ask.foot);
+  const d = { x: at(x + lw + gap), y: at(Math.max(inset, (inset + end - plan.d.h) / 2)), ...plan.d };
+  // the keys from the display's top to its foot where that is high enough for them, else as high as the glass leaves
+  const fits = Math.min(d.y + d.h, end) - d.y >= rowsHigh(rows, FINGER);
+  const [top, foot] = fits ? [d.y, Math.min(d.y + d.h, end)] : [inset, end];
+  const high = Math.min(foot - top, rowsHigh(rows, FINGER_MOST));
+  const y = at(top + (foot - top - high) / 2);
+  const column = (cx: number, cw: number, cols: number) => new Grid({ x: cx, y, w: cw, h: at(high) }, cols, rows, dpr);
+  const [own, other] = [column(at(d.x - gap - lw), lw, head), column(at(d.x + d.w + gap), rw, 1)];
+  /** The rows of a side that a corner leaves it. */
+  const free = (side: boolean): [number, number] => {
+    if (corner === null || atRight(corner, W) !== side) return [0, rows];
+    return corner.y < H / 2 ? [1, rows] : [0, rows - 1];
+  };
+  const [first, last] = free(false);
+  const pad = last - PAD_ROWS;
+  rim.left.slice(0, kept).forEach((key, i) => {
+    sheet.cap(key, own.at(i % head, first + Math.floor(i / head)));
+  });
+  left.forEach((key, i) => {
+    sheet.cap(key, own.at(0, pad - left.length + i, head));
+  });
+  sheet.pad(own.at(0, pad, head, PAD_ROWS));
+  const [from, to] = free(true);
+  const edges = [...rim.right, ...rim.left.slice(kept)];
+  edges.forEach((key, i) => {
+    sheet.cap(key, other.at(0, from + i));
+  });
+  // the rows left are theirs, one more to the first of them where they do not divide
+  let row = from + edges.length;
+  shares(
+    to - row,
+    right.map(() => 0),
+  ).forEach((n, i) => {
+    sheet.cap(right[i], other.at(0, row, 1, n));
+    row += n;
+  });
+  return d;
+}
+
+/** A phone with a wide display and no keyboard, sideways: its keys at both sides of the display as on its case, or in
+ *  one line under it, whichever leaves the display the larger. */
+function widePad(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
+  const { w: all, h, dpr, ends, foot } = ask;
   const { facts } = sheet;
   const wide = facts.display.w / facts.display.h;
-  const dw = whole(Math.min(W, wide * (H - 2 * EDGE - TO_KEYS - LINE)), dpr);
-  const dh = dw / wide;
-  const top = (H - dh - TO_KEYS - LINE) / 2;
-  const d = { x: Math.round(((W - dw) / 2) * dpr) / dpr, y: Math.round(top * dpr) / dpr, w: dw, h: dh };
-  const kw = keysWide(dw, W);
-  sheet.lined([...facts.left, ...facts.right], callKeys(face, facts), (W - kw) / 2, d.y + dh + TO_KEYS, kw, LINE);
-  return done(d);
+  const fits: Fits = (most) => {
+    const w = whole(Math.min(most.w, wide * most.h), dpr);
+    return { w, h: w / wide };
+  };
+  // a tab that lies beside the stage takes nothing of it
+  const corner = ask.corner !== null && ask.corner.w > 0 ? ask.corner : null;
+  const W = all - ends[0] - ends[1];
+  const H = h - Math.max(EDGE, foot) - EDGE;
+  const s = fits({ w: W, h: H - G - LINE });
+  // between its keys the display has the tab's end of the stage too: they go round it; and all of the stage's height but
+  // for the glass's line
+  const high = h - EDGE - Math.max(EDGE, foot * LINE_OF_GLASS);
+  const stage = { w: all - 2 * EDGE, h: high, foot: Math.max(EDGE, foot) - (h - EDGE - high) };
+  const sides = sided(facts, stage, corner, G, fits);
+  if (sides !== null && sides.d.w >= s.w) return done(besides(sheet, sides, { ...ask, corner }, EDGE));
+  const at = (v: number) => Math.round(v * dpr) / dpr;
+  const d = { x: at((W - s.w) / 2), y: at(EDGE + (H - s.h - G - LINE) / 2), ...s };
+  const n = facts.left.length + facts.right.length + facts.rim.left.length + facts.rim.right.length + PAD_ROWS;
+  const kw = whole(Math.max(s.w, Math.min(W, n * LINE_LEAST)), dpr);
+  sheet.lined({ x: at((W - kw) / 2), y: at(d.y + s.h + G), w: kw, h: LINE }, dpr);
+  return moved(done(d), ends[0]);
 }
 
-/** The same phone on an upright page: the display across the top, the keys at its foot for a thumb. From the foot up:
- *  the five-way key between those for a call, then the keys beside the display, three in a row. */
-function uprightPad(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
-  const { w: W, h: H, dpr } = ask;
+/** The same phone on an upright page: the display in the middle of what the keys at its foot leave. These are as on its
+ *  case, in rows of one height: those of the edges over the others, the five-way key over those left of the display, those
+ *  right of it at the other side. */
+function uprightPad(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
   const { facts } = sheet;
-  const d = across(facts, W, dpr);
-  const x = EDGE;
-  const w = W - 2 * EDGE;
-  const edges = callKeys(face, facts);
-  const [one, two] = [edges.filter((_, i) => i % 2 === 0), edges.filter((_, i) => i % 2 === 1)];
-  const keys = [...facts.left, ...facts.right];
-  const cols = 3;
-  const lines = Math.ceil(keys.length / cols);
-  const room = H - EDGE - d.h - TO_KEYS;
-  const k = Math.min(1, (room - lines * G) / (lines * UP_PAD_ROW + 2 * UP_ABOUT + G));
-  const p = (2 * UP_ABOUT + G) * k;
-  const side = (w - p - 2 * G) / 2;
-  let y = H - EDGE - p;
-  sheet.grid(one, 1, x, y, side, p);
-  sheet.disc(x + side + G, y, p, p);
-  sheet.grid(two, 1, x + w - side, y, side, p);
-  y -= lines * (UP_PAD_ROW * k + G);
-  sheet.grid(keys, cols, x, y, w, lines * (UP_PAD_ROW * k + G) - G);
-  return done(d);
+  const { left, right, rim } = facts;
+  const edges = [...rim.left, ...rim.right];
+  const rows = 1 + right.length;
+  const from = EDGE + ((ask.w - 2 * EDGE) * facts.display.h) / facts.display.w;
+  const grid = atFoot(ask, 4, rows, from, UP_ROW);
+  sheet.row(edges, grid, 0, 0, 4 / edges.length);
+  sheet.pad(grid.at(0, 1, 2, rows - 2));
+  sheet.row(left, grid, 0, rows - 1, 2 / left.length);
+  right.forEach((key, i) => {
+    sheet.cap(key, grid.at(2, 1 + i, 2));
+  });
+  return done(amid(facts, grid, ask));
 }
 
 /** The scene of a close up, which the pointer's part of the page reads: one item, the phone, its keys where they are

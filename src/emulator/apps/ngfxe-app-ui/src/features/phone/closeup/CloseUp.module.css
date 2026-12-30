@@ -121,7 +121,7 @@
   z-index: var(--z-raised);
 }
 
-.board[data-lit] .disc circle {
+.board[data-lit] .cap {
   stroke: var(--held-line);
   stroke-width: 2px;
 }
@@ -247,15 +247,15 @@
   fill: var(--end-call);
 }
 
-/* the five-way key */
-.disc {
+/* the five-way key: a cap as its neighbours', its arms lit as they are, each its own part */
+.pad {
   position: absolute;
   inset: 0;
   overflow: visible;
   pointer-events: none;
 }
 
-.disc circle {
+.cap {
   fill: var(--cap);
 }
 
@@ -267,23 +267,15 @@
   transition: fill var(--dur-fast) var(--ease-out);
 }
 
+@media (hover: hover) {
+  .arm:hover {
+    fill: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+}
+
 .arm[data-down] {
   fill: var(--held);
   transition: none;
-}
-
-.centre {
-  fill: color-mix(in oklab, var(--foreground) 11%, var(--cap));
-}
-
-.centre[data-down] {
-  fill: color-mix(in oklab, var(--foreground) 24%, var(--cap));
-}
-
-@media (hover: hover) {
-  .arm:hover:not([data-down], .centre) {
-    fill: color-mix(in oklab, var(--drawn-symbol) 7%, transparent);
-  }
 }
 
 .arrow {
@@ -303,8 +295,6 @@
 .key[data-swap] {
   touch-action: manipulation;
   color: var(--print);
-  font-size: 12px;
-  line-height: 1.15;
 }
 
 .key[data-swap]:active::after {
