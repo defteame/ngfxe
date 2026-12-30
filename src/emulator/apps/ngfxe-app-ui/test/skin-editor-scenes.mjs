@@ -1892,9 +1892,9 @@ const poses = scene("skin-poses", async (c) => {
   const closed = await movesShown(c.p);
   c.check("the phone's moves shown", Array.isArray(closed.moves) && closed.moves.length > 0, closed);
   await c.shot("poses-closed");
-  const open = closed.moves?.find((m) => m.to === "open");
-  if (open === undefined) throw new Error(`no move to open: ${JSON.stringify(closed)}`);
-  await click(c.p, open, { kind: c.kind });
+  // it opens and closes at the bar's Lid: a press on the place its picture has for the move is the phone's own
+  if (!closed.moves?.some((m) => m.to === "open")) throw new Error(`no move to open: ${JSON.stringify(closed)}`);
+  await pressOn(c.p, '[data-pose-switch="open"]', "", c.kind);
   const opened = await until(
     async () => {
       const s = await movesShown(c.p);
@@ -1903,7 +1903,7 @@ const poses = scene("skin-poses", async (c) => {
     10000,
     "the phone open",
   );
-  c.check("the move opened the phone", opened.pose === "open", opened.pose);
+  c.check("the bar's Lid opened the phone", opened.pose === "open", opened.pose);
   const said = await until(
     () => c.p.eval(`/The phone is open/.test(document.body.innerText) || null`),
     5000,
@@ -1912,9 +1912,7 @@ const poses = scene("skin-poses", async (c) => {
   c.check('the notice "The phone is open"', said === true, said);
   c.check("the open view's move back to closed", opened.moves?.some((m) => m.to === "closed") === true, opened.moves);
   await c.shot("poses-open");
-  const shut = opened.moves?.find((m) => m.to === "closed");
-  if (shut === undefined) throw new Error("no move to closed in the open view");
-  await click(c.p, shut, { kind: c.kind });
+  await pressOn(c.p, '[data-pose-switch="closed"]', "", c.kind);
   const back = await until(
     async () => {
       const s = await movesShown(c.p);
@@ -1923,7 +1921,7 @@ const poses = scene("skin-poses", async (c) => {
     10000,
     "the phone closed",
   );
-  c.check("the move closed it again", back.pose === "closed", back.pose);
+  c.check("the bar's Lid closed it again", back.pose === "closed", back.pose);
   await c.shot("poses-closed-again");
 });
 
