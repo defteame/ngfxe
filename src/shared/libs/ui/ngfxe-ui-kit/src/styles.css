@@ -351,6 +351,11 @@
     --selected-card: var(--selected-popover);
   }
 
+  /* a tooltip that the pointer goes through (`Tip`'s `through`), with the box that places it */
+  [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"][data-through]) {
+    pointer-events: none;
+  }
+
   [data-surface="well"] {
     background-color: var(--menu-well);
     --card: var(--menu-control);

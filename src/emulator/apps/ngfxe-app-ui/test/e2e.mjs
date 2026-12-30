@@ -4533,8 +4533,8 @@ async function test_side_keys() {
     // the menu out of the way (a sheet over this window), the keyboard the phone's again
     await menuAway(p);
     await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
-    // the buttons: a sign alone at rest, stronger while the pointer is on the phone; the ground of one under the pointer
-    // alone, also just out from it
+    // the buttons: a sign alone at rest, the same while the pointer is on the phone; the ground of one under the pointer
+    // alone and its sign stronger, also just out from it, where its tooltip comes
     const buttons = async () =>
       p.eval(`[...document.querySelectorAll("[data-pill]")].map((e) => ({
         keys: e.dataset.pill,
@@ -4557,6 +4557,8 @@ async function test_side_keys() {
     const onUp = await pointed(upAt.x, upAt.y);
     const filled = (list) => list.filter((b) => b.ground > 0.01).map((b) => b.keys);
     const signs = (list) => new Set(list.map((b) => b.sign));
+    /** The buttons whose sign is another than at rest. */
+    const lit = (list) => list.filter((b, i) => b.sign !== away[i].sign).map((b) => b.keys);
     const before = await screen(p);
     const up = await pressHotspot(p, "volup", 150);
     const afterUp = await until(
@@ -4608,7 +4610,9 @@ async function test_side_keys() {
         stageAlone(stage) &&
         filled(away).length === 0 &&
         filled(over).length === 0 &&
-        away.every((b, i) => b.sign !== over[i].sign) &&
+        lit(over).length === 0 &&
+        lit(beside).join() === "volup voldown" &&
+        lit(onUp).join() === "volup voldown" &&
         filled(beside).join() === "volup voldown" &&
         filled(onUp).join() === "volup voldown" &&
         onUp.find((b) => b.keys === "volup voldown").ground > 0.9 &&
@@ -4621,7 +4625,13 @@ async function test_side_keys() {
       menu_keys: menuKeys,
       pop_port: popPort,
       stage,
-      buttons: { away: [...signs(away)], over: [...signs(over)], beside_volup: filled(beside), on_volup: filled(onUp) },
+      buttons: {
+        away: [...signs(away)],
+        over: [...signs(over)],
+        beside_volup: filled(beside),
+        on_volup: filled(onUp),
+        lit: [lit(over), lit(beside), lit(onUp)],
+      },
       volup: up.at,
       voldown: down.at,
       power: off.at,

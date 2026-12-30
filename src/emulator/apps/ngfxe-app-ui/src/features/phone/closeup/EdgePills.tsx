@@ -173,7 +173,7 @@ const EdgeButton = memo(function EdgeButton({
       data-down={down > 0 ? "" : undefined}
     >
       {keys.map(({ key, hit }, i) => (
-        <Tip key={key} side={pageSide(side, turn)} tip={tips[i]}>
+        <Tip key={key} side={pageSide(side, turn)} tip={tips[i]} through>
           <span
             className={styles.hit}
             style={{ ...placed(part(i)), ...reachPast(hit, box, part(i)) }}

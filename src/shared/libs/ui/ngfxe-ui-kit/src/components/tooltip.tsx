@@ -76,19 +76,21 @@ function TooltipContent({
 /** A control with a tooltip: `tip` shown on hover and the keyboard's focus under a pointer (the control keeps its own
  *  accessible name), with a quieter `note` line (what a click does); under a finger, the control alone. Never for the
  *  focus an overlay gives back as it closes, nor over an overlay. `off`: not shown while the control's own words say
- *  it. */
+ *  it. `through`: the pointer goes through it, for a control that reaches past what is seen of it, to under the tip. */
 function Tip({
   tip,
   note,
   children,
   side = "bottom",
   off = false,
+  through = false,
 }: {
   tip: ReactNode;
   note?: ReactNode;
   children: ReactNode;
   side?: "top" | "bottom" | "left" | "right";
   off?: boolean;
+  through?: boolean;
 }) {
   const { hover } = useLayout().pointer;
   const [open, setOpen] = useState(false);
@@ -107,6 +109,7 @@ function Tip({
   return (
     <Tooltip
       open={open && !off}
+      disableHoverableContent={through}
       onOpenChange={(next) => {
         const el = trigger.current;
         // shown under the pointer, or for the keyboard's focus; never for a focus given back as an overlay closes
@@ -127,7 +130,7 @@ function Tip({
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent side={side}>
+      <TooltipContent side={side} data-through={through ? "" : undefined}>
         {tip}
         {note === undefined ? null : <span className="block text-muted-foreground">{note}</span>}
       </TooltipContent>
