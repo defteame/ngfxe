@@ -178,10 +178,11 @@ impl Lined {
         self.came != MAKING
     }
 
-    /// The service ended: the line back.
+    /// The service ended: the line back, for another; `None` where its far end is not there for one.
     pub(crate) fn end(&mut self) -> Option<Box<dyn NearLine>> {
-        self.ask(Order::End);
-        self.line.take()
+        let mut l = self.line.take()?;
+        self.wire.order(&mut Order::End, &mut self.bytes);
+        l.last(&self.bytes).then_some(l)
     }
 
     fn ask(&mut self, mut o: Order) {
@@ -503,6 +504,8 @@ impl TikuNode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
     use ngfxe_emu_core::line::Look;
 
     const HOW: How = How {
@@ -514,10 +517,57 @@ mod tests {
         places: 1,
     };
 
+    const NO_XLAT: XlatAsk = XlatAsk {
+        on: false,
+        plain_fetch: false,
+        close_trial: false,
+        failing_pass: false,
+        wide_checks: false,
+        look: false,
+        moves: false,
+        stands: 0,
+        makings: 0,
+    };
+
     /// A line whose far end hands over so many items at once and then sleeps until the machine's node goes on.
     struct Burst {
         items: usize,
         words: Vec<u32>,
+    }
+
+    /// A line of no use but for the orders on it: how many it was given, and whether its far end takes them.
+    struct Orders(Arc<AtomicU32>, bool);
+
+    impl NearLine for Orders {
+        fn order(&mut self, _: &[u8]) {
+            let had = self.0.fetch_add(1, Relaxed);
+            assert!(self.1 || had == 0, "a second order waits for the first without an end");
+        }
+        fn last(&mut self, _: &[u8]) -> bool {
+            self.1
+        }
+        fn passed(&mut self, _: u32, _: u32) {}
+        fn take(&mut self, _: &mut [u32], _: bool) -> usize {
+            0
+        }
+        fn body(&mut self, _: &mut Vec<u8>) {}
+        fn clock(&mut self) -> u64 {
+            0
+        }
+    }
+
+    /// A service ends though its far end stands still, and its line is lent to no other then.
+    #[test]
+    fn the_end_waits_for_no_far_end_that_stands_still() {
+        for takes in [true, false] {
+            let n = Arc::new(AtomicU32::new(0));
+            let line = Box::new(Orders(Arc::clone(&n), takes));
+            let mut l = Lined::new(line, Config::default(), "", 0, NO_XLAT, HOW);
+            assert_eq!(l.end().is_some(), takes);
+            assert!(l.end().is_none(), "once");
+            drop(l);
+            assert_eq!(n.load(Relaxed), 1, "the order to make it alone");
+        }
     }
 
     /// The step the far end comes to.
@@ -525,6 +575,9 @@ mod tests {
 
     impl NearLine for Burst {
         fn order(&mut self, _: &[u8]) {}
+        fn last(&mut self, _: &[u8]) -> bool {
+            true
+        }
         fn passed(&mut self, _: u32, _: u32) {}
         fn take(&mut self, out: &mut [u32], wait: bool) -> usize {
             if wait && self.words.is_empty() {
@@ -581,22 +634,11 @@ mod tests {
     fn what_came_is_waited_for_once_however_much_it_is() {
         let batch = TAKE / WORDS;
         for items in [2, batch - 1, batch, batch + 1, 2 * batch, 2 * batch + 1] {
-            let xlat = XlatAsk {
-                on: false,
-                plain_fetch: false,
-                close_trial: false,
-                failing_pass: false,
-                wide_checks: false,
-                look: false,
-                moves: false,
-                stands: 0,
-                makings: 0,
-            };
             let line = Burst {
                 items,
                 words: Vec::new(),
             };
-            let mut l = Lined::new(Box::new(line), Config::default(), "", 0, xlat, HOW);
+            let mut l = Lined::new(Box::new(line), Config::default(), "", 0, NO_XLAT, HOW);
             l.wait(0, 0, FRONT - 1);
             assert_eq!(l.front(), Some(FRONT), "{items} items");
         }
@@ -615,17 +657,7 @@ mod tests {
             let mut make = Order::Make(Make {
                 board: String::new(),
                 nor: self.nor,
-                xlat: XlatAsk {
-                    on: false,
-                    plain_fetch: false,
-                    close_trial: false,
-                    failing_pass: false,
-                    wide_checks: false,
-                    look: false,
-                    moves: false,
-                    stands: 0,
-                    makings: 0,
-                },
+                xlat: NO_XLAT,
                 how: HOW,
             });
             Wire::new(Config::default()).order(&mut make, out);

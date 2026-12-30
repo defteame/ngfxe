@@ -623,6 +623,16 @@ impl NearLine for Near {
         self.0
             .until(|h| (h.gone || h.order.is_none()).then(|| h.order = Some(order.to_vec())));
     }
+    fn last(&mut self, order: &[u8]) -> bool {
+        let from = Instant::now();
+        self.0.until(|h| {
+            if h.gone || h.order.is_none() {
+                h.order = Some(order.to_vec());
+                return Some(!h.gone);
+            }
+            (from.elapsed() > Duration::from_secs(1)).then_some(false)
+        })
+    }
     fn passed(&mut self, taken: u32, step: u32) {
         self.0.until(|h| {
             (h.taken, h.step) = (taken, step);
@@ -665,6 +675,8 @@ enum Gone {
     At(u32),
     /// With the A-DSP on its way home.
     OnTheWayHome,
+    /// Never, but it stands still: it takes no order.
+    StandsStill,
 }
 
 /// The far end, and when its core is gone.
@@ -701,6 +713,11 @@ impl FarLine for Far {
         look
     }
     fn order(&mut self, out: &mut Vec<u8>) {
+        if matches!(self.1, Gone::StandsStill) {
+            loop {
+                std::thread::park();
+            }
+        }
         *out = self.0.until(|h| h.order.take().or(h.closed.then(Vec::new)));
     }
     fn put(&mut self, words: &[u32]) -> usize {
@@ -1020,6 +1037,38 @@ fn a_node_that_cannot_be_made_leaves_the_a_dsp_at_home() {
         assert!(state(&mut one) == state(&mut two), "at {p}");
     }
     assert_eq!(two.two_cores_stats().outs, 0, "{:?}", two.two_cores_lines());
+}
+
+/// A core that is there and does nothing: the phone runs on one, and its end does not wait for the other for ever.
+#[test]
+fn a_core_that_stands_still_does_not_hold_the_phone_s_end_up() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let (done, came) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let w = Work::of(c, a);
+        let (mut one, mut two) = (w.build(), w.build());
+        two.lend_line(line_with(0, 64, Gone::StandsStill));
+        assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
+        assert!(two.set_speed(TWO_CORES, true));
+        for p in POINTS {
+            for n in [&mut one, &mut two] {
+                w.run(n, p, &mut Vec::new());
+            }
+            assert!(state(&mut one) == state(&mut two), "at {p}");
+        }
+        assert_eq!(two.two_cores_stats().outs, 0, "{:?}", two.two_cores_lines());
+        drop(two);
+        done.send(()).unwrap();
+    });
+    let ended = came.recv_timeout(Duration::from_secs(60));
+    assert_eq!(ended, Ok(()), "it failed, or its end waits");
 }
 
 /// A word lost between the two nodes: the second says again how far it is, and where that is lost too the A-DSP comes
