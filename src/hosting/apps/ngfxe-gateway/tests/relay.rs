@@ -194,6 +194,7 @@ fn the_relay_is_off_unless_asked() {
 fn the_checks_before_the_upgrade_refuse_in_order() {
     let mut cfg = prod();
     cfg.limits.burst = 3;
+    cfg.limits.client_relay_sockets = 2;
     let r = start(cfg);
     let good = opening("198.51.100.2");
     let without = |k: &str| -> Vec<String> {
@@ -260,6 +261,36 @@ fn the_checks_before_the_upgrade_refuse_in_order() {
         words.contains("too many pages asked"),
         "the rate's refusal, not the sockets': {words}"
     );
+}
+
+/// Eight phones behind one address are on the relay at once; the /64s of one line get half its sockets and no more, so
+/// a phone elsewhere still has one, the line's IPv4 address full too. A socket closed is a place for its network again.
+#[test]
+fn a_shared_address_has_eight_sockets_and_a_network_never_all() {
+    let r = start(prod());
+    let school = opening("198.51.100.40");
+    let held: Vec<Ws> = (0..8).map(|_| open(&r, &school).ok().unwrap()).collect();
+    let (st, hs, words) = open(&r, &school).err().unwrap();
+    assert_eq!(st, 429, "{words}");
+    assert!(words.starts_with("Busy: this address has as many"), "{words}");
+    assert!(hs.iter().any(|(k, _)| k == "retry-after"));
+    let line = |n: usize| opening(&format!("2001:db8:1:{n:x}::1"));
+    let mut home: Vec<Ws> = (0..16).map(|n| open(&r, &line(n)).ok().unwrap()).collect();
+    let (st, hs, words) = open(&r, &line(16)).err().unwrap();
+    assert_eq!(st, 429, "{words}");
+    assert!(words.starts_with("Busy: this address's network has as many"), "{words}");
+    assert!(hs.iter().any(|(k, _)| k == "retry-after"));
+    assert!(
+        r.gw.render_metrics(true)
+            .contains("ngfxe_gw_refusals_total{kind=\"network-sockets\"} 1"),
+        "counted by its kind"
+    );
+    let mut elsewhere = open(&r, &opening("2001:db8:2::1")).ok().unwrap();
+    elsewhere.ask(&tcp(1, [1, 2, 3, 4], 7000));
+    assert_eq!(elsewhere.answers(1), [RelayAnswer::Opened { id: 1 }]);
+    drop(home.pop());
+    assert!(open_when_closed(&r, &line(16)).is_ok(), "the closed socket's place");
+    drop((held, home));
 }
 
 /// The metrics count a blocked opening's refusal (and a limit's, in the limits' tests), never a malformed opening's.
@@ -426,8 +457,7 @@ fn messages_the_relay_does_not_take_close_the_socket() {
         (Opcode::Binary, vec![0u8; 40 * 1024], 1009),
         (Opcode::Binary, vec![0xFF, 0xFE, 0xFD], 1007),
     ] {
-        // three clients (`code - 900` is a valid last octet; the code itself is none, so all three would be the peer,
-        // past its two sockets)
+        // three clients (`code - 900` is a valid last octet; the code itself is none, and all three would be the peer)
         let mut ws = open(&r, &opening(&format!("198.51.100.{}", code - 900))).ok().unwrap();
         ws.raw(op, &payload);
         match ws.next() {
@@ -618,6 +648,7 @@ fn an_idle_socket_closes() {
 fn a_page_that_ignores_the_relays_close_is_let_go() {
     let mut cfg = prod();
     cfg.limits.idle = Duration::from_secs(5);
+    cfg.limits.client_relay_sockets = 2;
     let r = start(cfg);
     let ip = "198.51.100.31";
     let mut busy = open(&r, &opening(ip)).ok().unwrap();

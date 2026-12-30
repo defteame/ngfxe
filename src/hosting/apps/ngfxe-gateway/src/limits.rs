@@ -19,10 +19,10 @@
 //! the rate, the scan pause and the days ([`Limiter::admit_open`]); the octets carried both ways count against the
 //! days ([`Limiter::count`]); a refused, timed-out or blocked open counts toward the scan pause, its far address as the
 //! site ([`Limiter::failed`]). Relay sockets are bounded apart from fetches: `relay_sockets` at once,
-//! `client_relay_sockets` per client ([`Limiter::open_socket`]). A client's links reach at most `relay_destinations` far
-//! addresses in `scan_window` ([`Limiter::admit_far`]), pages asked by address included: a fetch of
-//! `http://2.28.44.4/` is a far address just as a link to it is, so stepping through addresses meets one bound either
-//! way.
+//! `client_relay_sockets` per client, `network_relay_sockets` per network ([`Limiter::open_socket`]). A client's links
+//! reach at most `relay_destinations` far addresses in `scan_window` ([`Limiter::admit_far`]), pages asked by address
+//! included: a fetch of `http://2.28.44.4/` is a far address just as a link to it is, so stepping through addresses
+//! meets one bound either way.
 //!
 //! A client ([`Key`]) is an IPv4 address or an IPv6 /64 (a subscriber holds a /64 at least, so its 2^64 addresses are
 //! one client, never 2^64 fresh buckets), from the connection's peer or the edge's `CF-Connecting-IP`; its network is
@@ -136,6 +136,8 @@ pub enum Refusal {
     Sockets,
     /// … of this client.
     ClientSockets,
+    /// … of this client's network.
+    NetworkSockets,
     /// The client's relay links reached too many far addresses in the window: retry in this many seconds.
     Destinations(u64),
 }
@@ -197,6 +199,8 @@ refusal_kinds! {
     Sockets = "sockets",
     /// [`Refusal::ClientSockets`].
     ClientSockets = "client-sockets",
+    /// [`Refusal::NetworkSockets`].
+    NetworkSockets = "network-sockets",
     /// [`Refusal::Destinations`].
     Destinations = "destinations",
     /// No such path (`404`).
@@ -253,7 +257,8 @@ impl Refusal {
             | Refusal::NetworkInFlight
             | Refusal::HostInFlight
             | Refusal::Sockets
-            | Refusal::ClientSockets => 1,
+            | Refusal::ClientSockets
+            | Refusal::NetworkSockets => 1,
         }
     }
 
@@ -285,6 +290,9 @@ impl Refusal {
             Refusal::ClientSockets => {
                 String::from("Busy: this address has as many of the relay's sockets open as it may")
             }
+            Refusal::NetworkSockets => String::from(
+                "Busy: this address's network has as many of the relay's sockets open as it may; try again",
+            ),
         }
     }
 
@@ -303,6 +311,7 @@ impl Refusal {
             Refusal::HostInFlight => RefusalKind::HostInFlight,
             Refusal::Sockets => RefusalKind::Sockets,
             Refusal::ClientSockets => RefusalKind::ClientSockets,
+            Refusal::NetworkSockets => RefusalKind::NetworkSockets,
             Refusal::Destinations(_) => RefusalKind::Destinations,
         }
     }
@@ -351,6 +360,8 @@ struct Net {
     bytes: u64,
     /// Its clients' fetches in flight.
     in_flight: usize,
+    /// Its clients' relay sockets open.
+    sockets: usize,
     /// When it was last seen, ms.
     seen: u64,
 }
@@ -424,7 +435,7 @@ impl State {
             for c in self.clients.values_mut() {
                 c.bytes = 0;
             }
-            self.networks.retain(|_, n| n.in_flight > 0);
+            self.networks.retain(|_, n| n.in_flight > 0 || n.sockets > 0);
             for n in self.networks.values_mut() {
                 n.bytes = 0;
             }
@@ -449,7 +460,7 @@ impl State {
             let idle: Vec<((bool, u64), String)> = self
                 .networks
                 .iter()
-                .filter(|(_, n)| n.in_flight == 0)
+                .filter(|(_, n)| n.in_flight == 0 && n.sockets == 0)
                 .map(|(k, n)| ((false, n.seen), k.clone()))
                 .collect();
             for k in oldest(idle, CLIENTS_MAX / 8) {
@@ -510,6 +521,9 @@ impl Drop for Socket {
         st.sockets = st.sockets.saturating_sub(1);
         if let Some(c) = st.clients.get_mut(&self.key.client) {
             c.sockets = c.sockets.saturating_sub(1);
+        }
+        if let Some(n) = st.networks.get_mut(&self.key.network) {
+            n.sockets = n.sockets.saturating_sub(1);
         }
     }
 }
@@ -604,7 +618,7 @@ impl Limiter {
     }
 
     /// Admits the opening of a relay socket of client `key` at `now` (ms): a request of its rate, and a socket of the
-    /// relay's bound.
+    /// relay's bound, the client's and its network's.
     ///
     /// # Errors
     ///
@@ -612,17 +626,23 @@ impl Limiter {
     pub fn open_socket(self: &Arc<Self>, key: &Key, now: u64) -> Result<Socket, Refusal> {
         let l = &self.limits;
         let mut st = self.lock();
-        self.enter(&mut st, key, now, &|st, c, _| {
+        self.enter(&mut st, key, now, &|st, c, n| {
             if st.sockets >= l.relay_sockets {
                 return Err(Refusal::Sockets);
             }
             if c.sockets >= l.client_relay_sockets {
                 return Err(Refusal::ClientSockets);
             }
+            if n.sockets >= l.network_relay_sockets {
+                return Err(Refusal::NetworkSockets);
+            }
             Ok(())
         })?;
         if let Some(c) = st.clients.get_mut(&key.client) {
             c.sockets += 1;
+        }
+        if let Some(n) = st.networks.get_mut(&key.network) {
+            n.sockets += 1;
         }
         st.sockets += 1;
         Ok(Socket {
@@ -1205,6 +1225,7 @@ mod tests {
     fn the_relays_sockets_and_links_count_as_the_clients_requests() {
         let mut limits = Limits::of(Env::Prod);
         limits.client_day = 1000;
+        limits.client_relay_sockets = 2;
         let l = Limiter::new(limits);
         let t = 9_000_000;
         let a = l.open_socket(&k("a"), t).unwrap();
@@ -1238,6 +1259,46 @@ mod tests {
         drop(open);
         assert!(l.open_socket(&k("z"), t).is_ok());
         drop(a);
+    }
+
+    /// The people behind one address (a school's, a carrier's) have a phone each on the relay, and neither they nor a
+    /// line's many /64s hold every place, the line's IPv4 address with them.
+    #[test]
+    fn a_shared_address_has_places_for_many_and_a_network_never_holds_them_all() {
+        let l = Limiter::new(Limits::of(Env::Prod));
+        let t = 9_000_000;
+        let open = |ip: String| l.open_socket(&k(&ip), t);
+        let school: Vec<Socket> = (0..8).map(|_| open(String::from("198.51.100.7")).unwrap()).collect();
+        assert_eq!(open(String::from("198.51.100.7")).unwrap_err(), Refusal::ClientSockets);
+        // every /64 of a /56 asks for all it may have
+        let line: Vec<Socket> = (0..256)
+            .flat_map(|n| (0..8).map(move |_| format!("2001:db8:1:{n:x}::1")))
+            .filter_map(|ip| open(ip).ok())
+            .collect();
+        assert_eq!(line.len(), 16);
+        assert_eq!(
+            open(String::from("2001:db8:1:ff::1")).unwrap_err(),
+            Refusal::NetworkSockets
+        );
+        assert_eq!(l.sockets(), 24);
+        let others: Vec<Socket> = (0..8).map(|n| open(format!("203.0.{n}.1")).unwrap()).collect();
+        assert_eq!(open(String::from("192.0.2.1")).unwrap_err(), Refusal::Sockets);
+        // a socket that closes gives its network's place back
+        drop((others, line));
+        assert!(open(String::from("2001:db8:1:ff::1")).is_ok());
+        drop(school);
+        assert_eq!(l.sockets(), 0);
+        // the day's turn forgets no open socket
+        let held: Vec<Socket> = (0..16)
+            .map(|n| l.open_socket(&k(&format!("2001:db8:2:{n:x}::1")), t).unwrap())
+            .collect();
+        let next = t + DAY_MS;
+        assert_eq!(
+            l.open_socket(&k("2001:db8:2:ff::1"), next).unwrap_err(),
+            Refusal::NetworkSockets
+        );
+        drop(held);
+        assert!(l.open_socket(&k("2001:db8:2:ff::1"), next).is_ok());
     }
 
     #[test]
@@ -1290,6 +1351,7 @@ mod tests {
         limits.network_in_flight = usize::MAX;
         let l = Limiter::new(limits);
         let held = l.admit(&k("10.255.255.255"), 1).unwrap();
+        let socket = l.open_socket(&k("10.254.255.255"), 1).unwrap();
         let t0 = std::time::Instant::now();
         for n in 0..(CLIENTS_MAX as u32 + 50_000) {
             let ip = std::net::Ipv4Addr::from(0x0B00_0000 + n);
@@ -1300,7 +1362,8 @@ mod tests {
         assert!(l.clients() <= CLIENTS_MAX, "{}", l.clients());
         assert!(t0.elapsed() < Duration::from_secs(20), "{:?}", t0.elapsed());
         assert_eq!(l.in_flight(), 1, "the one with a fetch in flight kept");
-        drop(held);
-        assert_eq!(l.in_flight(), 0);
+        assert_eq!(l.lock().networks["10.254.255.0/24"].sockets, 1, "and one with a socket");
+        drop((held, socket));
+        assert_eq!((l.in_flight(), l.sockets()), (0, 0));
     }
 }

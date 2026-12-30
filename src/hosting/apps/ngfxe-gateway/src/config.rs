@@ -88,8 +88,12 @@ pub struct Limits {
     pub request_time: Duration,
     /// The relay's sockets open at once \[S\] (each holds a thread waiting on its far ends, and up to four links).
     pub relay_sockets: usize,
-    /// … of one client \[S\] (one a phone; a second while a page reloads).
+    /// … of one client \[S\] (one a phone; a second while a page reloads): a school's or a carrier's address is many
+    /// people's, so eight phones at once have one behind it.
     pub client_relay_sockets: usize,
+    /// … of one network \[S\]: half of them, as of the fetches. A line's many /64s and its IPv4 address together still
+    /// leave eight to everybody else.
+    pub network_relay_sockets: usize,
     /// A relay link's far end opened within this long (the session's `ngfxe_emu_proto::relay::CONNECT_S`) …
     pub link_connect: Duration,
     /// … the link ended after this long with nothing either way (`IDLE_S`) …
@@ -133,7 +137,8 @@ impl Limits {
             idle: Duration::from_secs(120),
             request_time: Duration::from_secs(10),
             relay_sockets: 32,
-            client_relay_sockets: 2,
+            client_relay_sockets: 8,
+            network_relay_sockets: 16,
             relay_destinations: 32,
             link_connect: Duration::from_secs(ngfxe_emu_proto::relay::CONNECT_S),
             link_idle: Duration::from_secs(ngfxe_emu_proto::relay::IDLE_S),
