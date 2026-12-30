@@ -75,10 +75,12 @@ pub const MAX_DOWN: usize = 16;
 /// scan phase.
 pub const MIN_HOLD_MS: u64 = 60;
 
-/// The least a key stays up between presses, milliseconds of machine time: twice the shortest gap the
-/// firmware takes \[C:run\] (the same runs, two presses of one key): 10.2 ms apart they are one press to the dialler,
-/// 20.3 ms apart two.
-pub const MIN_GAP_MS: u64 = 40;
+/// The least a key stays up between presses, milliseconds of machine time \[C:run\] (`ngfxe run --keys`, one digit
+/// pressed twelve times on the idle screen, presses of 60 to 200 ms, on RH-20 06.34, RH-12 05.50 and RH-18 08.11): 40
+/// and 45 ms apart half of the presses or more are lost where the press has a certain length (80 ms on RH-20 and RH-12)
+/// and none where it has another; 50 ms apart two of 150 runs lose one; from 55 ms on none does. RH-51 and NHL-10 lose
+/// one of two equal digits at times 40 ms apart, and none from 50 ms on.
+pub const MIN_GAP_MS: u64 = 60;
 
 /// The least between the presses of two keys of a phone's keyboard, milliseconds of machine time: as far apart as
 /// [`MIN_HOLD_MS`] sets keys that are let go before the next is pressed. The phone repeats a held key every 62.5 ms
@@ -1602,7 +1604,7 @@ mod tests {
         assert_eq!(log(&mut i), "");
         i.tick(560);
         assert_eq!(log(&mut i), "5-");
-        i.tick(600);
+        i.tick(560 + MIN_GAP_MS);
         keyboard(&mut i, Code::Digit5, true);
         i.tick(2_000);
         assert_eq!(log(&mut i), "5+");
@@ -1619,13 +1621,14 @@ mod tests {
         // A long slice crosses both nominal deadlines. The gap starts only now.
         i.tick(200);
         assert_eq!(log(&mut i), "5-");
-        i.tick(239);
+        let again = 200 + MIN_GAP_MS;
+        i.tick(again - 1);
         assert_eq!(log(&mut i), "");
-        i.tick(240);
+        i.tick(again);
         assert_eq!(log(&mut i), "5+");
-        i.tick(299);
+        i.tick(again + MIN_HOLD_MS - 1);
         assert!(i.is_down(1));
-        i.tick(300);
+        i.tick(again + MIN_HOLD_MS);
         assert_eq!(log(&mut i), "5-");
     }
 
@@ -1635,17 +1638,18 @@ mod tests {
         tap(&mut i, Code::Digit9);
         i.tick(60);
         assert_eq!(log(&mut i), "9+ 9-");
-        i.tick(99);
+        let again = 60 + MIN_GAP_MS;
+        i.tick(again - 1);
         tap(&mut i, Code::Digit9);
         keyboard(&mut i, Code::Digit2, true);
         i.set_map(KeyMap::default());
         keyboard(&mut i, Code::Digit2, false);
         assert_eq!(log(&mut i), "");
-        i.tick(100);
+        i.tick(again);
         assert_eq!(log(&mut i), "9+");
-        i.tick(160);
+        i.tick(again + MIN_HOLD_MS);
         assert_eq!(log(&mut i), "9- 2+");
-        i.tick(220);
+        i.tick(again + 2 * MIN_HOLD_MS);
         assert_eq!(log(&mut i), "2-");
     }
 
@@ -1675,9 +1679,9 @@ mod tests {
         keyboard(&mut i, Code::Digit2, false);
         keyboard(&mut i, Code::Digit9, false);
         assert_eq!(log(&mut i), "2+ 2-");
-        i.tick(100);
+        i.tick(60 + MIN_GAP_MS);
         assert_eq!(log(&mut i), "2+ 9+");
-        i.tick(160);
+        i.tick(60 + MIN_GAP_MS + MIN_HOLD_MS);
         assert_eq!(log(&mut i), "2- 9-");
     }
 
