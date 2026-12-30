@@ -62,6 +62,8 @@ async function bundle(): Promise<{ name: string; code: string }> {
     define: {
       __NGFXE_DIAG_VERSION__: JSON.stringify(version),
       __NGFXE_DIAG_COMMIT__: JSON.stringify(commit()),
+      // a library's build leaves this to its user; React, which the kit's frame imports, reads it as it loads
+      "process.env.NODE_ENV": JSON.stringify("production"),
     },
     build: {
       write: false,
@@ -75,6 +77,7 @@ async function bundle(): Promise<{ name: string; code: string }> {
   const outputs = (Array.isArray(out) ? out : [out]) as { output?: { type: string; code?: string }[] }[];
   const chunk = outputs.flatMap((o) => o.output ?? []).find((o) => o.type === "chunk");
   if (chunk?.code === undefined) throw new Error("diag: the collector's bundle made no chunk");
+  if (chunk.code.includes("process.env")) throw new Error("diag: the collector reads process.env, which no page has");
   const hash = createHash("sha256").update(chunk.code).digest("hex").slice(0, 10);
   return { name: `collector.${hash}.js`, code: chunk.code };
 }
