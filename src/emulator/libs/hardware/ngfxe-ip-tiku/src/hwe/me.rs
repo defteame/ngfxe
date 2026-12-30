@@ -50,20 +50,6 @@ struct Place {
     across: bool,
 }
 
-/// The operators' places at a distance (the init's bits 3-1); `None` for a distance SPRU098 does not give.
-const fn places(distance: u8) -> Option<[Place; 3]> {
-    // the first operator's pixel and the distance, in pixels of the line read
-    let (p, d) = match distance {
-        0b001 => (0, 1),
-        0b010 => (1, 1),
-        0b100 => (0, 2),
-        0b101 => (0, 4),
-        0b110 => (0, 8),
-        _ => return None,
-    };
-    Some([place(p, p), place(p + d, p), place(p + 2 * d, p)])
-}
-
 /// The place of an operator at pixel `o`, the first's at pixel `p`: it adds its first pair the instruction after the one
 /// that reads pixel `o + 1`.
 const fn place(o: usize, p: usize) -> Place {
@@ -99,7 +85,8 @@ pub struct Me {
 }
 
 impl Me {
-    /// Runs `op`; `None` for a code the extension does not take, or a data flow other than the dual MAC's.
+    /// Runs `op`; `None` for a code the extension does not take, a distance SPRU098 does not give, or a data flow other
+    /// than the dual MAC's.
     pub fn run(&mut self, op: &Op) -> Option<Out> {
         if op.flow != Flow::Dual {
             return None;
@@ -108,7 +95,9 @@ impl Me {
         let [x, y, c] = op.mem;
         if code & INIT != 0 {
             let distance = (code >> 1) & 7;
-            places(distance)?;
+            if !matches!(distance, 0b001 | 0b010 | 0b100 | 0b101 | 0b110) {
+                return None;
+            }
             *self = Me {
                 distance,
                 ..Me::default()
@@ -119,30 +108,49 @@ impl Me {
                 acy: Some(0),
             });
         }
-        let places = places(self.distance)?;
-        let mut errors = [op.acx as u16, (op.acx >> 16) as u16, op.acy as u16];
-        for (j, place) in places.iter().enumerate() {
-            if code & (2 << j) == 0 {
-                continue;
-            }
-            let odd = if place.lag == 0 {
-                code & 1
-            } else {
-                (self.lines >> (place.lag - 1)) as u8 & 1
-            };
-            let line = if odd != 0 { &self.odd } else { &self.even };
-            let s = if place.across {
-                line[1] << 8 | line[0] >> 8
-            } else {
-                line[0]
-            };
-            errors[j] = errors[j].wrapping_add(sad2(self.refs[place.lag], s));
-        }
+        // a coder's search runs millions a second: each distance has code of its own, its operators' places constants
+        let errors = match self.distance {
+            0b001 => self.errors::<0, 1>(code, op),
+            0b010 => self.errors::<1, 1>(code, op),
+            0b100 => self.errors::<0, 2>(code, op),
+            0b101 => self.errors::<0, 4>(code, op),
+            0b110 => self.errors::<0, 8>(code, op),
+            _ => return None,
+        };
         self.load(code, x, y, c);
         Some(Out {
             acx: Some(u64::from(errors[1]) << 16 | u64::from(errors[0])),
             acy: Some(op.acy & 0xFFFF_0000 | u64::from(errors[2])),
         })
+    }
+
+    /// The three errors after `op`: the first operator at pixel `P` of the line read, the others `D` and `2 D` behind it.
+    fn errors<const P: usize, const D: usize>(&self, code: u8, op: &Op) -> [u16; 3] {
+        [
+            self.error(code & 2 != 0, const { place(P, P) }, code, op.acx as u16),
+            self.error(code & 4 != 0, const { place(P + D, P) }, code, (op.acx >> 16) as u16),
+            self.error(code & 8 != 0, const { place(P + 2 * D, P) }, code, op.acy as u16),
+        ]
+    }
+
+    /// `error` with the differences the operator at `place` adds, where it is `on`.
+    #[inline(always)]
+    fn error(&self, on: bool, place: Place, code: u8, error: u16) -> u16 {
+        if !on {
+            return error;
+        }
+        let odd = if place.lag == 0 {
+            code & 1
+        } else {
+            (self.lines >> (place.lag - 1)) as u8 & 1
+        };
+        let line = if odd != 0 { self.odd } else { self.even };
+        let s = if place.across {
+            line[1] << 8 | line[0] >> 8
+        } else {
+            line[0]
+        };
+        error.wrapping_add(sad2(self.refs[place.lag], s))
     }
 
     /// Takes in what an instruction read, and its line bit.

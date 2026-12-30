@@ -31,7 +31,7 @@
 //! datapaths kept to H.263's accuracy; US 6,930,689 multiplies by 18-bit coefficients `1/(2 cos(k pi/32))` on a 28-bit
 //! datapath with rounding adders \[R\]. So the transform here is B. G. Lee's recursive 8-point DCT and its inverse, whose
 //! multipliers are exactly those (`k` = 2, 6, 10, 14 at 8 points, 4 and 12 at 4, 8 at 2), each an 18-bit Q15 constant,
-//! every product rounded to [`F`] fractional bits and every value held to 28 bits. The scaling is H.263's (each pass
+//! every product rounded to [`F`] fractional bits. No value needs more than the 28 bits. The scaling is H.263's (each pass
 //! `c(u)/2`, `c(0)` = `1/sqrt 2`). The formats: a pass's input is a 16-bit word, its output one too, rounded to nearest
 //! and saturated:
 //!
@@ -95,17 +95,9 @@ enum Step {
     Between,
 }
 
-/// A code's transform (inverse when `true`) and step; `None` for a code the extension does not take.
-fn decode(code: u8) -> Option<(bool, Step)> {
-    let (inverse, i) = match (
-        code::DCT.iter().position(|&k| k == code),
-        code::IDCT.iter().position(|&k| k == code),
-    ) {
-        (Some(i), _) => (false, i),
-        (None, Some(i)) => (true, i),
-        (None, None) => return None,
-    };
-    let step = match i {
+/// The step of place `i` in either of [`code`]'s lists.
+const fn step(i: usize) -> Step {
+    match i {
         0 => Step::Load { i: 0, out: Some(0) },
         1..=3 => Step::Out(i),
         4 => Step::Idle,
@@ -114,8 +106,25 @@ fn decode(code: u8) -> Option<(bool, Step)> {
         7 => Step::Transform { row: false },
         8 => Step::Transform { row: true },
         _ => Step::Between,
-    };
-    Some((inverse, step))
+    }
+}
+
+/// Each code's transform (inverse when `true`) and step, by the code's low five bits; `None` for one the extension does
+/// not take. A picture's coder runs millions a second.
+static STEPS: [Option<(bool, Step)>; 32] = {
+    let mut steps = [None; 32];
+    let mut i = 0;
+    while i < code::DCT.len() {
+        steps[code::DCT[i] as usize % 32] = Some((false, step(i)));
+        steps[code::IDCT[i] as usize % 32] = Some((true, step(i)));
+        i += 1;
+    }
+    steps
+};
+
+/// A code's transform and step ([`STEPS`]).
+fn decode(code: u8) -> Option<(bool, Step)> {
+    STEPS.get(usize::from(code).wrapping_sub(0x20)).copied().flatten()
 }
 
 /// The extension's registers.
@@ -169,36 +178,31 @@ impl Dct {
 #[must_use]
 pub fn transform(x: &[i16; 8], inverse: bool, row: bool) -> [i16; 8] {
     let (q_in, q_out) = if row { (MID_Q, 0) } else { (IN_Q, MID_Q) };
-    let v = x.map(|w| sat(i64::from(w) << (F - q_in)));
+    let v = x.map(|w| held(i64::from(w) << (F - q_in)));
     let y = if inverse { idct8(&v) } else { fdct8(&v) };
     y.map(|w| word(w, F - q_out))
 }
 
-/// A value held to the datapath's [`WIDTH`] bits.
-const fn sat(v: i64) -> i64 {
-    let max = (1i64 << (WIDTH - 1)) - 1;
-    if v > max {
-        max
-    } else if v < -max - 1 {
-        -max - 1
-    } else {
-        v
-    }
+/// A value of the datapath's, which has [`WIDTH`] bits. None leaves them: the largest any vector of 16-bit words makes
+/// is `9.15 * 2^23`, below `2^27`, so nothing is to be held to them.
+const fn held(v: i64) -> i64 {
+    debug_assert!(v >> (WIDTH - 1) == 0 || v >> (WIDTH - 1) == -1, "past the datapath");
+    v
 }
 
-/// `a` times the Q15 constant `k`, rounded to nearest (halves up), held to the datapath.
+/// `a` times the Q15 constant `k`, rounded to nearest (halves up).
 const fn mul(a: i64, k: i64) -> i64 {
-    sat((a * k + (1 << 14)) >> 15)
+    held((a * k + (1 << 14)) >> 15)
 }
 
-/// A sum held to the datapath.
+/// A sum.
 const fn add(a: i64, b: i64) -> i64 {
-    sat(a + b)
+    held(a + b)
 }
 
-/// A difference held to the datapath.
+/// A difference.
 const fn sub(a: i64, b: i64) -> i64 {
-    sat(a - b)
+    held(a - b)
 }
 
 /// Half a value, rounded to nearest (halves up).
@@ -304,4 +308,21 @@ const fn idct8(x: &[i64; 8]) -> [i64; 8] {
         sub(g[1], h[1]),
         sub(g[0], h[0]),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::transform;
+
+    /// No vector takes a value past the datapath ([`super::held`] asserts it): a pass's values are sums of its inputs
+    /// with fixed factors, so each is largest where every input is an end of its range.
+    #[test]
+    fn no_vector_leaves_the_datapath() {
+        for ends in 0..256u32 {
+            let x = core::array::from_fn(|k| if ends >> k & 1 == 0 { i16::MIN } else { i16::MAX });
+            for (inverse, row) in [(false, false), (false, true), (true, false), (true, true)] {
+                let _ = transform(&x, inverse, row);
+            }
+        }
+    }
 }
