@@ -283,37 +283,37 @@ harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_calls"      # the 7710 called and calling, the far end heard
+name = "omap1_calls"              # the 7710 called and calling, the far end heard
 harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_texts"      # calls of the 9500, texts of both phones, --ignored: a text each way in a call
+name = "omap1_texts"              # calls of the 9500, texts of both phones, --ignored: a text each way in a call
 harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_page"       # a page over GPRS on both phones, --ignored: what the 7710 keeps over a start
+name = "omap1_page"               # a page over GPRS on both phones, --ignored: what the 7710 keeps over a start
 harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_radio"      # the 7710's FM radio heard in its headset
+name = "omap1_radio"              # the 7710's FM radio heard in its headset
 harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_lid"        # --ignored: the 9500's lid in a call, its memory card
+name = "omap1_lid"                # --ignored: the 9500's lid in a call, its memory card
 harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_sound"      # --ignored: the voice recorder of both phones, and a call heard both ways
+name = "omap1_sound"              # --ignored: the voice recorder of both phones, and a call heard both ways
 harness = false
 required-features = ["upp-omap1"]
 
 [[test]]
-name = "omap1_camera"     # --ignored: the camera of both phones, a photo and a clip kept and shown again
+name = "omap1_camera"             # --ignored: the camera of both phones, a photo and a clip kept and shown again
 harness = false
 required-features = ["upp-omap1"]
 
