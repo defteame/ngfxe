@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `pinch` scene, on the demo core's phone of one wide display that takes touch (`skins=wide`) in a phone's
 // window: two fingers on the phone, and what can come between. While they are down the phone follows them and nothing is
-// laid out; as the first of them lifts it is laid out once, at a whole size, from exactly where they left it. A third
-// finger ends the pinch there, and the two that stay go on from their own distance; the window turned under the fingers
-// ends it at the size the phone has then; and so do the page hidden, the window left and a touch the system takes. A
-// call that comes, its window over the stage, leaves the fingers their pinch or ends it, no more. After each the holder
-// is as it was, a finger alone is no second one, and the pen touches the display at its own pixel.
+// laid out; as the first of them lifts it eases from exactly where they left it to a whole size, and is laid out there
+// once, without a jump. A third finger ends the pinch there, and the two that stay go on from their own distance; the
+// window turned under the fingers ends it at the size the phone has then; and so do the page hidden, the window left and
+// a touch the system takes. A call that comes, its window over the stage, leaves the fingers their pinch or ends it, no
+// more. After each the holder is as it was, a finger alone is no second one, and the pen touches the display at its own
+// pixel.
 // Two fingers move the phone as well: what is between them stays there, larger, smaller or only moved, its own edges no
 // further than the stage's; and closed again they come back to Fit itself.
 //
@@ -72,7 +73,7 @@ const FACTS = `(() => {
   const h = b.closest("[data-scene-host]");
   const r = document.querySelector("[data-phone-keys] [data-lcd] canvas").getBoundingClientRect();
   return { scale: s.scale, size: s.size, holder: ["scale", "translate", "transition", "transform-origin", "will-change"].map((n) => h?.style.getPropertyValue(n)).filter(Boolean).join("; "), k: Number(h?.style.scale || 1),
-    eases: b.getAnimations().length, marked: b.hasAttribute("data-easing"), keys: s.keys_down.length,
+    eases: b.getAnimations().length + (h?.getAnimations().length ?? 0), marked: b.hasAttribute("data-easing"), keys: s.keys_down.length,
     display: [r.left, r.top, r.width, r.height] };
 })()`;
 
@@ -92,26 +93,28 @@ const ROOM = `(() => {
 /** Whether the display is larger in one of these facts than in the other: Fit may stand between two scales. */
 const larger = (a, b) => Math.max(a.display[2], a.display[3]) > Math.max(b.display[2], b.display[3]) * 1.02;
 
-/** `how` done, and the ease that comes of it held at its first and its last moment: the display's box at each. Null: none
- *  comes. Waited for in the page, as on a busy computer it is over before the driver's next word. */
+/** `how` done, and the ease that comes of it held at its first and its last moment: the display's box at each, and
+ *  whether it is the fingers' own layer that eases (the holder), before anything is laid out. Null: none comes. Waited for
+ *  in the page, as on a busy computer it is over before the driver's next word. */
 const easeOf = (how) => `(async () => {
   ${how};
   const b = document.querySelector("[data-phone-keys]");
+  const h = b.closest("[data-scene-host]");
   const from = performance.now();
-  let a = null;
-  while ((a = b.getAnimations()[0] ?? null) === null) {
+  let all = [];
+  while ((all = [...(h?.getAnimations() ?? []), ...b.getAnimations()]).length === 0) {
     if (performance.now() - from > 300) return null;
     await new Promise((then) => setTimeout(then, 0));
   }
   const box = () => { const r = document.querySelector("[data-phone-keys] [data-lcd] canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
-  const { duration } = a.effect.getComputedTiming();
-  a.pause();
-  a.currentTime = 0;
-  const first = box();
-  a.currentTime = duration - 0.01;
-  const last = box();
-  a.play();
-  return { first, last };
+  const at = (t) => { for (const a of all) a.currentTime = t(a.effect.getComputedTiming().duration); return box(); };
+  const own = b.getAnimations().length === 0;
+  const was = all.map((a) => a.currentTime);
+  for (const a of all) a.pause();
+  const first = at(() => 0);
+  const last = at((long) => long - 0.01);
+  all.forEach((a, i) => { a.currentTime = was[i]; a.play(); });
+  return { first, last, own };
 })()`;
 
 /** Two places on the phone where neither a key nor the display is, about 120 px apart; where the display fills the
@@ -170,7 +173,11 @@ export async function pinchScene({ page, url, browser }) {
     await sleep(600);
     await p.eval(HANDS);
     const still = async () => {
-      await until(async () => ((await facts()).eases === 0 ? true : null), 5000, "the ease over");
+      await until(
+        async () => ((f) => (f.eases === 0 && f.holder === "" && !f.marked) || null)(await facts()),
+        5000,
+        "the ease over",
+      );
       await sleep(120);
       return facts();
     };
@@ -194,8 +201,8 @@ export async function pinchScene({ page, url, browser }) {
       }
       return { before, seen, now: seen.at(-1), place, times };
     };
-    /** Fingers lifted, or anything else that ends a pinch (`how`), and what came of it: the phone laid out exactly where
-     *  it was seen, easing from there to where it then stands. */
+    /** Fingers lifted, or anything else that ends a pinch (`how`), and what came of it: the phone easing from exactly
+     *  where it was seen to where it then stands. */
     const ended = async (how) => {
       const was = await facts();
       const ease = await p.eval(easeOf(how));
@@ -235,7 +242,7 @@ export async function pinchScene({ page, url, browser }) {
         follows &&
         one.clean &&
         one.joins &&
-        one.ease !== null &&
+        one.ease?.own === true &&
         whole(one.then) &&
         larger(one.then, first) &&
         near(alone.display, one.then.display, 0.1) &&

@@ -49,7 +49,7 @@ function measured(times: number): Pick<Measure, "fit" | "between" | "most" | "le
   const small = Math.max(1, Math.floor(SMALLEST * times));
   return {
     fit: Math.max(1, Math.floor(times + 0.01)),
-    ...(Math.abs(times - n) <= 0.01 ? {} : { between: { n, times: Math.floor(times * 10) / 10 } }),
+    ...(Math.abs(times - n) <= 0.01 ? {} : { between: { n, times: Math.floor(times * 10) / 10, exact: times } }),
     most: Math.min(MAX_SCALE, Math.ceil(LARGEST * times)),
     // the nearest by how many times it is larger or smaller
     least: SMALLEST * times > Math.sqrt(small * (small + 1)) ? small + 1 : small,

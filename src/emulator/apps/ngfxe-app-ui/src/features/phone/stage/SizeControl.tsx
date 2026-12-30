@@ -5,7 +5,7 @@
 //   kit's `bar` buttons). Folded into one button, the steps first in its menu, where the bar cannot hold it whole
 //   (`barShape`);
 // - the gestures over the stage: two fingers have the phone follow them, larger, smaller and to where they go, and as they
-//   lift it is laid out at the step they reached and eased into it (`./sizeMotion.ts`); Ctrl with the wheel, or a
+//   lift it eases on to the step they reached and is laid out there (`./sizeMotion.ts`); Ctrl with the wheel, or a
 //   trackpad's pinch, steps the size too (the browser's zoom kept from the stage);
 // - the real size's step the view measures from the skin's millimetres and the screen's density (the desktop app's
 //   monitor, else the browser's best guess: `../../../model/skin/density.ts`).
@@ -42,6 +42,7 @@ import type { Hands } from "../../../model/input/latch";
 import { phoneHasCtrl, phoneHasLetters, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
+  exactTimes,
   fitTimes,
   isLeast,
   mostOf,
@@ -120,7 +121,8 @@ export function useRealStep(
   return useMemo(() => (perMm === null ? null : realStep(density.perMm / perMm, measured(density))), [perMm, density]);
 }
 
-/** The sizes a pinch goes from, the times shown, and to: the least and the largest scale; `fit`, the times Fit shows. */
+/** The sizes a pinch goes from, the times shown, and to: the least and the largest scale; `fit`, the times Fit shows
+ *  (`exactTimes`). */
 export interface PinchSizes {
   from: number;
   fit: number;
@@ -130,8 +132,7 @@ export interface PinchSizes {
 
 /** The sizes of a phone's, or its display's, shown now. */
 export const pinchSizes = ({ size, scale, measure }: Pick<PhoneSession, "size" | "scale" | "measure">): PinchSizes => ({
-  from: shownTimes(size, scale, measure),
-  fit: measure === null ? scale : fitTimes(measure),
+  ...exactTimes(size, scale, measure),
   least: measure?.least ?? 1,
   most: mostOf(measure),
 });

@@ -384,13 +384,11 @@ export function StageArea({
     [presenter.face, pose, layAt, everyPose, corners, takesIn, phoneShell],
   );
   const between = useMemo(() => betweenOf(fitRoom, posed), [betweenOf, fitRoom, posed]);
-  const betweenSize = useMemo(
-    () =>
-      between === null
-        ? undefined
-        : { n: between.scale, times: Math.floor((between.scale * room.dpr * 10) / between.dpr) / 10 },
-    [between, room.dpr],
-  );
+  const betweenSize = useMemo(() => {
+    if (between === null) return undefined;
+    const exact = (between.scale * room.dpr) / between.dpr;
+    return { n: between.scale, times: Math.floor(exact * 10) / 10, exact };
+  }, [between, room.dpr]);
   // the largest size: no display larger than the glass with a photo too large to hold (`mostScale`)
   const glass = useGlass(room);
   const most = useMemo(() => mostScale(glass, sceneAt, betweenSize?.n ?? fit), [glass, sceneAt, betweenSize, fit]);

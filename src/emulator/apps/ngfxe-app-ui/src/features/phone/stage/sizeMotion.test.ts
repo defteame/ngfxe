@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// The phone's size in motion: a pinch moves the phone as it stands, about the display's centre, and as the fingers lift
-// lays it out once, at the step they reached (one past each threshold, with a margin against tremor); a size or room
-// change eases in from where the phone stood, every one the same ease, the box marked while it eases; none under reduced
-// motion.
+// The phone's size in motion: a pinch moves the phone as it stands, about the display's centre; as the fingers lift it
+// eases on to the step they reached (one past each threshold, with a margin against tremor), and there it is laid out
+// once, without another ease; a size or room change eases in from where the phone stood, every one the same ease, the
+// box marked while it eases; none under reduced motion.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,7 +47,13 @@ function box(left: number, top: number, w: number) {
   };
 }
 
+/** The time the phone takes to where the fingers sent it, over. */
+const landed = () => {
+  vi.advanceTimersByTime(240);
+};
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   document.documentElement.style.setProperty("--dur-size", "220ms");
   document.documentElement.style.setProperty("--ease-out", "cubic-bezier(0.2, 0, 0, 1)");
 });
@@ -56,6 +62,7 @@ afterEach(() => {
   document.documentElement.style.removeProperty("--dur-size");
   document.documentElement.style.removeProperty("--ease-out");
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("a pinch's steps", () => {
@@ -129,23 +136,40 @@ describe("a pinch's steps", () => {
 });
 
 describe("the phone box's motion", () => {
-  it("moves the phone as it stands while the fingers are down, and lays it out once as they lift, at their step", () => {
-    const b = box(100, 200, 300);
+  /** A phone whose display is all of its box, `times` its size at first, drawn as its holder shows it, laid out at a step
+   *  `off` px from there; what it is told. */
+  function phone(times: number, off = 0) {
+    const b = box(100, 200, 100 * times);
     const steps: (number | "fit")[] = [];
+    let laid = new DOMRect(100, 200, 100 * times, 200 * times);
+    b.el.getBoundingClientRect = () => {
+      const k = Number(b.host.style.scale || 1);
+      const [x, y] = [laid.x + laid.width / 2, laid.y + laid.height / 2];
+      return new DOMRect(x - (laid.width * k) / 2, y - (laid.height * k) / 2, laid.width * k, laid.height * k);
+    };
     const m: SizeMotion = new SizeMotion(
       () => false,
       (n) => {
         steps.push(n);
-        // the store's change: told, laid out and eased
+        // the store's change: told, laid out about the same middle
         m.before();
-        b.layout(new DOMRect(50, 100, 525, 1050));
+        const [x, y] = [laid.x + laid.width / 2, laid.y + laid.height / 2];
+        const w = 100 * Number(n);
+        laid = new DOMRect(x - w / 2 + off, y - w, w, 2 * w);
         m.after();
       },
     );
     m.attach(b.el, b.host, () => ({ x: 150, y: 120, w: 100, h: 50 }));
+    return { b, m, steps };
+  }
+  const HELD = ["scale", "translate", "transition", "transform-origin", "will-change"];
+
+  it("moves the phone as it stands while the fingers are down, eases it on to their step and lays it out there, once", () => {
+    const { b, m, steps } = phone(4);
+    m.attach(b.el, b.host, () => ({ x: 200, y: 400, w: 400, h: 800 }));
     m.begin(88, 4, 1, 8);
     expect(m.pinching).toBe(true);
-    expect(b.host.style.transformOrigin).toBe("150px 120px");
+    expect(b.host.style.transformOrigin).toBe("200px 400px");
     // a layer of its own, the stage's dither hidden with it
     expect(b.host.style.willChange).toBe("transform");
     expect(b.el.hasAttribute("data-easing")).toBe(true);
@@ -154,22 +178,67 @@ describe("the phone box's motion", () => {
       m.follow(d);
       expect(Number(b.host.style.scale)).toBeCloseTo(d / 100, 9);
     }
-    expect(steps).toEqual([]);
-    expect(b.animate).not.toHaveBeenCalled();
     expect(m.end()).toBe(7);
     expect(m.pinching).toBe(false);
+    // on to 7x, still that layer, and nothing laid out yet
+    expect(steps).toEqual([]);
+    expect(Number(b.host.style.scale)).toBeCloseTo(7 / 4, 9);
+    expect(b.host.style.transition).toContain("scale var(--dur-size)");
+    expect(b.host.style.willChange).toBe("transform");
+    landed();
     expect(steps).toEqual([7]);
-    // eased once, nothing left on the holder
+    // it stands there: no second ease, nothing left on the holder
+    expect(b.animate).not.toHaveBeenCalled();
+    for (const k of HELD) expect(b.host.style.getPropertyValue(k), k).toBe("");
+    expect(b.el.hasAttribute("data-easing")).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("lets only what keeps its own size come to it once the phone is laid out where it was shown", () => {
+    const b = box(100, 200, 300);
+    const sign = box(80, 300, 16);
+    sign.el.setAttribute("data-own-place", "");
+    b.el.append(sign.el);
+    const m = new SizeMotion(
+      () => false,
+      () => {
+        // shown twice as large with the phone, and laid out at its own size
+        b.layout(new DOMRect(-50, -100, 600, 1200));
+        sign.layout(new DOMRect(-90, 100, 32, 64));
+        m.before(true);
+        sign.layout(new DOMRect(-70, 120, 16, 32));
+        m.after();
+      },
+    );
+    m.attach(b.el, b.host);
+    m.begin(100, 4, 1, 8);
+    m.follow(220);
+    m.end();
+    landed();
+    expect(b.animate).not.toHaveBeenCalled();
+    expect(sign.animate).toHaveBeenCalledTimes(1);
+    const [frames] = sign.animate.mock.calls[0] as unknown as [{ translate: string; scale: string }[]];
+    expect(frames).toEqual([
+      { translate: "-12.00px -4.00px", scale: "2.0000 2.0000" },
+      { translate: "0px 0px", scale: "1.0000 1.0000" },
+    ]);
+  });
+
+  it("is eased the rest of the way where its layout is elsewhere than the fingers sent it", () => {
+    const { b, m, steps } = phone(4, 30);
+    m.attach(b.el, b.host, () => ({ x: b.el.getBoundingClientRect().width / 2, y: 0, w: 10, h: 10 }));
+    m.begin(88, 4, 1, 8);
+    m.follow(130);
+    m.end();
+    landed();
+    expect(steps).toEqual([5]);
     expect(b.animate).toHaveBeenCalledTimes(1);
-    for (const k of ["scale", "transition", "transform-origin", "will-change"])
-      expect(b.host.style.getPropertyValue(k), k).toBe("");
     expect(b.el.hasAttribute("data-easing")).toBe(true);
     (b.animate.mock.results[0]?.value as ReturnType<typeof animation>).finish();
     expect(b.el.hasAttribute("data-easing")).toBe(false);
   });
 
   it("eases back to the size it began at where the fingers passed no threshold, or its step is never laid out", () => {
-    vi.useFakeTimers();
     const b = box(0, 0, 300);
     const steps: (number | "fit")[] = [];
     const m = new SizeMotion(
@@ -182,23 +251,102 @@ describe("the phone box's motion", () => {
     const back = () => {
       expect(b.host.style.scale).toBe("");
       expect(b.host.style.transition).toContain("scale");
-      b.host.dispatchEvent(new Event("transitionend"));
+      landed();
       expect(b.host.getAttribute("style") ?? "").toBe("");
       expect(b.el.hasAttribute("data-easing")).toBe(false);
     };
     m.begin(88, 5, 1, 8);
     m.follow(104);
     expect(m.end()).toBe(5);
-    expect(steps).toEqual([]);
     back();
+    expect(steps).toEqual([]);
     m.begin(88, 5, 1, 8);
     m.follow(130);
     expect(m.end()).toBe(6);
+    landed();
     expect(steps).toEqual([6]);
-    expect(Number(b.host.style.scale)).toBeCloseTo(1.3, 9);
-    vi.advanceTimersByTime(1000);
+    expect(Number(b.host.style.scale)).toBeCloseTo(1.2, 9);
+    vi.advanceTimersByTime(250);
     back();
-    vi.useRealTimers();
+    expect(b.animate).not.toHaveBeenCalled();
+  });
+
+  it("lays its step out at once for fingers that come again before it is there, and they begin from it", () => {
+    const { b, m, steps } = phone(4);
+    m.begin(88, 4, 1, 8);
+    m.follow(130);
+    m.end();
+    m.begin(100, 4, 1, 8);
+    expect(steps).toEqual([5]);
+    expect(m.pinching).toBe(false);
+    expect(b.host.getAttribute("style") ?? "").toBe("");
+    // the next move of theirs, from what is laid out
+    m.begin(100, 5, 1, 8);
+    expect(m.pinching).toBe(true);
+    landed();
+    expect(steps).toEqual([5]);
+    // on its way back to the size it had, it is there at once
+    m.follow(120);
+    m.end();
+    m.begin(100, 5, 1, 8);
+    expect(m.pinching).toBe(true);
+  });
+
+  it("has its step laid out after a layout that comes before it is there", () => {
+    const { b, m, steps } = phone(4);
+    m.begin(88, 4, 1, 8);
+    m.follow(130);
+    m.end();
+    // the window's own
+    m.after();
+    expect(steps).toEqual([5]);
+    expect(b.host.getAttribute("style") ?? "").toBe("");
+    landed();
+    expect(steps).toEqual([5]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stands where the fingers sent it, whatever place was taken for a layout that never came", () => {
+    const { b, m, steps } = phone(4);
+    m.begin(88, 4, 1, 8);
+    m.follow(180);
+    // the bar goes under the fingers: laid out, then told once more with nothing to lay out
+    m.expect(500);
+    m.before();
+    m.after();
+    m.before();
+    b.animate.mockClear();
+    m.begin(88, 4, 1, 8);
+    m.before();
+    m.follow(130);
+    m.end();
+    landed();
+    expect(steps).toEqual([5]);
+    expect(b.animate).not.toHaveBeenCalled();
+    expect(b.host.getAttribute("style") ?? "").toBe("");
+  });
+
+  it("forgets a place taken for a layout that never came as the change is over, and as fingers take the phone", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((f) => frames.push(f));
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const b = box(100, 200, 300);
+    const m = new SizeMotion(() => false);
+    m.attach(b.el, b.host);
+    m.expect(500);
+    m.before();
+    now += 600;
+    for (const f of frames.splice(0)) f(now);
+    b.layout(new DOMRect(40, 20, 200, 400));
+    m.after();
+    expect(b.animate).not.toHaveBeenCalled();
+    m.expect(500);
+    m.before();
+    m.begin(100, 2, 1, 8);
+    b.layout(new DOMRect(100, 200, 300, 600));
+    m.after();
+    expect(b.animate).not.toHaveBeenCalled();
   });
 
   it("lays the phone over the place its display was shown at, whatever stands beside the phone in its box", () => {
@@ -318,6 +466,7 @@ describe("the phone box's motion", () => {
     m.follow(340);
     expect(Number(b.host.style.scale)).toBeCloseTo(2, 9);
     expect(m.end()).toBe(4);
+    landed();
     expect(steps).toEqual([4]);
   });
 
@@ -336,7 +485,8 @@ describe("the phone box's motion", () => {
     let from = { x: 0, y: 0 };
     m.attach(b.el, b.host, undefined, null, {
       takes: (mid) => (from = mid),
-      moved: (mid) => ({ x: mid.x - from.x, y: mid.y - from.y }),
+      // no further than 15 px where it is shown a third larger
+      moved: (mid, k) => ({ x: Math.min(mid.x - from.x, k === 4 / 3 ? 15 : 99), y: mid.y - from.y }),
       lays: () => said.push("lays"),
     });
     m.begin(88, 3, 2, 8, { x: 70, y: 50 });
@@ -345,6 +495,9 @@ describe("the phone box's motion", () => {
     expect(Number(b.host.style.scale)).toBeCloseTo(1.4, 9);
     expect([b.host.style.translate, said]).toEqual(["20px -5px", []]);
     expect(m.end()).toBe(4);
+    // eased to where it goes at that step
+    expect([b.host.style.translate, said]).toEqual(["15px -5px", []]);
+    landed();
     expect(said.splice(0)).toEqual(["step 4"]);
     expect(b.host.getAttribute("style") ?? "").toBe("");
     // moved alone: scrolled there, and eased over what the frame has not
@@ -353,6 +506,7 @@ describe("the phone box's motion", () => {
     m.follow(101, { x: 130, y: 50 });
     b.layout(new DOMRect(100, 100, 400, 800));
     expect(m.end()).toBe(4);
+    landed();
     expect(said).toEqual(["lays"]);
     expect(b.host.getAttribute("style") ?? "").toBe("");
     expect(b.el.hasAttribute("data-easing")).toBe(false);
@@ -385,6 +539,7 @@ describe("the phone box's motion", () => {
     expect(b.host.style.translate).toBe("16px 0px");
     m.follow(60, { x: 80, y: 50 });
     expect(m.end()).toBe(2.1);
+    landed();
     expect(said).toEqual(["fit"]);
     expect(lays).toHaveBeenCalledTimes(1);
   });

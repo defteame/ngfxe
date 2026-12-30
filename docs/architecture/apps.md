@@ -740,7 +740,8 @@ kept for the phone in all of its positions, until another way is chosen.
   side apart.
 - Two fingers do the same with the whole phone and with a display by itself (`features/phone/stage/sizeMotion.ts`). They
   size it and move it at once, and its own edge stops at the stage's. The size begins to follow when their distance has
-  changed by 12 px. It is laid out as they lift, at a whole scale or at *Fit*, and what was between them stays there.
+  changed by 12 px. As they lift it moves on to a whole scale or to *Fit*, is laid out there once, and what was between
+  them stays there.
 - Beside a display that shows what the keys at its side do, the display's words are these keys. An upright page draws
   the keys themselves, *Command 1* to *Command 4*, since a program that fills the display shows no words. *Words on
   command keys* in *View* puts a copy of each word there, taken from the display's picture

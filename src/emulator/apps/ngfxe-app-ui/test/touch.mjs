@@ -138,7 +138,7 @@ async function pinchOn(p, a, b, ratio, { steps, stepMs, mid = null }) {
   const at = (pt, k, id) => ({ ...fingerAt(c.x + (pt.x - c.x) * k, c.y + (pt.y - c.y) * k), id });
   const before = await boxFacts(p);
   await p.eval(`(() => { const f = (window.__frames = { on: true, t: [], eased: false }); let last = performance.now();
-    const tick = (t) => { f.t.push(t - last); last = t; f.eased ||= document.querySelector('[data-phone-keys]').getAnimations().length > 0; if (f.on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()`);
+    const tick = (t) => { f.t.push(t - last); last = t; f.eased ||= [...document.querySelectorAll('[data-phone-keys], [data-scene-host]')].some((el) => el.getAnimations().length > 0); if (f.on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()`);
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(a, 1, 0)] });
   await sleep(30);
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(a, 1, 0), at(b, 1, 1)] });
@@ -584,7 +584,8 @@ export async function touchApp({ page, url, devices: ids, shots }) {
       });
 
       // two fingers pinched on the phone's screen, slowly closer and quickly apart: the phone follows them, laid out as
-      // it was until they lift, then once at a whole step, eased in, the display's centre staying put, no key pressed
+      // it was until they lift, eased on to a whole step and laid out there once, the display's centre staying put, no key
+      // pressed
       const lcd = await p.eval(`(() => { const r = document.querySelector('[data-lcd]').getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
       const settled = (r, by, d) => {

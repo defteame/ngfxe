@@ -30,10 +30,11 @@ export interface RealStep {
 }
 
 /** A fit between two crisp scales, or below the least (`./scene.ts`'s `betweenFit`): the scale the display is drawn at,
- *  one above the crisp fit, and the times it comes to as shown, to a tenth. */
+ *  one above the crisp fit, and the times it comes to as shown, to a tenth, and as it is (`exact`). */
 export interface Between {
   n: number;
   times: number;
+  exact?: number;
 }
 
 /** What the view measured: the fit's crisp scale and, where Fit stands above it, `between`; the largest scale offered
@@ -129,6 +130,18 @@ export function shownTimes(size: Size, scale: number, m: Pick<Measure, "between"
   return shownBetween(size, scale, m) ? (m?.between?.times ?? scale) : scale;
 }
 
+/** How many times its own pixels the display is shown at (`from`) and Fit shows it at, not to a tenth: what two fingers
+ *  take it to is laid out just as large as they were shown it. */
+export function exactTimes(
+  size: Size,
+  scale: number,
+  m: Pick<Measure, "fit" | "between" | "real"> | null,
+): { from: number; fit: number } {
+  if (m === null) return { from: scale, fit: scale };
+  const fit = m.between?.exact ?? fitTimes(m);
+  return { from: shownBetween(size, scale, m) ? fit : scale, fit };
+}
+
 /** Whether no size is smaller than the one shown at `scale`: the least scale, or the fit below it. */
 export function isLeast(size: Size, scale: number, m: Pick<Measure, "between" | "least" | "real"> | null): boolean {
   return shownTimes(size, scale, m) <= (m?.least ?? 1);
@@ -207,7 +220,8 @@ export function optionsSize(scale: number, m: Pick<Measure, "fit" | "least">): S
 export function sameMeasure(a: Measure, b: Measure): boolean {
   const r = (x: RealStep | null, y: RealStep | null) =>
     x === null || y === null ? x === y : x.n === y.n && x.exact === y.exact && x.sure === y.sure;
-  const between = a.between?.n === b.between?.n && a.between?.times === b.between?.times;
+  const keys = ["n", "times", "exact"] as const;
+  const between = keys.every((k) => a.between?.[k] === b.between?.[k]);
   const ends = a.most === b.most && a.least === b.least;
   return a.fit === b.fit && between && ends && sameKept(a, b) && r(a.real, b.real);
 }

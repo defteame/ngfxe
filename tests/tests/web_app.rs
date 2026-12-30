@@ -1392,8 +1392,8 @@ fn a_finger_draws_on_a_display_that_takes_touch() {
 }
 
 /// Two fingers on the phone (`pinch`), on the demo core's phone of one wide display, in a phone's window: the phone
-/// follows them, is laid out once as the first lifts and joins on without a jump; a third finger, the window turned, the
-/// page hidden or left and a touch taken end it cleanly, and the pen then touches its own pixel.
+/// follows them, eases on to a step as the first lifts and is laid out there once, without a jump; a third finger, the
+/// window turned, the page hidden or left and a touch taken end it cleanly, and the pen then touches its own pixel.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn two_fingers_size_the_phone_and_leave_nothing_behind() {

@@ -16,7 +16,13 @@ function lying(at: () => DOMRect): HTMLElement {
 /** A stage of 400 x 600 at 0, 50 with a phone twice as large on it, its display 200 x 100 from 300, 200 of the phone. */
 function stage() {
   const scroller = lying(() => new DOMRect(0, 50, 400, 600));
-  Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
+  /** What of it is free, `bars` px less for its scroll bars. */
+  const free = (bars: number) =>
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 400 - bars, configurable: true },
+      clientHeight: { value: 600 - bars, configurable: true },
+    });
+  free(0);
   scroller.scrollLeft = 200;
   scroller.scrollTop = 300;
   let size = 1;
@@ -27,7 +33,7 @@ function stage() {
     const { left, top } = phone();
     return new DOMRect(left + 300 * size, top + 200 * size, 200 * size, 100 * size);
   });
-  return { scroller, box, display, grow: (k: number) => (size = k) };
+  return { scroller, box, display, free, grow: (k: number) => (size = k) };
 }
 
 describe("two fingers on the whole phone", () => {
@@ -56,6 +62,22 @@ describe("two fingers on the whole phone", () => {
     hold.lays();
     const at = display.getBoundingClientRect();
     expect([at.left + at.width / 4, at.top + at.height]).toEqual([160, 70]);
+  });
+
+  it("take it back to where Fit had its display, whatever its box is at the size they come from", () => {
+    const { scroller, box, display, free } = stage();
+    const hold = phoneHold(box, scroller, () => display);
+    // at Fit the display's middle at 200, 0: 0, -350 from the stage's
+    hold.takes({ x: 150, y: 50 }, 3.1);
+    // elsewhere, with scroll bars that Fit has not, and half as large back at Fit: the middle from 300, 100 to 200, 0
+    free(8);
+    scroller.scrollLeft = 100;
+    scroller.scrollTop = 200;
+    hold.takes({ x: 150, y: 50 });
+    const by = hold.moved({ x: 170, y: 60 }, 0.5, 3.1);
+    expect([150 + 150 * 0.5 + by.x, 50 + 50 * 0.5 + by.y]).toEqual([200, 0]);
+    // another room's Fit: not known yet, so by the phone's box
+    expect(hold.moved({ x: 170, y: 60 }, 0.5, 2.9)).toEqual(hold.moved({ x: 170, y: 60 }, 0.5));
   });
 
   it("have a place of the phone where no display is seen, and none under reduced motion's steps but the fingers' own", () => {

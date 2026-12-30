@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_SCALE } from "./layout";
 import {
   chosen,
+  exactTimes,
   fitsBetween,
   fitTimes,
   isLeast,
@@ -209,6 +210,15 @@ describe("the phone's size", () => {
     // as good as 3x
     expect(stepped("fit", 4, at(4, 3), -1)).toBe(2);
     expect(stepped("fit", 1, at(1, 0.9), -1)).toBe(1);
+  });
+
+  it("has the times two fingers go from and to as they are, not to a tenth", () => {
+    const m = { fit: 3, between: { n: 4, times: 3, exact: 3.094 }, real: null };
+    expect(exactTimes("fit", 4, m)).toEqual({ from: 3.094, fit: 3.094 });
+    expect(exactTimes(chosen(5, 3), 5, m)).toEqual({ from: 5, fit: 3.094 });
+    expect(exactTimes("fit", 4, { fit: 4, real: null })).toEqual({ from: 4, fit: 4 });
+    expect(exactTimes("fit", 2, null)).toEqual({ from: 2, fit: 2 });
+    expect(sameMeasure({ ...m, tall: true }, { ...m, between: { ...m.between, exact: 3.05 }, tall: true })).toBe(false);
   });
 
   it("follows the options where none is kept, and compares", () => {
