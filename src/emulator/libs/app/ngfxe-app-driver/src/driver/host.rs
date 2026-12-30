@@ -342,7 +342,7 @@ pub enum Job {
     },
     /// A replay record's bytes, appended to the open log.
     Replay(Vec<u8>),
-    /// A camera picture's record for the open log ([`supply_record`]), to be made away from the phone: given only to a host
+    /// A camera picture's record for the open log (`supply_record`), to be made away from the phone: given only to a host
     /// that does ([`Host::hashes_apart`]).
     Supplied {
         /// The record's epoch.
