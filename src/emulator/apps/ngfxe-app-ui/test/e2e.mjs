@@ -296,7 +296,7 @@ import { diagScenes } from "./diag.mjs";
 import { photoHeldScenes } from "./photo-held.mjs";
 import { browserNeedsScenes } from "./browser-needs.mjs";
 import { drawnKeys } from "./drawn-keys.mjs";
-import { INTO_VIEW, genericTaps, toastsGone } from "./drawn-taps.mjs";
+import { genericTaps, photoTaps } from "./drawn-taps.mjs";
 import { keyHighlightScenes } from "./key-highlight.mjs";
 import { hapticsScene } from "./haptics.mjs";
 import { rockPhone, rockScene } from "./rock.mjs";
@@ -753,52 +753,6 @@ async function test_log_burst() {
   } finally {
     await b.close();
   }
-}
-
-/** The shown photo view's tap cases in the browser: `@ngfxe/core`'s generated `skin-cases/` (what the skin crate's
- *  hit test finds at each point) found by the browser where the page laid the picture out (the element under each
- *  point) and by the presenter (`window.__ngfxe.hit`), once the toasts are gone. A point outside the window is scrolled
- *  into it first. */
-async function photoTaps(p) {
-  const dir = new URL("../../../libs/app/ngfxe-core/src/generated/skin-cases/", import.meta.url);
-  const faces = readdirSync(dir).flatMap((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")).faces ?? []);
-  await toastsGone(p);
-  const shown = await p.eval("window.__ngfxe.scene()");
-  const view = shown?.scene.items[shown.scene.anchor]?.view;
-  const [c, names] =
-    faces
-      .flatMap((f) => f.cases.map((x) => [x, f.face.names]))
-      .find(([x]) => x.skin === shown?.skin && x.view === view) ?? [];
-  if (!c) return { ok: false, error: `no tap cases for ${shown?.skin} ${view}` };
-  const r = await p.eval(`(() => {
-    ${INTO_VIEW}
-    const points = ${JSON.stringify(c.points)};
-    const names = ${JSON.stringify(names)};
-    const page = window.__ngfxe.state().phone?.names ?? [];
-    const svg = document.querySelector("[data-phone-keys] svg[viewBox]");
-    const [vx, vy, vw, vh] = svg.getAttribute("viewBox").split(" ").map(Number);
-    const item = window.__ngfxe.scene().scene.items[window.__ngfxe.scene().scene.anchor];
-    const [x0, y0, x1, y1] = item.picture.src;
-    const wrong = [];
-    for (const pt of points) {
-      const want = pt.key === undefined ? null : names[pt.key];
-      // the browser: the picture's point where the page laid the picture out
-      const [bx, by] = intoView(() => {
-        const box = svg.getBoundingClientRect();
-        return [box.left + ((pt.at[0] - vx) * box.width) / vw, box.top + ((pt.at[1] - vy) * box.height) / vh];
-      });
-      const dom = document.elementFromPoint(bx, by)?.closest("[data-key]")?.dataset.key ?? null;
-      // the presenter: the same point in its scene
-      const s = window.__ngfxe.scene();
-      const sx = s.origin[0] + item.body.x + ((pt.at[0] - x0) * item.body.w) / (x1 - x0);
-      const sy = s.origin[1] + item.body.y + ((pt.at[1] - y0) * item.body.h) / (y1 - y0);
-      const h = window.__ngfxe.hit(sx, sy);
-      const mine = h && "key" in h ? page[h.key] : null;
-      if (dom !== want || mine !== want) wrong.push({ at: pt.at, want, dom, mine });
-    }
-    return { points: points.length, same_names: JSON.stringify(page) === JSON.stringify(names), wrong: wrong.slice(0, 8) };
-  })()`);
-  return { ok: r.points > 0 && r.same_names && r.wrong.length === 0, skin: shown.skin, view, ...r };
 }
 
 async function test_ui() {
