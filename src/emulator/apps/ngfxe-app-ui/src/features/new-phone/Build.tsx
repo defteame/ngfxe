@@ -86,7 +86,7 @@ import {
   type PackageForm,
 } from "../../model/library/packageForms";
 import { acceptAny, besideOf, buildsOf, dieIdOf, keptWords, revisionsText } from "../../model/library/builds";
-import { running as runningWords } from "../../model/library/buildProgress";
+import { running as runningWords, type Left } from "../../model/library/buildProgress";
 
 const NONE_FORMS: FormSupport[] = [];
 
@@ -156,7 +156,9 @@ function useNow(): number {
  *  is announced as it changes; the bar carries the percent; the clock is shown, never announced. */
 function Running({ stage, done, of, since }: { stage: string; done: number; of: number; since: number | null }) {
   const now = useNow();
-  const r = runningWords(stage, done, of, since === null ? null : now - since);
+  const [said, setSaid] = useState<Left | null>(null);
+  const r = runningWords(stage, done, of, since === null ? null : now - since, said);
+  if (r.left !== said) setSaid(r.left);
   return (
     <div className="flex flex-col gap-1.5" data-percent={r.percent}>
       <Progress value={r.percent} aria-label="The build" aria-valuetext={`${r.stage}, ${r.percent}%`} />

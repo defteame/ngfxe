@@ -242,6 +242,36 @@ describe("Start's dialog", () => {
     expect(h.store.getState().library?.phones.length).toBe(phones);
   });
 
+  it("keeps its answers as it closes, by Cancel and by Start, and Start there makes no second phone", async () => {
+    const { h, user, row } = await modelPage();
+    const flow = () => h.store.getState().flow;
+    let dialog = await configure(user, row);
+    const { image } = flow();
+    expect(image).not.toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(flow()).toMatchObject({ configuring: false, image });
+    expect(flow().name).not.toBe("");
+    // the next opening starts anew
+    dialog = await configure(user, row);
+    const name = within(dialog).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Pocket phone");
+    const phones = h.store.getState().library?.phones.length ?? 0;
+    const form = dialog.querySelector("form");
+    if (!form) throw new Error("no form");
+    // what the dialog shows at each change of the store from Start on, while it is still drawn
+    const shown: string[] = [];
+    const off = h.store.subscribe((s) => shown.push(s.flow.name));
+    fireEvent.submit(form);
+    await running(h);
+    off();
+    expect(new Set(shown)).toEqual(new Set(["Pocket phone"]));
+    expect(flow()).toMatchObject({ configuring: false, busy: false, image });
+    fireEvent.submit(form);
+    expect(flow().busy).toBe(false);
+    expect(h.store.getState().library?.phones.length).toBe(phones + 1);
+  });
+
   it("starts from a new phone's defaults whatever the last phone used: no section marked, nothing to reset", async () => {
     const { h, user, row } = await modelPage();
     lastUsed(h);

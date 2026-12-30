@@ -65,6 +65,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
   their package's unpacked files too.
 - In the desktop app, *Rebuild and replace* says *Already up to date* where the image is already the one your files make.
   Before, it said that the image was built.
+- The time left of a build no longer goes back from under a minute to two minutes.
+- The *New phone instance* window keeps its words while it closes. Before, it was empty for a moment.
 - A phone that can't start with the chosen camera says what to do, and a button does it.
 - A phone that failed no longer shows "100 %" beside "Stopped", and the time shown when a run ends is the phone's last.
 - The line "Loading the Nokia …" names the phone you opened. It said 6600 for the 7610.

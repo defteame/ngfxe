@@ -782,7 +782,8 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
 
     closeNew() {
       if (get().flow.busy) return;
-      patchFlow({ configuring: false, image: null, error: null });
+      // its answers stay until the next one opens (`newFlow` sets each anew): the dialog still shows them as it fades
+      patchFlow({ configuring: false });
     },
 
     async makeNew(image, start, name, dsp) {
@@ -842,8 +843,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
             get().say(unitsKept(`The memory card was not put\u00a0in: ${afterColon(errorText(err))}`), true);
           }
         }
-        // back on its model's page as it was (the phone among Home's saved ones)
-        set({ route: "model", flow: { ...flow0(), product: f.product, board: f.board } });
+        // back on its model's page as it was (the phone among Home's saved ones); its answers stay until the next one
+        // opens, as with `closeNew`
+        set({ route: "model", flow: { ...get().flow, busy: false, configuring: false } });
         get().say(`Created ${cardOf(get(), key)?.name ?? "the phone instance"}`);
         if (start) await get().startPhone(key);
         return key;

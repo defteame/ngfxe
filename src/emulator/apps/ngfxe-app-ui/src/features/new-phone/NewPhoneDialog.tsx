@@ -140,7 +140,8 @@ export function NewPhoneDialog() {
     if (f.error !== null) failed.current?.scrollIntoView({ block: "nearest" });
   }, [f.error]);
   const start = () => {
-    if (why !== null || f.busy) return;
+    // closed, it still fades with its answers in it: pressed again there, it makes no second phone
+    if (why !== null || f.busy || !act().flow.configuring) return;
     void act().createPhone(true);
   };
   return (
