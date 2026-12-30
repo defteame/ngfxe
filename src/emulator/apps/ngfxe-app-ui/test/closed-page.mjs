@@ -16,8 +16,9 @@ import { join } from "node:path";
 import { openPage, sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { powerOn, pressTaken, sizeStep, startTaken, state, untilMachine } from "./drive.mjs";
 
-/** The line's words, its buttons' names, whether it keeps to the window, and how it stands to the card below it (the
- *  boxes' and the icons' left edges, the gap between them, px); null where Home shows none. */
+/** The line's words, its buttons' names, whether it keeps to the window (`px`: its edges, the window's width, its words'
+ *  and its own), and how it stands to the card below it (the boxes' and the icons' left edges, the gap between them, px);
+ *  null where Home shows none. */
 const LINE = `(() => {
   const e = document.querySelector("[data-closed-page]");
   if (!e) return null;
@@ -26,6 +27,7 @@ const LINE = `(() => {
     words: e.querySelector("[data-words]")?.textContent ?? "",
     buttons: [...e.querySelectorAll("button")].map((x) => x.getAttribute("aria-label") ?? x.textContent),
     within: r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth,
+    px: [r.left, r.right, innerWidth, e.scrollWidth, e.clientWidth],
     below: ((c) => c && {
       left: c.getBoundingClientRect().left - r.left,
       icon: c.querySelector("svg").getBoundingClientRect().left - e.querySelector("svg").getBoundingClientRect().left,

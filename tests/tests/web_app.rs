@@ -2241,8 +2241,8 @@ fn left_and_back(test: &str, scene: &str, more: &[&str]) {
 
 /// The running phone's tab sent to another site and brought back by Back (from the back-forward cache or a plain load;
 /// how is printed): the folder's state is as left, nothing committed while away; the old worker is gone and the files
-/// reopen; the Web Lock is released while away (probed from a tab on the app's `LICENSE.txt`) and held again once the
-/// phone runs; a clean stop leaves no journal.
+/// reopen; the phone runs again, by itself where the browser had kept the page; the Web Lock is released while away
+/// (probed from a tab on the app's `LICENSE.txt`) and held again once it runs; a clean stop leaves no journal.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_left_for_another_site_comes_back_whole_by_back() {
@@ -2253,8 +2253,8 @@ fn a_phone_left_for_another_site_comes_back_whole_by_back() {
     );
 }
 
-/// `a_phone_left_for_another_site_comes_back_whole_by_back` in a phone's viewport (touch), the phone started after the
-/// return by a tap on its card's Start and a key pressed by a finger.
+/// `a_phone_left_for_another_site_comes_back_whole_by_back` in a phone's viewport (touch): after the return a key is
+/// pressed by a finger, and where the phone doesn't run by itself its card's Start is tapped.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_left_for_another_site_comes_back_whole_by_back_under_a_finger() {

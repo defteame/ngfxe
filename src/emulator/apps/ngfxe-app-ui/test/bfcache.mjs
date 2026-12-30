@@ -2,12 +2,14 @@
 // e2e.mjs's scenes of the app left for another site (a page served on another port) and back by Back: a phone running,
 // its kept state committed. How it came back is reported (from the back-forward cache, then the reload `app/leave.ts`
 // asks for; or by a plain load, with Chrome's reasons) and checked: the kept state whole (as kept.mjs reads it),
-// nothing committed while away or by the return, the left page's worker gone and the core's files reopened with no
-// handle refused, the phone's Web Lock let go while away and held again, the phone powered on, and a clean stop leaving
-// no journal; that a page back from the cache shows the start, neither the phone it left with nor a failure, before it
-// loads again; and that the tab's history and the page's address are as the leaving left them, though the start puts
-// its own entry in its own place (`app/loadBar.ts`). The lock while away is read from the app's origin by a probe tab
-// on a static file (`LICENSE.txt`). The return is judged once settled, in the document that showed last (`returned`).
+// nothing committed while away and nothing by the return but by the phone that runs again, the left page's worker gone
+// and the core's files reopened with no handle refused, the phone's Web Lock let go while away and held again, the phone
+// running again (by itself where the browser had kept the page, `store/closedPage.ts`; else by its Start), and a clean
+// stop leaving no journal; that a page back from the cache shows the start, neither the phone it left with nor a
+// failure, before it loads again; and that the tab's history and the page's address are as the leaving left them, though
+// the start puts its own entry in its own place (`app/loadBar.ts`). The lock while away is read from the app's origin by
+// a probe tab on a static file (`LICENSE.txt`). The return is judged once settled, in the document that showed last
+// (`returned`).
 //
 // Once with a mouse, once with a finger (a phone's viewport). The page, the die's phone and the address are the
 // harness's (`h`); the driving is drive.mjs's.
@@ -149,6 +151,14 @@ async function startByFinger(p, name) {
   );
 }
 
+/** The phone of the page come back, running again by itself. */
+const runsAgain = (p) =>
+  untilMachine(
+    p,
+    (s) => (s?.phone.open && s.phone.state === "running" && s.phone.steps >= 1 ? s : null),
+    "the phone running again by itself",
+  );
+
 /** A finger held on the drawn phone's key `name` until the machine has it down, then lifted until it is up. */
 async function fingerOnKey(p, name) {
   const c = await keyCentre(p, name);
@@ -269,7 +279,8 @@ export function bfcacheScenes(h) {
         });
         holding = true;
       }
-      // Back
+      // Back, the folder read once more just before it
+      const still = await committedIn(probe, folder);
       const hist = await p.send("Page.getNavigationHistory");
       const back = hist.entries[hist.currentIndex - 1];
       await p.send("Page.navigateToHistoryEntry", { entryId: back.id });
@@ -317,11 +328,14 @@ export function bfcacheScenes(h) {
       const ownEntry = await p.eval("window.__ownEntry ?? null");
       const histBack = await p.send("Page.getNavigationHistory");
       const urls = (x) => JSON.stringify(x.entries.map((e) => e.url));
-      const after = await committedIn(p, folder);
       const workersBack = await workersOf(b, origin);
       const listed = home.phones.find((x) => x.key === made.key);
-      // powered on again (by a finger: the Start's tap, then a key's)
-      const again = finger ? await startByFinger(p, name) : await powerOn(p, 1, name);
+      // where the browser had kept the page its phone runs again by itself, else it is powered on (by a finger: the
+      // Start's tap); by a finger a key's tap follows
+      const itself = kept ? await runsAgain(p) : null;
+      const after = await committedIn(p, folder);
+      const wrote = itself === null ? 0 : ((await state(p)).core.stats?.persists ?? 0);
+      const again = itself ?? (finger ? await startByFinger(p, name) : await powerOn(p, 1, name));
       mark("powered_on_again");
       const tapped = finger ? await fingerOnKey(p, "5") : null;
       const lockBack = await until(
@@ -344,11 +358,20 @@ export function bfcacheScenes(h) {
         // the folder's state as the leaving left it, whole: the newest record at the leaving or later, over the die
         committed_before: before.newest !== null && before.committed !== null,
         whole_away: away.committed !== null && away.newest !== null && away.newest >= before.newest,
-        never_older: after.committed === away.committed,
-        // nothing committed while away or by the return (the listing writes the newest record into the die)
-        nothing_committed_away: (after.newest ?? away.newest) <= away.newest,
-        // the left page's worker gone while away and after; the core's files opened again, none refused
-        old_worker_gone: workersBefore.length > 0 && gone(workersAway) && gone(workersBack) && gone(workersRunning),
+        // as it was left (the listing writes the newest record into the die), until the phone that runs again commits
+        never_older: after.committed !== null && (wrote > 0 || after.committed === away.committed),
+        nothing_committed_away:
+          still.committed === away.committed &&
+          still.newest === away.newest &&
+          (wrote > 0 || (after.newest ?? away.newest) <= away.newest),
+        // the left page's worker gone while away and after, no more of them than it had; the core's files opened again,
+        // none refused
+        old_worker_gone:
+          workersBefore.length > 0 &&
+          gone(workersAway) &&
+          gone(workersBack) &&
+          gone(workersRunning) &&
+          workersRunning.length <= workersBefore.length,
         listed_whole: listed !== undefined && listed.why === null,
         no_handle_refused:
           s.dialog !== "held" && (s.phone.status?.not_kept ?? "") === "" && !said.some((t) => REFUSED.test(t)),
@@ -383,7 +406,13 @@ export function bfcacheScenes(h) {
         phases,
         before: { newest: before.newest, records: before.records, committed: before.committed },
         away: { newest: away.newest, records: away.records, committed: away.committed },
-        after: { newest: after.newest, records: after.records, committed: after.committed },
+        after: {
+          newest: after.newest,
+          records: after.records,
+          committed: after.committed,
+          by_itself: itself !== null,
+          wrote,
+        },
         workers: { before: workersBefore, away: workersAway, back: workersBack, running: workersRunning },
         locks: { running: lockRunning, away: lockAway, back: lockBack },
         said,
