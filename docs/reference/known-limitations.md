@@ -171,8 +171,14 @@ build runs it, from the same two files.
   7710 in the apps starts with it on.
 - Its browser closes by itself on some web pages as their sites send them, and does so again when the page is loaded
   again. No converted page was seen to close it.
-- Switched off and on again on the phone, it can stay at the NOKIA logo: 1 start of 36 did. Stop it in ngfxe and start
-  it again, and it comes to its desk.
+- Switched off and on again on the phone, it can stay at the NOKIA logo: about 1 start in 30 did. Stop it in ngfxe and
+  start it again, and it comes to its desk.
+- After it is switched off, wait about five seconds after its display goes dark, then hold the power key once. An
+  earlier press is not taken.
+- The first text after it starts: wait about five seconds after its note appears, then tap *Open*. Its Messaging is
+  still starting then, and after an earlier tap nothing opens, or *Close* leaves an empty window, after later texts
+  too. The Desk key leads out, and the texts are in the Inbox.
+- An alarm switches its radio off. Tap the radio's button to go on.
 - No memory read from a 7710 is known. Its two images are made from Nokia's package alone, and the values a factory
   tunes on each phone (its radio's levels) are made, not measured.
 
