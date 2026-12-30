@@ -154,6 +154,13 @@ function asksTime(picture) {
   return ink.length > 0 && Math.abs(ink[0] - 223) <= 2 && Math.abs(ink.at(-1) - 335) <= 2;
 }
 
+/** Whether a picture shows the window that says what has come ("You have:"), by those words: the operator's settings,
+ *  which the network sends a new phone, while it is typed on or closed. */
+function saysCome(picture) {
+  const ink = picture.w > 2 * picture.h ? inked(picture, [182, 520], [34, 52]) : [];
+  return ink.length > 0 && Math.abs(ink[0] - 184) <= 2 && Math.abs(ink.at(-1) - 254) <= 2;
+}
+
 /** The page of `TITLES` a picture of the main display shows; null for any other. */
 function titled(picture) {
   const ink = inked(picture, [36, 400], [6, 26]);
@@ -176,6 +183,15 @@ const drawn = ({ w, h, px }) => {
   for (let i = 4; i < 4 * w * h; i += 4) if ([0, 1, 2].some((c) => Math.abs(px[i + c] - px[c]) > 24)) return true;
   return false;
 };
+
+/** The picture of the display in sight once the phone has drawn there; null before. While the phone starts, the page has a
+ *  line of its own over that display, which is no picture of the phone's. */
+export async function pictured(p) {
+  const starts = () => p.eval(`document.querySelector("[data-start-line]") !== null`);
+  if (await starts()) return null;
+  const now = await display(p);
+  return drawn(now) && !(await starts()) ? now : null;
+}
 
 export async function communicatorScene({ page, die, at }, { shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
@@ -241,8 +257,8 @@ export async function communicatorScene({ page, die, at }, { shots }) {
     }
     return changed;
   };
-  /** The phone's next page: its picture still for `QUIET_MS`, `PAGE_MS` waited at most. */
-  const settled = async () => {
+  /** The picture still for `QUIET_MS`, `PAGE_MS` waited at most. */
+  const stood = async () => {
     const from = await guest();
     let [last, since] = [await display(p), from];
     for (;;) {
@@ -251,6 +267,13 @@ export async function communicatorScene({ page, die, at }, { shots }) {
       if (differs(last, now) > CURSOR) [last, since] = [now, t];
       if (t - since >= QUIET_MS || t - from >= PAGE_MS) return now;
     }
+  };
+  /** The phone's next page, still (`stood`). The window that says what has come is closed, by its own key. */
+  const settled = async () => {
+    const now = await stood();
+    if (!saysCome(now)) return now;
+    await press("cba4");
+    return stood();
   };
   /** The phone's answer to its key `name`, pressed `by`: a picture another than before, then still. */
   const turned = async (name, by = press) => {
@@ -342,13 +365,14 @@ export async function communicatorScene({ page, die, at }, { shots }) {
         { taken: await imageStartTaken(p, image.key), lateMs: 120_000 },
       );
       await newPhoneDialog(p, 120_000);
-      await create(p, NAME, { dsp: null });
+      // with its network, as a person makes it: a new phone takes the time from there, and asks for it without
+      await create(p, NAME, { network: true, dsp: null });
       const s = await powerOn(p);
       if (s.phone.pose !== "closed") throw new Error(`a new phone starts ${String(s.phone.pose)}`);
     });
     await step("first-picture", async () => {
       await move("open", true);
-      await untilMachine(p, async () => (drawn(await display(p)) ? true : null), "its first picture", {
+      await untilMachine(p, () => pictured(p), "its first picture", {
         wall: WALL_MS,
         guest: FIRST_START_MS,
       });
@@ -421,7 +445,7 @@ export async function communicatorScene({ page, die, at }, { shots }) {
     await step("cover-on", async () => {
       // the phone on the cover has an on and off of its own, its power key, and the start has held it
       if (!(await state(p)).phone.telephone) throw new Error("its telephone is off");
-      await untilMachine(p, async () => (drawn(await display(p)) ? true : null), "a picture on the cover", {
+      await untilMachine(p, () => pictured(p), "a picture on the cover", {
         wall: WALL_MS,
         guest: 60_000,
       });
@@ -446,15 +470,7 @@ export async function communicatorScene({ page, die, at }, { shots }) {
         "the phone from its snapshot",
       );
       if ((await state(p)).phone.pose !== "closed") throw new Error("a phone saved closed came back open");
-      const now = await untilMachine(
-        p,
-        async () => {
-          const now = await display(p);
-          return drawn(now) ? now : null;
-        },
-        "the cover's picture from the snapshot",
-        { guest: 3000 },
-      );
+      const now = await untilMachine(p, () => pictured(p), "the cover's picture from the snapshot", { guest: 3000 });
       const cover = differs(before, now);
       if (cover > SAME) throw new Error(`not the picture the cover had: ${cover} of it`);
       return { cover };
