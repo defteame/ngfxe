@@ -542,12 +542,13 @@ impl<E: Opens> Phone<E> {
     ///
     /// # Errors
     /// The session's refusal: the lines it printed, then its refusal's (the window shows them).
-    pub fn open<H: Host>(launch: Launch, h: &mut H) -> Result<Phone<E>, NotOpened> {
+    pub fn open<H: Host>(mut launch: Launch, h: &mut H) -> Result<Phone<E>, NotOpened> {
         // what the phone before asked of the internet is not answered to this one
         h.network_flush();
+        // the session's own two stay where they are until it takes them: large, they would be on the stack twice
         let Launch {
-            mut options,
-            mut inputs,
+            options: _,
+            inputs: _,
             face,
             map,
             dir,
@@ -572,6 +573,7 @@ impl<E: Opens> Phone<E> {
         } = launch;
         // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
         // from; LLE mode's captures are marked with their mode
+        let options = &mut launch.options;
         let dsp_choice = options.machine.dsp.clone();
         let own_ring = options.snapshots.rewind.is_some();
         if !own_ring {
@@ -581,11 +583,11 @@ impl<E: Opens> Phone<E> {
         }
         options.run.interactive = true;
         // the built-in sounds: given by the host that can
-        inputs.sounds = h.sounds_given();
-        let lying = crate::kept::Lying::of(&inputs);
+        launch.inputs.sounds = h.sounds_given();
+        let lying = crate::kept::Lying::of(&launch.inputs);
         let restoring = options.snapshots.restore.is_some();
         let quiet = options.outputs.quiet;
-        let mut s = open_session(options, inputs)?;
+        let mut s = open_session(launch.options, launch.inputs)?;
         if !own_ring {
             s.fit_rewind(Session::APP_REWIND_BYTES);
         }
