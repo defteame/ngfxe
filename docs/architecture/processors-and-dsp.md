@@ -152,6 +152,9 @@ On WD2 the profile also lists the MCU's flash blocks, each by its address with a
 the code hashes otherwise the entry is dropped and the address counted like any other. A full list keeps the blocks of
 the latest sessions, and of one session those it made first.
 
+On a phone with an application engine the profile lists the blocks of both nodes: of the modem's DSP, and of the
+engine's MPU and DSP. It is known by the start of the modem's flash and by what the engine's DiskOnChip was made with.
+
 TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
 The DSP of an application engine has them too. A block can call the model directly through `Inst::Copr`
 (`FrontOptions::copr`). The TIKU and OMAP1 nodes turn on the translator's `copr` feature.

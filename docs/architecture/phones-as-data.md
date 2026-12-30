@@ -287,11 +287,13 @@ the inputs' SHA-256s, the procedure's revision and the behaviour number, which k
 the die on anything but the stand-in, the key also names what ran the DSP (`lle`, `null`). A board's other media lie
 beside the die, named by their slots (the 6230's NAND and the 9500's DiskOnChip as `final.nand`).
 
-An image of a `dct4-wd2` die brings a [translator's profile](../formats/registry.md#a-translators-profile). `ngfxe
-factory publish` makes it where the cache has none, by one more session of the finished die: from power-on through a
-text, a call and the menu. The die is only read. The profile holds addresses, sizes, flags,
-hashes of code and register values. One that shares 16 bytes in a row with the die, four or more of them different, is
-refused. A session that goes another way costs the image its profile, not the image.
+An image of a `dct4-wd2` or a `dct4-ape` die brings a
+[translators' profile](../formats/registry.md#a-translators-profile). `ngfxe factory publish` makes it where the cache
+has none, by one more session of the finished die. It does what the product's rule writes down of a person's first
+minutes (`FirstStartRule::first_use`: on a 7710 the desk scrolled, a photo and a film taken, the film played), or goes
+from power-on through a text, a call and the menu. The die is only read. The profile holds addresses, sizes, flags,
+hashes of code and register values. One that shares 16 bytes in a row with a medium of the die, four or more of them
+different, is refused. A session that goes another way costs the image its profile, not the image.
 
 The factory runs natively and in the browser (`ngfxe-web-factory`). `ngfxe factory verify` checks each cached die
 against its reference die.

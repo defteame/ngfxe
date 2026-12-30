@@ -141,7 +141,7 @@ fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
     let profile = brings_profile(recipe)
         .then(|| ngfxe_host::files::under(&r.dies, &ngfxe_emu_factory::profile_path(&recipe.build)))
         .and_then(|at| std::fs::read(at).ok())
-        .filter(|p| ngfxe_emu_factory::profile::check(recipe.board, &die, p).is_ok());
+        .filter(|p| ngfxe_emu_factory::profile::check(recipe.board, &whole(&die, &media), p).is_ok());
     Ok(Die {
         die,
         media,
@@ -150,6 +150,11 @@ fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
         stamp,
         built: false,
     })
+}
+
+/// An image's media: its die, then the others, by their files.
+pub(super) fn whole<'a>(die: &'a [u8], media: &'a [(String, Vec<u8>)]) -> Vec<&'a [u8]> {
+    std::iter::once(die).chain(media.iter().map(|(_, b)| &b[..])).collect()
 }
 
 /// Per recipe of `list`, its die (module docs), or why not: `Err((absent, why))`.

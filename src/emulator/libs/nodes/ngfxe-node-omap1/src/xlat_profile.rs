@@ -22,9 +22,11 @@
 
 use alloc::vec::Vec;
 
+use ngfxe_card::disk::Disk;
 use ngfxe_emu_core::PhoneIo as _;
 use ngfxe_xlat_c55x::phone_profile::{phone_profile_bytes, phone_profile_parts};
 
+use crate::mpu_xlat::SIDES;
 use crate::node::Omap1Node;
 
 const PARTS: usize = 5;
@@ -34,6 +36,31 @@ const DSP: usize = 2;
 
 /// The first bytes of the modem's flash, which its firmware is known by: the phone writes far above them.
 const FIRMWARE_BYTES: usize = 0x1_0000;
+
+/// The bytes the firmware of a phone is known by whose modem's flash is `flash`: its first ([`FIRMWARE_BYTES`]), then
+/// what each DiskOnChip was `made` with.
+fn known_by(flash: &[u8], made: impl Iterator<Item = u64>) -> Vec<u8> {
+    let start = flash.get(..FIRMWARE_BYTES).unwrap_or(flash);
+    start.iter().copied().chain(made.flat_map(u64::to_le_bytes)).collect()
+}
+
+/// The profile `profile` ([`Omap1Node::xlat_profile`]) of the phone whose modem's flash is `flash` and whose
+/// DiskOnChip's file is `disk`, in the form a flash image brings one: written again from what its entries say, the DSPs'
+/// registers a block does not depend on at plain values. `None` for bytes that are not one, another firmware's, and one
+/// with a part this node leaves empty. The plain form's own is itself.
+#[must_use]
+pub fn plain_profile(flash: &[u8], disk: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
+    let firmware = known_by(flash, core::iter::once(Disk::open(disk).ok()?.made()));
+    let mut parts = phone_profile_parts::<PARTS>(profile, &firmware)?;
+    for (i, p) in parts.iter_mut().enumerate().filter(|(_, p)| !p.is_empty()) {
+        *p = match i {
+            MODEM_DSP | DSP => ngfxe_xlat_c55x::cache::plain_profile(p)?,
+            MPU => ngfxe_xlat_arm::dispatch::listed::plain::<SIDES>(p)?,
+            _ => return None,
+        };
+    }
+    Some(phone_profile_bytes(&firmware, &parts))
+}
 
 impl Omap1Node {
     /// The profile of this session and those it was warmed from, the modem's flash being `flash` and `modem_dsp` its
@@ -69,11 +96,8 @@ impl Omap1Node {
         Some(core::mem::take(&mut parts[MODEM_DSP]))
     }
 
-    /// The bytes the phone's firmware is known by: the first of the modem's `flash` ([`FIRMWARE_BYTES`]), then what the
-    /// DiskOnChip was made with.
+    /// The bytes the phone's firmware is known by, its modem's flash being `flash`.
     fn known_by(&self, flash: &[u8]) -> Vec<u8> {
-        let made = (0..self.media()).filter_map(|i| self.medium(i)?.made());
-        let start = flash.get(..FIRMWARE_BYTES).unwrap_or(flash);
-        start.iter().copied().chain(made.flat_map(u64::to_le_bytes)).collect()
+        known_by(flash, (0..self.media()).filter_map(|i| self.medium(i)?.made()))
     }
 }

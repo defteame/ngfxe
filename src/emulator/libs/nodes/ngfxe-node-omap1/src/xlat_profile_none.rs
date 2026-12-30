@@ -7,6 +7,13 @@ use alloc::vec::Vec;
 
 use crate::node::Omap1Node;
 
+/// No translators: no profile to write.
+#[must_use]
+pub const fn plain_profile(flash: &[u8], disk: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
+    let _ = (flash, disk, profile);
+    None
+}
+
 impl Omap1Node {
     /// No translators: no profile.
     #[must_use]

@@ -21,8 +21,8 @@
 //! [`recipe`] takes either die id.
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, Digest, FilePin, FirmwarePairing, FirstKey, ImageRole, LoaderPin, MadeRecord, PackageRule,
-    PmSource, ProcedureId, Product, SwTypeRule,
+    Board, Build, BuildPins, Digest, FilePin, FirmwarePairing, FirstKey, FirstUse, ImageRole, LoaderPin, MadeRecord,
+    PackageRule, PmSource, ProcedureId, Product, SwTypeRule,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use serde::{Deserialize, Serialize};
@@ -134,6 +134,9 @@ pub struct BuildRecipe {
     pub first_start: &'static [FirstKey],
     /// Whether that start ends with the phone switched off (`FirstStartRule::switches_off`).
     pub switches_off: bool,
+    /// What a person does with a phone made from the die in its first minutes (`FirstStartRule::first_use`), for the
+    /// translators' profile its image brings ([`crate::profile`]). Empty where the rule writes none down.
+    pub first_use: &'static [FirstUse],
     /// How far its die is trusted.
     pub trust: Trust,
     /// The board the die is laid on.
@@ -552,6 +555,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         settings: pins.settings.value().unwrap_or_default(),
         first_start: rule.first_keys(),
         switches_off: rule.first_start_switches_off(),
+        first_use: rule.first_use(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

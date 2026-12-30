@@ -101,6 +101,7 @@ pub use board::{
 pub use builder::Omap1Builder;
 pub use config::Omap1Options;
 pub use node::Omap1Node;
+pub use xlat_profile::plain_profile;
 
 /// The node's id on a board (the descriptors' `Node::id`): the application engine.
 pub const NODE: &str = "ape";

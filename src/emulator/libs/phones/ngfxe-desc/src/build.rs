@@ -505,9 +505,45 @@ pub struct FirstStartRule {
     pub clock: Option<ClockLeft>,
     /// Whether the last press switches the phone off, so that its display shows nothing at the end.
     pub switches_off: bool,
+    /// What a person then does with a phone made from the die in its first minutes, in its order: the blocks of code the
+    /// translators' profile of its published image names are those of such a session. Empty where none is written down.
+    pub first_use: &'static [FirstUse],
 }
 
 impl FactValue for FirstStartRule {}
+
+/// One thing a person does with a new phone ([`FirstStartRule::first_use`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FirstUse {
+    /// When, in the phone's milliseconds from its start.
+    pub at_ms: u32,
+    /// What.
+    pub what: UseOf,
+}
+
+impl FactValue for FirstUse {}
+
+/// What a [`FirstUse`] does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum UseOf {
+    /// A key, as the board names it, held for so many milliseconds.
+    Key(&'static str, u32),
+    /// The board's touch screen touched at a point of its display in pixels, the column and the row.
+    Touch(u16, u16),
+    /// The pen put down at a point and drawn to another row within a second, then lifted.
+    Draw {
+        /// The column.
+        x: u16,
+        /// The row it is put down at.
+        y: u16,
+        /// The row it is lifted at.
+        to: u16,
+    },
+    /// The phone brought in the position of this id ([`Pose::id`](crate::pose::Pose::id)).
+    Pose(&'static str),
+}
+
+impl FactValue for UseOf {}
 
 /// What a phone that has run leaves in the clock of its power chip ([`FirstStartRule::clock`]), the counter apart: a
 /// new phone's counts from 0.
@@ -664,6 +700,16 @@ impl PackageRule {
             .as_ref()
             .and_then(Fact::value)
             .is_some_and(|f| f.switches_off)
+    }
+
+    /// What a person does with a new phone in its first minutes ([`FirstStartRule::first_use`]); nothing where the rule
+    /// writes none down.
+    #[must_use]
+    pub fn first_use(&self) -> &'static [FirstUse] {
+        self.first_start
+            .as_ref()
+            .and_then(Fact::value)
+            .map_or(&[], |f| f.first_use)
     }
 
     /// What the first start leaves in the power chip's clock, where a phone with a new one asks for the time and the

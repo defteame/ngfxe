@@ -119,6 +119,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         settings: &[],
         first_start: rule.first_keys(),
         switches_off: rule.first_start_switches_off(),
+        first_use: rule.first_use(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

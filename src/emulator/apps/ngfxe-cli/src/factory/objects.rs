@@ -307,7 +307,8 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
             img.build, img.image.sha256
         ));
     }
-    let mut rebuilt = rebuild(from, img, recipe.procedure.0, &die, stamp)?;
+    let media = objects::load_media(from, img)?;
+    let mut rebuilt = rebuild(img, recipe.procedure.0, &die, &media, stamp)?;
     // the profile is judged by itself: it is worth speed alone
     let bare = Image {
         profile: None,
@@ -332,7 +333,7 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
                 return Err("its procedure's images bring none".to_owned());
             }
             let p = p.unwrap_or_default();
-            ngfxe_emu_factory::profile::check(recipe.board, &die, &p)?;
+            ngfxe_emu_factory::profile::check(recipe.board, &super::publish::whole(&die, &media), &p)?;
             ngfxe_images_publish::publish::add_profile(&mut rebuilt.img, &p)
         }));
     }
@@ -340,8 +341,14 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
 }
 
 /// Recreate the complete entry and gzip members from the verified die and the board's lay procedure: with its lay where
-/// that procedure has a pair of its own or the die has other media, so an entry made without it is refused.
-fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Option<Vec<u8>>) -> Result<Checked, String> {
+/// that procedure has a pair of its own or the die has other `media`, so an entry made without it is refused.
+fn rebuild(
+    img: &Image,
+    procedure: &str,
+    die: &[u8],
+    media: &[(String, Vec<u8>)],
+    stamp: Option<Vec<u8>>,
+) -> Result<Checked, String> {
     let stamped = stamp.as_deref().and_then(Stamp::from_json);
     let own = super::publish::own_lay(procedure) || !img.media.is_empty();
     if own {
@@ -365,10 +372,9 @@ fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Optio
         let (one, gz) = ngfxe_images_publish::publish::entry(&facts, die, stamp.as_deref())?;
         (one, vec![gz])
     } else {
-        let media = objects::load_media(from, img)?;
         let others = ngfxe_images_publish::publish::Others {
             procedure,
-            media: &media,
+            media,
             profile: None,
         };
         let raw = stamp.as_deref().ok_or("a die of a lay of its own needs a stamp")?;

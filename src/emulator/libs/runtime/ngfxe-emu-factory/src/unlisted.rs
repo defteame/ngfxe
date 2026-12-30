@@ -279,6 +279,7 @@ impl Unlisted {
             settings: self.rule.settings.as_ref().and_then(Fact::value).unwrap_or_default(),
             first_start: self.rule.first_keys(),
             switches_off: self.rule.first_start_switches_off(),
+            first_use: self.rule.first_use(),
             trust: Trust::Unverified,
             board,
             dsp,

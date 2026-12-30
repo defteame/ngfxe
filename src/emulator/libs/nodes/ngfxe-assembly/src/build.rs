@@ -325,23 +325,20 @@ pub fn board_behaviour(board: &Board) -> Option<u32> {
     sum
 }
 
-/// The SoC line of `board`'s nodes; `None` for a board of two lines.
-fn line_of(board: &Board) -> Option<SocKind> {
-    let mut lines = board.nodes.iter().map(|n| n.silicon.soc);
-    let first = lines.next()?;
-    lines.all(|s| s == first).then_some(first)
-}
-
 /// The translators' `profile` of a phone of `board` in the form a flash image brings one: what it says of the firmware
-/// `die` holds and nothing of the run that left it, so the same from every run that met the same code. `None` for bytes
-/// that are no profile of that firmware, and for a line whose images bring none or whose node crate isn't linked.
+/// in the image's `media` (the main one, then the others in the board's order) and nothing of the run that left it, so
+/// the same from every run that met the same code. `None` for bytes that are no profile of that firmware, and for a
+/// board whose images bring none or whose node crates aren't linked.
 #[must_use]
-pub fn plain_profile(board: &Board, die: &[u8], profile: &[u8]) -> Option<alloc::vec::Vec<u8>> {
-    match line_of(board)? {
+pub fn plain_profile(board: &Board, media: &[&[u8]], profile: &[u8]) -> Option<alloc::vec::Vec<u8>> {
+    let mut lines = board.nodes.iter().map(|n| n.silicon.soc);
+    match (lines.next()?, lines.next(), media) {
         #[cfg(feature = "node-wd2")]
-        SocKind::Wd2 => ngfxe_node_wd2::plain_profile(die, profile),
+        (SocKind::Wd2, None, [nor, ..]) => ngfxe_node_wd2::plain_profile(nor, profile),
+        #[cfg(feature = "node-omap1")]
+        (_, Some(SocKind::Omap1), [flash, disk]) => ngfxe_node_omap1::plain_profile(flash, disk, profile),
         _ => {
-            let _ = (die, profile);
+            let _ = profile;
             None
         }
     }
@@ -769,8 +766,8 @@ mod tests {
         assert_eq!(board_behaviour(two), None, "a second line that has no node crate");
     }
 
-    /// A board of two lines has the sum of their numbers, so a change to either line's machines moves its dies; the
-    /// translators' profile is one line's, and it has none.
+    /// A board of two lines has the sum of their numbers, so a change to either line's machines moves its dies; bytes
+    /// that are no profile of its translators are none.
     #[cfg(feature = "upp-omap1")]
     #[test]
     fn a_board_of_two_lines_has_the_sum_of_their_numbers() {
@@ -784,8 +781,9 @@ mod tests {
             board_behaviour(b),
             Some(ngfxe_node_upp::BEHAVIOUR + ngfxe_node_omap1::BEHAVIOUR)
         );
-        assert_eq!(line_of(b), None);
-        assert_eq!(plain_profile(b, &[], &[]), None);
+        for media in [&[][..], &[&[][..]], &[&[][..], &[]]] {
+            assert_eq!(plain_profile(b, media, &[]), None);
+        }
     }
 
     /// With `tiku` beside `upp`, the 6230's 05.50 (`rh12-v0550`) resolves by id to its board; it boots from the NOR,

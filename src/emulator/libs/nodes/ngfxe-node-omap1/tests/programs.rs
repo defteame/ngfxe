@@ -8,6 +8,7 @@
 
 mod support;
 
+use ngfxe_card::disk::Disk;
 use ngfxe_cpu_arm::Ti925tCaches;
 use ngfxe_cpu_arm::arch::UNITS;
 use ngfxe_emu_core::build::LaidMedia;
@@ -23,7 +24,7 @@ use ngfxe_node_omap1::levers;
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use ngfxe_node_omap1::screens::Port;
-use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, REFERENCE_TICKS, SDRAM_BASE, TIME_BASE};
+use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, REFERENCE_TICKS, SDRAM_BASE, TIME_BASE, plain_profile};
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
@@ -1536,6 +1537,44 @@ fn a_kept_profile_s_blocks_leave_the_state_of_the_interpreted_one() {
     let again = late.xlat_profile(FLASH, vec![]).unwrap();
     let mut third = busy();
     assert!(again[4..8] != [0; 4] && third.warm_xlat(FLASH, &again).is_some());
+}
+
+/// The form a flash image brings a profile in: its own, taken by a node as the session's is, and none for another
+/// firmware's, another chip's, a cut one and one with a part no translator fills.
+#[test]
+fn a_profile_has_a_plain_form() {
+    let disk = |first| {
+        let mut d = Disk::erased(ngfxe_card::disk::FLOOR * 2).unwrap();
+        d.block_mut(0).unwrap()[0] = first;
+        d.as_made().to_file()
+    };
+    let of = |file: &[u8]| {
+        let laid = LaidMedia::one(DOC_SLOT, file.to_vec().into_boxed_slice());
+        support::doc_node_of(busy_start(), laid).unwrap()
+    };
+    let (chip, other) = (disk(1), disk(2));
+    let mut n = of(&chip);
+    n.set_mpu_xlat(
+        MpuXlatMode::On,
+        MpuXlatSetup {
+            hot: 2,
+            here: true,
+            ..MpuXlatSetup::default()
+        },
+    )
+    .unwrap();
+    run(&mut n, ms(20));
+    let kept = n.xlat_profile(FLASH, vec![]).unwrap();
+    let plain = plain_profile(FLASH, &chip, &kept).unwrap();
+    assert_eq!(plain_profile(FLASH, &chip, &plain).as_ref(), Some(&plain));
+    assert!(plain[4..8] != [0; 4] && of(&chip).warm_xlat(FLASH, &plain).is_some());
+    assert!(of(&other).warm_xlat(FLASH, &plain).is_none(), "another chip's");
+    assert_eq!(plain_profile(FLASH, &other, &kept), None);
+    assert_eq!(plain_profile(b"another modem", &chip, &kept), None);
+    assert_eq!(plain_profile(FLASH, &chip, &kept[..kept.len() - 1]), None);
+    assert_eq!(plain_profile(FLASH, b"no chip", &kept), None);
+    let filled = n.xlat_profile(FLASH, b"no DSP's".to_vec()).unwrap();
+    assert_eq!(plain_profile(FLASH, &chip, &filled), None);
 }
 
 /// The start of a modem's flash.

@@ -101,6 +101,7 @@ pub(crate) const fn rule(keys: &'static [FirstKey]) -> FirstStartRule {
         keys,
         clock: None,
         switches_off: false,
+        first_use: &[],
     }
 }
 

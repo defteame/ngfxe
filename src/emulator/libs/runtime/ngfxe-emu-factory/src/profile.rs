@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The translator's profile an image brings where its lay procedure's do (`ngfxe_emu_proto::factory::brings_profile`),
-//! made by [`make`]: the finished die started once as a phone's first session opens it, through its registration, a
-//! text, a call and the menu. What the translators made blocks of meanwhile is the profile
+//! The translators' profile an image brings where its lay procedure's do (`ngfxe_emu_proto::factory::brings_profile`),
+//! made by [`make`]: the finished die started once as a phone's first session opens it, through what a person does in
+//! it: what the phone's rule writes down (`ngfxe_desc::FirstStartRule::first_use`), else its registration, a text, a
+//! call and the menu. What the translators made blocks of meanwhile is the profile
 //! (`ngfxe_emu_proto::factory::PROFILE`, beside the die), and the first session of a phone just downloaded makes those
 //! blocks at their first meeting.
 //!
@@ -16,15 +17,15 @@
 
 use std::collections::BTreeSet;
 
-use ngfxe_desc::Board;
+use ngfxe_desc::{Board, FirstUse, MediaSource, UseOf};
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{HostPath, KeyId};
+use ngfxe_emu_proto::common::{DisplayId, HostPath, KeyId, MediaSlot, PoseId};
 use ngfxe_emu_proto::factory::brings_profile;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs, plain_profile};
 
 use crate::host::Host;
-use crate::make::{die_path, profile_path};
+use crate::make::{die_path, medium_path, profile_path};
 use crate::procedure::dct4;
 use crate::recipe::BuildRecipe;
 
@@ -48,26 +49,46 @@ pub fn make(r: &BuildRecipe, host: &dyn Host) -> Result<Vec<u8>, String> {
     if !brings_profile(r.procedure.0) {
         return Err(format!("{}: its images bring none", r.procedure.0));
     }
-    let die = host.read(&die_path(&r.build)).ok_or("no die in the cache")?;
-    let met = session(die.clone())?;
-    let profile = plain_profile(r.board, &die, &met).ok_or("the session's profile does not read")?;
-    check(r.board, &die, &profile)?;
+    let image = image(r, host).ok_or("no die in the cache")?;
+    let met = session(r, &image)?;
+    let media: Vec<&[u8]> = image.iter().map(Vec::as_slice).collect();
+    let profile = plain_profile(r.board, &media, &met).ok_or("the session's profile does not read")?;
+    check(r.board, &media, &profile)?;
     host.write(&at, &profile)
         .map_err(|e| format!("cannot write {at}: {e}"))?;
     Ok(profile)
 }
 
-/// Whether `profile` is one an image of the die `die` of `board` may bring: whole, of this firmware, in the plain form
-/// byte for byte, and without a run of the die's bytes.
+/// The slots of `board`'s media the factory lays beside the main one, as a session takes them (`ape.nand`), in the
+/// board's order.
+fn beside(board: &'static Board) -> impl Iterator<Item = String> {
+    board.nodes.iter().copied().flat_map(|n| {
+        let laid = ngfxe_desc::media::of(n).filter(|m| m.source == MediaSource::Laid);
+        laid.map(|m| format!("{}.{}", n.id, m.name))
+    })
+}
+
+/// The finished die of `r` in the cache with its other media, in the board's order; `None` where one is missing.
+#[must_use]
+pub fn image(r: &BuildRecipe, host: &dyn Host) -> Option<Vec<Vec<u8>>> {
+    let others = beside(r.board).map(|slot| medium_path(&r.build, &slot));
+    std::iter::once(die_path(&r.build))
+        .chain(others)
+        .map(|p| host.read(&p))
+        .collect()
+}
+
+/// Whether `profile` is one an image of `board` with these `media` may bring (the die, then the others in the board's
+/// order): whole, of this firmware, in the plain form byte for byte, and without a run of the media's bytes.
 ///
 /// # Errors
 /// What it is not.
-pub fn check(board: &Board, die: &[u8], profile: &[u8]) -> Result<(), String> {
-    let plain = plain_profile(board, die, profile).ok_or("not a whole profile of this firmware")?;
+pub fn check(board: &Board, media: &[&[u8]], profile: &[u8]) -> Result<(), String> {
+    let plain = plain_profile(board, media, profile).ok_or("not a whole profile of this firmware")?;
     if plain != profile {
         return Err("the profile is not in the plain form".to_owned());
     }
-    match shared_run(profile, die) {
+    match media.iter().find_map(|m| shared_run(profile, m)) {
         None => Ok(()),
         Some((at, _)) => Err(format!("the profile's {RUN} bytes at {at} are the die's too")),
     }
@@ -109,8 +130,8 @@ fn shared_run(profile: &[u8], die: &[u8]) -> Option<(usize, usize)> {
     None
 }
 
-/// The profile of the session [`runs`] is, on `die`.
-fn session(die: Vec<u8>) -> Result<Vec<u8>, String> {
+/// The profile of the session on `image` ([`image`]) that does what `r`'s rule writes down, or that [`runs`] is.
+fn session(r: &BuildRecipe, image: &[Vec<u8>]) -> Result<Vec<u8>, String> {
     let mut o = SessionOptions::default();
     o.media.image = Some(ImageSource::Flash(HostPath::from(dct4::names::FINAL)));
     // a new phone's options in the apps: their card (the default), the cell with its GPRS, the DSP's own code
@@ -118,7 +139,11 @@ fn session(die: Vec<u8>) -> Result<Vec<u8>, String> {
     o.machine.dsp = DspChoice::Lle;
     o.run.interactive = true;
     let inputs = SessionInputs {
-        image: Some(Ok(die)),
+        image: image.first().cloned().map(Ok),
+        media: beside(r.board)
+            .map(MediaSlot)
+            .zip(image.iter().skip(1).cloned().map(Ok))
+            .collect(),
         builtin_signatures: false,
         ..SessionInputs::default()
     };
@@ -126,7 +151,11 @@ fn session(die: Vec<u8>) -> Result<Vec<u8>, String> {
     if s.machine_hz() != dct4::MACHINE_HZ {
         return Err(format!("the board's clock is {} Hz, not 26 MHz", s.machine_hz()));
     }
-    runs(&mut s)?;
+    if r.first_use.is_empty() {
+        runs(&mut s)?;
+    } else {
+        uses(&mut s, r)?;
+    }
     s.xlat_profile()
         .filter(|b| !b.is_empty())
         .ok_or_else(|| "no translator ran".to_owned())
@@ -162,6 +191,66 @@ fn runs(s: &mut Session) -> Result<(), String> {
         press(s, key, SECOND)?;
     }
     press(s, "rsk", 2 * SECOND)
+}
+
+/// The phone's milliseconds, in steps.
+const MS: u64 = SECOND / 1_000;
+/// How long a touch stays down.
+const TOUCHED: u64 = 120 * MS;
+/// The places of a pen drawn within a second, and how far apart they are.
+const DRAWN: u16 = 62;
+const PLACE: u64 = 16 * MS;
+/// How long the session goes on after the last thing done.
+const AFTER: u64 = 15 * SECOND;
+
+/// The session of a phone whose rule writes down what a person does ([`BuildRecipe::first_use`]).
+fn uses(s: &mut Session, r: &BuildRecipe) -> Result<(), String> {
+    for (at, c) in done(r.board, s.keypad(), r.first_use)? {
+        let wait = at.saturating_sub(s.steps());
+        if wait > 0 {
+            on(s, wait)?;
+        }
+        s.command(c);
+    }
+    on(s, AFTER)
+}
+
+/// What `list` does to a phone of `board` with these keys, each part at its step.
+fn done(board: &Board, pad: Option<&ngfxe_desc::Keypad>, list: &[FirstUse]) -> Result<Vec<(u64, Command)>, String> {
+    let mut out = Vec::new();
+    for u in list {
+        let at = u64::from(u.at_ms) * MS;
+        let touch = |x, y, down| {
+            let display = DisplayId(board.touch_display().ok_or("no touch screen")?);
+            Ok::<_, String>(Command::Pointer { display, x, y, down })
+        };
+        match u.what {
+            UseOf::Key(name, ms) => {
+                let key = pad.and_then(|p| p.keys.iter().position(|k| k.name == name));
+                let key = KeyId(key.ok_or_else(|| format!("no key {name}"))? as u16);
+                out.push((at, Command::Key { key, down: true }));
+                out.push((at + u64::from(ms) * MS, Command::Key { key, down: false }));
+            }
+            UseOf::Touch(x, y) => {
+                out.push((at, touch(x, y, true)?));
+                out.push((at + TOUCHED, touch(x, y, false)?));
+            }
+            UseOf::Draw { x, y, to } => {
+                let row =
+                    |i: u16| (i32::from(y) + (i32::from(to) - i32::from(y)) * i32::from(i) / i32::from(DRAWN)) as u16;
+                for i in 0..=DRAWN {
+                    out.push((at + u64::from(i) * PLACE, touch(x, row(i), true)?));
+                }
+                out.push((at + u64::from(DRAWN + 1) * PLACE, touch(x, to, false)?));
+            }
+            UseOf::Pose(id) => {
+                let (_, p) = ngfxe_desc::pose::find(board.poses, id).ok_or_else(|| format!("no position {id}"))?;
+                out.push((at, Command::Pose(PoseId(p.id.to_owned()))));
+            }
+        }
+    }
+    out.sort_by_key(|(at, _)| *at);
+    Ok(out)
 }
 
 /// Runs `s` for `steps`, which nothing may stop.
@@ -230,8 +319,35 @@ mod tests {
     fn what_is_no_profile_is_refused() {
         let die = vec![0x5Au8; 0x2_0000];
         for board in ngfxe_catalogue::CATALOGUE.boards() {
-            assert!(check(board, &die, b"").is_err(), "{}", board.id);
-            assert!(check(board, &die, &die[..64]).is_err(), "{}", board.id);
+            for media in [&[&die[..]][..], &[&die, &die]] {
+                assert!(check(board, media, b"").is_err(), "{}", board.id);
+                assert!(check(board, media, &die[..64]).is_err(), "{}", board.id);
+            }
+        }
+    }
+
+    /// What a rule writes down is done to its phone: every key, place and position it names is the board's, each thing
+    /// is over before the next, and nothing comes twice at a step but a pen's.
+    #[test]
+    fn what_a_person_does_first_is_the_board_s() {
+        for (product, build) in ngfxe_catalogue::CATALOGUE.builds() {
+            let Some((pins, (_, rule))) = build.pins.zip(product.package_of(build)) else {
+                continue;
+            };
+            let list = rule.first_use();
+            let all = done(pins.board, ngfxe_catalogue::face::keypad(pins.board), list).expect(build.id);
+            assert_eq!(all.is_empty(), list.is_empty(), "{}", build.id);
+            let ends: Vec<u64> = list
+                .iter()
+                .map(|u| {
+                    let one = std::slice::from_ref(u);
+                    let one = done(pins.board, ngfxe_catalogue::face::keypad(pins.board), one).expect(build.id);
+                    one.last().expect("something").0
+                })
+                .collect();
+            for (u, end) in list.iter().skip(1).zip(ends) {
+                assert!(end < u64::from(u.at_ms) * MS, "{}: {u:?}", build.id);
+            }
         }
     }
 }

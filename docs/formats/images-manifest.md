@@ -46,9 +46,10 @@ part-<sha256>.json    the index's part that lists those images; only where there
 - An entry is dropped when its files are gone or their size has changed. An entry whose files are absolute URLs is
   kept.
 
-The [profile](registry.md#a-translators-profile) is the file `dsp-xlat.xlp` beside the die in the factory's cache. Only a
-WD2 image brings one. Where there is none [the factory makes it](../architecture/phones-as-data.md#the-factory), but not
-with `--no-build`. An image is published without one that cannot be made.
+The [profile](registry.md#a-translators-profile) is the file `dsp-xlat.xlp` beside the die in the factory's cache. Only
+the images of a WD2 phone and of a phone with an application engine bring one. Where there is none
+[the factory makes it](../architecture/phones-as-data.md#the-factory), but not with `--no-build`. An image is published
+without one that cannot be made.
 
 Each file is written whole through a rename. The members, stamps and profiles come first, then `manifest.json`, the
 index part if present and finally `registry.json`.

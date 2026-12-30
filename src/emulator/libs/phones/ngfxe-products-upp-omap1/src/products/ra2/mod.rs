@@ -62,6 +62,7 @@ const BROWSER: &str = "survey:9500: 05.22(07)'s Web program on the network's GPR
 mod build;
 mod content;
 mod first_start;
+mod first_use;
 mod keypad;
 mod poses;
 mod profile;

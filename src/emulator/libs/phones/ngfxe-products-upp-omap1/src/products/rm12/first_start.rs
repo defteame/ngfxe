@@ -60,6 +60,7 @@ pub(super) const RM12_RULE: FirstStartRule = FirstStartRule {
     keys: &RM12,
     clock: None,
     switches_off: true,
+    first_use: &super::first_use::RM12,
 };
 
 /// How the presses are known, and what a new clock chip asks for.

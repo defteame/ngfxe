@@ -75,6 +75,7 @@ pub(super) const RA2_RULE: FirstStartRule = FirstStartRule {
         calibration: 0xC0,
     }),
     switches_off: false,
+    first_use: &super::first_use::RA2,
 };
 
 /// How the keys are known, and what a new clock chip asks for.

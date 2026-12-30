@@ -205,6 +205,7 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         settings: pins.settings.value().unwrap_or_default(),
         first_start: &[],
         switches_off: false,
+        first_use: &[],
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),

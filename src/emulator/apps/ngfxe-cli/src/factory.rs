@@ -542,19 +542,22 @@ pub(crate) fn ensure_many(
 /// The translator's profile the image of `recipe` brings ([`ngfxe_emu_factory::profile`]), made where the cache has none
 /// of its die. Why there is none is said, and the image is published without it.
 pub(crate) fn bring_profile(recipe: &BuildRecipe, r: &Resolved, say: &mut dyn FnMut(&str)) {
-    use ngfxe_emu_factory::{die_path, profile, profile_path};
+    use ngfxe_emu_factory::{profile, profile_path};
     let host = FsHost {
         roots: r,
         t0: Instant::now(),
         tx: None,
     };
     let b = &recipe.build;
-    let there = host.read(&profile_path(b)).zip(host.read(&die_path(b)));
-    if there.is_some_and(|(p, die)| profile::check(recipe.board, &die, &p).is_ok()) {
+    let there = host.read(&profile_path(b)).zip(profile::image(recipe, &host));
+    if there.is_some_and(|(p, image)| {
+        let media: Vec<&[u8]> = image.iter().map(Vec::as_slice).collect();
+        profile::check(recipe.board, &media, &p).is_ok()
+    }) {
         return;
     }
     say(&format!(
-        "[{b}] the translator's profile: a session of the finished die, from its start through a call"
+        "[{b}] the translator's profile: a session of the finished die, as a person's first"
     ));
     match profile::make(recipe, &host) {
         Ok(p) => say(&format!(
