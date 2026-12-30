@@ -12,7 +12,7 @@ import { Spinner } from "@ngfxe/ui-kit/components/form";
 import type { ImageCard } from "../../core/types";
 import { secondMemory, whyNot } from "../../model/library/families";
 import { leftOutLines } from "../../model/library/importWords";
-import { refusalWords } from "../../model/library/words";
+import { filesDrop, refusalWords } from "../../model/library/words";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 
 const NO_IMAGES: ImageCard[] = [];
@@ -84,7 +84,7 @@ export function Upload({ product }: { product: string }) {
             {/* while files are read a ring in the icon's box: the button beside it stays as wide as it is */}
             {scanning ? <Spinner /> : <UploadIcon className="size-icon" />}
           </span>
-          Drop a flash image here, or
+          {filesDrop() ? "Drop a flash image here, or" : "A flash image on this device"}
         </span>
         {picks ? (
           <Button

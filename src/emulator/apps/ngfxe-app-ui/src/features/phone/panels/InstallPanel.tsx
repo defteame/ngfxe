@@ -28,6 +28,7 @@ import type { ItemView, ReceivedFile } from "../../../core/types";
 import { howItComes, queueWords } from "../../../model/content/came";
 import { cancelCmds, DONE, hintsAbove, NOT_SENT, sorted, WAITING } from "../../../model/content/queue";
 import { says } from "../../../model/content/says";
+import { filesDrop } from "../../../model/library/words";
 import { choosesWay, sendVia } from "../../../store/content";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { ItemRow } from "./ItemRow";
@@ -163,7 +164,9 @@ export function InstallPanel({ at = "column" }: { at?: "column" | "band" | "low"
     ) : items.length === 0 && files.length === 0 ? (
       <>
         <Empty variant="row">
-          {at === "column" ? "Drop files on the phone, or add them here." : "Add files to send them to the phone."}
+          {at === "column" && filesDrop()
+            ? "Drop files on the phone, or add them here."
+            : "Add files to send them to the phone."}
         </Empty>
         {content.came === null ? null : (
           <span className="text-note text-muted-foreground" data-how-it-comes="">

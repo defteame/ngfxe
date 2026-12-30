@@ -58,6 +58,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { hostCan } from "../../store/can";
 import { useApp, useAppStore, useWhere } from "../../store/context";
 import { VIEW_WORDS } from "../../model/library/views";
+import { filesDrop } from "../../model/library/words";
 import {
   ACCEPT,
   BESIDE,
@@ -533,7 +534,7 @@ function Zone() {
           <span className="flex h-(--text-body--line-height) shrink-0 items-center" aria-hidden="true">
             <UploadIcon className="size-icon" />
           </span>
-          Drop the firmware files here, or
+          {filesDrop() ? "Drop the firmware files here, or" : "The firmware files on this device"}
         </span>
         {/* stacked on a narrow row, the two one width (each grows to the row; side by side, as wide as their words) */}
         <span className="flex flex-wrap gap-2">

@@ -41,6 +41,7 @@ import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, WindowCommand } from "../../../core/types";
+import { filesCome } from "../../../model/library/words";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { queueWords } from "../../../model/content/came";
 import { useFocusLost } from "../../../shared/lib/useFocusLost";
@@ -403,8 +404,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
                   </ActionButton>
                 </Rows>
                 <p className="text-note text-muted-foreground" data-installable="">
-                  {phone.face.takes === undefined ? "Drop files" : `${phone.face.takes}. Drop them`} on the page or
-                  choose them here.
+                  {filesCome(phone.face.takes)}
                 </p>
               </>
             ) : null}

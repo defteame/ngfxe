@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ago, moment, refusalWords, thisMachine, where } from "./words";
+import { ago, filesCome, filesDrop, moment, refusalWords, thisMachine, where } from "./words";
 
 /** A local time in seconds, as this computer's clock reads it. */
 const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).getTime() / 1000;
@@ -16,6 +16,14 @@ describe("Home's words", () => {
       "this computer",
     ]);
     expect([where(false, true).here, where(true, true).here, thisMachine(true)]).toEqual(Array(3).fill("this device"));
+  });
+
+  it("speak of dropping files on the page only where they can be", () => {
+    expect([filesDrop(false), filesDrop(true)]).toEqual([true, false]);
+    expect(filesCome(undefined, false)).toBe("Drop files on the page or choose them here.");
+    expect(filesCome("Music", false)).toBe("Music. Drop them on the page or choose them here.");
+    expect(filesCome(undefined, true)).toBe("Choose files here.");
+    expect(filesCome("Music", true)).toBe("Music. Choose files here.");
   });
 
   it("counts days by this computer's calendar", () => {

@@ -26,6 +26,16 @@ export function where(files: boolean, android: boolean = host() === "android"): 
 export const thisMachine = (android: boolean = host() === "android"): string =>
   android ? "this device" : "this computer";
 
+/** Whether files can be dropped on the page: Android's web view takes none, so the Android app's page speaks of choosing
+ *  them alone. */
+export const filesDrop = (android: boolean = host() === "android"): boolean => !android;
+
+/** How files come to the running phone, after what it takes (none said by a phone that takes them all the same way). */
+export function filesCome(takes: string | undefined, android: boolean = host() === "android"): string {
+  if (!filesDrop(android)) return `${takes === undefined ? "" : `${takes}. `}Choose files here.`;
+  return `${takes === undefined ? "Drop files" : `${takes}. Drop them`} on the page or choose them here.`;
+}
+
 /** A time's day in this computer's time zone: its date, and a day count for differences. */
 function localDay(unix: number): { date: string; n: number } {
   const t = new Date(unix * 1000);
