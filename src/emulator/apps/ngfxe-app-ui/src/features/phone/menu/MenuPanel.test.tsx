@@ -244,13 +244,13 @@ describe("the menu's rail and panel", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("shows a section asked for from elsewhere, the keyboard's focus on its body", async () => {
+  it("shows a section asked for from elsewhere, the keyboard on its body after a key, with the phone after a click", async () => {
     const h = await phone();
     const user = userEvent.setup();
-    const asked = async (name: string) => {
+    const asked = async (name: string, by: "key" | "click" = "click") => {
       expect(shown()).toBe(name);
       await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByRole("region", { name }));
+        expect(by === "key" ? screen.getByRole("region", { name }) : screen.getByRole("application")).toHaveFocus();
       });
     };
     // the panel hidden first: each asking shows it
@@ -263,8 +263,15 @@ describe("the menu's rail and panel", () => {
     hidden();
     // a menu of the menu bar
     await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Snapshots" }));
-    await asked("Snapshots");
+    (await screen.findByRole("menuitem", { name: "Snapshots" })).focus();
+    await user.keyboard("{Enter}");
+    await asked("Snapshots", "key");
+    // the window's shortcut (the core's `keymap` command)
+    hidden();
+    act(() => {
+      h.store.getState().runCommand("keymap");
+    });
+    await asked("Keyboard", "key");
     hidden();
     await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
     await user.click(await screen.findByRole("menuitem", { name: "Configuration" }));
@@ -279,12 +286,6 @@ describe("the menu's rail and panel", () => {
     hidden();
     await user.click(must(document.querySelector<HTMLElement>("footer [data-dsp]")));
     await asked("Configuration");
-    // the window's shortcut (the core's `keymap` command)
-    hidden();
-    act(() => {
-      h.store.getState().runCommand("keymap");
-    });
-    await asked("Keyboard");
     // Actions' Snapshots…
     await user.click(within(rail()).getByRole("button", { name: "Actions" }));
     await user.click(

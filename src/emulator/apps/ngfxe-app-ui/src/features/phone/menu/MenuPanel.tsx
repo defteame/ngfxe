@@ -12,8 +12,8 @@
 // Its head holds the section's name and, where the panel is a modal sheet, the drawer's close (`actions`).
 //
 // A section asked for from elsewhere (a status bar meter, a menu, the palette, a shortcut) is shown and takes focus to
-// its body (the store's `menu.asked` counts the askings; the view's `MenuFocus` remembers the last answered, so a panel
-// drawn anew answers it once).
+// its body, but where a pointer asked for it docked beside the phone (`./menuFocus.ts`). The store's `menu.asked`
+// counts the askings; the view's `MenuFocus` remembers the last answered, so a panel drawn anew answers it once.
 
 import { memo, useEffect, type ReactNode } from "react";
 
@@ -22,7 +22,7 @@ import { PanelHeader } from "@ngfxe/ui-kit/components/panel-header";
 import { useApp } from "../../../store/context";
 import { sectionOf } from "../registry/sections";
 import { HeldNotices } from "./HeldNotices";
-import { type MenuFocus, shownSection } from "./menuFocus";
+import { askedSection, type MenuFocus } from "./menuFocus";
 import { Scroller } from "./Scroller";
 import { SectionBody } from "./SectionBody";
 import { useSectionShown } from "./useSections";
@@ -42,10 +42,10 @@ export const MenuPanel = memo(function MenuPanel({
   const asked = useApp((s) => s.menu.asked);
   const running = useApp((s) => s.phone !== null);
 
-  // a section asked for from elsewhere: focus to its body, once per asking
+  // a section asked for from elsewhere: focus to its body, where it takes it, once per asking
   useEffect(() => {
     if (!focus.asked(asked)) return;
-    shownSection()?.focus({ preventScroll: true });
+    askedSection()?.focus({ preventScroll: true });
   }, [asked, focus]);
 
   if (!running) return null;

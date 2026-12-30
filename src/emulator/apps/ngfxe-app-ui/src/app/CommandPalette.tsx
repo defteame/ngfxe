@@ -11,7 +11,7 @@ import { CommandPalette as Palette } from "@ngfxe/ui-kit/patterns/command-palett
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { samePlaced, type Placed } from "@ngfxe/ui-kit/registry";
 import { useApp, useAppSame, useAppStore } from "../store/context";
-import { shownSection } from "../features/phone/menu/menuFocus";
+import { askedSection } from "../features/phone/menu/menuFocus";
 import { useFullOffered } from "../features/phone/immersive";
 import type { AppState } from "../store/store";
 import { APP_COMMANDS, PALETTE_HEADINGS } from "./commands";
@@ -50,11 +50,11 @@ export function CommandPalette() {
           if (e.defaultPrevented) return;
         }
         // back to the phone when nothing else took the keyboard (a dialog the command opened focuses itself), or to the
-        // header of the menu section the command asked for
+        // header of the menu section the command asked for with a key
         const st = store.getState();
         if (st.phone && st.dialog === null) {
           e.preventDefault();
-          const header = st.menu.asked !== asked.current ? shownSection() : null;
+          const header = st.menu.asked !== asked.current ? askedSection() : null;
           (header ?? document.querySelector<HTMLElement>("[data-phone-keys]"))?.focus({ preventScroll: true });
         }
       }}

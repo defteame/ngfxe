@@ -357,24 +357,28 @@ describe("the status bar", () => {
     expect(within(bar).getByRole("status")).toHaveTextContent(/^The phone is open$/);
   });
 
-  it("opens each item's section of the menu, the keyboard's focus on its body", async () => {
+  it("opens each item's section of the menu, the keyboard with the phone after a click, on its body after a key", async () => {
     const h = await phone();
     const user = userEvent.setup();
     const bar = screen.getByRole("contentinfo");
-    const opens = async (selector: string, section: string, name: string) => {
+    const opens = async (selector: string, section: string, name: string, key = false) => {
       // from the panel hidden too: the panel shows the section asked for
       act(() => {
         h.store.getState().setMenu(false);
       });
-      await user.click(must(bar.querySelector<HTMLElement>(selector)));
+      const item = must(bar.querySelector<HTMLElement>(selector));
+      if (key) {
+        item.focus();
+        await user.keyboard("{Enter}");
+      } else await user.click(item);
       expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section });
+      const body = within(screen.getByRole("complementary", { name: "Menu" })).getByRole("region", { name });
       await waitFor(() => {
-        expect(document.activeElement).toBe(
-          within(screen.getByRole("complementary", { name: "Menu" })).getByRole("region", { name }),
-        );
+        expect(key ? body : screen.getByRole("application")).toHaveFocus();
       });
     };
     await opens("[data-dsp]", "config", "Configuration");
+    await opens("[data-dsp]", "config", "Configuration", true);
     await opens("[data-speed]", "actions", "Actions");
     await opens("[data-net]", "status", "Status");
     for (const kind of ["vibra", "sound"]) {

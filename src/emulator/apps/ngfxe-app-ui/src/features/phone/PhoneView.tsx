@@ -18,6 +18,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 
 import { seeHeldNotices } from "@ngfxe/ui-kit/components/sonner";
 import { askFrame, laidBoxOf, UPRIGHT } from "@ngfxe/ui-kit/frame";
+import { pointerLast } from "@ngfxe/ui-kit/open-focus";
 import { fieldHasKeyboard, onOverlays, openOverlays, type OpenOverlay } from "@ngfxe/ui-kit/overlay";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
@@ -30,7 +31,7 @@ import { shownPose, shownViews } from "../../model/skin/views";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { Pen, penAt } from "../../model/input/pen";
-import { doneWith } from "../../model/input/pointerFocus";
+import { doneWith, leftWith, pressedOff } from "../../model/input/pointerFocus";
 import type { AppState } from "../../store/state";
 import type { PhoneSession } from "../../store/store";
 import { windowComing } from "../chrome";
@@ -232,16 +233,35 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   // for a click sent by a script). Where that work opened a window or moved the keyboard, it stays there, and at the
   // control where the window it asked for is still loading
   useEffect(() => {
-    const clicked = (e: MouseEvent) => {
-      const control = doneWith(e);
-      if (control === null) return;
+    let left: readonly Element[] = [];
+    // read as the click comes: the control's own work may take it off the page, out of the window it stands in
+    const before = (e: MouseEvent) => {
+      left = doneWith(e, document.activeElement);
+    };
+    const clicked = () => {
+      const from = left;
+      if (from.length === 0) return;
       queueMicrotask(() => {
-        if (document.activeElement === control && !windowComing()) focusStage();
+        if (leftWith(from, document.activeElement) && !windowComing()) focusStage();
       });
     };
+    // a control that is off sends no click, and its press has moved the keyboard all the same
+    let pressed: EventTarget | null = null;
+    const down = (e: PointerEvent) => {
+      pressed = e.target;
+    };
+    const moved = (e: FocusEvent) => {
+      if (pointerLast() && pressedOff(pressed, e.target)) queueMicrotask(focusStage);
+    };
+    window.addEventListener("click", before, true);
     window.addEventListener("click", clicked);
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("focusin", moved);
     return () => {
+      window.removeEventListener("click", before, true);
       window.removeEventListener("click", clicked);
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("focusin", moved);
     };
   }, [focusStage]);
   const staged = useRef(false);

@@ -1067,6 +1067,32 @@ describe("the menu's panel under a mouse", () => {
     expect(pause).toHaveFocus();
   });
 
+  it("hands it to the phone from an empty place, a control that is off and for a section shown by a click", async () => {
+    mediaLists();
+    await phone();
+    const user = userEvent.setup();
+    const keys = screen.getByRole("application");
+    const body = must(document.querySelector<HTMLElement>("[data-section-body]"));
+    await user.click(within(body).getByRole("heading", { name: "Power" }));
+    expect(keys).toHaveFocus();
+    await user.click(body);
+    expect(keys).toHaveFocus();
+    // a control that is off gets no click, and its press moves the keyboard to the ground around it
+    await user.click(must(body.querySelector<HTMLElement>("button:disabled")));
+    expect(keys).toHaveFocus();
+    const status = within(screen.getByRole("navigation", { name: "Menu sections" })).getByRole("button", {
+      name: "Status",
+    });
+    await user.click(status);
+    expect(screen.getByRole("region", { name: "Status" })).toBeInTheDocument();
+    expect(keys).toHaveFocus();
+    within(screen.getByRole("navigation", { name: "Menu sections" }))
+      .getByRole("button", { name: "Configuration" })
+      .focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("region", { name: "Configuration" })).toHaveFocus();
+  });
+
   it("has handed the keyboard over as the click ends, for the key that comes at once", async () => {
     mediaLists();
     await phone();

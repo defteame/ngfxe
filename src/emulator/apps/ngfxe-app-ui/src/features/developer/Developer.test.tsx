@@ -233,7 +233,7 @@ describe("the developer options", () => {
     expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "developer" });
     expect(shown()).toEqual(["Developer"]);
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("region", { name: "Developer" }));
+      expect(screen.getByRole("application")).toHaveFocus();
     });
     // hidden again: six icons, the first the current one
     act(() => {
@@ -280,11 +280,11 @@ describe("the developer options", () => {
     const again = await screen.findByRole("dialog");
     await user.type(within(again).getByRole("combobox"), "developer");
     expect(await within(again).findByRole("option", { name: /Hide developer options/ })).toBeInTheDocument();
-    // its section's command shows it, the keyboard on its body
+    // its section's command shows it, clicked, and the phone keeps the keyboard
     await user.click(within(again).getByRole("option", { name: "Menu: Developer" }));
     expect(shown()).toEqual(["Developer"]);
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("region", { name: "Developer" }));
+      expect(screen.getByRole("application")).toHaveFocus();
     });
   });
 
