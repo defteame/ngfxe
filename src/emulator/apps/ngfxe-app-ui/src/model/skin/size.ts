@@ -3,7 +3,8 @@
 // largest scale at which the phone stands in the stage clear of what floats there (`./scene.ts`'s `fitScale`; one
 // size for every pose, but for a communicator's). A phone held sideways, whose wide display takes large steps, and a
 // communicator closed (`fitsBetween`) stand between two scales (`betweenFit`): the one size that is not crisp, named by
-// what it comes to (`shownTimes`: 1.7×; 0.9× in a stage too small for the least scale). **A scale**: at or below the
+// what it comes to (`shownTimes`: 1.7×; 0.9× in a stage too small for the least scale). On a phone's screen so does
+// every phone whose crisp size leaves more than a quarter of the stage empty (`STEP_GAIN`). **A scale**: at or below the
 // fit it is a ceiling (shrinking with the room, back as it returns); above the fit it is kept and the stage scrolls.
 // **Real size**: the crisp scale nearest the phone's own size on this screen (the skin's millimetres and
 // `./density.ts`), marked ≈ where more than `REAL_CLOSE` off or the density is not measured; never shown larger than
@@ -80,6 +81,11 @@ export function sizedByPose(face: Pick<Face, "form" | "poses">): boolean {
 export function fitsBetween(face: Pick<Face, "form" | "poses">, pose: number): boolean {
   return face.poses[pose]?.hold === "right" || sizedByPose(face);
 }
+
+/** How much larger than its crisp size a phone that otherwise stands at one has to be to stand between two, on a phone's
+ *  screen: a third, so the crisp one leaves more than a quarter of the stage empty. Only the first scales are that far
+ *  apart. */
+export const STEP_GAIN = 4 / 3;
 
 /** The scale a size shows at: the fit's (between two scales, the one drawn), the real size's step (the fit where there
  *  is none), a ceiling's at most the fit, a scale chosen above it as chosen. */

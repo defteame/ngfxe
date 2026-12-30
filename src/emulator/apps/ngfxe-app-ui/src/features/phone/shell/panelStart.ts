@@ -35,7 +35,7 @@ function widths(phone: Pick<PhoneSession, "face" | "photo" | "options">, room: R
       ...pillWays(at(1, room.dpr)),
     });
     const crisp = posesFit(fitRoom, [at]);
-    const { scale, dpr } = (fitsBetween(face, pose) ? betweenFit(fitRoom, at, crisp) : null) ?? crisp;
+    const { scale, dpr } = (fitsBetween(face, pose) ? betweenFit(fitRoom, [at], crisp) : null) ?? crisp;
     return standing(at(scale, dpr)).w;
   });
 }

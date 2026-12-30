@@ -72,7 +72,7 @@ function shown(q: LargePhone, room: ReturnType<typeof roomIn>) {
   const keeps = { beside: none, drawn: false, sideways: false, alone: false, across: false, down: false };
   const fitRoom = fitRoomOf(room, { ...keeps, takes: takesOf(q) });
   const crisp = posesFit(fitRoom, [at]);
-  const between = betweenFit(fitRoom, at, crisp, [], CLOSE_GAIN);
+  const between = betweenFit(fitRoom, [at], crisp, [], CLOSE_GAIN);
   const fit: PosesFit = between ?? crisp;
   // a drawn phone's parts are laid on whole pixels: it grows by steps
   const more = between === null ? CLOSE_GAIN + 0.005 : q.p.kind === "generic" ? 1.02 : 1.004;

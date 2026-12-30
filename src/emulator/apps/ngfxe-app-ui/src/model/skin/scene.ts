@@ -351,6 +351,9 @@ function standsClear(
   return stands.x && stands.y && (clear.length === 0 || clear.some((c) => allClear(scene, room, c)));
 }
 
+/** A pose laid out at a scale and a pixel ratio, as far as a fit reads it. */
+export type PoseAt = (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">;
+
 /** "As large as fits" on a phone of several poses: one size for every pose. */
 export interface PosesFit {
   /** The largest scale at which every pose stands in the stage (each pose's `fitScale`, the least of them). */
@@ -363,11 +366,7 @@ export interface PosesFit {
 /** "As large as fits" on a phone with several poses: one size every pose stands in, so the phone keeps its size as
  *  it opens and closes. The tallest pose decides; where even the least scale leaves a pose out, the poses are laid
  *  out at a larger pixel ratio (the display no longer pixel-exact). */
-export function posesFit(
-  room: FitRoom,
-  poses: readonly ((scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">)[],
-  clear: readonly (readonly Box[])[] = [],
-): PosesFit {
+export function posesFit(room: FitRoom, poses: readonly PoseAt[], clear: readonly (readonly Box[])[] = []): PosesFit {
   if (poses.length === 0) return { scale: 1, dpr: room.dpr };
   const scale = Math.min(...poses.map((at) => fitScale(room, (s) => at(s, room.dpr), clear)));
   const stand = (dpr: number) =>
@@ -395,25 +394,26 @@ export function posesFit(
 const BETWEEN_GAIN = 1.1;
 
 /** "As large as fits" between two crisp scales, for a wide display, whose next whole step is a large one: the phone
- *  laid out at the scale above `fit`, its display drawn there, and at a larger pixel ratio, shown smaller by as little
- *  as brings it into the stage clear of what floats there. Null where the crisp size stays: larger by less than
- *  `gain`, a tenth. Where even the least scale is laid out smaller (`posesFit`), the same, however little larger: a pixel drawn
+ *  (`poses`: every pose that has its size) laid out at the scale above `fit`, its display drawn there, and at a larger
+ *  pixel ratio, shown smaller by as little as brings it into the stage clear of what floats there. Null where the crisp
+ *  size stays: larger by less than `gain`, a tenth. Where even the least scale is laid out smaller (`posesFit`), the same, however little larger: a pixel drawn
  *  as four and shown smaller keeps the strokes of small letters, which a pixel shown smaller by itself loses. */
 export function betweenFit(
   room: FitRoom,
-  at: (scale: number, dpr: number) => Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">,
+  poses: readonly PoseAt[],
   fit: PosesFit,
   clear: readonly (readonly Box[])[] = [],
   gain = BETWEEN_GAIN,
 ): PosesFit | null {
   const scale = fit.scale + 1;
   if (scale > MAX_SCALE) return null;
-  const stand = (k: number) => {
-    const scene = at(scale, room.dpr * k);
-    // half a pixel inside the stage: a part of one over its edge would make it scroll
-    const inside = standsIn(scene, { ...room, width: room.width - 0.5, height: room.height - 0.5 });
-    return inside.x && inside.y && standsClear(scene, room, clear);
-  };
+  const stand = (k: number) =>
+    poses.every((at) => {
+      const scene = at(scale, room.dpr * k);
+      // half a pixel inside the stage: a part of one over its edge would make it scroll
+      const inside = standsIn(scene, { ...room, width: room.width - 0.5, height: room.height - 0.5 });
+      return inside.x && inside.y && standsClear(scene, room, clear);
+    });
   let lo = 1;
   // the least size it is taken at: below the least scale the size `fit` comes to, a hundredth less for the roundings
   const least = fit.dpr > room.dpr ? (1.01 * fit.dpr) / room.dpr : 1 / gain;

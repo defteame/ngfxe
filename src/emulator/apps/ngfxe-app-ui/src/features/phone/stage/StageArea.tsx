@@ -94,7 +94,7 @@ import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { lineOnPhone, sameDocks, useWhenQuiet } from "./docks";
 import { useDrawnHeight } from "./drawnHeight";
 import { EmptyBattery } from "./EmptyBattery";
-import { fitRoomOf } from "./fitRoom";
+import { betweenSteps, fitRoomOf } from "./fitRoom";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { MediaNote } from "./MediaNote";
@@ -365,22 +365,19 @@ export function StageArea({
         .map((p) => ({ p, views: shownViews(presenter, p, phone.options.views, phone.lostViews ?? []) })),
     [presenter, pose, alone, phone.options.views, phone.lostViews],
   );
-  const posed = useMemo(
-    () =>
-      posesFit(
-        fitRoom,
-        [{ p: pose, views }, ...otherPoses].map((o) => layPose(o.p, o.views)),
-        corners,
-      ),
-    [fitRoom, pose, views, otherPoses, layPose, corners],
+  const everyPose = useMemo(
+    () => [{ p: pose, views }, ...otherPoses].map((o) => layPose(o.p, o.views)),
+    [pose, views, otherPoses, layPose],
   );
+  const posed = useMemo(() => posesFit(fitRoom, everyPose, corners), [fitRoom, everyPose, corners]);
   const fit = posed.scale;
   const betweenOf = useCallback(
     (at: FitRoom, crisp: PosesFit): PosesFit | null => {
-      if (!fitsBetween(presenter.face, pose)) return null;
-      return betweenFit(at, layAt, crisp, corners, takesIn(pose) === "crisp" ? undefined : CLOSE_GAIN);
+      // a phone at crisp sizes stands between two on a phone's screen alone, where the crisp one leaves much of it empty
+      if (!fitsBetween(presenter.face, pose)) return phoneShell ? betweenSteps(at, everyPose, crisp, corners) : null;
+      return betweenFit(at, [layAt], crisp, corners, takesIn(pose) === "crisp" ? undefined : CLOSE_GAIN);
     },
-    [presenter.face, pose, layAt, corners, takesIn],
+    [presenter.face, pose, layAt, everyPose, corners, takesIn, phoneShell],
   );
   const between = useMemo(() => betweenOf(fitRoom, posed), [betweenOf, fitRoom, posed]);
   const betweenSize = useMemo(

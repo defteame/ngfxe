@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The room that "as large as fits" reads for a phone in a pose: the stage's, less what the phone keeps from its edges.
+// And the fit between two crisp scales of a phone that has crisp ones elsewhere (`betweenSteps`).
 
 import { CLOSE, PILL_ROOM, type Takes } from "../../../model/skin/edgePills";
-import type { FitRoom } from "../../../model/skin/scene";
+import { betweenFit, type Box, type FitRoom, type PosesFit, type PoseAt } from "../../../model/skin/scene";
+import { STEP_GAIN } from "../../../model/skin/size";
 import { betweenClear, keepAtLeast, LEAST_CLEAR, type Edges } from "../../../shared/layout/occluders";
 import type { Room } from "../../../shared/layout/room";
 
@@ -37,4 +39,20 @@ export function fitRoomOf(room: Room, k: Keeps): FitRoom {
       ...(k.down ? { top: ends.top, bottom: ends.bottom } : {}),
     },
   };
+}
+
+const NONE: Edges = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** The size between two crisp ones of a phone that stands at a crisp one elsewhere (`fitsBetween`), on a phone's screen:
+ *  where that (`crisp`) leaves more than a quarter of the stage empty, as large as it fits clear of the edges in all of
+ *  its `poses`. Null where the crisp one stays: also below the least scale, where it fills the stage. */
+export function betweenSteps(
+  room: FitRoom,
+  poses: readonly PoseAt[],
+  crisp: PosesFit,
+  clear: readonly (readonly Box[])[],
+): PosesFit | null {
+  if (crisp.dpr > room.dpr) return null;
+  const keep = keepAtLeast(room.keep ?? NONE, betweenClear(room.height));
+  return betweenFit({ ...room, keep }, poses, crisp, clear, STEP_GAIN);
 }
