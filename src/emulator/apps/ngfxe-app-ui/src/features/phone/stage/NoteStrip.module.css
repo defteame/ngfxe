@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The strip over the bar or at the stage's foot (`./NoteStrip.tsx`): its notes all in one place, one of them seen: what
-   state the phone is in, before what it asks for, before its sound held back, before how it is held. */
+   state the phone is in, before what it asks for, before a restart that its changes wait for, before its sound held
+   back, before how it is held. */
 .strip {
   display: grid;
 }
@@ -16,7 +17,8 @@
 }
 
 .strip:has(> [data-rank="phone"]) > :not([data-rank="phone"]),
-.strip:has(> [data-rank="media"]) > :is([data-rank="sound"], [data-rank="turn"]),
+.strip:has(> [data-rank="media"]) > :is([data-rank="restart"], [data-rank="sound"], [data-rank="turn"]),
+.strip:has(> [data-rank="restart"]) > :is([data-rank="sound"], [data-rank="turn"]),
 .strip:has(> [data-rank="sound"]) > [data-rank="turn"] {
   visibility: hidden;
 }

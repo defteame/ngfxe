@@ -8,11 +8,10 @@
 //   in the first float shape that leaves them clear. The measure goes to the store at once, but while the window is
 //   dragged a larger scale only once it is still (`useMeasured`). A size larger than the stage scrolls it; a person's
 //   change eases in (`./StageTransition.ts`); a pinch and Ctrl with the wheel step it (`./SizeControl.tsx`).
-// - What stands beside the phone, never over its keys or screens nor over each other: the restart card and the install
-//   queue while open; in a column at the stage's right (the card at its top, the queue at its foot, above a sideways
-//   phone's status and controls), or on an upright phone's window in a band at the stage's top (the card) and one at
-//   its foot (the queue, rising with the status bar while the immersive view's bars are back). The phone is laid out in
-//   the room they leave, and they come, once nobody has pressed its keys for a second (`./docks.ts`).
+// - What stands beside the phone, never over its keys or screens: the install queue while open, in a column at the
+//   stage's right (at its foot, above a sideways phone's status and controls), or on an upright phone's window in a band
+//   at the stage's foot, rising with the status bar while the immersive view's bars are back. The phone is laid out in
+//   the room it leaves, and it comes, once nobody has pressed its keys for a second (`./docks.ts`).
 // - What the page has to say of the phone (`./StageNote.tsx`) stands at the stage's foot, in one strip
 //   (`./NoteStrip.tsx`): on a phone's window the phone is laid out in the room it leaves, on a larger one only where it
 //   would lie on the phone, and so on both for what the phone wants of this device; what goes by itself in a moment
@@ -88,7 +87,6 @@ import { chunk } from "../../chrome";
 import { PhonePrivacyCard } from "../../privacy";
 import styles from "../face/Face.module.css";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
-import { RestartBar } from "../panels/RestartBar";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
 import { EdgePills } from "../closeup/EdgePills";
 import { TurnHint } from "../closeup/TurnHint";
@@ -118,6 +116,7 @@ import { LidEdge } from "./LidEdge";
 import { stageHitAt } from "./stageHit";
 import { TapArea } from "./TapArea";
 import { OffNote } from "./OffNote";
+import { RestartNote } from "./RestartNote";
 import { TelephoneNote } from "./TelephoneNote";
 import { StartLine } from "./StartLine";
 import { BandsContext, bandOf, useBandsVersion } from "./toastBands";
@@ -282,17 +281,14 @@ export function StageArea({
   // the stage's area: its box, less what stands beside the phone, is the phone's room, a person's change of it eased
   // in
   const whole = useStageRoom(panelOpen, area, transition.roomWillChange, stowed);
-  // beside the phone, never over it nor over each other: the restart card, and the install queue while open; on an
-  // upright phone's window in a band at the stage's top and one at its foot, else in a column at its right (the card at
-  // its top, the queue at its foot, above a sideways phone's status and controls), each as tall as drawn
+  // beside the phone, never over it: the install queue while open; on an upright phone's window in a band at the stage's
+  // foot, as tall as drawn, else at the foot of a column at its right, above a sideways phone's status and controls
   const queueOpen = useApp((s) => s.content.open);
   const band = phoneShell && !turned;
   const profile = useFloatProfile();
   const floaters = useFloaters(profile);
   const inset = chromeInset();
-  const cards = useRef<HTMLDivElement>(null);
   const queueBand = useRef<HTMLDivElement>(null);
-  const cardsH = useDrawnHeight(cards, true, band);
   const queueH = useDrawnHeight(queueBand, queueOpen && band);
   // and at the stage's foot the strip of what is said of the phone
   const { turn: lies } = useLaid();
@@ -304,22 +300,20 @@ export function StageArea({
   const docks = useWhenQuiet(
     area,
     {
-      top: band && cardsH > 0 ? cardsH + 2 * BAND_INSET : 0,
-      right: !band && (queueOpen || cardsH > 0) ? column + inset : 0,
+      right: !band && queueOpen ? column + inset : 0,
       bottom: (band && queueH > 0 ? queueH + 2 * BAND_INSET : 0) + noteRoom,
     },
     sameDocks,
   );
   // what has no room yet is not seen: it would lie over the phone
-  const cardsWait = cardsH > 0 && (band ? docks.top : docks.right) === 0 && "invisible";
   const queueWaits = queueOpen && (band ? docks.bottom <= noteRoom : docks.right === 0) && "invisible";
   const free = useMemo(
     () => ({
       ...whole,
       width: Math.max(0, whole.width - docks.right),
-      height: Math.max(0, whole.height - docks.top - docks.bottom),
+      height: Math.max(0, whole.height - docks.bottom),
     }),
-    [whole, docks.top, docks.right, docks.bottom],
+    [whole, docks.right, docks.bottom],
   );
   // the same room as the phone has it that lies on its side in a page that stands (`./held.tsx`): all that is the phone's
   // is laid out in `room`, what is the page's in `free`
@@ -587,9 +581,9 @@ export function StageArea({
     // the room the phone is laid out in: the stage less what stands beside it
     const at = {
       left: box.left,
-      top: box.top + docks.top,
+      top: box.top,
       width: box.width - docks.right,
-      height: box.height - docks.top - docks.bottom,
+      height: box.height - docks.bottom,
     };
     const rest = immersive.on;
     setToasts({
@@ -616,7 +610,6 @@ export function StageArea({
     bandsAt,
     panelOpen,
     docked,
-    docks.top,
     docks.right,
     docks.bottom,
     // a word come or gone: a toast that stands there makes way
@@ -643,12 +636,12 @@ export function StageArea({
         <OffNote covered={sheetOver} onPressed={phoneUi.focusStage} />
         <TelephoneNote covered={sheetOver} />
         <MediaNote covered={sheetOver} onPressed={phoneUi.focusStage} />
+        <RestartNote covered={sheetOver} onPressed={phoneUi.focusStage} />
         <SoundNote quiet={immersive.on} />
         <TurnHint />
         <div
-          className="absolute left-0"
+          className="absolute top-0 left-0"
           style={{
-            top: `${String(docks.top)}px`,
             right: `${String(docks.right)}px`,
             bottom: `${String(docks.bottom)}px`,
           }}
@@ -733,46 +726,32 @@ export function StageArea({
           above the stage */}
       <PhonePrivacyCard beside={besideAt} onAbove={setPrivacyAbove} />
       <MediaAccessDialog />
-      {/* beside the phone: on an upright phone's window the restart card in a band at the stage's top and the install
-          queue in one at its foot (rising with the status bar while the immersive view's bars are back); else a column
-          at its right, the card at its top and the queue at its foot, above a sideways phone's status and controls */}
+      {/* beside the phone: on an upright phone's window the install queue in a band at the stage's foot (rising with the
+          status bar while the immersive view's bars are back); else at the foot of a column at its right, above a
+          sideways phone's status and controls */}
       {band ? (
-        <>
-          <div
-            ref={cards}
-            className={cn("pointer-events-none absolute z-(--z-raised)", cardsWait)}
-            style={{
-              top: `${String(BAND_INSET)}px`,
-              left: `${String(BAND_INSET)}px`,
-              right: `${String(BAND_INSET)}px`,
-            }}
-            data-stage-cards=""
-          >
-            <RestartBar />
-          </div>
-          <div
-            ref={queueBand}
-            className={cn(
-              "pointer-events-none absolute z-(--z-raised) flex max-h-1/2 flex-col justify-end",
-              immersive.on && RISE,
-              queueWaits,
-            )}
-            style={{
-              left: `${String(BAND_INSET)}px`,
-              right: `${String(BAND_INSET)}px`,
-              bottom: `${String(BAND_INSET + notes.height)}px`,
-              translate: risen,
-            }}
-            data-stage-corner=""
-            onClick={toPhone}
-          >
-            {queueOpen ? (
-              <Suspense fallback={null}>
-                <InstallBand />
-              </Suspense>
-            ) : null}
-          </div>
-        </>
+        <div
+          ref={queueBand}
+          className={cn(
+            "pointer-events-none absolute z-(--z-raised) flex max-h-1/2 flex-col justify-end",
+            immersive.on && RISE,
+            queueWaits,
+          )}
+          style={{
+            left: `${String(BAND_INSET)}px`,
+            right: `${String(BAND_INSET)}px`,
+            bottom: `${String(BAND_INSET + notes.height)}px`,
+            translate: risen,
+          }}
+          data-stage-corner=""
+          onClick={toPhone}
+        >
+          {queueOpen ? (
+            <Suspense fallback={null}>
+              <InstallBand />
+            </Suspense>
+          ) : null}
+        </div>
       ) : (
         <div
           className={cn("pointer-events-none absolute z-(--z-raised) flex flex-col gap-3", immersive.on && RISE)}
@@ -785,9 +764,6 @@ export function StageArea({
           }}
           data-stage-corner=""
         >
-          <div ref={cards} className={cn("shrink-0 empty:hidden", cardsWait)} data-stage-cards="">
-            <RestartBar />
-          </div>
           <div className={cn("mt-auto flex min-h-0 flex-col justify-end", queueWaits)} onClick={toPhone}>
             {queueOpen ? <Suspense fallback={null}>{phoneShell ? <InstallLow /> : <InstallColumn />}</Suspense> : null}
           </div>

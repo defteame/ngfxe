@@ -43,7 +43,6 @@ import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { Lcd } from "../face/Lcd";
-import { RestartBar } from "../panels/RestartBar";
 import { holdHandlers, isShownDown, letGoAll, usePhoneUi, type PhoneActs, type useStageTouch } from "../PhoneUi";
 import { useBarStowed } from "../shell/BarToggle";
 import { BarsHandle } from "../stage/BarsHandle";
@@ -59,6 +58,7 @@ import { HeldBox, heldBox, heldRoom } from "../stage/held";
 import { NoteStripContext, useNoteStrip } from "../stage/NoteStrip";
 import { MediaNote } from "../stage/MediaNote";
 import { OffNote } from "../stage/OffNote";
+import { RestartNote } from "../stage/RestartNote";
 import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
@@ -311,6 +311,7 @@ export function CloseUp({
         <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
         <OffNote covered={sheetOver} onPressed={ui.focusStage} />
         <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
+        <RestartNote covered={sheetOver} onPressed={ui.focusStage} />
         <SoundNote quiet={immersive.on} />
         <TurnHint />
         <HeldBox turn={lies} room={free}>
@@ -399,9 +400,6 @@ export function CloseUp({
             </OwnKey>
           )}
         </HeldBox>
-        <div className="pointer-events-none absolute inset-x-2 top-2 z-(--z-raised) mx-auto flex max-w-md flex-col gap-2 *:pointer-events-auto">
-          <RestartBar />
-        </div>
       </NoteStripContext>
       {notes.strip}
       {choice.bare && immersive.away && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}

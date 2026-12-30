@@ -479,32 +479,37 @@ describe("the phone's shell", () => {
     });
   });
 
-  it("keeps the restart card and the install queue off the phone: bands at the stage's top and foot, the phone between", async () => {
+  it("keeps the install queue off the phone in a band at the stage's foot, over what waits for a restart in the strip", async () => {
     mediaLists();
     viewport(390, 844);
-    // the bands as drawn: the restart card 120 px, the install queue 200 px
+    // as drawn: the strip 76 px, the install queue 200 px
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      if (this.hasAttribute("data-stage-cards")) return this.querySelector("[data-restart-bar]") ? 120 : 0;
+      if (this.matches("[data-note-strip]")) return this.querySelector("[data-restart-bar]") ? 76 : 0;
       return this.hasAttribute("data-stage-corner") && this.children.length > 0 ? 200 : 0;
     });
     const h = await phone();
     const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
-    expect([room.style.top, room.style.bottom]).toEqual(["0px", "0px"]);
+    expect(room.style.bottom).toBe("0px");
     act(() => {
       h.store.setState({ pending: { options: { sound: false }, dsp: null } });
     });
-    const restart = must(document.querySelector<HTMLElement>("[data-stage-cards]"));
-    expect(restart).toContainElement(screen.getByRole("status", { name: "Restart needed" }));
-    expect(restart.style.top).toBe("8px");
+    expect(document.querySelector("[data-note-strip] [data-restart-bar]")).toHaveTextContent(
+      "Restart to apply 1 change",
+    );
+    // on a phone's window the number alone: the Configuration names them
+    expect(document.querySelector("[data-restart-bar]")).toHaveTextContent(/changeDiscardRestart now$/);
+    await waitFor(() => {
+      expect(room.style.bottom).toBe("76px");
+    });
     act(() => {
       h.store.getState().showContent(true);
     });
     const corner = must(document.querySelector<HTMLElement>("[data-stage-corner]"));
     expect(corner).toContainElement(await screen.findByRole("complementary", { name: "Install queue" }));
-    expect([corner.style.left, corner.style.right, corner.style.bottom]).toEqual(["8px", "8px", "8px"]);
-    // the phone laid out in the room between them, each band's inset above and below it
+    expect([corner.style.left, corner.style.right, corner.style.bottom]).toEqual(["8px", "8px", "84px"]);
+    // the phone laid out over both, the band's inset above and below it
     await waitFor(() => {
-      expect([room.style.top, room.style.bottom]).toEqual([`${String(120 + 16)}px`, `${String(200 + 16)}px`]);
+      expect(room.style.bottom).toBe(`${String(76 + 200 + 16)}px`);
     });
   });
 
@@ -519,9 +524,9 @@ describe("the phone's shell", () => {
     });
     const h = await phone();
     const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
-    const where = () => [room.style.top, room.style.right, room.style.bottom, h.store.getState().phone?.scale];
+    const where = () => [room.style.right, room.style.bottom, h.store.getState().phone?.scale];
     const before = where();
-    expect(before.slice(0, 3)).toEqual(["0px", "0px", "0px"]);
+    expect(before.slice(0, 2)).toEqual(["0px", "0px"]);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       act(() => {

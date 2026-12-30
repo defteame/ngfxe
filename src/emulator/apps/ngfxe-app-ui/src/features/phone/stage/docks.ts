@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// What takes room from the phone in its stage (`./StageArea.tsx`): the restart card and the install queue. The phone is
-// laid out in what they leave, but not while a person presses its keys: the key under the finger would move, and the
-// next press meet another. What is said of the phone at the stage's foot (`./NoteStrip.tsx`) takes its room there on a
-// phone's window, and on a larger one where it would lie on the phone (`lineOnPhone`).
+// What takes room from the phone in its stage (`./StageArea.tsx`): the install queue. The phone is laid out in what it
+// leaves, but not while a person presses its keys: the key under the finger would move, and the next press meet
+// another. What is said of the phone at the stage's foot (`./NoteStrip.tsx`) takes its room there on a phone's window,
+// and on a larger one where it would lie on the phone (`lineOnPhone`).
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
@@ -11,7 +11,6 @@ import { keysClear, standing, type Box, type Scene } from "../../../model/skin/s
 
 /** The room taken at each edge of the stage, CSS pixels. */
 export interface Docks {
-  top: number;
   right: number;
   bottom: number;
 }
@@ -21,7 +20,7 @@ export interface Docks {
 export const QUIET_MS = 1000;
 
 /** Whether two are the same room taken. */
-export const sameDocks = (a: Docks, b: Docks) => a.top === b.top && a.right === b.right && a.bottom === b.bottom;
+export const sameDocks = (a: Docks, b: Docks) => a.right === b.right && a.bottom === b.bottom;
 
 /** `wanted` as the stage (`area`) may show it, for whatever would move the phone: at once while nobody presses in the
  *  stage, else once every pointer has been up for QUIET_MS. `same`: two of it are alike. */

@@ -369,7 +369,7 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
             {listening ? <MicLevel /> : null}
           </p>
         ) : null}
-        {micWaits ? <RestartBar inline /> : null}
+        {micWaits ? <RestartBar /> : null}
         {host && (o.mic_file === "ask" || o.mic_file === "live") ? (
           <>
             {o.mic_file === "ask" ? <Access kind="mic" value={o.mic_access} /> : null}

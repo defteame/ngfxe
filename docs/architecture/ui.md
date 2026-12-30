@@ -793,8 +793,8 @@ A menu that stands over the page goes once something is sent to the phone from i
 operator's settings (`showPhone`). What the phone shows of it, or asks, is in view.
 
 *Fit* keeps every key and screen clear of what each shell floats on the stage, measured as it is drawn
-(`shared/layout/occluders.ts`). The restart card and the install queue stand beside the phone instead, never over it nor
-over each other. The phone is laid out in the room they leave (`StageArea.tsx`'s docks).
+(`shared/layout/occluders.ts`). The install queue stands beside the phone instead, never over it. The phone is laid out in
+the room it leaves (`StageArea.tsx`'s docks).
 
 The install queue has one layout in every window (`panels/InstallPanel.tsx`). The file at work, or the one that waits
 for its person, stands over the list and doesn't scroll away. Only a turned phone's window has no room for that, and
@@ -810,7 +810,7 @@ alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`).
 What the page says of the phone has one place, the same for every phone: a strip at the stage's foot, over the bar on a
 phone's window and over the status bar on a larger one (`stage/NoteStrip.tsx`). It never lies over the bar. One message
 is seen at a time: the phone's state (off, its battery empty, its card being changed, its files not coming), then what it
-asks for, then its sound held back, then how it is held.
+asks for, then a restart its changes wait for, then its sound held back, then how it is held.
 
 - *The phone is off*, with *Switch it on*, is said on every phone, whatever switched it off (`stage/OffNote.tsx`). The
   button goes with its press, so a second press can't switch the phone off again. It is back where the phone has stayed
@@ -824,6 +824,8 @@ asks for, then its sound held back, then how it is held.
   (`meters/CameraWanted.tsx`). The sign is a warning for as long as the phone wants it and has none. Pressed, it says it
   again; while it is said, the sign opens the menu as always. While a call rings, nothing of this is said or shown.
 - *The phone asks to be turned* stands for as long as its compass calibrates (`stage/CompassNote.tsx`).
+- *Restart to apply 2 changes* stands for as long as they wait (`stage/RestartNote.tsx`). While the Configuration is in
+  sight, its own card says it there.
 
 On a phone's window the phone gives the strip room for as long as something stands in it. On a larger one it does so only
 where the strip would lie on a key, a display, or the case of a phone sized to its room (`lineOnPhone`,

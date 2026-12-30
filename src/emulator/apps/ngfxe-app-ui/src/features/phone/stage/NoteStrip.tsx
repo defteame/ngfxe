@@ -20,7 +20,7 @@ export const NoteStripContext = createContext<HTMLElement | null>(null);
 export type NoteRoom = "none" | "clear" | "all";
 
 /** What a note is about; of several the first of these is seen (`./NoteStrip.module.css`). */
-const RANKS = ["phone", "media", "sound", "turn"] as const;
+const RANKS = ["phone", "media", "restart", "sound", "turn"] as const;
 export type NoteRank = (typeof RANKS)[number];
 
 export interface NoteStrip {

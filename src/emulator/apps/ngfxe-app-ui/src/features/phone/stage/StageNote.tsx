@@ -2,8 +2,9 @@
 // What the page says of the phone on its stage, a line of the strip at the stage's foot (`./NoteStrip.tsx`): what it
 // waits for while it is off for its memory card (`./CardOff.tsx`) or cannot start (`./StorageNote.tsx`,
 // `./EmptyBattery.tsx`), that it or its telephone is off (`./OffNote.tsx`), what it wants of this device or its person
-// (`./MediaNote.tsx`), how its sound comes back (`./SoundNote.tsx`), and how it is held (`../closeup/TurnHint.tsx`).
-// Its words stand over its buttons where the stage is too narrow for one line.
+// (`./MediaNote.tsx`), that its changes wait for a restart (`./RestartNote.tsx`), how its sound comes back
+// (`./SoundNote.tsx`), and how it is held (`../closeup/TurnHint.tsx`). Its words stand over its buttons where the stage
+// is too narrow for one line.
 
 import { useContext, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";

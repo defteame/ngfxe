@@ -44,7 +44,7 @@ export function ConfigTab({ phone }: { phone: PhoneSession }) {
   useEffect(() => keepName, [keepName]);
   return (
     <div className="flex flex-col gap-4">
-      <RestartBar inline />
+      <RestartBar />
       <ConfigForm
         mode="running"
         value={value}
