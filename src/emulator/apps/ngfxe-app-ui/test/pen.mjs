@@ -4,8 +4,9 @@
 // The four places a phone asks for to measure its film each leave a dot at their own pixel; a line drawn off the
 // display goes on along its edge and presses none of the keys there; two fingers change no size while the first one
 // draws; on a phone larger than the stage a line scrolls nothing; and with *Precise pen* the phone is touched where a
-// finger lifts, not on its way there. A key beside the display is still a key. The phone is whole in all four, and lies
-// on its side in the window that stands: a finger is the pen where the display is then, and so in *Screen and keys*.
+// finger lifts, not on its way there. A key beside the display is still a key. The phone starts whole, and lies on its
+// side in the window that stands; in a phone's sideways window it starts with its keys drawn beside the display. A
+// finger is the pen where the display is then, and so in *Screen and keys*.
 // What the page says of that stays over the touches, and nothing moves by them. The machine's side is the core's own
 // tests'.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,6 +24,8 @@ const WINDOWS = {
 };
 /** The window the phone lies on its side in. */
 const TURNED = "390x844";
+/** The window it starts in with its keys drawn. */
+const DRAWN = "844x390";
 /** Those where it can be larger than its stage. */
 const LARGE = new Set(["820x1180", "1440x900"]);
 /** Where the display's edges are, and what lies between them clear of the four places below and of what it shows. */
@@ -149,14 +152,13 @@ export async function penScene({ page, url, tap, shots }) {
         steps.push({ name, ok: right && (await facts(p)) === was, dots });
       };
       const sideways = box.h > box.w;
-      const ok = !(await closeUp()) && sideways === (w === TURNED) && quarters === (sideways ? 1 : 0);
+      const ok = (await closeUp()) === (w === DRAWN) && sideways === (w === TURNED) && quarters === (sideways ? 1 : 0);
       steps.push({ name: "the window's view", ok, box, quarters });
       await taps("a tap at each corner", TARGETS);
       await shot("taps");
       const now = await display(p);
       const still = ["x", "y", "w", "h"].every((k) => Math.abs(now[k] - box[k]) < 0.1);
       steps.push({ name: "nothing moved by them", ok: still, box: now });
-      const whole = box;
       const view = async (item) => {
         const sheet = await openView(p);
         await p.eval(`document.querySelector(${JSON.stringify(`${sheet} [data-item="${item}"]`)}).click()`);
@@ -164,6 +166,8 @@ export async function penScene({ page, url, tap, shots }) {
         await sleep(600);
         box = await display(p);
       };
+      if (w === DRAWN) await view("as-whole");
+      const whole = box;
       await view("as-large");
       const larger = box.w * box.h > whole.w * whole.h;
       steps.push({ name: "Screen and keys", ok: larger && (await closeUp()), box });
