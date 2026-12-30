@@ -23,7 +23,8 @@
 //!
 //! **Where** ([`Ways`]): on a processor core the host lends ([`crate::far`]), or, for the tests, by turns on this thread.
 //! Over a line the DSP goes out awake only, and one that sleeps on comes home, so that nobody waits for it: a phone whose
-//! DSP is at rest has nothing of all this. Where the core is not free, or the split costs more than it saves
+//! DSP is at rest has nothing of all this. Nor has one whose DSP makes a short sound: it goes out only once it has been at
+//! work for half a second ([`Stretch`]). Where the core is not free, or the split costs more than it saves
 //! ([`ngfxe_subsys_lead3::gain`]), it stays home for a time. What it saves is what the DSP's work would have taken here:
 //! now and then the DSP runs here for a moment, its time taken ([`Pace`]).
 //!
@@ -53,6 +54,7 @@ use ngfxe_ip_omap::omap1::latches::Latches;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_omap::omap1::mcbsp::Mcbsp;
 use ngfxe_ip_omap::omap1::mcsi::Mcsi;
+use ngfxe_subsys_lead3::gain::Stretch;
 
 use crate::ahead::{self, Ahead, Nothing, Place, lines, note, place, placed};
 use crate::boot::Boot;
@@ -76,6 +78,12 @@ const FRAMES: u64 = 1000 * US;
 const LATE: u64 = 2 * US;
 /// How long the DSP stays after the MPU reached what is out with it.
 const SHY: u64 = 20 * US;
+/// How long the DSP is at work before it goes out, and the longest pause that counts as work. It makes sound a frame of
+/// 20 ms at a time. A ring, a song or a film goes on for seconds. The camera's own sound at a press takes 0.36 s on the
+/// 7710 and 0.40 s on the 9500; a tap, a scroll, a key and a call under way give it nothing to do \[I: counted in five
+/// scenes of the two\].
+const AT_WORK: u64 = 500_000 * US;
+const PAUSES: u64 = 40_000 * US;
 /// How long before the node asks again for a line, for a second fabric that is being made, and for a core.
 const LENDS: u64 = 10_000 * US;
 const MAKES: u64 = 1000 * US;
@@ -511,6 +519,9 @@ pub(crate) struct Out {
     blocks: Option<usize>,
     /// The DSP stays until then.
     rests: Time,
+    /// How long it has been at work, and how long it has to be to go out.
+    stretch: Stretch,
+    after: u64,
     /// The voice bus' last frame, and the time between two.
     voice: (Time, u64),
     went: Time,
@@ -546,6 +557,8 @@ impl Out {
             stale: true,
             blocks: None,
             rests: Time::ZERO,
+            stretch: Stretch::default(),
+            after: AT_WORK,
             voice: (Time::ZERO, 0),
             went: Time::ZERO,
             lead: LEAD,
@@ -558,11 +571,17 @@ impl Out {
         })
     }
 
+    /// Whether the DSP at home, which is `awake` at `now`, has been at work long enough to go out.
+    fn works(&mut self, now: Time, awake: bool) -> bool {
+        let long = self.stretch.look(now.0, awake, PAUSES);
+        long.is_some_and(|n| n >= self.after) || self.after == 0
+    }
+
     /// Sets what `word` names; `false` where it names nothing.
     pub(crate) fn sets(&mut self, word: &str) -> bool {
         let (name, n) = word.split_once('.').unwrap_or((word, ""));
         if name == "turns" {
-            (self.ways.turns, self.far) = (true, None);
+            (self.ways.turns, self.far, self.after) = (true, None, 0);
             return n.is_empty();
         }
         if name == "made" {
@@ -570,12 +589,13 @@ impl Out {
             return n.is_empty();
         }
         if name == "pays" {
-            self.force.pays = true;
+            (self.force.pays, self.after) = (true, 0);
             return n.is_empty();
         }
         let Ok(n) = n.parse::<u32>() else { return false };
         match name {
             "lead" => self.lead = u64::from(n.max(1)) * US,
+            "after" => self.after = u64::from(n) * 1000 * US,
             "back" => self.force.back = n,
             "home" => self.force.home = n,
             "random" => self.force.seed = u64::from(n),
@@ -705,6 +725,7 @@ impl Out {
     pub(crate) fn loaded(&mut self) {
         (self.stale, self.rests, self.voice) = (true, Time::ZERO, (Time::ZERO, 0));
         (self.pace.at, self.pace.until) = (Time::ZERO, None);
+        self.stretch = Stretch::default();
     }
 
     /// The report's lines; `here` as for [`Out::stats`].
@@ -953,7 +974,8 @@ impl Fab {
     /// The end of a device phase at `now`: a DSP at home goes out where it may, one that is out runs on.
     pub(crate) fn out_goes(&mut self, now: Time) {
         let Some(mut o) = self.out.take() else { return };
-        if !self.dsp_out && self.out_may(&o, now) && self.out_there(&mut o, now) {
+        if !self.dsp_out && o.works(now, !self.d.side.s.asleep) && self.out_may(&o, now) && self.out_there(&mut o, now)
+        {
             self.out_starts(&mut o, now);
         }
         if self.dsp_out {
@@ -1049,6 +1071,7 @@ impl Fab {
             _ => 0,
         };
         o.rests = Time(self.cx.now + rests);
+        o.stretch.worked(self.cx.now);
         o.stats.homes[why as usize] += 1;
         o.stats.away += self.cx.now.saturating_sub(o.went.0);
         if let Some(Far::Line(l)) = &mut o.far {

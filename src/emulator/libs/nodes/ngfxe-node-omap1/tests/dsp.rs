@@ -1411,17 +1411,17 @@ const AHEAD: [&str; 19] = [
     "turns home.2",
     "turns random.7",
     "turns lead.90 random.8",
-    "line:16384 made",
+    "line:16384 made after.0",
     "line:16384 made pays lead.1",
     "line:7 made pays lead.137",
     "line:40 made pays back.3",
     "line:16384 made pays home.2",
     "line:300 made pays random.7",
     "line:16384 made pays lead.90 random.8",
-    "goes:30 made",
+    "goes:30 made after.0",
     "goes:900 made pays lead.200",
     "goes:5000 made pays random.9",
-    "shared:3 made",
+    "shared:3 made after.0",
 ];
 
 /// A line as `way` has it: with room for so many items, to a processor core that goes after so many calls, or to one
@@ -1552,6 +1552,20 @@ fn a_second_fabric_set_back_beside_its_dma_changes_nothing() {
             assert!(wrong.is_empty(), "{mpu:?}, {}:\n{}", wrong.len(), wrong.join("\n"));
         }
     }
+}
+
+/// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.
+#[test]
+fn a_second_fabric_is_for_work_that_lasts() {
+    let start = || node_beside(Mpu::Polls, &paced(), 9, true);
+    let mut n = ahead(start, "turns after.5");
+    run(&mut n, ms(3));
+    assert_eq!(n.two_cores_stats().unwrap().outs, 0, "{:?}", n.two_cores_lines());
+    run(&mut n, ms(8));
+    assert_ne!(n.two_cores_stats().unwrap().outs, 0, "{:?}", n.two_cores_lines());
+    let mut n = ahead(start, "turns after.50");
+    run(&mut n, ms(8));
+    assert_eq!(n.two_cores_stats().unwrap().outs, 0, "{:?}", n.two_cores_lines());
 }
 
 /// Cut anywhere it does not run otherwise, and its lines tell how often it was out.
