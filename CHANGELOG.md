@@ -67,7 +67,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
   their package's unpacked files too.
 - In the desktop app, *Rebuild and replace* says *Already up to date* where the image is already the one your files make.
   Before, it said that the image was built.
-- The time left of a build no longer goes back from under a minute to two minutes.
+- The time left of a build is said once it can be known, and rather too long than too short. Before, it could go back
+  from under a minute to two minutes.
 - The *New phone instance* window closes as you press *Start*, where it stayed until the phone was made, and it keeps its
   words while it closes. If the phone can't be made, the window comes back and says why.
 - A phone that can't start with the chosen camera says what to do, and a button does it.
