@@ -341,6 +341,30 @@ export function fitScale(
   return best;
 }
 
+/** The device pixels a photo may have where its display is larger than the glass: 12 million, 48 MB in each of the
+ *  copies a browser makes of it (its picture, its shadow's, its layer's), of which a phone's browser holds a page to
+ *  about 1.5 GB in all. The photo of a small display has 10 million at the largest scale. */
+export const PHOTO_MOST = 12_000_000;
+
+/** The largest scale offered: the last one, from the fit on, whose photos keep to `PHOTO_MOST`, or whose displays stand
+ *  whole on the glass (`glass`, device pixels; either way round), where a larger one still shows more. */
+export function mostScale(
+  glass: readonly [number, number],
+  at: (scale: number) => Pick<Scene, "items">,
+  fit: number,
+): number {
+  const [long, short] = [Math.max(...glass), Math.min(...glass)];
+  const holds = (s: number) => {
+    const { items } = at(s);
+    if (items.every(({ picture: p }) => p === null || p.photoW * p.photoH <= PHOTO_MOST)) return true;
+    const shown = items.flatMap((i) => i.screens.flatMap(({ exact }) => exact ?? []));
+    return shown.length > 0 && shown.every((d) => Math.max(d.w, d.h) <= long && Math.min(d.w, d.h) <= short);
+  };
+  let most = fit;
+  while (most < MAX_SCALE && holds(most + 1)) most++;
+  return most;
+}
+
 /** Whether a scene stands in the stage with every key and display clear of what floats there, in one of its shapes. */
 function standsClear(
   scene: Pick<Scene, "w" | "h" | "items" | "cramped" | "kept">,

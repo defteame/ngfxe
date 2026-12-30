@@ -110,11 +110,10 @@ import { buttonIn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
 import { phonesKeys, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
-import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
 import { powerActs, powerWaits } from "../../../model/skin/power";
 import { hasWays, isLarge, STANDS_ONLY, WAYS, waysOf, type WayNow } from "../../../model/skin/shownAs";
-import { fitTimes, isLeast, realNear, shownTimes, sizeWords } from "../../../model/skin/size";
+import { fitTimes, isLeast, realNear, shownTimes, sizeWords, mostOf } from "../../../model/skin/size";
 import {
   MOVE_KEY,
   moveFirst,
@@ -978,7 +977,7 @@ const PHONE: readonly PhoneRegistration[] = [
         words: "Larger screen",
         icon: PlusIcon,
         shortcut: sc(ctx, "zoom-in"),
-        disabled: p.scale >= MAX_SCALE,
+        disabled: p.scale >= mostOf(p.measure),
         ...inLarge(ctx, FILLS),
         run: run(ctx, "zoom-in"),
       },
@@ -1017,7 +1016,7 @@ const PHONE: readonly PhoneRegistration[] = [
       const fills = inLarge(ctx, FILLS);
       const real = p.measure?.real ?? null;
       const fit = p.size === "fit";
-      const steps = ctx.narrow ? [] : Array.from({ length: MAX_SCALE }, (_, i) => i + 1);
+      const steps = ctx.narrow ? [] : Array.from({ length: mostOf(p.measure) }, (_, i) => i + 1);
       return [
         // a sheet's stepper: its steps at its ends (the menus have Larger and Smaller screen)
         {
@@ -1064,7 +1063,7 @@ const PHONE: readonly PhoneRegistration[] = [
           id: "size-more",
           words: "Larger screen",
           step: 1 as const,
-          disabled: p.scale >= MAX_SCALE,
+          disabled: p.scale >= mostOf(p.measure),
           ...fills,
           at: ["view"] as const,
           run: run(ctx, "zoom-in"),

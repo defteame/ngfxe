@@ -32,12 +32,13 @@ export interface Between {
   times: number;
 }
 
-/** What the view measured: the fit's crisp scale and, where Fit stands above it, `between`; the real size's step (null:
- *  no measured size), whether the stage is tall, and the pose's id where each pose has a size of its own (a
- *  communicator's). */
+/** What the view measured: the fit's crisp scale and, where Fit stands above it, `between`; the largest scale offered
+ *  (`./scene.ts`'s `mostScale`; `MAX_SCALE` where not given); the real size's step (null: no measured size), whether the
+ *  stage is tall, and the pose's id where each pose has a size of its own (a communicator's). */
 export interface Measure {
   fit: number;
   between?: Between;
+  most?: number;
   real: RealStep | null;
   tall: boolean;
   pose?: string;
@@ -87,13 +88,18 @@ export function fitsBetween(face: Pick<Face, "form" | "poses">, pose: number): b
  *  apart. */
 export const STEP_GAIN = 4 / 3;
 
+/** The largest scale offered: the measure's, never below what Fit is drawn at. */
+export function mostOf(m: Pick<Measure, "fit" | "between" | "most"> | null): number {
+  return m === null ? MAX_SCALE : Math.max(m.most ?? MAX_SCALE, m.between?.n ?? m.fit);
+}
+
 /** The scale a size shows at: the fit's (between two scales, the one drawn), the real size's step (the fit where there
- *  is none), a ceiling's at most the fit, a scale chosen above it as chosen. */
-export function shownScale(size: Size, m: Pick<Measure, "fit" | "between" | "real">): number {
+ *  is none), a ceiling's at most the fit, a scale chosen above it as chosen; none larger than is offered. */
+export function shownScale(size: Size, m: Pick<Measure, "fit" | "between" | "most" | "real">): number {
   const fit = m.between?.n ?? m.fit;
   if (size === "fit") return fit;
-  if (size === "real") return m.real?.n ?? fit;
-  if (size.above) return clampScale(size.n);
+  if (size === "real") return Math.min(m.real?.n ?? fit, mostOf(m));
+  if (size.above) return Math.min(clampScale(size.n), mostOf(m));
   // a fit below the least scale is under every ceiling
   return m.between !== undefined && m.between.times < 1 ? fit : Math.min(clampScale(size.n), fit);
 }
@@ -192,7 +198,7 @@ export function sameMeasure(a: Measure, b: Measure): boolean {
   const r = (x: RealStep | null, y: RealStep | null) =>
     x === null || y === null ? x === y : x.n === y.n && x.exact === y.exact && x.sure === y.sure;
   const between = a.between?.n === b.between?.n && a.between?.times === b.between?.times;
-  return a.fit === b.fit && between && sameKept(a, b) && r(a.real, b.real);
+  return a.fit === b.fit && between && a.most === b.most && sameKept(a, b) && r(a.real, b.real);
 }
 
 export function sameSize(a: Size, b: Size): boolean {

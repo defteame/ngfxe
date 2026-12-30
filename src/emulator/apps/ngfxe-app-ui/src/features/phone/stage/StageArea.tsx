@@ -55,13 +55,14 @@ import {
   floatingSets,
   keysClear,
   largestScreen,
+  mostScale,
   overhang,
   posesFit,
   standsIn,
   type Scene,
 } from "../../../model/skin/scene";
 import { routeFor } from "../../../model/input/keyRoute";
-import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure } from "../../../model/skin/size";
+import { fitsBetween, realWithin, shownBetween, sizedByPose, type Measure, mostOf } from "../../../model/skin/size";
 import { CLOSE_GAIN, pillWays, withPills, type Takes } from "../../../model/skin/edgePills";
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, standsAt, useStageRoom } from "../../../shared/layout/room";
@@ -101,7 +102,7 @@ import { MediaNote } from "./MediaNote";
 import { SoundNote } from "./SoundNote";
 import { NoteStripContext, useNoteStrip } from "./NoteStrip";
 import { HeldBox, heldBox, heldRoom } from "./held";
-import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
+import { useDensity, useGlass, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
 import { seenScreen } from "./stageGeometry";
 import { LidEdge } from "./LidEdge";
@@ -139,11 +140,12 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
     shownAt.current ??= at;
     changes.current = { before: changes.current.now, now: { room, at } };
   }, [room]);
-  const { fit, between, real, tall, pose } = m;
+  const { fit, between, most, real, tall, pose } = m;
   useLayoutEffect(() => {
     const measure = {
       fit,
       ...(between === undefined ? {} : { between }),
+      ...(most === undefined ? {} : { most }),
       real,
       tall,
       ...(pose === undefined ? {} : { pose }),
@@ -158,7 +160,7 @@ function useMeasured(m: Measure, room: Room, place: (m: Measure, grow: boolean) 
     return () => {
       clearTimeout(t);
     };
-  }, [fit, between, real, tall, pose, place]);
+  }, [fit, between, most, real, tall, pose, place]);
 }
 
 /** A size larger than the stage: the scroller (`area`) scrolled so the phone's display (in `box`) stands in its middle;
@@ -387,6 +389,9 @@ export function StageArea({
         : { n: between.scale, times: Math.floor((between.scale * room.dpr * 10) / between.dpr) / 10 },
     [between, room.dpr],
   );
+  // the largest size: no display larger than the glass with a photo too large to hold (`mostScale`)
+  const glass = useGlass(room);
+  const most = useMemo(() => mostScale(glass, sceneAt, betweenSize?.n ?? fit), [glass, sceneAt, betweenSize, fit]);
   // the real size never larger than Fit where it would stand in the stage (`realWithin`)
   const realStep = useRealStep(presenter, pose, views, room.dpr);
   const real = useMemo(
@@ -445,6 +450,7 @@ export function StageArea({
     {
       fit,
       ...(betweenSize === undefined ? {} : { between: betweenSize }),
+      most,
       real,
       tall: room.height > room.width,
       ...(ownSize === undefined ? {} : { pose: ownSize }),
@@ -475,7 +481,7 @@ export function StageArea({
       transition.motion.attach(null);
     };
   }, [transition, box]);
-  useSizeGestures(area, stepSize, core, phoneUi, transition.motion, phone.scale);
+  useSizeGestures(area, stepSize, core, phoneUi, transition.motion, phone.scale, mostOf(phone.measure));
   // the keyboard's focus on the phone as drawn, with where typing goes marked on it
   const { stageCame } = phoneUi;
   useEffect(() => {

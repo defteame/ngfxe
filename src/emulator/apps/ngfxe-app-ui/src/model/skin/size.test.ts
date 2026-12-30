@@ -16,6 +16,7 @@ import {
   realStep,
   realWithin,
   sameMeasure,
+  mostOf,
   sameSize,
   shownBetween,
   shownScale,
@@ -43,6 +44,17 @@ describe("the phone's size", () => {
     // kept to the scales there are
     expect(chosen(0, 4)).toEqual({ n: 1, above: false });
     expect(chosen(MAX_SCALE + 3, 4)).toEqual({ n: MAX_SCALE, above: true });
+  });
+
+  it("shows no size larger than is offered: the nearest there is, the one chosen kept for a larger glass", () => {
+    const m = { fit: 2, most: 4, real: realStep(6, true) };
+    expect([mostOf(m), mostOf(null), mostOf({ fit: 2 })]).toEqual([4, MAX_SCALE, MAX_SCALE]);
+    const seven = chosen(7, m.fit);
+    expect([seven, shownScale(seven, m), shownScale(chosen(3, m.fit), m)]).toEqual([{ n: 7, above: true }, 4, 3]);
+    expect([shownScale("real", m), shownScale("fit", m)]).toEqual([4, 2]);
+    // never below what Fit is drawn at
+    expect(mostOf({ fit: 4, most: 4, between: { n: 5, times: 4.6 } })).toBe(5);
+    expect(sameMeasure({ ...m, tall: true }, { ...m, most: 5, tall: true })).toBe(false);
   });
 
   it("shows the real size at its crisp step, or as large as fits where the skin has no measured size", () => {

@@ -9,7 +9,7 @@ import { communicatorOf } from "../../core/mockDemos";
 import type { SkinRect } from "../../core/types";
 import { barFace, photoSkin } from "../../test/skins";
 import { genericPresenter } from "./genericPresenter";
-import { L, photoGeometry, type PhotoPlace, type Room } from "./layout";
+import { L, photoGeometry, type PhotoPlace, type Room, MAX_SCALE } from "./layout";
 import { photoPresenter } from "./photoPresenter";
 import type { Presenter } from "./presenter";
 import {
@@ -19,7 +19,9 @@ import {
   fitScale,
   floatingSets,
   keysClear,
+  mostScale,
   overhang,
+  PHOTO_MOST,
   posesFit,
   row,
   shapeBox,
@@ -45,6 +47,35 @@ describe("as large as fits", () => {
   it("fits a desktop window and a phone's", () => {
     expect(fitScale({ width: 1280, height: 716, dpr: 1.5 }, drawn(1.5))).toBe(3);
     expect(fitScale({ width: 390, height: 760, dpr: 3 }, drawn(3))).toBe(6);
+  });
+
+  it("offers no size whose display is larger than the glass with a photo too large to hold", () => {
+    // the photo of a wide display (the 7710's proportions, 640 x 320) and of a small one, on the glass of a phone
+    const wide = photoSkin([1100, 620], [20, 20, 1051, 582], [220, 130, 640, 320]);
+    const of = (w: number, h: number, skin: typeof wide) => {
+      const p = photoPresenter(face(w, h), skin);
+      if (p === null) throw new Error("no photo");
+      return at(p, 3);
+    };
+    const pixels = (scene: { items: SceneItem[] }) =>
+      Math.max(...scene.items.map(({ picture: p }) => (p ? p.photoW * p.photoH : 0)));
+    const glass = [1290, 2796] as const;
+    const large = of(640, 320, wide);
+    // 4 x, 2560 x 1280, stands on it held sideways; 5 x doesn't, and its photo has 15 million pixels
+    expect(mostScale(glass, large, 1)).toBe(4);
+    expect(pixels(large(4))).toBeLessThan(PHOTO_MOST);
+    expect(pixels(large(5))).toBeGreaterThan(PHOTO_MOST);
+    // on a smaller glass the photo alone decides, on a larger one the display too: 6 x is 3840 x 1920
+    expect(mostScale([750, 1334], large, 1)).toBe(4);
+    expect(mostScale([3840, 2160], large, 1)).toBe(6);
+    // never below the fit, and a glass not known is none
+    expect(mostScale(glass, large, 5)).toBe(5);
+    expect(mostScale([0, 0], large, 1)).toBe(4);
+    // a small display's photo and a drawn phone have every size
+    const small = of(128, 128, SLIM);
+    expect(pixels(small(MAX_SCALE))).toBeLessThan(PHOTO_MOST);
+    expect(mostScale([750, 1334], small, 1)).toBe(MAX_SCALE);
+    expect(mostScale([750, 1334], at(genericPresenter(face(640, 320), null), 3), 1)).toBe(MAX_SCALE);
   });
 
   it("keeps the room the stage keeps from the bars and the menu beside it", () => {

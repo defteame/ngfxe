@@ -9,8 +9,7 @@ import type { Command } from "@ngfxe/ui-kit/registry";
 
 import type { WindowCommand } from "../core/types";
 import { powerKeyOf } from "../model/skin/keys";
-import { MAX_SCALE } from "../model/skin/layout";
-import { isLeast, stepped } from "../model/skin/size";
+import { isLeast, mostOf, stepped } from "../model/skin/size";
 import type { AppState, PhoneSession } from "./state";
 
 /** A window command, with the running phone. */
@@ -44,7 +43,7 @@ const OF_PHONE: readonly WindowCommandOf[] = [
   { id: "keymap-reload", run: (s) => s.reloadKeymap() },
   {
     id: "zoom-in",
-    can: (_s, p) => p.scale < MAX_SCALE,
+    can: (_s, p) => p.scale < mostOf(p.measure),
     run: (s, p) => s.setScale(stepped(p.size, p.scale, p.measure, 1)),
   },
   {

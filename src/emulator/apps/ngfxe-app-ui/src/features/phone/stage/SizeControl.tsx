@@ -37,11 +37,11 @@ import type { Core, WindowCommand } from "../../../core/types";
 import { isLarge } from "../../../model/skin/shownAs";
 import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
 import { phoneHasCtrl, phoneHasLetters, shortcutOf, shortcutsShown } from "../../../model/input/shortcuts";
-import { MAX_SCALE } from "../../../model/skin/layout";
 import type { Presenter } from "../../../model/skin/presenter";
 import {
   fitTimes,
   isLeast,
+  mostOf,
   realNear,
   realStep,
   shownTimes,
@@ -53,6 +53,7 @@ import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { closedEscape, useBarMenu } from "../menu/useBarMenu";
 import { letGoAll, usePhoneUi, type PhoneUi } from "../PhoneUi";
+import type { Room } from "../../../shared/layout/room";
 import type { SizeMotion } from "./sizeMotion";
 
 /** This screen's density, kept current: the desktop app's monitor DPI, else the browser's guess by its host (the
@@ -64,6 +65,15 @@ export function useDensity(dpr: number): Density {
     const host = typeof navigator === "undefined" ? "other" : hostOf(navigator);
     return densityOf({ width: s.width, height: s.height, dpr }, { monitorDpi, host });
   }, [monitorDpi, dpr]);
+}
+
+/** The screen the page is on, device pixels: its glass whole, whatever the window is of it (`room`, the stage's, read
+ *  again with it); none known, 0. */
+export function useGlass(room: Room): readonly [number, number] {
+  return useMemo(() => {
+    const s = typeof screen === "undefined" ? { width: 0, height: 0 } : screen;
+    return [s.width * room.dpr, s.height * room.dpr];
+  }, [room]);
 }
 
 /** The desktop app's raw monitor DPI kept in the store (`@ngfxe/core/desktop`'s `monitorDpi`): asked at start and again
@@ -108,7 +118,7 @@ export function useRealStep(
 }
 
 /** The gestures over the stage's area: `step` a size smaller (-1) or larger (1) (the wheel's); a pinch stepped by
- *  `motion` from `scale`; `ui` the phone view's (held keys let go when a pinch begins). */
+ *  `motion` from `scale`, up to `most`; `ui` the phone view's (held keys let go when a pinch begins). */
 export function useSizeGestures(
   area: RefObject<HTMLElement | null>,
   step: (dir: 1 | -1) => void,
@@ -116,10 +126,11 @@ export function useSizeGestures(
   ui: PhoneUi,
   motion: SizeMotion,
   scale: number,
+  most: number,
 ): void {
-  const latest = useRef({ step, ui, scale });
+  const latest = useRef({ step, ui, scale, most });
   useEffect(() => {
-    latest.current = { step, ui, scale };
+    latest.current = { step, ui, scale, most };
   });
   useEffect(() => {
     const el = area.current;
@@ -170,7 +181,7 @@ export function useSizeGestures(
       if (e.cancelable) e.preventDefault();
       if (!pinching) return;
       const d = apart(e.touches);
-      if (!motion.pinching) motion.begin(d, latest.current.scale, 1, MAX_SCALE);
+      if (!motion.pinching) motion.begin(d, latest.current.scale, 1, latest.current.most);
       else motion.follow(d);
     };
     // the fingers lifted (or taken from the stage): the size stays at the pinch's step, its hint let go
@@ -240,6 +251,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const exact = useApp((s) => s.monitorDpi !== null);
   const times = shownTimes(phone.size, phone.scale, phone.measure);
   const least = isLeast(phone.size, phone.scale, phone.measure);
+  const most = mostOf(phone.measure);
   const words = fixed ? "Fit" : sizeWords(phone.size, times, real);
   const act = () => store.getState();
   const bar = useBarMenu();
@@ -297,7 +309,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             <>
               {/* folded: the steps here, first in the menu */}
               <MenuItem
-                disabled={phone.scale >= MAX_SCALE}
+                disabled={phone.scale >= most}
                 onSelect={() => {
                   act().runCommand("zoom-in");
                 }}
@@ -365,7 +377,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Larger screen"
             data-size-step="1"
-            disabled={fixed || phone.scale >= MAX_SCALE}
+            disabled={fixed || phone.scale >= most}
             onClick={(e) => {
               act().runCommand("zoom-in");
               if (e.detail > 0) ui.focusStage();
