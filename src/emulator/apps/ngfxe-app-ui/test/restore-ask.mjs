@@ -2,8 +2,8 @@
 // e2e.mjs's `restore` scene, on the demo core: Restore in the running phone's Snapshots list asks before the phone
 // starts again (`../src/features/home/RestoreAsk.tsx`), in a phone's window by a finger and in a desktop's by the mouse
 // and by the keyboard alone. The question stands whole in the window with the keyboard on Cancel; Cancel, Escape and
-// Enter leave the phone running as it was, the keyboard back on the row's Restore; a yes starts it once from that
-// snapshot.
+// Enter leave the phone running as it was, the keyboard back on the row's Restore, or on the phone where the mouse
+// asked in the list beside it; a yes starts it once from that snapshot.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,6 +18,7 @@ const NAME = "Before the update";
 const ROW = `[data-snapshot][aria-label=${JSON.stringify(NAME)}] button`;
 const ANSWER = "[data-restore-ask] button";
 const TAB = { code: "Tab", key: "Tab", windowsVirtualKeyCode: 9 };
+const BACK = { ...TAB, modifiers: 8 };
 const ENTER = { code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
 const ESCAPE = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
 
@@ -40,11 +41,12 @@ const asked = (p) =>
     };
   })()`);
 
-/** The keyboard is on the row's Restore. */
-const onRow = (p) =>
+/** What has the keyboard: "row", the row's Restore; "phone"; null, anything else. */
+const keyboardOn = (p) =>
   p.eval(`(() => {
     const at = document.activeElement;
-    return !!at?.closest(${JSON.stringify(ROW)}) && at.innerText.trim() === "Restore";
+    if (at?.closest(${JSON.stringify(ROW)}) && at.innerText.trim() === "Restore") return "row";
+    return at?.closest("[data-phone-keys]") ? "phone" : null;
   })()`);
 
 export async function restoreScene({ page, url, tap, shots }) {
@@ -81,14 +83,14 @@ export async function restoreScene({ page, url, tap, shots }) {
       await sleep(400);
       return asked(p);
     };
-    /** The question given up by `how`: gone, the phone the one it was, the keyboard back on the row's Restore. */
-    const giveUp = async (name, open, how) => {
+    /** The question given up by `how`: gone, the phone the one it was, the keyboard on `to` (`keyboardOn`'s). */
+    const giveUp = async (name, open, how, to) => {
       const before = await running();
       const question = await ask(open);
       await how();
       await until(async () => (await asked(p)) === null, 5000, "the question gone");
       await sleep(400);
-      const [after, back] = [await running(), await onRow(p)];
+      const [after, on] = [await running(), await keyboardOn(p)];
       steps.push({
         name,
         ok:
@@ -101,11 +103,11 @@ export async function restoreScene({ page, url, tap, shots }) {
           question.sideways <= 0 &&
           before.state === "running" &&
           JSON.stringify(after) === JSON.stringify(before) &&
-          back,
+          on === to,
         question,
         before,
         after,
-        back,
+        on,
       });
     };
     /** A yes by `how`: another session of the phone, started from the snapshot, and only one. */
@@ -145,12 +147,15 @@ export async function restoreScene({ page, url, tap, shots }) {
       await point('button[aria-label="Start Everyday phone"]', "");
       await stateWhen(p, (s) => s.phone.open && s.phone.state === "running", 20000, "the phone running");
       await menuSection(p, "snapshots");
-      await giveUp("Cancel", byHand, () => point(ANSWER, "Cancel"));
+      // a phone's window has the list in a sheet over the phone, which keeps the keyboard
+      await giveUp("Cancel", byHand, () => point(ANSWER, "Cancel"), viewport.mobile ? "row" : "phone");
       if (!viewport.mobile) {
-        // the keyboard alone, from the row's Restore, where the question left it
+        // the keyboard alone: from the phone back to the row's Restore, where the question then leaves it
+        for (let i = 0; i < 60 && (await keyboardOn(p)) !== "row"; i++) await press(BACK);
+        if ((await keyboardOn(p)) !== "row") throw new Error("Shift+Tab did not reach the row's Restore");
         const byKey = () => press(ENTER);
-        await giveUp("Escape", byKey, () => press(ESCAPE));
-        await giveUp("Enter, on Cancel", byKey, () => press(ENTER));
+        await giveUp("Escape", byKey, () => press(ESCAPE), "row");
+        await giveUp("Enter, on Cancel", byKey, () => press(ENTER), "row");
         await restore("a yes by the keyboard", byKey, async () => {
           await press(TAB);
           const on = (await asked(p))?.focus;
