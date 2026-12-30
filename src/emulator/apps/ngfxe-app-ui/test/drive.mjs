@@ -973,6 +973,8 @@ export async function barBack(p) {
     return document.getAnimations().every((a) => !bars.some((b) => a.effect?.target?.contains(b))) || null;
   })()`;
   await until(() => p.eval(still), 5000, "the bar in its place");
+  // and the phone out of its way: a bar at the side comes where the drawn keys lie until they are laid out anew
+  if (await p.eval(`document.querySelector("[data-stage-view]") !== null`)) await settledCentre(p, "[data-stage-view]");
 }
 
 /** The running phone's menu at its section `id` (`actions`, `files`, `config`, `keyboard`, `snapshots`, `status`, `logs`),
