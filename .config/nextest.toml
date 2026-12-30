@@ -64,6 +64,12 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(ngfxe-node-omap1) & binary(sound) & test(=a_word_taken_late_changes_nothing)"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
+# the application engine's phases that look at few blocks, beside whole ones, on every program and way of the MPU's:
+# 46 s of processor time, 224 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-omap1) & binary(dsp) & test(=near_phases_leave_what_whole_ones_do)"
+slow-timeout = { period = "60s", terminate-after = 12 }
+
 # the 6230's first runs, always set back, beside its other DSP: 104 s alone, up to 282 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-node-tiku) & binary(dsp_runs) & test(=first_runs_always_set_back_keep_their_clock_beside_the_a_dsp_s)"
