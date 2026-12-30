@@ -10,9 +10,9 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative } from "node:path";
 
 /** The app's JavaScript, brotli: 250,000 B at first, raised as features need it, each time to the measured size and a
- *  margin, to the next thousand — last for the communicator, whose keyboard is typed on by the character, a page that
- *  lies turned in its window, and a phone held sideways shown close up: 705,914 B measured, + 5 %. */
-const BUDGET_BR = 742_000;
+ *  margin, to the next thousand — last for the 9500 and the 7710 with their keys at the display's edge, two fingers that
+ *  move and size a phone, and a phone that starts again after its browser closed the page: 746,808 B measured, + 5 %. */
+const BUDGET_BR = 785_000;
 const dist = process.argv[2] ?? join(import.meta.dirname, "..", "dist");
 if (!existsSync(join(dist, "index.html"))) {
   console.error("size: no build in dist/ (npm run build)");
