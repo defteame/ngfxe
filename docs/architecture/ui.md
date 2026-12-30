@@ -796,9 +796,10 @@ One rule says when it shows (`barsOf` in `shared/layout/shell.ts`):
   which come back together, and the browser's full screen goes with it. On a phone's window it is the browser's alone, and isn't offered where a browser has none or
   the page is installed.
 
-While the bars are hidden in either of the last two, a notice that is no error waits and is counted on the arrow. The
-browser's own full screen, where there is one, is also asked for by the first touch after such a turn, as a browser gives
-it to a press alone.
+While the bars are hidden in either of the last two, a notice that is no error waits and is counted on the arrow. So does
+one that was on the page as they were hidden: its toast goes at once, before the phone lies the other way. The browser's
+own full screen, where there is one, is also asked for by the first touch after such a turn, as a browser gives it to a
+press alone.
 
 A bar that comes beside a phone in *Screen and keys* changes the size of its display and its keys, never their
 arrangement: which keys lie at which side, in how many columns and rows, is chosen for the stage with the bar hidden
@@ -979,8 +980,9 @@ The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) a
 
    - The running phone's view gives the kit its room (`useToastRoom`), and the kit's `toastLane` places each toast
      where it covers nothing, short of the hidden bars' arrow. A phone that fills a page on its side leaves no such
-     place: an error's toast stands over the foot of its display there, over no key. A notice that is no error is held
-     while the phone has the whole screen.
+     place: an error's toast stands over the foot of its display there, over no key. Where the display is too small for
+     that, it stands in the stage's corner, as wide as hides the least of the display. A notice that is no error is
+     held while the phone has the whole screen.
    - A menu or a popover that opens over a toast has it step aside, once, as it opens. The toast then stays where it
      stepped, so nothing moves under the pointer as the menu closes.
    - On a phone's window, words no clear lane holds stand across the whole bar, rising from its foot. They stand over

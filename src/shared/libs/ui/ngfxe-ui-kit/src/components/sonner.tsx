@@ -24,7 +24,7 @@
 //   side keeps a larger window's toast, never one across its whole width.
 // - On a quiet page (`ToastRoom.quiet`: a phone with the screen to itself), a non-error notice is held
 //   (`useHeldNotices`), the page showing a count badge and the notices on request; an error is a toast in its lane as
-//   above.
+//   above. One that is on the page as it becomes quiet is held with them (`holdShown`).
 //
 // Pages post notices through `notify` (beside sonner's `toast`), which makes that choice. A toast's action is the kit's
 // outline button; every toast has its close, the kit's ghost × at its top end (*Close*), in a room kept for it beside
@@ -251,19 +251,37 @@ export function toastLane(
       along(line) ?? along(line, true) ?? along(line, false, L.narrow * 0.7) ?? along(line, true, L.narrow * 0.7);
     if (s) return { left: s.left, top: s.top, width: s.width, height: s.height, compact: s.height === L.band };
   }
-  // nowhere clear: over the display's foot, at its right; else the stage's top right corner, short of the stage's end
-  const w = Math.min(L.width, stage.width - 2 * L.inset);
-  const compact = phone && need(w) <= L.band;
-  const height = compact ? L.band : tall(w, L.height);
+  // nowhere clear: over the display's foot, at its right; else in the stage's top right corner, short of the stage's end,
+  // on a page on its side as wide as hides the least of the phone's display
+  const most = Math.min(L.width, stage.width - 2 * L.inset);
+  const sized = (w: number) => {
+    const compact = phone && need(w) <= L.band;
+    return { width: w, height: compact ? L.band : tall(w, L.height), compact };
+  };
   const { over = null } = room;
-  if (over !== null && over.width >= w + 2 * L.inset && over.height >= height + 2 * L.inset) {
+  const own = sized(most);
+  if (over !== null && over.width >= most + 2 * L.inset && over.height >= own.height + 2 * L.inset) {
     const foot = over.top + over.height - L.inset;
-    const b = { left: over.left + over.width - L.inset - w, top: foot - height, width: w, height };
-    if (!avoid.some((a) => overlaps(a, b))) return { ...b, compact, foot };
+    const b = { ...own, left: over.left + over.width - L.inset - most, top: foot - own.height };
+    if (!avoid.some((a) => overlaps(a, b))) return { ...b, foot };
   }
-  const top = Math.min(stage.top + L.inset, stage.top + stage.height - L.inset - height);
-  const right = end({ left: stage.left + stage.width - L.inset - w, top, width: w, height });
-  return { left: Math.max(stage.left + L.inset, right - w), top, width: w, height, compact };
+  const corner = (w: number) => {
+    const size = sized(w);
+    const top = Math.min(stage.top + L.inset, stage.top + stage.height - L.inset - size.height);
+    const right = end({ left: stage.left + stage.width - L.inset - w, top, width: w, height: size.height });
+    return { ...size, left: Math.max(stage.left + L.inset, right - w), top };
+  };
+  const first = corner(most);
+  if (!phone || over === null || !(L.step > 0)) return first;
+  const hidden = (b: ToastBox) =>
+    Math.max(0, Math.min(b.left + b.width, over.left + over.width) - Math.max(b.left, over.left)) *
+    Math.max(0, Math.min(b.top + b.height, over.top + over.height) - Math.max(b.top, over.top));
+  let best = first;
+  for (let w = most - L.step; w >= L.narrow * 0.7; w -= L.step) {
+    const b = corner(w);
+    if (hidden(b) < hidden(best)) best = b;
+  }
+  return best;
 }
 
 /** Where the front toast stands, kept until something opens over it: in a room its lane, with what the lane was found
@@ -346,6 +364,7 @@ const subscribe = (f: () => void) => {
 /** Sets what the page's toasts keep clear of while it is shown (null: nothing, the plain page's rule). */
 export function setToastRoom(next: ToastRoom | null): void {
   room = next;
+  if (next?.quiet === true) holdShown();
   for (const f of listeners) f();
 }
 
@@ -397,14 +416,49 @@ let standing: Standing | null = null;
 
 /** Whether the toaster has no place clear of the open overlays (set as it lays out), and the notices waiting. */
 let blocked = false;
-let waiting: { kind: Exclude<NoticeKind, "error">; title: string; opts: ExternalToast | undefined }[] = [];
+let waiting: { kind: Exclude<NoticeKind, "error">; title: string; opts: ExternalToast }[] = [];
 
 function setBlocked(next: boolean): void {
   blocked = next;
   if (next || waiting.length === 0) return;
   const out = waiting;
   waiting = [];
-  for (const w of out) toast[w.kind](keepDesignators(w.title), w.opts);
+  for (const { kind, title, opts } of out) drawn(kind, title, opts);
+}
+
+/** Holds a notice that is no error, counted until it is seen: under the page's id where it gives one (posted again, it
+ *  replaces the earlier one). Returns the id it is held under. */
+function hold(kind: HeldNotice["kind"], title: string, opts: ExternalToast): string {
+  heldCount++;
+  const id = opts.id !== undefined ? String(opts.id) : `held-${String(heldCount)}`;
+  const a = opts.action;
+  const action =
+    a !== undefined && a !== null && typeof a === "object" && "label" in a && typeof a.label === "string"
+      ? { label: a.label, onClick: () => a.onClick({} as never) }
+      : null;
+  const description = typeof opts.description === "string" ? opts.description : null;
+  const notice: HeldNotice = { id, kind, title, description, at: Date.now(), action };
+  const before = held.notices.filter((n) => n.id !== id);
+  setHeld({ notices: [...before, notice].slice(-HELD_MAX), unseen: Math.min(held.unseen + 1, HELD_MAX) });
+  return id;
+}
+
+/** The notices that are toasts now and no errors, by their toasts' ids, and whether the page's last ones were held as it
+ *  became quiet: their toasts go at once then, never on their way out over a phone that lies another way. */
+const toasted = new Map<string | number, { kind: HeldNotice["kind"]; title: string; opts: ExternalToast }>();
+let hushed = false;
+
+/** Holds the notices on a page that has become quiet, as those said from then on: a phone turned on its side just after
+ *  one has its keys where it stood. */
+function holdShown(): void {
+  const on = new Set(toast.getToasts().map((t) => t.id));
+  for (const [id, { kind, title, opts }] of toasted) {
+    if (!on.has(id)) continue;
+    hold(kind, title, opts);
+    toast.dismiss(id);
+    hushed = true;
+  }
+  toasted.clear();
 }
 
 /** Whether a toast stands in the bar's band now (the bar's own words make way for it). */
@@ -513,7 +567,7 @@ function withTime(kind: NoticeKind, title: string, opts: ExternalToast | undefin
 
 /** The notice `id` that waits or is held let go. */
 function letGo(id: string | number): void {
-  waiting = waiting.filter((w) => w.opts?.id !== id);
+  waiting = waiting.filter((w) => w.opts.id !== id);
   const notices = held.notices.filter((n) => n.id !== String(id));
   if (notices.length !== held.notices.length) setHeld({ notices, unseen: Math.min(held.unseen, notices.length) });
 }
@@ -524,28 +578,26 @@ function say(kind: NoticeKind, title: string, given?: ExternalToast): string | n
   if (blocked && kind !== "error" && room?.quiet !== true) {
     // nowhere clear of the open overlay: shown once it is gone (its id the toast's then)
     const id = opts.id ?? `waiting-${String(++heldCount)}`;
-    waiting = [...waiting.filter((w) => w.opts?.id !== id), { kind, title, opts: { ...opts, id } }];
+    waiting = [...waiting.filter((w) => w.opts.id !== id), { kind, title, opts: { ...opts, id } }];
     return id;
   }
-  if (room?.quiet === true && kind !== "error") {
-    heldCount++;
-    // the page's id where it gives one (posted again, it replaces the earlier toast)
-    const id = opts.id !== undefined ? String(opts.id) : `held-${String(heldCount)}`;
-    const a = opts.action;
-    const action =
-      a !== undefined && a !== null && typeof a === "object" && "label" in a && typeof a.label === "string"
-        ? { label: a.label, onClick: () => a.onClick({} as never) }
-        : null;
-    const description = typeof opts.description === "string" ? opts.description : null;
-    const notice: HeldNotice = { id, kind, title, description, at: Date.now(), action };
-    const before = held.notices.filter((n) => n.id !== id);
-    setHeld({ notices: [...before, notice].slice(-HELD_MAX), unseen: Math.min(held.unseen + 1, HELD_MAX) });
-    return id;
-  }
+  if (room?.quiet === true && kind !== "error") return hold(kind, title, opts);
   // in the place of one under its id that waits or is held: never both
   if (opts.id !== undefined) letGo(opts.id);
-  // its words as written, a model's designator never broken at its hyphen
-  return toast[kind](keepDesignators(title), opts);
+  return drawn(kind, title, opts);
+}
+
+/** Shows a notice as a toast: its words as written, a model's designator never broken at its hyphen. */
+function drawn(kind: NoticeKind, title: string, opts: ExternalToast): string | number {
+  const id = toast[kind](keepDesignators(title), opts);
+  hushed = false;
+  if (kind === "error") toasted.delete(id);
+  else {
+    const on = new Set(toast.getToasts().map((t) => t.id));
+    for (const was of toasted.keys()) if (!on.has(was)) toasted.delete(was);
+    toasted.set(id, { kind, title, opts });
+  }
+  return id;
 }
 
 /** Posts a notice: a toast where the page allows one, else held (a quiet page's non-error notice). Returns the toast's
@@ -797,7 +849,7 @@ function Toaster({
                 ? "toaster group toast-lane toast-lane-two"
                 : "toaster group toast-lane"
             : "toaster group",
-          nowhere && "toaster-held",
+          (nowhere || (hushed && toasts.length === 0)) && "toaster-held",
           overBarRow && "toast-over-bar",
           where && shown?.slim === true && "toast-slim",
         )}

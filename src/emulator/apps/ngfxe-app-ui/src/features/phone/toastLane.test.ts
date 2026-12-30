@@ -175,14 +175,32 @@ describe("the toasts' lane", () => {
     expect(lane.top).toBeGreaterThanOrEqual(over.top);
     // where the hidden bars' arrow is in its way, or a display too small for it: the stage's corner
     const arrow = { left: 680, top: 300, width: 24, height: 44 };
-    const corner = { top: L.inset, width: L.width };
-    expect(laneOf({ stage, clear: none, bar: null, over }, true, [arrow], words)).toMatchObject(corner);
+    const corner = { top: L.inset, left: 844 - L.inset - L.width, width: L.width };
+    expect(laneOf({ stage, clear: none, bar: null, over }, false, [arrow], words)).toMatchObject(corner);
     const small = { ...over, width: L.width };
-    expect(laneOf({ stage, clear: none, bar: null, over: small }, true, [], words)).toMatchObject(corner);
+    expect(laneOf({ stage, clear: none, bar: null, over: small }, false, [], words)).toMatchObject(corner);
     // the page's last strip, lower than the toast: up from the page's end, its words whole
     const strip = { left: 0, top: 334, width: 844, height: 56 };
     const high = laneOf({ stage: strip, clear: none, bar: null }, true, [], words);
     expect(high.top + high.height).toBe(390 - L.inset);
+  });
+
+  it("hides as little of the display as it can where nothing is clear on a page on its side", () => {
+    const L = TOAST_LANE;
+    // the smallest iPhone's glass with the bar beside the stage, an upright phone in its middle
+    const stage = { left: 0, top: 0, width: 524, height: 276 };
+    const over = { left: 240, top: 35, width: 43, height: 43 };
+    const words = (w: number) => (w > 300 ? 48 : 68);
+    const at = (display: ToastBox | null) =>
+      laneOf({ stage, clear: () => false, bar: null, over: display }, true, [], words, true);
+    // beside it, as wide as it can be there
+    const beside = at(over);
+    expect(beside.left).toBeGreaterThanOrEqual(over.left + over.width);
+    expect(beside.left - L.step).toBeLessThan(over.left + over.width);
+    expect([beside.left + beside.width, beside.height]).toEqual([524 - L.inset, 68 + 32]);
+    // over one that leaves it no such room, by its narrowest; and as wide as ever where no display is said
+    expect(at({ left: 166, top: 79, width: 192, height: 130 }).width).toBeLessThan(L.narrow * 0.7 + L.step);
+    expect(at(null).width).toBe(L.width);
   });
 
   it("keeps a toast that stays as wide as is clear, and on a phone never in the bar's band nor over its controls", () => {

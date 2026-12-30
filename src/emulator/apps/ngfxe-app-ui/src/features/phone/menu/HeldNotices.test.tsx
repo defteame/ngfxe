@@ -3,9 +3,10 @@
 // counted unseen, not toasted; the menu lists, sees and clears them.
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { toast as sonner } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { notify, seeHeldNotices, setToastRoom, useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
+import { notify, seeHeldNotices, setToastRoom, Toaster, useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
 import { HeldNotices } from "./HeldNotices";
 
 const room = (quiet: boolean) => ({
@@ -23,6 +24,7 @@ function Count() {
 afterEach(() => {
   setToastRoom(null);
   seeHeldNotices(true);
+  sonner.dismiss();
 });
 
 describe("the quiet notices", () => {
@@ -71,6 +73,34 @@ describe("the quiet notices", () => {
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       expect.stringContaining("screen-000001.png · 2.8 KB"),
     ]);
+  });
+
+  it("have those with them that were on the page as it became quiet, an error not", () => {
+    setToastRoom(room(false));
+    render(<Toaster theme="dark" />);
+    render(<Count />);
+    const [show, id] = [vi.fn(), "snapshot"];
+    let gone: string | number = "";
+    act(() => {
+      gone = notify.info("Gone again");
+      notify.success("Snapshot saved", { id, action: { label: "Show", onClick: show } });
+      notify.error("The storage is full: nothing was written");
+    });
+    const toasts = () => sonner.getToasts().map((t) => ("title" in t ? t.title : ""));
+    expect(toasts()).toHaveLength(3);
+    act(() => {
+      notify.dismiss(gone);
+    });
+    // as a phone's page is turned: another room, its stage quiet
+    act(() => {
+      setToastRoom(null);
+      setToastRoom(room(true));
+    });
+    expect(toasts()).toEqual(["The storage is full: nothing was written"]);
+    expect(screen.getByTestId("unseen").textContent).toBe("1");
+    render(<HeldNotices />);
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(show).toHaveBeenCalledOnce();
   });
 
   it("are toasts where the page is not quiet", () => {
