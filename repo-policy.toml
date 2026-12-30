@@ -849,6 +849,8 @@ exempt = [
   "src/**/*.test.ts",
   "src/**/*.test.tsx",
   "src/shared/libs/ui/ngfxe-ui-kit/src/gallery/**",
+  # what the emulator page's tests share, two phones' outlines by their skins' ids among it; only tests import it
+  "src/emulator/apps/ngfxe-app-ui/src/test/**",
 ]
 # the catalogue's unit tests ask it for its phones; no other crate's `#[cfg(test)]` items name one
 unit_tests = ["src/emulator/libs/phones/ngfxe-catalogue/src/**"]
