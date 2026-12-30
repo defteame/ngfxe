@@ -8,8 +8,8 @@
 // - size eases (Ctrl and the wheel, out to the largest and back): every tree while it eases at most `EASE_SLACK` over
 //   the larger settled tree either side, except the steps in `NAMED` (the box's paint held for the ease, the dither
 //   hidden), each within `NAMED_SLACK` and under its ceiling;
-// - named transients (the pinch's hint, the typing glow's fade, the bar's slide): within `NAMED_SLACK` and their own
-//   ceilings. A pinch is measured from the settled tree before the fingers to the one after.
+// - named transients (the phone following a pinch, the typing glow's fade, the bar's slide): within `NAMED_SLACK` and
+//   their own ceilings. A pinch is measured from the settled tree before the fingers to the one after.
 // The melody runs the phone's motor too, and Chrome on a Mac gives the vibration's look layers of its own while it is
 // drawn (3.9 to 5 device megapixels at the fit; on Windows none). So the fit is read, and each step and slide begun, as
 // the look has just gone (`MOTOR_STILL`): the most a step asks for doesn't depend on the melody's moment. The bar's
@@ -381,8 +381,8 @@ async function compositor(b, p) {
   };
 }
 
-/** Two fingers on the screen (a second finger on a key would press it, not pinch) take the size to `to` a step at a
- *  time, each step laid out and its ease over before the next, then lift. Returns the steps taken. */
+/** Two fingers on the screen (a second finger on a key would press it, not pinch) take the size to `to`: the phone
+ *  follows them as it stands, and is laid out at that size as they lift. Returns the steps taken. */
 async function pinch(p, to) {
   const s0 = (await state(p)).phone.scale;
   if (to === s0) return 0;
@@ -396,32 +396,21 @@ async function pinch(p, to) {
   ];
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(h0)[0]] });
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(h0) });
-  const up = to > s0;
-  let h = h0;
-  let taken = 0;
-  let shown = s0;
-  for (let n = up ? s0 + 1 : s0 - 1; up ? n <= to : n >= to; n += up ? 1 : -1) {
-    const target = h0 * ((up ? n + 0.65 : n - 0.65) / s0);
-    for (let i = 1; i <= 4; i++) {
-      await p.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(h + ((target - h) * i) / 4) });
-      await sleep(30);
-    }
-    h = target;
-    const reached = await until(
-      async () => {
-        const s = (await state(p)).phone.scale;
-        return s !== shown ? s : null;
-      },
-      10000,
-      `a step from ${String(shown)}`,
-    ).catch(() => shown);
-    await sleep(900);
-    if (reached !== shown) {
-      taken++;
-      shown = reached;
-    }
-    if (up ? shown >= to : shown <= to) break;
+  const target = (h0 * to) / s0;
+  const moves = 4 * Math.abs(to - s0);
+  for (let i = 1; i <= moves; i++) {
+    await p.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(h0 + ((target - h0) * i) / moves) });
+    await sleep(60);
   }
+  const meanwhile = (await state(p)).phone.scale;
   await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  return taken;
+  const reached = await until(
+    async () => {
+      const s = (await state(p)).phone.scale;
+      return s !== s0 ? s : null;
+    },
+    10000,
+    `a step from ${String(s0)}`,
+  ).catch(() => s0);
+  return meanwhile === s0 ? Math.abs(reached - s0) : 0;
 }

@@ -4,9 +4,9 @@
 //   smaller, the size's name (Fit, Real or ≈ Real, `N×`) opening its menu, a step larger; the bar's quiet controls (the
 //   kit's `bar` buttons). Folded into one button, the steps first in its menu, where the bar cannot hold it whole
 //   (`barShape`);
-// - the gestures over the stage: two fingers pinched or spread step the size, one step per threshold, eased in about
-//   the display, the phone giving a little towards them between steps (`./sizeMotion.ts`); Ctrl with the wheel, or a
-//   trackpad's pinch, steps it too (the browser's zoom kept from the stage);
+// - the gestures over the stage: two fingers pinched or spread have the phone follow them about its display, and as they
+//   lift it is laid out at the step they reached and eased into it (`./sizeMotion.ts`); Ctrl with the wheel, or a
+//   trackpad's pinch, steps the size too (the browser's zoom kept from the stage);
 // - the real size's step the view measures from the skin's millimetres and the screen's density (the desktop app's
 //   monitor, else the browser's best guess: `../../../model/skin/density.ts`).
 //
@@ -157,9 +157,13 @@ export function useSizeGestures(
     };
     const up = (e: PointerEvent) => {
       fingers.delete(e.pointerId);
-      if (fingers.size < 2) pinching = false;
+      if (fingers.size >= 2) return;
+      pinching = false;
+      // here too, not only by the touches' own end (`ended`): what a finger came down on may be gone from the page by now,
+      // and with it every word of that touch
+      motion.end();
     };
-    // the pinch: the two touches' distance steps the size (`motion`), wherever they are
+    // the pinch: the two touches' distance is the size's (`motion`), wherever they are
     const apart = (t: TouchList) => {
       const a = t[0] && laidPointOf(t[0]);
       const b = t[1] && laidPointOf(t[1]);
@@ -176,18 +180,32 @@ export function useSizeGestures(
       const { rocks, pen } = latest.current.ui;
       const keeps = pen.display !== null || (rocks.size > 0 && scrolls());
       if (e.type === "touchmove" && e.cancelable && keeps) e.preventDefault();
-      if (e.touches.length !== 2) return;
+      if (e.touches.length < 2) return;
       // neither the stage scrolled nor the page zoomed by two fingers on the stage; two on keys hold them, no pinch
       if (e.cancelable) e.preventDefault();
       if (!pinching) return;
+      // a third finger ends the pinch at the step it reached: the two that stay begin another from their own distance
+      if (e.touches.length > 2) {
+        motion.end();
+        return;
+      }
       const d = apart(e.touches);
       if (!motion.pinching) motion.begin(d, latest.current.scale, 1, latest.current.most);
       else motion.follow(d);
     };
-    // the fingers lifted (or taken from the stage): the size stays at the pinch's step, its hint let go
+    // the fingers lifted (or taken from the stage): the size is the pinch's step
     const ended = (e: TouchEvent) => {
       if (e.touches.length >= 2 || !motion.pinching) return;
       motion.end();
+    };
+    // the page left with the fingers down (another app, a call's own window): no word of them comes any more
+    const left = () => {
+      fingers.clear();
+      pinching = false;
+      motion.end();
+    };
+    const hidden = () => {
+      if (document.hidden) left();
     };
     // Ctrl and the wheel, or a trackpad's pinch (a wheel with Ctrl): the browser's zoom kept from the stage
     let wheeled = 0;
@@ -211,6 +229,8 @@ export function useSizeGestures(
     el.addEventListener("touchmove", touch, { passive: false });
     el.addEventListener("touchend", ended, { passive: true });
     el.addEventListener("touchcancel", ended, { passive: true });
+    window.addEventListener("blur", left);
+    document.addEventListener("visibilitychange", hidden);
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("gesturestart", gesture);
     return () => {
@@ -221,6 +241,8 @@ export function useSizeGestures(
       el.removeEventListener("touchmove", touch);
       el.removeEventListener("touchend", ended);
       el.removeEventListener("touchcancel", ended);
+      window.removeEventListener("blur", left);
+      document.removeEventListener("visibilitychange", hidden);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("gesturestart", gesture);
     };

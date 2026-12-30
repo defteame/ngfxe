@@ -193,6 +193,7 @@
 //   computer-keys  (--die any phone's) the computer's keyboard on the phone, in Chrome or WebKit: each line of the key
 //            map, the signs by the layout, and what is kept from the browser (`./computer-keys.mjs`)
 //   pen      (the demo core; --shots DIR) a finger and the mouse on a display that takes touch (`./pen.mjs`)
+//   pinch    (the demo core) two fingers on the phone and what can come between, in each browser (`./pinch.mjs`)
 //   drawn-keys  (--die any phone's; --camera KEY; --shots DIR) every key of the phone on the drawn phone once, pressed by
 //            the mouse, a finger and its PC key (`./drawn-keys.mjs`)
 // At a page whose env.json names a relay (a local ngfxe-gateway; --die an RM-37 die, the 6610i's 04.40):
@@ -302,6 +303,7 @@ import { communicatorScene } from "./communicator.mjs";
 import { lidNearScene } from "./lid-near.mjs";
 import { computerKeys } from "./computer-keys.mjs";
 import { penScene } from "./pen.mjs";
+import { pinchScene } from "./pinch.mjs";
 import { mediaSwitch } from "./media-switch.mjs";
 import { otaScene } from "./ota.mjs";
 import { uiScenes } from "./e2e-ui.mjs";
@@ -5830,6 +5832,7 @@ const all = {
   "computer-keys": () =>
     computerKeys({ page, importDie, steps, at: withQuery(url, "flag.models.next", "on"), browser }),
   pen: () => penScene({ page, url, tap, shots: opt("--shots", null) }),
+  pinch: () => pinchScene({ page, url, browser }),
   keys: test_keys,
   persist: test_persist,
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),

@@ -459,15 +459,15 @@ export function StageArea({
     place,
   );
 
-  // Ctrl and the wheel, or a trackpad's pinch, over the stage: a size step; two fingers: a step per threshold
-  // (`./sizeMotion.ts`)
+  // Ctrl and the wheel, or a trackpad's pinch, over the stage: a size step; two fingers: the step they reach, as they
+  // lift (`./sizeMotion.ts`)
   const stepSize = useCallback(
     (dir: 1 | -1) => {
       store.getState().runCommand(dir > 0 ? "zoom-in" : "zoom-out");
     },
     [store],
   );
-  // the box, its holder (for a pinch's hint) and its display's centre in its own pixels (the hint's centre)
+  // the box, its holder (which follows a pinch) and its display in its own pixels (the centre of every size)
   useLayoutEffect(() => {
     const b = box.current;
     transition.motion.attach(b, b?.parentElement ?? null, () => {
@@ -475,7 +475,8 @@ export function StageArea({
       const at = laidBoxOf(b);
       if (!lcd || !at || !b || b.offsetWidth === 0) return null;
       const k = at.width / b.offsetWidth;
-      return { x: (lcd.left + lcd.width / 2 - at.left) / k, y: (lcd.top + lcd.height / 2 - at.top) / k };
+      const [w, h] = [lcd.width / k, lcd.height / k];
+      return { x: (lcd.left - at.left) / k + w / 2, y: (lcd.top - at.top) / k + h / 2, w, h };
     });
     return () => {
       transition.motion.attach(null);

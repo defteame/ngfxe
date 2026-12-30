@@ -119,15 +119,16 @@ export function pinchStepOf(s, step) {
 }
 
 /** Two fingers pinched on the phone: set down at `a` and `b`, moved along the line between them to `ratio` times their
- *  distance in `steps` moves `stepMs` apart, lifted together. Records per move the hint (`hint`: the most off 1), the
- *  scales stood at (`scales`: whole steps only), whether a step was easing (`eased`), the display centre's drift and
- *  the keys held (`pressed`); the page's frames; `mid()` at the middle move; the facts before and once settled. */
+ *  distance in `steps` moves `stepMs` apart, lifted together. Records per move how far the phone follows (`hint`: the
+ *  most off 1), the scales it was laid out at (`scales`) and the keys held (`pressed`); whether it eased (`eased`, seen in
+ *  the page's frames) and how long those took; the display centre's drift; `mid()` at the middle move; the facts before
+ *  and once settled. */
 async function pinchOn(p, a, b, ratio, { steps, stepMs, mid = null }) {
   const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const at = (pt, k, id) => ({ ...fingerAt(c.x + (pt.x - c.x) * k, c.y + (pt.y - c.y) * k), id });
   const before = await boxFacts(p);
-  await p.eval(`(() => { const f = (window.__frames = { on: true, t: [] }); let last = performance.now();
-    const tick = (t) => { f.t.push(t - last); last = t; if (f.on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()`);
+  await p.eval(`(() => { const f = (window.__frames = { on: true, t: [], eased: false }); let last = performance.now();
+    const tick = (t) => { f.t.push(t - last); last = t; f.eased ||= document.querySelector('[data-phone-keys]').getAnimations().length > 0; if (f.on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()`);
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(a, 1, 0)] });
   await sleep(30);
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(a, 1, 0), at(b, 1, 1)] });
@@ -138,14 +139,12 @@ async function pinchOn(p, a, b, ratio, { steps, stepMs, mid = null }) {
   const x0 = await lcdX();
   let hint = 0;
   let pressed = 0;
-  let eased = false;
   const scales = [];
   for (let i = 1; i <= steps; i++) {
     const k = 1 + ((ratio - 1) * i) / steps;
     await p.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [at(a, k, 0), at(b, k, 1)] });
     const f = await boxFacts(p);
     hint = Math.max(hint, Math.abs(f.hint - 1));
-    eased ||= f.easing > 0;
     if (scales.at(-1) !== f.scale) scales.push(f.scale);
     pressed = Math.max(pressed, f.keys);
     if (mid && i === Math.round(steps / 2)) await mid();
@@ -153,9 +152,9 @@ async function pinchOn(p, a, b, ratio, { steps, stepMs, mid = null }) {
   }
   await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await sleep(SETTLED_MS);
-  const frames =
+  const { eased, ...frames } =
     await p.eval(`(() => { const f = window.__frames; f.on = false; const t = f.t.slice(1).sort((a, b) => a - b);
-    return { n: t.length, p95: Math.round(t[Math.floor(t.length * 0.95)] * 10) / 10, max: Math.round(t[t.length - 1] * 10) / 10 }; })()`);
+    return { eased: f.eased, n: t.length, p95: Math.round(t[Math.floor(t.length * 0.95)] * 10) / 10, max: Math.round(t[t.length - 1] * 10) / 10 }; })()`);
   const drift = Math.round(Math.abs((await lcdX()) - x0) * 10) / 10;
   return {
     before,
@@ -177,8 +176,8 @@ const SETTLED_MS = 450;
  *  on a control (a Start, a menu title, a checkbox, a connector, a button, the View button or its sheet's controls)
  *  scrolls and changes nothing; a tap acts once; a finger held on a key's row holds it until it lifts; every control of
  *  Actions and Configuration is 44 × 44 px; sheets close as drawn (a tap on the scrim, or ✕ at full width); a dialog
- *  closes by a tap outside; a finger on the phone presses its key once, on a sheet over it none; a pinch steps the size
- *  one whole step past each threshold, eased, the display's centre still, no key pressed; no control's words are
+ *  closes by a tap outside; a finger on the phone presses its key once, on a sheet over it none; two fingers have the phone
+ *  follow them and lay it out once, as they lift, at a whole step, eased, the display's centre still, no key pressed; no control's words are
  *  selectable; a double tap never zooms; turned on its side, the open section still scrolls. */
 export async function touchApp({ page, url, devices: ids, shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
@@ -574,9 +573,8 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         edges: [k2.keyEdges, k3.keyEdges],
       });
 
-      // two fingers pinched on the phone's screen, slowly closer and quickly apart: never a free size (one step past
-      // each threshold, each eased in, a few percent of hint between, the display's centre staying put), ending on a
-      // step with no key pressed
+      // two fingers pinched on the phone's screen, slowly closer and quickly apart: the phone follows them, laid out as
+      // it was until they lift, then once at a whole step, eased in, the display's centre staying put, no key pressed
       const lcd = await p.eval(`(() => { const r = document.querySelector('[data-lcd]').getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
       const settled = (r, ratio) => {
@@ -587,8 +585,9 @@ export async function touchApp({ page, url, devices: ids, shots }) {
           r.after.easing === 0 &&
           r.after.hint === 1 &&
           Math.abs(r.after.w - r.after.lw) < 1 &&
-          r.hint <= 0.041 &&
-          r.scales.every((x) => Number.isInteger(x)) &&
+          r.hint > 0.05 &&
+          r.hint <= Math.abs(ratio - 1) + 0.041 &&
+          r.scales.every((x) => x === r.before.scale) &&
           (n === r.before.scale || r.eased) &&
           r.drift <= 2 &&
           r.pressed === 0 &&

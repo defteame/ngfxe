@@ -22,7 +22,7 @@ import type { AppState, AppStore, PhoneSession } from "../../../store/store";
 import { SizeMotion } from "./sizeMotion";
 
 export class StageTransition implements RoomKeeper {
-  /** The phone's size in motion: a pinch's steps go to the store (`setScale`). */
+  /** The phone's size in motion: a pinch's step goes to the store (`setScale`). */
   readonly motion: SizeMotion;
   /** The room's changes so far: kept here, for a turn may bring another view of the phone with its first step. */
   readonly changes = new RoomChanges();

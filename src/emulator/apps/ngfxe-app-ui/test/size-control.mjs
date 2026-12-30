@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `phone-size-control` scene: on a phone's window (the phone's shell), the size in the View sheet opened by
 // the View button at the stage's foot (a stepper, *Screen size*: its steps at its ends, Fit and the real size between);
-// a finger's steps; two fingers on two keys; a pinch that steps the size one whole step past each threshold; Ctrl with
+// a finger's steps; two fingers on two keys; a pinch that lays the phone out once, at the step it reached; Ctrl with
 // the wheel; the size kept per orientation. The page and the phone's size are the harness's (e2e.mjs's `page`, `sized`,
 // `sizedWhen`, `tap`); the driving is drive.mjs's.
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
@@ -116,8 +116,8 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
       "both keys let go",
     );
     // two fingers: the first on the drawn 5 presses it, the second (off the keys) presses nothing and lets the 5 go;
-    // pinched, the size steps one step past each threshold (never a free size: it stands at whole steps, walked one by
-    // one) and, lifted, stays at the step reached; pinched again, spread back to the fit
+    // pinched, the phone follows the fingers as it stands, and lifted it is laid out at the step they reached (never a
+    // free size); pinched again, spread back to the fit
     const finger = (x, id) => ({ x, y: five.y, id });
     await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger(five.x, 0)] });
     const pressed = await until(
@@ -266,9 +266,8 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         after.phone.keys_down.length === 0 &&
         pinched === pinchStepOf(fit * 0.6, fit) &&
         spread === fit &&
-        steps.every(
-          (x, i) => Number.isInteger(x) && x >= pinched && x <= fit && (i === 0 || Math.abs(x - steps[i - 1]) <= 1),
-        ) &&
+        // laid out only as the fingers lift: twelve moves at the fit, twelve at the size pinched to
+        steps.every((x, i) => x === (i < 12 ? fit : pinched)) &&
         zoom === 1 &&
         wheelTaken &&
         wheeled.scale === fit - 1 &&

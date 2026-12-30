@@ -1378,6 +1378,27 @@ fn a_finger_draws_on_a_display_that_takes_touch() {
     }
 }
 
+/// Two fingers on the phone (`pinch`), on the demo core's phone of one wide display, in a phone's window: the phone
+/// follows them, is laid out once as the first lifts and joins on without a jump; a third finger, the window turned, the
+/// page hidden or left and a touch taken end it cleanly, and the pen then touches its own pixel.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn two_fingers_size_the_phone_and_leave_nothing_behind() {
+    let test = "web_app::two_fingers_size_the_phone_and_leave_nothing_behind";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    // the scene sets the query
+    for r in e2e(&node, &serve(&dist), &[], &["pinch"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// What the phone wants (`asks`), on the demo core with the camera and the microphone in use and the compass
 /// calibrating, in an old small phone's window (320 px), a newer one's, a tablet's and a desktop's: one at a time in
 /// the strip at the stage's foot, what the browser asks about first and the next as that is answered or folds into its
