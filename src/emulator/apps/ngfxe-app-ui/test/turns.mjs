@@ -99,7 +99,7 @@ const READ = `(() => {
     bar: [...document.querySelectorAll("[data-bar-toggle]")].filter((e) => shown(e) && e.contains(at(e))).length,
     keys: [...phone.querySelectorAll("[data-key]")].filter(shown).map((e) => ({ id: e.dataset.key, cap: e.dataset.look === "cap", ...box(e) })),
     pads: [...phone.querySelectorAll("[data-pad]")].filter(shown).map((e) => ({ id: "a pad", ...box(e) })),
-    signs: [...document.querySelectorAll("[data-pill], [data-lid-edge]")].filter(shown).map((e) => ({ id: "the sign of " + (e.dataset.pill ?? "the lid"), ...box(e) })),
+    signs: [...document.querySelectorAll("[data-pill], [data-lid-handle]")].filter(shown).map((e) => ({ id: "the sign of " + (e.dataset.pill ?? "the lid"), ...box(e) })),
     // the arrow's own place while the bar is away, else the bar
     over: [...document.querySelectorAll("[data-bar-corner][data-away], footer[data-status-line]")].filter(shown).map(box),
     scroll: [scrollX, scrollY, root.scrollWidth - innerWidth, root.scrollHeight - innerHeight],
