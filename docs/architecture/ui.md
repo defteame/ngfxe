@@ -772,9 +772,11 @@ browser holds back always stays.
 One arrow hides the bars and brings them back, on every page and for every phone (`shell/BarCorner.tsx`): *Hide bar* and
 *Show bar*. It stands in the page's corner, at the end of the phone's bar or of the status bar, and stays there when the
 bar goes. Its sign is a chevron without a ground of its own that points the way the bar goes, and as the bar slides it
-folds over, to point the way the bar comes. Hidden, it leaves the phone all but a slim strip of the edge, along a side one
-that ends where the phone's drawn keys begin; under a finger a half round stands on that edge. Nothing else brings a bar
-back: no time that passes, no tap on the stage. A bar that shows has its own row, so it never covers a key or a display.
+folds over, to point the way the bar comes. While the bar is hidden the chevron has a rim in the stage's colour, by which
+it stands out from a phone's case that reaches under it. Hidden, it leaves the phone all but a slim strip of the edge,
+along a side one that ends where the phone's drawn keys begin; under a finger a half round stands on that edge. Nothing
+else brings a bar back: no time that passes, no tap on the stage. A bar that shows has its own row, so it never covers a
+key or a display.
 One rule says when it shows (`barsOf` in `shared/layout/shell.ts`):
 
 - on a phone's window as the person last left it, one choice for all phones, kept in the browser;

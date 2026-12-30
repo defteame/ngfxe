@@ -230,6 +230,19 @@
   transform: scaleY(-1);
 }
 
+/* the stage's own colour round the sign while the bar is hidden: unseen on the stage, and on a phone whose case reaches
+   under the sign what the sign stands out by, whatever that case's colour */
+.chevron .rim {
+  stroke: var(--stage);
+  stroke-width: 4;
+  stroke-opacity: 0;
+  transition-property: transform, stroke-opacity;
+}
+
+.corner[data-away] .rim {
+  stroke-opacity: 1;
+}
+
 /* what of this device is live, in the chevron's place: solid, so it is seen on the stage and on a phone's case alike, and
    no deeper than the hidden bar's place. Two signs lie along the edge and end where one alone does: past it is the end of
    the glass, or a phone's keys */

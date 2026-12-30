@@ -6,6 +6,9 @@
 // appears in both and does the same; the appearance is the View sheet's on a phone and the Settings menu's on the
 // desktop.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -817,6 +820,14 @@ describe("the phone's bar hidden", () => {
     // its sign is one drawing beside it, folded over by its style
     expect(tab.querySelectorAll("svg")).toHaveLength(1);
     expect(toggle.querySelector("svg")).toBeNull();
+    // beneath it the same line, wider and in the stage's colour, while the bar is hidden: a phone's case that reaches
+    // under the sign may be of the sign's own colour
+    const [rim, sign] = [...tab.querySelectorAll("path")];
+    expect(must(rim)).toHaveAttribute("data-bar-rim");
+    expect(must(rim).getAttribute("d")).toBe(must(sign).getAttribute("d"));
+    const sheet = readFileSync(join(import.meta.dirname, "BarCorner.module.css"), "utf8").replace(/\s+/g, " ");
+    expect(sheet).toContain(".chevron .rim { stroke: var(--stage); stroke-width: 4; stroke-opacity: 0;");
+    expect(sheet).toContain(".corner[data-away] .rim { stroke-opacity: 1; }");
     expect(document.querySelector("[data-status-line]")).toBe(line);
     expect(document.querySelector("[data-bars-away]")).not.toBeNull();
     const holder = must(line.closest("[inert]"));

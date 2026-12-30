@@ -26,6 +26,9 @@ import { HeldBadge } from "./HeldBadge";
 /** Its words by what a press does. */
 export const BAR_WORDS = { hide: "Hide bar", show: "Show bar" } as const;
 
+/** Its sign, and the rim beneath it. */
+const CHEVRON = "M0 .5 8 7.5 16 .5";
+
 export function BarCorner() {
   const store = useAppStore();
   const ui = usePhoneUi();
@@ -70,7 +73,8 @@ export function BarCorner() {
       <span className={styles.sign} aria-hidden="true" data-bar-sign="">
         {live === null ? (
           <svg viewBox="0 0 16 8" className={styles.chevron}>
-            <path d="M0 .5 8 7.5 16 .5" />
+            <path className={styles.rim} d={CHEVRON} data-bar-rim="" />
+            <path d={CHEVRON} />
           </svg>
         ) : (
           <span className={styles.live} data-live-sign={live}>

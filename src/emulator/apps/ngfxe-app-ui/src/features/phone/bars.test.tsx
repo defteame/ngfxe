@@ -283,7 +283,7 @@ describe("a camera or a microphone of this device in use", () => {
     act(() => {
       setImmersiveFrom(h.store.getState(), true);
     });
-    const chevron = () => document.querySelectorAll("[data-bar-sign] path[d^='M0 .5']").length;
+    const chevron = () => document.querySelectorAll("[data-bar-sign] path[d^='M0 .5']:not([data-bar-rim])").length;
     expect([said(), arrow(), chevron()]).toEqual([[], "Show bar", 1]);
     use(h, null, "Microphone");
     expect([said(), arrow(), chevron()]).toEqual([["microphone"], "Show bar, microphone in use", 0]);
