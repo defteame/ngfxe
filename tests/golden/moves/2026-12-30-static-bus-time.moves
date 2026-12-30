@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-30): the OMAP1510's accesses to its DiskOnChip take the time the bus's registers set, and its
+# watchdog is stopped before Nokia's loader runs. It is the OMAP1510 node's behaviour 2.
+#
+# The traffic controller holds a static memory's chip select for as many cycles as the select's register says [C:doc:
+# SPRU673 3.2.5, 3.2.8], for the DiskOnChip of the 9500 and the 7710 eight of 75 MHz [C:fw]. Here an access took none.
+#
+# The watchdog runs from every reset and gives its user 19.57 s to stop it or to load it anew [C:doc: SPRU682A 2.2]. No
+# loader does either [C:fw]; the operating system stops it, later [C:fw]. With the bus's time the 7710's loader ends
+# after those 19.57 s [C:run], so the boot code before it, which is in no package, must have dealt with it [S].
+#
+# The 7710 comes to the pages of its first start later with it: touched as early as before, it left its assistant for
+# the next start [C:run]. So the factory presses later there, and on the 9500 too, whose control panel stays white for
+# longer than the factory waited. The 9500's die is the same with the old times and with the new.
+#
+# The two dies the factory makes, made twice each, both times alike:
+#
+#   9500 RA-2 4.55.01: 0cdd331c30b075db8e1483cf45f0be49881b1938461b00af3381d75d3550c5ca -> effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54
+#   7710 RM-12 4.10.0: 9241ba942971fdbd83649baed4b97e5b119369caf818d76720ecdbade8fcf567 -> 44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5
+#
+# No golden runs on a build of this node: no line here.

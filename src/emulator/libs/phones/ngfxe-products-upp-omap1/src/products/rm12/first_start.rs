@@ -18,9 +18,12 @@
 //! none, it says "Date and time incorrect. Update settings?", as it does on every network with that box left empty
 //! \[C:run\].
 //!
-//! The times leave seconds behind each page: when one comes moves by some with every change of the emulator. The
-//! display's light goes out 30 s after the last touch or key, and the next touch only lights it \[C:run\], so an empty
-//! place is touched first where the wait is longer.
+//! The times leave room, as every change of the emulator moves a page by some seconds: the marks stand for 16 s before
+//! the first touch, the assistant's page for 37 s, the desk for 60, and what answers a touch or a key, within a second,
+//! for seven and more \[C:run\]. The marks are not to be touched too soon: with the last at 138.5 s the phone went to its
+//! desk and left the assistant for its next start, with the last at any of nine times from 143 to 161 s it asked at once
+//! \[C:run\]. The display's light goes out 30 s after the last touch or key, and the next touch only lights it
+//! \[C:run\], so an empty place is touched first where the wait is longer.
 
 use ngfxe_desc::{FirstKey, FirstStartRule};
 
@@ -36,20 +39,20 @@ const fn light(after_ms: u32) -> FirstKey {
 /// The 7710's: its touch screen, and the power key.
 static RM12: [FirstKey; 11] = [
     // the four marks
-    touch(128_000, 64, 32),
-    touch(3_500, 576, 288),
-    touch(3_500, 64, 288),
-    touch(3_500, 576, 32),
+    touch(136_000, 64, 32),
+    touch(8_000, 576, 288),
+    touch(8_000, 64, 288),
+    touch(8_000, 576, 32),
     // "Setup, Auto-update": its box, empty in a new phone, so that the network sets the clock and its person is not
     // asked to; Finish, and Finish to "will save the changes"
-    light(56_500),
-    touch(3_500, 147, 146),
-    touch(3_500, 573, 246),
-    touch(4_000, 264, 240),
+    light(50_000),
+    touch(5_000, 147, 146),
+    touch(10_000, 573, 246),
+    touch(10_000, 264, 240),
     // the desk: the list of profiles, "Switch off!" marked, and its OK
     light(65_500),
-    FirstKey::key(3_500, "power"),
-    touch(5_000, 207, 247),
+    FirstKey::key(5_000, "power"),
+    touch(10_000, 207, 247),
 ];
 
 /// The 7710's first start. The clock it leaves is not the die's, but the network sets a new one.

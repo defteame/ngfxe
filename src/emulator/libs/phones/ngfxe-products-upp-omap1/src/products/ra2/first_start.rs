@@ -17,8 +17,10 @@
 //! counter stands at 0, and its network sets the clock; without one it counts on from 1 January 2005, 00:00, and says
 //! nothing \[C:run\].
 //!
-//! The times leave room: the languages stand from 60 s after the start, the list of cities 1.5 s after its key, each
-//! other page within half a second, the card's form within two \[C:run\].
+//! The times leave room: the languages stand from 62 s after the start, the list of cities 2.3 s after its key, the
+//! card's form 3 s after its key, the control panel's folders 10 s after theirs, its page white until then, and each
+//! other page within a second \[C:run\]. The two pages with the time are left before the clock's next minute, at 120 s and
+//! at 243 s: their OK sets the clock to what they show \[C:run\].
 
 use ngfxe_desc::{ClockLeft, FirstKey, FirstStartRule};
 
@@ -37,31 +39,31 @@ static RA2: [FirstKey; 25] = [
     key(1_000, "kb-d"),
     key(4_000, "cba1"),
     // the time and the date
-    key(10_000, "cba1"),
+    key(9_000, "cba1"),
     // "My contact card", then its empty form
     key(10_000, "cba1"),
     key(12_000, "cba1"),
     // "Startup completed"
-    key(18_000, "cba1"),
+    key(15_000, "cba1"),
     // the desk, from Personal to Tools, which opens
     key(15_000, "kb-right"),
-    key(1_500, "kb-right"),
-    key(1_500, "kb-right"),
-    key(1_500, "cba1"),
+    key(2_000, "kb-right"),
+    key(2_000, "kb-right"),
+    key(2_000, "cba1"),
     // the control panel, whose page stays white for some seconds; General; Date and time
-    key(4_000, "cba1"),
-    key(12_000, "cba1"),
-    key(7_000, "cba1"),
+    key(10_000, "cba1"),
+    key(20_000, "cba1"),
+    key(9_000, "cba1"),
     // "Auto time update", the third row: On, Done, and the note's OK
-    key(4_000, "kb-down"),
-    key(1_500, "kb-down"),
-    key(1_500, "kb-right"),
-    key(1_500, "cba4"),
-    key(4_000, "cba1"),
+    key(7_000, "kb-down"),
+    key(2_500, "kb-down"),
+    key(2_500, "kb-right"),
+    key(2_500, "cba4"),
+    key(8_000, "cba1"),
     // "Close folder", then "Exit" twice: the desk
-    key(4_000, "cba4"),
-    key(4_000, "cba4"),
-    key(4_000, "cba4"),
+    key(8_000, "cba4"),
+    key(8_000, "cba4"),
+    key(8_000, "cba4"),
 ];
 
 /// The 9500's first start: its keys, and what it leaves in the clock's registers.

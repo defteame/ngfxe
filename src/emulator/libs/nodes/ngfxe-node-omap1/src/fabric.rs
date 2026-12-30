@@ -45,10 +45,11 @@ use crate::infrared;
 use crate::keys::pulled_down;
 use crate::late_words::Late;
 use crate::links::{self, Links};
-use crate::map::{CONFIG, DSP_CLKM, MPUI};
+use crate::map::{CONFIG, DSP_CLKM, MPUI, TRAFFIC};
 use crate::screens::Picture;
 use crate::sdram::{Rows, Sdram};
 use crate::sound;
+use crate::static_bus::Selects;
 
 /// The fabric's known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -65,7 +66,8 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // the SDRAM alone has waits, behind the MPU's caches; another memory's and a peripheral's are none
+    // the SDRAM and the static memories' bus have waits, behind the MPU's caches; the on-chip memory's and a
+    // peripheral's are none
     Fidelity {
         device: "memory-waits",
         rung: Rung::L1,
@@ -116,6 +118,8 @@ pub struct Fab {
     pub(crate) sdram: Sdram,
     /// The rows it has open.
     pub(crate) rows: Rows,
+    /// What the static memories' bus takes, by those clocks and its registers. Not state.
+    selects: Selects,
     /// The MPU's clock changed and the core has not been told.
     pub mpu_clock: Option<ClockDomain>,
     /// The clock manager gave the MPU its clock back, and the core has not been told.
@@ -170,6 +174,7 @@ impl Fab {
             tree,
             sdram: tree.sdram(),
             rows: Rows::NONE,
+            selects: Selects::default(),
             view,
             stores,
             cx,
@@ -562,6 +567,7 @@ impl Fab {
         if tree != self.tree {
             self.tree = tree;
             self.sdram = tree.sdram();
+            self.selects = Selects::default();
             self.d.set_clocks(&tree, now, &mut self.cx.fx);
             self.drain();
             self.mpu_clock = Some(tree.mpu);
@@ -904,6 +910,7 @@ impl Fab {
     pub(crate) fn loaded(&mut self) {
         self.tree = self.d.tree();
         self.sdram = self.tree.sdram();
+        self.selects = Selects::default();
         self.d.wire_clocks(&self.tree);
         self.mpu_clock = None;
         self.woken = false;
@@ -932,16 +939,6 @@ fn memory<'a>(view: &View<Le>, stores: &'a Stores, pa: u32, len: u32) -> Option<
     }
     let at = b.offset.wrapping_add(off) as usize;
     stores.bytes(b.store).get(at..at.checked_add(len as usize)?)
-}
-
-/// What the MPU's `access` at `pa` outside its caches takes: the SDRAM alone has waits.
-#[inline]
-pub(crate) fn outside(sdram: &Sdram, rows: &mut Rows, pa: u32, access: Outside) -> Cost {
-    if pa.wrapping_sub(crate::SDRAM_BASE) < crate::SDRAM_MOST {
-        sdram.takes(access, rows.opens(pa))
-    } else {
-        Cost::NONE
-    }
 }
 
 impl StepCrossing for Fab {
@@ -1027,9 +1024,18 @@ impl ArmBus for Fab {
         self.plain() && self.view.write_plain(&mut self.stores, pa, Self::width(size), value)
     }
 
+    /// The SDRAM and the static memories' bus have waits; the rest has none here.
     #[inline]
     fn outside(&mut self, pa: u32, access: Outside) -> Cost {
-        outside(&self.sdram, &mut self.rows, pa, access)
+        if pa.wrapping_sub(crate::SDRAM_BASE) < crate::SDRAM_MOST {
+            self.sdram.takes(access, self.rows.opens(pa))
+        } else if pa < crate::SDRAM_BASE {
+            let (kept, tree) = (&self.d.kept[TRAFFIC], &self.tree);
+            self.selects
+                .takes(pa, access, |off| kept.get(off), |n| tree.traffic_eighths(8 * n))
+        } else {
+            Cost::NONE
+        }
     }
 
     #[inline(always)]

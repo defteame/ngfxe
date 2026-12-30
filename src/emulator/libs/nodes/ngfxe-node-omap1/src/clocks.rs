@@ -71,15 +71,19 @@ impl Tree {
         }
     }
 
+    /// `n` eighths of the traffic controller's cycle in eighths of the MPU's, to the nearest.
+    #[must_use]
+    pub fn traffic_eighths(&self, n: u32) -> u32 {
+        let ((mpu, per_mpu), (traffic, per_traffic)) = (self.mpu.ratio(), self.traffic.ratio());
+        let over = u128::from(per_traffic) * u128::from(mpu);
+        let eighths = u128::from(n) * u128::from(traffic) * u128::from(per_mpu);
+        ((eighths + over / 2) / over.max(1)) as u32
+    }
+
     /// What the SDRAM takes in eighths of the MPU's cycle.
     #[must_use]
     pub fn sdram(&self) -> Sdram {
-        let ((mpu, per_mpu), (traffic, per_traffic)) = (self.mpu.ratio(), self.traffic.ratio());
-        let over = u128::from(per_traffic) * u128::from(mpu);
-        let of = |n: u32| {
-            let eighths = u128::from(n) * u128::from(traffic) * u128::from(per_mpu);
-            ((eighths + over / 2) / over.max(1)) as u32
-        };
+        let of = |n: u32| self.traffic_eighths(n);
         Sdram {
             line: of(SDRAM.line),
             read: of(SDRAM.read),

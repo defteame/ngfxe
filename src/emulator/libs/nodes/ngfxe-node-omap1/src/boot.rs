@@ -21,6 +21,12 @@
 //!   there. The images' texts are in their headers ([`crate::images::versions`]). The 7710's loader sends no such list
 //!   and reads nothing there.
 //!
+//! - The MPU's watchdog \[C:doc: SPRU682A §2.1, §2.2\]: it runs from every reset, and whoever comes first has 19.57 s to
+//!   stop it or to load it anew. The 9500's loader and the 7710's do neither: they hold neither its address nor its
+//!   keys \[C:fw\]. The operating system's start stops it \[C:fw: `0x50000358`\]. The 7710's loader needs longer than
+//!   those 19.57 s to check its 14 MB image, to unpack it and to copy it \[C:run\]. So the code before it must have
+//!   dealt with the watchdog \[S\]. The program stops it, as the system does.
+//!
 //! The program writes those registers, waits for the DPLL's lock and 2 ms more, sends the status, takes frames until the
 //! boot command comes and enters the loader. Without the command for 200 ms it sends the status again, four times in
 //! all, as the loader does with its own frames \[S\], and then enters the loader all the same.
@@ -289,7 +295,10 @@ pub fn start(image: Box<[u8]>, load: u32, entry: u32) -> Start {
     let mut then = HANDSHAKE;
     then[ENTRY_WORD] = entry;
     Start {
-        pieces: alloc::vec![(load, image), (AT, program(&then, CLOCKS.iter().chain(&UART)))],
+        pieces: alloc::vec![
+            (load, image),
+            (AT, program(&then, NO_WATCHDOG.iter().chain(&CLOCKS).chain(&UART))),
+        ],
         entry: AT,
         regs: Vec::new(),
         at_reset: true,

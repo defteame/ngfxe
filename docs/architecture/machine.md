@@ -612,6 +612,15 @@ No register that selects a timer's clock was found. Before Timer5's first start 
 4 of the system controller's `SCR`, waits for bit 25 of its clock status and clears bit 15, and changes none of them
 again; what they switch is unknown.
 
+#### The OMAP1510 node's numbers
+
+`ngfxe-node-omap1`'s `BEHAVIOUR`. No golden runs on a build of this node.
+
+| Number | What changed |
+|---|---|
+| 1 | the first machine: the application processor of the 9500 and the 7710, beside their modem on the UPP node |
+| 2 | an access to the static memories' bus takes the time its chip select's register sets, on both phones 107 ns to the DiskOnChip, where it took none. The processor's watchdog is stopped before Nokia's loader runs. Known: it bites 19.57 s after a reset, no loader stops it or serves it, the operating system stops it later, and the 7710's loader takes longer than that with the bus's time. Concluded: the DiskOnChip's boot code, which is in no firmware package, must have dealt with it. Both phones' dies moved ([`2026-12-30-static-bus-time`](../../tests/golden/moves/2026-12-30-static-bus-time.moves)) |
+
 ## Determinism
 
 The same image, die, options and inputs give the same bytes anywhere:

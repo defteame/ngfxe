@@ -23,7 +23,7 @@ use ngfxe_node_omap1::levers;
 use ngfxe_node_omap1::map::CONFIG;
 use ngfxe_node_omap1::mpu_xlat_setup::{MpuXlatMode, MpuXlatSetup};
 use ngfxe_node_omap1::screens::Port;
-use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, SDRAM_BASE, TIME_BASE};
+use ngfxe_node_omap1::{DOC_SLOT, MMC_SLOT, Omap1Node, REFERENCE_TICKS, SDRAM_BASE, TIME_BASE};
 use ngfxe_part_audio::aic23b;
 use ngfxe_part_mem::docg3::{self, reg};
 use support::{bytes, ms};
@@ -1112,6 +1112,37 @@ fn a_translated_program_leaves_the_state_of_the_interpreted_one() {
     assert!(ran > 500 && differ == 0, "{ran} runs, {differ} differ\n{report}");
 }
 
+/// `EMIFS_CS0_CONFIG`: how long an access to the DiskOnChip takes, after a reset 100 cycles of 12 MHz and more.
+const CS0_CONFIG: u32 = 0xFFFE_CC10;
+
+/// A read of the DiskOnChip takes the time its chip select's register sets: 8 wait states more of a clock halved are 16
+/// cycles more of the traffic controller's.
+#[test]
+fn a_read_of_the_disk_on_chip_takes_what_its_chip_select_is_set_to() {
+    const CYCLES: u32 = 400_000;
+    let cycles = |config: u32| {
+        let mut p = Asm::default();
+        p.load(0, docg3::REG_BASE)
+            .load(2, RESULT)
+            .load(4, CS0_CONFIG)
+            .load(3, config)
+            .str(3, 4, 0)
+            .mov(7, 0);
+        let again = p.here();
+        p.ldrh(3, 0, reg::CHIP_ID).add(7, 1).str(7, 2, 0).branch(14, again);
+        let start = Start {
+            pieces: vec![(CODE, bytes(&p.done()))],
+            entry: CODE,
+            ..Start::default()
+        };
+        let mut n = support::doc_node_of(start, LaidMedia::default()).unwrap();
+        run(&mut n, Time(u64::from(CYCLES) * REFERENCE_TICKS));
+        f64::from(CYCLES) / f64::from(word(&n, RESULT))
+    };
+    let more = cycles(0x10A1) - cycles(0x1021);
+    assert!((more - 16.0).abs() < 0.1, "{more} cycles more");
+}
+
 /// A program of the privileged mode with the MMU on that resets the DiskOnChip's flash and waits for it, reads and writes
 /// its registers and its data port, and reads the 32 kHz timer's count, again and again.
 fn reaches_devices() -> Omap1Node {
@@ -1140,6 +1171,7 @@ fn reaches_devices() -> Omap1Node {
         .load(1, TIMER32K)
         .load(2, RESULT)
         .load(9, DOC + docg3::DATA);
+    p.load(4, CS0_CONFIG).mov(3, 0).str(3, 4, 0);
     p.mov(3, 40).str(3, 1, 0).mov(3, 3).str(3, 1, 8).mov(7, 0).mov(6, 0);
     put(&mut p, &[(reg::MODE, 0x05), (reg::MODE_CONFIRM, 0xFA), (reg::NOP, 0)]);
     let outer = p.here();

@@ -29,11 +29,11 @@
             }
           ],
           "no_content": true,
-          "die": "9241ba942971fdbd83649baed4b97e5b119369caf818d76720ecdbade8fcf567",
+          "die": "44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5",
           "dies": [
             {
               "id": "rm12-v02300",
-              "sha256": "9241ba942971fdbd83649baed4b97e5b119369caf818d76720ecdbade8fcf567",
+              "sha256": "44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5",
               "product_file": false,
               "runs_fully_with": null
             }
@@ -80,11 +80,11 @@
             }
           ],
           "no_content": true,
-          "die": "0cdd331c30b075db8e1483cf45f0be49881b1938461b00af3381d75d3550c5ca",
+          "die": "effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54",
           "dies": [
             {
               "id": "ra2-v4.55.01",
-              "sha256": "0cdd331c30b075db8e1483cf45f0be49881b1938461b00af3381d75d3550c5ca",
+              "sha256": "effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54",
               "product_file": false,
               "runs_fully_with": null
             }

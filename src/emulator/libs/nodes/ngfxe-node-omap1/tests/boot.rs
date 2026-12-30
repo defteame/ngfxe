@@ -8,7 +8,9 @@
 mod support;
 
 use ngfxe_emu_core::{LinkItem, Node as _, NodeRun as _, PortId, RunExit, Time};
-use ngfxe_ip_omap::omap1::clocks::status::POR;
+use ngfxe_ip_omap::omap1::clocks::status::{ARM_WDRST, POR};
+use ngfxe_ip_omap::omap1::watchdog;
+use ngfxe_node_omap1::config::Start;
 use ngfxe_node_omap1::links::port;
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE, TIME_BASE, boot};
 use support::{bytes, joined_node_of, ms};
@@ -105,4 +107,101 @@ fn without_a_boot_command_the_loader_starts_after_four_statuses() {
     let mut n = node();
     assert_eq!(run(&mut n, ms(810)), NOTHING);
     assert!(started(&n));
+}
+
+/// `loader` started by the boot command, at once.
+fn commanded(loader: &[u32]) -> Omap1Node {
+    let mut n = joined_node_of(boot::start(bytes(loader), LOADER, LOADER + 4), false);
+    n.deliver(port::CTS, LinkItem::Level(false));
+    assert_eq!(run(&mut n, ms(5)), STATUS);
+    for b in [0xF0, 0x02, 0x03, 0x00] {
+        n.deliver(port::DATA, LinkItem::char(b, CHARACTER));
+        let next = Time(n.now().0 + u64::from(CHARACTER));
+        assert_eq!(run(&mut n, next), NOTHING);
+    }
+    n
+}
+
+/// The word at `at`.
+fn word(n: &Omap1Node, at: u32) -> u32 {
+    u32::from_le_bytes(n.fab().peek(at, 4).unwrap().try_into().unwrap())
+}
+
+/// The watchdog bites 19.57 s after a reset. A loader can take longer: the start has stopped it. One entered with
+/// nothing before it is cut off.
+#[test]
+fn a_loader_has_more_time_than_the_watchdog_gives() {
+    // counts its starts and sleeps
+    let loader = [
+        0xEAFF_FFFE, // b    .
+        0xE59F_0014, // ldr  r0, =SIGN
+        0xE590_1000, // ldr  r1, [r0]
+        0xE281_1001, // add  r1, r1, #1
+        0xE580_1000, // str  r1, [r0]
+        0xE3A0_0000, // mov  r0, #0
+        0xEE07_0F90, // rest: mcr p15, 0, r0, c7, c0, 4
+        0xEAFF_FFFD, // b    rest
+        SIGN,
+    ];
+    let mut n = commanded(&loader);
+    run(&mut n, ms(45_000));
+    assert_eq!(word(&n, SIGN), 1, "one start");
+
+    let alone = Start {
+        pieces: vec![(LOADER, bytes(&loader))],
+        entry: LOADER + 4,
+        regs: Vec::new(),
+        at_reset: true,
+    };
+    let mut n = joined_node_of(alone, false);
+    run(&mut n, ms(19_560));
+    assert_eq!(word(&n, SIGN), 1);
+    run(&mut n, ms(19_580));
+    assert_eq!(word(&n, SIGN), 2, "bitten");
+    assert_ne!(n.fab().d.clkm.sysst & ARM_WDRST, 0);
+}
+
+/// Software can make it a watchdog again, as the 7710's does \[C:fw\]: it bites once nothing serves it any more.
+#[test]
+fn a_watchdog_the_software_starts_again_bites_when_it_is_left_alone() {
+    let loader = [
+        0xEAFF_FFFE, // b    .
+        0xE59F_0048, // ldr  r0, =SIGN
+        0xE590_1000, // ldr  r1, [r0]
+        0xE281_1001, // add  r1, r1, #1
+        0xE580_1000, // str  r1, [r0] ; the starts
+        0xE59F_203C, // ldr  r2, =the watchdog
+        0xE3A0_3902, // mov  r3, #0x8000
+        0xE1C2_30B8, // strh r3, [r2, #8] ; TIMER_MODE: a watchdog
+        0xE3A0_4028, // mov  r4, #40
+        0xE204_5001, // serve: and r5, r4, #1
+        0xE285_5010, // add  r5, r5, #0x10
+        0xE1C2_50B4, // strh r5, [r2, #4] ; LOAD_TIM: some 5 ms
+        0xE3A0_6A02, // mov  r6, #0x2000
+        0xE256_6001, // wait: subs r6, r6, #1
+        0x1AFF_FFFD, // bne  wait
+        0xE254_4001, // subs r4, r4, #1
+        0x1AFF_FFF7, // bne  serve
+        0xE580_1004, // str  r1, [r0, #4] ; served, in this start
+        0xE3A0_0000, // mov  r0, #0
+        0xEE07_0F90, // rest: mcr p15, 0, r0, c7, c0, 4
+        0xEAFF_FFFD, // b    rest
+        SIGN,
+        watchdog::BASE,
+    ];
+    let mut n = commanded(&loader);
+    let mut begun = None;
+    while word(&n, SIGN + 4) == 0 {
+        assert!(n.now() < ms(500), "not served to the end");
+        let next = Time(n.now().0 + ms(1).0);
+        run(&mut n, next);
+        begun = begun.or((word(&n, SIGN) == 1).then(|| n.now()));
+    }
+    assert!(n.now().0 - begun.unwrap().0 > ms(10).0, "longer than one wait of it");
+    assert_eq!(word(&n, SIGN), 1, "none while it is served");
+    let bitten = |n: &Omap1Node| n.fab().d.clkm.sysst & ARM_WDRST != 0;
+    assert!(!bitten(&n));
+    let soon = Time(n.now().0 + ms(10).0);
+    run(&mut n, soon);
+    assert!(bitten(&n), "once it is left alone");
 }

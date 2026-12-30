@@ -78,6 +78,7 @@ mod quiet;
 pub mod screens;
 pub mod sdram;
 pub mod sound;
+mod static_bus;
 pub mod usb;
 pub mod wiring;
 pub mod wlan;
@@ -159,5 +160,6 @@ pub mod masters {
 
 /// The machine-behaviour number of machines with this node. Raise it in the same commit as any change to such a
 /// machine's behaviour once a phone of the line is in a build people use: before that nobody keeps a snapshot, a log or
-/// an image of one. Keep it one `pub const` line: `cargo xtask images` reads it as text.
-pub const BEHAVIOUR: u32 = 1;
+/// an image of one. Keep it one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
+/// `docs/architecture/machine.md`.
+pub const BEHAVIOUR: u32 = 2;
