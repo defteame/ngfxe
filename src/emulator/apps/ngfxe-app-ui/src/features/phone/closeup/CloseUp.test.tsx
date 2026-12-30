@@ -575,12 +575,12 @@ describe("a phone held sideways in a phone's window", () => {
       const [nx = 0, ny = 0] = box(own());
       expect([nx + left, ny + top, ...held]).toEqual([x, y, ...size]);
       // nor has it a finger or a mouse that comes down there, on a key of its own or beside one, or on the display
-      const lcd = shownScene()?.scene.items[0]?.screens[0]?.box ?? { x: 0, y: 0, w: 0, h: 0 };
+      const glass = shownScene()?.scene.items[0]?.screens[0]?.box ?? { x: 0, y: 0, w: 0, h: 0 };
       const [keyX = 0, keyY = 0, keyW = 0, keyH = 0] = box(key("back"));
       for (const [clientX, clientY] of [
         [keyX + keyW / 2, keyY + keyH / 2],
         [keyX + 9, keyY - 1],
-        [lcd.x + lcd.w / 2, lcd.y + lcd.h / 2],
+        [glass.x + glass.w / 2, glass.y + glass.h / 2],
       ])
         for (const pointerType of ["touch", "mouse"])
           fireEvent.pointerDown(still() as HTMLElement, { clientX, clientY, button: 0, pointerId: 5, pointerType });
