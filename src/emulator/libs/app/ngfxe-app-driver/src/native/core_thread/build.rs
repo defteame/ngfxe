@@ -479,6 +479,7 @@ impl Core {
                 BuildProgress::Done {
                     key,
                     reference: built.reference,
+                    kept: built.cached,
                 }
             }
         };

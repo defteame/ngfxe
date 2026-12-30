@@ -1841,6 +1841,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
         files: Vec::new(),
         no_content: false,
         nai: None,
+        package_files: Vec::new(),
         die: String::new(),
         dies: Vec::new(),
         dsp: vec!["lle".into()],

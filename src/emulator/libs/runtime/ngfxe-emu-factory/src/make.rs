@@ -301,12 +301,27 @@ fn cached(r: &BuildRecipe, host: &dyn Host, key: &Key) -> Option<Box<Stamp>> {
     if sha256_hex(&die).to_string() != old.die.image.sha256 {
         return None;
     }
-    // and each of its other media beside it, with the stamp's bytes
-    let media = old.die.media.iter().all(|m| {
-        host.read(&medium_path(&r.build, &m.slot))
+    media_kept(host, &r.build, &old).then(|| Box::new(old))
+}
+
+/// Whether each of the die's other media lies beside it with the bytes its stamp `stamp` gives.
+fn media_kept(host: &dyn Host, build: &str, stamp: &Stamp) -> bool {
+    stamp.die.media.iter().all(|m| {
+        host.read(&medium_path(build, &m.slot))
             .is_some_and(|b| sha256_hex(&b).to_string() == m.image.sha256)
-    });
-    media.then(|| Box::new(old))
+    })
+}
+
+/// Whether the cache holds `r`'s reference die whole: its NOR by the digest its build pins, and beside it the other
+/// media its stamp names. Of a die written by a flash loader the stamp has to be there, since the NOR alone says
+/// nothing of the medium that loader wrote.
+pub(crate) fn holds_reference(r: &BuildRecipe, host: &dyn Host) -> bool {
+    let nor = |reference: &str| {
+        host.read(&die_path(&r.build))
+            .is_some_and(|b| sha256_hex(&b) == *reference)
+    };
+    r.die().is_some_and(nor)
+        && read_stamp(host, &r.build).map_or(r.loader.is_none(), |stamp| media_kept(host, &r.build, &stamp))
 }
 
 /// The die of `r`: from the cache when its key matches and its bytes are the stamp's, else made and cached. A recipe

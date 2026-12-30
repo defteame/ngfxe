@@ -523,6 +523,15 @@ describe("New from firmware files: what it takes, and a build's files in their s
     expect(built).toHaveBeenCalledTimes(1);
     await within(build).findByText(/^Built/, {}, { timeout: 3000 });
     expect(h.store.getState().library?.images.filter((i) => i.build === "ab12-0110-bare")).toHaveLength(1);
+    // a host that finds the image here is already the one these files make: nothing was made, and the card says so
+    const id = build.dataset.build ?? "";
+    const done = h.store.getState().builds[id];
+    if (done?.kind !== "done") throw new Error("not built");
+    act(() => {
+      h.store.setState((s) => ({ builds: { ...s.builds, [id]: { ...done, kept: true } } }));
+    });
+    expect(within(build).getByRole("status")).toHaveTextContent(/^Already up to date\.$/);
+    expect(within(build).getByRole("button", { name: /^Start a new phone instance from/ })).toBeEnabled();
   });
 
   it("has a version's card only while its installer is held: its × takes the card; the product file's, the file", async () => {

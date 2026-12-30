@@ -161,6 +161,12 @@ pub fn beside(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<
     Ok(out)
 }
 
+/// The name of the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`).
+#[must_use]
+pub fn type_file_name(designator: &str) -> String {
+    product_type_file_name(designator)
+}
+
 /// The folder under `root` that holds the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`). An early
 /// package's installation set keeps the product's files in a folder of their own, beside the installer's; [`variants()`]
 /// read at that folder reads their table. `None` when no node is named so.

@@ -44,6 +44,11 @@
               "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
             }
           ],
+          "package_files": [
+            "rh12_28_11005.500",
+            "rh12_28_11005.50a",
+            "rh12_28_11005.50.ucp_a"
+          ],
           "die": "09d5686c9dde52d69e416096fb6e3362c0524cc6489a47b6f48d51ab0d8819c4",
           "dies": [
             {

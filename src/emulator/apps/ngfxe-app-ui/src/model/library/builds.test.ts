@@ -47,6 +47,11 @@ describe("a build's card's words", () => {
       `Built in this browser, ${NOT_FULLY_TESTED}.`,
     );
     expect(keptWords(HERE, false, undefined)[1]).toBeNull();
+    // nothing made: the image here is already the one these files make
+    expect(keptWords(HERE, true, "product_file", undefined, "not_fully_tested", true)).toEqual([
+      "Already up to date.",
+      null,
+    ]);
   });
 
   it("name the files a build takes beside its package, needed while any build needs them", () => {

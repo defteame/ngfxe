@@ -61,6 +61,10 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - Some snapshots of phones with a memory card could not be opened later, mostly in the browser. Snapshots saved from now
   on open.
 - *Fast start* may last two minutes of the phone's time instead of one.
+- *New from firmware files* takes a folder with Nokia's installers in it. The 6230, the 6600 and the 7610 are built from
+  their package's unpacked files too.
+- In the desktop app, *Rebuild and replace* says *Already up to date* where the image is already the one your files make.
+  Before, it said that the image was built.
 - A phone that can't start with the chosen camera says what to do, and a button does it.
 - A phone that failed no longer shows "100 %" beside "Stopped", and the time shown when a run ends is the phone's last.
 - The line "Loading the Nokia …" names the phone you opened. It said 6600 for the 7610.

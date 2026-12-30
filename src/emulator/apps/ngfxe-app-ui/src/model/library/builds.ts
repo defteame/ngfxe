@@ -31,14 +31,17 @@ export function acceptAny(forms: readonly PackageForm[]): string {
 /** What a build's end says of its image: identical to the tested image (the build's reference image, or the one it pins
  *  for the installer alone); built (another package's); another variant (`variant`, untested); the build's own mark, an
  *  untested version or not fully tested (`trial`, [`buildMark`]); and a product file's permanent memory (`from`: nothing
- *  said of the factory's own). */
+ *  said of the factory's own). With nothing made, since the image here is already the one these files make (`kept`): that
+ *  alone. */
 export function keptWords(
   w: Where,
   reference: boolean,
   from: "product_file" | "installer" | undefined,
   variant?: string,
   trial?: Trial,
+  kept = false,
 ): [string, string | null] {
+  if (kept) return ["Already up to date.", null];
   const own = buildMark(trial);
   const what =
     own !== null

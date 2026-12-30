@@ -20,6 +20,9 @@
 // with the NAI file of its letters where the package lays one (`BuildSupport.nai`, the 1600's), asked for by its name.
 // The rule is the factory's (`ngfxe_emu_factory::set::recipe`).
 //
+// A build whose package is taken by its files' names (`BuildSupport.package_files`: they say too little of themselves)
+// is given unpacked once each of them is there, and its row asks for the others by name.
+//
 // A version whose tested variant lies in a package of its own has a second installer (`variant_installer`): its row is
 // added by a file that holds that variant, needed beside the first installer, and optional where the variant chosen is one
 // the first holds itself. Either installer alone makes the card, and the other's row asks for it by name.
@@ -154,6 +157,8 @@ interface LooseSet {
   naiLaid: boolean;
   /** The operators' contents among them, by name: a name that does not say which language pack it goes with. */
   operators: string[];
+  /** Of a package taken by its files' names: those not among them. Absent for every other build. */
+  missing?: string[];
   files: FirmwareFile[];
 }
 
@@ -175,6 +180,8 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
   for (const [o] of flash) if (!files.includes(o)) files.push(o);
   const alone = b.no_content === true;
   const same = (x: string | undefined, y: string) => x?.toLowerCase() === y.toLowerCase();
+  const names = b.package_files ?? [];
+  const missing = names.filter((n) => !flash.some(([, m]) => same(m.name, n)));
   const nais = flash.filter(([, m]) => m.kind === "nai").map(([, m]) => m);
   const naiHere = (l: string) => b.nai === undefined || nais.some((m) => same(m.pack, l));
   const whole = others.filter(
@@ -200,6 +207,7 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
       contents.filter(([, m]) => m.reference === undefined).length === 1,
     others,
     whole,
+    ...(names.length > 0 ? { missing } : {}),
     files,
   };
 }
@@ -210,8 +218,9 @@ function referenceWhole(s: LooseSet): boolean {
 }
 
 /** Whether the loose files hold all a build takes: the phone's software and a whole variant (the tested one, or
- *  another, built as that variant). */
+ *  another, built as that variant); or each file of a package taken by its files' names. */
 export function looseComplete(s: LooseSet): boolean {
+  if (s.missing !== undefined) return s.missing.length === 0;
   return s.main !== null && (referenceWhole(s) || s.whole.length > 0);
 }
 
@@ -245,6 +254,12 @@ function operatorNote(s: LooseSet): string {
 
 /** The installer's row words for loose files, and the build's next step while they are incomplete. */
 export function looseWords(s: LooseSet): { words: string; next: string | null } {
+  if (s.missing !== undefined) {
+    const list = listed(s.missing);
+    return s.missing.length === 0
+      ? { words: "All files here.", next: null }
+      : { words: `Still needed: ${list}, or the installer.`, next: `Add ${list} to build` };
+  }
   if (looseComplete(s) && referenceWhole(s)) return { words: `All files here.${naiNotes(s)}`, next: null };
   // another variant whole, the tested one not: built as that variant
   if (looseComplete(s)) {

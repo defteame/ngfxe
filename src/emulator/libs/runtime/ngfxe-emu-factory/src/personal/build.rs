@@ -5,7 +5,6 @@
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::{PmSource, ProcedureId};
-use ngfxe_digest::sha256_hex;
 
 use super::host::{PersonalHost, personal, without_product_file};
 use super::identify::{base, firmware_of, is_product_file};
@@ -28,7 +27,7 @@ pub struct Built {
     /// It is the recipe's reference die by SHA-256: the build's, or for a build without a product file the die the
     /// build pins for that, which the same golden tests check.
     pub reference: bool,
-    /// It was in the cache already (the reference die: nothing built).
+    /// It was in the cache already, the die these files make: nothing built.
     pub cached: bool,
 }
 
@@ -75,8 +74,7 @@ pub fn build_package(
     };
     let die = die_path(&r.build);
     if let Some(reference) = r.die()
-        && let Some(b) = cache.read(&die)
-        && sha256_hex(&b) == reference
+        && make::holds_reference(r, cache)
     {
         return Ok(Built {
             die,
@@ -100,7 +98,7 @@ pub fn build_package(
         die,
         reference: r.die() == Some(sha256.as_str()),
         sha256,
-        cached: false,
+        cached: ready.status == make::Status::Cached,
     })
 }
 

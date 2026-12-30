@@ -370,7 +370,11 @@ key: string,
 /**
  * It is the reference image.
  */
-reference: boolean, } | { "kind": "failed",
+reference: boolean,
+/**
+ * Nothing was made (omitted otherwise): the image kept here is already the one these files make.
+ */
+kept?: boolean, } | { "kind": "failed",
 /**
  * Why.
  */
@@ -406,6 +410,11 @@ no_content?: boolean,
  * place of the pack's letters (`rh640_nai7.02?`): a variant given as loose files needs its own.
  */
 nai?: string,
+/**
+ * The files its package is made of, by name, where it is taken by them (omitted otherwise): given unpacked, it is
+ * whole when each is among the files offered ([`FirmwareFile::members`]).
+ */
+package_files?: Array<string>,
 /**
  * The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
  */
@@ -4425,7 +4434,7 @@ files: Array<MailFile>, };
 /**
  * What a member of a package's files given loose is, by its content ([`FlashMember`]).
  */
-export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "nai" | "product_type" | "product_code";
+export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "nai" | "product_type" | "product_code" | "package_file";
 
 /**
  * What a text message is to the phone.

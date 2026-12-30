@@ -22,8 +22,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, BuildStatus, DspImpl, FamilyStatus, FirmwarePairing, ImageRole, LoaderPin, PackageRule,
-    PmSource, Product, SwVersion,
+    Board, Build, BuildPins, BuildStatus, DspImpl, Fact, FamilyStatus, FirmwarePairing, ImageRole, LoaderPin,
+    PackageRule, PmSource, Product, SwVersion,
 };
 use serde::Serialize;
 
@@ -82,6 +82,11 @@ pub struct BuildSupport {
     /// place of the pack's letters ([`nai_name`]: `rh640_nai7.02?`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nai: Option<String>,
+    /// The files its package is made of, by name, where the build is taken by them (omitted otherwise): one laid without
+    /// a product file by a rule that names no source for its permanent memory. Its files unpacked say too little of
+    /// themselves, so a package given unpacked is whole when each of these is there.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub package_files: Vec<String>,
     /// The SHA-256 of the die its golden tests run.
     pub die: String,
     /// The images it makes: the reference image first, then the one without a product file where the package rule lays
@@ -418,6 +423,29 @@ fn files(pins: &BuildPins, rule: Option<&PackageRule>) -> Vec<PackageFile> {
         .collect()
 }
 
+/// The files of `b`'s package by name, where it is taken by them ([`BuildSupport::package_files`]): the members its pins
+/// name, those a flash loader writes, and that loader where the package holds it. Empty for every other build.
+#[must_use]
+pub fn package_files(p: &Product, b: &Build) -> Vec<String> {
+    let by_name =
+        |pins: &&BuildPins, rule: &PackageRule| pins.product_file.is_none() && !rule.lays_from(PmSource::Bare);
+    let of = b.pins.zip(p.package_of(b).map(|(_, rule)| rule));
+    let Some((pins, rule)) = of.filter(|(pins, rule)| by_name(pins, rule)) else {
+        return Vec::new();
+    };
+    let one = |role| pins.member(role);
+    let written = pins.members_of(ImageRole::Ape);
+    let loader = rule.loader.as_ref().and_then(Fact::value);
+    let own = loader.filter(|_| rule.loader_apart(pins).is_none());
+    [ImageRole::Mcu, ImageRole::Ppm, ImageRole::Ucp, ImageRole::Nai]
+        .into_iter()
+        .filter_map(one)
+        .chain(written)
+        .chain(own.and_then(|l| l.members.first().copied()))
+        .map(str::to_owned)
+        .collect()
+}
+
 /// Whether a package read by `pins` has a content member: a content pack, or a content image.
 fn names_content(pins: &BuildPins) -> bool {
     [ImageRole::Ucp, ImageRole::ContentImage]
@@ -450,6 +478,7 @@ fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[Strin
         files: files(pins, rule),
         no_content: !names_content(pins),
         nai: b.mcu_version().and_then(|v| nai_name(p, v)),
+        package_files: package_files(p, b),
         die: b.reference_die().unwrap_or_default().to_owned(),
         dies: dies(b, rule),
         dsp: dsp_offer(catalogue, Some(b), p.pairing_of(b), pins.board),
@@ -729,6 +758,7 @@ pub fn unlisted_model(
         // as its product's registered packages: none of them has a content
         no_content: !product.shared_builds().filter_map(|b| b.pins).any(names_content),
         nai: nai_name(product, version),
+        package_files: Vec::new(),
         die: String::new(),
         dies,
         dsp: dsp_offer(catalogue, None, Some(pairing), board),

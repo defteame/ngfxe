@@ -80,6 +80,7 @@ fn build(b: table::BuildSupport) -> BuildSupport {
         files: b.files.into_iter().map(file).collect(),
         no_content: b.no_content,
         nai: b.nai,
+        package_files: b.package_files,
         die: b.die,
         dies: b.dies.into_iter().map(die).collect(),
         dsp: b.dsp,

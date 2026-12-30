@@ -29,6 +29,12 @@
             }
           ],
           "no_content": true,
+          "package_files": [
+            "rm12pr410002.300",
+            "RM12mPR4.10.0.c1u",
+            "RM12mPR4.10.0.V01",
+            "OMAP1510_TOSHIBAMDOCG3_7.adl"
+          ],
           "die": "44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5",
           "dies": [
             {
@@ -80,6 +86,12 @@
             }
           ],
           "no_content": true,
+          "package_files": [
+            "RA2_5227.5501",
+            "RA2n5227.c01",
+            "RA2n5227.l01",
+            "RA2n5227.u01"
+          ],
           "die": "effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54",
           "dies": [
             {

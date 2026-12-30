@@ -35,6 +35,10 @@
             }
           ],
           "no_content": true,
+          "package_files": [
+            "NHL105530.C1",
+            "NHL105530.02"
+          ],
           "die": "924f41880d3e894ea06fdd4e2d7dc37ed6ace2e32fd757365508094c5f2ef70d",
           "dies": [
             {
@@ -80,6 +84,10 @@
             }
           ],
           "no_content": true,
+          "package_files": [
+            "RH51_52PE404214.C1",
+            "RH51PE404214.02"
+          ],
           "die": "39a63578539fad52a55ffcb7fe630a41a61bf5950e61b39c9b9aac636e06df23",
           "dies": [
             {

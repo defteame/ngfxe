@@ -10,7 +10,7 @@
 //! the phone's first start: each press answered by another page, the phone at rest at the end and its modem's flash the
 //! die its build pins, to which a published image is held. A second make, by the apps' and the command line's way from
 //! files a person gives (`ngfxe_emu_factory::personal`), gives the same die; each file is known for what it is, and one
-//! missing is asked for by its phone's name. A few minutes each natively.
+//! missing is asked for by its phone's name. The files of each package unpacked are the same set. A few minutes each natively.
 //!
 //! No firmware byte is kept.
 
@@ -24,6 +24,7 @@ use ngfxe_emu_factory::{NoLibrary, Options, die_path, ensure, medium_path, perso
 use ngfxe_testkit::Root;
 use ngfxe_testkit::trial::{root_or_skip, say};
 use ngfxe_tests::factory_host::MemHost;
+use ngfxe_tests::loose;
 
 /// Files as a person gives them: each one's name and bytes.
 type Given = Vec<(String, Vec<u8>)>;
@@ -128,6 +129,71 @@ fn each_package_is_known_and_one_missing_is_asked_for() {
         }
         say(&format!("{test}: {}: {:#?}", t.build, t.known));
     }
+    say(&format!("{test}: PASS"));
+}
+
+#[test]
+#[ignore = "a firmware trial: the 9500's and the 7710's packages from NGFXE_FIRMWARES, unpacked"]
+fn each_package_unpacked_is_the_same_files() {
+    let test = "omap1_factory::each_package_unpacked_is_the_same_files";
+    for t in [&RA2, &RM12] {
+        let Some((r, firmwares)) = packages(test, t) else {
+            return;
+        };
+        // the files its phone is laid from, out of its installer and out of the archive in it
+        let own = &firmwares[0].1;
+        let names = r.package_files();
+        let mut files: Given = Vec::new();
+        for n in &names {
+            let member = loose::members(own, r.dpc.as_deref(), &[n]).or_else(|_| loose::members(own, None, &[n]));
+            files.extend(member.unwrap_or_else(|e| panic!("{test}: {}: {e}", t.build)));
+        }
+        let folder: Given = files
+            .iter()
+            .map(|(n, b)| (format!("{}/{n}", r.product), b.clone()))
+            .collect();
+        let known = personal::identify_files(&r.product, folder.clone());
+        assert_eq!(
+            (known.role, known.builds.as_slice()),
+            (Some(FileRole::FlashFile), &[t.build.to_owned()][..])
+        );
+        assert_eq!(known.members.len(), names.len(), "{test}: {}: {}", t.build, known.what);
+        for own in [&files, &folder] {
+            let given: Given = own.iter().chain(&firmwares[1..]).cloned().collect();
+            let (laid, p) = personal::packages(&r, &given).expect("all given");
+            assert_eq!((laid.build, laid.dpc), (r.build.clone(), None));
+            let Package::Set(set) = p.package else {
+                panic!("{test}: {}: not a set of files", t.build)
+            };
+            assert!(
+                files.iter().all(|f| set.contains(f)),
+                "{test}: {}: another file",
+                t.build
+            );
+            assert!(p.loader.is_some(), "{test}: {}: its flash loader", t.build);
+        }
+        say(&format!("{test}: {}: {}", t.build, known.what));
+    }
+    // both packages in one folder: each its own phone's
+    let shelf = [&RA2, &RM12].map(|t| packages(test, t));
+    let [Some((_, ra2)), Some((_, rm12))] = shelf else {
+        return;
+    };
+    let all: Given = ra2
+        .into_iter()
+        .chain(rm12)
+        .map(|(n, b)| (format!("installers/{n}"), b))
+        .collect();
+    let known = personal::identify_files("installers", all);
+    assert_eq!(
+        (known.role, known.builds, known.loader_of),
+        (
+            Some(FileRole::Installer),
+            vec![RA2.build.to_owned(), RM12.build.to_owned()],
+            vec![RA2.build.to_owned()]
+        )
+    );
+    say(&format!("{test}: {}", known.what));
     say(&format!("{test}: PASS"));
 }
 

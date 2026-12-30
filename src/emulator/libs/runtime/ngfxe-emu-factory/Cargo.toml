@@ -56,3 +56,8 @@ ngfxe-testkit = { workspace = true }
 [[test]]
 name = "two_installers"
 required-features = ["wd2"]
+
+# builds taken by their files' names, with a flash loader of their own and with another phone's
+[[test]]
+name = "unpacked"
+required-features = ["upp-omap1"]

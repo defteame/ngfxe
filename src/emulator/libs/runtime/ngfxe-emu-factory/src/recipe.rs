@@ -268,6 +268,45 @@ impl BuildRecipe {
         self.loader.as_deref().filter(|l| l.installer != self.installer)
     }
 
+    /// The flash loader the phone's own package holds; `None` where the lay needs none, or another phone's holds it.
+    pub(crate) fn loader_within(&self) -> Option<&Loader> {
+        self.loader.as_deref().filter(|l| l.installer == self.installer)
+    }
+
+    /// The files of the phone's own package this die is laid from, by name: its flash files, those a flash loader
+    /// writes, and that loader where the package holds it.
+    #[must_use]
+    pub fn package_files(&self) -> Vec<&str> {
+        let own = self.loader_within().and_then(|l| l.pin.members.first().copied());
+        let written = self.loader.iter().flat_map(|l| &l.files).map(String::as_str);
+        [&self.mcu, &self.ppm, &self.ucp]
+            .into_iter()
+            .chain(&self.nai)
+            .map(String::as_str)
+            .chain(written)
+            .chain(own)
+            .filter(|m| !m.is_empty())
+            .collect()
+    }
+
+    /// This recipe laid from its package's files unpacked ([`BuildRecipe::package_files`]): a set, named after its main
+    /// image as [`crate::set::recipe`] names one.
+    #[must_use]
+    pub(crate) fn of_unpacked(self) -> BuildRecipe {
+        let within = self.loader_within().is_some();
+        let loader = self.loader.map(|l| {
+            let installer = if within { self.mcu.clone() } else { l.installer.clone() };
+            Box::new(Loader { installer, ..*l })
+        });
+        BuildRecipe {
+            installer: self.mcu.clone(),
+            variant_installer: None,
+            loader,
+            dpc: None,
+            ..self
+        }
+    }
+
     /// The die-deciding fields.
     #[must_use]
     pub fn key_fields(&self) -> KeyFields {
@@ -642,6 +681,16 @@ fn by_name(product: &'static Product, build: &'static Build, lib: &dyn Library) 
     (crate::procedure::procedure(rule.procedure)?.by_name?)(product, build, lib)
 }
 
+/// [`by_name`]'s recipe of a build that has no reference recipe ([`of`]): the files of its package are taken by their
+/// names, unpacked too. `None` for every other build, whose files unpacked are known by what they state
+/// ([`crate::set`]).
+pub(crate) fn only_by_name(product: &'static Product, build: &'static Build) -> Option<BuildRecipe> {
+    if of(product, build, &NoLibrary).is_some() {
+        return None;
+    }
+    by_name(product, build, &NoLibrary)
+}
+
 /// [`by_name`]'s recipe where the build's procedure lays no content ([`content_role`] `None`: its variant is the whole
 /// pack, the WD2 procedure's); `None` otherwise, so a procedure that lays content keeps its variants to its
 /// registered recipes.
@@ -727,6 +776,20 @@ mod tests {
     use super::*;
     use ngfxe_catalogue::dsp::{NOT_ADMITTED, limit_note, runs_fully_with};
     use ngfxe_desc::{DspImpl, MadePayload};
+
+    /// The factory's table names the package's files of the builds made by name only, and of no other: the ones their
+    /// recipes are laid from.
+    #[test]
+    fn the_table_names_the_files_of_the_builds_made_by_name() {
+        for (p, b) in ngfxe_catalogue::CATALOGUE.builds() {
+            let recipe = only_by_name(p, b);
+            let files = recipe.as_ref().map(BuildRecipe::package_files).unwrap_or_default();
+            // a build whose procedure this factory was made without has a row and no recipe
+            if recipe.is_some() || of(p, b, &NoLibrary).is_some() {
+                assert_eq!(ngfxe_catalogue::support::package_files(p, b), files, "{}", b.id);
+            }
+        }
+    }
 
     /// A library that keeps one package, by its digest, at a fixed path.
     struct OnePackage(&'static str);

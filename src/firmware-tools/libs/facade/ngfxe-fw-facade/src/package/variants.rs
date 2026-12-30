@@ -28,6 +28,10 @@
 //!   name here its number), and it has no letter. Such an entry is complete when the package holds its core and its variant
 //!   reads as an extension ROM, with no content named. One package may hold several cores, each under its own codes
 //!   ([`main_images`]).
+//! - A phone with an application engine (the 9500's package): each product code names the engine's files whole
+//!   (`[ProductInfo] AdspSwId`, `AdspCpId`, `AdspCp2Id`), and no language pack or content beside them, since the engine's
+//!   variant is one of those files. Such an entry is complete when the package holds its main image and each of them; it
+//!   has no letter and no languages here.
 //!
 //! Nothing here chooses: the product's reference variant (the default) is the catalogue's
 //! (`Product.reference_variant`), which the factory marks.
@@ -37,7 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ngfxe_fmt_dp::ini::Ini;
 use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, is_code_file_name, product_type_file_name};
 use ngfxe_fmt_dp::resolve::{
-    FlashSet, Folder, MissingReason, TargetOutcome, VariantSelector, product_relative, resolve,
+    FlashSet, Folder, MissingReason, Target, TargetOutcome, VariantSelector, product_relative, resolve,
 };
 use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fmt_ppm::fman;
@@ -93,7 +97,8 @@ pub struct PackageVariant {
     /// The content pack's files.
     pub content_files: Option<u64>,
     /// Whether the package holds every file the entry flashes, its main image among them, and each pack it flashes
-    /// reads as a window; a WD2 entry's variant reads as an extension ROM, with no content pack named.
+    /// reads as a window; a WD2 entry's variant reads as an extension ROM, with no content pack named; an application
+    /// engine's files are there, with no pack named.
     pub complete: bool,
 }
 
@@ -283,8 +288,8 @@ fn read_pack(
 /// The product code no phone has: a package's own stand-in for the bench.
 const NO_CODE: &str = "0000000";
 
-/// The key an entry is kept by: the files it lays.
-type Key = (Option<String>, Option<String>, Option<String>);
+/// The key an entry is kept by: the files it lays, an application engine's last ([`engine_of`]).
+type Key = (Option<String>, Option<String>, Option<String>, Vec<String>);
 
 /// An entry as the walk builds it.
 struct Building {
@@ -297,6 +302,25 @@ struct Building {
 /// The NAI file a flash set names, where its folder holds it.
 fn nai_of(set: &FlashSet) -> Option<String> {
     set.nai.as_ref().and_then(|t| t.file.clone())
+}
+
+/// The application engine's files a flash set names where it names no pack beside them: the phone's language and content
+/// are the engine's. Empty for every other package's.
+fn engine_of(set: &FlashSet) -> Vec<String> {
+    if set.ppm.expected.is_some() || set.content.expected.is_some() {
+        return Vec::new();
+    }
+    set.adsp.iter().filter_map(|t| t.expected.clone()).collect()
+}
+
+/// Whether the package holds the main image and each file `set` names: an application engine's where it names no pack.
+fn is_whole(set: &FlashSet) -> bool {
+    let rest = if engine_of(set).is_empty() {
+        set.complete()
+    } else {
+        set.adsp.iter().all(Target::satisfied)
+    };
+    rest && set.mcu.file.is_some()
 }
 
 /// A product's table as its settings files give it, no flash file opened.
@@ -469,12 +493,15 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
         codes,
     } = t;
     let folder = files.folder();
-    let key = |set: &FlashSet| -> Key { (set.mcu.file.clone(), set.ppm.file.clone(), set.content.file.clone()) };
+    let key = |set: &FlashSet| -> Key {
+        let packs = (set.ppm.file.clone(), set.content.file.clone());
+        (set.mcu.file.clone(), packs.0, packs.1, engine_of(set))
+    };
 
     // the rows: every product code of this product
     let mut entries: BTreeMap<Key, Building> = BTreeMap::new();
     for (code, v, set) in codes {
-        let complete = set.complete() && set.mcu.file.is_some();
+        let complete = is_whole(&set);
         let e = entries.entry(key(&set)).or_insert_with(|| Building {
             rows: Vec::new(),
             version: v.image_file_version.clone().or_else(|| t.image_file_version.clone()),
@@ -491,7 +518,7 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
     // the language packs no code names: by letter, the content pack of the same letter with each
     let named: BTreeSet<String> = entries
         .keys()
-        .filter_map(|(_, ppm, _)| ppm.as_deref().map(str::to_ascii_lowercase))
+        .filter_map(|(_, ppm, _, _)| ppm.as_deref().map(str::to_ascii_lowercase))
         .collect();
     let letters = t
         .pack_template()
@@ -504,7 +531,7 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
         if k.1.as_deref().is_none_or(|p| named.contains(&p.to_ascii_lowercase())) || entries.contains_key(&k) {
             continue;
         }
-        let complete = set.complete() && set.mcu.file.is_some();
+        let complete = is_whole(&set);
         by_letter.push((
             k,
             Building {
@@ -544,7 +571,7 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
             .cmp(&b.1.rows.first().map(|r| &r.code))
     });
     let coded_len = coded.len();
-    for (i, ((mcu, ppm, content), b)) in coded.into_iter().chain(by_letter).enumerate() {
+    for (i, ((mcu, ppm, content, engine), b)) in coded.into_iter().chain(by_letter).enumerate() {
         let lang = read(&ppm, &mcu);
         // a file the letter's template names that is no language pack: no pack, no entry (what a file is, is read from
         // its bytes)
@@ -560,6 +587,9 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
         // whole pack, and no content is named beside it
         let packs_read = if lang.extension {
             content.is_none()
+        } else if !engine.is_empty() {
+            // no pack: the engine's files, each there where the set is complete
+            true
         } else {
             lang.window && (content.is_none() || cont.window)
         };

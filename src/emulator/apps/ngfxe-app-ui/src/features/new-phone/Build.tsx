@@ -192,7 +192,7 @@ function Progressing({
     case "running":
       return <Running stage={p.stage} done={p.done} of={p.of} since={since} />;
     case "done": {
-      const [what, memory] = keptWords(w, p.reference, from, variant, trial);
+      const [what, memory] = keptWords(w, p.reference, from, variant, trial, p.kept);
       return (
         <div className="flex flex-wrap items-center gap-3" data-kept={from}>
           <p className="flex flex-1 basis-72 items-start gap-1.5 text-body" role="status">

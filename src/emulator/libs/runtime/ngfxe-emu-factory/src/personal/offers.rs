@@ -10,6 +10,7 @@ use ngfxe_fw_core::ctx::DefaultCtx;
 use super::identify::{base, is_product_file};
 use super::installers::{installer_builds, installers_of};
 use crate::inputs::open_package;
+use crate::recipe::only_by_name;
 use crate::unlisted::Unlisted;
 
 /// The variants of a package a person gives: per registered build whose main image it holds, the package's table
@@ -53,7 +54,7 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
 /// Of a build of two installers, in words: the one with the main image is not among them, or a table does not read.
 #[must_use]
 pub fn variants_of(build: &str, files: &[(String, Vec<u8>)]) -> Option<Result<Offered, String>> {
-    if let Some(given) = installers_of(build, files) {
+    if let Some(given) = installers_of(build, files).filter(|i| !i.is_unpacked()) {
         return match given.variants() {
             Err(_) if !given.of_two() => None,
             table => Some(table),
@@ -192,11 +193,17 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
         return Err(crate::unlisted::no_build(build));
     }
     let rest: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, b)| !is_product_file(n, b)).cloned().collect();
+    // of a phone with an application engine the reference variant alone is built: no other is offered
+    let engine = CATALOGUE
+        .build(build)
+        .and_then(|(p, b)| only_by_name(p, b))
+        .is_some_and(|r| r.loader.is_some());
     if let Some(o) = variants_of(build, &rest).transpose()? {
         return Ok(o
             .entries
             .iter()
             .enumerate()
+            .filter(|(i, _)| !engine || o.reference == Some(*i))
             .map(|(i, e)| {
                 let reference = o.reference == Some(i);
                 let slug = ngfxe_catalogue::ids::variant_slug(e.code.as_deref(), e.letter.as_deref());
@@ -230,6 +237,13 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 }
             })
             .collect());
+    }
+    // a package taken by its files' names is its reference variant alone: nothing to choose
+    if CATALOGUE
+        .build(build)
+        .is_some_and(|(p, b)| only_by_name(p, b).is_some())
+    {
+        return Ok(Vec::new());
     }
     let set = ngfxe_fw_facade::set::Set::open(rest).map_err(|e| format!("the files given: {e}"))?;
     let found = crate::set::found(&set);

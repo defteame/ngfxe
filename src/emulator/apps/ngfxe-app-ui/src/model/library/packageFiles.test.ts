@@ -540,6 +540,59 @@ describe("a version whose tested variant is in a second installer", () => {
   });
 });
 
+describe("a version whose package is taken by its files' names", () => {
+  const B: BuildSupport = {
+    ...BUILD,
+    files: [
+      { role: "installer", name: "ab12_1.exe", what: "installer", format: "an installer" },
+      { role: "loader_package", name: "cd34_1.exe", what: "package of the Nokia 3400", format: "an installer" },
+    ],
+    package_files: ["AB12_1.001", "AB12n1.c01", "AB12n1.l01"],
+  };
+  const file = (name: string, kind: "main_image" | "package_file"): FirmwareFile => ({
+    ...INSTALLER,
+    name,
+    path: name,
+    role: "flash_file",
+    members: [{ kind, name, builds: [B.build] }],
+  });
+  const MAIN = file("AB12_1.001", "main_image");
+  const row = (given: readonly FirmwareFile[]) => neededFiles(B, given)[0];
+
+  it("asks for each file that is not there by its name", () => {
+    expect(row([MAIN])).toMatchObject({
+      state: "needed",
+      words: "Still needed: AB12n1.c01 and AB12n1.l01, or the installer.",
+      given: { name: "AB12_1.001" },
+    });
+    expect(nextStep(neededFiles(B, [MAIN]))).toBe("Add AB12n1.c01 and AB12n1.l01 to build");
+    // the software not among them, and nothing of another variant said
+    expect(row([file("AB12n1.l01", "package_file")])?.words).toBe(
+      "Still needed: AB12_1.001 and AB12n1.c01, or the installer.",
+    );
+  });
+
+  it("has them all once each is there, by any spelling of its letters, loose or in a folder", () => {
+    // the letters of a name as another system copied them
+    const loose = [MAIN, file("ab12N1.C01", "package_file"), file("AB12N1.L01", "package_file")];
+    expect(row(loose)).toMatchObject({ state: "added", words: "All files here.", next: null });
+    const folder: FirmwareFile = {
+      ...MAIN,
+      name: "AB-12",
+      path: "AB-12",
+      members: loose.flatMap((f) => f.members ?? []),
+      loader_of: [B.build],
+    };
+    expect(neededFiles(B, [folder]).map((r) => [r.state, r.given?.name])).toEqual([
+      ["added", "AB-12"],
+      ["added", "AB-12"],
+    ]);
+    expect(nextStep(neededFiles(B, [folder]))).toBeNull();
+    // the other phone's package is still asked for where no file holds its flash loader
+    expect(nextStep(neededFiles(B, loose))).toBe("Add cd34_1.exe to build");
+  });
+});
+
 describe("a version whose flash loader is in another phone's package", () => {
   const B: BuildSupport = {
     ...BUILD,

@@ -53,11 +53,14 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 | the data package installer: the Windows setup program (`.exe`) that installs a phone's firmware for Nokia's service software, the full package | yes |
 | an archive of it, or of the package's files (`.zip`, `.7z`, `.rar`) | yes |
 | the package's files unpacked, or a folder of them | yes |
+| a folder with installers in it | yes |
 | your product file (`.pm`), saved from a phone by the service software; it is never inside the installer | optional on the 6220, the 6610i, the 7250i and the 3100's 06.31; the others are built without one, and leave yours out |
 | an update package (language or content packs only) | no: add the full package |
 | a flash image read from a phone | no: it runs as it is (*New from flash image*); one read off the chip, its MCU stored scrambled, runs once the firmware studio (its `@die`) or `ngfxe-fw die unscramble` makes its flash image |
 
-- Files are identified by their content, whatever their names.
+- Files are identified by their content, whatever their names. Only the unpacked files of the 6230, the 6600, the 7610,
+  the 7710 and the 9500 are known by their names, so don't rename them. These phones are built from the files of the
+  tested version alone, and need each of them: the version's card names those that are missing.
 - Of a package's files you need one variant's: the phone's software, a language pack, and the content pack that goes
   with it. The 1100, the 1600, the 2300, the 6600, the 7610, the 7710 and the 8310 have no content pack, but the 1600
   also needs its NAI file, which holds the main menu. It has the letters of its language pack: `rh640_nai7.02ed` goes
@@ -92,7 +95,8 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 About the version's card:
 
 - Once the image of that version and variant is here, the card has *Start* and *Rebuild…*. *Rebuild…* asks first
-  (*Rebuild and replace*). The phone instances made from the image keep their memory.
+  (*Rebuild and replace*). The phone instances made from the image keep their memory. The desktop app says *Already up
+  to date* where your files would make the image that is here.
 - The card lasts while the installer is on the page. Its × or leaving the page takes it away. The image keeps its
   *Start* under *New from flash image*.
 

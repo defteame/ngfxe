@@ -74,6 +74,8 @@ pub enum MemberKind {
     ProductType,
     /// A product-code file: a row of the package's table of variants.
     ProductCode,
+    /// Another file of a package taken by its files' names ([`BuildSupport::package_files`]): it says nothing of itself.
+    PackageFile,
 }
 
 /// A member of a package's loose files ([`FirmwareFile::members`]): what it is and the builds it serves. A build of the
@@ -144,6 +146,11 @@ pub struct BuildSupport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub nai: Option<String>,
+    /// The files its package is made of, by name, where it is taken by them (omitted otherwise): given unpacked, it is
+    /// whole when each is among the files offered ([`FirmwareFile::members`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub package_files: Vec<String>,
     /// The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
     pub die: String,
     /// The images it makes, by what their permanent memory starts from: the reference image first (from a product
@@ -418,6 +425,10 @@ pub enum BuildProgress {
         key: String,
         /// It is the reference image.
         reference: bool,
+        /// Nothing was made (omitted otherwise): the image kept here is already the one these files make.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        kept: bool,
     },
     /// Failed, and why (naming a missing file).
     Failed {

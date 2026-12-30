@@ -70,6 +70,7 @@ pub fn member(m: personal::SetMember) -> FlashMember {
             K::Nai => MemberKind::Nai,
             K::ProductType => MemberKind::ProductType,
             K::ProductCode => MemberKind::ProductCode,
+            K::PackageFile => MemberKind::PackageFile,
         },
         name: m.name,
         builds: m.builds,

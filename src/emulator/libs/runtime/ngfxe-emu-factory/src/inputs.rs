@@ -154,7 +154,7 @@ pub(crate) fn loader_in(s: &Session, from: NodeId, pin: &LoaderPin, ctx: &OpCtx<
 }
 
 /// Whether a file `is` the flash loader of `pin`, by its size and SHA-256.
-fn is_loader(pin: &LoaderPin, is: &Fingerprint) -> bool {
+pub(crate) fn is_loader(pin: &LoaderPin, is: &Fingerprint) -> bool {
     (is.size, is.sha256.as_str()) == (pin.digest.size, pin.digest.sha256)
 }
 

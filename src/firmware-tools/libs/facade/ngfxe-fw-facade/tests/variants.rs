@@ -207,6 +207,52 @@ fn the_files_unpacked_into_an_archive_list_the_same_variants() {
     check(&listing(unpacked_zip(), "unpacked.zip").unwrap());
 }
 
+/// A phone with an application engine: each product code names the engine's files whole and no pack. The codes that lay
+/// the same files are one entry, whole where each file is there; one whose variant is missing is not.
+#[test]
+fn an_application_engine_s_files_are_a_variant() {
+    let type_ini = "[ProductInfo]\r\nProductType=AB-12\r\n[Flashing]\r\nImageFile=none\r\nAdspFile=?\r\n\
+                    AdspCpFile=?\r\nAdspCp2File=?\r\n";
+    let code = |group: &str, id: &str| {
+        format!(
+            "[ProductInfo]\r\nProductType=AB-12\r\nDescription={group}\r\nAdspSwId=ab12n1.c01\r\n\
+             AdspCpId=ab12n1.l{id}\r\nAdspCp2Id=ab12n1.u{id}\r\n[Flashing]\r\nImageFile=AB12_1.001\r\n"
+        )
+        .into_bytes()
+    };
+    let file = |n: &str| (n.to_owned(), vec![0xA5; 64]);
+    let files = vec![
+        ("ab_12.ini".to_owned(), type_ini.as_bytes().to_vec()),
+        ("0510001.ini".to_owned(), code("Euro English", "01")),
+        ("0510002.ini".to_owned(), code("Euro English - SA", "01")),
+        ("0510003.ini".to_owned(), code("Euro Nordic", "02")),
+        ("0510004.ini".to_owned(), code("Euro Baltic", "03")),
+        file("AB12_1.001"),
+        file("ab12n1.c01"),
+        file("ab12n1.l01"),
+        file("ab12n1.u01"),
+        file("ab12n1.l02"),
+        file("ab12n1.u02"),
+        file("ab12n1.u03"),
+    ];
+    let set = files.into_iter().map(|(n, b)| IsFile::new(&n, 0, b, true)).collect();
+    let v = listing(installer_b(&build(&IsSetSpec::new(&[""], set))).bytes, "x.exe").unwrap();
+    let rows: Vec<(Vec<&str>, Option<&str>, bool)> =
+        v.iter().map(|e| (e.codes().collect(), e.group(), e.complete)).collect();
+    assert_eq!(
+        rows,
+        [
+            (vec!["0510001", "0510002"], Some("Euro English"), true),
+            (vec!["0510003"], Some("Euro Nordic"), true),
+            (vec!["0510004"], Some("Euro Baltic"), false),
+        ]
+    );
+    assert!(
+        v.iter()
+            .all(|e| e.ppm.is_none() && e.content.is_none() && e.letter.is_none())
+    );
+}
+
 #[test]
 fn a_package_without_the_product_s_type_file_has_none_to_list() {
     let s = Session::new(Config::default(), HostServices::default()).unwrap();
