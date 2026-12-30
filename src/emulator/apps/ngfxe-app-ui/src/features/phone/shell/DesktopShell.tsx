@@ -60,8 +60,8 @@ export function DesktopShell({
   // the docked panel, shown and while it slides away: its room set at once as it comes and given back once gone (the
   // stage laid out once, never frame by frame)
   const panel = usePresence(docked && menu.panelOpen);
-  // in full screen the phone stands alone: the menu's panel folded, and its rail away until the panel is asked for. The
-  // same entries come back with the top bar
+  // in full screen the phone stands alone: the menu's panel folded, and its rail away with the bars until they come back
+  // or the panel is asked for
   const alone = immersive !== undefined;
   useLayoutEffect(() => {
     if (!alone) return;
@@ -82,7 +82,7 @@ export function DesktopShell({
         // until the panel stands in it)
         docked ? (
           <aside
-            className={cn("relative flex min-h-0 shrink-0", alone && !panel.present && "hidden")}
+            className={cn("relative flex min-h-0 shrink-0", !bars.shown && !panel.present && "hidden")}
             style={panel.open ? { width: `calc(${panelWidth(widePanel)} + var(--safe-left))` } : undefined}
             aria-label="Menu"
           >
@@ -100,7 +100,7 @@ export function DesktopShell({
             </Activity>
           </aside>
         ) : mode === "rail" ? (
-          <div className={cn("flex min-h-0 shrink-0", alone && !menu.sheetOpen && "hidden")}>
+          <div className={cn("flex min-h-0 shrink-0", !bars.shown && !menu.sheetOpen && "hidden")}>
             <MenuRail shown={menu.sheetOpen} focusStage={focusStage} />
           </div>
         ) : null

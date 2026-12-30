@@ -148,10 +148,13 @@ describe("full screen", () => {
       expect(alone()).toBe(true);
     });
     expect(way()).toBeInTheDocument();
-    // the bars back, and nothing over them
+    // the bars back, and nothing over them; with them the menu's rail, which opens the panel and counts what was held
     fireEvent.click(screen.getByRole("button", { name: "Show bar" }));
     expect(view()?.dataset.immersive).toBe("barred");
     expect(way()).toBeNull();
+    expect([open(), alone()]).toEqual([false, false]);
+    fireEvent.click(screen.getByRole("button", { name: "Hide bar" }));
+    expect(alone()).toBe(true);
     act(() => {
       h.store.getState().setImmersive(false);
     });
@@ -179,6 +182,25 @@ describe("full screen", () => {
       h.store.getState().setImmersive(false);
     });
     expect(open()).toBe(false);
+  });
+
+  it.each([1440, 820])("has the menu's rail go and come with the bars in a window %i wide", async (width) => {
+    const h = await phone(width, true);
+    const rail = () => {
+      const at = document.querySelector<HTMLElement>('[data-menu="rail"]');
+      if (at === null) throw new Error("no rail");
+      return at;
+    };
+    expect(rail().closest(".hidden")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show bar" }));
+    expect(rail().closest(".hidden")).toBeNull();
+    // and a section of the menu opens from it
+    const section = rail().querySelector('[data-section="config"]');
+    if (section === null) throw new Error("no Configuration");
+    fireEvent.click(section);
+    const { panelOpen, sheetOpen } = h.store.getState().menu;
+    expect(panelOpen || sheetOpen).toBe(true);
+    expect(view()?.dataset.immersive).toBe("barred");
   });
 
   it("takes the bars off the window and brings them back in their rows, where they cover nothing of the phone", async () => {

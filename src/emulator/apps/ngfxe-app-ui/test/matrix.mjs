@@ -2493,7 +2493,7 @@ const SCREENS = {
         d.absent("no page module to say a notice through: a build");
       // a menu docked beside the stage lists it at once; else the bars' arrow counts it, and then what opens the menu
       if (!(await d.has('[data-menu="expanded"]'))) {
-        await d.wait("[data-bar-toggle] [data-held-notices]", 5000);
+        await d.wait("[data-bar-corner] [data-held-notices]", 5000);
         await d.press("[data-bar-toggle]");
         await d.press("[data-menu-toggle]");
       }

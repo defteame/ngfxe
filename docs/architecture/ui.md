@@ -780,8 +780,8 @@ One rule says when it shows (`barsOf` in `shared/layout/shell.ts`):
 - on a phone's window as the person last left it, one choice for all phones, kept in the browser;
 - beside a phone held on its side, hidden each time the page turns with it (`useLying`), so that the phone has the whole
   screen. The arrow's word holds until the next turn, and the kept choice is neither read nor changed;
-- in *Full screen*, hidden as it comes on. On a computer and a tablet it hides the page's own bars, and the browser's
-  full screen goes with it. On a phone's window it is the browser's alone, and isn't offered where a browser has none or
+- in *Full screen*, hidden as it comes on. On a computer and a tablet it hides the page's own bars and the menu's rail,
+  which come back together, and the browser's full screen goes with it. On a phone's window it is the browser's alone, and isn't offered where a browser has none or
   the page is installed.
 
 While the bars are hidden in either of the last two, a notice that is no error waits and is counted on the arrow. The
