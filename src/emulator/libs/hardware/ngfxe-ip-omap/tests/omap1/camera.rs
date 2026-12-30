@@ -295,6 +295,40 @@ fn the_dma_is_asked_a_threshold_at_a_time() {
     }
 }
 
+/// The words of several requests read together leave the interface as reads one by one do.
+#[test]
+fn requests_read_together_are_reads_one_by_one() {
+    for n in [1, 4, 30] {
+        let mode = MODE_RESET & !(0x7F << THRESHOLD) | n << THRESHOLD | DMA;
+        let start = || {
+            let mut b = Bench::new("omap1");
+            let mut c = camera(&mut b, mode);
+            vertical(&mut b, &mut c, true);
+            let data: Vec<u8> = (0..4 * 96).map(|k| k as u8).collect();
+            line(&mut b, &mut c, &data);
+            (b, c)
+        };
+        let ((mut b, mut each), (mut b2, mut all)) = (start(), start());
+        assert_eq!(all.requests(n as u16 + 1), 0, "served with another number of words");
+        let requests = all.requests(n as u16);
+        assert_eq!(u32::from(requests), 96 / n);
+        for served in [requests - 1, 1] {
+            let mut words = vec![0; usize::from(served) * n as usize];
+            all.read_out(&mut words, &mut b2.cx.fx);
+            b2.drain();
+            for v in words {
+                assert_eq!(b.rd32(&mut each, CAMDATA), v);
+            }
+            assert_eq!(each, all, "threshold {n}");
+        }
+        assert_eq!(all.requests(n as u16), 0, "none is left");
+        // part of a request's words read by software
+        let (mut b, mut c) = start();
+        b.rd32(&mut c, CAMDATA);
+        assert_eq!(c.requests(n as u16) == 0, n != 1);
+    }
+}
+
 /// Words that wait when the DMA's mode is turned on ask at once.
 #[test]
 fn words_that_wait_ask_a_dma_turned_on() {

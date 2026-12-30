@@ -267,6 +267,91 @@ fn channels_that_share_a_line_have_one_status_word_at_either_ones_address() {
     }
 }
 
+/// Pieces that follow each other at once leave the channel as they do one by one, the last still under way.
+#[test]
+fn pieces_together_move_as_one_by_one() {
+    const LINE: u32 = 20;
+    /// The source stands, the destination goes up.
+    const INTO_MEMORY: u32 = 1 << 14 | LINE;
+    let fs = u32::from(ccr::FS);
+    let start = |c: Copy, ccr_: u32, told: u16| {
+        let mut b = Bench::new("omap1");
+        let mut d = dma(&mut b);
+        c.set(&mut b, &mut d, ccr_);
+        b.wr16(&mut d, c.n * STRIDE + reg::CICR, u32::from(told));
+        b.wr16(&mut d, c.n * STRIDE + reg::CCR, ccr_ | u32::from(ccr::EN));
+        (b, d)
+    };
+    let ask = |b: &mut Bench, d: &mut Dma| {
+        d.request(LINE as u16, Time(b.t), &mut b.cx.fx);
+        b.drain();
+        d.next_burst().expect("work")
+    };
+    let words = Copy {
+        kind: 2,
+        frames: 9,
+        ..ONE
+    };
+    // one word a request, across the frames' ends; a frame a request; both to the block's end
+    for (ccr_, before, requests, pieces) in [
+        (INTO_MEMORY, 1, 7, 7),
+        (INTO_MEMORY, 3, 128, 33),
+        (INTO_MEMORY | fs, 0, 5, 5),
+        (INTO_MEMORY | fs, 2, 24, 7),
+    ] {
+        let ((mut b, mut each), (mut b2, mut all)) =
+            (start(words, ccr_, event::BLOCK), start(words, ccr_, event::BLOCK));
+        for (b, d) in [(&mut b, &mut each), (&mut b2, &mut all)] {
+            for _ in 0..before {
+                ask(b, d);
+                work(b, d);
+                let due = d.next_due().0;
+                b.advance(d, due);
+            }
+        }
+        for k in 0..pieces {
+            ask(&mut b, &mut each);
+            work(&mut b, &mut each);
+            if k + 1 < pieces {
+                let due = each.next_due().0;
+                b.advance(&mut each, due);
+            }
+        }
+        // the last of them moves at the same time
+        b2.t = b.t;
+        let mut burst = ask(&mut b2, &mut all);
+        assert_eq!(all.pieces(&burst, requests), pieces);
+        all.moved(&mut burst, pieces - 1);
+        while burst.count != 0 {
+            burst.step();
+        }
+        all.done(&burst, false, Time(b2.t), &mut b2.cx.fx);
+        b2.drain();
+        assert_eq!(each, all, "{ccr_:#x}, {pieces} pieces");
+        let due = each.next_due().0;
+        b.advance(&mut each, due);
+        b2.advance(&mut all, due);
+        assert_eq!(each, all, "{ccr_:#x}, {pieces} pieces ended");
+        assert_eq!(b.fab.is_pending(4), b2.fab.is_pending(4));
+    }
+    // each of these moves its pieces one by one
+    for (ccr_, told) in [
+        (INTO_MEMORY, event::HALF),
+        (INTO_MEMORY, event::FRAME),
+        (INTO_MEMORY, event::LAST),
+        (INCREMENT | LINE, 0),
+        (LINE, 0),
+    ] {
+        let (mut b, mut d) = start(words, ccr_, told);
+        let burst = ask(&mut b, &mut d);
+        assert_eq!(d.pieces(&burst, 7), 1, "{ccr_:#x}, {told:#x}");
+    }
+    let (mut b, mut d) = start(words, INTO_MEMORY, 0);
+    b.wr16(&mut d, 5 * STRIDE + reg::CCR, INTO_MEMORY);
+    let burst = ask(&mut b, &mut d);
+    assert_eq!(d.pieces(&burst, 7), 1, "another channel keeps the request too");
+}
+
 #[test]
 fn channels_take_turns() {
     let mut b = Bench::new("omap1");

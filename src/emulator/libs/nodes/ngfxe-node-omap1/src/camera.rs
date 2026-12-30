@@ -16,6 +16,10 @@
 //! pixels' \[S\]. A line's bytes come in pieces as the interface asks (`Camera::at_once`). What the module's registers
 //! change counts from the next picture on; without its clock or with its output off, the one under way ends at once.
 //!
+//! **The DMA's part.** Both drivers have a channel lay the words in memory, the 9500's one a request, the 7710's four.
+//! A piece's words came one after the other in its time, each request served as it was made, so with the piece they are
+//! in memory, and only the last request's transfer is still under way ([`Fab::camera_words`]).
+//!
 //! **The converter.** The 7710's module sends its pictures on a serial line, and a converter without registers puts them
 //! on the interface's eight. It is not modelled by itself: the same bytes come.
 //!
@@ -27,12 +31,14 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::surface::Camera;
-use ngfxe_emu_core::{Effects, ResultCode, Time};
+use ngfxe_emu_core::{Effects, ResultCode, Time, Width};
 use ngfxe_emu_state::{Visit, Visitor};
-use ngfxe_ip_omap::omap1::camera::Camera as Port;
+use ngfxe_ip_omap::omap1::camera::{BASE, CAMDATA, Camera as Port, FIFO};
+use ngfxe_ip_omap::omap1::dma::Burst;
 use ngfxe_ip_omap::omap1::gpio::Gpio;
 use ngfxe_part_camera::{Scene, Sensor, Tcm8100, TsbMx, tcm8100};
 
+use crate::fabric::{Fab, memory};
 use crate::{CameraFacts, CameraSensor};
 
 /// The camera's known-limitations row, beside those of the module and the interface.
@@ -412,3 +418,42 @@ impl CameraPins {
 
 /// The boxed camera, where the board fits one.
 pub type Fitted = Option<Box<CameraPins>>;
+
+impl Fab {
+    /// The words the interface holds, moved by the channel that takes them, `b` its next piece: every request they make,
+    /// each served by a piece like `b`. `false`, with nothing done, where that is no more than `b` alone, the words don't
+    /// go to a plain memory, or a trace wants to see each access.
+    pub(crate) fn camera_words(&mut self, b: &mut Burst, now: Time) -> bool {
+        let (from, to, width) = b.element();
+        if from != BASE + CAMDATA
+            || b.line() != u16::from(crate::wiring::dma::CAMERA)
+            || width != Width::W32
+            || self.cx.fx.tracing()
+        {
+            return false;
+        }
+        let pieces = self.d.dma.pieces(b, self.d.camera_port.requests(b.count));
+        let n = usize::from(pieces) * usize::from(b.count);
+        let mut held = [0; FIFO];
+        let Some(words) = held.get_mut(..n).filter(|_| pieces > 1) else {
+            return false;
+        };
+        let region = self.view.region_at(to).and_then(|i| self.view.region(i));
+        let plain = region.is_some_and(|r| r.writable && r.dev.is_none() && !r.notify && r.alias_delta == 0);
+        if !plain || memory(&self.view, &self.stores, to, 4 * n as u32).is_none() {
+            return false;
+        }
+        self.d.camera_port.read_out(words, &mut self.cx.fx);
+        self.view.counters_mut().n_reads += n as u64;
+        for (at, v) in (to..).step_by(4).zip(words) {
+            let _ = self.view.write_plain(&mut self.stores, at, Width::W32, *v);
+        }
+        self.d.dma.moved(b, pieces - 1);
+        while b.count != 0 {
+            b.step();
+        }
+        self.d.dma.done(b, false, now, &mut self.cx.fx);
+        self.drain();
+        true
+    }
+}

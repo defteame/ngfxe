@@ -16,6 +16,10 @@
 //! traffic controller an element later \[S: no figure\], where its events and interrupts come. Packing, bursts and the
 //! priorities change no data and are not counted: channels take turns by number.
 //!
+//! A block whose words came one by one, each with its request, may hand them over together. A channel that reads one
+//! register and fills a memory has then moved them as they came ([`Dma::pieces`], [`Dma::moved`]): only the last piece
+//! is still under way.
+//!
 //! The channels' interrupts are levels, channels 0, 1 and 2 sharing theirs with 6, 7 and 8. Two that share one have one
 //! status word, `CSR` at either's address: the lower channel's in its low half, the other's above it, and a read clears
 //! both \[C:doc: §3.1.15, figure 7; table 15 has each address show its own channel's below; C:fw: the 9500's kernel
@@ -258,6 +262,12 @@ pub struct Burst {
 }
 
 impl Burst {
+    /// The request line it answers, 0 for none.
+    #[must_use]
+    pub const fn line(&self) -> u16 {
+        self.at.ccr & ccr::SYNC
+    }
+
     /// The next element: its source, its destination, its width.
     #[must_use]
     pub const fn element(&self) -> (u32, u32, Width) {
@@ -403,6 +413,44 @@ impl Dma {
             at: self.ch[n],
             count: self.ch[n].piece(),
         })
+    }
+
+    /// How many pieces like `b`, itself among them, its channel moves with `requests` requests, each made once the last
+    /// was served: no more than its block has left, and `b` alone where it doesn't read one address and write upwards,
+    /// where software hears of more than the block's end, or where another channel has the line too.
+    #[must_use]
+    pub fn pieces(&self, b: &Burst, requests: u16) -> u16 {
+        let c = &b.at;
+        let upwards = c.ccr >> 12 & 3 == 0 && c.ccr >> 14 & 3 == 1;
+        let whole = c.ccr & ccr::FS == 0 || c.left == c.en;
+        let told = c.cicr & (event::HALF | event::FRAME | event::LAST) != 0;
+        let alone = self.ch.iter().filter(|o| o.ccr & ccr::SYNC == b.line()).count() == 1;
+        if b.line() == 0 || b.count == 0 || !upwards || !whole || told || !alone {
+            return 1;
+        }
+        let left = u32::from(c.left) + u32::from(c.en) * u32::from(c.frames.saturating_sub(1));
+        let most = left / u32::from(b.count);
+        if most < u32::from(requests) {
+            most as u16
+        } else {
+            requests
+        }
+        .max(1)
+    }
+
+    /// The channel of `b` moved `n` pieces like it, fewer than [`Dma::pieces`] says; `b` is the one after them.
+    pub fn moved(&mut self, b: &mut Burst, n: u16) {
+        let elements = u32::from(n) * u32::from(b.count);
+        let c = &mut b.at;
+        if c.en == 0 {
+            return;
+        }
+        let gone = u32::from(c.en - c.left) + elements;
+        c.frames -= (gone / u32::from(c.en)) as u16;
+        c.left = c.en - (gone % u32::from(c.en)) as u16;
+        c.dst = c.dst.wrapping_add(elements * u32::from(c.width().bytes()));
+        self.ch[b.channel] = *c;
+        self.n_elements += u64::from(elements);
     }
 
     /// Whether [`Dma::next_burst`] has work.

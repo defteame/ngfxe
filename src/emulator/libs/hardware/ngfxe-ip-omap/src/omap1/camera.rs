@@ -376,6 +376,29 @@ impl Camera {
         }
     }
 
+    /// The requests the interface makes with the words it holds, the one that stands among them, where each is served
+    /// with `words` words: 0 where those are not the threshold's.
+    #[must_use]
+    pub const fn requests(&self, words: u16) -> u16 {
+        if self.asked as u16 == words && self.asked == self.threshold() {
+            (self.level / self.asked) as u16
+        } else {
+            0
+        }
+    }
+
+    /// The words that many requests are for, read from the FIFO into `words` as by [`CAMDATA`].
+    pub fn read_out(&mut self, words: &mut [u32], fx: &mut Effects) {
+        for v in &mut words[..] {
+            *v = self.fifo[usize::from(self.first) % FIFO];
+            self.last = *v;
+            self.first = (self.first + 1) % FIFO as u8;
+        }
+        self.level -= words.len() as u8;
+        self.asked = 0;
+        self.ask(fx);
+    }
+
     /// Whether the request to the DMA fell since this was last asked.
     pub const fn fell(&mut self) -> bool {
         core::mem::replace(&mut self.fell, false)

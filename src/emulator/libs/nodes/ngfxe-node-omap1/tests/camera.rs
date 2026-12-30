@@ -387,6 +387,22 @@ fn waiting() -> Omap1Node {
 /// left at the picture's end, always three, read from the FIFO (`0x502DBF54` to `0x502DC1F4`).
 fn taken_from_its_start(n: &mut Omap1Node) -> Vec<u8> {
     let before = n.fab().d.camera_port.n_words;
+    arm_from_its_start(n);
+    assert_eq!(ended(n) & FIFO_FULL, 0);
+    let words = (n.fab().d.camera_port.n_words - before) as u32;
+    let moved = words / 4 * 16;
+    let last = get16(n, CHANNEL + reg::CPC);
+    assert_eq!(last, (PICTURE + moved - 4) as u16, "the last word laid");
+    put16(n, CHANNEL + reg::CCR, 0x4060);
+    let mut picture = n.fab().peek(PICTURE, moved).unwrap().to_vec();
+    for _ in 0..words % 4 {
+        picture.extend(get(n, BASE + CAMDATA).to_le_bytes());
+    }
+    picture
+}
+
+/// The DMA armed that way at the picture's start.
+fn arm_from_its_start(n: &mut Omap1Node) {
     let status = interrupt(n);
     assert_eq!(status & (V_UP | V_DOWN | FIFO_FULL), V_UP);
     put(
@@ -412,17 +428,6 @@ fn taken_from_its_start(n: &mut Omap1Node) -> Vec<u8> {
         put16(n, CHANNEL + off, v);
     }
     assert_eq!(get(n, BASE + IT_STATUS) & FIFO_FULL, 0, "armed before the first bytes");
-    assert_eq!(ended(n) & FIFO_FULL, 0);
-    let words = (n.fab().d.camera_port.n_words - before) as u32;
-    let moved = words / 4 * 16;
-    let last = get16(n, CHANNEL + reg::CPC);
-    assert_eq!(last, (PICTURE + moved - 4) as u16, "the last word laid");
-    put16(n, CHANNEL + reg::CCR, 0x4060);
-    let mut picture = n.fab().peek(PICTURE, moved).unwrap().to_vec();
-    for _ in 0..words % 4 {
-        picture.extend(get(n, BASE + CAMDATA).to_le_bytes());
-    }
-    picture
 }
 
 /// The 7710's module, its registers set so: its first picture, with the module after it.
@@ -555,6 +560,69 @@ fn a_picture_under_way_is_saved_and_no_cut_changes_it() {
     }
     same(&mut a, &mut b);
     assert_eq!(taken(&mut a), taken(&mut b));
+}
+
+/// The words of a piece go to memory together. Between two pieces the machine is as if each request had been served by
+/// itself, as a trace that sees each access has it, but for the time the DMA's last transfer ended and the count of the
+/// requests made inside a device's callback.
+#[test]
+fn a_piece_s_words_move_as_one_by_one() {
+    let nine = || {
+        let mut n = under_way();
+        while n.fab().d.camera_port.in_line() {
+            wait(&mut n, 10);
+        }
+        n
+    };
+    let seven = || {
+        let mut n = waiting();
+        assert!(set(&mut n, tsb_mx::reg::PICTURE, 3));
+        arm_from_its_start(&mut n);
+        n
+    };
+    for (what, make) in [("the 9500's way", nine as fn() -> Omap1Node), ("the 7710's", seven)] {
+        let (mut all, mut each) = (make(), make());
+        each.fab_mut().cx.fx.set_tracing(true);
+        let from = all.fab().d.dma.n_elements;
+        for step in 0..40 {
+            for n in [&mut all, &mut each] {
+                while n.fab().d.camera_port.in_line() {
+                    wait(n, 5);
+                }
+                while !n.fab().d.camera_port.in_line() {
+                    wait(n, 5);
+                }
+                // the last line's words have gone by now
+                wait(n, 60);
+            }
+            assert_eq!(all.now(), each.now());
+            assert!(all.fab().d.camera_port.in_line(), "{what}: before the line's piece");
+            // a request served by itself makes the next one in a device's callback, which the context counts
+            let count = |n: &Omap1Node| {
+                let c = n.fab().cx.fx.counters();
+                (c.n_defer_posted, c.n_defer_drained)
+            };
+            let (few, many) = (count(&all), count(&each));
+            assert!(
+                few.0 <= many.0 && many.0 - few.0 == many.1 - few.1,
+                "{what}: {few:?}, {many:?}"
+            );
+            let c = all.fab_mut().cx.fx.counters_mut();
+            (c.n_defer_posted, c.n_defer_drained) = many;
+            let other: Vec<String> = saved(&mut all)
+                .into_iter()
+                .zip(saved(&mut each))
+                .filter(|((name, a), (_, b))| name != "dma" && a != b)
+                .map(|((name, _), _)| name)
+                .collect();
+            assert_eq!(other, [""; 0], "{what}: the sections that differ at line {step}");
+            let registers =
+                |n: &Omap1Node| -> Vec<u16> { (0..dma::SIZE).step_by(2).map(|off| n.fab().d.dma.value(off)).collect() };
+            assert_eq!(registers(&all), registers(&each), "{what}, line {step}");
+            assert_eq!(all.fab().d.dma.n_elements, each.fab().d.dma.n_elements);
+        }
+        assert!(all.fab().d.dma.n_elements > from + 2_000, "{what}: the DMA stands");
+    }
 }
 
 /// The camera's section as version 1 saved it: the lines' number for the picture's size and its header, and only the

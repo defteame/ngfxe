@@ -892,6 +892,9 @@ impl Fab {
         let mut moved = false;
         while let Some(mut b) = self.d.dma.next_burst() {
             moved = true;
+            if self.camera_words(&mut b, now) {
+                continue;
+            }
             let ac = AccessCtx {
                 master: crate::masters::DMA,
                 origin: Origin::default(),
@@ -930,7 +933,7 @@ impl Fab {
 }
 
 /// `len` bytes at the physical address `pa`, if one memory of `view` holds them all.
-fn memory<'a>(view: &View<Le>, stores: &'a Stores, pa: u32, len: u32) -> Option<&'a [u8]> {
+pub(crate) fn memory<'a>(view: &View<Le>, stores: &'a Stores, pa: u32, len: u32) -> Option<&'a [u8]> {
     let r = view.region(view.region_at(pa)?)?;
     let b = r.backing?;
     let off = pa.wrapping_sub(r.base);
