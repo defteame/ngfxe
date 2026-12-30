@@ -16,8 +16,8 @@
 // display and shows no word; `beside`, there the four places at the display's right edge press them all the same, on a
 // page on its side; `silent`, on the whole phone and on an upright page, which have the keys, these places press nothing;
 // `copied`, with *Display's words on the command keys* they have the display's, and nothing moves. And
-// `own`: the keys that change the keys have the keyboard's sign and no ground, no other key is without one, and the one
-// at the lower left is under the same finger with the letters and without.
+// `own`: the keys that change the keys have the keyboard's sign and no other key has it, every key has a ground, and the
+// one at the lower left is under the same finger with the letters and without.
 //
 // Over them, `larger`: the display is on no side smaller than upright. And by one finger that stays down, `rocked`: the
 // five-way key from its middle to each arm and back presses each alone, in turn, and leaves none down; on the display
@@ -81,7 +81,8 @@ const READ = `(() => {
     display: { ...boxOf(lcd), glass: glassOf(lcd) },
     keys: keys.map((e) => ({
       name: e.dataset.key ?? e.dataset.swap ?? "pad",
-      own: e.dataset.own !== undefined && e.querySelector("svg.lucide-keyboard") !== null,
+      own: e.dataset.own !== undefined,
+      sign: e.querySelector("[data-own-sign] svg") !== null,
       bare: e.dataset.pad === undefined && getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)",
       ...boxOf(e),
       glass: glassOf(e),
@@ -163,11 +164,11 @@ function gapsWrong({ way, keys, display }) {
 
 /** The keys of the page's own that do not look so, and the phone's that do. */
 const looksWrong = ({ keys }) =>
-  keys.flatMap((k) =>
-    k.bare === ["letters", "arrows", "programs", "numbers"].includes(k.name) && k.bare === k.own
-      ? []
-      : [`${k.name} ${k.bare ? "has no" : "has a"} ground${k.own ? " and the keyboard's sign" : ""}`],
-  );
+  keys.flatMap((k) => [
+    ...(k.bare ? [`${k.name} has no ground`] : []),
+    ...(k.own === ["letters", "arrows", "programs", "numbers"].includes(k.name) ? [] : [`${k.name} is not the page's`]),
+    ...(k.sign === k.own ? [] : [`${k.name} has ${k.sign ? "the" : "no"} keyboard's sign`]),
+  ]);
 
 /** What is wrong with the keys' sizes and where they and the display lie on the glass. */
 function placesWrong({ keys, display }, held, letters) {
