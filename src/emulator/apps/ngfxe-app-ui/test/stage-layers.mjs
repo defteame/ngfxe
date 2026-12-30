@@ -4,7 +4,8 @@
 // (Chrome's "Can't open this page", Safari's reload). The 3220 (--die its RH-37 die) on an iPhone's window, in its blue
 // photo and its NFC shell's, its settings note answered, a melody playing (its grips lit) and the stage held lit; for
 // each photo:
-// - settled: at most `CAPS.fit` layers and device megapixels at the fit, `CAPS.large` at the largest size;
+// - settled: at most `CAPS.fit` layers and device megapixels at the fit, `CAPS.large` at the largest size, and there with
+//   the bar hidden `CAPS.bare`;
 // - size eases (Ctrl and the wheel, out to the largest and back): every tree while it eases at most `EASE_SLACK` over
 //   the larger settled tree either side, except the steps in `NAMED` (the box's paint held for the ease, the dither
 //   hidden), each within `NAMED_SLACK` and under its ceiling;
@@ -28,8 +29,9 @@ const IPHONE = { width: 430, height: 932, deviceScaleFactor: 3, mobile: true };
  *  comma-separated). */
 const SKINS = (process.env.NGFXE_STAGE_LAYERS_SKINS ?? "rh-37/blue,rh-37/nfc-shell").split(",");
 
-/** The settled caps: layers and device megapixels at the fit and at the largest size. */
-export const CAPS = { fit: { layers: 10, mpx: 20 }, large: { layers: 12, mpx: 40 } };
+/** The settled caps: layers and device megapixels at the fit, at the largest size, and there with the bar hidden: the
+ *  bars' arrow, the bar's own end while it shows, then lies over the phone and is a layer by itself (0.01 megapixels). */
+export const CAPS = { fit: { layers: 10, mpx: 20 }, large: { layers: 12, mpx: 40 }, bare: { layers: 13, mpx: 40 } };
 
 /** How far a size's ease may go over the larger of the settled trees either side of it. */
 export const EASE_SLACK = 0.1;
@@ -128,6 +130,7 @@ async function stageLayers({ page, importDie, steps, answerSettings }) {
     lit: photos.every((x) => x.lit),
     settledFit: photos.every((x) => within(x.fit, CAPS.fit)),
     settledLarge: photos.every((x) => x.large.scale === LARGEST && within(x.large, CAPS.large)),
+    settledBare: photos.every((x) => x.bare.scale === LARGEST && within(x.bare, CAPS.bare)),
     sizeEases: photos.every((x) => x.eases.length >= 2 * (LARGEST - x.fit.scale) && x.eases.every(easeOk)),
     transients: photos.every(
       (x) =>
@@ -147,6 +150,7 @@ async function stageLayers({ page, importDie, steps, answerSettings }) {
       lit: x.lit,
       fit: brief(x.fit),
       large: brief(x.large),
+      bare: brief(x.bare),
       eases: x.eases.map((e) => ({ ...e, ok: easeOk(e) })),
       transients: x.transients.map((e) => ({ ...e, cap: NAMED[e.what] ?? null, ok: transientOk(e) })),
     })),
@@ -156,7 +160,7 @@ async function stageLayers({ page, importDie, steps, answerSettings }) {
 
 /** One photo's readings: the phone started again from the address in `skin` at the fit, the settings note answered
  *  (`answer`), the melody played, the stage held lit; the settled trees at the fit and the largest size, each wheel
- *  step's ease, the pinch out and back, the bar hidden and shown. */
+ *  step's ease, the pinch out and back, the bar hidden and shown, at the largest size too. */
 async function measure(b, p, key, skin, answer) {
   const at = new URL(await p.eval("location.href"));
   at.searchParams.set("power", key);
@@ -218,6 +222,7 @@ async function measure(b, p, key, skin, answer) {
     // the pinch: out to the largest with two fingers, then back to the fit, each measured from the settled tree before
     // the fingers to the one after they lift
     const transients = [];
+    let bare = null;
     for (const [what, to] of [
       ["pinch out", LARGEST],
       ["pinch back", fit.scale],
@@ -236,28 +241,41 @@ async function measure(b, p, key, skin, answer) {
         taken,
         scale: (await state(p)).phone.scale,
       });
+      // the phone at its largest without the bar, which is there again before the fingers come back
+      if (to === LARGEST) {
+        await pressBar(p);
+        await p.eval(MOTOR_STILL);
+        bare = { scale: (await state(p)).phone.scale, ...(await c.now()) };
+        await pressBar(p);
+      }
     }
     // the bar hidden and shown at the fit
     for (const what of ["bar hidden", "bar shown"]) {
-      const tab = await p.eval(
-        `(() => { const e = document.querySelector("[data-bar-toggle]"); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
-      );
-      if (!tab) break;
       const before = (await c.now()).mpx;
       await p.eval(MOTOR_STILL);
       c.watch();
-      await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...tab, id: 0 }] });
-      await sleep(60);
-      await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await sleep(1500);
+      if (!(await pressBar(p))) break;
       const { mpx: peak, largest } = await c.peak();
       transients.push({ what, before, after: (await c.now()).mpx, peak, largest });
     }
-    return { lit, fit, large, eases, transients };
+    return { lit, fit, large, bare, eases, transients };
   } finally {
     await c.stop();
   }
 }
+/** The bars' arrow pressed by a finger, and its slide waited out: whether there is one. */
+async function pressBar(p) {
+  const at = await p.eval(
+    `(() => { const e = document.querySelector("[data-bar-toggle]"); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+  );
+  if (at === null) return false;
+  await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...at, id: 0 }] });
+  await sleep(60);
+  await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await sleep(1500);
+  return true;
+}
+
 /** A reading in brief: the scale, the layers, device megapixels, the five largest. */
 function brief(r) {
   return { scale: r.scale, layers: r.layers, mpx: r.mpx, largest: r.list.slice(0, 5) };
