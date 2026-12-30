@@ -84,6 +84,18 @@ slow-timeout = { period = "60s", terminate-after = 15 }
 filter = "package(ngfxe-tests) & binary(desktop_core) & test(=a_phone_that_fails_again_keeps_its_newest_two_captures)"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
+# the web core's phone whose files the browser deletes, four ways one after another: 105 s alone on an unoptimised page,
+# cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(web_core) & test(=no_file_the_browser_has_deleted_is_closed)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the web core's phone that another tab takes over, at each kind of write: 327 s alone on an unoptimised page, cut at
+# 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(web_core) & test(=nothing_is_written_into_a_phone_another_tab_took_over)"
+slow-timeout = { period = "60s", terminate-after = 17 }
+
 # the section shapes against the recorded ones: cut at 121 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-tests) & binary(section_shapes) & test(=the_section_shapes_are_the_recorded_ones)"
