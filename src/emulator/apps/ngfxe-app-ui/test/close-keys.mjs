@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `close-keys` scene, on the demo core's two phones that are held on their side, the communicator open: the
 // keys the page draws beside their display (*Screen and keys*, *Upright*), read from the page as it stands, in a phone's
-// window held upright, to either side, and as a browser has it that keeps the page beside the notch; with the bar and
-// without, with the letters, the programs and neither. In each:
+// window held upright, to either side, as a browser has it that keeps the page beside the notch, and in a low one; with
+// the bar and without, with the letters, the programs and neither. In each:
 //
 // - `gaps`: one gap between any two keys, across and down, and no hole among them;
 // - `lines`: two edges of keys are in line, within half a pixel, or clearly apart;
-// - `sizes`: a key is at least 44 px either way, a letter's at least 29;
+// - `sizes`: a key is at least 44 px either way, a five-way key's middle too, a letter's at least 29;
 // - `glass`: no key and no part of the display is under the camera, no key over the home indicator or past the window;
 // - `still`: the letters leave the display where it is on a page that stands, and so do the programs on every page (on a
 //   low one the letters have a part of the display's height), and the bar on a page that stands; no touch moves a key, nor
@@ -19,7 +19,7 @@
 // `own`: the keys that change the keys have the keyboard's sign and no other key has it, every key has a ground, and the
 // one at the lower left is under the same finger with the letters and without.
 //
-// Over them, `larger`: the display is on no side smaller than upright. And by one finger that stays down, `rocked`: the
+// Over them, `larger`: the display is on no side smaller than upright, but for what a five-way key beside it needs. And by one finger that stays down, `rocked`: the
 // five-way key from its middle to each arm and back presses each alone, in turn, and leaves none down; on the display
 // that takes touch, `pen`: a tap near each of its corners is at its own pixel.
 //
@@ -40,13 +40,14 @@ const PHONES = {
   },
 };
 
-/** A phone's window: upright, to either side, and to the left in a browser that keeps the page beside the notch and
- *  still says how much the notch takes. */
+/** A phone's window: upright, to either side, to the left in a browser that keeps the page beside the notch and still
+ *  says how much the notch takes, and on a small glass without one. */
 const HELD = {
   upright: { width: 430, height: 751, angle: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } },
   left: { width: 932, height: 366, angle: 90, safe: { top: 0, right: 59, bottom: 21, left: 59 } },
   right: { width: 932, height: 366, angle: 270, safe: { top: 0, right: 59, bottom: 21, left: 59 } },
   beside: { width: 806, height: 369, angle: 90, safe: { top: 0, right: 0, bottom: 21, left: 59 } },
+  small: { width: 667, height: 331, angle: 90, safe: { top: 0, right: 0, bottom: 0, left: 0 } },
 };
 
 /** The one gap, CSS pixels. */
@@ -87,6 +88,7 @@ const READ = `(() => {
       ...boxOf(e),
       glass: glassOf(e),
     })),
+    middles: [...stage.querySelectorAll('[data-look="centre"]')].map(boxOf),
     pads: keys.filter((e) => e.dataset.pad !== undefined).map((e) => {
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
@@ -171,7 +173,7 @@ const looksWrong = ({ keys }) =>
   ]);
 
 /** What is wrong with the keys' sizes and where they and the display lie on the glass. */
-function placesWrong({ keys, display }, held, letters) {
+function placesWrong({ keys, middles, display }, held, letters) {
   const { angle, safe } = HELD[held];
   const wrong = [];
   // the camera is at the phone's top, on the left where it is held to the left
@@ -185,6 +187,9 @@ function placesWrong({ keys, display }, held, letters) {
     if (Math.min(k.w, k.h) < (letters ? 29 - HALF : 44 - HALF))
       wrong.push(`${k.name} is ${k.w.toFixed(1)} by ${k.h.toFixed(1)}`);
   }
+  for (const m of letters ? [] : middles)
+    if (Math.min(m.w, m.h) < 44 - HALF)
+      wrong.push(`the five-way key's middle is ${m.w.toFixed(1)} by ${m.h.toFixed(1)}`);
   if (Math.min(...Object.values(display.glass)) < 0) wrong.push("the display is past the window");
   return wrong;
 }
@@ -559,7 +564,8 @@ export async function closeKeys({ page, url, opt }) {
           });
         }
       for (const held of ["left", "right"])
-        if (widest[held] < widest.upright - HALF) bad.push({ at: id, why: "smaller on its side", widest });
+        if (widest[held] < (phone.pen ? 0.97 : 1) * widest.upright - HALF)
+          bad.push({ at: id, why: "smaller on its side", widest });
       if (errors.length > 0) bad.push({ at: id, errors });
     } catch (e) {
       bad.push({ at: label, why: String(e.message ?? e) });

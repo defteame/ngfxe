@@ -72,6 +72,38 @@ const SIDEWAYS = [
   [796, 390],
   [884, 430],
 ] as const;
+/** The stage of phones' windows from 375 by 553 to 932 by 430, those that stand turned by the page: with the bar and
+ *  without, a glass with a notch keeping its room at one side and at its foot. */
+const LYING: readonly (readonly [number, number, Partial<CloseUpAsk>])[] = [
+  ...(
+    [
+      [375, 553],
+      [390, 664],
+      [393, 700],
+      [412, 760],
+      [430, 739],
+    ] as const
+  ).flatMap(([w, h]) => [[h - 44, w, {}] as const, [h, w, { corner: { x: h - 44, y: 0, w: 44, h: 24 } }] as const]),
+  ...(
+    [
+      [667, 331, 0],
+      [667, 375, 0],
+      [740, 360, 0],
+      [806, 369, 59],
+      [852, 329, 59],
+      [852, 393, 59],
+      [863, 360, 0],
+      [932, 366, 59],
+      [932, 430, 59],
+    ] as const
+  ).flatMap(([w, h, notch]) => {
+    const foot = notch > 0 ? 21 : 0;
+    return [
+      [w - notch - 44, h, { foot }] as const,
+      [w - notch, h, { foot, ends: [2, 44], corner: { x: w - notch - 24, y: 0, w: 24, h: 44 } }] as const,
+    ];
+  }),
+];
 const STANDING = [
   [320, 480],
   [360, 560],
@@ -306,7 +338,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
     }
   });
 
-  it("makes the middle of the five-way key 44 points wide and high as far as the arms beside it keep 28", () => {
+  it("makes the middle of the five-way key 44 points wide and high as far as the arms beside it keep 14", () => {
     for (const [where, , l] of all)
       for (const b of l.pads) {
         const { shape } = l.keys.find((k) => k.look === "centre") ?? {};
@@ -316,12 +348,24 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
           [m.w, b.w],
           [m.h, b.h],
         ] as const) {
-          expect(own, where).toBeGreaterThanOrEqual(Math.min(44, whole - 56) - 0.01);
-          expect(own, where).toBeLessThan(whole * 0.62);
+          expect(own, where).toBeGreaterThanOrEqual(Math.min(44, whole - 28) - 0.01);
+          expect(own, where).toBeLessThanOrEqual(whole - 28 + 0.01);
         }
         expect(m.x + m.w / 2, where).toBeCloseTo(b.x + b.w / 2, 5);
         expect(m.y + m.h / 2, where).toBeCloseTo(b.y + b.h / 2, 5);
       }
+  });
+
+  it("has every key 44 points wide and high in a phone's window, a five-way key's middle too", () => {
+    for (const [w, h, more] of LYING) {
+      const l = closeUpLayout(face, facts, ask(w, h, { dpr: 3, ends: [2, 2], ...more }));
+      const where = `${String(w)}x${String(h)}${more.corner == null ? "" : " tab"}`;
+      for (const k of l.keys) {
+        if (k.look !== "cap" && k.look !== "centre") continue;
+        const { w: across, h: high } = shapeBox(k.shape);
+        expect(Math.min(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(44 - 0.01);
+      }
+    }
   });
 
   it("has one gap between any two keys, without a hole, and every key on the lines of the others", () => {
@@ -481,9 +525,9 @@ describe("a close up's display", () => {
   };
 
   it.each([
-    ["a browser's page", 806, 369, [690, 345], 3],
-    ["another's, on the whole width of the glass", 814, 366, [698, 349], 3],
-    ["a smaller glass's", 734, 343, [618, 309], 2],
+    ["a browser's page", 806, 369, [672, 336], 3],
+    ["another's, on the whole width of the glass", 814, 366, [680, 340], 3],
+    ["a smaller glass's", 734, 343, [600, 300], 2],
   ] as const)(
     "of a phone without one is between its keys on a low stage, as on its case: %s",
     (_, w, h, size, most) => {
@@ -525,7 +569,7 @@ describe("a close up's display", () => {
         expect([b.x, b.w]).toEqual([pad.x, pad.w]);
         expect(Math.abs(pad.h - 2 * b.h - 4)).toBeLessThan(0.7);
       }
-      expect(pad.w).toBeGreaterThanOrEqual(60);
+      expect(pad.w).toBeGreaterThanOrEqual(78);
       expect(pad.h).toBeGreaterThanOrEqual(84);
       for (const k of caps(l)) expect(shapeBox(k.shape).h).toBeGreaterThanOrEqual(44);
       // both columns begin and end together, but for the row the tab has
@@ -545,7 +589,7 @@ describe("a close up's display", () => {
       for (const more of tabs(w)) {
         const { display } = closeUpLayout(wide, facts, held(w, h, more));
         expect(display.y + display.h).toBeLessThanOrEqual(h - 13);
-        expect(display.w).toBeGreaterThanOrEqual(h === 366 ? 700 : 740);
+        expect(display.w).toBeGreaterThanOrEqual(h === 366 ? 700 : 725);
       }
   });
 
@@ -575,7 +619,7 @@ describe("a close up's display", () => {
         expect(short, arm).toBeGreaterThanOrEqual(20);
         expect(long, arm).toBeGreaterThanOrEqual(44);
       }
-      expect(size("select")[0]).toBeGreaterThanOrEqual(28);
+      expect(size("select")[0]).toBeGreaterThanOrEqual(44);
       // beside the notch, past the stage's end, a finger has the key at its height
       const at = (y: number) => {
         const hit = touchHit(scene, -30, y, reach);
@@ -614,15 +658,18 @@ describe("a close up's display", () => {
     ["a smaller glass", [734, 343], [659, 393]],
     ["a glass without a notch", [740, 312], [612, 360]],
     ["a browser that leaves its page nothing beside a notch", [806, 369], [751, 430]],
-  ] as const)("is no smaller on a page that lies than on one that stands: %s", (_, [w, h], [sw, sh]) => {
-    for (const [face, facts] of [[lidded, board] as const, [wide, factsOf(wide)] as const]) {
-      const stands = closeUpLayout(face, facts, held(sw, sh, { ends: [2, 44] }));
-      for (const more of tabs(w)) {
-        const lies = closeUpLayout(face, facts, held(w, h, more));
-        expect(lies.display.w, face.title).toBeGreaterThanOrEqual(stands.display.w);
+  ] as const)(
+    "is as large on a page that lies as on one that stands, but for what a five-way key's middle needs: %s",
+    (_, [w, h], [sw, sh]) => {
+      for (const [face, facts] of [[lidded, board] as const, [wide, factsOf(wide)] as const]) {
+        const stands = closeUpLayout(face, facts, held(sw, sh, { ends: [2, 44] }));
+        for (const more of tabs(w)) {
+          const lies = closeUpLayout(face, facts, held(w, h, more));
+          expect(lies.display.w, face.title).toBeGreaterThanOrEqual((face === wide ? 0.975 : 1) * stands.display.w);
+        }
       }
-    }
-  });
+    },
+  );
 
   it("is across an upright page, in the middle of what the keys at its foot leave", () => {
     for (const [w, h] of STANDING)

@@ -218,21 +218,22 @@ const LETTER_MOST = 72;
 const LINE = 78;
 const LINE_LEAST = 48;
 const LINE_MOST = 116;
-/** At both sides of its display, as on its case. The left column with the five-way key: the least and the most it is
- *  wide, and how wide it is before the other one gets any of the free width; the least and the most of the other. */
-const PAD_LEAST = 60;
-const PAD_MOST = 148;
-const PAD_FIRST = 76;
-const SIDE_LEAST = 44;
-const SIDE_MOST = 88;
-/** The middle of a five-way key: its side in shares of the key's shorter one, the least a finger finds, CSS pixels, and
- *  the most it takes of a low key; its corners; and what it is made wide and high as the arms beside it keep `ARM`. */
+/** The middle of a five-way key: its side in shares of the key's shorter one, and what it is made wide and high, a
+ *  finger's, as long as the arms beside it keep `ARM`; the least of a key too low for that, CSS pixels, and the most it
+ *  takes of it; its corners. */
 const MIDDLE = 0.36;
+const MIDDLE_FULL = 44;
+const ARM = 14;
 const MIDDLE_LEAST = 28;
 const MIDDLE_MOST = 0.5;
 const MIDDLE_ROUND = 8;
-const MIDDLE_FULL = 44;
-const ARM = 28;
+/** At both sides of its display, as on its case. The left column with the five-way key: the least and the most it is
+ *  wide; the least and the most of the other. And how much smaller the display may be so than over the keys in a line. */
+const PAD_LEAST = 78;
+const PAD_MOST = 148;
+const SIDE_LEAST = 44;
+const SIDE_MOST = 88;
+const SIDED_FOR = 0.98;
 
 const rect = (x: number, y: number, w: number, h: number): Shape => ({
   rect: { x, y, w: Math.max(0, w), h: Math.max(0, h) },
@@ -350,9 +351,10 @@ class Sheet {
     const { nav, left, right, rim } = this.facts;
     const keys = [...left, ...rim.left, ...rim.right, ...right];
     const { length: n } = keys;
-    // the five-way key as two of the others, or as one and a half where they would be too narrow for a finger; one that is
-    // wider than high is as they are
-    const pad = nav.length === 0 ? 0 : (w + G) / (n + 1) > h ? 1 : (w + G) / (n + 2) >= LINE_LEAST ? 2 : 1.5;
+    // the five-way key as two of the others, or what they leave of the line where they would be too narrow for a finger,
+    // its middle a finger's width; one that is wider than high is as they are
+    const own = Math.max(MIDDLE_FULL + 2 * ARM + G, w + G - n * LINE_LEAST);
+    const pad = nav.length === 0 ? 0 : (w + G) / (n + 1) > h ? 1 : Math.min(2, (n * own) / (w + G - own));
     const cols = n + pad;
     const wide = Math.min(w, cols * LINE_MOST - G);
     const grid = new Grid({ x: x + (w - wide) / 2, y, w: wide, h }, cols, 1, dpr);
@@ -786,10 +788,9 @@ function sided(
     const room = { w: stage.w - cl - SIDE_LEAST - 2 * gap, h: stage.h };
     if (rowsHigh(rows, FINGER) > stage.h - stage.foot || room.w <= 0) return [];
     const d = fits(room);
-    // what the display leaves of the width goes to the keys: to the five-way key's column first, then to both
+    // what the display leaves of the width goes to the keys of both
     const spare = Math.max(0, room.w - d.w);
-    const first = Math.min(spare, Math.max(0, PAD_FIRST - cl));
-    const more = Math.min(SIDE_MOST - SIDE_LEAST, (spare - first) * 0.4);
+    const more = Math.min(SIDE_MOST - SIDE_LEAST, spare * 0.4);
     const wide = Math.min(Math.max(cl, PAD_MOST), cl + spare - more);
     return [{ d, left: wide, right: SIDE_LEAST + more, gap, rows, kept, head }];
   });
@@ -871,7 +872,7 @@ function widePad(_: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLa
   const high = h - EDGE - Math.max(EDGE, foot * LINE_OF_GLASS);
   const stage = { w: all - 2 * EDGE, h: high, foot: Math.max(EDGE, foot) - (h - EDGE - high) };
   const sides = sided(facts, stage, corner, G, fits);
-  if (sides !== null && sides.d.w >= s.w) return done(besides(sheet, sides, { ...ask, corner }, EDGE));
+  if (sides !== null && sides.d.w >= SIDED_FOR * s.w) return done(besides(sheet, sides, { ...ask, corner }, EDGE));
   const at = (v: number) => Math.round(v * dpr) / dpr;
   const d = { x: at((W - s.w) / 2), y: at(EDGE + (H - s.h - G - LINE) / 2), ...s };
   const n = facts.left.length + facts.right.length + facts.rim.left.length + facts.rim.right.length + PAD_ROWS;

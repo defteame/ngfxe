@@ -612,8 +612,9 @@ kept for the phone in all of its positions, until another way is chosen.
 - The drawn keys lie on one grid (`Grid`): the same gap between any two of them, across and down, and from them to the
   display, and half of it at the page's edge. A key fills its cells, so there is no hole among them. They stand under
   the display or at both its sides as on the case, whichever leaves the display larger. None is under 44 px but a
-  letter's, and the page held on its side shows the display no smaller than the page that stands, where the window has
-  the room.
+  letter's; the middle of a five-way key is a key too, and the four arms have what it leaves. The page held on its side
+  shows the display no smaller than the page that stands, where the window has the room, but for the few points a key
+  needs for these 44 (`sided`).
 - Beside a display that shows what the keys at its side do, the display's words are these keys. An upright page draws
   the keys themselves, *Command 1* to *Command 4*, since a program that fills the display shows no words. *Words on
   command keys* in *View* puts a copy of each word there, taken from the display's picture
