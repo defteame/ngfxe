@@ -158,14 +158,15 @@ export class NearEnd {
   }
 
   /** Waits until word `k` is no longer `was`; at once where the second worker is gone, or is found to be. One that the
-   *  page watches is never found to be so by its silence: it lives, and a debugger holds it, or its work is long. */
-  #until(k: number, was: number): void {
+   *  page watches is never found to be so by its silence: it lives, and a debugger holds it, or its work is long. But
+   *  at the `last` wait nothing it does is wanted any more, and it is given up as if it were not watched. */
+  #until(k: number, was: number, last = false): void {
     const { h } = this.#l;
     let alive = Atomics.load(h, ALIVE);
     for (let slept = 0; Atomics.load(h, k) === was && Atomics.load(h, GONE) === 0;) {
       if (!this.#l.hold(k, was, SLEEP_MS)) continue;
       const now = Atomics.load(h, ALIVE);
-      slept = now === alive && Atomics.load(h, WATCHED) !== WATCHES ? slept + 1 : 0;
+      slept = now === alive && (last || Atomics.load(h, WATCHED) !== WATCHES) ? slept + 1 : 0;
       alive = now;
       if (slept < this.#sleeps) continue;
       Atomics.store(h, GONE, 1);
@@ -185,16 +186,27 @@ export class NearEnd {
   }
 
   order(b: Uint8Array): void {
+    this.#hands(b, false);
+  }
+
+  /** The last order of a phone's: the closing waits for no second worker that stands still. Whether it is there for
+   *  another phone. */
+  last(b: Uint8Array): boolean {
+    return this.#hands(b, true);
+  }
+
+  #hands(b: Uint8Array, last: boolean): boolean {
     const { h, orders } = this.#l;
     const got = Atomics.load(h, GOT);
-    if (got !== Atomics.load(h, ASKED)) this.#until(GOT, got);
-    if (Atomics.load(h, GONE) !== 0) return;
+    if (got !== Atomics.load(h, ASKED)) this.#until(GOT, got, last);
+    if (Atomics.load(h, GONE) !== 0) return false;
     orders.set(b);
     h[ORDER_LEN] = b.length;
     Atomics.add(h, ASKED, 1);
     // it sleeps on the orders until its node is made, on the bell after that
     Atomics.notify(h, ASKED);
     this.#l.ringBell();
+    return true;
   }
 
   passed(taken: number, step: number): void {
@@ -481,6 +493,11 @@ class Second implements Shows {
     }
   }
 
+  /** Whether it has taken all it was handed: one that has not would have the next phone wait for it. */
+  idle(): boolean {
+    return Atomics.load(this.h, ASKED) === Atomics.load(this.h, GOT);
+  }
+
   /** Whether it runs, and the page watches it, or can't: one that is gone before that is never lent. */
   runs(tell: (said: SecondHeld) => void): boolean {
     const { h, sab, lock } = this;
@@ -557,7 +574,7 @@ export function secondCore(
         seconds.set(part, s);
       }
       const one = s;
-      if (one.given || !one.runs(tell)) return undefined;
+      if (one.given || !one.runs(tell) || !one.idle()) return undefined;
       const place = cores === null ? ALONE : cores.lend(one);
       if (place === undefined) {
         refused = performance.now();

@@ -17,6 +17,8 @@ extern "C" {
     #[wasm_bindgen(method)]
     fn order(this: &Near, order: &[u8]);
     #[wasm_bindgen(method)]
+    fn last(this: &Near, order: &[u8]) -> bool;
+    #[wasm_bindgen(method)]
     fn passed(this: &Near, taken: u32, step: u32);
     #[wasm_bindgen(method)]
     fn take(this: &Near, out: &mut [u32], wait: bool) -> u32;
@@ -63,6 +65,9 @@ impl Drop for NearPage {
 impl NearLine for NearPage {
     fn order(&mut self, order: &[u8]) {
         self.0.order(order);
+    }
+    fn last(&mut self, order: &[u8]) -> bool {
+        self.0.last(order)
     }
     fn passed(&mut self, taken: u32, step: u32) {
         self.0.passed(taken, step);

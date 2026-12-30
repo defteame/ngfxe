@@ -27,6 +27,12 @@ impl<T> LineSend for T {}
 pub trait NearLine: LineSend {
     /// Hands an order over, once the one before is taken.
     fn order(&mut self, order: &[u8]);
+    /// Hands a service's last order over. A far end that does not take the one before in good time is given up, however
+    /// that comes: nothing it could still do is wanted. Whether it is there for another service.
+    fn last(&mut self, order: &[u8]) -> bool {
+        self.order(order);
+        true
+    }
     /// Says how many records are taken and which step is passed: their low words.
     fn passed(&mut self, taken: u32, step: u32);
     /// Moves the words that have come into `out`, as many as it holds, and says how many. Where there are none and

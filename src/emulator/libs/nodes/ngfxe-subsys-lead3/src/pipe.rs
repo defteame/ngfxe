@@ -20,6 +20,10 @@ use ngfxe_emu_core::line::{FarLine, Look, NearLine, Until};
 use crate::line::ITEM_WORDS;
 use crate::link::Since;
 
+/// How long the last order of a service waits for the one before it to be taken, in nanoseconds: a far end that lives is
+/// less busy between two looks at the line, and a wrong guess loses nothing but the line.
+const LAST_NS: u64 = 1_000_000_000;
+
 /// What is on the line.
 struct Held {
     order: Option<Vec<u8>>,
@@ -74,6 +78,17 @@ impl NearLine for Near {
     fn order(&mut self, order: &[u8]) {
         self.0
             .until(|h| (h.gone || h.order.is_none()).then(|| h.order = Some(order.to_vec())));
+    }
+    fn last(&mut self, order: &[u8]) -> bool {
+        let from = self.clock();
+        let End(_, since) = &self.0;
+        self.0.until(|h| {
+            if h.gone || h.order.is_none() {
+                h.order = Some(order.to_vec());
+                return Some(true);
+            }
+            (since.ns() - from > LAST_NS).then_some(false)
+        })
     }
     fn passed(&mut self, taken: u32, step: u32) {
         self.0.with(|h| (h.taken, h.step) = (taken, step));
@@ -249,6 +264,9 @@ impl NearLine for Shared {
     fn order(&mut self, order: &[u8]) {
         self.near.order(order);
     }
+    fn last(&mut self, order: &[u8]) -> bool {
+        self.near.last(order)
+    }
     fn passed(&mut self, taken: u32, step: u32) {
         self.near.passed(taken, step);
     }
@@ -300,4 +318,44 @@ pub fn line(
     let mut far = Far(End(Arc::clone(&held), Since::now()));
     core.spawn(Box::new(move || while serve(&mut far) {}));
     Box::new(Near(End(held, Since::now())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec;
+
+    fn core() -> Spawner {
+        Spawner::new(|job| drop(std::thread::spawn(job)))
+    }
+
+    /// The service ends though its far end never takes the order it has.
+    #[test]
+    fn the_last_order_waits_for_no_far_end_that_stands_still() {
+        let mut near = line(&core(), 4, |_| {
+            loop {
+                std::thread::park();
+            }
+        });
+        near.order(&[1]);
+        let from = std::time::Instant::now();
+        assert!(!near.last(&[2]), "it was given up");
+        assert!(from.elapsed() >= Duration::from_nanos(LAST_NS), "not at once");
+    }
+
+    /// One that takes its orders is there for another service.
+    #[test]
+    fn the_last_order_is_taken_by_one_that_lives() {
+        let (put, got) = std::sync::mpsc::channel();
+        let mut near = line(&core(), 4, move |l| {
+            let mut o = Vec::new();
+            l.order(&mut o);
+            put.send(o).is_ok()
+        });
+        near.order(&[1]);
+        assert!(near.last(&[2]));
+        near.order(&[3]);
+        let all: Vec<Vec<u8>> = got.iter().take(3).collect();
+        assert_eq!(all, [vec![1], vec![2], vec![3]]);
+    }
 }

@@ -443,6 +443,31 @@ describe("the line", () => {
     expect(ended).not.toHaveBeenCalled();
   });
 
+  it("gives one that stands still up at a phone's last order, watched or not, and lends it to no other", () => {
+    const { near, h, ended, again } = line({ sleeps: SHORT });
+    h[WATCHED] = WATCHES;
+    const slept = sleeps();
+    near.order(Uint8Array.of(1));
+    expect(near.last(Uint8Array.of(2))).toBe(false);
+    expect(slept.n).toBe(SHORT);
+    expect([h[GONE], ended.mock.calls.length]).toEqual([1, 1]);
+    near.close();
+    expect(again()).toBeUndefined();
+  });
+
+  it("hands the last order over without a wait where the one before is taken, and is lent again once that is too", () => {
+    const { near, far, again } = line();
+    const slept = sleeps();
+    near.order(Uint8Array.of(1));
+    far.order();
+    expect(near.last(Uint8Array.of(2))).toBe(true);
+    near.close();
+    expect(again()).toBeUndefined();
+    far.order();
+    expect(again()).toBeInstanceOf(NearEnd);
+    expect(slept.n).toBe(0);
+  });
+
   it.each(WAITS)("waits on for one that is only slow, for %s", (_, waits) => {
     const { near, far, h, ended } = line();
     // a sign of life in every tenth second, for a quarter of an hour, then what was waited for

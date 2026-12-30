@@ -346,17 +346,27 @@ impl<N: Wired> Lined<N> {
 
     /// The service ended: the line back, for another.
     pub fn end(&mut self) -> Option<Box<dyn NearLine>> {
-        self.ask(&mut Order::End);
-        self.line.take().filter(|_| !self.gone)
+        if self.line.is_some() {
+            self.puts(&mut Order::End);
+        }
+        let there = self.line.as_deref_mut().is_some_and(|l| l.last(&self.bytes));
+        self.line.take().filter(|_| there && !self.gone)
     }
 
     fn ask(&mut self, o: &mut Order<N>) {
+        if self.line.is_some() {
+            self.puts(o);
+        }
         if let Some(l) = self.line.as_deref_mut() {
-            o.put(&mut self.wire, &mut self.bytes);
-            let n = self.bytes.len() as u64;
-            self.sent = (self.sent.0 + 1, self.sent.1 + n, self.sent.2.max(n));
             l.order(&self.bytes);
         }
+    }
+
+    /// `o` as bytes, to be handed over.
+    fn puts(&mut self, o: &mut Order<N>) {
+        o.put(&mut self.wire, &mut self.bytes);
+        let n = self.bytes.len() as u64;
+        self.sent = (self.sent.0 + 1, self.sent.1 + n, self.sent.2.max(n));
     }
 
     fn anew(&mut self, at: u64) {
