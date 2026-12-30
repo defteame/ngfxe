@@ -17,7 +17,7 @@
 //! | an application engine's files | for `dct4-ape` (with the feature `upp-omap1`): each read whole, as its flash loader takes them | `Members`, `crate::procedure::dct4_ape` |
 
 use ngfxe_bytes::Memory;
-use ngfxe_desc::{LoaderPin, ProcedureId, SwTypeRule};
+use ngfxe_desc::{LoaderPin, SwTypeRule};
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Limits, NodeId, OpCtx};
 use ngfxe_fw_facade::decrypt::DataCipher;
@@ -28,7 +28,7 @@ use ngfxe_fw_facade::{Config, HostServices, Session};
 use crate::error::{FactoryError, Stage};
 use crate::host::{FileError, Host};
 use crate::procedure::dct4::{self, BEFORE_EXTRACT_MS};
-use crate::procedure::dct4_tiku;
+use crate::procedure::dct4_tiku::{BEFORE_EXTRACT_MS as LE_PACKS_BEFORE_EXTRACT_MS, PROCEDURE as LE_PACKS};
 use crate::recipe::{BuildRecipe, Loader};
 use crate::stamp::{Fingerprint, fingerprint};
 
@@ -553,11 +553,12 @@ pub(crate) fn main_image(
 }
 
 /// How long after its start the phone is sent the extraction, in ms, and where that was read: the settings file among
-/// `inis` that states it, else what the packages of the `procedure`'s phones state. Loose flash files come without one.
-fn extraction_delay(procedure: ProcedureId, inis: &[(String, Vec<u8>)]) -> (u32, String) {
+/// `inis` that states it, else what the packages of the procedure's phones state: one wait for those with both packs
+/// little-endian (`le_packs`), one for the others. Loose flash files come without one.
+fn extraction_delay(le_packs: bool, inis: &[(String, Vec<u8>)]) -> (u32, String) {
     dct4::before_extract_delay(inis.iter().map(|(n, b)| (n.as_str(), b.as_slice()))).unwrap_or_else(|| {
-        let ms = if procedure == dct4_tiku::PROCEDURE {
-            dct4_tiku::BEFORE_EXTRACT_MS
+        let ms = if le_packs {
+            LE_PACKS_BEFORE_EXTRACT_MS
         } else {
             BEFORE_EXTRACT_MS
         };
@@ -573,9 +574,9 @@ fn extraction_delay(procedure: ProcedureId, inis: &[(String, Vec<u8>)]) -> (u32,
 pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     // `dct4-tiku`: both packs little-endian windows, each laid where its container lays it; the package's flashing
     // stated in the product's folder; the image linked at flash address 0
-    let le_packs = r.procedure == dct4_tiku::PROCEDURE;
+    let le_packs = r.procedure == LE_PACKS;
     let members = Members::open(r, files, le_packs)?;
-    let (before_extract_ms, before_extract_from) = extraction_delay(r.procedure, &members.inis);
+    let (before_extract_ms, before_extract_from) = extraction_delay(le_packs, &members.inis);
     let member = |m: &str| members.member(m);
     // the limits the containers are parsed under: the factory's sessions' (`Config::default()`'s)
     let limits = Limits::default();
@@ -679,13 +680,13 @@ mod tests {
         let ini = |name: &str, text: &str| (String::from(name), text.as_bytes().to_vec());
         let stated = [
             ini("other.ini", "[Flashing]\r\n"),
-            ini("RH_12.ini", "BeforeExtractDelay=7000\r\n"),
+            ini("product.ini", "BeforeExtractDelay=7000\r\n"),
         ];
-        for procedure in [dct4::PROCEDURE, dct4_tiku::PROCEDURE] {
-            assert_eq!(extraction_delay(procedure, &stated), (7000, String::from("RH_12.ini")));
+        for le_packs in [false, true] {
+            assert_eq!(extraction_delay(le_packs, &stated), (7000, String::from("product.ini")));
         }
         let none = (String::from("default"), &stated[..1]);
-        assert_eq!(extraction_delay(dct4::PROCEDURE, none.1), (5000, none.0.clone()));
-        assert_eq!(extraction_delay(dct4_tiku::PROCEDURE, none.1), (6500, none.0));
+        assert_eq!(extraction_delay(false, none.1), (5000, none.0.clone()));
+        assert_eq!(extraction_delay(true, none.1), (6500, none.0));
     }
 }
