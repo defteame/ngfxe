@@ -68,7 +68,8 @@ import { reachOf, type Reach } from "../../../model/skin/touch";
 import { midDrag, type Room, type RoomChange, SETTLE_MS, standsAt, useStageRoom } from "../../../shared/layout/room";
 import {
   chromeInset,
-  noteTabWide,
+  noteTabAxis,
+  TAB_AXIS,
   tabReach,
   toastLaneSizes,
   useFloatProfile,
@@ -569,7 +570,7 @@ export function StageArea({
   // a finger has more of the bar's tab than is drawn where nothing of the phone lies there
   const tabClear = !larger && allClear(scene, room, [heldBox(lies, free, cornerBox(free, tabReach(rail), rail))]);
   useEffect(() => {
-    noteTabWide(tabClear);
+    noteTabAxis(tabClear ? TAB_AXIS : null);
   }, [tabClear]);
   // a computer's full screen: the way out of it, as over a display alone
   const wayOut = useFullScreen(bars.full && shell === "desktop");

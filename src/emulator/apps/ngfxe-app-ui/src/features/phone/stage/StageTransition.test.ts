@@ -16,6 +16,7 @@ const state = (s: {
   barsSaid?: boolean | null;
   phone?: PhoneSession | null;
   barCollapsed?: boolean;
+  keysAt?: AppState["keysAt"];
 }) =>
   ({
     menu: { panelOpen: s.panelOpen ?? true },
@@ -24,6 +25,7 @@ const state = (s: {
     barsSaid: s.barsSaid ?? null,
     phone: s.phone ?? null,
     barCollapsed: s.barCollapsed ?? false,
+    keysAt: s.keysAt,
   }) as unknown as AppState;
 
 describe("the stage's transition", () => {
@@ -62,6 +64,19 @@ describe("the stage's transition", () => {
     t.changed(state({ lying: "left", barsSaid: null }), state({ barsSaid: true }));
     t.changed(state({ barCollapsed: false }), state({ barCollapsed: false }));
     expect(expect_).toHaveBeenCalledTimes(3);
+  });
+
+  it("eases the display alone as the keys are put beside it or below", () => {
+    const t = new StageTransition(
+      () => undefined,
+      () => false,
+    );
+    const before = vi.spyOn(t.motion, "before");
+    const [beside, below] = [{}, { "phone:wide": { front: "below" } }] as const;
+    t.changed(state({ keysAt: below }), state({ keysAt: beside }));
+    expect(before).toHaveBeenCalledExactlyOnceWith(false, true);
+    t.changed(state({ keysAt: below }), state({ keysAt: below }));
+    expect(before).toHaveBeenCalledOnce();
   });
 
   it("eases a size a person chose, not one the room's measure gave", () => {

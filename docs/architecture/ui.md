@@ -806,11 +806,13 @@ at most, since a phone that lost a moment makes up for it in the next. The last 
 One arrow hides the bars and brings them back, on every page and for every phone (`shell/BarCorner.tsx`): *Hide bar* and
 *Show bar*. It stands in the page's corner, at the end of the phone's bar or of the status bar, and stays there when the
 bar goes. Its sign is a chevron without a ground of its own that points the way the bar goes, and as the bar slides it
-folds over, to point the way the bar comes. While the bar is hidden the chevron has a rim in the stage's colour, by which
-it stands out from a phone's case that reaches under it. Hidden, it leaves the phone all but a slim strip of the edge,
-along a side one that ends where the phone's drawn keys begin; under a finger a half round stands on that edge. Nothing
-else brings a bar back: no time that passes, no tap on the stage. A bar that shows has its own row, so it never covers a
-key or a display.
+folds over, to point the way the bar comes. While the bar is hidden the chevron has a rim in the stage's colour, by
+which it stands out from a phone's case that reaches under it. Hidden, it leaves the phone all but a slim strip of the
+edge, along a side one that ends where the phone's drawn keys begin; under a finger a half round stands on that edge.
+Where nothing of the phone lies past the strip a finger has 44 px there, and the chevron stands in the middle of these:
+as far from the edge as in the bar, or in line with the column of drawn keys at that side. It stays there when these go
+into a row below the display, where the display leaves it the room (`noteTabAxis`). Nothing else brings a bar back: no
+time that passes, no tap on the stage. A bar that shows has its own row, so it never covers a key or a display.
 One rule says when it shows (`barsOf` in `shared/layout/shell.ts`):
 
 - on a phone's window as the person last left it, one choice for all phones, kept in the browser;
@@ -939,7 +941,8 @@ an answer, a held key stays held (`store/live.ts`'s `question`).
 
 A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every change of the phone's room or size a
 person makes eases from where the phone stood (`StageTransition`): the phone as one, or in *Screen and keys* the display
-and each key from its own place, and at a new size the display alone. What doesn't grow with the display is marked
+and each key from its own place, and at a new size the display alone. Keys put beside the display or below it are there
+at once: the display alone eases, over them, so none is seen to cross it. What doesn't grow with the display is marked
 `data-own-place` and moves along with the phone from where it was, at its own size: the signs beside the case, the lid's
 button, a drawn phone's case and keys. What the window alone changes is laid out at once.
 An iPhone's Chrome gives a turned page its size in a dozen small steps: under a finger these are waited out, and what

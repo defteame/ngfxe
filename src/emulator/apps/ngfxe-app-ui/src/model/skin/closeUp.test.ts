@@ -75,8 +75,8 @@ const SIDEWAYS = [
 /** What a stage `w` wide gives with the bar hidden: its tab at the upper right or the lower left, as high as a finger has
  *  it (`tabReach`), and the room a glass keeps for itself at its foot. */
 const tabs = (w: number, h: number): Partial<CloseUpAsk>[] => [
-  { ends: [2, 44], corner: { x: w - 24, y: 0, w: 24, h: 51 }, foot: 21 },
-  { ends: [44, 2], corner: { x: 0, y: h - 51, w: 24, h: 51 }, foot: 21 },
+  { ends: [2, 24], corner: { x: w - 24, y: 0, w: 24, h: 51 }, foot: 21, bar: 44 },
+  { ends: [24, 2], corner: { x: 0, y: h - 51, w: 24, h: 51 }, foot: 21, bar: 44 },
 ];
 
 /** The stage of phones' windows from 375 by 553 to 932 by 430, those that stand turned by the page: with the bar and
@@ -136,6 +136,8 @@ const ask = (w: number, h: number, more: Partial<CloseUpAsk> = {}): CloseUpAsk =
   h,
   dpr: 1,
   arrangement: "drawn",
+  keysAt: null,
+  bar: 0,
   letters: false,
   programs: false,
   copied: false,
@@ -156,12 +158,16 @@ const barred = (a: CloseUpAsk, bar = 44): CloseUpAsk => ({
   ends: [2, 2],
   corner: null,
   open: { w: a.w, ends: a.ends, corner: a.corner },
+  bar,
 });
+
+/** Where a phone without a keyboard may have its keys, and as the page chooses. */
+const PLACES = [{}, { keysAt: "beside" }, { keysAt: "below" }] as const;
 
 /** Every stage, arrangement and set of keys a page may ask for. */
 function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
   const board = facts.cells.length > 0;
-  const sets = board ? [{}, { letters: true }, { letters: true, programs: true }] : [{}];
+  const sets = board ? [{}, { letters: true }, { letters: true, programs: true }] : PLACES;
   return sets.flatMap((l) => [
     ...SIDEWAYS.flatMap(([w, h]) =>
       ([1, 2, 3] as const).flatMap((dpr) => [
@@ -185,7 +191,7 @@ function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
 }
 
 const why = (a: CloseUpAsk) =>
-  `${String(a.w)}x${String(a.h)}@${String(a.dpr)} ${a.arrangement}${a.letters ? " letters" : ""}${a.programs ? " programs" : ""}${a.ends[0] > 0 ? " ends" : ""}${a.corner === null ? "" : ` tab at ${String(a.corner.x)}`}${a.open === null ? "" : ` barred on ${String(a.open.w)}`}${a.mouse ? " mouse" : ""}${a.bare ? " bare" : ""}`;
+  `${String(a.w)}x${String(a.h)}@${String(a.dpr)} ${a.arrangement}${a.letters ? " letters" : ""}${a.programs ? " programs" : ""}${a.ends[0] > 0 ? " ends" : ""}${a.corner === null ? "" : ` tab at ${String(a.corner.x)}`}${a.open === null ? "" : ` barred on ${String(a.open.w)}`}${a.mouse ? " mouse" : ""}${a.bare ? " bare" : ""} ${a.keysAt ?? ""}`;
 
 /** The part of two boxes they share, wide and high. */
 const shared = (a: Box, b: Box): [number, number] => [
@@ -196,6 +202,10 @@ const over = (a: Box, b: Box) => shared(a, b).every((n) => n > 0.01);
 
 /** A layout's keys that are boxes of their own: not a word's place on the display, nor the five-way key's parts. */
 const caps = (l: CloseUpLayout) => l.keys.filter((k) => !["word", "arm", "centre"].includes(k.look));
+/** Whether a layout's five-way key has its parts side by side, as in a row under the display. */
+const flat = (l: CloseUpLayout) => l.keys.some(({ shape }) => "polygon" in shape && shape.polygon.length === 4);
+/** Its parts then, from the left. */
+const PARTS = ["left", "up", "centre", "down", "right"] as const;
 /** The layout's own two keys, which are not the phone's. */
 const turns = (l: CloseUpLayout) =>
   Object.entries({ swap: l.swap, programs: l.programs }).flatMap(([id, box]) =>
@@ -287,7 +297,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
   };
 
   it("keeps every key's place as the page's bar comes beside it, and changes its size alone", () => {
-    const sets = facts.cells.length > 0 ? [{}, { letters: true }, { letters: true, programs: true }] : [{}];
+    const sets = facts.cells.length > 0 ? [{}, { letters: true }, { letters: true, programs: true }] : PLACES;
     let nearly = 0;
     for (let w = 480; w <= 932; w += 4)
       for (const h of [276, 300, 320, 331, 343, 360, 368, 375, 393, 412, 430])
@@ -395,10 +405,14 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         for (let i = 1; i < 20; i++)
           for (let j = 1; j < 20; j++) {
             // a line between two arms is no place of its own
-            if (i === j || i + j === 20) continue;
+            if (flat(l) ? i % 4 === 0 : i === j || i + j === 20) continue;
             const [u, v] = [i / 20, j / 20];
             const got = pressed(u, v);
             expect(got, `${where} ${String(u)} ${String(v)}`).toBeDefined();
+            if (flat(l)) {
+              expect(got, `${where} ${String(u)} ${String(v)}`).toBe(PARTS[Math.floor(5 * u)]);
+              continue;
+            }
             // the arm of the edge that is nearest, in shares of the key's own width and height
             const [x, y] = [u - 0.5, v - 0.5];
             const arm = Math.abs(x) > Math.abs(y) ? (x < 0 ? "left" : "right") : y < 0 ? "up" : "down";
@@ -415,6 +429,13 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         const { shape } = l.keys.find((k) => k.look === "centre") ?? {};
         if (shape === undefined) throw new Error(`no middle, ${where}`);
         const m = shapeBox(shape);
+        if (flat(l)) {
+          // side by side each part is one key of the row
+          expect(m.w, where).toBeCloseTo(b.w / 5, 3);
+          expect(m.h, where).toBeCloseTo(b.h, 3);
+          expect(m.w, where).toBeGreaterThanOrEqual(44 - 0.08);
+          continue;
+        }
         for (const [own, whole, along] of [
           [m.w, b.w, b.w > b.h],
           [m.h, b.h, b.h >= b.w],
@@ -444,9 +465,10 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
   });
 
   it("has every key 44 points wide and high in a phone's window, a five-way key's middle as long and 34 wide", () => {
-    for (const [w, h, more] of LYING) {
+    const places = facts.cells.length > 0 ? [{}] : PLACES;
+    for (const [w, h, more] of LYING.flatMap(([w, h, more]) => places.map((p) => [w, h, { ...more, ...p }] as const))) {
       const l = closeUpLayout(face, facts, ask(w, h, { dpr: 3, ends: [2, 2], ...more }));
-      const where = `${String(w)}x${String(h)}${more.corner == null ? "" : " tab"}`;
+      const where = `${String(w)}x${String(h)}${more.corner == null ? "" : " tab"} ${String(l.keysAt)}`;
       for (const k of l.keys) {
         if (k.look !== "cap" && k.look !== "centre") continue;
         const { w: across, h: high } = shapeBox(k.shape);
@@ -454,10 +476,11 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         expect(Math.min(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(least - 0.01);
         expect(Math.max(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(44 - 0.01);
       }
-      // a finger's way over the key from side to side, and from top to foot: 24 points of each arm on it, but for the
-      // narrowest line of keys, and for one that gives the keys over it their room on a low stage
-      const low = l.pads.some((b) => b.h < 88 && b.x + b.w <= l.display.x);
-      const enough = low ? 16 : w === 509 ? 21 : 24;
+      // a finger's way over the key from side to side, and from top to foot: 24 points of each arm on it, but for one that
+      // gives the keys over it, or the display, their room on a low stage
+      if (flat(l)) continue;
+      const low = l.pads.some((b) => b.h < 88);
+      const enough = low ? 14 : 24;
       const scene = closeUpScene(facts, l, 1, 3);
       for (const b of l.pads) {
         const own = new Map<string, number>();
@@ -551,10 +574,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         // the letters' five rows are as low as a thumb can bear; without them a finger has every key of a phone held
         // sideways
         const typed = l.keys.some((o) => face.names[o.key] === "kb-q");
-        // the least a page keeps free at the ends of a small phone's window leaves nine keys and a five-way key less
-        const thin = a.w - a.ends[0] - a.ends[1] < 505;
-        const [across, high] =
-          a.arrangement === "upright" ? [row ? 19 : 23, 24] : typed ? [23, 29] : [thin ? 38 : 44, 44];
+        const [across, high] = a.arrangement === "upright" ? [row ? 19 : 23, 24] : typed ? [23, 29] : [44, 44];
         const least = a.mouse ? [18, 22] : [across, high];
         expect(
           [b.w >= (least[0] ?? 0), b.h >= (least[1] ?? 0)],
@@ -648,20 +668,116 @@ describe("a close up's display", () => {
     expect(keysOf(734, 322)).toEqual(keysOf(615, 393));
   });
 
-  it("of a phone without one leaves all its keys one line of one height on a high stage, as on its case", () => {
+  // the display over them, the row and the five-way key in it, each with the tab at the right and at the left
+  it.each([
+    ["an iPhone's Chrome", 805, 368, 20, [596, 596], 44, true],
+    ["its Safari", 873, 366, 21, [590, 590], 44, true],
+    ["one that stands, its page turned", 751, 430, 0, [725, 725], 59, true],
+    ["the same in Safari", 739, 430, 0, [713, 720], 62, false],
+    ["an Android phone", 863, 360, 0, [616, 616], 44, true],
+    ["one that stands", 785, 412, 0, [720, 720], 44, true],
+    ["a small iPhone alone on the glass", 667, 375, 0, [610, 610], 62, false],
+  ] as const)(
+    "of a phone without one is over all its keys in one row, as low as a finger bears: %s",
+    (_, w, h, foot, sizes, row, parted) => {
+      const facts = factsOf(wide);
+      tabs(w, h).forEach((more, i) => {
+        const bare = held(w, h, { ...more, foot, keysAt: "below" });
+        const l = closeUpLayout(wide, facts, bare);
+        expect(Math.floor(l.display.w)).toBe(sizes[i]);
+        const line = [
+          ...caps(l).map((k) => [wide.names[k.key] ?? "", shapeBox(k.shape)] as const),
+          ...l.pads.map((b) => ["*", b] as const),
+          ...turns(l),
+        ].sort(([, a], [, b]) => a.x - b.x);
+        // the layout's own key is the last, beside a key of the display's, never beside power or the end of a call
+        expect(line.map(([name]) => name)).toEqual("* menu home send end voice power app1 app2 back swap".split(" "));
+        expect(new Set(line.map(([, b]) => `${b.y.toFixed(1)} ${b.h.toFixed(1)}`)).size).toBe(1);
+        expect(Math.floor(line[0]?.[1].h ?? 0)).toBeGreaterThanOrEqual(row);
+        expect(flat(l)).toBe(parted);
+        // and so it is with the bar beside it
+        const shown = closeUpLayout(wide, facts, barred(bare));
+        expect(flat(shown)).toBe(parted);
+        for (const k of caps(shown)) expect(shapeBox(k.shape).w).toBeGreaterThanOrEqual(44 - 0.01);
+      });
+    },
+  );
+
+  it("of a phone without one is over two rows of keys where one leaves them too narrow", () => {
     const facts = factsOf(wide);
-    const l = closeUpLayout(wide, facts, held(615, 393));
-    expect([l.display.w, l.display.h].map(Math.floor)).toEqual([611, 305]);
-    const boxes = [...caps(l).map((k) => shapeBox(k.shape)), ...l.pads];
-    const [top, foot] = [Math.min(...boxes.map((k) => k.y)), Math.max(...boxes.map((k) => k.y + k.h))];
-    expect(foot - top).toBeCloseTo(78, 3);
-    expect(Math.abs(top - (l.display.y + l.display.h) - 4)).toBeLessThan(0.34);
-    // as wide as the display, and never too narrow for the words on the keys
-    const [left, right] = [Math.min(...boxes.map((k) => k.x)), Math.max(...boxes.map((k) => k.x + k.w))];
-    expect(right - left).toBeCloseTo(Math.max(l.display.w, 611), 0);
-    const line = caps(l).sort((a, b) => shapeBox(a.shape).x - shapeBox(b.shape).x);
-    expect(line.map((k) => wide.names[k.key])).toEqual("menu home send end voice power app1 app2 back".split(" "));
-    expect(l.pads[0]?.x).toBeCloseTo(left, 3);
+    for (const more of tabs(553, 375)) {
+      const l = closeUpLayout(wide, facts, held(553, 375, { ...more, foot: 0, keysAt: "below" }));
+      const top = Math.min(...caps(l).map((k) => shapeBox(k.shape).y));
+      const [first, second] = [true, false].map((over) =>
+        caps(l)
+          .filter((k) => shapeBox(k.shape).y < top + 1 === over)
+          .map((k) => wide.names[k.key]),
+      );
+      expect([first, second]).toEqual([
+        ["menu", "home", "send", "end", "voice"],
+        ["power", "app1", "app2", "back"],
+      ]);
+      expect(l.display.w).toBeGreaterThanOrEqual(527);
+    }
+  });
+
+  it("of a phone without one has its keys where it is the larger, until they are put elsewhere", () => {
+    const facts = factsOf(wide);
+    for (const [w, h, more] of LYING) {
+      const on = (keysAt: CloseUpAsk["keysAt"]) => closeUpLayout(wide, facts, held(w, h, { ...more, keysAt }));
+      const [own, beside, below] = [on(null), on("beside"), on("below")];
+      const where = `${String(w)}x${String(h)}`;
+      expect(below.keysAt, where).toBe("below");
+      expect(own.display.w, where).toBe(Math.max(beside.display.w, below.display.w));
+      // the key that changes it is there where there is another place
+      expect(own.swap === null, where).toBe(beside.keysAt === "below");
+    }
+    // and on a computer's page, whose window may be as high as it is wide
+    for (const [w, h] of LARGE) {
+      const on = (keysAt: CloseUpAsk["keysAt"]) => closeUpLayout(wide, facts, ask(w, h, { mouse: true, keysAt }));
+      expect([on("beside").keysAt, on("below").keysAt]).toEqual(["beside", "below"]);
+      expect(on(null).display.w).toBe(Math.max(on("beside").display.w, on("below").display.w));
+      for (const l of [on("beside"), on("below")]) expect(l.swap).not.toBeNull();
+    }
+  });
+
+  it("of a phone without one has the layout's own key at one place, wherever the keys are and whatever the stage", () => {
+    const facts = factsOf(wide);
+    const tablets = [
+      [1180, 776],
+      [1136, 820],
+      [1024, 768],
+      [1366, 980],
+    ] as const;
+    const asks = [
+      ...LYING.map(([w, h, more]) => held(w, h, more)),
+      ...[...SIDEWAYS, ...tablets].flatMap(([w, h]) => [
+        ask(w, h, { dpr: 2, ends: [2, 2] }),
+        ...tabs(w, h).map((more) => held(w, h, more)),
+      ]),
+      ...[...LARGE, [820, 1100] as const].flatMap(([w, h]) =>
+        [false, true].map((bare) => ask(w, h, { mouse: true, bare })),
+      ),
+    ];
+    let seen = 0;
+    for (const a of asks.flatMap((a) => (a.open === null && a.corner !== null ? [a, barred(a)] : [a]))) {
+      const both = (["beside", "below"] as const).map((keysAt) => closeUpLayout(wide, facts, { ...a, keysAt }));
+      const [one, other] = both.map((l) => l.swap);
+      if (one == null || other == null || both[0]?.keysAt !== "beside") continue;
+      seen += 1;
+      // a finger that comes down where it just did has it again: the middle of each lies in the other, to a pixel
+      const middle = (b: Box) => ({ x: b.x + b.w / 2 - 1, y: b.y + b.h / 2 - 1, w: 2, h: 2 });
+      expect([over(middle(one), other), over(middle(other), one)], why(a)).toEqual([true, true]);
+      expect(Math.abs(one.x + one.w - other.x - other.w), why(a)).toBeLessThan(12);
+      expect(Math.abs(one.y + one.h - other.y - other.h), why(a)).toBeLessThan(12);
+      // and it isn't much higher than the one over it, which is pressed more often
+      const column = caps(both[0])
+        .map((k) => shapeBox(k.shape))
+        .filter((b) => b.x < one.x + one.w && b.x + b.w > one.x);
+      const [back] = column.filter((b) => b.y < one.y).sort((p, q) => q.y - p.y);
+      expect(one.h - (back?.h ?? 0), why(a)).toBeLessThan(40);
+    }
+    expect(seen).toBeGreaterThan(100);
   });
 
   /** The names of a layout's keys left and right of its display, from the top; the five-way key as `*`. */
@@ -690,16 +806,21 @@ describe("a close up's display", () => {
       const facts = factsOf(wide);
       const order = [["send", "end", "voice", "menu", "home", "*"], ["power", "app1", "app2", "back"], []];
       for (const more of [...tabs(w, h), {}]) {
-        const l = closeUpLayout(wide, facts, held(w, h, more));
+        const l = closeUpLayout(wide, facts, held(w, h, { ...more, keysAt: "beside" }));
         // it stands beside the tab at the left where that leaves its keys too low a column
         if (more.corner != null) expect(Math.floor(l.display.w)).toBe(more.corner.x === 0 ? beside : size);
         expect(columns(l)).toEqual(order);
-        // the longest name at the right has room for its two words
-        const named = l.keys.find((k) => wide.names[k.key] === "app2");
-        expect(named === undefined ? 0 : shapeBox(named.shape).h).toBeGreaterThanOrEqual(88);
+        // the layout's own key at the foot of the right side, under a key of the display's
+        const last = Math.max(
+          ...caps(l)
+            .map((k) => shapeBox(k.shape))
+            .filter((b) => b.x > l.display.x)
+            .map((b) => b.y),
+        );
+        expect(l.swap?.y).toBeGreaterThan(last);
       }
       // a computer's window has them there where it is as low
-      expect(columns(closeUpLayout(wide, facts, ask(w, h, { mouse: true })))).toEqual(order);
+      expect(columns(closeUpLayout(wide, facts, ask(w, h, { mouse: true, keysAt: "beside" })))).toEqual(order);
     },
   );
 
@@ -716,7 +837,7 @@ describe("a close up's display", () => {
     (w, h) => {
       const facts = factsOf(wide);
       for (const more of tabs(w, h)) {
-        const l = closeUpLayout(wide, facts, held(w, h, more));
+        const l = closeUpLayout(wide, facts, held(w, h, { ...more, keysAt: "beside" }));
         const [pad = { x: 0, y: 0, w: 0, h: 0 }] = l.pads;
         const over = caps(l).filter((k) => ["menu", "home"].includes(wide.names[k.key] ?? ""));
         expect(over).toHaveLength(2);
@@ -731,9 +852,9 @@ describe("a close up's display", () => {
         for (const k of caps(l)) expect(shapeBox(k.shape).h).toBeGreaterThanOrEqual(44);
         // both columns begin and end together, but for the row the tab has at the right, and what it takes at the left
         const [top, foot] = [Math.min(...caps(l).map((k) => shapeBox(k.shape).y)), pad.y + pad.h];
-        const last = caps(l)
-          .map((k) => shapeBox(k.shape))
-          .filter((b) => b.x > l.display.x);
+        const last = [...caps(l).map((k) => shapeBox(k.shape)), ...turns(l).map(([, b]) => b)].filter(
+          (b) => b.x > l.display.x,
+        );
         const end = Math.max(...last.map((b) => b.y + b.h));
         if (more.corner?.x === 0 && pad.x < 24) expect(more.corner.y - foot).toBeCloseTo(0, 0);
         else expect(end).toBeCloseTo(foot, 1);
@@ -749,7 +870,7 @@ describe("a close up's display", () => {
     // a browser's page that keeps the room of its camera at one side alone, and a page alone on the glass
     for (const [w, h] of [[861, 366] as const, [861, 430] as const])
       for (const more of tabs(w, h)) {
-        const { display } = closeUpLayout(wide, facts, held(w, h, more));
+        const { display } = closeUpLayout(wide, facts, held(w, h, { ...more, keysAt: "beside" }));
         expect(display.y + display.h).toBeLessThanOrEqual(h - 13);
         expect(display.w).toBeGreaterThanOrEqual(h === 366 ? 700 : 725);
       }
@@ -758,7 +879,7 @@ describe("a close up's display", () => {
   it("leaves a finger on a narrow five-way key every arm and its middle, never the display", () => {
     const facts = factsOf(wide);
     for (const more of tabs(805, 368)) {
-      const l = closeUpLayout(wide, facts, held(805, 368, more));
+      const l = closeUpLayout(wide, facts, held(805, 368, { ...more, keysAt: "beside" }));
       const scene = closeUpScene(facts, l, 1, 3);
       // an iPhone's points a millimetre
       const reach = reachOf(6.04);
@@ -828,9 +949,9 @@ describe("a close up's display", () => {
     "is as large on a page that lies as on one that stands, but for what a five-way key's middle needs: %s",
     (_, [w, h], [sw, sh]) => {
       for (const [face, facts] of [[lidded, board] as const, [wide, factsOf(wide)] as const]) {
-        const stands = closeUpLayout(face, facts, held(sw, sh, { ends: [2, 44] }));
+        const stands = closeUpLayout(face, facts, held(sw, sh, { ends: [2, 44], keysAt: "beside" }));
         for (const more of tabs(w, h)) {
-          const lies = closeUpLayout(face, facts, held(w, h, more));
+          const lies = closeUpLayout(face, facts, held(w, h, { ...more, keysAt: "beside" }));
           // or, where the tab is under that key on the smaller glass, for the column's place beside it
           const least = face !== wide ? 1 : more.corner?.x === 0 && h === 343 ? 0.935 : 0.975;
           expect(lies.display.w, face.title).toBeGreaterThanOrEqual(least * stands.display.w);
@@ -838,6 +959,43 @@ describe("a close up's display", () => {
       }
     },
   );
+
+  it("has the tab's sign in line with the column of keys that ends at it, a finger's breadth about it free", () => {
+    const facts = factsOf(wide);
+    let [lined, both] = [0, 0];
+    for (const [w, h] of SIDEWAYS)
+      for (const more of tabs(w, h)) {
+        const asked = held(w, h, { ...more, keysAt: "beside" });
+        const l = closeUpLayout(wide, facts, asked);
+        if (l.axis === null) continue;
+        lined++;
+        const at = more.corner?.x === 0 ? l.axis : w - l.axis;
+        const tall = more.corner?.x === 0 ? h - 51 : 0;
+        const boxes = [...caps(l).map((k) => shapeBox(k.shape)), ...l.pads, ...turns(l).map(([, b]) => b)];
+        const column = boxes.filter((b) => b.x < at && b.x + b.w > at);
+        expect(column.length, why(asked)).toBeGreaterThan(2);
+        for (const b of column) expect(b.x + b.w / 2, why(asked)).toBeCloseTo(at, 0);
+        const about = { x: at - 22, y: tall, w: 44, h: 51 };
+        for (const b of [...boxes, l.display]) expect(over(b, about), why(asked)).toBe(false);
+        // the bar beside it has its arrow in itself
+        expect(closeUpLayout(wide, facts, barred(asked)).axis).toBeNull();
+      }
+    expect(lined).toBeGreaterThan(SIDEWAYS.length);
+    // and stays there with the row under the display, over the layout's own key
+    for (const [w, h] of SIDEWAYS) {
+      const [at, below] = (["beside", "below"] as const).map((keysAt) =>
+        closeUpLayout(wide, facts, held(w, h, { ...tabs(w, h)[0], keysAt })),
+      );
+      const own = below?.swap;
+      if (at?.axis == null || own == null) continue;
+      const where = `${String(w)} by ${String(h)}`;
+      expect(below?.axis, where).toBeCloseTo(at.axis, 5);
+      expect(w - at.axis, where).toBeGreaterThan(own.x);
+      if (own.w < 60) expect(own.x + own.w / 2, where).toBeCloseTo(w - at.axis, 0);
+      both++;
+    }
+    expect(both).toBeGreaterThan(SIDEWAYS.length / 2);
+  });
 
   it("is across an upright page, in the middle of what the keys at its foot leave", () => {
     for (const [w, h] of STANDING)

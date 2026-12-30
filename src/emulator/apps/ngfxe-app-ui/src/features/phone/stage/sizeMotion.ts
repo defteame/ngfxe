@@ -31,7 +31,8 @@
 //   follow. A change the window alone makes (resized, turned) is immediate.
 // - A stage whose display and keys are laid out each in its place (the drawn keys: `../closeup/CloseUp.tsx`) gives these
 //   as its `parts`: as its room changes each eases from its own old place, so the display grows while the keys beside it
-//   keep their size. A size chosen there is the display's alone.
+//   keep their size. A size chosen there is the display's alone. Where the keys themselves go elsewhere (`before`'s
+//   `alone`), they are at their new places at once and the display alone eases, over them (`data-easing="display"`).
 // - While the box eases it is marked (`data-easing`) and the stage's dither is hidden, so the ease's layer is the
 //   phone's size rather than the dither's (with the lights lit, on the 3220 at an iPhone's Fit, a 136 MiB layer at DPR
 //   3). The dither's mean is the stage's colour, so nothing looks lighter or darker meanwhile.
@@ -167,6 +168,8 @@ function flipBox(el: HTMLElement, first: Shown, last: Shown | null): (Animation 
 export interface MovingPart {
   el: HTMLElement | SVGElement;
   box: () => DOMRect;
+  /** It has the phone's display. */
+  display?: boolean;
 }
 
 interface Pinch {
@@ -266,6 +269,8 @@ export class SizeMotion {
   #places = new Map<Element, DOMRect>();
   /** What is about to be laid out is a size, not a room. */
   #sized = false;
+  /** Of its parts the display alone eases. */
+  #alone = false;
   #anims: Animation[] = [];
   /** The layout just done had its display put in the stage's middle by `after`. */
   #centred = false;
@@ -347,11 +352,17 @@ export class SizeMotion {
     return performance.now() < this.#until;
   }
 
-  /** A size (`sized`) or room change is about to be laid out: the box's place now, as shown. Of both it is the room's. */
-  before(sized = false): void {
+  /** A size (`sized`) or room change is about to be laid out: the box's place now, as shown. Of both it is the room's.
+   *  `alone`: of the box's parts the display alone eases. */
+  before(sized = false, alone = false): void {
     if (!this.#el) return;
-    if (this.#first === null) this.#sized = sized;
-    else this.#sized &&= sized;
+    if (this.#first === null) {
+      this.#sized = sized;
+      this.#alone = alone;
+    } else {
+      this.#sized &&= sized;
+      this.#alone ||= alone;
+    }
     if (this.#first !== null) return;
     this.#first = this.#drawn ?? this.#shown();
     this.#places = new Map(this.#parts?.().map((p) => [p.el, p.box()]));
@@ -392,9 +403,12 @@ export class SizeMotion {
     // at its place already: what keeps a size of its own comes to its own
     if (pinched && last !== null && there(first, last)) eased = flipOwn(el, null, first, last);
     else if (this.#parts === null || this.#sized) eased = flipBox(el, first, last);
-    else eased = flipParts(this.#parts(), this.#places);
+    else {
+      const parts = this.#parts().filter((p) => !this.#alone || p.display === true);
+      eased = flipParts(parts, this.#places);
+    }
     this.#anims = eased.filter((a) => a !== null);
-    this.#marked(el, this.#anims[0] ?? null);
+    this.#marked(el, this.#anims[0] ?? null, this.#parts !== null && !this.#sized && this.#alone ? "display" : "");
   }
 
   /** `recentre` for a layout that no person's change brought (the device turned), told after `after`: at once, with what
@@ -409,12 +423,12 @@ export class SizeMotion {
 
   /** The box marked while `anim` eases it (`data-easing`). The stage's dither is hidden meanwhile (`globals.css`): its
    *  box reaches far past the phone's, and the ease's layer is as large as all it paints. */
-  #marked(el: HTMLElement, anim: Animation | null): void {
+  #marked(el: HTMLElement, anim: Animation | null, what = ""): void {
     if (!anim) {
       el.removeAttribute("data-easing");
       return;
     }
-    el.setAttribute("data-easing", "");
+    el.setAttribute("data-easing", what);
     const done = () => {
       if (this.#anims[0] === anim) el.removeAttribute("data-easing");
     };

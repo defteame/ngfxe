@@ -733,12 +733,25 @@ kept for the phone in all of its positions, until another way is chosen.
   gives a scene as a skin's view does, so fingers, the mouse, the pen and the sliding on the navigation key find the
   keys the same way.
 - The drawn keys lie on one grid (`Grid`): the same gap between any two of them, across and down, and from them to the
-  display, and half of it at the page's edge. A key fills its cells, so there is no hole among them. They stand under
-  the display or at both its sides as on the case, whichever leaves the display larger. None is under 44 px but a
-  letter's. The middle of a five-way key is a key too, 44 px long and at least 34 wide: in a narrow one the arms beside
-  it come first, 24 px of each for a finger, up to the display on one side and to the page's edge on the other. The page
-  held on its side shows the display no smaller than the page that stands, where the window has the room, but for the
-  few points that key needs (`sided`).
+  display, and half of it at the page's edge. A key fills its cells, so there is no hole among them. None is under 44
+  px but a letter's. The middle of a five-way key is a key too, 44 px long and at least 34 wide: in a narrow one the
+  arms beside it come first, 24 px of each for a finger, up to the display on one side and to the page's edge on the
+  other. The page held on its side shows the display no smaller than the page that stands, where the window has the
+  room, but for the few points that key needs (`sided`).
+- A phone without a keyboard has its keys at both sides of the display, as on its case, or below it (`KeysAt`). A key
+  of the page's own at the lower right changes that: *Keys below screen*, *Keys beside screen*. Its sign is the layout
+  that comes. It is at one place in both, so a second press there brings the keys back: the columns are as high as the
+  display with the row under it, and the row goes from column to column. Where the key is higher or wider in one of
+  them, the place that was pressed stays its own until the finger or the mouse has been away from it for half a second
+  (`usePressedPlace`). Until it is pressed they are where the display is larger, and what is chosen is kept as *Shown
+  as* is, apart for a page on its side (`putKeys` in `src/store/ui.ts`). Below the display they are one row, 44 px
+  high where the page's height limits the display and up to 78 where its width does. The five-way key's parts are side
+  by side in it. Where these would be under 44 px wide with the bar shown, that key keeps its form and the row is 62
+  px high; on the smallest page there are two rows (`belowPad`). A page without room for the keys beside the display
+  has them below it, and no such key.
+- A key has the sign its phone prints on it (`Face.marks`), and beside a sign that says nothing by itself its name. The
+  names are there where each of these keys has the room for its own, else on none, so that keys side by side look alike
+  (`signsNamed`).
 - The display is as large as it fits (*Fit*) until a person makes it larger or smaller: the whole phone's sizes and
   ways to them, from about half of *Fit* to four times that, 8 device pixels for each of its own at most
   (`useDisplayZoom.ts`). The keys stay where they are. A larger display fills the room free between them, is cut off

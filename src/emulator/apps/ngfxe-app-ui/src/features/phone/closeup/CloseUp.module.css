@@ -19,6 +19,11 @@
   overscroll-behavior: contain;
 }
 
+/* as the keys change their places the display alone moves, over them: none is seen on it */
+.board[data-easing="display"] > .frame {
+  z-index: var(--z-raised);
+}
+
 /* a display that takes no touch is moved by one finger too, as a phone larger than the stage is */
 .panned {
   touch-action: pan-x pan-y;
@@ -291,6 +296,17 @@
 
 .ownKey:active::after {
   opacity: 1;
+}
+
+/* where it was pressed a second press is its own too, over whatever lies there now (`usePressedPlace`) */
+.placeKey {
+  overflow: visible;
+}
+
+.placeKey > .stillOwn {
+  position: absolute;
+  z-index: var(--z-raised);
+  pointer-events: auto;
 }
 
 .beside {

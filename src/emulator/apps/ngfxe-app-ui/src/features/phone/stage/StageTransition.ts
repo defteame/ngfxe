@@ -5,7 +5,9 @@
 // - a size chosen (size control, View sheet and menu, palette, keys, wheel, a pinch's step): the phone's scale changes,
 //   the room's does not;
 // - the docked menu panel shown or hidden, the bars hidden or shown, full screen on or off: the room changes, then "as
-//   large as fits" with it, eased once over both from where the phone stood.
+//   large as fits" with it, eased once over both from where the phone stood;
+// - the keys of a phone without a keyboard put beside its large display or below it: they are there at once, and the
+//   display alone eases, over them, so that none is seen to cross it.
 //
 // A change the window alone makes (a resize, a turn, another monitor) is laid out at once; what is left of a turn that a
 // browser drew out in steps is eased once they rest (`../../../shared/layout/room.ts`). A part that changes the room says
@@ -61,6 +63,7 @@ export class StageTransition implements RoomKeeper {
     const times = (p: PhoneSession) => shownTimes(p.size, p.scale, p.measure);
     if (a && a.session === b?.session && times(a) !== times(b) && (a.measure === b.measure || this.motion.expecting))
       this.motion.before(!roomBy && a.measure === b.measure);
+    if (now.keysAt !== was.keysAt) this.motion.before(false, true);
   }
 
   /** The layout is done: the phone eases from where it stood (`recentre`: a size larger than the stage scrolled to its

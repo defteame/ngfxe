@@ -24,6 +24,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - The 7710's FM radio, *Visual Radio*, plays with a headset plugged in, in mono.
 - Both are held sideways, so on a phone's screen the page lies on its side. *View* chooses between the whole phone and
   its screen and keys alone, both larger.
+- With *Screen and keys*, the 7710's keys are at both sides of the display or in a row below it. A key with a blue sign
+  at the lower right changes it.
 - For small things on the 7710's touch screen there is *View › Precise pen*: a glass over your finger shows the display
   under it larger.
 - With *Screen and keys*, two fingers make the display larger and move it, and one finger presses it as before. With a

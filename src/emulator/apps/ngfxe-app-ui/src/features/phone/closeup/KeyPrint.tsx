@@ -28,19 +28,48 @@ const WITH_CHR: Readonly<Record<ChrAct, string>> = {
 /** A print's size, CSS pixels: what its key has room for, no size of the page's own type. */
 export const printSize = (px: number) => ({ "--print-size": `${String(px)}px` }) as CSSProperties;
 
-/** The least key that has its name beside its sign. */
-const NAMED = { w: 40, h: 40 };
+/** A key with a sign of the phone's own on it (`Face.marks`), and its size, CSS pixels. */
+interface SignedKey {
+  mark: KeyMark;
+  name: string;
+  title: string;
+  w: number;
+  h: number;
+}
 
-/** A sign of the phone's own on its key (`Face.marks`), and beside one that says nothing by itself the key's name. */
-function Signed({ mark, name, title, w, h }: { mark: KeyMark; name: string; title: string; w: number; h: number }) {
-  const size = Math.round(Math.max(18, Math.min(30, w * 0.56, h * 0.5)));
-  const word = markWord(mark);
-  const said = named(name, title);
-  if (word === undefined || said === null || w < NAMED.w || h < NAMED.h) return <KeySign mark={mark} size={size} />;
+/** A name beside its key's sign: its size, the least that it is read in, and what is between the two (`.signed`). */
+const NAME = { most: 11, least: 10, gap: 4 };
+
+const signSize = ({ w, h }: Pick<SignedKey, "w" | "h">) => Math.round(Math.max(18, Math.min(30, w * 0.56, h * 0.5)));
+
+/** The name that goes beside a key's sign, where that says nothing by itself, and the height that is left for it by what
+ *  is drawn of the sign; null: none. */
+function nameBeside(k: SignedKey) {
+  const word = markWord(k.mark);
+  const said = named(k.name, k.title);
+  if (word === undefined || said === null) return null;
+  const [top, foot] = word.ink;
+  return { said, word, h: k.h - ((foot - top) * signSize(k)) / 24 - NAME.gap };
+}
+
+/** Whether the names of `keys` are printed beside their signs: only where each key whose sign says nothing by itself has
+ *  the room, so that no key among them looks unlike the next one. */
+export const signsNamed = (keys: readonly SignedKey[]): boolean =>
+  keys.every((k) => {
+    const beside = nameBeside(k);
+    return beside === null || wordPrint(beside.said, NAME.most, k.w, beside.h).size >= NAME.least;
+  });
+
+/** A key's sign, and with `names` the key's name beside one that says nothing by itself. */
+function Signed({ names, ...k }: SignedKey & { names: boolean }) {
+  const size = signSize(k);
+  const beside = names ? nameBeside(k) : null;
+  if (beside === null) return <KeySign mark={k.mark} size={size} />;
+  const { said, word, h } = beside;
   return (
     <span className={cn(styles.signed, word.at === "over" && styles.over)}>
-      <KeySign mark={mark} size={size} ink={word.ink} />
-      <Word word={said} size={11} w={w} h={h - size} />
+      <KeySign mark={k.mark} size={size} ink={word.ink} />
+      <Word word={said} size={NAME.most} w={k.w} h={h} />
     </span>
   );
 }
@@ -92,20 +121,26 @@ function Own({ name, title, size, w, h }: { name: string; title: string; size: n
 /** The height of two lines of a word with a little room about them, in its size. */
 const LINES_HIGH = 2.8;
 
-/** A key's name, in two lines where one would be printed smaller than the words beside it and the key has the height. */
-function Word({ word, size, w, h }: { word: string; size: number; w: number; h: number }) {
+/** A key's name in its size, in two lines where one would be printed smaller than the words beside it and the key has
+ *  the height. */
+function wordPrint(word: string, size: number, w: number, h: number): { size: number; lines: string[] } {
   const one = fitted(word, size, w);
   const lines = word.split(" ");
   const two = Math.min(h / LINES_HIGH, ...lines.map((l) => fitted(l, size, w)));
-  if (lines.length !== 2 || two < one * 1.1)
+  return lines.length !== 2 || two < one * 1.1 ? { size: one, lines: [word] } : { size: two, lines };
+}
+
+function Word({ word, size, w, h }: { word: string; size: number; w: number; h: number }) {
+  const print = wordPrint(word, size, w, h);
+  if (print.lines.length === 1)
     return (
-      <span className={styles.sized} style={printSize(one)}>
+      <span className={styles.sized} style={printSize(print.size)}>
         {word}
       </span>
     );
   return (
-    <span className={cn(styles.lined, styles.sized)} style={printSize(two)}>
-      {lines.map((l) => (
+    <span className={cn(styles.lined, styles.sized)} style={printSize(print.size)}>
+      {print.lines.map((l) => (
         <span key={l}>{l}</span>
       ))}
     </span>
@@ -137,8 +172,9 @@ export function together(row: readonly { name: string; title: string; w: number 
   return Math.min(size, ...row.map((k) => fitted(printed(k.name, k.title), size, k.w)));
 }
 
-/** A key's print on a cap of `w × h` CSS pixels, its words `size` at most; `mark`: the phone's own sign on it; `sign`:
- *  its sign alone, as on its pill beside the phone's picture; `withChr`: the Chr key is held for it. */
+/** A key's print on a cap of `w × h` CSS pixels, its words `size` at most; `mark`: the phone's own sign on it, `names`:
+ *  with its name where the sign says nothing (`signsNamed`); `sign`: its sign alone, as on its pill beside the phone's
+ *  picture; `withChr`: the Chr key is held for it. */
 export function KeyPrint({
   name,
   title,
@@ -146,6 +182,7 @@ export function KeyPrint({
   w,
   h,
   mark,
+  names = true,
   sign = false,
   withChr = false,
 }: {
@@ -155,6 +192,7 @@ export function KeyPrint({
   w: number;
   h: number;
   mark?: KeyMark | undefined;
+  names?: boolean;
   sign?: boolean;
   withChr?: boolean;
 }) {
@@ -162,7 +200,7 @@ export function KeyPrint({
   if (mark !== undefined)
     return (
       <span className={styles.own}>
-        <Signed mark={mark} name={name} title={title} w={w} h={h} />
+        <Signed mark={mark} name={name} title={title} w={w} h={h} names={names} />
       </span>
     );
   if (sign && info?.mark !== undefined)

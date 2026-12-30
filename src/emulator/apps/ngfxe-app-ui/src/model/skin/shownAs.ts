@@ -6,7 +6,7 @@
 // (`waysOf`), the same in every window and every position.
 
 import type { Face } from "../../core/types";
-import { arrangementOn, closeUpFacts, opensWide, type Arrangement } from "./closeUp";
+import { arrangementOn, closeUpFacts, opensWide, type Arrangement, type KeysAt } from "./closeUp";
 import { moveFirst, shownPose } from "./views";
 
 export type ShownAs = "whole" | "large";
@@ -15,6 +15,12 @@ export type ShownAs = "whole" | "large";
 export const SHOWN_AS: Readonly<Record<ShownAs, string>> = {
   whole: "Whole phone",
   large: "Screen and keys",
+};
+
+/** Where a phone without a keyboard has its keys then, as the key that puts them there is called. */
+export const KEYS_AT: Readonly<Record<KeysAt, string>> = {
+  beside: "Keys beside screen",
+  below: "Keys below screen",
 };
 
 /** Whether a phone has more ways than one to be shown, in any of its positions: its View menus list them in all. */

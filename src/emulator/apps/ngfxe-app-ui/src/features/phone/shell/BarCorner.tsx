@@ -9,11 +9,11 @@
 // the bar hidden that is said here: a mark in the live tone stands in the chevron's place, and the button's name has it.
 
 import { CameraIcon, MicIcon } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
-import { overStage, useFloatProfile, useMeasureTab, useTabWide } from "../../../shared/layout/occluders";
+import { overStage, useFloatProfile, useMeasureTab, useTabAxis } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { liveWhat } from "../../../model/status/meterWords";
@@ -41,7 +41,7 @@ export function BarCorner() {
   const camera = useApp((s) => !shown && s.phone !== null && s.phone.status.live_camera !== null);
   const mic = useApp((s) => !shown && s.phone !== null && s.phone.status.live_mic !== null);
   const live = liveWhat(camera, mic);
-  const wide = useTabWide();
+  const axis = useTabAxis();
   const tab = useRef<HTMLDivElement>(null);
   useMeasureTab(tab, useFloatProfile(), arrow && !shown, overStage);
   if (!arrow) return null;
@@ -54,7 +54,8 @@ export function BarCorner() {
       data-at={at}
       data-row={phoneWindow ? "phone" : "status"}
       data-away={shown ? undefined : ""}
-      data-wide={!shown && wide ? "" : undefined}
+      data-wide={!shown && axis !== null ? "" : undefined}
+      style={axis === null ? undefined : ({ "--axis": `${String(axis)}px` } as CSSProperties)}
       // no notice of the page's lies over it
       data-toast-clear=""
     >

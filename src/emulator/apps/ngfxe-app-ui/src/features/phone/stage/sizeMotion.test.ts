@@ -745,6 +745,25 @@ describe("the phone box's motion", () => {
     expect([first.cancels(), stage.el.hasAttribute("data-easing")]).toEqual([1, true]);
   });
 
+  it("moves the display alone over keys that go elsewhere, and says so", () => {
+    const [stage, display, key] = [box(0, 0, 734), box(246, 0, 242), box(680, 100, 48)];
+    const own = ({ el }: ReturnType<typeof box>) => ({ el, box: () => el.getBoundingClientRect() });
+    const m = new SizeMotion(() => false);
+    m.attach(stage.el, null, undefined, () => [{ ...own(display), display: true }, own(key)]);
+    const eased = () => [display.animate.mock.calls.length, key.animate.mock.calls.length];
+    m.before(false, true);
+    display.layout(new DOMRect(52, 0, 630, 1260));
+    key.layout(new DOMRect(300, 330, 48, 96));
+    m.after();
+    expect([eased(), stage.el.getAttribute("data-easing")]).toEqual([[1, 0], "display"]);
+    // the next change of the room moves both again
+    m.before();
+    display.layout(new DOMRect(60, 0, 600, 1200));
+    key.layout(new DOMRect(290, 330, 48, 96));
+    m.after();
+    expect([eased(), stage.el.getAttribute("data-easing")]).toEqual([[2, 1], ""]);
+  });
+
   it("moves the display alone at a size chosen, and each part as the room changes, or both do", () => {
     const [display, key] = [box(100, 0, 200), box(680, 100, 48)];
     const own = ({ el }: ReturnType<typeof box>) => ({ el, box: () => el.getBoundingClientRect() });

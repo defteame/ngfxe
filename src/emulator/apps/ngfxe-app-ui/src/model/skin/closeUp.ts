@@ -18,6 +18,10 @@ import { PHONE, shapeBox, type Box, type Scene, type Shape } from "./scene";
 /** How the phone held sideways is shown. */
 export type Arrangement = "drawn" | "whole" | "upright";
 
+/** Where a phone without a keyboard has its keys round a wide display sideways: at both sides of it as on its case, or in
+ *  one row under it. */
+export type KeysAt = "beside" | "below";
+
 type NavAt = Extract<KeyPlace, { on: "nav" }>["at"];
 type Cell = Extract<KeyPlace, { on: "keyboard" }>;
 
@@ -131,6 +135,8 @@ export interface CloseUpAsk {
   readonly h: number;
   readonly dpr: number;
   readonly arrangement: Exclude<Arrangement, "whole">;
+  /** Where the keys of a phone without a keyboard are; null: where the display is the larger. */
+  readonly keysAt: KeysAt | null;
   /** The keyboard's letters in place of the keys for getting about, where the stage has no room for both. */
   readonly letters: boolean;
   /** The programs' keys in place of the digits. */
@@ -145,6 +151,9 @@ export interface CloseUpAsk {
   /** The same stage as it is with the page's bar hidden, where the bar lies beside it now: the keys are arranged as they
    *  are there, so a bar that comes changes their size and never their places. Null: no bar is beside it. */
   readonly open: Pick<CloseUpAsk, "w" | "ends" | "corner"> | null;
+  /** What the page's bar takes of that stage's width as it shows, CSS pixels: a row of keys is one that it leaves a
+   *  finger's width to each. */
+  readonly bar: number;
   /** What the glass keeps for itself at the stage's foot, CSS pixels: no key lies in it, a display ends over the line that
    *  the glass draws there. */
   readonly foot: number;
@@ -170,6 +179,8 @@ export interface CloseUpKey {
 
 export interface CloseUpLayout {
   readonly arrangement: Exclude<Arrangement, "whole">;
+  /** Where its keys are, of a phone that has the choice: `swap` is the key that changes it. Null: it has none. */
+  readonly keysAt: KeysAt | null;
   readonly w: number;
   readonly h: number;
   /** The display at Fit, and all the room there is for a larger one between the keys (`./displayZoom.ts`). */
@@ -178,11 +189,14 @@ export interface CloseUpLayout {
   readonly keys: readonly CloseUpKey[];
   /** The five-way keys, each one key from edge to edge. */
   readonly pads: readonly Box[];
-  /** The key of the layout itself that changes the letters for the keys for getting about, and back, under the same
-   *  thumb in both; null: all of them are there. */
+  /** The key of the layout itself that changes the letters for the keys for getting about, or the keys beside the display
+   *  for a row under it, and back, under the same thumb in both; null: there is nothing to change. */
   readonly swap: Box | null;
   /** The one that puts the programs' keys in the digits' place for the next press, and back; null: they are there. */
   readonly programs: Box | null;
+  /** How far from the stage's end the middle of the column of keys is that ends at the tab's corner, CSS pixels: the tab's
+   *  sign stands in line with it. Null: no column does. */
+  readonly axis: number | null;
 }
 
 /** The least width of a window two of whose sides a keyboard's rows go into upright, CSS pixels. */
@@ -309,6 +323,7 @@ class Sheet {
   readonly pads: Box[] = [];
   swap: Box | null = null;
   programs: Box | null = null;
+  axis: number | null = null;
 
   readonly facts: CloseUpFacts;
 
@@ -373,18 +388,33 @@ class Sheet {
     }
   }
 
+  /** The five-way key in a row too low for two arms over each other: one key as well, its parts side by side. */
+  flat({ x, y, w, h }: Box): void {
+    this.pads.push({ x, y, w, h });
+    const order = ["left", "up", "centre", "down", "right"] as const;
+    order.forEach((at, i) => {
+      const key = this.facts.nav.find((k) => k.at === at)?.key;
+      if (key === undefined) return;
+      const [from, to] = [x + (i * w) / order.length, x + ((i + 1) * w) / order.length];
+      const corners: [number, number][] = [[from, y], [to, y], [to, y + h], [from, y + h]]; // prettier-ignore
+      const shape: Shape =
+        at === "centre" ? { rect: { x: from, y, w: to - from, h }, r: [0, 0, 0, 0] } : { polygon: corners };
+      this.keys.push({ key, look: at === "centre" ? "centre" : "arm", shape, at });
+    });
+  }
+
   /** All the keys of a phone without a keyboard in one line, in the order they have on its case: the five-way key and
-   *  those left of the display, those of the case's edges, those right of the display. */
-  lined({ x, y, w, h }: Box, dpr: number): void {
+   *  those left of the display, those of the case's edges, those right of the display. `most`: the most a key is wide. */
+  lined({ x, y, w, h }: Box, dpr: number, most = Infinity): void {
     const { nav, left, right, rim } = this.facts;
     const keys = [...left, ...rim.left, ...rim.right, ...right];
-    const { length: n } = keys;
+    const n = keys.length;
     // the five-way key as two of the others, or what they leave of the line where they would be too narrow for a finger,
     // its middle a finger's width; one that is wider than high is as they are
-    const own = Math.max(MIDDLE_FULL + 2 * ARM_LEAST + G, w + G - n * LINE_LEAST);
-    const pad = nav.length === 0 ? 0 : (w + G) / (n + 1) > h ? 1 : Math.min(2, (n * own) / (w + G - own));
+    const least = Math.max(MIDDLE_FULL + 2 * ARM_LEAST + G, w + G - n * LINE_LEAST);
+    const pad = nav.length === 0 ? 0 : (w + G) / (n + 1) > h ? 1 : Math.min(2, (n * least) / (w + G - least));
     const cols = n + pad;
-    const wide = Math.min(w, cols * LINE_MOST - G);
+    const wide = Math.min(w, cols * most - G);
     const grid = new Grid({ x: x + (w - wide) / 2, y, w: wide, h }, cols, 1, dpr);
     if (pad > 0) this.pad(grid.at(0, 0, pad));
     this.row(keys, grid, pad, 0);
@@ -466,6 +496,7 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
   const sheet = new Sheet(facts);
   const done = (display: Box): CloseUpLayout => ({
     arrangement: ask.arrangement,
+    keysAt: null,
     w: ask.w,
     h: ask.h,
     display,
@@ -474,6 +505,7 @@ export function closeUpLayout(face: Pick<Face, "names">, facts: CloseUpFacts, as
     pads: sheet.pads,
     swap: sheet.swap,
     programs: sheet.programs,
+    axis: sheet.axis,
   });
   const board = facts.cells.length > 0;
   const laid = (): CloseUpLayout => {
@@ -690,14 +722,26 @@ function large(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpL
   const inset = Math.max(pad, EDGE);
   if (rows === 0) {
     const sides = sided(facts, { w: W - 2 * pad, h: H - 2 * inset, top: inset, end: H - inset }, null, AIR, fits);
-    if (sides !== null && sides.d.w >= s.w) return done(besides(face, sheet, sides, { ...ask, foot: 0 }, inset));
+    const y = at(d.y + s.h + AIR);
+    if (sides === null) {
+      const w = Math.min(W - 2 * AIR, Math.max(s.w, 10 * NAMED));
+      sheet.lined({ x: at((W - w) / 2), y, w: at(w), h: foot }, dpr, LINE_MOST);
+      return { ...done(d), keysAt: "below" };
+    }
+    const beside = ask.keysAt === null ? sides.d.w >= s.w : ask.keysAt === "beside";
+    if (beside) {
+      const span = { top: d.y, foot: y + foot };
+      return { ...done(besides(face, sheet, sides, { ...ask, foot: 0 }, inset, span)), keysAt: "beside" };
+    }
+    // from column to column, or from the display's edge where that is nearly in line
+    const { left, right, rw } = columnsOf(sides, ask, inset);
+    const [from, to] = [inLine(left, d.x), inLine(right + rw, d.x + d.w)];
+    sheet.swap = { x: to - rw, y, w: rw, h: foot };
+    sheet.lined({ x: from, y, w: to - rw - G - from, h: foot }, dpr);
+    return { ...done(d), keysAt: "below" };
   }
-  const w = Math.min(W - 2 * AIR, Math.max(s.w, (rows === 0 ? 10 : 8) * NAMED));
+  const w = Math.min(W - 2 * AIR, Math.max(s.w, 8 * NAMED));
   const box = { x: at((W - w) / 2), y: at(d.y + s.h + AIR), w: at(w), h: foot };
-  if (rows === 0) {
-    sheet.lined(box, dpr);
-    return done(d);
-  }
   const { programs, leave, arrows } = facts;
   if (all) {
     const grid = new Grid(box, boardWide(facts), n, dpr);
@@ -875,7 +919,8 @@ function columnOf(n: number, others: number, high: number): (Pick<Sided, "rows" 
  *  the right one has keys, with the row that isn't theirs. */
 function sidesOf({ left, right, rim }: CloseUpFacts, { head, lost }: Pick<Sided, "head" | "lost">) {
   const first = Math.ceil(rim.left.length / head);
-  return { first, over: first + left.length, others: (lost === null ? 0 : 1) + rim.right.length + right.length };
+  // with the key that puts them under the display
+  return { first, over: first + left.length, others: (lost === null ? 1 : 2) + rim.right.length + right.length };
 }
 
 /** The keys of a phone without a keyboard at both sides of its display, as they are on its case: at the left those of
@@ -936,6 +981,27 @@ function sided(
  *  higher begins at its top. */
 const middleOf = (high: number, inset: number, end: number) => Math.max(inset, (inset + end - high) / 2);
 
+/** Where the two columns of such an arrangement are across a stage, and the display between them. */
+function columnsOf(plan: Sided, { w, dpr }: Pick<CloseUpAsk, "w" | "dpr">, inset: number) {
+  const { gap, aside, d } = plan;
+  const at = (n: number) => Math.round(n * dpr) / dpr;
+  const [lw, rw] = [at(plan.left), at(plan.right)];
+  const x = Math.max(aside > 0 ? aside + inset : 0, (w - lw - d.w - rw - 2 * gap) / 2);
+  const display = at(x + lw + gap);
+  return { left: at(display - gap - lw), lw, display, right: at(display + d.w + gap), rw };
+}
+
+/** From where to where a stage's height is taken by a display with its keys under it. The keys at its sides are as high,
+ *  so the layout's own key is at the same place in both, under the finger that has just pressed it. */
+interface Span {
+  readonly top: number;
+  readonly foot: number;
+}
+
+/** An edge of the keys at the display's where it is nearly in line with it: closer than NEAR it looks like a mistake. */
+const NEAR = 3 * G;
+const inLine = (edge: number, other: number): number => (Math.abs(edge - other) < NEAR ? other : edge);
+
 /** The rows of both columns of such an arrangement: from where on, how high, and what of the stage the right one has
  *  beyond the left one's ends, `up` and `down`, where a corner is. */
 function rowsOf(
@@ -943,6 +1009,7 @@ function rowsOf(
   plan: Sided,
   { h, foot, dpr }: Pick<CloseUpAsk, "h" | "foot" | "dpr">,
   inset: number,
+  span: Span,
 ) {
   const at = (n: number) => Math.round(n * dpr) / dpr;
   const end = h - Math.max(inset, foot);
@@ -952,15 +1019,17 @@ function rowsOf(
     const column = columnOf(over, others, foot - top - cut.head - cut.foot);
     return column === null ? null : { top: top + cut.head, foot: foot - cut.foot, cut, ...column };
   };
-  // from the display's top to its foot where that is high enough for the keys, else as high as the glass leaves
+  // as high as the display with the keys under it, or as the display itself, where that is enough for the keys, else as
+  // high as the glass leaves
   const top = at(middleOf(plan.d.h, inset, end));
-  const beside = within(top, Math.min(top + plan.d.h, end));
+  const beside = within(inLine(span.top, top), Math.min(inLine(span.foot, top + plan.d.h), end));
   const own = beside !== null && beside.pad >= rowsHigh(PAD_ROWS, FINGER) ? beside : within(inset, end);
   if (own === null) return null;
   const { rows, pad, high, cut } = own;
   const spare = own.foot - own.top - high;
   const past = (n: number) => (spare < 1 && n >= APART ? at(n) : 0);
-  return { y: at(own.top + spare / 2), high: at(high), rows, pad, up: past(cut.head), down: past(cut.foot) };
+  // keys as high as they may be end at the foot, for a thumb
+  return { y: at(own.top + spare), high: at(high), rows, pad, up: past(cut.head), down: past(cut.foot) };
 }
 
 /** That arrangement in the middle of a stage; the display's box. `inset`: what stays free at the stage's edges. `as`: the
@@ -972,16 +1041,16 @@ function besides(
   plan: Sided,
   ask: Pick<CloseUpAsk, "w" | "h" | "dpr" | "foot">,
   inset: number,
+  span: Span,
   as: Sided | null = null,
 ): Box {
   const { left, right, rim } = sheet.facts;
-  const { gap, head, aside, lost } = plan;
+  const { head, lost } = plan;
   const { w: W, h: H, dpr } = ask;
   const at = (n: number) => Math.round(n * dpr) / dpr;
-  const [lw, rw] = [at(plan.left), at(plan.right)];
-  const x = Math.max(aside > 0 ? aside + inset : 0, (W - lw - plan.d.w - rw - 2 * gap) / 2);
-  const d = { x: at(x + lw + gap), y: at(middleOf(plan.d.h, inset, H - Math.max(inset, ask.foot))), ...plan.d };
-  const own = rowsOf(sheet.facts, as ?? plan, ask, inset);
+  const { left: lx, lw, display, right: rx, rw } = columnsOf(plan, ask, inset);
+  const d = { x: display, y: at(middleOf(plan.d.h, inset, H - Math.max(inset, ask.foot))), ...plan.d };
+  const own = rowsOf(sheet.facts, as ?? plan, ask, inset, span);
   if (own === null) return d;
   const { y, high, rows, pad, up, down } = own;
   const { first } = sidesOf(sheet.facts, plan);
@@ -994,8 +1063,10 @@ function besides(
       return { ...b, y: b.y - more, h: b.h + more + less };
     };
   };
-  const mine = column(at(d.x - gap - lw), lw, head, as !== null);
-  const other = column(at(d.x + d.w + gap), rw, 1, true);
+  const mine = column(lx, lw, head, as !== null);
+  const other = column(rx, rw, 1, true);
+  if (as === null && lost !== null) sheet.axis = W - rx - rw / 2;
+  if (as === null && plan.round !== null) sheet.axis = lx + lw / 2;
   rim.left.forEach((key, i) => {
     sheet.cap(key, mine(i % head, Math.floor(i / head), 1, 1));
   });
@@ -1008,34 +1079,42 @@ function besides(
     from += n;
   });
   sheet.pad(mine(0, rows - PAD_ROWS, head, PAD_ROWS));
+  // the layout's own key is at the right one's foot, as high as the five-way key where that is lower than two of the
+  // others; what the column goes on beyond that one is enough for it with a half of that, and the key over it has the
+  // other half. Of the others those with the longest names have a row more
+  const low = pad < rowsHigh(PAD_ROWS, FINGER) ? PAD_ROWS : 1;
   const start = lost?.at === "head" ? 1 : 0;
-  const last = lost?.at === "foot" ? rows - (pad < rowsHigh(PAD_ROWS, FINGER) ? PAD_ROWS : 1) : rows;
-  from = start + rim.right.length;
-  // its last key is beside the five-way key, and of the others those with the longest names have a row more
-  const alone = last === rows && last - from - PAD_ROWS >= right.length - 1 ? 1 : 0;
+  const last = lost?.at === "foot" ? rows - low : rows;
+  const least = last === rows ? low : 1;
+  const halved = least > 1 && (pad - G) / PAD_ROWS + down >= FINGER - G;
   const named = shares(
-    last - from - alone * PAD_ROWS,
-    right.slice(0, right.length - alone).map((key) => {
+    last - start - rim.right.length - least,
+    right.map((key) => {
       const info = keyInfo(names[key] ?? "");
       return (info?.line ?? info?.label ?? "").length;
     }),
-  );
-  const spans = [...rim.right.map(() => 1), ...named, ...(alone > 0 ? [PAD_ROWS] : [])];
+  ).map((n, i, all) => (halved && i === all.length - 1 ? n + 1 : n));
   let row = start;
-  [...rim.right, ...right].forEach((key, i, all) => {
-    const n = spans[i] ?? 1;
+  const boxes = [...rim.right.map(() => 1), ...named, halved ? least - 1 : least].map((n, i, all) => {
     // the tab's row
     const [more, less] = as === null ? [0, 0] : [i === 0 ? start : 0, i === all.length - 1 ? rows - last : 0];
-    sheet.cap(key, other(0, row - more, 1, n + more + less));
     row += n;
+    return other(0, row - n - more, 1, n + more + less);
+  });
+  // what the layout's own key still has more than the one over it, which is pressed more often, is for both
+  const foot = boxes.length - 1;
+  const half = at(((boxes[foot]?.h ?? 0) - (boxes[foot - 1]?.h ?? 0)) / 2);
+  const by = half >= APART ? half : 0;
+  boxes.forEach((box, i) => {
+    if (i === foot) sheet.swap = { ...box, y: box.y + by, h: box.h - by };
+    else sheet.cap([...rim.right, ...right][i], i === foot - 1 ? { ...box, h: box.h + by } : box);
   });
   return d;
 }
 
-/** The room a phone without a keyboard has on a stage sideways: between the ends that stay free (`w`, `h`), its display's
- *  size there over its keys in a line (`over`), and with them at both its sides (`sides`), all or as `as` has them. */
-function padRoom(facts: CloseUpFacts, ask: CloseUpAsk, as: Sided | null = null) {
-  const { w: all, h, dpr, ends, foot } = ask;
+/** A phone without a keyboard on a stage sideways with its keys at both sides of its display; `as`: as for `sided`. */
+function besidePad(facts: CloseUpFacts, ask: CloseUpAsk, as: Sided | null = null): Sided | null {
+  const { w: all, h, dpr, foot } = ask;
   const wide = facts.display.w / facts.display.h;
   const fits: Fits = (most) => {
     const w = whole(Math.min(most.w, wide * most.h), dpr);
@@ -1043,33 +1122,129 @@ function padRoom(facts: CloseUpFacts, ask: CloseUpAsk, as: Sided | null = null) 
   };
   // a tab that lies beside the stage takes nothing of it
   const corner = ask.corner !== null && ask.corner.w > 0 ? ask.corner : null;
-  const W = all - ends[0] - ends[1];
-  const H = h - Math.max(EDGE, foot) - EDGE;
   // between its keys the display has the tab's end of the stage too: they go round it; and all of the stage's height but
   // for the glass's line
   const high = h - EDGE - Math.max(EDGE, foot * LINE_OF_GLASS);
   const stage = { w: all - 2 * EDGE, h: high, top: EDGE, end: h - Math.max(EDGE, foot) };
-  return { w: W, h: H, over: fits({ w: W, h: H - G - LINE }), sides: sided(facts, stage, corner, G, fits, as) };
+  return sided(facts, stage, corner, G, fits, as);
 }
 
-/** A phone with a wide display and no keyboard, sideways: its keys at both sides of the display as on its case, or in
- *  one line under it, whichever leaves the display the larger. */
-function widePad(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
-  const { dpr, ends, open } = ask;
-  const { facts } = sheet;
-  const larger = ({ sides, over }: ReturnType<typeof padRoom>) =>
-    sides !== null && sides.d.w >= SIDED_FOR * over.w ? sides : null;
-  const as = open === null ? null : larger(padRoom(facts, { ...ask, ...open }));
-  const room = padRoom(facts, ask, as);
-  const { w: W, h: H, over: s } = room;
-  const sides = open === null ? larger(room) : as === null ? null : room.sides;
-  if (sides !== null) return done(besides(face, sheet, sides, ask, EDGE, as));
+/** The parts of a five-way key in a row under the display, side by side, where the row has a finger's width for each. */
+const FLAT = 5;
+const FLAT_WIDE = FLAT * (FINGER - G);
+
+/** What a stage has free for a display over a row of keys `low` high, and for that row: each goes round the tab's corner
+ *  only where it lies at its height. */
+function belowRoom(facts: CloseUpFacts, ask: CloseUpAsk, low: number) {
+  const { w: all, h, dpr, ends, corner } = ask;
+  const [top, end] = [EDGE, h - Math.max(EDGE, ask.foot)];
+  const wide = facts.display.w / facts.display.h;
+  const within = (from: number, to: number) => {
+    const own = corner !== null && corner.w > 0 && corner.y < to && corner.y + corner.h > from ? corner : null;
+    const at = own !== null && atRight(own, all);
+    const left = Math.max(EDGE, own === null || at ? 0 : ends[0]);
+    return { x: left, w: all - left - Math.max(EDGE, at ? ends[1] : 0) };
+  };
+  const foot = end - low - G;
+  const over = within(top, foot);
+  const w = whole(Math.min(over.w, (foot - top) * wide), dpr);
+  return { top, end, over, row: within(end - low, end), d: { w, h: w / wide } };
+}
+
+/** How the keys lie under a wide display: in one row, the five-way key's parts side by side in it (`flat`), where the
+ *  stage is wide enough for that with the page's bar shown too; else that key as it always is, the row as low as this
+ *  leaves it; else in two rows. `sides`: the same keys at the display's sides, if they have that choice: the row is from
+ *  column to column then, and has the key that puts them there. */
+function belowPad(facts: CloseUpFacts, ask: CloseUpAsk, sides: Sided | null) {
+  const { left, right, rim } = facts;
+  const keys = [...left, ...rim.left, ...rim.right, ...right];
+  const n = keys.length + (sides === null ? 0 : 1);
+  const open = { ...ask, ...ask.open };
+  const wide = Math.min(belowRoom(facts, open, FINGER - G).row.w, open.w - ask.bar - 2 * EDGE);
+  const flat = wide >= FLAT_WIDE + n * FINGER;
+  const rows = flat || wide >= PAD_LEAST + n * FINGER ? 1 : 2;
+  const least = flat ? FINGER - G : rows === 1 ? PAD_LOW : rowsHigh(rows, FINGER);
+  return { ...belowRoom(facts, ask, least), least, flat, rows, keys };
+}
+
+/** The place of that row and of the display over it, together in the middle of the stage's height: as low as a finger
+ *  allows where the height limits the display, higher where the width does and there is more. */
+function belowSpan({ top, end, d, least, rows }: ReturnType<typeof belowPad>, dpr: number): Span & { row: Box["y"] } {
   const at = (v: number) => Math.round(v * dpr) / dpr;
-  const d = { x: at((W - s.w) / 2), y: at(EDGE + (H - s.h - G - LINE) / 2), ...s };
-  const n = facts.left.length + facts.right.length + facts.rim.left.length + facts.rim.right.length + PAD_ROWS;
-  const kw = whole(Math.max(s.w, Math.min(W, n * LINE_LEAST)), dpr);
-  sheet.lined({ x: at((W - kw) / 2), y: at(d.y + s.h + G), w: kw, h: LINE }, dpr);
-  return moved(done(d), ends[0]);
+  const high = whole(Math.max(least, Math.min(rowsHigh(rows, LINE + G), end - top - G - d.h)), dpr);
+  const from = at(top + Math.max(0, end - top - G - d.h - high) / 2);
+  const row = Math.min(at(from + d.h + G), whole(end - high, dpr));
+  return { top: from, row, foot: row + high };
+}
+
+/** A phone with a wide display and no keyboard, sideways, its keys under the display. `span`: where both are with the
+ *  page's bar hidden; as the bar comes the row stays where it is, and the display over it. */
+function layBelow(
+  sheet: Sheet,
+  room: ReturnType<typeof belowPad>,
+  span: ReturnType<typeof belowSpan>,
+  sides: Sided | null,
+  ask: CloseUpAsk,
+): Box {
+  const { over, d, flat, rows, keys } = room;
+  const { dpr } = ask;
+  const at = (v: number) => Math.round(v * dpr) / dpr;
+  const y0 = span.row - G - d.h;
+  const box = { x: at(over.x + (over.w - d.w) / 2), y: y0 < span.top + 1 ? span.top : at(y0), ...d };
+  const [y, high] = [span.row, span.foot - span.row];
+  // from side to side of the stage, or from column to column, each key as wide as a part of the five-way one
+  const parts = flat ? FLAT : rows === 1 ? PAD_LEAST / FINGER : PAD_ROWS;
+  const columns = sides === null ? null : columnsOf(sides, ask, EDGE);
+  const line = [room.row.x, room.row.x + room.row.w] as const;
+  let from = columns === null || (sides?.aside ?? 0) > 0 ? line[0] : Math.max(line[0], columns.left);
+  let to = columns === null ? line[1] : Math.min(line[1], columns.right + columns.rw);
+  const cols = Math.ceil((keys.length + (columns === null ? 0 : 1)) / rows);
+  if (columns === null) {
+    const w = whole(Math.min(to - from, (cols + parts) * LINE_MOST - G), dpr);
+    from = at(from + (to - from - w) / 2);
+    to = from + w;
+  } else if (rows === 1) {
+    // the layout's own key as wide as at the display's side, or as the others leave it
+    const least = (flat ? FLAT_WIDE : PAD_LEAST) + keys.length * FINGER;
+    const w = whole(Math.min(columns.rw, to - from - G - least), dpr);
+    sheet.swap = { x: to - w, y, w, h: high };
+    to -= w + G;
+  }
+  const each = columns !== null && rows === 1 ? keys.length : cols;
+  const all = each + parts;
+  const w = to - from;
+  const pad = Math.max(PAD_LEAST, flat ? (FLAT * (w - each * G)) / all : ((w + G) * parts) / all - G);
+  const first = { x: at(from), y, w: at(pad), h: high };
+  if (flat) sheet.flat(first);
+  else sheet.pad(first);
+  const x = first.x + first.w + G;
+  const grid = new Grid({ x, y, w: to - x, h: high }, each, rows, dpr);
+  keys.forEach((key, i) => {
+    sheet.cap(key, grid.at(i % each, Math.floor(i / each)));
+  });
+  if (columns !== null && rows > 1) sheet.swap = grid.at(each - 1, rows - 1);
+  // the tab's sign stays where the column at the display's side has it
+  if (columns !== null && ask.corner !== null && ask.corner.w > 0 && atRight(ask.corner, ask.w))
+    sheet.axis = ask.w - columns.right - columns.rw / 2;
+  return box;
+}
+
+/** A phone with a wide display and no keyboard, sideways: its keys at both sides of the display as on its case, or under
+ *  it, as the person has chosen, else whichever leaves the display the larger. A stage too small for the first has the
+ *  second alone. */
+function widePad(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpLayout {
+  const { open, dpr } = ask;
+  const { facts } = sheet;
+  const bare = open === null ? ask : { ...ask, ...open, open: null };
+  const as = besidePad(facts, bare);
+  const under = belowPad(facts, bare, as);
+  const span = belowSpan(under, dpr);
+  const beside = ask.keysAt === null ? as !== null && as.d.w >= under.d.w : ask.keysAt === "beside";
+  const sides = open === null ? as : besidePad(facts, ask, as);
+  if (beside && as !== null && sides !== null)
+    return { ...done(besides(face, sheet, sides, ask, EDGE, span, open === null ? null : as)), keysAt: "beside" };
+  const room = open === null ? under : belowPad(facts, ask, as);
+  return { ...done(layBelow(sheet, room, span, as === null ? null : (sides ?? as), ask)), keysAt: "below" };
 }
 
 /** The same phone on an upright page: the display in the middle of what the keys at its foot leave. These are as on its

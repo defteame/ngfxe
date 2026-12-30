@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The bars' one arrow (`./BarCorner.tsx`), in the corner of the glass: a sign and no box, as the side keys' signs are. The
    bar's end while the bar shows; while it is hidden a slim place along the same edge, so that the phone has the room up
-   to it. There it answers a finger's breadth deep where nothing of the phone lies above it (`data-wide`), and under the
-   finger a half round stands on the edge. */
+   to it. There it answers a finger's breadth deep where nothing of the phone lies above it (`data-wide`), its sign in the
+   middle of that, as far from the edge as in the bar or in line with the keys under it (`--axis`). In a place that is
+   slim a half round stands on the edge under the finger, else a round about the sign. */
 .corner {
   --deep: 1.5rem;
   /* the bar's own height, or width along a side (`../../../shared/layout/barHeights.ts`) */
@@ -155,16 +156,44 @@
   inset: -0.25rem calc(-1 * var(--aside)) calc(-0.25rem - var(--safe-bottom)) 0;
 }
 
+.corner[data-at="foot"][data-wide] {
+  --in: var(--axis);
+}
+
+.corner:is([data-at="right"], [data-at="left"])[data-wide] {
+  --in: max(var(--axis), var(--slim) / 2);
+  --reach: calc(var(--in) + var(--spacing-target) / 2);
+}
+
+:global(:root[data-turned]) .corner:is([data-at="right"], [data-at="left"])[data-wide] {
+  --in: calc(var(--at) + var(--axis));
+}
+
 .corner[data-at="foot"][data-wide] > button::after {
+  --sign: calc(100% - var(--aside) - var(--spacing-target) / 2) calc(100% - var(--safe-bottom) - var(--in));
+
   inset: calc(var(--deep) - var(--spacing-target)) calc(-1 * var(--aside)) 0 0;
 }
 
 .corner[data-at="right"][data-wide] > button::after {
-  inset: 0 0 0 min(0px, var(--slim) - var(--spacing-target));
+  --sign: calc(100% - var(--in)) var(--along);
+
+  inset: 0 0 0 min(0px, var(--slim) - var(--reach));
 }
 
 .corner[data-at="left"][data-wide] > button::after {
-  inset: 0 min(0px, var(--slim) - var(--spacing-target)) 0 0;
+  --sign: var(--in) calc(100% - var(--along));
+
+  inset: 0 min(0px, var(--slim) - var(--reach)) 0 0;
+}
+
+.corner[data-wide] > button:is(:hover, :active, [data-pressed]) {
+  background-color: transparent;
+  background-image: none;
+}
+
+.corner[data-wide] > button:is(:active, [data-pressed])::after {
+  background-image: radial-gradient(1.125rem at var(--sign), var(--pressed) 96%, transparent);
 }
 
 /* the sign, over the button and measured from the glass's edge: it goes with the bar, whatever becomes of the button */
@@ -199,6 +228,10 @@
 @media (hover: hover) {
   .corner > button:hover + .sign {
     color: var(--foreground);
+  }
+
+  .corner[data-wide] > button:hover:not(:active, [data-pressed])::after {
+    background-image: radial-gradient(1.125rem at var(--sign), var(--hover) 96%, transparent);
   }
 }
 

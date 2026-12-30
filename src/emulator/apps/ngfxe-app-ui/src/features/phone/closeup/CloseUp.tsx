@@ -30,7 +30,9 @@ import {
   type CloseUpKey,
   type CloseUpLayout,
   closeUpScene,
+  type KeysAt,
 } from "../../../model/skin/closeUp";
+import { KEYS_AT } from "../../../model/skin/shownAs";
 import { keyTip } from "../../../model/skin/keycaps";
 import { keyInfo, keyTitle, ownMark } from "../../../model/skin/keys";
 import { CHEVRON } from "../../../model/skin/marks";
@@ -39,13 +41,13 @@ import { contains, cornerBox, keysClear, shapeBox, type Box, type Scene } from "
 import { reachOf, type Reach } from "../../../model/skin/touch";
 import { dimFactor } from "../../../model/status/status";
 import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
+import { Tip, Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, frameNow, laidBoxOf, pageTurned, useLaid } from "@ngfxe/ui-kit/frame";
-import { noteTabWide, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
+import { noteTabAxis, TAB_AXIS, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import { bars as pageBars, safeInsets, useStageRoom, type Room } from "../../../shared/layout/room";
-import { useApp } from "../../../store/context";
+import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
 import { Lcd } from "../face/Lcd";
@@ -59,7 +61,7 @@ import { useTyping, type StageBars } from "../stage/StageArea";
 import type { MovingPart } from "../stage/sizeMotion";
 import type { StageTransition } from "../stage/StageTransition";
 import { BandsContext, useBandsVersion } from "../stage/toastBands";
-import { lineOnPhone, useWhenQuiet } from "../stage/docks";
+import { useWhenQuiet } from "../stage/docks";
 import { HeldBox, heldBox, heldRoom } from "../stage/held";
 import { NoteStripContext, useNoteStrip } from "../stage/NoteStrip";
 import { MediaNote } from "../stage/MediaNote";
@@ -70,7 +72,7 @@ import { SoundNote } from "../stage/SoundNote";
 import { StorageNote, useStorageSilent } from "../stage/StorageNote";
 import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
-import { KeyPrint, printSize, together } from "./KeyPrint";
+import { KeyPrint, printSize, signsNamed, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
 import { SignLines } from "./SignLines";
 import { useDisplayZoom } from "./useDisplayZoom";
@@ -81,7 +83,7 @@ import { WordCopy } from "./WordCopy";
 /** What the view decides of a close up beside its room. */
 export type CloseUpChoice = Omit<
   CloseUpAsk,
-  "w" | "h" | "dpr" | "letters" | "programs" | "copied" | "ends" | "corner" | "open" | "foot" | "away"
+  "w" | "h" | "dpr" | "letters" | "programs" | "copied" | "ends" | "corner" | "open" | "bar" | "foot" | "away"
 >;
 
 interface CloseUpProps {
@@ -111,6 +113,10 @@ const FOOT = 56;
 const CORNER = 6;
 /** What a close up keeps free at both ends where the bar is at neither, CSS pixels. */
 const END = 6;
+
+/** Whether a close up leaves `box` of the stage clear. It begins at the stage's top, and goes on past its foot where the
+ *  glass keeps that for itself, so it isn't in the stage's middle as a phone's pictures are. */
+const laidClear = (scene: Scene, box: Box) => keysClear(scene, { width: scene.w, height: scene.h }, box);
 
 const placed = (b: Box) => ({ left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 
@@ -148,6 +154,7 @@ export function CloseUp({
   const [letters, setLetters] = useState(false);
   const [programs, setPrograms] = useState(false);
   const copied = useApp((s) => s.commandWords[phone.key] === true);
+  const store = useAppStore();
   const cardOff = useCardOff();
   const silent = useStorageSilent();
   const rail = useRail();
@@ -194,11 +201,12 @@ export function CloseUp({
     });
   }, [area, whole, rail, lies]);
   // the bar beside the keys takes its room from their size, never from their places: they lie as with the bar hidden
-  const open = useMemo<CloseUpAsk["open"]>(() => {
-    if (!own || foot === "bottom" || !bars.shown) return null;
-    const by = Math.max(0, pageBars().line - kept.side);
-    const at = lies === 0 ? { ...free, width: free.width + by } : { ...free, height: free.height + by };
-    return { w: heldRoom(lies, at).width, ...beside(at, tab) };
+  const { open, bar } = useMemo<Pick<CloseUpAsk, "open" | "bar">>(() => {
+    if (!own || foot === "bottom") return { open: null, bar: 0 };
+    const bar = Math.max(0, pageBars().line - kept.side);
+    if (!bars.shown) return { open: null, bar };
+    const at = lies === 0 ? { ...free, width: free.width + bar } : { ...free, height: free.height + bar };
+    return { open: { w: heldRoom(lies, at).width, ...beside(at, tab) }, bar };
   }, [own, foot, bars.shown, kept.side, lies, free, beside, tab]);
   const layout = useMemo(() => {
     const lay = (atFoot: number) =>
@@ -212,6 +220,7 @@ export function CloseUp({
         copied,
         ...beside(free, stowedTab),
         open,
+        bar,
         foot: kept.foot,
         away: atFoot > 0 ? Math.max(0, pageBars().line - atFoot) : 0,
       });
@@ -219,9 +228,9 @@ export function CloseUp({
     if (own) return lay(stowedTab.h);
     // on a computer's full screen only where the tab would lie on it
     const whole = lay(0);
-    const clear = keysClear(closeUpScene(facts, whole, 1, room.dpr), room, cornerBox(room, stowedTab));
+    const clear = laidClear(closeUpScene(facts, whole, 1, room.dpr), cornerBox(room, stowedTab));
     return clear ? whole : lay(stowedTab.h);
-  }, [face, facts, choice, room, free, own, foot, stowedTab, letters, programs, copied, beside, open, kept]);
+  }, [face, facts, choice, room, free, own, foot, stowedTab, letters, programs, copied, beside, open, bar, kept]);
 
   const { arrangement } = choice;
   const density = useDensity(room.dpr);
@@ -278,12 +287,18 @@ export function CloseUp({
     [layout, facts, across, down],
   );
   const line = heldBox(lies, free, { x: 0, y: free.height - notes.height, w: free.width, h: notes.height });
-  const on = notes.height > 0 && notes.gives === "clear" && (meets || lineOnPhone(scene, room, line, false));
+  const on = notes.height > 0 && notes.gives === "clear" && (meets || !laidClear(scene, line));
   if (on !== meets) setMeets(on);
-  const tabClear = own && keysClear(scene, room, heldBox(lies, free, cornerBox(free, tabReach(rail), rail)));
+  // the arrow of the hidden bar in line with the keys under it, or as far from the page's end as in the bar. The page's
+  // end may be past the stage's
+  const { axis: inColumn } = layout;
+  const arrow = [...(inColumn === null ? [] : [inColumn]), TAB_AXIS - kept.side].find(
+    (at) => own && laidClear(scene, heldBox(lies, free, cornerBox(free, tabReach(rail, at), rail))),
+  );
+  const axis = arrow === undefined ? null : arrow + kept.side;
   useEffect(() => {
-    noteTabWide(tabClear);
-  }, [tabClear]);
+    noteTabAxis(axis);
+  }, [axis]);
 
   // the keys leave with what holds them: no key stays down in the phone
   const latest = useRef(ui);
@@ -316,6 +331,18 @@ export function CloseUp({
     [layout, facts, face],
   );
   const board = boardPrint([layout.swap, layout.programs], words);
+  const names = useMemo(
+    () =>
+      signsNamed(
+        layout.keys.flatMap((k) => {
+          const name = face.names[k.key] ?? "";
+          const mark = k.look === "cap" ? ownMark(name, face) : undefined;
+          const { w, h } = shapeBox(k.shape);
+          return mark === undefined ? [] : [{ mark, name, title: face.titles?.[k.key] ?? keyTitle(name, face), w, h }];
+        }),
+      ),
+    [layout, face],
+  );
   const isDown = (key: number) =>
     isShownDown(ui, status, key) || latched.has(key) || key === caps || ui.awaited === key;
   const chr = face.typing?.third;
@@ -337,6 +364,7 @@ export function CloseUp({
       facts={facts}
       dpr={room.dpr}
       words={words}
+      names={names}
       withChr={withChr}
       tip={tipOf(k)}
     />
@@ -377,9 +405,8 @@ export function CloseUp({
         ? {
             stage: { left: at.left, top: at.top + under, width: at.width, height: at.height - under },
             clear: (b) =>
-              keysClear(
+              laidClear(
                 scene,
-                room,
                 heldBox(lies, free, { x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height }),
               ),
             bar: null,
@@ -491,7 +518,17 @@ export function CloseUp({
               {layout.keys.filter((k) => k.look !== "word" && k.look !== "arm" && k.look !== "centre").map(cap)}
             </div>
             {/* the layout's own keys: no keys of the phone, so they lie beside theirs */}
-            {layout.swap === null ? null : (
+            {layout.swap !== null && layout.keysAt !== null ? (
+              <PlaceKey
+                at={layout.swap}
+                to={layout.keysAt === "beside" ? "below" : "beside"}
+                onClick={(to) => {
+                  store.getState().putKeys(to);
+                  ui.focusStage();
+                }}
+              />
+            ) : null}
+            {layout.swap === null || layout.keysAt !== null ? null : (
               <BoardKey
                 at={layout.swap}
                 to={letters ? "arrows" : "letters"}
@@ -593,6 +630,92 @@ function BoardKey({
   );
 }
 
+/** The signs of the key that puts a phone's keys beside its display or in a row under it: the layout that comes. */
+const PLACE_SIGNS: Readonly<Record<KeysAt, string>> = {
+  below:
+    "M5 4H19a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" +
+    "M3.4 19.6H6.2M10.6 19.6H13.4M17.8 19.6H20.6",
+  beside:
+    "M8.6 5.5H15.4a2 2 0 0 1 2 2V16.5a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2" +
+    "M2.6 5.7V7.9M2.6 10.9V13.1M2.6 16.1V18.3M21.4 5.7V7.9M21.4 10.9V13.1M21.4 16.1V18.3",
+};
+
+/** How long the place where the layout's own key was pressed is still that key's after the finger or the mouse has left
+ *  it, ms: longer than between two taps of one hand. */
+const STILL_OWN = 500;
+
+/** The place that such a key had as it was pressed, while a second press there is meant for it: whatever of the phone's
+ *  lies there now has none of it until the finger or the mouse has left it for STILL_OWN. */
+function usePressedPlace() {
+  const [place, setPlace] = useState<Box | null>(null);
+  const over = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  const left = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setPlace(null);
+    }, STILL_OWN);
+  };
+  return {
+    place,
+    /** The key was pressed at `at`. A finger has left it by then, a mouse has not. */
+    pressed: (at: Box) => {
+      setPlace(at);
+      if (!over.current) left();
+    },
+    onPointerEnter: () => {
+      over.current = true;
+      clearTimeout(timer.current);
+    },
+    onPointerLeave: () => {
+      over.current = false;
+      left();
+    },
+  };
+}
+
+/** The layout's own key of a phone without a keyboard: its keys beside the display, or below it. It is at one place in
+ *  both, and where it was is its own for as long as a second press takes. */
+function PlaceKey({ at, to, onClick }: { at: Box; to: KeysAt; onClick: (to: KeysAt) => void }) {
+  const { place, pressed, onPointerEnter, onPointerLeave } = usePressedPlace();
+  return (
+    // the pointer goes through its words: over the place that was pressed they took the second press
+    <Tip tip={KEYS_AT[to]} side="top" through>
+      <button
+        type="button"
+        className={cn(styles.key, styles.ownKey, styles.placeKey)}
+        style={placed(at)}
+        data-own=""
+        data-keys-at={to}
+        aria-label={KEYS_AT[to]}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={onPointerLeave}
+        onClick={() => {
+          pressed(at);
+          onClick(to);
+        }}
+      >
+        {place === null ? null : (
+          <span
+            className={styles.stillOwn}
+            style={placed({ ...place, x: place.x - at.x, y: place.y - at.y })}
+            data-still-own=""
+          />
+        )}
+        <span className={cn(styles.own, styles.ownSign)} data-own-sign="">
+          <SignLines d={PLACE_SIGNS[to]} size={24} weight={1.7} />
+        </span>
+      </button>
+    </Tip>
+  );
+}
+
 /** A key as it is read out: the name printed on it before what the key is, where the two differ. */
 function saidOf(name: string, title: string): string {
   const line = keyInfo(name)?.line;
@@ -610,6 +733,7 @@ const Key = memo(function Key({
   facts,
   dpr,
   words,
+  names,
   withChr,
   tip,
 }: {
@@ -621,6 +745,8 @@ const Key = memo(function Key({
   facts: CloseUpFacts;
   dpr: number;
   words: number;
+  /** The keys' names are printed beside the signs that say nothing by themselves (`signsNamed`). */
+  names: boolean;
   withChr: boolean;
   /** What a resting mouse is told of a key with a sign in place of its name; null: nothing. */
   tip: string | null;
@@ -651,6 +777,7 @@ const Key = memo(function Key({
           w={b.w}
           h={b.h}
           mark={mark}
+          names={names}
           sign={facts.edges.includes(k.key) || facts.power.includes(k.key)}
           withChr={withChr}
         />
@@ -687,8 +814,8 @@ function movingParts(at: HTMLElement | null, screen: HTMLElement | null): Moving
   return all.flatMap((el): MovingPart[] => {
     if (el === at) return [];
     if (el instanceof HTMLElement) {
-      const seen = screen !== null && el.contains(screen) ? screen : el;
-      return [{ el, box: () => laidBoxOf(seen) }];
+      const display = screen !== null && el.contains(screen);
+      return [{ el, box: () => laidBoxOf(display ? screen : el), display }];
     }
     const pads = [...el.querySelectorAll("[data-pad]")];
     return el instanceof SVGElement && pads.length > 0
@@ -784,10 +911,12 @@ const Pads = memo(function Pads({
             </text>
           );
         // the signs as far from the key's edges at every side
-        const size = Math.max(12, Math.min(22, short * 0.17));
+        // in a row's flat key each is in the middle of its part
+        const flat = "polygon" in shape && shape.polygon.length === 4;
+        const size = flat ? Math.min(20, short * 0.32) : Math.max(12, Math.min(22, short * 0.17));
         const off = Math.max(size * 0.7, short * 0.15);
-        const x = at === "left" ? own.x + off : at === "right" ? own.x + own.w - off : cx;
-        const y = at === "up" ? own.y + off : at === "down" ? own.y + own.h - off : cy;
+        const x = flat ? b.x + b.w / 2 : at === "left" ? own.x + off : at === "right" ? own.x + own.w - off : cx;
+        const y = flat ? cy : at === "up" ? own.y + off : at === "down" ? own.y + own.h - off : cy;
         return (
           <path
             key={name}

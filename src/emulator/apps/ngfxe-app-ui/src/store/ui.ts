@@ -17,7 +17,8 @@ import { host } from "../core/env";
 import type { Core, CoreInfo, Face } from "../core/types";
 import { lightOf, lightValue, SATURATION_KEY, STRENGTH_KEY, type StageLight } from "../model/lights/stageLight";
 import type { Prefs, SeenAt } from "../model/privacy/seen";
-import { keptUnder, SHOWN_AS, type PageLies, type ShownAs } from "../model/skin/shownAs";
+import type { KeysAt } from "../model/skin/closeUp";
+import { KEYS_AT, keptUnder, SHOWN_AS, type PageLies, type ShownAs } from "../model/skin/shownAs";
 import { poseId } from "../model/skin/views";
 import {
   DITHER_DEFAULT,
@@ -129,6 +130,10 @@ export const NAV_SLIDE_KEY = "ngfxe.nav.slide";
  *  it is shown there. */
 export const SHOWN_AS_KEY = "ngfxe.shown-as";
 
+/** The key the places of a phone's keys round its large display are kept under, per browser: JSON, a phone's key to its
+ *  poses' ids to beside it or below (`../model/skin/closeUp.ts`'s `KeysAt`). */
+export const KEYS_AT_KEY = "ngfxe.keys-at";
+
 /** The key the phones whose page is kept upright are kept under, per browser: JSON, a phone's key to `true`. */
 export const UPRIGHT_KEY = "ngfxe.upright";
 
@@ -204,15 +209,20 @@ function entriesBy<T>(all: unknown, read: (value: unknown) => T | null): Readonl
 
 /** Each phone's choices of how it is shown, by its key and its pose's id, apart for a page on its side (`keptUnder`). */
 export type ShownAsKept = Readonly<Record<string, Readonly<Record<string, ShownAs>>>>;
+/** The same of where its keys are round a large display. */
+export type KeysAtKept = Readonly<Record<string, Readonly<Record<string, KeysAt>>>>;
 
-/** The kept ways the phones are shown; what cannot be read is none. */
-export const shownAsOf = (kept: string | null | undefined): ShownAsKept =>
-  keptBy(kept, (poses) => {
-    const known = entriesBy(poses, (v) =>
-      typeof v === "string" && Object.hasOwn(SHOWN_AS, v) ? (v as ShownAs) : null,
-    );
+/** What is kept of each phone in each of its poses, of the words that `all` has; what cannot be read is none. */
+function posesOf<T extends string>(kept: string | null | undefined, all: Readonly<Record<T, unknown>>) {
+  return keptBy(kept, (poses) => {
+    const known = entriesBy(poses, (v) => (typeof v === "string" && Object.hasOwn(all, v) ? (v as T) : null));
     return Object.keys(known).length > 0 ? known : null;
   });
+}
+
+/** The kept ways the phones are shown, and where their keys are round a large display. */
+export const shownAsOf = (kept: string | null | undefined): ShownAsKept => posesOf<ShownAs>(kept, SHOWN_AS);
+export const keysAtOf = (kept: string | null | undefined): KeysAtKept => posesOf<KeysAt>(kept, KEYS_AT);
 
 /** What is kept as said, by its key: the phones whose page is kept upright, the controls that were used; what cannot be
  *  read is none. */
@@ -290,6 +300,9 @@ export interface UiState {
   /** How each phone is shown in each of its poses where the person has chosen (`../model/skin/shownAs.ts`), kept in
    *  this browser. */
   shownAs: ShownAsKept;
+  /** Where the keys of a phone without a keyboard are round its large display, in each of its poses where the person has
+   *  chosen, kept in this browser. */
+  keysAt: KeysAtKept;
   /** How the phone on the page is shown now; null: it has one way alone, or there is no phone. */
   shownNow: ShownAs | null;
   /** How the page lies under it, which a choice of the way is kept for. */
@@ -383,6 +396,9 @@ export interface UiSlice extends UiState {
   /** The phone on the page shown this way in its pose from now on, as the page lies now (else `on`), kept in this
    *  browser. */
   showAs(shown: ShownAs, on?: PageLies): void;
+  /** The keys of the phone on the page beside its large display from now on or below it, in its pose and for a page that
+   *  lies as this one, kept in this browser. */
+  putKeys(at: KeysAt): void;
   /** What is shown now, and how the page lies under it. */
   noteShown(shown: ShownAs | null, on?: PageLies): void;
   /** The page upright under the phone on it, or turned with it, kept in this browser. */
@@ -469,6 +485,7 @@ export function uiSlice(
     barsSaid: null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
     shownAs: shownAsOf(prefs.get(SHOWN_AS_KEY)),
+    keysAt: keysAtOf(prefs.get(KEYS_AT_KEY)),
     shownNow: null,
     shownOn: null,
     upright: saidOf(prefs.get(UPRIGHT_KEY)),
@@ -575,6 +592,14 @@ export function uiSlice(
       const shownAs = { ...before, [phone.key]: { ...before[phone.key], [keptUnder(poseId(phone), on)]: shown } };
       prefs.set(SHOWN_AS_KEY, JSON.stringify(shownAs));
       set({ shownAs });
+    },
+
+    putKeys(at) {
+      const { phone, keysAt: before, shownOn } = get();
+      if (phone === null) return;
+      const keysAt = { ...before, [phone.key]: { ...before[phone.key], [keptUnder(poseId(phone), shownOn)]: at } };
+      prefs.set(KEYS_AT_KEY, JSON.stringify(keysAt));
+      set({ keysAt });
     },
 
     noteShown(shown, on = null) {

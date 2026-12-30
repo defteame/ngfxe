@@ -5,16 +5,21 @@
 // or the page itself did by the device's sensor (a whole phone that lies along the upright page: no smaller than the
 // other page's height makes it); it is the whole of a phone's screen there by itself, and the bar is one
 // press away. No key lies in the home indicator's room or past the page, and of the large display's own keys none is
-// under a finger's breadth. A phone held upright has its bar as before. Turned back, everything is as it was.
+// under a finger's breadth, whether they are beside it or below it (the page's own key for that, where it has one). A
+// phone held upright has its bar as before. Turned back, everything is as it was.
 //
 // Then the turn in the middle of something (`changes`): a key or the pen held, the menu open, the lid just pressed, turned
 // again within half a second, the browser's own bar coming and going, another app over the browser meanwhile. The page ends as
 // a plain turn leaves it, no key stays down, and nothing scrolls. And frame by frame (`frames`), with nothing chosen and
 // the page in motion: a turn lays the phone out once, though the browser gives it in steps and says how the device is held
 // last; the way that the phone is shown changes with the window and never back, and from its new layout on the phone only
-// comes nearer to its place. The bar shown and hidden there moves the display straight from one place to the other.
+// comes nearer to its place. The bar shown and hidden there moves the display straight from one place to the other, and so
+// does the key that puts a phone's keys below its display, whose keys are at their new places at once.
 //
-// `--parts`: some of `looks`, `changes`, `frames`;
+// That key pressed twice at one place (`twice`), wherever on it, by a finger and by a mouse, in the windows of phones, tablets
+// and computers (`PAGES`): the second press is its own too and brings the keys back, and none is the phone's.
+//
+// `--parts`: some of `looks`, `changes`, `frames`, `twice`; `--pages`: some of `twice`'s, as `805x368`;
 // `--phones`, `--windows`: some of them, by commas; `--shots DIR`: a picture of each look and `turns.json` with every
 // figure, the display's share of the glass among them; `--dies DIR,…`: real phones in place of the demo core's, as in
 // `./one-page.mjs`.
@@ -72,6 +77,43 @@ const WINDOWS = {
   "android-412": { glass: [412, 915], up: [412, 785, 0], side: [863, 360, 0], ends: [0, 0] },
 };
 
+/** Pages for the key pressed twice: their size, the safe areas (top, right, foot, left), how the device is turned; null: a
+ *  computer's window. */
+const PAGES = [
+  [805, 368, [0, 0, 21, 0], 90],
+  [806, 369, [0, 0, 21, 59], 90],
+  [844, 390, [0, 47, 21, 47], 90],
+  [852, 393, [0, 59, 21, 59], 90],
+  [734, 331, [0, 0, 21, 0], 90],
+  [805, 368, [0, 0, 21, 0], 270],
+  [932, 366, [0, 59, 21, 59], 90],
+  [932, 366, [0, 59, 21, 59], 270],
+  [932, 430, [0, 59, 21, 59], 90],
+  [863, 360, [0, 0, 0, 0], 90],
+  [740, 320, [0, 0, 0, 0], 90],
+  [667, 375, [0, 0, 0, 0], 90],
+  [667, 331, [0, 0, 0, 0], 90],
+  [640, 300, [0, 0, 0, 0], 90],
+  [568, 320, [0, 0, 0, 0], 90],
+  [568, 276, [0, 0, 0, 0], 90],
+  [430, 739, [0, 0, 0, 0], 0],
+  [430, 932, [59, 0, 34, 0], 0],
+  [412, 785, [0, 0, 0, 0], 0],
+  [390, 664, [0, 0, 0, 0], 0],
+  [375, 667, [20, 0, 0, 0], 0],
+  [375, 553, [0, 0, 0, 0], 0],
+  [360, 640, [0, 0, 0, 0], 0],
+  [320, 568, [0, 0, 0, 0], 0],
+  [1180, 820, [0, 0, 0, 0], 90],
+  [820, 1180, [0, 0, 0, 0], 0],
+  [1366, 1024, [0, 0, 0, 0], 90],
+  [700, 420, [0, 0, 0, 0], null],
+  [1000, 700, [0, 0, 0, 0], null],
+  [1280, 800, [0, 0, 0, 0], null],
+  [1920, 1080, [0, 0, 0, 0], null],
+  [2560, 1440, [0, 0, 0, 0], null],
+];
+
 /** How the device is held: the system's turn, or, its rotation locked, the sensor's word alone. */
 const HOLDS = {
   left: { angle: 90 },
@@ -102,8 +144,8 @@ const READ = `(() => {
     keys: [...phone.querySelectorAll("[data-key]")].filter(shown).map((e) => ({ id: e.dataset.key, cap: e.dataset.look === "cap", ...box(e) })),
     pads: [...phone.querySelectorAll("[data-pad]")].filter(shown).map((e) => ({ id: "a pad", ...box(e) })),
     signs: [...document.querySelectorAll("[data-pill], [data-lid-handle]")].filter(shown).map((e) => ({ id: "the sign of " + (e.dataset.pill ?? "the lid"), ...box(e) })),
-    // the arrow's own place while the bar is away, else the bar
-    over: [...document.querySelectorAll("[data-bar-corner][data-away], footer[data-status-line]")].filter(shown).map(box),
+    // the arrow's own place while the bar is away and its sign, which may be past that, else the bar
+    over: [...document.querySelectorAll("[data-bar-corner][data-away], [data-bar-corner][data-away] [data-bar-sign], footer[data-status-line]")].filter(shown).map(box),
     scroll: [scrollX, scrollY, root.scrollWidth - innerWidth, root.scrollHeight - innerHeight],
   };
 })()`;
@@ -118,7 +160,7 @@ export async function turns({ page, url, opt }) {
     .map((die) => [basename(dirname(die)), { die }]);
   const table = [];
   const bad = [];
-  const all = opt("--parts", null)?.split(",") ?? ["looks", "changes", "frames"];
+  const all = opt("--parts", null)?.split(",") ?? ["looks", "changes", "frames", "twice"];
   // the pictures and the places are read on a page that stands still, the frames on one in motion
   const runs = [all.filter((x) => x !== "frames"), all.filter((x) => x === "frames")].filter((x) => x.length > 0);
   const seen = {};
@@ -261,6 +303,12 @@ export async function turns({ page, url, opt }) {
         const other = windows.find((w) => WINDOWS[w].ends[0] > 0) ?? windows[0];
         if (parts.includes("changes"))
           for (const x of await changes(p, hold, other, name, pose)) bad.push({ at: `${name}, ${other}`, wrong: [x] });
+        if (parts.includes("twice") && pose !== "closed") {
+          const now = await twice(p, opt("--pages", null)?.split(","));
+          if (now.pages > 0) seen[`${name}, twice`] = { ...now.places, late: now.late };
+          for (const x of now.wrong) bad.push({ at: `${name}, twice`, wrong: [x] });
+          await hold(windows[0], "upright");
+        }
         if (parts.includes("frames")) {
           for (const w of windows) {
             const now = await frames(p, hold, w);
@@ -290,38 +338,49 @@ export async function turns({ page, url, opt }) {
             }
             for (const how of Object.keys(HOLDS)) {
               await hold(w, how);
-              const now = await look(w, how, way, name);
-              const { wrong } = now;
-              if (lying && way !== "upright") {
-                // a whole phone that lies along the upright page is as large across it as on its side the page is high,
-                // which the browser's own bars may have made less
-                const [wide] = WINDOWS[w].up;
-                const { side, less = 1 } = WINDOWS[w];
-                const [, high, foot] = side;
-                const along = way !== "large" && up.now.display.h > up.now.display.w;
-                const least = up.long * (along ? 0.98 * Math.min(1, (high - foot) / wide) : less) - 0.5;
-                if (now.long < least)
-                  wrong.push(
-                    `the display ${String(Math.round(now.long))} long, ${String(Math.round(up.long))} upright`,
-                  );
-                if (!now.now.full) wrong.push("not in full screen");
-                if (way === "large" && now.row.least < 43.5) wrong.push(`a key of ${String(now.row.least)} px`);
-              } else if (!lying && now.now.full) wrong.push("in full screen by itself");
-              say(how, wrong);
-              if (!now.now.full) continue;
-              // the bar back beside the phone, in its own row, and away again
-              const arrow = `document.querySelector("[data-bar-toggle]").click()`;
-              await p.eval(arrow);
-              await sleep(500);
-              const barred = await look(w, `${how}, its bar shown`, way, name);
-              if (barred.now.full) barred.wrong.push("the bar stays away");
-              say(`${how}, its bar shown`, barred.wrong);
-              await p.eval(arrow);
-              await sleep(500);
-              const again = await look(w, how, way, name);
-              table.pop();
-              if (Math.abs(again.long - now.long) > 0.5 || !again.now.full)
-                say(`${how}, its bar away again`, ["not as before"]);
+              // with the keys where they are, and where the page's own key puts them, which brings them back at last
+              const other = await p.eval(`document.querySelector("[data-keys-at]")?.dataset.keysAt ?? null`);
+              const longs = [];
+              for (const set of other === null ? [how] : [how, `${how}, its keys ${other}`]) {
+                if (set !== how) await placed(p);
+                const now = await look(w, set, way, name);
+                const { wrong } = now;
+                longs.push(now.long);
+                if (lying && way !== "upright") {
+                  if (!now.now.full) wrong.push("not in full screen");
+                  if (way === "large" && now.row.least < 43.5) wrong.push(`a key of ${String(now.row.least)} px`);
+                } else if (!lying && now.now.full) wrong.push("in full screen by itself");
+                say(set, wrong);
+                if (!now.now.full) continue;
+                // the bar back beside the phone, in its own row, and away again
+                const arrow = `document.querySelector("[data-bar-toggle]").click()`;
+                await p.eval(arrow);
+                await sleep(500);
+                const barred = await look(w, `${set}, its bar shown`, way, name);
+                if (barred.now.full) barred.wrong.push("the bar stays away");
+                if (other !== null && barred.row.least < 43.5)
+                  barred.wrong.push(`a key of ${String(barred.row.least)} px`);
+                say(`${set}, its bar shown`, barred.wrong);
+                await p.eval(arrow);
+                await sleep(500);
+                const again = await look(w, set, way, name);
+                table.pop();
+                if (Math.abs(again.long - now.long) > 0.5 || !again.now.full)
+                  say(`${set}, its bar away again`, ["not as before"]);
+              }
+              if (other !== null) await placed(p);
+              if (!lying || way === "upright") continue;
+              // a whole phone that lies along the upright page is as large across it as on its side the page is high,
+              // which the browser's own bars may have made less
+              const [wide] = WINDOWS[w].up;
+              const { side, less = 1 } = WINDOWS[w];
+              const [, high, foot] = side;
+              const along = way !== "large" && up.now.display.h > up.now.display.w;
+              const least = up.long * (along ? 0.98 * Math.min(1, (high - foot) / wide) : less) - 0.5;
+              if (Math.max(...longs) < least)
+                say(how, [
+                  `the display ${String(Math.round(Math.max(...longs)))} long, ${String(Math.round(up.long))} upright`,
+                ]);
             }
             await hold(w, "upright");
             const back = await look(w, "upright", way, name);
@@ -343,6 +402,147 @@ export async function turns({ page, url, opt }) {
   }
   if (shots !== null) writeFileSync(join(shots, "turns.json"), `${JSON.stringify(table, null, 1)}\n`);
   return { ok: bad.length === 0, looks: table.length, frames: seen, bad };
+}
+
+/** The page's own key pressed that puts the keys beside the display or below it. */
+async function placed(p) {
+  await p.eval(`document.querySelector("[data-keys-at]").click()`);
+  await sleep(500);
+}
+
+/** The page's own key for the keys' place: its box, and where a press of it leads. */
+const OWN_KEY = `(() => {
+  const e = document.querySelector("[data-close-up] [data-keys-at]");
+  if (e === null) return null;
+  const { left, top, width, height } = e.getBoundingClientRect();
+  return { to: e.dataset.keysAt, x: left, y: top, w: width, h: height };
+})()`;
+
+/** Where the arrow of the hidden bar is, how far beside the middle of that key, and whether a finger has its whole breadth
+ *  there; null: the bar shows, or the arrow is at the page's foot. */
+const ARROW = `(() => {
+  const own = document.querySelector("[data-close-up] [data-keys-at]").getBoundingClientRect();
+  const corner = document.querySelector('[data-bar-corner][data-away]:not([data-at="foot"])');
+  if (corner === null) return null;
+  const sign = corner.querySelector("[data-bar-sign]").getBoundingClientRect();
+  const x = sign.left + sign.width / 2;
+  return { x, off: x - own.left - own.width / 2, wide: corner.dataset.wide !== undefined };
+})()`;
+
+/** How long the place that was pressed stays that key's once a finger has left it, ms (`usePressedPlace`). */
+const STILL_OWN = 500;
+
+/** That key pressed twice at one place in each of `PAGES`, with the keys beside the display and below it, by a finger and by
+ *  a mouse: soon after the first press anywhere on it, and a while later in its middle. A second tap that a busy machine
+ *  brought to the page too late for the place says nothing, and is made again. */
+async function twice(p, only) {
+  const out = { pages: 0, places: {}, late: 0, wrong: [] };
+  await p.eval(`(() => {
+    window.__pressed = [];
+    window.__events = [];
+    const on = (e) => {
+      if (e.target.closest?.("[data-still-own]") != null) return "own, kept";
+      if (e.target.closest?.("[data-keys-at]") != null) return "own";
+      return e.target.closest?.("[data-key]")?.dataset.key ?? "the phone's glass";
+    };
+    for (const type of ["pointerdown", "pointerup", "pointercancel", "click", "pointerout"])
+      addEventListener(type, (e) => {
+        window.__events.push({ type, on: on(e), at: Math.round(performance.now()) });
+        if (type === "pointerdown") window.__pressed.push(on(e).split(",")[0]);
+      }, true);
+    // whatever the press was on, the phone takes a finger for one of its keys or its pen by this
+    addEventListener("gotpointercapture", (e) => {
+      if (e.target.closest?.("[data-keys-at]") == null) window.__pressed.push("taken by the phone");
+    }, true);
+  })()`);
+  const press = async (how, x, y) => {
+    if (how === "touch") {
+      await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, radiusX: 9, radiusY: 9 }] });
+      await sleep(30);
+      await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
+        await p.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  };
+  for (const [width, height, [top, right, bottom, left], angle] of PAGES) {
+    if (only !== undefined && !only.includes(`${String(width)}x${String(height)}`)) continue;
+    const mobile = angle !== null;
+    await p.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right, bottom, left } });
+    await p.send("Emulation.setTouchEmulationEnabled", { enabled: mobile, maxTouchPoints: 5 });
+    await p.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: mobile ? 3 : 1,
+      mobile,
+      ...(mobile ? { screenOrientation: { type: angle === 0 ? "portraitPrimary" : "landscapePrimary", angle } } : {}),
+    });
+    await sleep(1000);
+    if (!(await p.eval(`document.querySelector("[data-close-up]") !== null`))) await choose(p, "as-large");
+    await sleep(300);
+    const at = `${String(width)}x${String(height)}${angle === 270 ? " the other way" : ""}`;
+    if ((await p.eval(OWN_KEY)) === null) {
+      out.places[at] = null;
+      continue;
+    }
+    out.pages += 1;
+    const places = [];
+    const arrows = [];
+    for (let i = 0; i < 2; i++) {
+      const own = await p.eval(OWN_KEY);
+      const keys = own.to === "below" ? "beside" : "below";
+      const arrow = await p.eval(ARROW);
+      const off = arrow === null ? [] : [`the arrow ${arrow.off.toFixed(1)} off${arrow.wide ? "" : ", at the edge"}`];
+      places.push([keys, ...[own.x, own.y, own.w, own.h].map(Math.round), ...off].join(" "));
+      // on the side of that key the arrow is in line with the column of keys, wherever the page's edge is, and stays there
+      // when these go below the display, where that leaves it the room
+      if (angle === 90 && arrow !== null) {
+        if (keys === "beside" && Math.abs(arrow.off) > 1) out.wrong.push(`${at}, the keys beside: ${off[0]}`);
+        if (keys === "beside" || arrow.wide) arrows.push(arrow.x);
+      }
+      const corners = [0.06, 0.94].flatMap((v) => [0.06, 0.94].map((u) => [u, v, 150]));
+      for (const how of ["touch", "mouse"])
+        for (const [u, v, wait] of [[0.5, 0.5, 150], ...corners, [0.5, 0.5, 1100]]) {
+          const [x, y] = [own.x + u * own.w, own.y + v * own.h];
+          const where = `${at}, the keys ${keys}, ${how} at ${String(u)} ${String(v)}, ${String(wait)} ms`;
+          for (let left = 5; ; left--) {
+            await p.eval("void (window.__pressed.length = window.__events.length = 0)");
+            await press(how, x, y);
+            await sleep(wait);
+            const first = await p.eval(OWN_KEY);
+            await press(how, x, y);
+            await sleep(150);
+            const [now, pressed, events] = await p.eval(`[${OWN_KEY}, window.__pressed, window.__events]`);
+            const back = now?.to === own.to;
+            if (!back) await p.eval(`document.querySelector("[data-keys-at]").click()`);
+            // a finger that went away long enough leaves the place to the phone
+            await sleep(550);
+            const between =
+              events.findLast((e) => e.type === "pointerdown")?.at - events.find((e) => e.type === "click")?.at;
+            if (how === "touch" && wait < STILL_OWN && between >= STILL_OWN && left > 0) {
+              out.late += 1;
+              continue;
+            }
+            const wrong = [
+              ...(first?.to === own.to ? ["the first press does nothing"] : []),
+              ...(pressed.join() === "own,own" ? [] : [`pressed ${pressed.join(", ")}`]),
+              ...(back ? [] : ["the keys aren't back"]),
+            ];
+            if (wrong.length > 0) {
+              const told = events.map((e) => `${e.type} ${String(e.at - events[0].at)} ${e.on}`);
+              out.wrong.push(`${where}: ${wrong.join("; ")} (${told.join("; ")})`);
+            }
+            break;
+          }
+        }
+      await placed(p);
+      await sleep(550);
+    }
+    if (arrows.length === 2 && Math.abs(arrows[0] - arrows[1]) > 1)
+      out.wrong.push(`${at}: the arrow is at ${arrows.map((x) => x.toFixed(1)).join(" and at ")}`);
+    out.places[at] = places;
+  }
+  await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  return out;
 }
 
 /** What a turn must leave as it is, whatever it came in the middle of. */
@@ -543,26 +743,37 @@ async function frames(p, hold, w) {
   return out;
 }
 
-/** The bar of a page on its side shown and hidden, frame by frame: the display goes from its old box straight into its
- *  new one, never past either, and where it has far to go it does not jump. */
+/** The bar of a page on its side shown and hidden, and the keys put below the display and back where the page has a key
+ *  for that, frame by frame: the display goes from its old box straight into its new one, never past either, and where it
+ *  has far to go it does not jump. The keys that change their places are there at once: none is seen on its way. */
 async function folds(p, hold, w, out) {
   await hold(w, "left");
-  for (const label of ["bar shown", "bar hidden"]) {
-    const log = await p.eval(`(async () => {
+  const own = await p.eval(`document.querySelector("[data-keys-at]") !== null`);
+  for (const [label, press] of [
+    ["bar shown", "[data-bar-toggle]"],
+    ["bar hidden", "[data-bar-toggle]"],
+    ...(own ? ["keys moved", "keys back"].map((x) => [x, "[data-keys-at]"]) : []),
+  ]) {
+    const found = await p.eval(`(async () => {
       const box = () => {
         const e = [...document.querySelectorAll("[data-phone-keys] :is([data-lcd], [data-sub-display])")].find((x) => x.getClientRects().length > 0);
         const r = e.getBoundingClientRect();
         return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10);
       };
+      const places = () => [...document.querySelectorAll("[data-phone-keys] :is([data-key], [data-pad])")]
+        .map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(" "); }).sort().join();
       const out = [box()];
-      document.querySelector("[data-bar-toggle]").click();
+      const keys = new Set();
+      document.querySelector("${press}").click();
       for (const t0 = performance.now(); performance.now() - t0 < 900; ) {
         await new Promise((ok) => requestAnimationFrame(ok));
         const now = box();
         if (String(now) !== String(out.at(-1))) out.push(now);
+        keys.add(places());
       }
-      return out;
+      return { boxes: out, keys: keys.size };
     })()`);
+    const log = found.boxes;
     const [first, last] = [log[0], log.at(-1)];
     const past = log.map((b) =>
       Math.max(...b.map((v, i) => Math.max(Math.min(first[i], last[i]) - v, v - Math.max(first[i], last[i])))),
@@ -572,6 +783,8 @@ async function folds(p, hold, w, out) {
     if (Math.max(...past) > 1.5)
       out.wrong.push(`${label}: the display goes ${String(out[label].past)} px past its way`);
     if (far > 12 && log.length < 4) out.wrong.push(`${label}: the display jumps by ${String(Math.round(far))} px`);
+    if (label.startsWith("keys") && found.keys > 1)
+      out.wrong.push(`${label}: the keys are at ${String(found.keys)} places on their way`);
   }
 }
 

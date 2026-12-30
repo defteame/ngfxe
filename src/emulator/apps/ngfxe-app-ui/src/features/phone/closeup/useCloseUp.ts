@@ -45,6 +45,7 @@ export function useCloseUp(
   const frame = useFrame();
   const page: PageLies = !phoneWindow ? null : frame.width > frame.height ? "sideways" : "upright";
   const kept = useApp((s) => s.shownAs[phone.key]?.[keptUnder(poseId(phone), page)]);
+  const keysAt = useApp((s) => s.keysAt[phone.key]?.[keptUnder(poseId(phone), page)] ?? null);
   const stands = useApp((s) => s.upright[phone.key] === true);
   // on a phone's window how the phone lies decides beside the choice
   const { width, height } = useLaid();
@@ -113,10 +114,11 @@ export function useCloseUp(
         ? null
         : {
             arrangement,
+            keysAt,
             mouse: !phoneWindow && !coarse,
             bare: full && !phoneWindow,
           },
-    [arrangement, phoneWindow, coarse, full],
+    [arrangement, keysAt, phoneWindow, coarse, full],
   );
   return useMemo(
     () => ({

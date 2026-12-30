@@ -198,6 +198,8 @@ upright and once for sideways.
 - On a phone's screen the page lies on its side: turn your phone as well. The open 9500 starts with *Screen and keys*
   there, since the keys of its picture are too small for a finger. The 7710 starts whole, and with *Screen and keys*
   once your phone is on its side. *Upright* in *View* puts the display in the middle and the keys under it.
+- With *Screen and keys*, the 7710 has a key with a blue sign at the lower right. It puts the keys in a row below the
+  display, or back at both its sides. ngfxe starts with the one that makes the display larger, and keeps your choice.
 - Spread two fingers on the display to make it larger, or turn the mouse wheel over it with Ctrl held. The keys stay as
   they are. Two fingers move the larger display, and one finger presses it as before. With *Whole phone* two fingers do
   the same with the phone. *Fit* in *View* brings it back, and so do two fingers drawn together.

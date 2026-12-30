@@ -15,8 +15,9 @@ import type { Harness } from "../../../test/harness";
 import { emptyStatus } from "../../../model/status/status";
 import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
-import { BAR_KEY, COMMAND_WORDS_KEY, SHOWN_AS_KEY, UPRIGHT_KEY } from "../../../store/ui";
-import { page, resized } from "../../../test/page";
+import { BAR_KEY, COMMAND_WORDS_KEY, KEYS_AT_KEY, SHOWN_AS_KEY, UPRIGHT_KEY } from "../../../store/ui";
+import { page, resized, turnPage } from "../../../test/page";
+import { noteTab } from "../../../shared/layout/occluders";
 import { markLines } from "../../../model/skin/marks";
 import { phoneState } from "../shell/phoneState";
 
@@ -483,6 +484,8 @@ describe("a phone held sideways in a phone's window", () => {
     const large = said();
     expect(large.slice(-3)).toEqual(["Lid", "View", "App"]);
     expect(document.querySelector('[data-key="kb-q"]')).toBeNull();
+    // the one that puts keys below the display is of a phone without letters
+    expect(document.querySelector("[data-keys-at]")).toBeNull();
     await user.click(swap());
     expect(key("kb-q")).toBeInTheDocument();
     await user.click(swap());
@@ -500,7 +503,7 @@ describe("a phone held sideways in a phone's window", () => {
     page(630, 320, true);
     document.documentElement.style.setProperty("--spacing-control", "44px");
     invalidateTokens();
-    await running(FRONT);
+    await running(FRONT, { [KEYS_AT_KEY]: JSON.stringify({ [FRONT]: { "front/sideways": "beside" } }) });
     const user = userEvent.setup();
     /** Where the keys lie by the display's middle, and how wide the display is. */
     const lies = () => {
@@ -517,6 +520,124 @@ describe("a phone held sideways in a phone's window", () => {
     expect(beside).toEqual(bare);
     document.documentElement.style.removeProperty("--spacing-control");
     invalidateTokens();
+  });
+
+  it("has the keys of a phone without a keyboard beside its display or below it, by a key of the page's own", async () => {
+    page(806, 369, true);
+    const h = await running(FRONT);
+    const user = userEvent.setup();
+    const told = sent(h);
+    const at = (el: HTMLElement) => parseFloat(el.style.top);
+    const own = () => one("[data-close-up] [data-own]");
+    const wide = () => shownScene()?.scene.items[0]?.screens[0]?.box.w ?? 0;
+    const row = () => new Set(["menu", "send", "power", "back"].map((k) => at(key(k)))).size === 1;
+    // on this page the display is larger between them
+    expect(row()).toBe(false);
+    const between = wide();
+    expect(own()).toHaveAccessibleName("Keys below screen");
+    const places = document.querySelectorAll("[data-close-up] [data-key]").length;
+    await user.click(own());
+    expect(row()).toBe(true);
+    expect(wide()).toBeLessThan(between);
+    expect(document.querySelectorAll("[data-close-up] [data-key]")).toHaveLength(places);
+    // it stays under the same thumb, and is no key of the phone's
+    expect(own()).toHaveAccessibleName("Keys beside screen");
+    expect(own().closest("[data-key]")).toBeNull();
+    expect(told()).toEqual([]);
+    expect(JSON.parse(h.deps.stored.get(KEYS_AT_KEY) ?? "{}")).toEqual({ [FRONT]: { "front/sideways": "below" } });
+    await user.click(own());
+    expect(row()).toBe(false);
+    expect(wide()).toBe(between);
+  });
+
+  it("keeps the place where its own key was pressed for a second press, until the finger or the mouse is gone", async () => {
+    page(806, 369, true);
+    const told = sent(await running(FRONT));
+    const taken = vi.spyOn(Element.prototype, "setPointerCapture");
+    const own = () => one("[data-close-up] [data-own]");
+    const still = () => own().querySelector("[data-still-own]");
+    const box = (el: HTMLElement) =>
+      ["left", "top", "width", "height"].map((k) => parseFloat(el.style.getPropertyValue(k)));
+    const [x = 0, y = 0, ...size] = box(own());
+    vi.useFakeTimers();
+    try {
+      // a finger has left the glass before the key hears of the press
+      const tap = () => {
+        const at = still() ?? own();
+        fireEvent.pointerEnter(own(), { pointerType: "touch" });
+        fireEvent.pointerLeave(own(), { pointerType: "touch" });
+        fireEvent.click(at);
+      };
+      tap();
+      expect(own()).toHaveAccessibleName("Keys beside screen");
+      // the place that was pressed, whatever of the phone's lies there now
+      const [left = 0, top = 0, ...held] = box(still() as HTMLElement);
+      const [nx = 0, ny = 0] = box(own());
+      expect([nx + left, ny + top, ...held]).toEqual([x, y, ...size]);
+      // nor has it a finger or a mouse that comes down there, on a key of its own or beside one, or on the display
+      const lcd = shownScene()?.scene.items[0]?.screens[0]?.box ?? { x: 0, y: 0, w: 0, h: 0 };
+      const [keyX = 0, keyY = 0, keyW = 0, keyH = 0] = box(key("back"));
+      for (const [clientX, clientY] of [
+        [keyX + keyW / 2, keyY + keyH / 2],
+        [keyX + 9, keyY - 1],
+        [lcd.x + lcd.w / 2, lcd.y + lcd.h / 2],
+      ])
+        for (const pointerType of ["touch", "mouse"])
+          fireEvent.pointerDown(still() as HTMLElement, { clientX, clientY, button: 0, pointerId: 5, pointerType });
+      expect([told(), taken.mock.calls]).toEqual([[], []]);
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      tap();
+      expect(own()).toHaveAccessibleName("Keys below screen");
+      act(() => {
+        vi.advanceTimersByTime(499);
+      });
+      expect(still()).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(still()).toBeNull();
+      // a mouse stays on it
+      fireEvent.pointerEnter(own(), { pointerType: "mouse" });
+      fireEvent.click(own());
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(still()).not.toBeNull();
+      fireEvent.pointerLeave(own(), { pointerType: "mouse" });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(still()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the keys where they were put, on a page of this lie, whatever they are larger with", async () => {
+    page(806, 369, true);
+    const h = await running(FRONT, { [KEYS_AT_KEY]: JSON.stringify({ [FRONT]: { "front/sideways": "below" } }) });
+    const own = () => one("[data-close-up] [data-own]");
+    expect(own()).toHaveAccessibleName("Keys beside screen");
+    act(() => {
+      h.store.getState().showAs("whole");
+    });
+    expect(document.querySelector("[data-own]")).toBeNull();
+    act(() => {
+      h.store.getState().showAs("large");
+    });
+    expect(own()).toHaveAccessibleName("Keys beside screen");
+  });
+
+  it("has no such key on a page that stands", async () => {
+    page(390, 760, true);
+    const h = await running(FRONT);
+    act(() => {
+      h.store.getState().showAs("large");
+    });
+    expect(shown()).toBe("upright");
+    expect(document.querySelector("[data-keys-at]")).toBeNull();
   });
 
   it("puts the programs in the digits' place for one press, the letters where they are", async () => {
@@ -636,6 +757,20 @@ describe("a phone's own signs on its keys", () => {
     expect(key("home")).toHaveAccessibleName(/desk/i);
   });
 
+  it("have their names beside them wherever a phone's page puts the keys", async () => {
+    page(844, 390, true);
+    const { store } = await running(FRONT, {
+      [KEYS_AT_KEY]: JSON.stringify({ [FRONT]: { "front/sideways": "beside" } }),
+    });
+    const printed = () => ["app1", "app2"].map((name) => key(name).textContent);
+    expect(printed()).toEqual(["Zoom", "Switchview"]);
+    act(() => {
+      store.getState().putKeys("below");
+    });
+    expect(printed()).toEqual(["Zoom", "Switchview"]);
+    expect(key("app1")).toHaveAccessibleName(/zoom/i);
+  });
+
   it.each([
     [844, 390, true, 1],
     [1440, 900, false, 0],
@@ -743,10 +878,46 @@ describe("a phone's screen that is turned", () => {
     page(844, 390, true);
     const h = await running(FRONT);
     const said = sent(h);
-    fireEvent.pointerDown(key("menu"), { button: 0, buttons: 1, pointerId: 7, pointerType: "touch" });
+    const { left, top, width, height } = key("menu").style;
+    const [clientX, clientY] = [parseFloat(left) + parseFloat(width) / 2, parseFloat(top) + parseFloat(height) / 2];
+    fireEvent.pointerDown(key("menu"), {
+      button: 0,
+      buttons: 1,
+      pointerId: 7,
+      pointerType: "touch",
+      clientX,
+      clientY,
+    });
     expect(said()).toEqual(["+menu"]);
     await upright();
     expect(said()).toEqual(["-menu"]);
+  });
+});
+
+describe("the arrow of the hidden bar beside a phone held sideways", () => {
+  it.each([
+    ["nothing", 0, 0],
+    ["the home indicator's place", 0, 21],
+    ["that and the glass's round corner", 12, 21],
+  ])("is in line with the keys under it, whatever the glass keeps for itself: %s", async (_, right, bottom) => {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((e) =>
+      (e as HTMLElement).style.cssText.includes("--safe-right")
+        ? Object.assign(document.createElement("i").style, { padding: `0 ${String(right)}px ${String(bottom)}px 0` })
+        : real(e),
+    );
+    page(806 + right, 369, true);
+    turnPage(806 + right, 369, 90);
+    // as much of the tab as is drawn over the stage
+    for (const profile of ["comfortable-coarse", "comfortable-fine", "compact-coarse", "compact-fine"])
+      noteTab(profile, { w: 24 - right, h: 51 });
+    await running(FRONT, LARGE);
+    const corner = one("[data-bar-corner][data-away]");
+    const own = one("[data-keys-at]").style;
+    const middle = parseFloat(own.left) + parseFloat(own.width) / 2;
+    expect(corner).toHaveAttribute("data-wide");
+    // from the page's end, past the stage's
+    expect(parseFloat(corner.style.getPropertyValue("--axis"))).toBeCloseTo(806 + right - middle, 1);
   });
 });
 

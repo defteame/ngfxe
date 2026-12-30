@@ -3,9 +3,9 @@
 // (`../../features/phone/shell/BarCorner.tsx`). "As large as fits" keeps every key and screen clear of it
 // (`../../model/skin/scene.ts`'s `floatingSets`), whatever size a theme or density gives it: it is measured as drawn,
 // never estimated. The page keeps what it measured last, per density and pointer (`useFloatProfile`), so the
-// configuration's quote before a phone runs reads what the stage had. The other way round the stage says whether a
-// finger has more of the tab than is drawn (`noteTabWide`). Beside the stage, from 1024 px windows the drawn phone keeps
-// 16 px from the bars and the menu (`stageKeep`).
+// configuration's quote before a phone runs reads what the stage had. The other way round the stage says where the tab's
+// sign stands when a finger has more of the tab than is drawn (`noteTabAxis`). Beside the stage, from 1024 px windows the
+// drawn phone keeps 16 px from the bars and the menu (`stageKeep`).
 
 import { useLayoutEffect, useMemo, useSyncExternalStore, type RefObject } from "react";
 
@@ -38,26 +38,34 @@ export function noteTab(profile: string, size: FloatSize): void {
   told();
 }
 
-/** What a finger has of the hidden bars' tab where the phone leaves it, CSS pixels: in a corner of the page's foot, or at
- *  its side (`rail`), past the glass's round corner. */
-export const tabReach = (rail: "left" | "right" | null): FloatSize => ({ w: 44, h: rail === null ? 44 : 51 });
+/** Half of what a finger needs, CSS pixels: how far from the stage's end the hidden bars' sign is, as in the bar, where
+ *  nothing of the phone is in the way. */
+export const TAB_AXIS = 22;
 
-/** Whether no key and no display of the phone lies where a finger would reach past the bar's tab, over the stage. */
-let tabWide = false;
+/** What a finger has of the hidden bars' tab where the phone leaves it, CSS pixels: in a corner of the page's foot, or at
+ *  its side (`rail`), past the glass's round corner. `axis`: how far from the stage's end the sign is. */
+export const tabReach = (rail: "left" | "right" | null, axis = TAB_AXIS): FloatSize => ({
+  w: rail === null ? 44 : axis + TAB_AXIS,
+  h: rail === null ? 44 : 51,
+});
+
+/** How far from the stage's end the tab's sign is, a finger's breadth about it free of the phone's keys and displays;
+ *  null where they leave the tab no more than is drawn of it. */
+let tabAxis: number | null = null;
 
 /** Notes it, from the stage as it is laid out. */
-export function noteTabWide(wide: boolean): void {
-  if (tabWide === wide) return;
-  tabWide = wide;
+export function noteTabAxis(axis: number | null): void {
+  if (tabAxis === axis) return;
+  tabAxis = axis;
   told();
 }
 
-/** Whether the tab answers a finger's breadth deep, though it is drawn slimmer. */
-export function useTabWide(): boolean {
+/** The same, kept current. */
+export function useTabAxis(): number | null {
   return useSyncExternalStore(
     subscribe,
-    () => tabWide,
-    () => tabWide,
+    () => tabAxis,
+    () => tabAxis,
   );
 }
 
