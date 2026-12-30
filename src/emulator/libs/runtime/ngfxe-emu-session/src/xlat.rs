@@ -18,7 +18,8 @@
 //! entry, and a store under another key is refused whole.
 //!
 //! A machine of more than one node has translators in each: what they give up goes as one value, each node's in its
-//! place ([`Each`]), and their stores as one store of the nodes' own ([`EACH_KIND`]).
+//! place ([`Each`]), their stores as one store of the nodes' own ([`EACH_KIND`]), and what they translated as one
+//! profile ([`Session::xlat_profile`]).
 
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
@@ -28,6 +29,7 @@ use ngfxe_emu_core::PhoneIo;
 use ngfxe_emu_core::XlatCaches;
 use ngfxe_emu_core::xlat::store::{self, Key};
 
+use crate::surface::{Inspection, names};
 use crate::{Session, SessionInputs};
 
 /// What the nodes of a machine of more than one gave up, by node.
@@ -103,14 +105,19 @@ fn put_store(nodes: &mut [AnyNode], bytes: &[u8], key: &Key) -> Result<(), &'sta
 }
 
 /// Puts the translators the inputs carry in the machine's nodes in place of their own; translators no node takes go
-/// back in the slot. Then a store's records where the inputs hold one (a line through `say`: taken, or why not), and
-/// records kept from here on where asked.
+/// back in the slot. Then the profile of a machine of several nodes (one node takes its own as it is built), a store's
+/// records where the inputs hold one (a line through `say`: taken, or why not), and records kept from here on where
+/// asked.
 pub(crate) fn carry_in(a: &mut Assembled, inputs: &SessionInputs, say: &mut dyn FnMut(String)) {
     let nodes = a.machine.nodes_mut();
     if let Some(c) = inputs.xlat_caches.take()
         && let Some(c) = put_caches(nodes, c)
     {
         inputs.xlat_caches.put(c);
+    }
+    if let Some(p) = &inputs.dsp_xlat_profile {
+        // another firmware's is none
+        let _ = ngfxe_assembly::warm_xlat(nodes, p);
     }
     if let Some((b, build)) = inputs.xlat_store.get() {
         let taken = put_store(nodes, b, &Key::new(build, &firmware_of(a.id.firmware)));
@@ -144,6 +151,19 @@ impl Session {
     /// `None` without translators.
     pub fn take_xlat_caches(&mut self) -> Option<XlatCaches> {
         take_caches(self.assembled.machine.nodes_mut())
+    }
+
+    /// What the machine's translators translated in this session and those it was warmed from, for a later session's
+    /// warm start ([`SessionInputs::dsp_xlat_profile`]): of a machine of several nodes all of them in one, else what
+    /// its first inspector [`names::XLAT_PROFILE`] reads. `None` without translators.
+    #[must_use]
+    pub fn xlat_profile(&self) -> Option<Vec<u8>> {
+        ngfxe_assembly::xlat_profile(self.assembled.machine.nodes()).or_else(|| {
+            self.inspect_first(names::XLAT_PROFILE, |i| match i {
+                Inspection::Bytes(b) => Some(b),
+                _ => None,
+            })
+        })
     }
 
     /// The machine's translators' makings and compiles in flight.

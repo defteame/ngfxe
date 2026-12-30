@@ -47,6 +47,7 @@ pub mod knobs;
 pub mod lines;
 pub mod lst1;
 pub mod media;
+mod profile;
 pub mod runner;
 pub mod soc;
 pub mod surface;
@@ -83,6 +84,7 @@ pub use dsp::{DspSlotInfo, dsp_slots, dsp_slots_on};
 pub use facts::MachineFacts;
 #[cfg(feature = "node-upp")]
 pub use knobs::{CellFields, air_config, nor_jedec, panel_catalogue, replay_setup, rtc_state, vnet_cell};
+pub use profile::{warm_xlat, xlat_profile};
 pub use soc::{RowKind, SocRow, soc_table};
 pub use surface::{BoardSurface, Connector, HostLink, Plug, TwoAnswers};
 pub use world::{World, WorldOptions};

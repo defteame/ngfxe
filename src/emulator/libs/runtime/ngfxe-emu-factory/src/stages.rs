@@ -13,7 +13,6 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::DisplayId;
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_proto::payload::{ExitKind, Line, PowerKind};
-use ngfxe_emu_session::surface::{Inspection, names};
 use ngfxe_emu_session::{FbusReceived, GuestDuration, RunStop, Session, SessionInputs};
 
 use crate::error::{FactoryError, Stage};
@@ -217,14 +216,8 @@ pub fn run_seen(
         lines, rx, off, again, ..
     } = got;
     let steps = s.steps();
-    // the translator's profile, where one ran (the first DSP slot's inspector, as the app reads it)
-    let profile = s
-        .inspect_all(names::XLAT_PROFILE)
-        .into_iter()
-        .find_map(|(_, i)| match i {
-            Inspection::Bytes(b) if b.len() > 8 => Some(b),
-            _ => None,
-        });
+    // the translators' profile, where one ran, as the app reads it
+    let profile = s.xlat_profile().filter(|b| b.len() > 8);
     let f = s.finish();
     if let Some(b) = f.broken {
         return Err(FactoryError::failed(stage, format!("the machine broke: {b}")));

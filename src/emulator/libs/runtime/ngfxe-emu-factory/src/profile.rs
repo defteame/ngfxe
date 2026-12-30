@@ -21,7 +21,6 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{HostPath, KeyId};
 use ngfxe_emu_proto::factory::brings_profile;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
-use ngfxe_emu_session::surface::{Inspection, names};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs, plain_profile};
 
 use crate::host::Host;
@@ -128,11 +127,9 @@ fn session(die: Vec<u8>) -> Result<Vec<u8>, String> {
         return Err(format!("the board's clock is {} Hz, not 26 MHz", s.machine_hz()));
     }
     runs(&mut s)?;
-    s.inspect_first(names::XLAT_PROFILE, |i| match i {
-        Inspection::Bytes(b) if !b.is_empty() => Some(b),
-        _ => None,
-    })
-    .ok_or_else(|| "no translator ran".to_owned())
+    s.xlat_profile()
+        .filter(|b| !b.is_empty())
+        .ok_or_else(|| "no translator ran".to_owned())
 }
 
 /// The session: the start, a text, a call taken and ended, the menu.

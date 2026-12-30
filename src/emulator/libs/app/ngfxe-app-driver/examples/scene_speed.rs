@@ -527,10 +527,7 @@ mod scene {
         }
         let Some(p) = &a.profile_out else { return Ok(()) };
         let b = s
-            .inspect_first(names::XLAT_PROFILE, |i| match i {
-                Inspection::Bytes(b) => Some(b),
-                _ => None,
-            })
+            .xlat_profile()
             .ok_or("--profile-out: no translator here keeps a profile")?;
         std::fs::write(p, &b).map_err(|e| format!("{p}: {e}"))?;
         println!("profile   {} to {p}", counted(&b));

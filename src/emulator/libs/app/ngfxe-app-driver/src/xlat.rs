@@ -7,14 +7,11 @@
 use ngfxe_emu_session::Session;
 use ngfxe_emu_session::surface::{Inspection, names};
 
-/// The running phone's DSP translator profile, when one is set: the first DSP slot's inspector of that name (a phone's
-/// folder keeps one profile, [`ngfxe_app_shell::dsp::XLAT_PROFILE`]).
+/// The running phone's translators' profile, when there is one (a phone's folder keeps one,
+/// [`ngfxe_app_shell::dsp::XLAT_PROFILE`]).
 #[must_use]
 pub(crate) fn xlat_profile(s: &Session) -> Option<Vec<u8>> {
-    s.inspect_first(names::XLAT_PROFILE, |i| match i {
-        Inspection::Bytes(b) => Some(b),
-        _ => None,
-    })
+    s.xlat_profile()
 }
 
 /// The running phone's DSP translators' reports (blocks entered, instructions run translated, blocks made, the warm

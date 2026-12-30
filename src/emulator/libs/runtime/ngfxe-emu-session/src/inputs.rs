@@ -172,8 +172,8 @@ pub struct SessionInputs {
     pub line: Option<ngfxe_emu_core::line::Lines>,
     /// Interpret LLE mode's DSP code with its translator off (for diagnosis). Not state.
     pub dsp_interpret: bool,
-    /// An earlier session's DSP translator profile (the node's `dsp_xlat_profile`, kept beside the phone): LLE mode's
-    /// warm start, each of its blocks made at its first meeting. Not state.
+    /// Earlier sessions' profiles of the translators (`Session::xlat_profile`, kept beside the phone), back to back:
+    /// LLE mode's warm start, each of their blocks made at its first meeting. Not state.
     pub dsp_xlat_profile: Option<Vec<u8>>,
     /// The nodes' speed switches (`PhoneIo::set_speed`; names from a node's `speed_switches`, such as `mcu-xlat`),
     /// set in order after the build and the `--snapshot-in` restore, and again after every load, each on every node
