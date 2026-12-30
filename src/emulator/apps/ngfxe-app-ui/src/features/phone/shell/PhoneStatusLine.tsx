@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's bar on a phone's window (`docs/architecture/ui.md`, the shells): one finger-high line at the glass's own
 // foot, over the home indicator's room. At its start the running phone's live status (`../meters/StatusItems.tsx`: the
-// speed, the network and the sound, the camera and microphone while in use and *Not saved*, the machine time and cell name
-// where there is room; each opens its section), then after a rule the phone's controls, and the place of the bar's arrow
+// speed, the network and the sound, the camera and microphone while in use and *Not saved*, the cell's name where
+// there is room; each opens its section), then after a rule the phone's controls, and the place of the bar's arrow
 // (`./BarCorner.tsx`): what both hold, and in which order, is the registries' for every phone (`../registry/bar.ts`), and
 // how long each item is `../../../shared/layout/line.ts`'s. The status's place is the toasts' band: what
 // needs the person (an error, an answer to their act, the sound not heard) is a toast over it

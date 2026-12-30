@@ -10,9 +10,7 @@ import type { SteadyStatus } from "../../../model/status/pulse";
 import type { SoundOut } from "../../../model/status/status";
 import { notKept } from "../../../model/status/storageWords";
 import type { BarShape } from "../../../shared/layout/shell";
-import { useApp } from "../../../store/context";
 import { CameraWanted } from "../meters/CameraWanted";
-import { Clock } from "../meters/Clock";
 import { DspMeter } from "../meters/DspMeter";
 import { Indicators } from "../meters/Indicators";
 import { LiveLamps } from "../meters/LiveLamps";
@@ -27,8 +25,8 @@ import type { AskSigns } from "../panels/useAsks";
 export type MeterPlace = "bar" | "line";
 
 /** What a meter is drawn from: the phone's status, the DSP, the place's room, where the sound goes, the place itself,
- *  what the phone wants of this device, and whether the phone has failed. What moves with every report (the speed, the
- *  time, the steps) its meter asks the store for. */
+ *  what the phone wants of this device, and whether the phone has failed. What moves with every report (the speed) its
+ *  meter asks the store for. */
 export interface MeterProps {
   status: SteadyStatus;
   dsp: DspMode;
@@ -49,12 +47,12 @@ const unsavedNow = ({ status }: Pick<MeterProps, "status">) => notKept(status) !
 
 /** A meter's registration: the kit's slot, its group, and whether it shows now (none: always). */
 export type Meter = Slot<MeterPlace, MeterProps> & {
-  group: "machine" | "lamps" | "live" | "clock";
+  group: "machine" | "lamps" | "live";
   shows?: (p: MeterProps) => boolean;
 };
 
 /** An indicator's lamp alone (one constant list each, so the meter renders only when what it shows changes). */
-const LAMPS = { light: ["light"], keys: ["keys"], vibra: ["vibra"], sound: ["sound"] } as const;
+const LAMPS = { vibra: ["vibra"], sound: ["sound"] } as const;
 
 function Dsp({ dsp, shape }: MeterProps) {
   return <DspMeter dsp={dsp} words={shape.words} />;
@@ -67,12 +65,6 @@ function Network({ status, shape }: MeterProps) {
 }
 function Relay({ status, shape }: MeterProps) {
   return <RelayMeter status={status} words={shape.words} />;
-}
-function Light({ status, shape, sound }: MeterProps) {
-  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.light} />;
-}
-function Keys({ status, shape, sound }: MeterProps) {
-  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.keys} />;
 }
 function Vibra({ status, shape, sound }: MeterProps) {
   return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.vibra} />;
@@ -91,11 +83,6 @@ function Camera({ asks }: MeterProps) {
 }
 function NotKept({ status, shape }: MeterProps) {
   return <NotKeptMark status={status} words={shape.unsaved} />;
-}
-function Time({ shape }: MeterProps) {
-  const ms = useApp((s) => s.pulse.guest_ms);
-  const count = useApp((s) => s.pulse.steps);
-  return <Clock ms={ms} count={count} steps={shape.steps} />;
 }
 
 /** The meters, in order: on a phone's bar the speed, the network and the sound first, so none of them moves as what is
@@ -118,8 +105,6 @@ export const METERS: readonly Meter[] = [
     shows: ({ shape }) => shape.network,
   },
   { id: "relay", group: "machine", at: ["bar"], View: Relay },
-  { id: "light", group: "lamps", at: ["bar"], View: Light },
-  { id: "keys", group: "lamps", at: ["bar"], View: Keys },
   { id: "vibra", group: "lamps", at: ["bar"], View: Vibra },
   { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: ({ shape }) => shape.sound },
   { id: "live", group: "live", at: ["bar"], View: Live, shows: liveNow },
@@ -127,7 +112,6 @@ export const METERS: readonly Meter[] = [
   { id: "lamps-live", group: "live", at: ["line"], View: Lamps, shows: liveNow },
   { id: "camera-wanted", group: "live", at: ["bar", "line"], View: Camera, shows: ({ asks }) => asks.camera !== null },
   { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: unsavedNow },
-  { id: "clock", group: "clock", at: ["bar", "line"], View: Time, shows: ({ shape }) => shape.clock },
 ];
 
 /** The meters that show now in the place `p` names, in order, of `meters` (the registrations). */

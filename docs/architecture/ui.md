@@ -764,8 +764,8 @@ The bar on a phone's window is the same for every phone: the speed, the network'
 two registries), and at its end the place of the bars' arrow. On a page that lies on its side it is a rail along that
 side, in the same order. From 320 px up nothing of it is left out. How long each item is comes from one table
 (`shared/layout/line.ts`): where the edge is short every item gives the same share of its room, down to its least length,
-and where that is not enough the gauge beside the speed's figure goes. A wide window has the machine's time too, then the
-cell's name. Only what is live or wrong (the camera and the microphone in use, *Not saved*, a gateway that fails) takes
+and where that is not enough the gauge beside the speed's figure goes. A wide window has the cell's name too.
+Only what is live or wrong (the camera and the microphone in use, *Not saved*, a gateway that fails) takes
 the place of the network's bars where there is no room beside them, then of the sound and of the speed. A sound the
 browser holds back always stays.
 

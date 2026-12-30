@@ -761,8 +761,6 @@ export const TOKENS = {
     utility: "color",
     doc: "the mirror's teal as a line in the chrome (a mirror partner's row): 3:1 on the panels",
   }),
-  "lamp-light": emu({ axis: "mode", kind: "colour", role: "status", doc: "the status bar's light lamp" }),
-  "lamp-keys": emu({ axis: "mode", kind: "colour", role: "status", doc: "the keys' lamp" }),
   "lamp-vibra": emu({ axis: "mode", kind: "colour", role: "status", doc: "the vibration's lamp" }),
   "lamp-sound": emu({ axis: "mode", kind: "colour", role: "status", doc: "the sound's lamp" }),
   // the skin editor's marks: one colour a role, the same in every theme, mode and hue (a point never looks like a

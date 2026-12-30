@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { dspWords, networkWords, speedSaid, speedState, speedWidest, speedWords, stepsShort } from "./meterWords";
+import { dspWords, networkWords, speedSaid, speedState, speedWidest, speedWords } from "./meterWords";
 
 const at = (speed_pct: number, paused = false, fast = false) => ({ speed_pct, paused, fast });
 
@@ -53,19 +53,5 @@ describe("the status bar's words", () => {
     }
     expect(networkWords({ net: "searching", net_name: "", ...on, drawn: false, telephone: false })).toBe("—");
     expect(networkWords({ net: "registered", net_name: "ngfxe", ...on, telephone: true })).toBe("ngfxe");
-  });
-});
-
-describe("the machine's steps", () => {
-  it("say a short figure with their noun", () => {
-    expect([0, 1, 950, 1000, 1234, 78_000_000, 5_858_447_359].map(stepsShort)).toEqual([
-      "0 steps",
-      "1 step",
-      "950 steps",
-      "1.0 K steps",
-      "1.2 K steps",
-      "78.0 M steps",
-      "5.9 B steps",
-    ]);
   });
 });

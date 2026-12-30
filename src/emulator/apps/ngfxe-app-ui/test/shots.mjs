@@ -1382,11 +1382,9 @@ scenes.statusbar = async (srv, theme) => {
     await p.key(F4, false);
     await state("running", { quick: true });
     // the keypad's light out (the demo's: three seconds after a key)
-    await until(
-      () => p.eval(`!document.querySelector('footer [data-indicator="keys"]').hasAttribute("data-lit")`),
-      15000,
-      "the keypad's light out",
-    ).catch(() => null);
+    await until(() => p.eval(`window.__ngfxe.state().phone.keypad_light === 0`), 15000, "the keypad's light out").catch(
+      () => null,
+    );
     await state("keys-dark");
     // an item under the pointer: its whole state, and where its click leads
     const at = await p.eval(`(() => {

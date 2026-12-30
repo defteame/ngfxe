@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The running phone's status in the status bar: the DSP (LLE or HLE), the speed, the network (bars and cell name), the
-// site's gateway while it fails a phone using it (`./RelayMeter.tsx`), the screen light, keypad light, vibra and sound,
-// LIVE while this computer's camera or microphone is the phone's, and the machine's time and steps. Each of the first
-// seven is a button opening the menu section where it is set or shown in full, with a tooltip of its whole state; none
-// moves as its value changes (tabular figures, a slot as wide as its widest), and none is a live region (a speed
-// changing every second is not read out). A narrower window drops what the bar can do without, in order (`barShape`,
-// then `../shell/useBarFit.ts`).
+// site's gateway while it fails a phone using it (`./RelayMeter.tsx`), the vibra and the sound, LIVE while this
+// computer's camera or microphone is the phone's, and *Not saved*. The lights, the machine's time and its steps are the
+// menu's Status section's. Each of the DSP, the speed, the network, the vibra and the sound is a button opening the menu
+// section where it is set or shown in full, with a tooltip of its whole state; none moves as its value changes (tabular
+// figures, a slot as wide as its widest), and none is a live region (a speed changing every second is not read out). A
+// narrower window drops what the bar can do without, in order (`barShape`, then `../shell/useBarFit.ts`).
 
 import { Fragment } from "react";
 

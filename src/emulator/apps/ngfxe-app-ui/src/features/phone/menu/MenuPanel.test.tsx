@@ -424,7 +424,16 @@ describe("the menu's rail and panel", () => {
     const phoneGroup = within(status).getByRole("region", { name: "Phone" });
     const terms = within(phoneGroup).getAllByRole("term");
     expect(terms.map((t) => t.textContent)).toEqual(
-      expect.arrayContaining(["Power", "Screen light", "Network", "Speed", "Machine time", "Steps", "DSP"]),
+      expect.arrayContaining([
+        "Power",
+        "Screen light",
+        "Keypad light",
+        "Network",
+        "Speed",
+        "Machine time",
+        "Steps",
+        "DSP",
+      ]),
     );
     // the DSP last, in the configuration's words
     expect(terms.at(-1)?.textContent).toBe("DSP");

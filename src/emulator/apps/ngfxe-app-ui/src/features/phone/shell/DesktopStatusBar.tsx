@@ -6,8 +6,8 @@
 // (`../names/TypeHint.tsx`). The phone's state is the top bar's alone. The hint takes the room the rest leaves, never
 // less than its floor (`data-hint-floor`: the longest key name, 11rem); below that the meters and a development build's
 // mark give way; its whole text is its tooltip. At its right the phone's status (`../meters/StatusItems.tsx`): DSP,
-// speed, network, screen light, keypad light, vibra, sound, LIVE, machine time and steps, as the window's width
-// (`barShape`) and the bar's room (`./useBarFit.ts`) allow, never on two lines. While the menu's drawer stands over the
+// speed, network, vibra, sound, LIVE and *Not saved*, as the window's width (`barShape`) and the bar's room
+// (`./useBarFit.ts`) allow, never on two lines. While the menu's drawer stands over the
 // bar's start (a narrower window's), the hint's words start past the drawer's edge, never under it; the meters keep
 // their place, and where the hint has no room past the drawer, its words give way.
 
@@ -23,8 +23,7 @@ import { telephoneBeing } from "../../../model/skin/power";
 import { StatusItems } from "../meters/StatusItems";
 import { notKept } from "../../../model/status/storageWords";
 import { relayItem } from "../../../model/status/relayWords";
-import { clockText, failed, soundOut } from "../../../model/status/status";
-import { stepsShort } from "../../../model/status/meterWords";
+import { failed, soundOut } from "../../../model/status/status";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useAskSigns } from "../panels/useAsks";
 import { useBarFit } from "./useBarFit";
@@ -116,10 +115,7 @@ export function DesktopStatusBar({
   const asks = useAskSigns();
   const out = phone ? soundOut(phone.status, phone.options.sound, soundHeld) : "on";
   // what the bar holds: the table's shape for the width, less what its room cannot hold (`./useBarFit.ts`), tried again
-  // whole where what it holds may have grown (shape, state word, density, the meters' set, the digit count of growing
-  // figures, never the figures themselves)
-  const clockLength = useApp((s) => clockText(s.pulse.guest_ms).length);
-  const stepsLength = useApp((s) => stepsShort(s.pulse.steps).length);
+  // whole where what it holds may have grown (shape, state word, density, the meters' set)
   const relay = phone?.status.internet != null && gateway !== null ? (relayItem(gateway)?.text ?? "") : "";
   const held = phone
     ? [
@@ -130,8 +126,6 @@ export function DesktopStatusBar({
         phone.status.live_mic,
         asks.camera !== null,
         notKept(phone.status),
-        clockLength,
-        stepsLength,
       ]
     : [];
   const shape = useBarFit(bar, table, JSON.stringify([table, density, relay, held]));

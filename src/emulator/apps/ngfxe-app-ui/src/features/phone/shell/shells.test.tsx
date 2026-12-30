@@ -15,7 +15,7 @@ import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { overlayRef } from "@ngfxe/ui-kit/overlay";
 import { BAR_HEIGHT, BAR_LENGTHWISE } from "../../../shared/layout/barHeights";
 import { APP_WORD } from "../../../shared/layout/line";
-import { BAR, barShape } from "../../../shared/layout/shell";
+import { barShape } from "../../../shared/layout/shell";
 import { BAR_KEY } from "../../../store/store";
 import { USED_KEY } from "../../../store/ui";
 import { StatusItems } from "../meters/StatusItems";
@@ -1102,7 +1102,7 @@ describe("the meters' registry", () => {
     if (p === null) throw new Error("no phone");
     const added: Meter = {
       id: "added",
-      group: "clock",
+      group: "live",
       at: ["bar", "line"],
       View: () => <span data-added="">A meter added once</span>,
     };
@@ -1113,7 +1113,7 @@ describe("the meters' registry", () => {
           <StatusItems
             status={p.status}
             dsp={h.store.getState().dsp}
-            shape={barShape(BAR.steps)}
+            shape={barShape(1280)}
             place={place}
             meters={[...METERS, added]}
           />
@@ -1129,7 +1129,7 @@ describe("the meters' registry", () => {
         <StatusItems
           status={p.status}
           dsp={h.store.getState().dsp}
-          shape={barShape(BAR.steps)}
+          shape={barShape(1280)}
           place="line"
           meters={[{ ...added, at: ["bar"] }]}
         />

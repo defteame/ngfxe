@@ -260,9 +260,7 @@ export default defineTheme({
     "focus-glow-level-keys": "0.46",
     // the skin editor's mirror as a line in the panels: its teal darkened to 3:1
     "mirror-border": "oklch(0.58 0.11 190)",
-    // the status bar's lamps: the strip's four, as words and signs the bar can carry
-    "lamp-light": "#8f5f00",
-    "lamp-keys": "#0b62cf",
+    // the status bar's lamps, as words and signs the bar can carry
     "lamp-vibra": "#b54708",
     "lamp-sound": "#177a35",
     // the firmware studio: a privacy class above private, and the die map's regions
@@ -365,8 +363,6 @@ export default defineTheme({
     "focus-glow-level": "0.24",
     "focus-glow-level-keys": "0.38",
     "mirror-border": "var(--edit-mirror)",
-    "lamp-light": "#ffdc5a",
-    "lamp-keys": "#78c8ff",
     "lamp-vibra": "#ff8a55",
     "lamp-sound": "#6ee66e",
     privacy: "oklch(0.75 0.14 320)",

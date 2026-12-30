@@ -342,8 +342,6 @@
   --focus-glow-level-keys: 0.46;
   --hl-colour: color-mix(in oklab, var(--ring) 62%, white);
   --mirror-border: oklch(0.58 0.11 190);
-  --lamp-light: #8f5f00;
-  --lamp-keys: #0b62cf;
   --lamp-vibra: #b54708;
   --lamp-sound: #177a35;
   --privacy: oklch(0.48 0.17 320);
@@ -491,8 +489,6 @@
   --focus-glow-level-keys: 0.38;
   --hl-colour: color-mix(in oklab, var(--ring) 50%, white);
   --mirror-border: var(--edit-mirror);
-  --lamp-light: #ffdc5a;
-  --lamp-keys: #78c8ff;
   --lamp-vibra: #ff8a55;
   --lamp-sound: #6ee66e;
   --privacy: oklch(0.75 0.14 320);
@@ -641,8 +637,6 @@
     --focus-glow-level-keys: 0.38;
     --hl-colour: color-mix(in oklab, var(--ring) 50%, white);
     --mirror-border: var(--edit-mirror);
-    --lamp-light: #ffdc5a;
-    --lamp-keys: #78c8ff;
     --lamp-vibra: #ff8a55;
     --lamp-sound: #6ee66e;
     --privacy: oklch(0.75 0.14 320);

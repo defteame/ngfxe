@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the phone view shows of the machine, in words (`ngfxe_app_proto::status`: the status card's rows, the
-// connectors, the lights' and sound's indicators, the screen's dimming), and the step count under the machine time.
+// connectors, the vibra's and sound's indicators, the screen's dimming), and the step count under the machine time.
 
 import type { OldSnapshot, PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
 import { PLUG_STATE } from "../options/connectorWords";
@@ -192,9 +192,9 @@ export function plugState(
   }
 }
 
-type IndicatorKind = "light" | "keys" | "vibra" | "sound";
+type IndicatorKind = "vibra" | "sound";
 
-/** One status bar indicator (the phone's lights, vibra and sound): its value in a few words whose width its slot keeps,
+/** One status bar indicator (the phone's vibra and sound): its value in a few words whose width its slot keeps,
  *  whether it is lit, and its whole state (tooltip and accessible name). */
 export interface Indicator {
   kind: IndicatorKind;
@@ -221,22 +221,15 @@ const UNHEARD: Readonly<Record<Exclude<SoundOut, "on" | "held">, readonly [value
   none: ["None", `Sound: ${NO_OUTPUT.charAt(0).toLowerCase()}${NO_OUTPUT.slice(1)}`],
 };
 
-/** The status bar's indicators: screen light, keypad light, vibra, sound; a phone that is off lights none. The sound
- *  shows what the phone plays and, where it is not heard (`out`), that it is off or held and how to hear it (a tap
+/** The status bar's indicators: vibra, sound; a phone that is off lights neither. The sound shows what the phone plays and, where it is not heard (`out`), that it is off or held and how to hear it (a tap
  *  under touch, `touch`; a click elsewhere): a silent phone with its sound on is not muted. */
 export function indicators(s: SteadyStatus, out: SoundOut = "on", touch = false): Indicator[] {
   const on = s.powered;
   const off = on ? "" : " (the phone is off)";
-  const light = (kind: "light" | "keys", name: string, level: number): Indicator => {
-    const lit = on && level !== 0;
-    return { kind, value: `${lit ? level : 0} %`, lit, said: `${name}: ${lit ? `${level} %` : "off"}${off}` };
-  };
   const vibra = on && s.vibra;
   const sound = on && s.sound;
   const pitch = sound && s.sound_hz !== 0;
   return [
-    light("light", "Screen light", s.display_light),
-    light("keys", "Keypad light", s.keypad_light),
     {
       kind: "vibra",
       value: vibra ? "On" : "Off",

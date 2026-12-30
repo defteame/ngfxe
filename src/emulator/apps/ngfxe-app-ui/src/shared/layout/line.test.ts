@@ -63,18 +63,10 @@ describe("the phone's bar as a row", () => {
     expect([lineShape("row", 350, TOLD).whole, lineShape("row", 351, TOLD).whole]).toEqual([false, true]);
   });
 
-  it("has the machine's time, then the cell's name, only where every item has all its room", () => {
-    const more = (w: number) => {
-      const { clock, cell } = lineShape("row", w);
-      return [clock, cell];
-    };
-    expect([451, 452, 551, 552].map(more)).toEqual([
-      [false, false],
-      [true, false],
-      [true, false],
-      [true, true],
-    ]);
-    expect(held("row", 552)).toBe("gauge 72, network 144, sound 44, view 64, app 60");
+  it("has the cell's name only where every item has all its room", () => {
+    expect([348, 430, 448, 449, 552].map((w) => lineShape("row", w).cell)).toEqual([false, false, false, true, true]);
+    expect(held("row", 448)).toBe(FIVE);
+    expect(held("row", 449)).toBe("gauge 72, network 144, sound 44, view 64, app 60");
   });
 
   it("gives what is live or wrong the room of the network's bars, then of the sound and of the speed", () => {
@@ -121,9 +113,9 @@ describe("the phone's bar as a rail", () => {
     }
   });
 
-  it("has no room across for the longer words, the time and the name, however long it is", () => {
+  it("has no room across for the longer words and the name, however long it is", () => {
     for (const room of [306, 329, 372, 900])
-      expect(lineShape("rail", room, TOLD)).toMatchObject({ whole: false, clock: false, cell: false, unsaved: false });
+      expect(lineShape("rail", room, TOLD)).toMatchObject({ whole: false, cell: false, unsaved: false });
   });
 });
 

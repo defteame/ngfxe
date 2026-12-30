@@ -671,7 +671,7 @@ async function test_log_burst() {
     const fromNet = await opened("[data-net]", "status");
     const atStatus = await stageFacts(p);
     const fromSpeed = await opened("[data-speed]", "actions");
-    const fromLamp = await opened('[data-indicator="light"]', "status");
+    const fromVibra = await opened('[data-indicator="vibra"]', "status");
     const fromDsp = await opened("[data-dsp]", "config");
     const again = await stageFacts(p);
     const same = (a, b) => JSON.stringify([a.phone, a.scale]) === JSON.stringify([b.phone, b.scale]);
@@ -682,20 +682,18 @@ async function test_log_burst() {
         first.bar.dsp === "HLE" &&
         first.bar.speed === "100 %" &&
         first.bar.net.length > 0 &&
-        first.bar.lamps.length === 4 &&
+        first.bar.lamps.length === 2 &&
         first.bar.lamps.every((l) => l.replace("*", "").length > 0) &&
         first.bar.live === null &&
-        first.bar.clock !== null &&
-        first.bar.steps !== null &&
         first.bar.hint > 100 &&
         fromNet === "status" &&
         fromSpeed === "actions" &&
-        fromLamp === "status" &&
+        fromVibra === "status" &&
         fromDsp === "config" &&
         same(first, atStatus) &&
         same(first, again),
       first,
-      opened: { net: fromNet, speed: fromSpeed, light: fromLamp, dsp: fromDsp },
+      opened: { net: fromNet, speed: fromSpeed, vibra: fromVibra, dsp: fromDsp },
     };
     await menuSection(p, "logs");
     await click(p, '[role="menuitem"]', "Emulator");
@@ -1214,16 +1212,13 @@ async function test_phone_size() {
         lcd.left + lcd.width <= lcd.vw &&
         !!down &&
         stageAlone(stage) &&
-        // the phone's bar: the signs of the speed, the network and the sound beside its controls (no room for the machine's
-        // time at 390 px: it shows from 460); no DSP, no steps
+        // the phone's bar: the signs of the speed, the network and the sound beside its controls; no DSP
         stage.shell === "phone" &&
         stage.bar.dsp === null &&
         stage.bar.net !== null &&
         speed.sign >= 12 &&
         /^Speed: ./.test(speed.said) &&
         stage.bar.lamps.every((l) => l.replace("*", "") === "") &&
-        stage.bar.clock === null &&
-        stage.bar.steps === null &&
         stage.bar.hint <= 1 &&
         generic.ok &&
         errors.length === 0,
@@ -3986,7 +3981,7 @@ async function test_own_dsp() {
       "the title naming the phone",
     );
     const facts = await stageFacts(p);
-    // the status bar's DSP item names it at any width: its word beside its sign from 760 px (`BAR.words`), its sign
+    // the status bar's DSP item names it at any width: its word beside its sign from 620 px (`BAR.words`), its sign
     // alone narrower
     const said = await p.eval(`document.querySelector("footer [data-dsp]")?.getAttribute("aria-label") ?? null`);
     // the configuration's DSP row: its offers in their order, the one running checked

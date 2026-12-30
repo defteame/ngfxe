@@ -92,12 +92,12 @@ test("items side by side, or touching within half a pixel, overlap none", () => 
 test("an item past the bar's end or its start, or over what joins its end, is said so", () => {
   const items = [
     { name: "Running", box: at(9, 60) },
-    { name: "00:00:03", box: at(960, 1020) },
+    { name: "Silent", box: at(960, 1020) },
   ];
   assert.deepEqual(barOverlaps(items, BAR, at(1000, 1180)), [
     { item: 0, detail: `"Running" drawn 3 px past the bar's start` },
-    { item: 1, detail: `"00:00:03" drawn 8 px past the bar's end` },
-    { item: 1, detail: `"00:00:03" drawn over what joins the bar's end by 20 × 20 px` },
+    { item: 1, detail: `"Silent" drawn 8 px past the bar's end` },
+    { item: 1, detail: `"Silent" drawn over what joins the bar's end by 20 × 20 px` },
   ]);
 });
 

@@ -464,7 +464,7 @@ export function pressWhere(p, selector, pred, what, { taken, ...opts }) {
  *  the page's shell). The stage: how many things stand in its middle (the phone alone), any of the phone's status on it
  *  (none), what its corner holds (the install queue while open), keys outside the phone (none), meters left in the top
  *  bar (none), and the phone's box. The bar: its height, its items' words (`null` where this width drops one, empty
- *  where its sign stays; `*` for a lit indicator), how many are buttons (seven), whether it is one line and whole, any
+ *  where its sign stays; `*` for a lit indicator), how many are buttons (five), whether it is one line and whole, any
  *  sideways scroll (never), and the hint's width (1 where it is left to assistive technology). */
 export function stageFacts(p) {
   return p.eval(`(() => {
@@ -483,7 +483,7 @@ export function stageFacts(p) {
     const bar = () => {
       const fb = foot.getBoundingClientRect();
       const gb = group.getBoundingClientRect();
-      const boxes = [...group.querySelectorAll("button, [data-live], [data-clock]")].map((e) => e.getBoundingClientRect());
+      const boxes = [...group.querySelectorAll("button, [data-live]")].map((e) => e.getBoundingClientRect());
       return {
         height: Math.round(fb.height),
         dsp: text("[data-dsp]"),
@@ -491,8 +491,6 @@ export function stageFacts(p) {
         net: text("[data-net]"),
         lamps: [...group.querySelectorAll("[data-indicator]")].map((e) => (e.hasAttribute("data-lit") ? "*" : "") + shown(e)),
         live: text("[data-live]"),
-        clock: text("[data-clock-time]"),
-        steps: text("[data-steps]"),
         buttons: group.querySelectorAll("button").length,
         one_line: boxes.every((b) => b.height > 0 && b.top >= fb.top - 0.5 && b.bottom <= fb.bottom + 0.5),
         whole: gb.left >= fb.left - 0.5 && gb.right <= fb.right + 0.5,
@@ -525,7 +523,7 @@ export function stageFacts(p) {
 }
 
 /** Whether the stage is the phone alone and the bar a status bar (`stageFacts`), as every journey with a phone expects:
- *  none of its status on the stage or in the top bar, the bar one line with its seven buttons (32 px high, 40 in the
+ *  none of its status on the stage or in the top bar, the bar one line with its five buttons (32 px high, 40 in the
  *  comfortable density; a phone's status line its three, 44 px high), whole, nothing scrolling sideways. */
 export function stageAlone(f) {
   const line = f.shell === "phone";
@@ -535,7 +533,7 @@ export function stageAlone(f) {
     f.keys === 0 &&
     f.in_top_bar === 0 &&
     f.bar !== null &&
-    f.bar.buttons === (line ? 3 : 7) &&
+    f.bar.buttons === (line ? 3 : 5) &&
     f.bar.one_line &&
     f.bar.whole &&
     !f.bar.sideways &&

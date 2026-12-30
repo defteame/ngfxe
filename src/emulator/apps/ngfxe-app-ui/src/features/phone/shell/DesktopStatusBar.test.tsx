@@ -14,7 +14,7 @@ import { type Harness, renderIn, setWindowWidth, started } from "../../../test/h
 import { networkWords, speedWidest, speedWords } from "../../../model/status/meterWords";
 import { StatusItems } from "../meters/StatusItems";
 import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
-import { barShape } from "../../../shared/layout/shell";
+import { BAR, barShape } from "../../../shared/layout/shell";
 import { pulseApart } from "../../../model/status/pulse";
 import { emptyStatus, indicators, type SoundOut } from "../../../model/status/status";
 import { runningPhone } from "../../../test/app";
@@ -247,14 +247,12 @@ describe("the status bar", () => {
     const status = within(bar).getByRole("group", { name: "The phone's status" });
     expect(status.className).toContain("shrink-0");
     expect(hint.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // seven buttons — the DSP, the speed, the network, the four indicators —, then the machine's time and steps
+    // five buttons: the DSP, the speed, the network, the two indicators
     const controls = within(status).getAllByRole("button");
     expect(controls.map((b) => must(b).getAttribute("aria-label")?.replace(/:.*$/, ""))).toEqual([
       "DSP",
       "Speed",
       "Network",
-      "Screen light",
-      "Keypad light",
       "Vibra",
       "Sound",
     ]);
@@ -262,18 +260,18 @@ describe("the status bar", () => {
     expect(controls[0]).toHaveAttribute("data-dsp", "lle");
     expect(controls[1]).toHaveAttribute("data-speed");
     expect(controls[2]).toHaveAttribute("data-net");
-    expect(controls.slice(3).map((b) => b.getAttribute("data-indicator"))).toEqual(["light", "keys", "vibra", "sound"]);
-    const clock = must(status.querySelector<HTMLElement>("[data-clock]"));
-    expect(status.lastElementChild).toBe(clock);
-    expect(clock.querySelector("[data-clock-time]")).toHaveTextContent(/^\d\d:\d\d:\d\d$/);
-    expect(clock.querySelector("[data-steps]")).toHaveTextContent(/^[\d.]+( [KMBT])? steps?$/);
-    // each a real button with its sign (the kit's meter); quiet lines between the groups
+    expect(controls.slice(3).map((b) => b.getAttribute("data-indicator"))).toEqual(["vibra", "sound"]);
+    // the lights, the machine's time and its steps are the menu's Status section's: the sound is the last item, no rule
+    // after it
+    expect(status.lastElementChild).toBe(controls.at(-1));
+    expect(status).not.toHaveTextContent(/light|steps|\d\d:\d\d/i);
+    // each a real button with its sign (the kit's meter); a quiet line between the groups
     for (const b of controls) {
       expect(b).toHaveAttribute("type", "button");
       expect(b).toHaveAttribute("data-slot", "meter");
       expect(b.querySelector("svg, [role='img']")).not.toBeNull();
     }
-    expect(status.querySelectorAll(":scope > span[aria-hidden='true']").length).toBe(2);
+    expect(status.querySelectorAll(":scope > span[aria-hidden='true']").length).toBe(1);
     // nothing in it is read out as it changes (the notices alone are: a region of their own)
     expect(status.querySelector("[aria-live], [role='status']")).toBeNull();
     expect(within(bar).getByRole("status")).toHaveClass("sr-only");
@@ -379,7 +377,7 @@ describe("the status bar", () => {
     await opens("[data-dsp]", "config", "Configuration");
     await opens("[data-speed]", "actions", "Actions");
     await opens("[data-net]", "status", "Status");
-    for (const kind of ["light", "keys", "vibra", "sound"]) {
+    for (const kind of ["vibra", "sound"]) {
       await opens("[data-speed]", "actions", "Actions");
       await opens(`[data-indicator='${kind}']`, "status", "Status");
     }
@@ -553,65 +551,42 @@ describe("the status bar's items and their states", () => {
     );
   });
 
-  it("show the four indicators each with its sign, lit in its colour while it is on and dim while it is not", async () => {
-    expect(indicators({ ...ON, keypad_light: 0 })).toEqual([
-      { kind: "light", value: "100 %", lit: true, said: "Screen light: 100 %" },
-      { kind: "keys", value: "0 %", lit: false, said: "Keypad light: off" },
+  it("show the two indicators each with its sign, lit in its colour while it is on and dim while it is not", async () => {
+    expect(indicators(ON)).toEqual([
       { kind: "vibra", value: "Off", lit: false, said: "Vibra: off" },
       { kind: "sound", value: "Silent", lit: false, said: "Sound: silent" },
     ]);
-    const loud = indicators({ ...ON, display_light: 40, vibra: true, vibra_level: 3, sound: true, sound_hz: 440 });
+    const loud = indicators({ ...ON, vibra: true, vibra_level: 3, sound: true, sound_hz: 440 });
     expect(loud.map((m) => [m.value, m.lit, m.said])).toEqual([
-      ["40 %", true, "Screen light: 40 %"],
-      ["100 %", true, "Keypad light: 100 %"],
       ["On", true, "Vibra: running (level 3)"],
       ["440 Hz", true, "Sound: tone 440 Hz"],
     ]);
-    expect(indicators({ ...ON, sound: true, sound_hz: 0 })[3]).toMatchObject({ value: "Playing", lit: true });
-    // a phone that is off lights none of them, and says so
+    expect(indicators({ ...ON, sound: true, sound_hz: 0 })[1]).toMatchObject({ value: "Playing", lit: true });
+    // a phone that is off lights neither of them, and says so
     expect(indicators({ ...ON, powered: false, vibra: true, sound: true }).map((m) => [m.value, m.lit])).toEqual([
-      ["0 %", false],
-      ["0 %", false],
       ["Off", false],
       ["Silent", false],
     ]);
-    expect(indicators({ ...ON, powered: false })[0]?.said).toBe("Screen light: off (the phone is off)");
+    expect(indicators({ ...ON, powered: false })[0]?.said).toBe("Vibra: off (the phone is off)");
 
-    const bar = await items({ keypad_light: 0, vibra: true, vibra_level: 2 });
+    const bar = await items({ vibra: true, vibra_level: 2 });
     const of = (kind: string) => must(bar.querySelector<HTMLElement>(`[data-indicator='${kind}']`));
-    expect(["light", "keys", "vibra", "sound"].map((k) => shown(of(k)))).toEqual(["100 %", "0 %", "On", "Silent"]);
-    expect(["light", "keys", "vibra", "sound"].map((k) => of(k).hasAttribute("data-lit"))).toEqual([
-      true,
-      false,
-      true,
-      false,
-    ]);
+    expect(["vibra", "sound"].map((k) => shown(of(k)))).toEqual(["On", "Silent"]);
+    expect(["vibra", "sound"].map((k) => of(k).hasAttribute("data-lit"))).toEqual([true, false]);
     // each its own sign; the sound's a speaker without its waves while it is silent — never struck out: a silent phone
     // is no muted one
-    const signs = ["light", "keys", "vibra", "sound"].map((k) =>
-      must(of(k).querySelector("svg")).getAttribute("class"),
-    );
-    expect(signs).toEqual([
-      expect.stringContaining("lucide-lightbulb"),
-      expect.stringContaining("lucide-grip"),
-      expect.stringContaining("lucide-vibrate"),
-      expect.stringMatching(/(^| )lucide-volume$/),
-    ]);
-    // off: the screen's light and the vibra struck through, the sign alone saying so where the values fold away
-    const dark = await items({ display_light: 0, vibra: false });
-    expect(must(dark.querySelector("[data-indicator='light'] svg")).getAttribute("class")).toContain(
-      "lucide-lightbulb-off",
-    );
-    expect(must(dark.querySelector("[data-indicator='vibra'] svg")).getAttribute("class")).toContain(
+    const signs = ["vibra", "sound"].map((k) => must(of(k).querySelector("svg")).getAttribute("class"));
+    expect(signs).toEqual([expect.stringContaining("lucide-vibrate"), expect.stringMatching(/(^| )lucide-volume$/)]);
+    // off: the vibra struck through, the sign alone saying so where the values fold away
+    const still = await items({ vibra: false });
+    expect(must(still.querySelector("[data-indicator='vibra'] svg")).getAttribute("class")).toContain(
       "lucide-vibrate-off",
     );
     // lit: the lamp's colour on the sign and the value; unlit: dim
-    expect(must(of("light").querySelector("svg")).parentElement?.className).toContain("--lamp-light");
-    expect(value(of("light")).className).toContain("--lamp-light");
     expect(must(of("vibra").querySelector("svg")).parentElement?.className).toContain("--lamp-vibra");
-    expect(must(of("keys").querySelector("svg")).parentElement?.className).toContain("text-muted-foreground");
-    expect(value(of("keys")).className).toContain("text-muted-foreground");
-    expect(of("light")).toHaveAccessibleName("Screen light: 100 %");
+    expect(value(of("vibra")).className).toContain("--lamp-vibra");
+    expect(must(of("sound").querySelector("svg")).parentElement?.className).toContain("text-muted-foreground");
+    expect(value(of("sound")).className).toContain("text-muted-foreground");
     expect(of("vibra")).toHaveAccessibleName("Vibra: running (level 2)");
     // what sounds: its pitch, and the speaker's sign lit
     const tone = await items({ sound: true, sound_hz: 1318 });
@@ -678,23 +653,12 @@ describe("the status bar's items and their states", () => {
     expect(within(mark).getByRole("button")).toHaveAccessibleName("Stop your camera and microphone");
     expect(mark.className).toContain("shrink-0");
     expect(mark.className).toContain("whitespace-nowrap");
-    // after the indicators, before the machine's time
-    expect(
-      mark.compareDocumentPosition(must(live.querySelector("[data-clock]"))) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    // after the indicators, the last
+    expect(live.lastElementChild?.contains(mark)).toBe(true);
     expect(
       must(live.querySelector("[data-indicator='sound']")).compareDocumentPosition(mark) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-  });
-
-  it("say the machine's time and steps in tabular figures", async () => {
-    const bar = await items({ guest_ms: 3_725_000, steps: 5_858_447_359 });
-    const clock = must(bar.querySelector<HTMLElement>("[data-clock]"));
-    expect(clock.className).toContain("tabular-nums");
-    expect(clock.querySelector("[data-clock-time]")).toHaveTextContent("01:02:05");
-    // the steps short, with their noun
-    expect(clock.querySelector("[data-steps]")).toHaveTextContent("5.9 B steps");
   });
 });
 
@@ -706,55 +670,40 @@ describe("the status bar on a narrower window", () => {
     net: shown(bar.querySelector("[data-net]")),
     lamps: [...bar.querySelectorAll("[data-indicator]")].map((e) => shown(e)),
     live: bar.querySelector("[data-live]") ? shown(bar.querySelector("[data-live]")) : null,
-    clock: bar.querySelector("[data-clock-time]") !== null,
-    steps: bar.querySelector("[data-steps]") !== null,
   });
   const LIVE = { live_camera: "FaceTime HD", fast: true, speed_pct: 250 } as const;
 
-  it("holds all of it at 1280 px", async () => {
-    expect(holds(await items(LIVE, "hle", 1280))).toEqual({
-      dsp: "HLE",
-      speed: "Unlimited · 250 %",
-      net: "ngfxe",
-      lamps: ["100 %", "100 %", "Off", "Silent"],
-      live: "LIVE camera",
-      clock: true,
-      steps: true,
-    });
+  it("holds all of it on a computer's window and on a tablet's", async () => {
+    for (const width of [1280, 1024, BAR.cell])
+      expect(holds(await items(LIVE, "hle", width))).toEqual({
+        dsp: "HLE",
+        speed: "Unlimited · 250 %",
+        net: "ngfxe",
+        lamps: ["Off", "Silent"],
+        live: "LIVE camera",
+      });
   });
 
-  it("drops the steps at 1024 px, and nothing else", async () => {
-    expect(holds(await items(LIVE, "hle", 1024))).toEqual({
+  it("drops the cell's name, then the indicators' levels: their signs stay, and LIVE always", async () => {
+    expect(holds(await items(LIVE, "hle", BAR.cell - 1))).toEqual({
       dsp: "HLE",
       speed: "Unlimited · 250 %",
-      net: "ngfxe",
-      lamps: ["100 %", "100 %", "Off", "Silent"],
-      live: "LIVE camera",
-      clock: true,
-      steps: false,
-    });
-  });
-
-  it("then the cell's name, then the indicators' levels: their signs stay, the keypad's figure, and LIVE always", async () => {
-    expect(holds(await items(LIVE, "hle", 960))).toMatchObject({
       net: "",
-      lamps: ["100 %", "100 %", "Off", "Silent"],
+      lamps: ["Off", "Silent"],
       live: "LIVE camera",
     });
-    const narrow = await items(LIVE, "hle", 800);
+    const narrow = await items(LIVE, "hle", BAR.levels - 1);
     expect(holds(narrow)).toEqual({
       dsp: "HLE",
       speed: "Unlimited · 250 %",
       net: "",
-      lamps: ["", "100 %", "", ""],
+      lamps: ["", ""],
       live: "LIVE",
-      clock: true,
-      steps: false,
     });
     // every item is still there as its sign, a button with its whole state as its name (LIVE's stops it)
-    expect(within(narrow).getAllByRole("button")).toHaveLength(8);
+    expect(within(narrow).getAllByRole("button")).toHaveLength(6);
     expect(must(narrow.querySelector("[data-net]"))).toHaveAccessibleName("Network: ngfxe, -75 dBm");
-    expect(must(narrow.querySelector("[data-indicator='light']"))).toHaveAccessibleName("Screen light: 100 %");
+    expect(must(narrow.querySelector("[data-indicator='vibra']"))).toHaveAccessibleName("Vibra: off");
     expect(within(narrow).getByRole("img", { name: /of 4 bars$/ })).toBeInTheDocument();
     // LIVE as the word alone: what is live is its title's, and said to assistive technology
     const live = must(narrow.querySelector<HTMLElement>("[data-live]"));
@@ -768,12 +717,10 @@ describe("the status bar on a narrower window", () => {
       dsp: "",
       speed: "250 %",
       net: "",
-      lamps: ["", "100 %", "", ""],
+      lamps: ["", ""],
       live: "LIVE",
-      clock: false,
-      steps: false,
     });
-    expect(within(small).getAllByRole("button")).toHaveLength(8);
+    expect(within(small).getAllByRole("button")).toHaveLength(6);
     // nothing in the bar wraps
     for (const b of within(small).getAllByRole("button")) expect(b.className).toContain("whitespace-nowrap");
     // the page: the hint is left to assistive technology, the status at the bar's right end
@@ -781,27 +728,26 @@ describe("the status bar on a narrower window", () => {
     const bar = screen.getByRole("contentinfo");
     expect(must(bar.querySelector("[data-hint]")).className).toContain("sr-only");
     expect(within(bar).getByRole("group", { name: "The phone's status" })).toBeInTheDocument();
-    expect(bar.querySelector("[data-clock]")).toBeNull();
   });
 
   it("follows the window as it is resized", async () => {
     await phone(1280);
     const bar = screen.getByRole("contentinfo");
-    expect(bar.querySelector("[data-steps]")).not.toBeNull();
+    const named = () => must(bar.querySelector("[data-net]")).querySelector(".truncate") !== null;
+    expect(named()).toBe(true);
     act(() => {
-      setWindowWidth(1024, { resize: false });
+      setWindowWidth(BAR.cell - 1, { resize: false });
       window.dispatchEvent(new Event("resize"));
     });
     await waitFor(() => {
-      expect(bar.querySelector("[data-steps]")).toBeNull();
+      expect(named()).toBe(false);
     });
-    expect(bar.querySelector("[data-clock-time]")).not.toBeNull();
     act(() => {
       setWindowWidth(1280, { resize: false });
       window.dispatchEvent(new Event("resize"));
     });
     await waitFor(() => {
-      expect(bar.querySelector("[data-steps]")).not.toBeNull();
+      expect(named()).toBe(true);
     });
   });
 });

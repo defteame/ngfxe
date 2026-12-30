@@ -68,12 +68,11 @@ const WINDOWS = {
   "1440x900": { width: 1440, height: 900, finger: false },
 };
 
-/** The bar's items by their marks, in the one order; the lid's is not on every phone, nor the time in every window. */
+/** The bar's items by their marks, in the one order; the lid's is not on every phone. */
 const ITEMS = {
   speed: "[data-speed]",
   network: "[data-net]",
   sound: "[data-sound]",
-  time: "[data-clock]",
   lid: "[data-pose-switch]",
   view: "[data-stage-view]",
   size: "[data-size-control]",
@@ -207,15 +206,7 @@ function wrongWith(at, { opens, finger, lies = 0 }) {
   const along = (i) => (bar.rail === null ? i.x : bar.rail === "right" ? -(i.y + i.h) : i.y);
   const order = [...items].sort((a, b) => along(a) - along(b)).map((i) => i.id);
   const due = Object.keys(ITEMS).filter((id) =>
-    id === "lid"
-      ? opens
-      : id === "size"
-        ? !finger
-        : ["app", "hide"].includes(id)
-          ? finger
-          : id === "time"
-            ? items.some((i) => i.id === "time")
-            : true,
+    id === "lid" ? opens : id === "size" ? !finger : ["app", "hide"].includes(id) ? finger : true,
   );
   if (order.join() !== due.join()) bad.push({ bar: "its items", are: order.join(" "), due: due.join(" ") });
   for (const [n, a] of items.entries()) {

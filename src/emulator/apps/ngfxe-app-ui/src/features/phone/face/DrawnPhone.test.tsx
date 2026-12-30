@@ -107,10 +107,8 @@ describe.each(SKIN_FACES)("the drawn phone — $name", ({ face }) => {
     });
     expect(lit?.hasAttribute("data-vibra")).toBe(true);
     expect(on.root.textContent).not.toMatch(/Light|Keys|Vibra|Sound/);
-    // their levels: the status bar's four indicators
+    // the vibra's and the sound's state: the status bar's two indicators
     expect(indicators(status).map((i) => [i.kind, i.lit])).toEqual([
-      ["light", true],
-      ["keys", true],
       ["vibra", true],
       ["sound", true],
     ]);

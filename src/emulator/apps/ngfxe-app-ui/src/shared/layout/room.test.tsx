@@ -245,14 +245,12 @@ describe("a window dragged", () => {
 });
 
 describe("the status bar's shape in a window", () => {
-  it("holds everything at 1280 px, all but the steps at 1024 px, the signs and the speed on a phone's window", () => {
+  it("holds everything on a computer's window and a tablet's, the signs and the speed on a phone's", () => {
     expect(barShape(1280)).toEqual({
-      steps: true,
       cell: true,
       levels: true,
       live: true,
       words: true,
-      clock: true,
       network: true,
       sound: true,
       hint: true,
@@ -261,14 +259,12 @@ describe("the status bar's shape in a window", () => {
       speed: true,
       unsaved: true,
     });
-    expect(barShape(1024)).toEqual({ ...barShape(1280), steps: false });
+    for (const width of [1024, 834, 820]) expect(barShape(width)).toEqual(barShape(1280));
     expect(barShape(390)).toEqual({
-      steps: false,
       cell: false,
       levels: false,
       live: false,
       words: false,
-      clock: false,
       network: true,
       sound: true,
       hint: false,
@@ -279,7 +275,7 @@ describe("the status bar's shape in a window", () => {
     });
   });
 
-  it("drops what it holds in an order as the window narrows: the steps, the cell's name, the size's steps, the levels", () => {
+  it("drops what it holds in an order as the window narrows: the cell's name, the size's steps, the levels", () => {
     const dropped: string[] = [];
     let last = barShape(2000);
     for (let width = 2000; width >= 320; width--) {
@@ -291,10 +287,9 @@ describe("the status bar's shape in a window", () => {
       }
       last = now;
     }
-    expect(dropped).toEqual(["steps", "cell", "size", "levels", "live", "words", "clock", "hint"]);
-    expect(BAR.steps).toBeGreaterThan(1024);
-    expect(BAR.steps).toBeLessThanOrEqual(1280);
-    expect(BAR.cell).toBeLessThanOrEqual(1024);
+    expect(dropped).toEqual(["cell", "size", "levels", "live", "words", "hint"]);
+    // a tablet's window upright holds it all
+    expect(BAR.cell).toBeLessThanOrEqual(820);
     // what the bar drops of its own where its room has no place for the table's shape: the same order, but for the
     // size control (the bar's end's) and the hint (the state's word always stays)
     expect(BAR_FIT).toEqual(dropped.filter((k) => k !== "size" && k !== "hint"));
@@ -302,15 +297,15 @@ describe("the status bar's shape in a window", () => {
 
   it("drops of its own the items it holds, the first first, never the hint nor the size", () => {
     const whole = barShape(1280);
-    expect(barDropsLeft(whole)).toBe(6);
+    expect(barDropsLeft(whole)).toBe(4);
     expect(barShapeLess(whole, 0)).toBe(whole);
-    expect(barShapeLess(whole, 2)).toEqual({ ...whole, steps: false, cell: false });
-    // what the shape does not hold is not counted: at 1024 the steps are gone already, and one drop is the cell's name
-    expect(barDropsLeft(barShape(1024))).toBe(5);
-    expect(barShapeLess(barShape(1024), 1)).toEqual({ ...barShape(1024), cell: false });
+    expect(barShapeLess(whole, 2)).toEqual({ ...whole, cell: false, levels: false });
+    // what the shape does not hold is not counted: at 800 the cell's name is gone already, and one drop is the levels
+    expect(barDropsLeft(barShape(800))).toBe(3);
+    expect(barShapeLess(barShape(800), 1)).toEqual({ ...barShape(800), levels: false });
     // never more than it holds: the hint and the size stay
-    const none = { ...whole, steps: false, cell: false, levels: false, live: false, words: false, clock: false };
-    expect(barShapeLess(whole, 6)).toEqual(none);
+    const none = { ...whole, cell: false, levels: false, live: false, words: false };
+    expect(barShapeLess(whole, 4)).toEqual(none);
     expect(barShapeLess(whole, 99)).toEqual(none);
   });
 });

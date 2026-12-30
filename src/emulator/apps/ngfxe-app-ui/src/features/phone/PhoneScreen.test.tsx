@@ -107,7 +107,7 @@ describe("what moves with every report is drawn where it is shown, the view not"
     expect(drawn).toEqual(before);
   });
 
-  it("the time and the steps: in the status bar and in Status", async () => {
+  it("the time and the steps: in Status, and not in the status bar", async () => {
     const { h, says } = await atRest();
     act(() => {
       h.store.getState().setMenu(true, "status");
@@ -119,11 +119,11 @@ describe("what moves with every report is drawn where it is shown, the view not"
       [3_726_000, 5_884_447_359, "01:02:06", "5,884,447,359"],
     ] as const) {
       says({ guest_ms, steps });
-      expect(words("[data-clock-time]")).toBe(time);
       expect(status).toHaveTextContent(time);
       expect(status).toHaveTextContent(count);
+      expect(words("[data-status-bar]")).toContain("100 %");
+      expect(words("[data-status-bar]")).not.toMatch(/\d\d:\d\d|steps/);
     }
-    expect(words("[data-steps]")).toContain("5.9 B");
     expect(drawn).toEqual(before);
   });
 

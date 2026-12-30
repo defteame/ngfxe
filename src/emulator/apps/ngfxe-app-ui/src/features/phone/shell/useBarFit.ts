@@ -8,8 +8,7 @@
 //
 // The table's shape is tried again (a reset) only where what the bar holds or its room may have grown, never because of
 // a drop of its own, so it never swings between two shapes:
-// - `key`, the caller's: what the bar holds (shape, density, meters, the digit count of a growing figure, never the
-//   figure itself);
+// - `key`, the caller's: what the bar holds (shape, density, meters);
 // - one ResizeObserver, `sized`, on the bar itself, whose width no drop moves (never on a meter, which a drop resizes);
 // - the page's fonts arriving (`loadingdone`);
 // - one MutationObserver, `placed`, on the place of a development build's mark (`../../chrome/DiagSlot.tsx`).

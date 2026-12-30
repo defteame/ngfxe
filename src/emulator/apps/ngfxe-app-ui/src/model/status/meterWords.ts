@@ -61,20 +61,3 @@ export function networkWords(
   if (status.net === "searching") return status.powered && status.drawn ? "Searching…" : "—";
   return status.net_name === "" ? "Registered" : status.net_name;
 }
-
-/** The machine's steps, short: `950 steps`, `78.0 M steps`, `5.9 B steps`. */
-export function stepsShort(steps: number): string {
-  const n = Math.max(0, Math.trunc(steps));
-  if (n < 1000) return n === 1 ? "1 step" : `${n} steps`;
-  const parts = new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).formatToParts(n);
-  const figure = parts
-    .filter((p) => p.type !== "compact" && p.type !== "literal")
-    .map((p) => p.value)
-    .join("");
-  const unit = parts.find((p) => p.type === "compact")?.value ?? "";
-  return `${figure} ${unit} steps`;
-}

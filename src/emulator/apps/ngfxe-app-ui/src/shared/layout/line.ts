@@ -7,9 +7,9 @@
 // Nothing of the bar is ever left out from 320 px up: the speed, the network's bars and the sound, then the lid of a
 // phone that opens, View, the app's button and the toggle, each control with its sign. A short edge first takes the same
 // share of its room from every item; where that is not enough the gauge beside the speed's figure goes. A long one has
-// the machine's time too, then the cell's name. Only what is live or wrong and has no place of its own (the camera and
-// the microphone in use, *Not saved*, a gateway that fails) takes the room of the network's bars, then of the sound and
-// of the speed; a sound the browser holds back stays, whatever else goes.
+// the cell's name too. Only what is live or wrong and has no place of its own (the camera and the microphone in use,
+// *Not saved*, a gateway that fails) takes the room of the network's bars, then of the sound and of the speed; a sound
+// the browser holds back stays, whatever else goes.
 
 import type { BarShape } from "./shell";
 
@@ -85,8 +85,7 @@ const SIGNS: readonly LineItem[] = ["network", "sound", "lamp", "mark"];
 /** What a rail leaves free at either end, the glass's round corner, CSS pixels, where the safe area there is less. */
 export const RAIL_END = 14;
 
-/** What the row needs beside all the rest for the machine's time, and for the cell's name after it, CSS pixels. */
-const CLOCK = 103;
+/** What the row needs beside all the rest for the cell's name, CSS pixels. */
 const CELL = 100;
 
 /** What of the bar is not the same for every phone and every moment. */
@@ -182,17 +181,15 @@ export function lineShape(form: LineForm, room: number, has: LineHas = {}): Line
     ]),
   );
   const rest = form === "row" && gone.length === 0 && gauge ? room - full : 0;
-  const cell = rest >= CLOCK + CELL;
+  const cell = rest >= CELL;
   if (cell) long.network = table.network[0] + CELL;
   return {
     form,
-    steps: false,
     cell,
     levels: false,
     live: false,
     words: false,
     gauge,
-    clock: rest >= CLOCK,
     speed: !gone.includes("speed"),
     network: !gone.includes("network"),
     sound: !gone.includes("sound"),

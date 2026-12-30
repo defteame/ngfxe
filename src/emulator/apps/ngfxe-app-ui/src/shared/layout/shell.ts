@@ -65,11 +65,9 @@ export function panelWidth(wide: boolean): string {
 /** What the status bar holds of the phone's status (`../../features/phone/meters/StatusItems.tsx`), dropped in this
  *  order as the window narrows. The hint is cut short first, taking the room the items leave. */
 export interface BarShape {
-  /** The machine's steps, beside its time. */
-  steps: boolean;
   /** The cell's name, beside the network's bars. */
   cell: boolean;
-  /** The indicators' values (a light's level, the vibra on or off, what sounds), beside their signs. */
+  /** The indicators' values (the vibra on or off, what sounds), beside their signs. */
   levels: boolean;
   /** LIVE with what is live (else the word alone: the mark itself is never dropped). */
   live: boolean;
@@ -77,8 +75,6 @@ export interface BarShape {
   words: boolean;
   /** The speed's sign beside its figure. */
   gauge: boolean;
-  /** The machine's time. */
-  clock: boolean;
   /** The speed. */
   speed: boolean;
   /** The network's bars, and the sound's sign. */
@@ -93,30 +89,21 @@ export interface BarShape {
 }
 
 /** The least window width, CSS pixels, for each thing in the status bar (`barShape`) beside the stage's controls:
- *  measured so the items fit with the hint's first 120 px readable (comfortable density under 1024 px, compact from
- *  there; 1280: all; 1024: all but the steps; the size control folded under 960). */
+ *  measured so an ordinary phone's items fit beside the hint's floor (11rem) in the comfortable density, the roomier
+ *  one (820: all; the size control folded under 760, which gives the rest 92 px). */
 export const BAR = {
-  steps: 1200,
-  cell: 1024,
-  size: 960,
-  levels: 880,
-  live: 880,
-  words: 760,
-  clock: 740,
+  cell: 820,
+  size: 760,
+  levels: 680,
+  live: 680,
+  words: 620,
   hint: 600,
 } as const;
 
 /** What the status bar drops where the table's shape for the width does not fit its room
  *  (`../../features/phone/shell/useBarFit.ts`): in the table's order, except the size control (at the bar's end) and
  *  the hint (the state's word always stays). */
-export const BAR_FIT = [
-  "steps",
-  "cell",
-  "levels",
-  "live",
-  "words",
-  "clock",
-] as const satisfies readonly (keyof BarShape)[];
+export const BAR_FIT = ["cell", "levels", "live", "words"] as const satisfies readonly (keyof BarShape)[];
 
 /** `shape` with its first `n` held items in `BAR_FIT`'s order dropped (what it does not hold is not counted). */
 export function barShapeLess(shape: BarShape, n: number): BarShape {
@@ -141,13 +128,11 @@ export function barDropsLeft(shape: BarShape): number {
 /** What the status bar holds in a window of this width. */
 export function barShape(windowWidth: number): BarShape {
   return {
-    steps: windowWidth >= BAR.steps,
     cell: windowWidth >= BAR.cell,
     levels: windowWidth >= BAR.levels,
     live: windowWidth >= BAR.live,
     words: windowWidth >= BAR.words,
     gauge: true,
-    clock: windowWidth >= BAR.clock,
     speed: true,
     network: true,
     sound: true,
