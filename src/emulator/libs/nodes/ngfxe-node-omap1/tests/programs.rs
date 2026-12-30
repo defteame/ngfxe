@@ -2106,6 +2106,49 @@ fn shows_its_screens(released: bool) -> Start {
     with_the_picture(&mut a)
 }
 
+/// The words [`sends_by_the_dma`] sends: out of sleep, on, 16 bits a pixel, all columns and rows, and three lines.
+fn a_picture_s_words() -> Vec<u16> {
+    let start = [
+        0x011, 0x029, 0x03A, 0x105, 0x02A, 0x100, 0x181, 0x02B, 0x100, 0x181, 0x02C,
+    ];
+    let pixels = (0..3 * 130 * 2).map(|k| 0x100 | ((k * 37) & 0xFF));
+    start.into_iter().chain(pixels).collect()
+}
+
+/// A program whose system DMA sends [`a_picture_s_words`] to chip select 0 of the MicroWire, each at the request of the
+/// one before, nine bits with `wanted` more to come in; the program reads the interface's status all the while.
+fn sends_by_the_dma(wanted: u32) -> Start {
+    const DMA: u32 = 0xFFFE_D800;
+    const WORDS: u32 = SDRAM_BASE + 0x3000;
+    let words = a_picture_s_words();
+    let mut a = Asm::default();
+    sends_the_picture(&mut a, 1 << 13 | 1 << 7, true);
+    a.put16(0, uwire::CSR, 9 << 5 | wanted);
+    a.load(7, DMA);
+    // channel 0: halfwords from EMIFF, stepping, to the peripherals, one at each request of line 7
+    for (off, v) in [
+        (0x00, 3 << 9 | 1),
+        (0x04, 0x0020),
+        (0x08, WORDS & 0xFFFF),
+        (0x0A, WORDS >> 16),
+        (0x0C, uwire::BASE & 0xFFFF),
+        (0x0E, uwire::BASE >> 16),
+        (0x10, words.len() as u32),
+        (0x12, 1),
+        (0x02, 0x1087),
+    ] {
+        a.put16(7, off, v);
+    }
+    let on = uwire::AUTO_TX_EN | uwire::CS_TOGGLE_TX_EN | uwire::DMA_TX_EN | uwire::IT_EN;
+    a.put16(0, uwire::SR5, u32::from(on));
+    let read = a.here();
+    a.ldrh(4, 0, uwire::CSR).str(4, 5, 8).branch(14, read);
+    let mut start = with_the_picture(&mut a);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| (w << 7).to_le_bytes()).collect();
+    start.pieces.push((WORDS, bytes.into()));
+    start
+}
+
 /// A program that sends the same picture to the 7710's display and starts it as that phone's loader does \[C:fw: 17.0.0,
 /// `0x13B0CFCC` and `0x13B11250`\]: the id, the levels, the status before and after the picture is on; then the driver's
 /// self-test's word. The four reads go to [`RESULT`], a half-word each. The words of `then` follow.
@@ -2195,6 +2238,54 @@ fn a_program_shows_a_picture_on_each_display() {
     assert_eq!([0, 4, 8].map(|off| word(&held, RESULT + off)), [0, 0, 1]);
     assert!(glass(&held, 0).1.iter().all(|&v| v == 0));
     assert_eq!(glass(&held, 1).1, glass(&build(false), 1).1);
+}
+
+/// A picture the DMA sends over the MicroWire leaves the same with a phase that looks at few of the chip's blocks as with
+/// whole ones, whether the words go to a display or to the touch screen's controller, which a finger is on.
+#[test]
+fn a_picture_the_dma_sends_leaves_what_whole_phases_do() {
+    let finger = |down| Input::Pointer {
+        surface: GLASS,
+        contact: 0,
+        x: 320,
+        y: 160,
+        down,
+    };
+    let sent = a_picture_s_words().len() as u64;
+    for touch in [false, true] {
+        let build = || {
+            if touch {
+                support::touch_node_of(sends_by_the_dma(12), 0, true).unwrap()
+            } else {
+                support::screens_node_of(sends_by_the_dma(0), &ngfxe_parts::omap1::CMT_LCD_4850827).unwrap()
+            }
+        };
+        let (mut near, mut whole) = (build(), build());
+        whole.fab_mut().quiet = false;
+        let mut t = 0;
+        for k in 0..80 {
+            if touch && k % 7 == 3 {
+                let down = finger(k % 2 == 1);
+                assert_eq!(near.input(&down), whole.input(&down));
+            }
+            t += 1 + (k * 7_919_011) % (ms(8).0 / 40);
+            run(&mut near, Time(t));
+            run(&mut whole, Time(t));
+            assert!(saved(&mut near) == saved(&mut whole), "touch {touch}, cut {k}");
+        }
+        let d = &near.fab().d;
+        assert_eq!(
+            (d.uwire.n_frames, d.uwire.busy),
+            (sent, false),
+            "touch {touch}, {t} ticks"
+        );
+        if let Some(serial) = &d.screens.serial {
+            assert_eq!((serial.lcd.n_cmds, serial.lcd.n_unknown_cmds), (6, 0));
+            let mut rgb = vec![0; 130 * 130 * 3];
+            assert!(near.display(1).unwrap().rgb888(&mut rgb));
+            assert!(rgb.iter().filter(|v| **v != 0).count() > 500, "a picture");
+        }
+    }
 }
 
 /// The 7710's display, whose port takes registers, shows the LCD controller's picture and tells its loader so. The run

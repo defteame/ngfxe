@@ -438,10 +438,12 @@ impl Fab {
 
     /// The devices brought to `now`.
     ///
-    /// Most phases of a phone that takes a picture or runs its DSP have to do with few blocks: the camera's interface, the
-    /// system DMA, the interrupt handlers, the timers, the mailboxes. **A near phase** looks at those alone. The others
-    /// are what the last whole phase left, which found nothing more to do for them: none is due, and no access, no effect
-    /// and nobody outside the chip has reached one (`Devs::stirred`). Where a turn reaches one, the next turn is whole.
+    /// Most phases of a phone that takes a picture, sends one to a display over the MicroWire or runs its DSP have to do
+    /// with few blocks: the camera's interface, the MicroWire, the system DMA, the interrupt handlers, the timers, the
+    /// mailboxes. **A near phase** looks at those alone. The others are what the last whole phase left, which found
+    /// nothing more to do for them: none is due, and no access, no effect and nobody outside the chip has reached one
+    /// (`Devs::stirred`). Where a turn reaches one, the next turn is whole; so is a turn with a transfer for the touch
+    /// screen's controller, whose pen output a transfer may move.
     #[inline(never)]
     pub fn device_phase(&mut self, now: Time) {
         self.cx.now = now.0;
@@ -474,13 +476,13 @@ impl Fab {
         let mut whole = touched || !self.quiet || now >= self.d.next_due_from(self.far_due);
         let mut turns = 0;
         loop {
-            whole |= core::mem::take(&mut self.d.stirred) || self.d.retimed;
+            whole |= core::mem::take(&mut self.d.stirred) || self.d.retimed || self.asks_the_touch();
             let sent = if whole {
                 self.d.advance(now, &mut self.view, &mut self.cx);
                 self.board_side()
             } else {
-                self.d.advance_dma(now, &mut self.view, &mut self.cx);
-                let sent = self.camera_side();
+                self.d.advance_near(now, &mut self.view, &mut self.cx);
+                let sent = self.wire_side() | self.camera_side();
                 self.drain();
                 sent
             };
@@ -707,11 +709,22 @@ impl Fab {
         sent
     }
 
-    /// The displays' reset lines, then the transfer on the MicroWire, answered by the device whose chip select it is
-    /// under. Whether there was one.
+    /// The displays' reset lines, then the MicroWire's side of the board. Whether there was a transfer.
     fn serial_side(&mut self) -> bool {
         let d = &mut *self.d;
         d.screens.resets(&d.gpio);
+        self.wire_side()
+    }
+
+    /// Whether the MicroWire's next transfer may be the touch screen's controller's.
+    fn asks_the_touch(&self) -> bool {
+        let d = &*self.d;
+        d.touch.as_ref().is_some_and(|t| d.uwire.starts_at(t.cs))
+    }
+
+    /// The transfer on the MicroWire, answered by the device whose chip select it is under. Whether there was one.
+    fn wire_side(&mut self) -> bool {
+        let d = &mut *self.d;
         let Some(f) = d.uwire.take_frame() else { return false };
         let answer = match &mut d.touch {
             Some(t) if t.cs == f.select => Some(t.chip.transfer(f.data, f.sent, f.wanted)),

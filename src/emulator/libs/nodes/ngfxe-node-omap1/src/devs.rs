@@ -110,7 +110,7 @@ macro_rules! on {
 /// Runs `$body` on each model with a time of its own but the camera's module, in the node's fixed order.
 macro_rules! each_timed {
     ($d:expr, [$($r:tt)+], $m:ident => $body:expr) => { each_timed!($d, [$($r)+], $m => $body, $body) };
-    // the codec's port and the system DMA apart
+    // the codec's port, the MicroWire and the system DMA apart
     ($d:expr, [$($r:tt)+], $m:ident => $body:expr, $port:stmt) => {
         for $m in $($r)+ $d.timers { $body }
         { let $m = $($r)+ $d.timer32k; $body }
@@ -119,7 +119,7 @@ macro_rules! each_timed {
         { let $m = $($r)+ $d.ulpd; $body }
         { let $m = $($r)+ $d.mpuio; $body }
         for $m in $($r)+ $d.uarts { $body }
-        { let $m = $($r)+ $d.uwire; $body }
+        { let $m = $($r)+ $d.uwire; $port }
         { let $m = $($r)+ $d.i2c; $body }
         { let $m = $($r)+ *$d.mmc; $body }
         { let $m = $($r)+ $d.mcbsps[0]; $port }
@@ -422,7 +422,7 @@ impl Devs {
 
     /// The earliest time a model but the codec's port, McBSP1, changes by itself, `far` as [`Devs::next_due_far`] says.
     pub(crate) fn next_due_beside(&self, far: Time) -> Time {
-        let due = far.min(self.dma.next_due());
+        let due = far.min(self.dma.next_due()).min(self.uwire.next_due());
         self.camera.as_deref().map_or(due, |c| due.min(c.due()))
     }
 
@@ -457,8 +457,13 @@ impl Devs {
         each_timed!(self, [&mut], m => turn!(m));
     }
 
-    /// The system DMA alone brought to `now`, where nothing else is due.
-    pub(crate) fn advance_dma(&mut self, now: Time, view: &mut View<Le>, cx: &mut Ctx) {
+    /// The MicroWire and the system DMA alone brought to `now`, where nothing else is due.
+    pub(crate) fn advance_near(&mut self, now: Time, view: &mut View<Le>, cx: &mut Ctx) {
+        if self.uwire.next_due() <= now {
+            self.uwire.advance(now, cx);
+            let nets = self.nets();
+            cx.drain(&mut Sink { view, nets });
+        }
         if self.dma.next_due() <= now {
             self.dma.advance(now, cx);
             let nets = self.nets();
@@ -475,6 +480,7 @@ impl Devs {
             Answer::Timer(_) | Answer::Timer32k => (self.near, self.retimed) = (true, true),
             Answer::Camera
             | Answer::Dma
+            | Answer::Uwire
             | Answer::Level1
             | Answer::Level2
             | Answer::Mailbox

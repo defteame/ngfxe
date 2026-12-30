@@ -196,6 +196,17 @@ impl Uwire {
         self.frame.take()
     }
 
+    /// Whether a transfer at the chip select `select` has started that the node has not taken, or a word waits to start
+    /// one.
+    #[must_use]
+    pub const fn starts_at(&self, select: u8) -> bool {
+        let started = match &self.frame {
+            Some(f) => f.select == select,
+            None => false,
+        };
+        started || self.waits && self.index() == select
+    }
+
     /// The device's bits to the transfer taken, the last in bit 0.
     pub const fn answer(&mut self, v: u16) {
         if self.receives {
