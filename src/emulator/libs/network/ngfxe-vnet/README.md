@@ -22,6 +22,10 @@ two modes.
   their clock from 10.5.3.9 where their Auto-update of date and time is On or, after asking, Confirm first [C:run]:
   Nokia's phones left their factory with it Off, ngfxe's factory makes them with it On. The start and the zone are the
   run's input, not snapshot facts.
+- A call for the phone is paged for, or, where the phone is on a signalling channel already, set up on that connection
+  (24.008 4.5.1.3.1). So a call that comes in the middle of a message of several parts shows at once: the part on its way
+  ends beside it, and the others come once the call is up. A phone that doesn't confirm it there is paged for it once the
+  channel is free.
 - `gprs`: with `gprs=1`, RLC/MAC on a PDCH, the SGSN (LLC, GMM) and the user plane to the operator's IP network
   (`ngfxe-ipnet`). Text messages are not carried here: a phone set to send them over GPRS is refused at once (24.011
   6.3.1) and sends them on a dedicated channel.

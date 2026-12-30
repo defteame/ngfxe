@@ -202,10 +202,15 @@ impl Vnet {
         self.call = Call::NONE;
         if let Some(di) = di
             && self.other_call().is_none()
-            && !(self.on_tch(di) && self.ded[di].sms != SmsState::Idle)
+            && self.ded[di].sms == SmsState::Idle
         {
             self.rr_done(fx, di);
         }
+    }
+
+    /// The phone never answered the DISCONNECT of a call it hadn't confirmed: the call is over.
+    pub(crate) fn call_unanswered(&mut self, fx: &mut Effects) {
+        self.call_done(fx, "cleared by the far end");
     }
 
     fn become_active(&mut self) {
@@ -395,6 +400,9 @@ impl Vnet {
                     self.call.hangup_pending = true; // mid-assignment: when it lands
                     return;
                 }
+                if let Some(di) = self.call_ded().filter(|&di| !self.on_tch(di)) {
+                    self.ded[di].idle_blocks = 0; // the phone's time to answer (`shared_call_waits`)
+                }
                 self.send_disconnect(fx, cc::CAUSE_NORMAL_CLEARING);
             }
         }
@@ -441,7 +449,9 @@ impl Vnet {
             cc::CALL_CONFIRMED if s == CallState::MtPresent => {
                 self.call.state = CallState::MtConfirmed;
                 self.cc_say(fx, "CALL CONFIRMED");
-                if !self.on_tch(di) && !self.assign_tch(fx, di) {
+                if self.call_shares(di) {
+                    self.ded[di].idle_blocks = 0; // the traffic channel once the text is over (`shared_call_waits`)
+                } else if !self.on_tch(di) && !self.assign_tch(fx, di) {
                     self.send_disconnect(fx, 34);
                 }
                 return;
@@ -491,6 +501,10 @@ impl Vnet {
             }
             cc::RELEASE_COMPLETE => {
                 self.cc_say(fx, "RELEASE COMPLETE");
+                let meant = matches!(cause_of(m), cc::CAUSE_USER_BUSY | cc::CAUSE_REJECTED);
+                if s == CallState::MtPresent && self.call_shares(di) && !meant {
+                    return self.call_anew(fx, di);
+                }
                 if self.call.state != CallState::Release {
                     vout!(self, fx, "NET  the phone refuses the call (cause {})", cause_of(m));
                     self.turned_away(fx, cause_of(m));

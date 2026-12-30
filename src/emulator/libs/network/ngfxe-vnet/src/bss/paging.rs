@@ -41,16 +41,20 @@ pub(crate) fn is_paging_block(imsi: &[u8], fn_: u32, blk: u8) -> bool {
 }
 
 impl Vnet {
-    /// Pages the subscriber if the network holds a call or messages for it and it is registered and not on a channel. On
-    /// its call's it needs no page: the message goes beside the call.
+    /// Pages the subscriber if the network holds a call or messages for it and it is registered and not on a channel.
+    /// There it needs no page: the call is set up on the connection it has, and a message goes beside its call.
     pub(crate) fn page(&mut self, fx: &mut Effects) {
         let held = self.sms_due() || self.services_due() || self.call.state == CallState::MtPaging;
         if !held || !self.sub.registered {
             return;
         }
         let me = cstr(&self.sub.imsi);
-        if self.ded.iter().any(|d| d.active && d.has_imsi && cstr(&d.imsi) == me) {
-            return self.text_beside_call(fx); // it is on a channel: no need to page
+        let on = |d: &Dedicated| d.active && d.has_imsi && cstr(&d.imsi) == me;
+        if let Some(di) = self.ded.iter().position(on) {
+            if !self.call_joins(fx, di) {
+                self.text_beside_call(fx);
+            }
+            return;
         }
         self.page_left = self.page_tries();
         vlog!(self, fx, "VNET paging IMSI {}", CStr(&self.sub.imsi));

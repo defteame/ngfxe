@@ -88,6 +88,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
   be a second and a half. On a slow computer a call stops less often, also as it ends. The tone of a key you press in a
   call comes at once.
 - Texts go out and come in during a call.
+- A call that comes while the phone is still receiving a message of several parts shows at once. It could take up to half
+  a minute.
 - A text for which the phone has no room is kept and sent again once there is room.
 - A call ended while it is still being set up leaves the display. "Calling" could stay there.
 - On Windows the desktop app could stand still after Alt or F10 until Escape or a click. It goes on now.

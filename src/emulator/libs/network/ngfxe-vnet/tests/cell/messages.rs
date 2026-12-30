@@ -1198,25 +1198,37 @@ const fn request(ty: u8) -> [u8; 16] {
 /// CM SERVICE ACCEPT.
 const ACCEPT: [u8; 2] = [0x05, 0x21];
 
-/// The handset with a text whole and its CP-ACK sent, the RP-ACK still to come, and then a request of its own of type
-/// `ty` on the same connection.
-struct Halfway {
-    t: Box<T>,
-    fn_: u32,
+/// The handset with a text, or a part of one, whole and its CP-ACK sent, the RP-ACK still to come.
+pub(crate) struct Halfway {
+    pub(crate) t: Box<T>,
+    pub(crate) fn_: u32,
     /// The text's RP message reference.
     mr: u8,
 }
 
 impl Halfway {
+    /// It has a request of its own of type `ty` then, on the same connection.
     fn new(cell: &VnetCell, ty: u8) -> Halfway {
+        let mut h = Halfway::taking(cell, "Hi there");
+        h.sends(0, &request(ty));
+        h
+    }
+
+    /// It has answered the page for `text`.
+    pub(crate) fn answering(cell: &VnetCell, text: &str) -> Halfway {
         let mut h = Halfway {
             t: Box::new(T::fresh(Some(cell))),
             fn_: 0,
             mr: 0,
         };
         h.t.register_ms(cell.auth.is_some(), true);
-        assert!(h.t.n.sms_to_ms(&mut h.t.fx, b"+15551234", "Hi there"));
+        assert!(h.t.n.sms_to_ms(&mut h.t.fx, b"+15551234", text));
         h.t.ms_access(0x80, 51 * 43 + 5, &PAGING_RESPONSE, &mut h.fn_);
+        h
+    }
+
+    pub(crate) fn taking(cell: &VnetCell, text: &str) -> Halfway {
+        let mut h = Halfway::answering(cell, text);
         if cell.auth.is_some() {
             h.proves_itself();
         }
@@ -1225,23 +1237,27 @@ impl Halfway {
         assert_eq!(l3[..2], [0x09, 0x01], "CP-DATA");
         h.mr = l3[4];
         h.sends(3, &[0x89, 0x04]); // CP-ACK
-        h.sends(0, &request(ty));
         h
     }
 
-    fn sends(&mut self, sapi: u8, l3: &[u8]) {
+    pub(crate) fn sends(&mut self, sapi: u8, l3: &[u8]) {
         self.t.ms_i(sapi, l3, self.fn_ + 15);
         self.fn_ += 51;
     }
 
+    /// `l3` on the traffic channel's main link.
+    pub(crate) fn sends_on_tch(&mut self, l3: &[u8]) {
+        self.t.ms_i(0, l3, self.fn_);
+    }
+
     /// The AUTHENTICATION REQUEST and the handset's right answer.
-    fn proves_itself(&mut self) {
+    pub(crate) fn proves_itself(&mut self) {
         assert_eq!(self.hears()[..2], [0x05, 0x12], "AUTHENTICATION REQUEST");
         self.sends(0, &[0x05, 0x14, 0x5A, 0x5A, 0x5A, 0x5A]);
     }
 
     /// The text's RP-ACK, or an RP-ERROR with `cause`.
-    fn ends_the_text(&mut self, cause: Option<u8>) {
+    pub(crate) fn ends_the_text(&mut self, cause: Option<u8>) {
         let mr = self.mr;
         match cause {
             None => self.sends(3, &[0x89, 0x01, 0x02, 0x02, mr]),
@@ -1250,12 +1266,12 @@ impl Halfway {
     }
 
     /// The next message on the main link.
-    fn hears(&mut self) -> Vec<u8> {
+    pub(crate) fn hears(&mut self) -> Vec<u8> {
         self.t.ms_wait(0, &mut self.fn_).unwrap()
     }
 
     /// `blocks` downlink blocks go by without a message.
-    fn hears_nothing(&mut self, blocks: u32) {
+    pub(crate) fn hears_nothing(&mut self, blocks: u32) {
         for i in 0..blocks {
             let mut b = [0u8; 23];
             self.fn_ += 51;
@@ -1265,16 +1281,16 @@ impl Halfway {
     }
 
     /// The texts delivered and those still held.
-    fn texts(&self) -> (u32, usize) {
+    pub(crate) fn texts(&self) -> (u32, usize) {
         (self.t.n.n_sms_mt, self.t.n.mt_n as usize)
     }
 }
 
-const PAGING_RESPONSE: [u8; 16] = [
+pub(crate) const PAGING_RESPONSE: [u8; 16] = [
     0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
 ];
 
-fn with_services() -> VnetCell {
+pub(crate) fn with_services() -> VnetCell {
     VnetCell {
         services: true,
         ..VnetCell::default()

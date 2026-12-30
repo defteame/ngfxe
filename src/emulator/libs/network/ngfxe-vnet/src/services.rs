@@ -865,12 +865,13 @@ impl Vnet {
         self.services_over(fx);
     }
 
-    /// The dialogue is over: its connection too, where it was made for one or outlived what it was made for.
+    /// The dialogue is over: its connection too, where it was made for one or outlived what it was made for, unless a
+    /// call runs on it.
     fn services_over(&mut self, fx: &mut Effects) {
         let Some(s) = self.services.as_deref_mut() else { return };
         let di = core::mem::replace(&mut s.talk, Dialogue::NONE).ded;
         let Ok(di) = usize::try_from(di) else { return };
-        if matches!(self.ded[di].purpose, Purpose::MoService | Purpose::MtService) {
+        if matches!(self.ded[di].purpose, Purpose::MoService | Purpose::MtService) && !self.carries_call(di) {
             self.rr_done(fx, di);
         }
     }

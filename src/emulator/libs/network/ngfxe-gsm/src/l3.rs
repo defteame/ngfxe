@@ -131,6 +131,8 @@ pub mod cc {
     pub const CAUSE_NORMAL_CLEARING: u8 = 16;
     /// Cause value: user busy.
     pub const CAUSE_USER_BUSY: u8 = 17;
+    /// Cause value: call rejected.
+    pub const CAUSE_REJECTED: u8 = 21;
     /// Cause value: bearer service not implemented.
     pub const CAUSE_NO_BEARER: u8 = 65;
     /// Cause value: user not member of CUG.

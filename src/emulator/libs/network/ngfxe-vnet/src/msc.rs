@@ -52,6 +52,7 @@ impl Vnet {
     pub(crate) fn rr_release(&mut self, fx: &mut Effects, di: usize) {
         self.send0(di, &[PD_RR, rr::CHANNEL_RELEASE, 0x00]);
         self.ded[di].wait = Wait::Release;
+        self.ded[di].idle_blocks = 0;
         inc(&mut self.n_release);
         self.say(fx, "CHANNEL RELEASE");
     }
@@ -167,9 +168,15 @@ impl Vnet {
 
     /// The next message held, on the connection that delivered one, on the network's next transaction (24.011 s5.4:
     /// short message transfers concatenated on one RR connection); with nothing held, CHANNEL RELEASE. A request of the
-    /// phone's that waited for the text goes before the next one, which stays held.
+    /// phone's that waited for the text goes before the next one, which stays held, and so does a call for the phone.
     fn sms_mt_next(&mut self, fx: &mut Effects, di: usize) {
         if self.request_answered(fx, di) {
+            return;
+        }
+        if self.call_comes(di) {
+            if !self.back_to_call(di) {
+                self.rr_done(fx, di); // the phone didn't take it here: it is paged
+            }
             return;
         }
         if !self.sms_due() {
@@ -230,9 +237,64 @@ impl Vnet {
     }
 
     /// Whether a call is on `di`.
-    fn carries_call(&self, di: usize) -> bool {
+    pub(crate) fn carries_call(&self, di: usize) -> bool {
         let on = |c: &Call| c.state != CallState::Null && c.ded == di as i32;
         on(&self.call) || self.other_call().is_some_and(on)
+    }
+
+    /// Sets a waiting call up on `di`, the channel the phone has already: 24.008 s4.5.1.3.1 and GSM 04.08 s4.5.1.3, "If an
+    /// RR connection already exists and no MM specific procedure is running, the network may also establish a new
+    /// \[mobile terminating\] MM connection by sending a CM message with a new PD/TI combination". So a call that comes
+    /// while the phone takes a message of several parts doesn't wait for the last of them. The part on its way goes on
+    /// beside the SETUP, on its own link; the others wait for the call. False where no call waits or the channel takes
+    /// none: the phone is not known there yet, it registers there, the channel is released or changed, a request of the
+    /// phone's waits there, or it is a traffic channel whose call has just ended. Then the phone is paged once the
+    /// channel is free.
+    pub(crate) fn call_joins(&mut self, fx: &mut Effects, di: usize) -> bool {
+        let d = &self.ded[di];
+        let known = matches!(
+            d.purpose,
+            Purpose::MtSms | Purpose::MoSms | Purpose::MtService | Purpose::MoService
+        );
+        let free = d.wait == Wait::None && !d.disconnected && d.moving_to < 0 && !d.request_waits();
+        if self.call.state != CallState::MtPaging || !known || !free || self.on_tch(di) || self.carries_call(di) {
+            return false;
+        }
+        self.ded[di].idle_blocks = 0;
+        self.say(fx, "the call is set up on the connection the phone has");
+        self.cc_mt_setup(fx, di);
+        true
+    }
+
+    /// Whether a call for the phone on `di` was set up beside something else there, not paged for, and has no traffic
+    /// channel yet.
+    pub(crate) fn call_shares(&self, di: usize) -> bool {
+        !self.on_tch(di) && self.ded[di].purpose != Purpose::MtCall
+    }
+
+    /// Whether a call for the phone waits, or is being set up on `di`: the next text waits for it.
+    fn call_comes(&self, di: usize) -> bool {
+        match self.call.state {
+            CallState::MtPaging => true,
+            CallState::MtPresent | CallState::MtConfirmed | CallState::MtReceived => self.call.ded == di as i32,
+            _ => false,
+        }
+    }
+
+    /// The phone didn't take the call set up beside something else on its channel: it waits again, and the phone is
+    /// paged for it once the channel is free.
+    pub(crate) fn call_waits_again(&mut self, fx: &mut Effects) {
+        self.call.state = CallState::MtPaging;
+        self.call.ded = -1;
+        self.cc_say(fx, "the phone didn't take the call on this connection");
+    }
+
+    /// [`Self::call_waits_again`], and the channel `di` is released if no text is on its way there.
+    pub(crate) fn call_anew(&mut self, fx: &mut Effects, di: usize) {
+        self.call_waits_again(fx);
+        if self.ded[di].sms == SmsState::Idle {
+            self.rr_done(fx, di);
+        }
     }
 
     /// What is held for the phone goes beside its call, on the call's own channel, once the call is up and no other text
@@ -247,11 +309,12 @@ impl Vnet {
         }
     }
 
-    /// The short message on `di` is over. True beside a call, whose channel it stays; else the caller releases it.
+    /// The short message on `di` is over. True beside a call, whose channel it stays; else the caller releases it. A call
+    /// the phone hasn't confirmed keeps what the channel was made for ([`Self::call_shares`]).
     fn back_to_call(&mut self, di: usize) -> bool {
         self.ded[di].sms = SmsState::Idle;
         let on_call = self.carries_call(di);
-        if on_call {
+        if on_call && (self.on_tch(di) || !self.call.mt) {
             self.ded[di].purpose = if self.call.mt { Purpose::MtCall } else { Purpose::MoCall };
         }
         on_call
@@ -313,6 +376,7 @@ impl Vnet {
             Purpose::MtService => self.rr_done(fx, di),
             Purpose::None => self.lu_accept(fx, di),
         }
+        self.call_joins(fx, di); // one that came while the phone proved itself
     }
 
     fn identify(&mut self, fx: &mut Effects, di: usize) {
@@ -723,7 +787,11 @@ impl Vnet {
         if sapi != 3 || self.ded[di].sms != SmsState::MtLink {
             return;
         }
-        if up {
+        if up && self.call_comes(di) {
+            if !self.back_to_call(di) {
+                self.rr_done(fx, di);
+            }
+        } else if up {
             self.sms_mt_send(fx, di);
         } else {
             self.say(fx, "SAPI 3 refused (DM)");

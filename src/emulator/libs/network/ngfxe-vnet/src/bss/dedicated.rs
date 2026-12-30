@@ -11,7 +11,8 @@ impl Vnet {
     /// fill frame; on a TCH/F SAPI 0 only, stealing a speech block (FACCH), its CHANNEL RELEASE after what is left of a
     /// short message on the slow channel. Frees the channel once the MS has disconnected and our UA is out, or a
     /// released MS stays quiet past the guard. A request that waits for a text is
-    /// answered after [`REQUEST_WAIT_BLOCKS`] of them at the latest. Returns whether a block went out.
+    /// answered after [`REQUEST_WAIT_BLOCKS`] of them at the latest, and so is a call set up beside a text
+    /// ([`Self::shared_call_waits`]). Returns whether a block went out.
     pub(super) fn ded_dl(&mut self, fx: &mut Effects, di: usize, out: &mut L2Block) -> bool {
         let d = &mut self.ded[di];
         let tch = d.chan == CHAN_TCHF;
@@ -38,8 +39,42 @@ impl Vnet {
             if d.idle_blocks >= REQUEST_WAIT_BLOCKS {
                 self.request_answered(fx, di); // the text isn't over yet: it stays held, and is sent again
             }
+        } else if !tch {
+            self.shared_call_waits(fx, di);
         }
         sent
+    }
+
+    /// The next block of a channel on which a call was set up beside a text ([`Vnet::call_joins`]), or beside something
+    /// else that has no traffic channel. A call the phone has confirmed gets its traffic channel as soon as the text is
+    /// over, since the assignment ends the short messages' link (44.018 §3.4.3.1: a local end release of all of them).
+    /// After [`REQUEST_WAIT_BLOCKS`] the text waits for the call, and stays held; a call the phone has not confirmed by
+    /// then is paged for once the channel is free, and one that was hung up meanwhile is over.
+    fn shared_call_waits(&mut self, fx: &mut Effects, di: usize) {
+        if !self.call.mt || self.call.ded != di as i32 || !self.call_shares(di) {
+            return;
+        }
+        let d = &mut self.ded[di];
+        if !d.active || d.disconnected || d.moving_to >= 0 || d.wait != Wait::None {
+            return;
+        }
+        d.idle_blocks = d.idle_blocks.wrapping_add(1);
+        let late = d.idle_blocks >= REQUEST_WAIT_BLOCKS;
+        let quiet = d.sms == SmsState::Idle && !d.l2[1].speaks();
+        match self.call.state {
+            CallState::MtConfirmed | CallState::MtReceived | CallState::Active if late || quiet => {
+                d.idle_blocks = 0;
+                d.sms = SmsState::Idle;
+                d.purpose = Purpose::MtCall;
+                self.ota_freed(di);
+                if !self.assign_tch(fx, di) {
+                    self.send_disconnect(fx, 34); // no circuit available
+                }
+            }
+            CallState::MtPresent if late => self.call_anew(fx, di),
+            CallState::Disconnect if late => self.call_unanswered(fx),
+            _ => {}
+        }
     }
 
     /// The SACCH's next downlink block: SI5 and SI6 by turns. A traffic channel's carries the short messages too (SAPI 3;

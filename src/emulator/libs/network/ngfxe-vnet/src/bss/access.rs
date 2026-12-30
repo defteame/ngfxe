@@ -26,8 +26,8 @@ impl Vnet {
         }
     }
 
-    /// Frees the channel: a connection being assigned lives on in its TCH/F, any other carrying the call ends it, and
-    /// anything held for the phone is paged.
+    /// Frees the channel: a connection being assigned lives on in its TCH/F, any other carrying the call ends it, unless
+    /// the phone hasn't confirmed a call set up beside something else there, and anything held for the phone is paged.
     pub(crate) fn ded_free(&mut self, fx: &mut Effects, di: usize) {
         let i = di as i32;
         let d = &self.ded[di];
@@ -40,7 +40,11 @@ impl Vnet {
             if tch { d.tn } else { d.sub }
         );
         if self.call.ded == i && self.ded[di].moving_to < 0 {
-            self.cc_lost(fx);
+            if self.call.state == CallState::MtPresent && self.call_shares(di) {
+                self.call_waits_again(fx);
+            } else {
+                self.cc_lost(fx);
+            }
         }
         for o in self.ded.iter_mut() {
             if o.active && o.moving_to == i {
