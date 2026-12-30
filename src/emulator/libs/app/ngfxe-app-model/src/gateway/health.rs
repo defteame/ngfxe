@@ -112,7 +112,7 @@ impl Tried {
 pub enum Health {
     /// It works, or nothing failed yet.
     Working,
-    /// Busy — a rate, or its connections full: the phone's pages wait this many seconds.
+    /// Busy — a rate, or its connections full: the phone's pages and connections wait this many seconds.
     Busy {
         /// Seconds, rounded up.
         seconds: u64,

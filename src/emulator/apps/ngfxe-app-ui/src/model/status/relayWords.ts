@@ -36,7 +36,7 @@ function secs(n: number): string {
 export function relayToast(h: RelayHealth): string | null {
   switch (h.state) {
     case "busy":
-      return `Gateway busy; pages wait ${secs(h.seconds)}`;
+      return `Gateway busy, trying again in ${secs(h.seconds)}`;
     case "used_up":
       return "Gateway's daily limit reached until 00:00 UTC";
     case "unavailable":

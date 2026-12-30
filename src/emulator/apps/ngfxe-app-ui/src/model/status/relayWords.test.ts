@@ -33,7 +33,7 @@ describe("the relay's states in words", () => {
 
   it("says each state while it lasts, in its tone", () => {
     expect(relayItem(busy)).toMatchObject({ text: "Gateway busy, retrying in 12 s", tone: "warn" });
-    expect(relayToast(busy)).toBe("Gateway busy; pages wait 12 s");
+    expect(relayToast(busy)).toBe("Gateway busy, trying again in 12 s");
     expect(relayItem({ state: "used_up" })).toMatchObject({
       text: "Gateway limit reached until 00:00 UTC",
       tone: "warn",
