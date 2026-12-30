@@ -73,6 +73,28 @@ const FIRST = `(() => {
   return row ? { item: row.dataset.item, top: Math.round(row.getBoundingClientRect().top - at.top) } : null;
 })()`;
 
+/** How long the list has stood before its person moves it, ms. */
+const STOOD_MS = 300;
+
+/** The list moved to `top` by its person, once it stands: it glides to each file that comes, and a browser may take such
+ *  a glide to its end over a scroll made meanwhile. */
+const MOVED = (top) => `new Promise((done, fail) => {
+  const list = document.querySelector("[data-install-list]");
+  const now = () => list.scrollTop + " " + String(list.querySelectorAll("[data-came]").length);
+  let [was, since] = [now(), performance.now()];
+  const end = since + 10_000;
+  const look = (t) => {
+    if (now() !== was) [was, since] = [now(), t];
+    if (t - since >= ${String(STOOD_MS)}) {
+      list.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+      list.scrollTop = ${String(top)};
+      done(true);
+    } else if (t > end) fail(new Error("the list never stood: " + was));
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+})`;
+
 export async function cardQueue({ page, url, browser }) {
   const at = (query) => {
     const u = new URL(url);
@@ -175,11 +197,7 @@ export async function cardQueue({ page, url, browser }) {
       // files from the phone, its person elsewhere in the list
       await go({ queue: "many", came: "several" });
       await until(() => p.eval(CARD), 10000, "the list");
-      await p.eval(`(() => {
-        const list = document.querySelector("[data-install-list]");
-        list.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
-        list.scrollTop = 620;
-      })()`);
+      await p.eval(MOVED(620));
       await sleep(200);
       const before = { ...(await p.eval(FIRST)), came: (await p.eval(CARD)).came };
       const all = await card((c) => c.came === 5, "five files from the phone", 20000);
