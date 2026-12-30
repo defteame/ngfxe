@@ -376,6 +376,23 @@ describe("a page kept in its frame", () => {
     document.dispatchEvent(event("touchend", -1e6, { touches: [] }));
   });
 
+  it("knows of a finger that leaves a key which is off the page by then", () => {
+    askFrame({ hold: "right" });
+    const key = document.body.appendChild(document.createElement("button"));
+    key.dispatchEvent(event("touchstart", 0, { touches: [{}] }));
+    key.remove();
+    lies(0, 90);
+    expect(frameNow().turn).toBe(0);
+    key.dispatchEvent(event("touchend", 1000, { touches: [] }));
+    lies(0, 90, 1600);
+    expect(frameNow().turn).toBe(-90);
+    // heard no more once the finger has left
+    key.dispatchEvent(event("touchend", 9e6, { touches: [{}] }));
+    lies(0, -90, 2400);
+    expect(frameNow().turn).toBe(90);
+    document.dispatchEvent(event("touchend", -1e6, { touches: [] }));
+  });
+
   it("knows where a browser's own swipe back begins", () => {
     expect([0, 23, 24, 195, 366, 367, 390].map((clientX) => atSwipeEdge({ clientX }))).toEqual([
       true,

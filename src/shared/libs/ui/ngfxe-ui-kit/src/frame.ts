@@ -240,6 +240,9 @@ function windowSize(win: Window): { width: number; height: number } {
 const matches = (win: Window, query: string): boolean | null =>
   typeof win.matchMedia === "function" ? win.matchMedia(query).matches : null;
 
+/** The two ends of a touch. */
+const ENDS = ["touchend", "touchcancel"] as const;
+
 /** The primary pointer is a finger's. */
 const FINGER = "(pointer: coarse)";
 
@@ -352,6 +355,17 @@ export function keepFrame(win: Window = window): () => void {
     touched = e.touches.length > 0 ? Infinity : e.timeStamp;
     if (e.touches.length === 0 && win.innerWidth !== seen) place();
   };
+  /** The end of a touch is told where it began, and there alone once that is off the page: a key that a turn drew anew
+   *  under the finger. */
+  const left = (e: Event) => {
+    const at = e.currentTarget as Node;
+    if (!at.isConnected) fingers(e as TouchEvent);
+    if ((e as TouchEvent).touches.length === 0) for (const t of ENDS) at.removeEventListener(t, left);
+  };
+  const came = (e: TouchEvent) => {
+    fingers(e);
+    for (const t of ENDS) e.target?.addEventListener(t, left, { passive: true });
+  };
   /** Follows the sensor, or no longer. */
   const follow = (on: boolean) => {
     if (on === (unfollow !== null)) return;
@@ -439,8 +453,9 @@ export function keepFrame(win: Window = window): () => void {
   win.addEventListener("resize", place);
   win.addEventListener("orientationchange", place);
   win.document.addEventListener("visibilitychange", place);
-  const touches = ["touchstart", "touchend", "touchcancel"] as const;
-  for (const t of touches) win.document.addEventListener(t, fingers, { passive: true, capture: true });
+  const heard = { passive: true, capture: true };
+  win.document.addEventListener("touchstart", came, heard);
+  for (const t of ENDS) win.document.addEventListener(t, fingers, heard);
   const finger = typeof win.matchMedia === "function" ? win.matchMedia(FINGER) : undefined;
   finger?.addEventListener("change", place);
   const box = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
@@ -451,7 +466,8 @@ export function keepFrame(win: Window = window): () => void {
     win.removeEventListener("resize", place);
     win.removeEventListener("orientationchange", place);
     win.document.removeEventListener("visibilitychange", place);
-    for (const t of touches) win.document.removeEventListener(t, fingers, { capture: true });
+    win.document.removeEventListener("touchstart", came, heard);
+    for (const t of ENDS) win.document.removeEventListener(t, fingers, heard);
     finger?.removeEventListener("change", place);
     box?.disconnect();
     follow(false);
