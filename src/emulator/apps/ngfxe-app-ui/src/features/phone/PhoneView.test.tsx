@@ -1050,13 +1050,14 @@ describe("the menus and dialogs", () => {
     const file = row.getAttribute("data-snapshot") ?? "";
     const restore = within(row).getByRole("button", { name: "Restore" });
     const asked = () => screen.findByRole("alertdialog", { name: "Restore this snapshot?" });
-    /** The question gone, the phone the same and the keyboard back on the row's Restore. */
-    const givenUp = async () => {
+    /** The question gone, the phone the same and the keyboard back: on the row's Restore, which a key pressed, or with
+     *  the phone after a click on it. */
+    const givenUp = async (by: "key" | "click" = "key") => {
       await waitFor(() => {
         expect(screen.queryByRole("alertdialog")).toBeNull();
       });
       await waitFor(() => {
-        expect(restore).toHaveFocus();
+        expect(by === "key" ? restore : screen.getByRole("application")).toHaveFocus();
       });
       expect(open).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
@@ -1085,8 +1086,11 @@ describe("the menus and dialogs", () => {
     await givenUp();
     await user.click(restore);
     await user.click(within(await asked()).getByRole("button", { name: "Cancel" }));
-    await givenUp();
+    await givenUp("click");
     // a yes, by the keyboard: from Cancel on to Restore
+    act(() => {
+      restore.focus();
+    });
     await user.keyboard("{Enter}");
     const again = await asked();
     await user.tab();

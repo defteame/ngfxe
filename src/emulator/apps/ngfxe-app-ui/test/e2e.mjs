@@ -3576,7 +3576,8 @@ async function test_try() {
     await sleep(1500);
     await keep(p, "try-phone");
     // a visitor who never saw Home: the privacy notice once in the phone's view, marked seen, its words alone; the top
-    // bar's Privacy shows the same words in a small dialog, Escape closes it; then the card closed
+    // bar's Privacy shows the same words in a small dialog, Escape closes it and the phone has the keyboard; then
+    // the card closed
     const card = await until(() => privacyCard(p), 10000, "the privacy card");
     const notedPhone = await p.eval(`localStorage.getItem("ngfxe.privacy.v3.phone")`);
     await click(p, 'header [data-project-link="privacy"]', "");
@@ -3595,7 +3596,7 @@ async function test_try() {
       5000,
       "Privacy's dialog closed",
     );
-    const focusBack = await p.eval(`document.activeElement?.dataset.projectLink === "privacy"`);
+    const focusBack = await p.eval(`document.activeElement?.hasAttribute("data-phone-keys") === true`);
     await click(p, '[data-privacy-card] button[aria-label="Close"]', "");
     const closed = await until(async () => ((await privacyCard(p)) === null ? true : null), 5000, "the card closed");
     const address = await p.eval("location.pathname + location.search");

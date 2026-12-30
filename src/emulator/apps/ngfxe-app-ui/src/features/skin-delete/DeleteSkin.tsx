@@ -31,8 +31,9 @@ export function DeleteSkin({
   ask: { pkg: Pick<SkinPackage, "id" | "title"> } | null;
   picker: boolean;
   onClose: () => void;
-  /** Where the focus goes as it closes (the control that asked, or the page's head where the skin went). */
-  onCloseFocus: () => void;
+  /** Gives the keyboard back as it closes (to the control that asked, or the page's head where the skin went), told of
+   *  its closing as `useOpenerFocus` is. */
+  onCloseFocus: (e: Event) => void;
 }) {
   const store = useAppStore();
   // the skin asked about, kept while the question closes
@@ -47,8 +48,8 @@ export function DeleteSkin({
     >
       <AlertDialogContent
         onCloseAutoFocus={(e) => {
+          onCloseFocus(e);
           e.preventDefault();
-          onCloseFocus();
         }}
       >
         <AlertDialogHeader>

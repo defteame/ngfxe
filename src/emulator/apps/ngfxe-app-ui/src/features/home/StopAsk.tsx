@@ -19,6 +19,7 @@ import { ChoiceRow } from "@ngfxe/ui-kit/components/choice-row";
 import { Callout, Separator, Spinner } from "@ngfxe/ui-kit/components/form";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import { focusRoom } from "@ngfxe/ui-kit/focus-room";
+import { pointerLast } from "@ngfxe/ui-kit/open-focus";
 import { hasPowerKey } from "../../model/skin/keys";
 import { unsavedOf, unsavedWords, type Unsaved } from "../../model/status/storageWords";
 import { hostCan } from "../../store/can";
@@ -81,13 +82,15 @@ function StopRowButton({
  *  battery were taken out), *Save snapshot and stop*, and, apart and red, *Stop and delete this phone instance* (its
  *  flash image stays). Of a phone that isn't being saved the dialog says so and why over them, the snapshot is first and
  *  *Stop now* is *Stop without saving*; once its files are gone *Export phone instance…* is first instead, which stops
- *  nothing: its own dialog follows this one. The recommended one is first, marked and focused: Enter takes it. *Cancel* and Escape keep the phone running, the
- *  keyboard back on what asked where it still stands, else on the top bar's Home.
+ *  nothing: its own dialog follows this one. The recommended one is first, marked and focused: Enter takes it. *Cancel*
+ *  and Escape keep the phone running. Asked with a pointer, it gives the keyboard back as the page's other windows do
+ *  (`focusBack`: to the phone, whose keys come next); asked from the keyboard, to what asked where it still stands,
+ *  else to the top bar's Home.
  *
  *  The rows are those of the moment the dialog opened: a phone that switches itself off meanwhile moves no row, so the
  *  destructive one never comes under a pointer where a safe one was. It takes no click in the first STOP_ARM_MS, is
  *  never the default, and Enter alone never reaches it. */
-function StopDialog() {
+function StopDialog({ focusBack }: StopAskProps) {
   const store = useAppStore();
   const ask = useApp((s) => (s.ask?.kind === "stop" ? s.ask : null));
   const switching = useApp((s) => s.switchingOff);
@@ -119,13 +122,15 @@ function StopDialog() {
       }),
     );
   }
-  // what had the keyboard as Stop was asked (the way Home, a menu's item, the palette's row), read before the dialog
-  // takes it
+  // what had the keyboard as Stop was asked (the way Home, a menu's item, the palette's row), and whether a pointer
+  // asked, read before the dialog takes the keyboard
   const opener = useRef<HTMLElement | null>(null);
+  const byPointer = useRef(false);
   useLayoutEffect(() => {
     if (ask === null) return;
     const at = document.activeElement;
     opener.current = at instanceof HTMLElement && at !== document.body ? at : null;
+    byPointer.current = pointerLast();
   }, [ask]);
   // each asking (shown, or shown again after a choice failed, such as a snapshot not saved) starts as the first: the
   // focus on the default, the destructive row unarmed, and the choices at their top, the default whole in sight
@@ -190,20 +195,25 @@ function StopDialog() {
           first.current.focus({ preventScroll: true });
         }}
         onCloseAutoFocus={(e) => {
-          // given up with the phone running (Cancel, Escape): the keyboard back on what asked where it still stands
-          // (a menu's item and the palette's row are gone with them), else on the top bar's Home; a choice that stops
-          // the phone leaves it to the page that follows
+          // given up with the phone running (Cancel, Escape): the keyboard to the phone where a pointer asked, else
+          // on what asked where it still stands (a menu's item and the palette's row are gone with them), else on the
+          // top bar's Home; a choice that stops the phone leaves it to the page that follows
           const next = exports.current;
           exports.current = false;
           if (act().phone === null) return;
           const back = opener.current;
-          const to =
-            back !== null && back.isConnected && back.getClientRects().length > 0
-              ? back
-              : document.querySelector<HTMLElement>("[data-top-bar] [data-way-home]");
-          if (to !== null) {
+          if (byPointer.current) {
             e.preventDefault();
-            to.focus({ preventScroll: true });
+            focusBack(back);
+          } else {
+            const to =
+              back !== null && back.isConnected && back.getClientRects().length > 0
+                ? back
+                : document.querySelector<HTMLElement>("[data-top-bar] [data-way-home]");
+            if (to !== null) {
+              e.preventDefault();
+              to.focus({ preventScroll: true });
+            }
           }
           if (next) act().showInstance("");
         }}
@@ -267,11 +277,17 @@ function StopDialog() {
   );
 }
 
+/** `focusBack`: the keyboard back as a window of the running phone closes, `from` what had it as the window opened
+ *  (`../phone/focusBack.ts`). */
+interface StopAskProps {
+  focusBack: (from: Element | null) => void;
+}
+
 /** The running phone's questions: Stop's dialog and Restart now's confirmation. */
-export function StopAsk() {
+export function StopAsk({ focusBack }: StopAskProps) {
   return (
     <>
-      <StopDialog />
+      <StopDialog focusBack={focusBack} />
       <Confirm />
     </>
   );

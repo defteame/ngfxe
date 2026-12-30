@@ -279,34 +279,44 @@ describe("the desktop's shell", () => {
     }
   });
 
-  it("gives the keyboard to the bar's Home as Stop's dialog asked by the menu or the palette is given up", async () => {
+  it("gives the keyboard, Stop's dialog of the menu or the palette given up, to Home after a key, else to the phone", async () => {
     await phone();
     const user = userEvent.setup();
     const home = within(screen.getByRole("banner")).getByRole("button", { name: "All phones" });
-    // the Phone menu's Stop…: its item gone with the menu, so the keyboard goes to Home (Cancel)
-    await user.click(screen.getByRole("menuitem", { name: "Phone" }));
-    await user.click(await screen.findByRole("menuitem", { name: /^Stop…/ }));
-    const ask = await screen.findByRole("alertdialog", { name: "Stop this phone?" });
-    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-    });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(home);
-    });
-    // the palette's Stop the phone…: its row gone with the palette, so to Home again (Escape)
-    await user.click(screen.getByRole("button", { name: /commands/i }));
-    const palette = await screen.findByRole("dialog", { name: "Commands" });
-    await user.type(within(palette).getByRole("combobox"), "stop the phone");
-    await user.click(within(palette).getByRole("option", { name: /^Stop the phone…/ }));
-    await screen.findByRole("alertdialog", { name: "Stop this phone?" });
-    await user.keyboard("{Escape}");
-    await waitFor(() => {
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-    });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(home);
-    });
+    const givenUp = async (how: "Cancel" | "Escape", to: HTMLElement) => {
+      const ask = await screen.findByRole("alertdialog", { name: "Stop this phone?" });
+      if (how === "Cancel") await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+      else await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+      await waitFor(() => {
+        expect(to).toHaveFocus();
+      });
+    };
+    const item = async () => {
+      await user.click(screen.getByRole("menuitem", { name: "Phone" }));
+      return screen.findByRole("menuitem", { name: /^Stop…/ });
+    };
+    const row = async () => {
+      await user.click(screen.getByRole("button", { name: /commands/i }));
+      const palette = await screen.findByRole("dialog", { name: "Commands" });
+      await user.type(within(palette).getByRole("combobox"), "stop the phone");
+      return within(palette).getByRole("option", { name: /^Stop the phone…/ });
+    };
+    // the Phone menu's Stop… and the palette's Stop the phone…: each gone with its menu, so a key's goes to Home
+    (await item()).focus();
+    await user.keyboard("{Enter}");
+    await givenUp("Cancel", home);
+    expect(await row()).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    await givenUp("Escape", home);
+    // the pointer's go to the phone
+    const keys = screen.getByRole("application");
+    await user.click(await item());
+    await givenUp("Cancel", keys);
+    await user.click(await row());
+    await givenUp("Escape", keys);
   });
 
   it("goes Home at once from a phone stopped by a failure, as Stop does: no dialog", async () => {

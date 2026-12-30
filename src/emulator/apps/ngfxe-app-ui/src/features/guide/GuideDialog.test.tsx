@@ -134,6 +134,9 @@ describe("the quick guide", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+    await waitFor(() => {
+      expect(document.activeElement?.matches("[data-phone-keys]")).toBe(true);
+    });
     // the palette's: its row gone with it, so the phone
     act(() => {
       h.store.getState().setPalette(true);

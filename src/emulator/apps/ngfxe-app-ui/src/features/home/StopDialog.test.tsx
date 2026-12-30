@@ -145,6 +145,31 @@ describe("Stop's dialog", () => {
     });
   });
 
+  it("given up, gives the keyboard to the phone where a pointer asked, to its button where a key did", async () => {
+    await phone();
+    const user = person();
+    const keys = screen.getByRole("application");
+    const gone = async (to: HTMLElement) => {
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+      await waitFor(() => {
+        expect(to).toHaveFocus();
+      });
+    };
+    await user.click(within(await asked(user)).getByRole("button", { name: "Cancel" }));
+    await gone(keys);
+    await asked(user);
+    await user.keyboard("{Escape}");
+    await gone(keys);
+    const home = screen.getByRole("button", { name: "All phones" });
+    home.focus();
+    await user.keyboard("{Enter}");
+    const again = await screen.findByRole("alertdialog", { name: "Stop this phone?" });
+    await user.click(within(again).getByRole("button", { name: "Cancel" }));
+    await gone(home);
+  });
+
   it("goes Home, from a phone started on its model's page too", async () => {
     const h = await started({ tickMs: 20 }, createMockCore({ tickMs: 20 }));
     renderIn(h, <App />);
@@ -514,10 +539,10 @@ describe("Stop's dialog", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Export phone instance" })).toBeNull();
     });
-    // the phone runs on, the keyboard back where Stop was asked
+    // the phone runs on and has the keyboard, Stop asked with the pointer
     expect(h.store.getState().phone?.state).toBe("running");
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "All phones" }));
+      expect(screen.getByRole("application")).toHaveFocus();
     });
   });
 

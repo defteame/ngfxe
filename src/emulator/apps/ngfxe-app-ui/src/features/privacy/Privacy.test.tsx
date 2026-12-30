@@ -245,7 +245,10 @@ describe("Privacy where it is asked for", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-    expect(document.activeElement).toBe(within(bar).getByRole("button", { name: "Privacy" }));
+    // opened with the mouse, it leaves the keyboard to the phone
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("application"));
+    });
     // the palette's Privacy
     act(() => {
       h.store.getState().setPalette(true);

@@ -2,12 +2,12 @@
 // A dialog a menu's row opened gives the keyboard back to the menu's button, the row being gone with its menu; where the
 // button is gone too, to the first control of its card; where the menu was gone before the dialog opened, still to its
 // button; for a menu in a sheet, named by its own title, to the button that controls the sheet; and where the menu's
-// page says the keyboard goes elsewhere, there.
+// page says the keyboard goes elsewhere, there. A dialog a pointer opened gives it where the page takes it, if it does.
 
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useMenuGives, useOpenerFocus } from "./opener-focus";
+import { useMenuGives, useOpenerFocus, usePointerBack } from "./opener-focus";
 
 afterEach(() => {
   cleanup();
@@ -140,5 +140,47 @@ describe("the keyboard given back to a menu's opener", () => {
     h.rerender({ open: true });
     expect(close(h.result.current)).toBe(true);
     expect(focused()).toBe("Actions");
+  });
+});
+
+describe("the keyboard after a dialog that a pointer opened", () => {
+  it("goes where the page takes it, else to the opener; after one a key opened, to the opener", () => {
+    const { button } = card();
+    const phone = document.createElement("button");
+    phone.textContent = "Phone";
+    document.body.append(phone);
+    const from: (string | null | undefined)[] = [];
+    let takes = true;
+    const page = renderHook(() => {
+      usePointerBack((el) => {
+        from.push(el?.textContent);
+        if (takes) phone.focus();
+        return takes;
+      });
+    });
+    const h = renderHook(({ open }) => useOpenerFocus(open), { initialProps: { open: false } });
+    /** The dialog opened from the button and closed: who has the keyboard then. */
+    const after = (by: "pointer" | "key") => {
+      button.focus();
+      if (by === "pointer") fireEvent.pointerDown(button);
+      else fireEvent.keyDown(button, { key: "Enter" });
+      h.rerender({ open: true });
+      // closed by the other hand
+      if (by === "key") fireEvent.pointerDown(phone);
+      else fireEvent.keyDown(phone, { key: "Escape" });
+      button.blur();
+      expect(close(h.result.current)).toBe(true);
+      h.rerender({ open: false });
+      return focused();
+    };
+    expect(after("pointer")).toBe("Phone");
+    expect(after("key")).toBe("Actions");
+    takes = false;
+    expect(after("pointer")).toBe("Actions");
+    expect(from).toEqual(["Actions", "Actions"]);
+    // the page gone, and its say with it
+    takes = true;
+    page.unmount();
+    expect(after("pointer")).toBe("Actions");
   });
 });

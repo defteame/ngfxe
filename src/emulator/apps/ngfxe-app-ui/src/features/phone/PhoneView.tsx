@@ -19,6 +19,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { seeHeldNotices } from "@ngfxe/ui-kit/components/sonner";
 import { askFrame, laidBoxOf, UPRIGHT } from "@ngfxe/ui-kit/frame";
 import { pointerLast } from "@ngfxe/ui-kit/open-focus";
+import { usePointerBack } from "@ngfxe/ui-kit/opener-focus";
 import { fieldHasKeyboard, onOverlays, openOverlays, type OpenOverlay } from "@ngfxe/ui-kit/overlay";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
@@ -49,7 +50,7 @@ import { SoundsDialog } from "./dialogs/SoundsDialog";
 import { WaveDialog } from "./dialogs/WaveDialog";
 import styles from "./face/Face.module.css";
 import { useBars, useEscapeLeaves, useFull, useFullscreenLeft, useLying } from "./immersive";
-import { focusBack as backFrom } from "./focusBack";
+import { focusBack as backFrom, pointerBack } from "./focusBack";
 import { menuFocus } from "./menu/menuFocus";
 import { Loupe } from "./Loupe";
 import { Failure } from "./panels/Failure";
@@ -100,7 +101,7 @@ const Overlays = memo(function Overlays({ focusBack }: { focusBack: () => void }
       <KeymapEditor onCloseFocus={focusBack} />
       <OldSnapshotDialog focusBack={focusBack} />
       <EarlierRunAsk focusBack={focusBack} />
-      <StopAsk />
+      <StopAsk focusBack={backFrom} />
       <Failure />
     </>
   );
@@ -264,6 +265,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       window.removeEventListener("focusin", moved);
     };
   }, [focusStage]);
+  usePointerBack(pointerBack);
   const staged = useRef(false);
   const stageCame = useCallback(() => {
     const at = document.activeElement;

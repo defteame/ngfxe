@@ -12,8 +12,13 @@
 // its card (the list item it stood in). A menu whose page gives the keyboard elsewhere as it closes (a bar's menu
 // pressed with the pointer: back to what had it) says so with `useMenuGives`, and a window its row opened gives it back
 // the same way.
+//
+// A page with a part that takes the keyboard's keys (a running phone) says with `usePointerBack` that a dialog opened
+// with a pointer gives the keyboard there, whatever closes it; one opened with a key still gives it to its opener.
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+
+import { pointerLast } from "./open-focus";
 
 /** The element that last took the keyboard: a menu's row, gone with its menu by the time a dialog opens where the menu
  *  closes at once (no closing motion). */
@@ -77,6 +82,22 @@ function standIn(el: Element): { control: HTMLElement; gives: Gives | undefined 
   return at instanceof HTMLElement ? { control: at, gives: by } : null;
 }
 
+/** Takes the keyboard as a dialog that a pointer opened from `from` closes (null: gone, or never known); false: it goes
+ *  back to `from`. */
+type PointerBack = (from: HTMLElement | null) => boolean;
+
+let pointerBack: PointerBack | null = null;
+
+/** Has `take` asked first as each dialog that a pointer opened closes, while the page that calls this is shown. */
+export function usePointerBack(take: PointerBack): void {
+  useEffect(() => {
+    pointerBack = take;
+    return () => {
+      if (pointerBack === take) pointerBack = null;
+    };
+  }, [take]);
+}
+
 const CONTROLS =
   'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
@@ -85,6 +106,7 @@ const CONTROLS =
 export function useOpenerFocus(open: boolean): (e: Event) => void {
   const opener = useRef<ReturnType<typeof standIn>>(null);
   const card = useRef<Element | null>(null);
+  const byPointer = useRef(false);
   useEffect(() => {
     watch(document);
   }, []);
@@ -95,6 +117,7 @@ export function useOpenerFocus(open: boolean): (e: Event) => void {
     const from = a instanceof HTMLElement && a !== document.body ? a : last?.isConnected === false ? last : null;
     opener.current = from === null ? null : standIn(from);
     card.current = opener.current?.control.closest("li") ?? null;
+    byPointer.current = pointerLast();
   }, [open]);
   return (e) => {
     const o = opener.current;
@@ -109,6 +132,10 @@ export function useOpenerFocus(open: boolean): (e: Event) => void {
         e.preventDefault();
         return;
       }
+    }
+    if (byPointer.current && pointerBack?.(o?.control.isConnected ? o.control : null) === true) {
+      e.preventDefault();
+      return;
     }
     const to = o?.control.isConnected ? o.control : c?.isConnected ? c.querySelector<HTMLElement>(CONTROLS) : null;
     if (!to) return;

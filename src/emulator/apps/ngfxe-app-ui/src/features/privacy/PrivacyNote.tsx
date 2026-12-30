@@ -4,8 +4,6 @@
 // focus kept inside and given back; Escape and × close it, and on a phone's window a Close at its foot too). A chunk of
 // its own (`../../app/App.tsx` loads it on first open).
 
-import { useLayoutEffect, useRef } from "react";
-
 import {
   Dialog,
   DialogCloseFooter,
@@ -14,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@ngfxe/ui-kit/components/dialog";
+import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { diagNote } from "../../core/env";
 import { pageEnv } from "../../core/flags";
 import { PRIVACY_TITLE, privacyNotice } from "../../model/privacy/notice";
@@ -31,11 +30,7 @@ export function PrivacyNote() {
   const notice = privacyNotice(place, countsOffered());
   // a development build's diagnostics, where its environment names them (never prod's)
   const diag = diagNote(pageEnv());
-  // whoever opened it gets the keyboard back as it closes; else the running phone (a menu item, the palette)
-  const opener = useRef<Element | null>(null);
-  useLayoutEffect(() => {
-    if (open) opener.current = document.activeElement;
-  }, [open]);
+  const giveBack = useOpenerFocus(open);
   return (
     <Dialog
       open={open}
@@ -47,14 +42,11 @@ export function PrivacyNote() {
         layout="sections"
         data-privacy-dialog={place}
         onCloseAutoFocus={(e) => {
-          // Radix gives the keyboard back to a dialog's trigger alone, and this one has none
+          giveBack(e);
+          if (e.defaultPrevented || store.getState().phone === null) return;
+          // opened where nothing stays to take the keyboard back (the palette): the running phone
           e.preventDefault();
-          const o = opener.current;
-          const back =
-            o instanceof HTMLElement && o !== document.body && o.isConnected
-              ? o
-              : document.querySelector<HTMLElement>("[data-phone-keys]");
-          back?.focus({ preventScroll: true });
+          document.querySelector<HTMLElement>("[data-phone-keys]")?.focus({ preventScroll: true });
         }}
       >
         <DialogHeader>

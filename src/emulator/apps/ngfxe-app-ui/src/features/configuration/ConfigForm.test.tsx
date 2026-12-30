@@ -5,7 +5,7 @@
 // The Look row's Delete skin… asks first, as the Skins page does.
 
 import { CONFIG_ITEMS, FAMILIES, type Skin } from "@ngfxe/core";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { createMockCore, type MockOptions } from "../../core/mock";
@@ -19,6 +19,7 @@ import { defaultOptions } from "../../model/options/options";
 import { pcToolsNote } from "../../model/options/summary";
 import { lookOf, lookValue } from "../../model/skin/looks";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+import { usePointerBack } from "@ngfxe/ui-kit/opener-focus";
 import type { SoundTake } from "../../store/state";
 import { renderIn, running, runningStore, started, type Harness } from "../../test/harness";
 import { barFace, monoFace } from "../../test/skins";
@@ -1186,6 +1187,24 @@ describe("Keep captured sounds", () => {
     ask = await screen.findByRole("alertdialog", { name: "Turn off and delete the 3 captured sounds?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Delete" }));
     expect(changes.mock.calls).toEqual([[{ keep_sounds: false }]]);
+  });
+
+  it("gives the keyboard where the page has it go as the question closes, where a pointer asked", async () => {
+    const { box } = await keepingForm(1);
+    const take = vi.fn(() => true);
+    function Phone() {
+      usePointerBack(take);
+      return null;
+    }
+    render(<Phone />);
+    fireEvent.pointerDown(box);
+    box.focus();
+    fireEvent.click(box);
+    const ask = await screen.findByRole("alertdialog", { name: "Turn off and delete the captured sound?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(take.mock.calls).toEqual([[box]]);
+    });
   });
 
   it("turns off at once where it keeps none, and hides the count while off", async () => {

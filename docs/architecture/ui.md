@@ -823,6 +823,9 @@ the panel leaves it on the button that closed it; a drawer or a sheet gives it b
 (`features/phone/menu/useMenuClosed.ts`). The menus of the top bar and of the bar under the
 stage keep the same rule (`features/phone/menu/useBarMenu.ts`), and a window opened from one of their rows gives the
 keyboard back as its menu would have. The phone's own windows (a call, a message) always leave it on the phone.
+Any other window over the phone, Stop's question and the palette among them, gives it to the phone where a pointer
+opened it, whatever closes it, and back to its button where a key did (`usePointerBack`). A row the arrow keys walk, the
+browser of the phone's files and a control in a window still open have it back either way.
 
 A section of the panel that is asked for with a key takes the keyboard, so that Tab goes on inside it. One that a click
 shows beside the phone leaves it with the phone (`features/phone/menu/menuFocus.ts`).
@@ -832,7 +835,7 @@ lost at the control (`model/input/pointerFocus.ts`). It does so within the click
 no key comes between. A slider, a text field, the browser of the phone's files and a row the arrow keys walk keep it,
 and so does every control worked by the keyboard. Where the control opens a window or moves the keyboard itself, it
 stays there. A window whose script loads the first time it opens (`features/chrome/lateWindow.tsx`) leaves the keyboard
-at the control until it is there, so that it gives it back there too. A click on an empty place of the panel, or on a
+at the control until it is there, so that no key goes astray meanwhile. A click on an empty place of the panel, or on a
 control there that is off, hands it to the phone too, but where it selected words, which the next key may copy.
 
 A menu that stands over the page goes once something is sent to the phone from it: a file, a message, a call, the

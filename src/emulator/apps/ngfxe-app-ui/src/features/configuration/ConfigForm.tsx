@@ -52,6 +52,7 @@ import { RadioCard, RadioCards } from "@ngfxe/ui-kit/components/radio-card";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { PercentSlider, ValueSlider } from "@ngfxe/ui-kit/components/slider";
 import { TextLink } from "@ngfxe/ui-kit/components/text-link";
+import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { LEVEL } from "../../core/buzz";
 import { internetViaServer } from "../../core/flags";
@@ -427,8 +428,8 @@ interface ConfigFormProps {
 }
 
 /** *Keep captured sounds* turned off on a running phone that keeps `count` of them (null: not asked): they are deleted,
- *  so it asks first; Cancel leaves it on. Closed, the keyboard goes back to the checkbox `box` (a tap focuses no
- *  button in Safari, so there may be no opener to go back to). */
+ *  so it asks first; Cancel leaves it on. Closed, the keyboard goes where every window over the phone gives it, else to
+ *  the checkbox `box` (a tap focuses no button in Safari, so there may be no opener to go back to). */
 function SoundsOffAsk({
   count,
   box,
@@ -438,6 +439,7 @@ function SoundsOffAsk({
   box: string;
   onAnswer: (turnOff: boolean | null) => void;
 }) {
+  const giveBack = useOpenerFocus(count !== null);
   return (
     <AlertDialog
       open={count !== null}
@@ -447,6 +449,8 @@ function SoundsOffAsk({
     >
       <AlertDialogContent
         onCloseAutoFocus={(e) => {
+          giveBack(e);
+          if (e.defaultPrevented) return;
           e.preventDefault();
           document.getElementById(box)?.focus();
         }}
@@ -528,6 +532,7 @@ export function ConfigForm({
   // picker where it asks where)
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
+  const deletedBack = useOpenerFocus(deleting !== null);
   const picker = useApp(asksWhere);
   const running = mode === "running";
   const lle = dsp === "lle";
@@ -1568,7 +1573,9 @@ export function ConfigForm({
             onClose={() => {
               setDeleting(null);
             }}
-            onCloseFocus={() => {
+            onCloseFocus={(e) => {
+              deletedBack(e);
+              if (e.defaultPrevented) return;
               // back on Delete skin…, or on the Look select where the skin went with it
               const at = deleteButton.current?.isConnected === true ? deleteButton.current : null;
               (at ?? document.getElementById(f("look")))?.focus();

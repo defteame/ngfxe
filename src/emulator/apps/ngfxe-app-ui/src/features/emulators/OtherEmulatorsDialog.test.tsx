@@ -169,6 +169,14 @@ describe("Try other projects", () => {
     await user.keyboard("{Escape}");
     await closed();
     await waitFor(() => {
+      expect(document.activeElement?.matches("[data-phone-keys]")).toBe(true);
+    });
+    button.focus();
+    await user.keyboard("{Enter}");
+    await dialog();
+    await user.keyboard("{Escape}");
+    await closed();
+    await waitFor(() => {
       expect(document.activeElement).toBe(button);
     });
     // Help: the last item, after the roadmap
