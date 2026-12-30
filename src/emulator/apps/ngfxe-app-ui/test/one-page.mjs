@@ -30,6 +30,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
+import { pictured } from "./communicator.mjs";
 import {
   barBack,
   click,
@@ -80,6 +81,9 @@ const ITEMS = {
   hide: "[data-bar-toggle]",
 };
 
+/** The longest a real phone takes to its own first picture, ms. */
+const FIRST_PICTURE_MS = 300_000;
+
 /** What the page has of the app beside the phone, over the stage. */
 const OVER = `:is([data-pill], [data-lid-edge], [data-note-strip], [data-hint], [data-telephone-note], [data-start-line],
   [data-bar-corner], [data-stage-corner] button)`;
@@ -122,6 +126,23 @@ const READ = `(() => {
     }
     return lines;
   };
+  // the letters of an element's words, in one box: a line's own box is higher than what is written in it
+  const letters = (e) => {
+    const pen = document.createElement("canvas").getContext("2d");
+    const s = getComputedStyle(e);
+    pen.font = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(" ");
+    const m = pen.measureText(e.textContent);
+    const lines = words(e);
+    const [first, last] = [lines[0], lines.at(-1)];
+    const y = first.y + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
+    const x = Math.min(...lines.map((l) => l.x));
+    return {
+      x,
+      y,
+      w: Math.max(...lines.map((l) => l.x + l.w)) - x,
+      h: last.y + m.fontBoundingBoxAscent + m.actualBoundingBoxDescent - y,
+    };
+  };
   // a computer's bar has the phone's status and, at its end, the controls
   const bars = all("[data-status-line], [data-status-bar], [data-status-bar-end]");
   const bar = bars[0];
@@ -136,15 +157,33 @@ const READ = `(() => {
   // the keys that lie under a box, by their own shapes: a drawn key takes the pointer, one on a photo is an outline
   const outlines = all("[data-phone-keys] svg [data-key]").flatMap((e) => {
     const line = e instanceof SVGGeometryElement ? e : e.querySelector("path, rect, circle, ellipse, polygon");
-    return line === null ? [] : [{ id: e.dataset.key, line, back: line.getScreenCTM().inverse() }];
+    if (line === null) return [];
+    const [at, back] = [line.getBoundingClientRect(), line.getScreenCTM().inverse()];
+    const holds = (x, y) =>
+      x >= at.left && x <= at.right && y >= at.top && y <= at.bottom && line.isPointInFill(new DOMPoint(x, y).matrixTransform(back));
+    return [{ id: e.dataset.key, holds }];
   });
+  const keysAt = (x, y) => [
+    ...document.elementsFromPoint(x, y).flatMap((e) => (e.dataset.key === undefined ? [] : [e.dataset.key])),
+    ...outlines.filter((o) => o.holds(x, y)).map((o) => o.id),
+  ];
   const keysUnder = (r) => {
     const found = new Set();
     for (let x = r.x + 1; x <= r.x + r.w - 1; x += 4)
-      for (let y = r.y + 1; y <= r.y + r.h - 1; y += 4) {
-        for (const e of document.elementsFromPoint(x, y)) if (e.dataset.key !== undefined) found.add(e.dataset.key);
-        for (const o of outlines)
-          if (!found.has(o.id) && o.line.isPointInFill(new DOMPoint(x, y).matrixTransform(o.back))) found.add(o.id);
+      for (let y = r.y + 1; y <= r.y + r.h - 1; y += 4) for (const id of keysAt(x, y)) found.add(id);
+    return [...found];
+  };
+  const displays = all("[data-lcd], [data-sub-display]").map((e) => ({ id: e.dataset.subDisplay ?? "main", ...box(e) }));
+  // the displays and the keys that the lid's edge takes presses of, asked at its points: its box reaches past its shape
+  const taken = (e) => {
+    const r = box(e);
+    const found = new Set();
+    for (let x = r.x + 1; x < r.x + r.w; x += 2)
+      for (let y = r.y + 1; y < r.y + r.h; y += 2) {
+        if (document.elementFromPoint(x, y) !== e) continue;
+        for (const id of keysAt(x, y)) found.add(id);
+        for (const d of displays)
+          if (x - d.x > 0.5 && d.x + d.w - x > 0.5 && y - d.y > 0.5 && d.y + d.h - y > 0.5) found.add(d.id);
       }
     return [...found];
   };
@@ -167,14 +206,13 @@ const READ = `(() => {
     over: over.map((e) => ({ id: Object.keys(e.dataset).find((k) => k !== "slot") ?? e.tagName, name: (e.getAttribute("aria-label") ?? e.innerText ?? "").replace(/\\s+/g, " ").slice(0, 40), ...box(e), keys: keysUnder(box(e)), pressed: pressed(e) })),
     phone: phone === undefined ? null : box(phone),
     stage: area === undefined ? null : { way: area.dataset.closeUp ?? "whole", ...box(area) },
-    displays: all("[data-lcd], [data-sub-display]").map((e) => ({ id: e.dataset.subDisplay ?? "main", ...box(e) })),
+    displays,
     keys: all("[data-phone-keys] [data-key], [data-pill] [data-key]").map((e) => ({ id: e.dataset.key, place: e.dataset.place ?? null, pill: e.closest("[data-pill]") !== null, ...box(e) })),
-    edge: all("[data-lid-edge] button").map((e) => ({ name: e.getAttribute("aria-label"), ...box(e), keys: keysUnder(box(e)) }))[0] ?? null,
-    lid: all("[data-lid-handle], [data-lid-told]").map((e) => ({
-      id: e.dataset.lidHandle === undefined ? "word" : "handle",
-      ...box(e),
-      keys: keysUnder(box(e)),
-    })),
+    edge: all("[data-lid-edge] button").map((e) => ({ name: e.getAttribute("aria-label"), ...box(e), takes: taken(e) }))[0] ?? null,
+    lid: all("[data-lid-handle], [data-lid-told]").map((e) => {
+      const [id, is] = e.dataset.lidHandle === undefined ? ["word", letters(e)] : ["handle", box(e)];
+      return { id, ...is, keys: keysUnder(is) };
+    }),
   };
 })()`;
 
@@ -240,8 +278,7 @@ function wrongWith(at, { opens, finger, lies = 0 }) {
     if (under.length > 0) bad.push({ display: `${o.id} "${o.name}"`, is: say(o), over: say(under[0]) });
   }
   if (at.edge !== null) {
-    const under = [...at.displays.filter((k) => meet(at.edge, k)).map((k) => k.id), ...at.edge.keys];
-    if (under.length > 0) bad.push({ edge: say(at.edge), over: under });
+    if (at.edge.takes.length > 0) bad.push({ edge: say(at.edge), over: at.edge.takes });
     for (const l of at.lid) {
       const lies = [...at.displays.filter((k) => meet(l, k)).map((k) => k.id), ...l.keys];
       if (lies.length > 0) bad.push({ edge: `its ${l.id}`, is: say(l), over: lies });
@@ -953,6 +990,8 @@ export async function start(p, { die, name }) {
         s.firmwareImages.find((i) => i.why === null),
       ));
     await powerOn(p, 1, card.name);
+    // a display that stays dark for most of the start has the page's own line over it meanwhile
+    await until(() => pictured(p), FIRST_PICTURE_MS, "the phone's own picture");
     await barred(p);
     return;
   }
