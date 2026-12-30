@@ -34,6 +34,7 @@ export function LidHandle({
           className={styles.button}
           style={{ left: at.x, top: at.y, width: at.w, height: at.h }}
           data-lid-handle={side}
+          data-own-place=""
           data-told={lines > 0 ? "" : undefined}
           data-on={on === "page" ? undefined : on}
           data-lit={lit ? "" : undefined}

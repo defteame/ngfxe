@@ -38,6 +38,7 @@ const DOT = "M10 12A2 2 0 1 0 14 12A2 2 0 1 0 10 12Z";
 /** One button: its box, the side of the case it is on, and its keys in order along it, each with what a pointer has of
  *  it. */
 interface Button {
+  /** The same at every size of the phone: a size's step moves the button there is. */
   id: string;
   box: Box;
   side: CaseSide;
@@ -47,17 +48,17 @@ interface Button {
 
 /** The buttons of a scene. */
 function buttonsOf(scene: Pick<Scene, "items">): Button[] {
-  const out = new Map<string, Button>();
+  const out = new Map<string, Omit<Button, "id">>();
   for (const { places } of scene.items)
     for (const p of places) {
       if (!("key" in p) || p.pill === undefined) continue;
       const { box, side, part, on } = p.pill;
-      const id = `${side} ${String(box.x)} ${String(box.y)}`;
-      const one = out.get(id) ?? { id, box, side, on, keys: [] };
+      const at = `${side} ${String(box.x)} ${String(box.y)}`;
+      const one = out.get(at) ?? { box, side, on, keys: [] };
       one.keys[part] = { key: p.key, hit: shapeBox(p.shape) };
-      out.set(id, one);
+      out.set(at, one);
     }
-  return [...out.values()];
+  return [...out.values()].map((b) => ({ ...b, id: b.keys.map(({ key }) => key).join(" ") }));
 }
 
 const px = (v: number) => `${String(v)}px`;
@@ -134,6 +135,7 @@ function Sign({
       width={size}
       height={size}
       viewBox="0 0 24 24"
+      data-own-place=""
     >
       <path d={d} transform={lifted ? "rotate(45 12 12)" : undefined} />
     </svg>
@@ -184,7 +186,7 @@ const EdgeButton = memo(function EdgeButton({
           />
         </Tip>
       ))}
-      <span className={styles.ground}>
+      <span className={styles.ground} data-own-place="">
         {keys.map(({ key }, i) => (
           <span key={key} className={styles.half} style={placed(part(i))} />
         ))}

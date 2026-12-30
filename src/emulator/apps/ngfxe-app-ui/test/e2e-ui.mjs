@@ -17,7 +17,8 @@
 // - `motion`: what moves keeps its continuity at every frame: the phone's bar hidden and shown (its arrow and the tab
 //   at one place, the stage taking the bar's room, the phone easing, never jumping), the desktop's panel (the dock's
 //   room changed at the first frame, the panel moving in one piece within two frames of the press), the Privacy
-//   dialog's open and close, the full screen and the size steps;
+//   dialog's open and close, the full screen and the size steps, on a drawn phone and on one whose lid has a button
+//   beside it: display, case, keys, signs and that button each from where it stood;
 // - `rings`: the keyboard's focus ring in each theme and mode (2 px at least, at 3:1 on its ground) on Home's top bar,
 //   a dialog's buttons, a menu's items, the rail and the sheet's tabs;
 // - `ring-room`, `offer-room`, `line-room`, `narrower`, `scheme`, `press-fill`: see their functions.
@@ -847,10 +848,18 @@ export function uiScenes({ page, opt, url, withQuery }) {
       const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((v) => Math.round(v * 10) / 10); };
       const toggle = () => document.querySelector("[data-bar-toggle]");
       const edge = () => document.querySelector("[data-panel-edge]");
+      const all = (s) => [...document.querySelectorAll(s)].map(r).filter((b) => b[2] > 1 && b[3] > 1);
       const read = () => ({
         t: performance.now(),
         toggle: r(toggle()),
         phone: r(document.querySelector("[data-phone-keys]")),
+        // the phone's own: the display seen, the case (a drawn one's body, a photo), each key, the signs beside the case,
+        // which are to keep their size, and the button of its lid
+        display: all("[data-phone-keys] :is([data-lcd], [data-sub-display])").slice(0, 1),
+        case: all("[data-phone-keys] :is([data-drawn-fill], img)").slice(0, 1),
+        keys: all("[data-phone-keys] [data-key]:not([data-pill] *)"),
+        signs: all("[data-pill] > svg"),
+        lid: all("[data-lid-handle]"),
         dock: r(document.querySelector('aside[aria-label="Menu"]')),
         // the docked panel: what it shows, its edge, and whether the edge's line is drawn
         content: r(document.querySelector('[data-panel-edge] [data-menu="expanded"]')),
@@ -879,21 +888,45 @@ export function uiScenes({ page, opt, url, withQuery }) {
     })()`);
   const same = (a, b, eps = 0.6) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= eps);
 
-  /** A row for a change the phone eases through (`f`, its frames): it starts where it stood at the first frame after
-   *  the act and never moves more than half its way in one frame. */
+  /** The parts of a phone that a change of its size or its room moves. */
+  const PARTS = ["display", "case", "keys", "signs", "lid"];
+
+  /** A row for a change the phone eases through (`f`, its frames), as one: each of its parts starts where it stood at the
+   *  first frame after the act, to 2 px (a size lays its picture out on whole pixels), and never moves more than half its
+   *  way in one frame; the signs beside the case keep their size in all of them. `parts`: for each of a kind the longest
+   *  way, the first frame's and the largest one's move, CSS pixels. */
   const eased = (window, step, f, errors) => {
-    const at = (x) => [x.phone[0], x.phone[1], x.phone[2]];
-    const from = at(f[0]);
-    const to = at(f.at(-1));
-    const moves = f.slice(1).map((x, i) => Math.max(...at(x).map((v, k) => Math.abs(v - at(f[i])[k]))));
-    const travel = Math.max(...to.map((v, k) => Math.abs(v - from[k])));
+    const off = (a, b) => Math.max(...a.slice(0, 3).map((v, k) => Math.abs(v - b[k])));
+    const parts = {};
+    const bad = [];
+    for (const kind of PARTS) {
+      const n = f[0][kind].length;
+      if (n === 0 && f.at(-1)[kind].length === 0) continue;
+      // one that the new room has no place for, or a new one, goes nowhere: only a sign may
+      if (f.some((x) => x[kind].length !== n)) {
+        parts[kind] = `${n} of them, then ${f.at(-1)[kind].length}`;
+        if (kind !== "signs" && kind !== "lid") bad.push(kind);
+        continue;
+      }
+      const worst = [0, 0, 0];
+      for (let i = 0; i < n; i++) {
+        const at = f.map((x) => x[kind][i]);
+        const way = off(at.at(-1), at[0]);
+        const first = off(at[1], at[0]);
+        const most = Math.max(...at.slice(1).map((b, k) => off(b, at[k])));
+        [way, first, most].forEach((v, k) => (worst[k] = Math.max(worst[k], Math.round(v * 10) / 10)));
+        const still = kind !== "signs" || at.every((b) => Math.abs(b[2] - at[0][2]) <= 1);
+        if (first > 2 || most > Math.max(2, way / 2) || !still) bad.push(kind);
+      }
+      parts[kind] = worst;
+    }
     return {
       window,
       step,
-      ok: f.length > 3 && same(at(f[1]), from, 1) && (travel < 1 || Math.max(...moves) <= travel / 2),
+      ok: f.length > 3 && f[0].display.length === 1 && f[0].keys.length > 0 && bad.length === 0,
       frames: f.length,
-      travel: Math.round(travel),
-      largest_step: Math.round(Math.max(...moves) * 10) / 10,
+      parts,
+      jumps: [...new Set(bad)],
       errors,
     };
   };
@@ -1131,7 +1164,25 @@ export function uiScenes({ page, opt, url, withQuery }) {
     } finally {
       await b.close();
     }
-    return { ok: rows.length === 12 && rows.every((r) => r.ok && (r.errors ?? []).length === 0), rows };
+    // the size's steps of a phone with a photo and a lid: its button stands beside the phone's box, not in it
+    const lidded = await open(false, { skins: "poses" });
+    try {
+      await press(lidded.p, false, 'button[aria-label="Start Two-pose phone"]');
+      await until(() => running(lidded.p), 30000, "the running phone");
+      await sleep(1800);
+      for (const [step, dir] of [
+        ["larger", "1"],
+        ["smaller", "-1"],
+      ]) {
+        const f = await frames(lidded.p, `() => document.querySelector('[data-size-step="${dir}"]').click()`);
+        const row = eased("desktop-1440", `lid ${step}`, f, lidded.errors);
+        rows.push({ ...row, ok: row.ok && f[0].lid.length === 1 && row.parts.display[0] > 2 });
+        await sleep(500);
+      }
+    } finally {
+      await lidded.b.close();
+    }
+    return { ok: rows.length === 14 && rows.every((r) => r.ok && (r.errors ?? []).length === 0), rows };
   }
 
   /** The control the keyboard's focus is on: its name, its outline as computed, its box. */

@@ -189,6 +189,73 @@ describe("the phone box's motion", () => {
     expect(others[0]?.transform).toBe("translate(-10px, 0px) scale(2)");
   });
 
+  it("eases what has a place of its own from there, at its own size, whatever the box round it does", () => {
+    // a drawn phone from 1x to 2x: its display twice as wide, its case less, the sign beside it as it is, and the lid's
+    // button beside the box; one more sign that comes with the new size
+    const b = box(100, 200, 240);
+    const part = (x: number, y: number, w: number, h: number, within = b.el) => {
+      const p = box(0, 0, 0);
+      p.el.setAttribute("data-own-place", "");
+      p.layout(new DOMRect(x, y, w, h));
+      within.append(p.el);
+      return p;
+    };
+    const [display, frame, sign, lid] = [
+      { x: 140, y: 125, w: 100, h: 50 },
+      part(120, 200, 200, 338),
+      part(80, 300, 16, 16),
+      part(330, 340, 24, 48, b.host),
+    ];
+    const m = new SizeMotion(() => false);
+    m.attach(b.el, b.host, () => display);
+    m.before(true);
+    b.layout(new DOMRect(0, 100, 440, 880));
+    Object.assign(display, { x: 240, y: 225, w: 200, h: 100 });
+    frame.layout(new DOMRect(51.6, 120, 336.8, 610));
+    sign.layout(new DOMRect(20, 310, 16, 16));
+    lid.layout(new DOMRect(400, 380, 24, 48));
+    const later = part(20, 500, 16, 16);
+    m.after();
+    // the display over its old place: the box half as large, from 120, 212.5
+    const seen = (p: ReturnType<typeof box>, within = true) => {
+      const [frames, timing] = p.animate.mock.calls[0] as unknown as [{ translate: string; scale: string }[], object];
+      expect(timing).toEqual({ duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+      const now = p.el.getBoundingClientRect();
+      return frames.map(({ translate, scale }, i) => {
+        const way = i / (frames.length - 1);
+        const s = within ? 0.5 + 0.5 * way : 1;
+        const [left, top] = within ? [120 * (1 - way), 100 + 112.5 * (1 - way)] : [0, 0];
+        const [from, to] = within ? [0, 100] : [0, 0];
+        const [tx = 0, ty = 0] = translate.split(" ").map(Number.parseFloat);
+        const [sx = 0, sy = 0] = scale.split(" ").map(Number);
+        const x = left + s * (now.left + now.width / 2 - from + tx);
+        const y = top + s * (now.top + now.height / 2 - to + ty);
+        return [x, y, now.width * s * sx, now.height * s * sy];
+      });
+    };
+    const along = (from: readonly number[], to: readonly number[], n: number) =>
+      Array.from({ length: n }, (_, i) => from.map((v, k) => v + (((to[k] ?? 0) - v) * i) / (n - 1)));
+    const near = (got: number[][], want: number[][]) => {
+      expect(got).toHaveLength(want.length);
+      got.forEach((at, i) => {
+        at.forEach((v, k) => {
+          expect(Math.abs(v - (want[i]?.[k] ?? NaN)), `${String(i)}.${String(k)}`).toBeLessThan(0.05);
+        });
+      });
+    };
+    near(seen(frame), along([220, 369, 200, 338], [220, 425, 336.8, 610], 17));
+    near(seen(sign), along([88, 308, 16, 16], [28, 318, 16, 16], 17));
+    near(seen(lid, false), along([342, 364, 24, 48], [412, 404, 24, 48], 2));
+    // from where the smaller box has its place
+    near(seen(later), along([134, 416.5, 16, 16], [28, 508, 16, 16], 17));
+    // what goes as the box does is eased with it alone
+    m.before();
+    b.layout(new DOMRect(30, 100, 440, 880));
+    frame.layout(new DOMRect(81.6, 120, 336.8, 610));
+    m.after();
+    expect([b.animate, frame.animate, sign.animate].map((f) => f.mock.calls.length)).toEqual([2, 1, 2]);
+  });
+
   it("ends a pinch at a layout the window makes under the fingers, and takes another from there", () => {
     const b = box(100, 200, 300);
     const steps: number[] = [];

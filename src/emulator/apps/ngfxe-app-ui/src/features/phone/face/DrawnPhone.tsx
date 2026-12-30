@@ -291,6 +291,7 @@ const Key = memo(function Key({
       data-on={part !== undefined && part !== "centre" ? "arm" : place.on}
       data-place={out ? EDGE : undefined}
       data-down={down && !out ? "" : undefined}
+      data-own-place=""
       {...holdHandlers(ui.hands, ui, k.key, face.kinds[k.key] === "plug")}
     >
       <path className={styles.cap} d={d} />
@@ -323,7 +324,7 @@ const Art = memo(function Art({ d, grid }: { d: DrawnLayout; grid: Grid }) {
       viewBox={`0 0 ${n(d.box.w)} ${n(d.box.h)}`}
       aria-hidden="true"
     >
-      <path className={styles.body} d={outline} data-drawn-fill="" />
+      <path className={styles.body} d={outline} data-drawn-fill="" data-own-place="" />
       {e === null ? null : (
         <rect
           className={styles.earpiece}
@@ -332,10 +333,15 @@ const Art = memo(function Art({ d, grid }: { d: DrawnLayout; grid: Grid }) {
           width={n(e.w)}
           height={n(e.h)}
           rx={n(e.h / 2)}
+          data-own-place=""
         />
       )}
       {d.fold === null ? null : (
-        <path className={styles.fold} d={`M${n(body.x)} ${n(snap(d.fold, grid))}H${n(body.x + body.w)}`} />
+        <path
+          className={styles.fold}
+          d={`M${n(body.x)} ${n(snap(d.fold, grid))}H${n(body.x + body.w)}`}
+          data-own-place=""
+        />
       )}
       <rect
         className={styles.glass}
@@ -344,8 +350,11 @@ const Art = memo(function Art({ d, grid }: { d: DrawnLayout; grid: Grid }) {
         width={frame.w}
         height={frame.h}
         rx={n(Math.min(glass.r, frame.h / 2))}
+        data-own-place=""
       />
-      {mic === null ? null : <circle className={styles.mic} cx={n(mic.cx)} cy={n(mic.cy)} r={n(mic.r)} />}
+      {mic === null ? null : (
+        <circle className={styles.mic} cx={n(mic.cx)} cy={n(mic.cy)} r={n(mic.r)} data-own-place="" />
+      )}
     </svg>
   );
 });
@@ -363,8 +372,10 @@ const Disc = memo(function Disc({ d }: { d: DrawnLayout }) {
       viewBox={`0 0 ${n(d.box.w)} ${n(d.box.h)}`}
       aria-hidden="true"
     >
-      <circle className={styles.disc} cx={n(nav.cx)} cy={n(nav.cy)} r={n(nav.r)} />
-      {nav.select ? null : <circle className={styles.discBoss} cx={n(nav.cx)} cy={n(nav.cy)} r={n(nav.centre)} />}
+      <circle className={styles.disc} cx={n(nav.cx)} cy={n(nav.cy)} r={n(nav.r)} data-own-place="" />
+      {nav.select ? null : (
+        <circle className={styles.discBoss} cx={n(nav.cx)} cy={n(nav.cy)} r={n(nav.centre)} data-own-place="" />
+      )}
     </svg>
   );
 });
@@ -477,6 +488,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
       <div
         className={styles.drawnShadow}
         data-drawn-body=""
+        data-own-place=""
         style={{
           left: `${d.body.x}px`,
           top: `${d.body.y}px`,
@@ -495,6 +507,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
       {/* the side lights under the keys: an edge key stands over its light */}
       <div
         className={styles.drawnLights}
+        data-own-place=""
         style={{ left: `${d.body.x}px`, top: `${d.body.y}px`, width: `${d.body.w}px`, height: `${d.body.h}px` }}
       >
         <EdgeLights face={face} hub={hub} />

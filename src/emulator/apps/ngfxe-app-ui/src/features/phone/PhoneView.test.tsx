@@ -1301,6 +1301,15 @@ describe("the photo", () => {
       [k, true],
       [k, false],
     ]);
+    // at another size they are the same buttons, elsewhere: the page moves them there (`stage/sizeMotion.ts`)
+    const where = () => buttons.map((x) => [x.style.left, x.style.top]);
+    const [was, scale] = [where(), h.store.getState().phone?.scale ?? 0];
+    act(() => {
+      h.store.getState().setScale(scale === 1 ? 2 : 1);
+    });
+    expect([...document.querySelectorAll("[data-pill]")]).toEqual(buttons);
+    expect(buttons.every((x) => x.isConnected)).toBe(true);
+    expect(where()).not.toEqual(was);
   });
 
   it("shades a round power key, and a volume key its phone has on the front, as front keys, with no button", async () => {

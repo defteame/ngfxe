@@ -198,6 +198,18 @@ describe("the drawn phone's navigation key without arrows", () => {
   });
 });
 
+describe("the drawn phone from one size to the next", () => {
+  it("has each thing drawn marked to ease from its own old place, for its case has a least width", async () => {
+    const names = "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right send end power volup voldown".split(" ");
+    const { root, view } = await drawn(barFace(128, 128, [], names), { ...emptyStatus(), powered: true });
+    const seen = [...root.querySelectorAll(".art *, .keys *")].filter((e) => e.childElementCount === 0);
+    expect(seen.length).toBeGreaterThan(40);
+    expect(seen.filter((e) => e.closest("[data-own-place]") === null)).toEqual([]);
+    expect(root.querySelector("[data-own-place] [data-own-place]")).toBeNull();
+    view.unmount();
+  });
+});
+
 describe("the drawn communicator", () => {
   const cover = "1 2 3 4 5 6 7 8 9 * 0 # lsk rsk up down left right select send end power".split(" ");
   const face = communicatorOf(barFace(128, 128, [], cover));

@@ -39,6 +39,7 @@ function Names({ phone, scene, room }: KeyNamesProps) {
           className="absolute flex"
           style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }}
           data-key-label={keys.map((k) => face.names[k]).join(" ")}
+          data-own-place=""
         >
           <Kbd variant="tag">{text}</Kbd>
         </span>

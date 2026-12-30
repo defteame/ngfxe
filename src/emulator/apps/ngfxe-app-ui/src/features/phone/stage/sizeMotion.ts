@@ -9,6 +9,9 @@
 //   (`overDisplay`): what stands beside the phone in its box keeps its size, so the box as a whole does not grow as the
 //   phone does. Where the stage scrolls, it is first scrolled so the phone's display stands in its middle (`after`'s
 //   `recentre`): a size is about the display, not where the pointer is.
+// - What does not grow as the display does is marked (`data-own-place`) and eases from its own old place and size with
+//   it (`flipOwn`), or it would jump at the ease's first frame: the signs beside the case, which keep their size, a
+//   drawn phone's case and keys, which have a least one (`MIN_WIDTH`), and the lid's button, which stands beside the box.
 // - A pinch (`begin`, `follow`, `end`) never makes a free size: the fingers' distance ratio times `base` makes a scale,
 //   and each time it passes the next threshold the pinch's step moves on by one (`pinchStep`, with a margin against a
 //   hand's tremor). While the fingers are down the phone as it stands follows them (`pinchShown`, about the display's
@@ -30,7 +33,7 @@
 //   3). The dither's mean is the stage's colour, so nothing looks lighter or darker meanwhile.
 // - Under reduced motion none of it: each step at once, and the phone does not follow the fingers.
 
-import { flip } from "@ngfxe/ui-kit/components/motion";
+import { flip, motionEase, motionMs } from "@ngfxe/ui-kit/components/motion";
 import { laidBoxOf } from "@ngfxe/ui-kit/frame";
 
 /** How far past a step's half a pinch's scale must go to step (and back to step back), in scales. */
@@ -88,11 +91,17 @@ export interface DisplayAt extends Point {
   h: number;
 }
 
-/** The box as shown, and its display there (null: none known), in the page. */
+/** The box as shown, its display there (null: none known) and what has a place of its own, in the page. */
 interface Shown {
   box: DOMRect;
   display: DisplayAt | null;
+  own: Map<HTMLElement | SVGElement, DOMRect>;
 }
+
+/** What eases from its own old place (the file's head). */
+const OWN = "[data-own-place]";
+/** The steps in which such a part's way through its growing box is given: at most 0.2 px off between two. */
+const WAY = 16;
 
 /** How far apart two displays' proportions may be for them to be the same one. */
 const SAME = 0.01;
@@ -105,6 +114,14 @@ function overDisplay(first: Shown, last: Shown): DOMRect {
   const k = a.w / b.w;
   const { left, top, width, height } = last.box;
   return new DOMRect(a.x - (b.x - left) * k, a.y - (b.y - top) * k, width * k, height * k);
+}
+
+/** The box over where it was shown and eased into its own place, and with it what has one of its own. */
+function flipBox(el: HTMLElement, first: Shown, last: Shown | null): (Animation | null)[] {
+  if (last === null) return [];
+  const from = overDisplay(first, last);
+  const box = flip(el, from, { last: last.box });
+  return [box, ...flipOwn(el, box && from, first, last)];
 }
 
 /** A part of the phone that moves by itself: its element, and the box of what is seen of it. */
@@ -128,6 +145,54 @@ function flipParts(parts: readonly MovingPart[], places: ReadonlyMap<Element, DO
     .map(({ el, first, last, own }) =>
       first === undefined ? null : flip(el, first, { last, origin: [last.left - own.left, last.top - own.top] }),
     );
+}
+
+/** What has a place of its own eased from there in one line, at its own old size, whatever the box round it does: from
+ *  `first` to `last`, the box itself eased from `from` (null: it stands still). What was not there before keeps its size
+ *  and comes with the box. */
+function flipOwn(el: HTMLElement, from: DOMRect | null, first: Shown, last: Shown): (Animation | null)[] {
+  const ms = motionMs("--dur-size");
+  if (ms <= 0) return [];
+  const timing = { duration: ms, easing: motionEase("--ease-out") };
+  const to = last.box;
+  return [...last.own].map(([part, now]) => {
+    if (typeof part.animate !== "function" || now.width <= 0 || now.height <= 0) return null;
+    const box = from !== null && el.contains(part) ? from : to;
+    const [k, dx, dy] = [box.width / to.width, box.left - to.left, box.top - to.top];
+    const [x, y] = [now.left + now.width / 2, now.top + now.height / 2];
+    const old = first.own.get(part);
+    const was =
+      old !== undefined && old.width > 0
+        ? old
+        : {
+            left: box.left + (x - to.left) * k - now.width / 2,
+            top: box.top + (y - to.top) * k - now.height / 2,
+            width: now.width,
+            height: now.height,
+          };
+    const [wx, wy] = [was.left + was.width / 2, was.top + was.height / 2];
+    // `p` of the way: the box is moved by the rest of `dx`, `dy` and `s` of its size, about its corner; the part's middle
+    // and size are that far along their own line
+    const at = (p: number) => {
+      const s = k + (1 - k) * p;
+      const px = (v: number) => (Math.abs(v) < 0.005 ? "0px" : `${v.toFixed(2)}px`);
+      const size = (a: number, b: number) => ((a + (b - a) * p) / (b * s)).toFixed(4);
+      return {
+        translate: `${px((wx + (x - wx) * p - to.left - dx * (1 - p)) / s - (x - to.left))} ${px(
+          (wy + (y - wy) * p - to.top - dy * (1 - p)) / s - (y - to.top),
+        )}`,
+        scale: `${size(was.width, now.width)} ${size(was.height, now.height)}`,
+      };
+    };
+    const off = [wx - box.left - (x - to.left) * k, wy - box.top - (y - to.top) * k];
+    const grown = [was.width - now.width * k, was.height - now.height * k];
+    if ([...off, ...grown].every((v) => Math.abs(v) < 0.5)) return null;
+    const steps = k === 1 ? 1 : WAY;
+    return part.animate(
+      Array.from({ length: steps + 1 }, (_, i) => at(i / steps)),
+      timing,
+    );
+  });
 }
 
 /** The phone box's motion, for the box given it (`attach`). */
@@ -177,7 +242,7 @@ export class SizeMotion {
     this.#hold = hold;
   }
 
-  /** The box and its display as shown now. */
+  /** The box, its display and what has a place of its own, as shown now. */
   #shown(): Shown | null {
     const el = this.#el;
     if (!el) return null;
@@ -185,7 +250,8 @@ export class SizeMotion {
     const at = this.#display();
     const k = el.offsetWidth > 0 ? box.width / el.offsetWidth : 1;
     const display = at && { x: box.left + at.x * k, y: box.top + at.y * k, w: at.w * k, h: at.h * k };
-    return { box, display };
+    const own = (this.#host ?? el).querySelectorAll<HTMLElement | SVGElement>(OWN);
+    return { box, display, own: new Map([...own].map((part) => [part, laidBoxOf(part)])) };
   }
 
   get pinching(): boolean {
@@ -247,9 +313,7 @@ export class SizeMotion {
     if (!el || this.#still()) return;
     const last = this.#shown();
     const eased =
-      this.#parts === null || this.#sized
-        ? [last && flip(el, overDisplay(first, last), { last: last.box })]
-        : flipParts(this.#parts(), this.#places);
+      this.#parts === null || this.#sized ? flipBox(el, first, last) : flipParts(this.#parts(), this.#places);
     this.#anims = eased.filter((a) => a !== null);
     this.#marked(el, this.#anims[0] ?? null);
   }

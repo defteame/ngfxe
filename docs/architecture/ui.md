@@ -890,7 +890,9 @@ an answer, a held key stays held (`store/live.ts`'s `question`).
 
 A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every change of the phone's room or size a
 person makes eases from where the phone stood (`StageTransition`): the phone as one, or in *Screen and keys* the display
-and each key from its own place, and at a new size the display alone. What the window alone changes is laid out at once.
+and each key from its own place, and at a new size the display alone. What doesn't grow with the display is marked
+`data-own-place` and moves along with the phone from where it was, at its own size: the signs beside the case, the lid's
+button, a drawn phone's case and keys. What the window alone changes is laid out at once.
 An iPhone's Chrome gives a turned page its size in a dozen small steps: under a finger these are waited out, and what
 they came to is eased once, also where the turn shows the phone in another way (`useStageRoom` in
 `shared/layout/room.ts`). A change of shell waits while a menu, a drawer or a popover is open or a field has the

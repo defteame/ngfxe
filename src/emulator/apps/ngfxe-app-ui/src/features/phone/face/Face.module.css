@@ -49,6 +49,12 @@
   overflow: visible;
 }
 
+/* a part that eases from its own old place does so about its own middle (`../stage/sizeMotion.ts`) */
+.drawn svg [data-own-place] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 /* The keyboard focus on it: an accent ring outside its body, clear of its outline, shown while the stage has focus from
    Tab (`data-keyboard-focus`, `./DrawnPhone.tsx`); a click or tap gives the stage the keys with no ring. No shadow. */
 .drawnShadow {
