@@ -78,6 +78,7 @@ either way.
 | `nav` | the demo core: the Demo phone's navigation key with a key in its middle (`middle`), or a small stick with one (`stick`) |
 | `checks` | the demo core: the hardware models' checks a phone's wake-ups raise, in its log |
 | `relay` | the demo core: the way to the site's gateway down while the phone uses it (`down`) |
+| `saved` | the demo core: a phone whose state isn't kept (`not`), its writes refused as on a full disk |
 | `storage` | the demo core: the browser's count for the site wrong (`wrong`), which Storage… never shows |
 | `skins` | the demo core: no skins, not even the built-in one (`none`), with one of the person's own skins and a draft of it (`draft`), with two more built-in skins and one of the person's own, titled a sentence long as the built-in ones are (`long`), with a second built-in skin outlined in curves (`curves`), with the Demo Phone drawn as an SVG picture (`svg`) or lying on its side, its screen turned (`turned`), with the two-pose phone, a clamshell closed and open (`poses`), or with a phone that has a keyboard inside, which no skin fits (`communicator`) |
 | `compass` | the demo core: the Demo phone with a compass and a thermometer, its compass measuring (`measuring`) or calibrating (`calibrating`) from power-on |

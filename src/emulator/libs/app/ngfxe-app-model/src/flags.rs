@@ -686,6 +686,10 @@ pub const PARAMS: &[Param] = &[
         what: "the demo core: the way to the site's gateway down while the phone uses it (`down`)",
     },
     Param {
+        name: "saved",
+        what: "the demo core: a phone whose state isn't kept (`not`), its writes refused as on a full disk",
+    },
+    Param {
         name: "storage",
         what: "the demo core: the browser's count for the site wrong (`wrong`), which Storage… never shows",
     },
