@@ -312,10 +312,13 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     set({ builds: { ...get().builds, [build]: progress } });
   });
   const offer = (found: FirmwareFile[]) => {
-    // the model the files build (the core's table), where they belong to one
+    // the model the files build (the core's table), where they belong to one; the one whose page shows, where they
+    // build it among others (a folder with several phones' installers)
     const builds = found.flatMap((f) => f.builds);
-    const owner = get().support?.models.find((m) => m.builds.some((b) => builds.includes(b.build)))?.product ?? null;
     const { route, flow, phone } = get();
+    const owners = (get().support?.models ?? []).filter((m) => m.builds.some((b) => builds.includes(b.build)));
+    const here = route === "model" ? owners.find((m) => m.product === flow.product) : undefined;
+    const owner = (here ?? owners[0])?.product ?? null;
     // a drop goes by what it holds (firmware files dropped on Home, on another model's page, or on the desktop's
     // window): to its model's page, where the build shows them, unless a phone runs
     const elsewhere = route !== "model" || (owner !== null && owner !== flow.product);

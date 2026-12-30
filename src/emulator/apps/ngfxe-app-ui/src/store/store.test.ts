@@ -256,6 +256,37 @@ describe("the launcher's state", () => {
     expect(store.getState().variants).toEqual({});
   });
 
+  it("stays on the page of a model that files of several models build, and goes to the first from Home", async () => {
+    const core = createMockCore({ tickMs: 5 });
+    const builds = ["ab12-0100", "cd34-0200"];
+    const table = await core.firmware();
+    const one = table.models.flatMap((m) => m.builds).slice(0, 1);
+    const second = one.map((b) => ({ ...b, build: "cd34-0200" }));
+    const models = table.models.map((m) => (m.product === "CD-34" ? { ...m, builds: second } : m));
+    core.firmware = () => Promise.resolve({ ...table, models });
+    core.firmwareFiles = () =>
+      Promise.resolve([
+        { path: "both", name: "both", size: 2, what: "a folder with installers", role: "installer" as const, builds },
+      ]);
+    const { store } = await started({ tickMs: 5 }, core);
+    await store.getState().loadSupport();
+    const at = () => [
+      store.getState().route,
+      store.getState().flow.product,
+      store.getState().offered.map((f) => f.name),
+    ];
+    for (const product of ["CD-34", "AB-12"]) {
+      store.getState().openModel(product);
+      await store.getState().offerFiles([new File(["x"], "both")]);
+      expect(at()).toEqual(["model", product, ["both"]]);
+      expect(store.getState().modelView[product]).toBe("package");
+    }
+    store.getState().openModel("CD-34");
+    store.getState().goHome();
+    await store.getState().offerFiles([new File(["x"], "both")]);
+    expect(at()).toEqual(["model", "AB-12", ["both"]]);
+  });
+
   it("puts a picked camera picture and WAV into the options", async () => {
     const { store } = await started();
     store.getState().importFiles([{ file: new File(["x"], "card.png"), path: "card.png" }], "camera");
