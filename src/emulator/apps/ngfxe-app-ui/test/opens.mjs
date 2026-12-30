@@ -5,11 +5,11 @@
 // follows it: the other display and the other keys, the phone whole on its stage with nothing to scroll, the same
 // session of it, the move said. Open on a fine screen, it is as wide as the window has room for; on a phone's it is
 // close up, and lies on its side where the window stands. The button and its neighbours stand still in every window, but
-// for the button's words, longer until its first use, and the keyboard goes back to the phone after a pointer's press. In
-// the sideways window the open phone has the whole screen by itself, and the closed one the bar beside it. Paused, a
-// press moves nothing and says to resume the phone first. Its telephone is switched off and on in Actions, the phone
-// running on: the bar says it is off, and the closed phone; open, where the phone leaves its power key unanswered, the
-// row is greyed and says why.
+// for the button's words, longer until its first use: they end where they ended. The keyboard goes back to the phone
+// after a pointer's press. In the sideways window the open phone has the whole screen by itself, and the closed one the
+// bar beside it. Paused, a press moves nothing and says to resume the phone first. Its telephone is switched off and on
+// in Actions, the phone running on: the bar says it is off, and the closed phone; open, where the phone leaves its
+// power key unanswered, the row is greyed and says why.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,9 +42,9 @@ const RESUME = "Resume the phone first";
 const TELEPHONE = { row: "[data-power]", words: "Telephone on or off", wait: "Close lid first" };
 
 /** The phone as the page shows it: its pose, session and displays, its keys, the button, where the bar's controls
- *  stand, whether the phone is whole in what scrolls it (the phone itself, as its scene has it: its box holds the
- *  buttons beside the case too, whose ground may run over the edge), how far anything round it scrolls, and what the
- *  keyboard is on. */
+ *  stand, which of them is the lid's, on a phone's window where each item of its status begins, whether the phone is
+ *  whole in what scrolls it (the phone itself, as its scene has it: its box holds the buttons beside the case too,
+ *  whose ground may run over the edge), how far anything round it scrolls, and what the keyboard is on. */
 const seen = (p) =>
   p.eval(`(() => {
     const phone = document.querySelector("[data-phone-keys]");
@@ -90,6 +90,10 @@ const seen = (p) =>
         const r = e.getBoundingClientRect();
         return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10);
       }),
+      lid: shown("[data-pose-switch], [data-stage-view], [data-menu-toggle]").findIndex((e) => e.dataset.poseSwitch),
+      status: shown("[data-status-line] [data-meters] > button").map(
+        (e) => Math.round(e.getBoundingClientRect().left * 10) / 10,
+      ),
       phone: [box.left, box.top, box.width, box.height].map((v) => Math.round(v * 10) / 10),
       across: Math.round((box.width / (room.right - room.left)) * 100) / 100,
       whole:
@@ -120,15 +124,13 @@ const stands = (now, id) =>
   now.scrolls.y <= 0;
 
 /** Whether the bar stands: the button and its neighbours where they were. The button is `first` narrower by a word as
- *  it is used, its end where it was; in the narrow window its neighbours have more room by it, and move by some pixels
- *  that once. */
-const barStands = (before, after, first, narrow) =>
-  before.length === after.length &&
-  before.every(([x, y, w, h], i) => {
-    const [x2, y2, w2, h2] = after[i];
+ *  it is used, its end where it was, and nothing beside it moves. */
+const barStands = (before, after, first) =>
+  before.bar.length === after.bar.length &&
+  before.bar.every(([x, y, w, h], i) => {
+    const [x2, y2, w2, h2] = after.bar[i];
     if (!first) return x === x2 && y === y2 && w === w2 && h === h2;
-    const by = narrow ? 10 : 0.5;
-    return y === y2 && h === h2 && Math.abs(x + w - (x2 + w2)) <= by;
+    return y === y2 && h === h2 && Math.abs(x + w - (x2 + w2)) <= 0.5 && (i === before.lid || Math.abs(x - x2) <= 0.5);
   });
 
 /** The page's facts for the scene's result: the keys counted. */
@@ -180,7 +182,8 @@ export async function opensScene({ page, url, tap, shots }) {
           after.session === before.session &&
           (id !== "open" || after.across >= (ACROSS[w] ?? 0)) &&
           !after.keys.some((k) => before.keys.includes(k)) &&
-          barStands(before.bar, after.bar, first, w === UPRIGHT) &&
+          barStands(before, after, first) &&
+          (w !== UPRIGHT || before.status.join() === after.status.join()) &&
           said.length === 1 &&
           said[0] === POSES[id].said &&
           after.on === on,

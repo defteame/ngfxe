@@ -10,6 +10,10 @@
 // style sheet does that (`../../features/phone/shell/PhoneBar.module.css`); here is what the bar holds and how large the
 // gap is: `MOST` where there is the room, and never less than `LEAST`.
 //
+// The lid of a phone that opens says in full what it does until somebody has opened one, then in one short word. The
+// bar is laid out for the longer word either way, where there is room for it at all: the shorter one ends where it
+// ended, so a press on the lid moves nothing beside it, the first one too.
+//
 // Where it would be less, something of the bar goes, whole and in one order: the gauge beside the speed's figure, the
 // speed, the network's bars, all of which the menu's Status says too. What comes and goes (the camera and the microphone
 // in use or refused, a gateway that fails, *Not saved*) stands before the speed and leaves the gap as it is: where the
@@ -98,7 +102,7 @@ export interface LineHas {
 /** What the phone's bar holds: its signs and figures, never their long words. */
 export interface LineShape extends BarShape {
   form: LineForm;
-  /** The lid that stands out says in full what it does, else its short word. */
+  /** The lid that stands out says in full what it does, else its short word: the room for it is the same. */
   whole: boolean;
   /** The gap between two items, CSS pixels. */
   gap: number;
@@ -112,7 +116,8 @@ interface Forms {
   gauge: boolean;
   /** *Not saved* in words. */
   worded: boolean;
-  whole: boolean;
+  /** The lid has the room of what it says in full, whichever of its words stands there. */
+  roomy: boolean;
 }
 
 /** What goes for the items that are always there, in this order. */
@@ -133,14 +138,14 @@ const ROOM: readonly Pick<Forms, "gone" | "gauge" | "worded">[] = [
 ];
 
 /** The bar's items in their order. */
-function itemsOf(has: LineHas, { gone, gauge, worded, whole }: Forms): LineItem[] {
+function itemsOf(has: LineHas, { gone, gauge, worded, roomy }: Forms): LineItem[] {
   return [
     ...(gone.includes("network") ? [] : ["network" as const]),
     ...(has.placed === true ? ["signs" as const] : []),
     ...(has.unsaved === true ? [worded ? ("unsaved" as const) : ("mark" as const)] : []),
     ...(has.failed === true || gone.includes("speed") ? [] : [gauge ? ("speed" as const) : ("number" as const)]),
     ...(has.diag === true ? ["diag" as const] : []),
-    ...(has.lid === true ? [whole ? ("told" as const) : ("move" as const)] : []),
+    ...(has.lid === true ? [roomy ? ("told" as const) : ("move" as const)] : []),
     "view",
     "app",
   ];
@@ -157,15 +162,14 @@ export function lineShape(form: LineForm, room: number, has: LineHas = {}): Line
   };
   // the bar as it stands while the phone runs, without what comes and goes: that gives the gap
   const calm: LineHas = { ...has, failed: false, placed: false, unsaved: false };
-  // the longer word stands only where it fits with nothing gone but the gauge, and in the row alone
-  const whole =
+  // the longer word has its room where it fits with nothing gone, in the row alone; the short one stands in the same
+  const roomy =
     has.lid === true &&
-    has.told === true &&
     form === "row" &&
-    gapOf(calm, { gone: [], gauge: false, worded: false, whole: true }) >= LEAST[form];
-  const stands = LESS.map((f): Forms => ({ ...f, worded: false, whole }));
+    gapOf(calm, { gone: [], gauge: true, worded: false, roomy: true }) >= LEAST[form];
+  const stands = LESS.map((f): Forms => ({ ...f, worded: false, roomy }));
   const usual = stands.find((f) => gapOf(calm, f) >= LEAST[form]) ??
-    stands.at(-1) ?? { gone: [], gauge: false, worded: false, whole };
+    stands.at(-1) ?? { gone: [], gauge: false, worded: false, roomy };
   // where even the last is too long the gap alone gets less
   const gap = Math.min(MOST[form], gapOf(calm, usual));
   let forms = usual;
@@ -174,7 +178,7 @@ export function lineShape(form: LineForm, room: number, has: LineHas = {}): Line
       gone: [...new Set([...usual.gone, ...f.gone])],
       gauge: usual.gauge && f.gauge,
       worded: f.worded,
-      whole,
+      roomy,
     }));
     forms = tries.find((f) => gapOf(has, f) >= gap - 0.01) ?? tries.at(-1) ?? usual;
   }
@@ -191,7 +195,7 @@ export function lineShape(form: LineForm, room: number, has: LineHas = {}): Line
     cell: false,
     hint: false,
     size: false,
-    whole,
+    whole: roomy && has.told === true,
     gap: Math.min(gap, gapOf(has, forms)),
   };
 }

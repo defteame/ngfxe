@@ -766,10 +766,11 @@ On a phone that opens (a face whose positions lead to one another) the controls 
 *Lid* (`features/phone/shell/PoseSwitch.tsx`): quiet as the others, one word open and closed, so nothing beside it
 moves; its sign, name and tooltip say what a press does (*Open lid*, *Close lid*). Until the person has opened or closed
 a phone once in this browser it is in the accent colour and says it in full where there is room (`told` in
-`registry/stage.tsx`); nothing in a bar is ever filled. The same is in the Phone menu and the palette. The View menus
-list the positions only where one button does not go through all of them. Pressed while the phone starts, the lid moves
-as soon as the phone runs. Until then *Lid* and the handle on the case look pressed, and a second press takes it back
-(`PhoneSession.poseWaits`).
+`registry/stage.tsx`); on a phone's window the room of those words stays the lid's, so the first press moves nothing
+beside it either (`shared/layout/line.ts`). Nothing in a bar is ever filled. The same is in the Phone menu and the
+palette. The View menus list the positions only where one button does not go through all of them. Pressed while the
+phone starts, the lid moves as soon as the phone runs. Until then *Lid* and the handle on the case look pressed, and a
+second press takes it back (`PhoneSession.poseWaits`).
 
 The bar on a phone's window is the same for every phone: the network's bars and the speed at its start, then *Lid*
 where the phone opens, *View* and the app's button before its end, each control its sign and its word (`barItems`, read
@@ -779,7 +780,7 @@ word.
 
 Every bar under or beside the stage is spaced by one rule: there is one gap between any two neighbours, the arrow
 included, from what one draws to what the next does. An item is as long as what it draws, a sign as what it fills of its
-square (`features/chrome/BarSigns.module.css`), and no room is kept for words that are not there. A line between two
+square (`features/chrome/BarSigns.module.css`), and no gap is wider for words that are not there. A line between two
 groups stands in the middle of a gap. What is free is in one place: on a larger window at the bar's start, where the hint
 stands, on a phone's between the status and the controls. The speed stands there, the last of its group, since its figure
 changes its length: so nothing moves with it. `METERS` (`registry/meters.tsx`) is written in that order, from the end

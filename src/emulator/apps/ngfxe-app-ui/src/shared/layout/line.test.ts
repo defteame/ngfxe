@@ -40,10 +40,18 @@ describe("the phone's bar as a row", () => {
     expect(held("row", 343, { ...LID, ...DIAG })).toBe("network, gauge, lid");
   });
 
-  it("says in full what a lid nobody has used does, where that takes no more than the gauge", () => {
+  it("says in full what a lid nobody has used does, where nothing goes for it", () => {
     expect(held("row", 320, TOLD)).toBe("network, gauge, lid");
-    expect(held("row", 343, TOLD)).toBe("network, speed, Open lid");
+    expect(held("row", 343, TOLD)).toBe("network, gauge, lid");
     expect(held("row", 360, TOLD)).toBe("network, gauge, Open lid");
+  });
+
+  it("stands as it stood once the lid is used: the same gap, and the same items beside it", () => {
+    for (const more of [{}, DIAG, { placed: true }, { unsaved: true }, { failed: true }])
+      for (let w = 320; w <= 640; w += 1) {
+        const [told, used] = [TOLD, LID].map((lid) => on("row", w, { ...lid, ...more }));
+        expect({ ...told, whole: false }, `${String(w)} ${JSON.stringify(more)}`).toEqual(used);
+      }
   });
 
   it("has what is live or wrong before the speed, or in the network's place", () => {
