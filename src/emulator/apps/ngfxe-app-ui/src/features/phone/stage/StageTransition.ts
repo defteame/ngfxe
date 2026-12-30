@@ -30,10 +30,7 @@ export class StageTransition implements RoomKeeper {
   #docked = false;
 
   constructor(setScale: (n: number | "fit") => void, still: () => boolean = reducedMotion) {
-    // a step between two scales is the fit's own
-    this.motion = new SizeMotion(still, (n) => {
-      setScale(Number.isInteger(n) ? n : "fit");
-    });
+    this.motion = new SizeMotion(still, setScale);
   }
 
   /** The menu docked beside the stage, or not (the stage says so as it lays itself out). */

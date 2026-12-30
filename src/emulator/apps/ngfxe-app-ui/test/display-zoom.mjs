@@ -378,7 +378,7 @@ export async function displayZoom({ page, url, opt }) {
             const mid = side(c, -30);
             const holds = shareAt(fit, mid);
             const before = await read();
-            const during = await two(side(mid, -30), side(mid, 30), side(mid, -66), side(mid, 66));
+            const during = await two(side(mid, -30), side(mid, 30), side(mid, -79), side(mid, 79));
             if (during.left === null) wrong("two fingers: nothing goes with them");
             if (JSON.stringify(during.canvas) !== JSON.stringify(before.canvas))
               wrong("two fingers: drawn anew on the way");

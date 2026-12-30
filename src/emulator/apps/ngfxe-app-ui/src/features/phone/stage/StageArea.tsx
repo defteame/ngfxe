@@ -105,6 +105,7 @@ import { NoteStripContext, useNoteStrip } from "./NoteStrip";
 import { HeldBox, heldBox, heldRoom } from "./held";
 import { pinchSizes, useDensity, useGlass, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
+import { phoneHold } from "./phoneHold";
 import { seenScreen } from "./stageGeometry";
 import { LidEdge } from "./LidEdge";
 import { TapArea } from "./TapArea";
@@ -468,21 +469,24 @@ export function StageArea({
     },
     [store],
   );
-  // the box, its holder (which follows a pinch) and its display in its own pixels (the centre of every size)
+  // the box, its holder (which follows two fingers), its display in its own pixels and what the fingers hold
   useLayoutEffect(() => {
     const b = box.current;
-    transition.motion.attach(b, b?.parentElement ?? null, () => {
+    const lcdAt = () => {
       const lcd = laidBoxOf(seenScreen(b));
       const at = laidBoxOf(b);
       if (!lcd || !at || !b || b.offsetWidth === 0) return null;
       const k = at.width / b.offsetWidth;
       const [w, h] = [lcd.width / k, lcd.height / k];
       return { x: (lcd.left - at.left) / k + w / 2, y: (lcd.top - at.top) / k + h / 2, w, h };
-    });
+    };
+    const scroller = area.current?.querySelector<HTMLElement>("[data-phone-scroll]") ?? null;
+    const hold = b && scroller && phoneHold(b, scroller, () => seenScreen(b));
+    transition.motion.attach(b, b?.parentElement ?? null, lcdAt, null, hold);
     return () => {
       transition.motion.attach(null);
     };
-  }, [transition, box]);
+  }, [transition, area, box]);
   useSizeGestures(area, stepSize, core, phoneUi, transition.motion, pinchSizes(phone));
   // the keyboard's focus on the phone as drawn, with where typing goes marked on it
   const { stageCame } = phoneUi;

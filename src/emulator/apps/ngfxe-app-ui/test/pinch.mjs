@@ -6,6 +6,8 @@
 // ends it at the size the phone has then; and so do the page hidden, the window left and a touch the system takes. A
 // call that comes, its window over the stage, leaves the fingers their pinch or ends it, no more. After each the holder
 // is as it was, a finger alone is no second one, and the pen touches the display at its own pixel.
+// Two fingers move the phone as well: what is between them stays there, larger, smaller or only moved, its own edges no
+// further than the stage's; and closed again they come back to Fit itself.
 //
 // The fingers are the page's own events in every browser (pointer events, and the touch events that carry both places):
 // no driver but Chrome's moves two (`size-control.mjs` pinches with those).
@@ -69,10 +71,26 @@ const FACTS = `(() => {
   const b = document.querySelector("[data-phone-keys]");
   const h = b.closest("[data-scene-host]");
   const r = document.querySelector("[data-phone-keys] [data-lcd] canvas").getBoundingClientRect();
-  return { scale: s.scale, size: s.size, holder: ["scale", "transition", "transform-origin", "will-change"].map((n) => h?.style.getPropertyValue(n)).filter(Boolean).join("; "), k: Number(h?.style.scale || 1),
+  return { scale: s.scale, size: s.size, holder: ["scale", "translate", "transition", "transform-origin", "will-change"].map((n) => h?.style.getPropertyValue(n)).filter(Boolean).join("; "), k: Number(h?.style.scale || 1),
     eases: b.getAnimations().length, marked: b.hasAttribute("data-easing"), keys: s.keys_down.length,
     display: [r.left, r.top, r.width, r.height] };
 })()`;
+
+/** How far the phone still goes each way on the page, px: right, down, left and up (what of it is past the stage's left,
+ *  top, right and bottom edge), as the stage is scrolled and as its box is seen. The stage may lie turned. */
+const ROOM = `(() => {
+  const s = document.querySelector("[data-phone-scroll]");
+  const [x, y] = [s.scrollLeft, s.scrollTop];
+  const [w, h] = [s.scrollWidth - s.clientWidth - x, s.scrollHeight - s.clientHeight - y];
+  const e = s.getBoundingClientRect();
+  const b = document.querySelector("[data-phone-keys]").getBoundingClientRect();
+  const q = ((${QUARTERS} % 4) + 4) % 4;
+  return { scroll: [[x, y, w, h], [h, x, y, w], [w, h, x, y], [y, w, h, x]][q],
+    box: [e.left - b.left, e.top - b.top, b.right - e.right, b.bottom - e.bottom] };
+})()`;
+
+/** Whether the display is larger in one of these facts than in the other: Fit may stand between two scales. */
+const larger = (a, b) => Math.max(a.display[2], a.display[3]) > Math.max(b.display[2], b.display[3]) * 1.02;
 
 /** `how` done, and the ease that comes of it held at its first and its last moment: the display's box at each. Null: none
  *  comes. Waited for in the page, as on a busy computer it is over before the driver's next word. */
@@ -189,10 +207,13 @@ export async function pinchScene({ page, url, browser }) {
     const whole = (f) => Number.isInteger(f.scale);
     const lift = (type, ...ids) => `window.__hands.up(${[type, ...ids].map((x) => j(x)).join(", ")})`;
 
-    /** The phone brought back to the size it began at, by two fingers. */
-    const small = async (scale) => {
-      for (let i = 0; i < 4 && (await facts()).scale > scale; i++) {
-        await spread(0.4);
+    /** The phone brought back to the size it began at, by two fingers: no closer than that, as a whole size may stand
+     *  below Fit. The size follows them once their distance has changed by a tenth. */
+    const small = async () => {
+      for (let i = 0; i < 4; i++) {
+        const now = await facts();
+        if (!larger(now, first)) break;
+        await spread(Math.max(0.4, (0.9 * first.display[2]) / now.display[2]));
         await ended(lift("touchend", 1, 2));
       }
       return facts();
@@ -202,7 +223,7 @@ export async function pinchScene({ page, url, browser }) {
     const first = await still();
     const out = await spread(1.9);
     const follows = out.seen.every(
-      (f, i, all) => f.scale === first.scale && f.eases === 0 && (i === 0 || f.k > all[i - 1].k),
+      (f, i, all) => f.scale === first.scale && f.eases === 0 && (i === 0 || f.k > all[i - 1].k || f.k === 1),
     );
     const one = await ended(lift("touchend", 1));
     await hands(`move(${j(out.place(2, 3))})`);
@@ -216,7 +237,7 @@ export async function pinchScene({ page, url, browser }) {
         one.joins &&
         one.ease !== null &&
         whole(one.then) &&
-        one.then.scale > first.scale &&
+        larger(one.then, first) &&
         near(alone.display, one.then.display, 0.1) &&
         alone.keys === 0,
       follows,
@@ -229,7 +250,7 @@ export async function pinchScene({ page, url, browser }) {
     const back = await ended(lift("touchend", 2, 1));
     steps.push({
       name: "pinched back",
-      ok: back.clean && back.joins && back.then.scale < inward.before.scale,
+      ok: back.clean && back.joins && larger(inward.before, back.then),
       ...back,
     });
 
@@ -292,7 +313,7 @@ export async function pinchScene({ page, url, browser }) {
       ["the touch taken", lift("touchcancel", 1, 2), null],
       ["what they were on gone", lift("gone", 1, 2), null],
     ]) {
-      await small(first.scale);
+      await small();
       const s = await spread(1.6);
       const e = await ended(how);
       if (after !== null) await p.eval(`(${after}, ${lift("touchend", 1, 2)}, true)`);
@@ -305,10 +326,10 @@ export async function pinchScene({ page, url, browser }) {
           e.clean &&
           e.joins &&
           whole(e.then) &&
-          e.then.scale > s.before.scale &&
+          larger(e.then, s.before) &&
           next.now.k < 1 &&
           n.clean &&
-          n.then.scale <= e.then.scale &&
+          !larger(n.then, e.then) &&
           n.then.keys === 0,
         ...e,
         next: next.now,
@@ -317,7 +338,7 @@ export async function pinchScene({ page, url, browser }) {
     }
 
     // the pen right after a pinch, the phone at the size it came to: each tap a dot at its own pixel
-    await small(first.scale);
+    await small();
     await spread(1.4);
     const pinched = await ended(lift("touchend", 1, 2));
     const q = await p.eval(QUARTERS);
@@ -339,14 +360,16 @@ export async function pinchScene({ page, url, browser }) {
         return at;
       })()`);
     const dots = [];
-    for (const [px, py] of [
-      [320, 200],
-      [250, 120],
-      [390, 240],
-      [300, 90],
-    ]) {
+    const seen = ([px, py]) => {
       const c = on(px, py);
-      if (c.x < stage[0] + 4 || c.x > stage[2] - 4 || c.y < stage[1] + 4 || c.y > stage[3] - 4) continue;
+      return c.x > stage[0] + 4 && c.x < stage[2] - 4 && c.y > stage[1] + 4 && c.y < stage[3] - 4;
+    };
+    const pixels = [110, 180, 250, 320, 390, 460, 530].flatMap((px, i) =>
+      [60, 120, 180, 240].map((py) => [px + (i % 2) * 7, py]),
+    );
+    const chosen = pixels.filter(seen).filter((_, i, all) => i % Math.max(1, Math.floor(all.length / 4)) === 0);
+    for (const [px, py] of chosen.slice(0, 4)) {
+      const c = on(px, py);
       await hands(`down(${j({ id: 1, ...c })})`);
       await sleep(60);
       await hands(`up("touchend", 1)`);
@@ -367,7 +390,7 @@ export async function pinchScene({ page, url, browser }) {
       ["two fingers on the display at once", 15, 40],
       ["two fingers on the display, the second late", 150, 280],
     ]) {
-      const from = await small(first.scale);
+      const from = await small();
       const [a, b] = [
         [180, py],
         [460, py],
@@ -396,7 +419,7 @@ export async function pinchScene({ page, url, browser }) {
           e.clean &&
           e.joins &&
           whole(e.then) &&
-          e.then.scale > from.scale &&
+          larger(e.then, from) &&
           e.then.keys === 0 &&
           are[1] === were[1] &&
           (wait < 40 ? are[0] === were[0] : are[0] - were[0] <= 25),
@@ -405,8 +428,92 @@ export async function pinchScene({ page, url, browser }) {
         ...e,
       });
     }
+    // as large as it gets, then moved by two fingers whose distance changes no more than a hand's does; smaller while
+    // they move; past its edges; and closed until it is as at first
+    await small();
+    for (let i = 0; i < 3; i++) {
+      await spread(1.9);
+      await ended(lift("touchend", 1, 2));
+    }
+    /** Two fingers `by` from where they come down, their distance `times` as large in the end and `shake` px off between. */
+    const drag = async (way, times = 1, shake = 0) => {
+      const at = await p.eval(PLACES);
+      if (at === null) throw new Error("no place for two fingers to move the phone from");
+      const by = way((await p.eval(ROOM)).scroll);
+      const mid = [(at.a.x + at.b.x) / 2, (at.a.y + at.b.y) / 2];
+      const place = (id, t, off) => {
+        const from = id === 1 ? at.a : at.b;
+        const k = 1 + (times - 1) * t + off / at.d;
+        return { id, x: mid[0] + (from.x - mid[0]) * k + by[0] * t, y: mid[1] + (from.y - mid[1]) * k + by[1] * t };
+      };
+      const before = { ...(await facts()), room: await p.eval(ROOM) };
+      await hands(`down(${j(place(1, 0, 0))}, ${j(place(2, 0, 0))})`);
+      for (let i = 1; i <= 10; i++) {
+        const off = i === 10 ? 0 : shake * (i % 2 ? 1 : -1);
+        await hands(`move(${j(place(1, i / 10, off))}, ${j(place(2, i / 10, off))})`);
+        await sleep(16);
+      }
+      const held = { ...(await facts()), room: await p.eval(ROOM) };
+      const e = await ended(lift("touchend", 1, 2));
+      return { by, before, held, e, after: await p.eval(ROOM), mid, to: [mid[0] + by[0], mid[1] + by[1]] };
+    };
+    const quiet = (d) => d.e.clean && d.e.joins && d.e.then.keys === 0;
+    // a way there is room for on the page: to the right and down, or else to the left and up
+    const roomy = (most) => (room) =>
+      [0, 1].map((i) => {
+        const [more, less] = [room[i], room[i + 2]];
+        return more >= less ? Math.min(most, Math.floor(more / 2)) : -Math.min(most, Math.floor(less / 2));
+      });
+    const moved = await drag(roomy(60), 1, 5);
+    const there = moved.before.display.map((v, i) => v + (moved.by[i] ?? 0));
+    steps.push({
+      name: "moved by two fingers",
+      ok:
+        quiet(moved) &&
+        moved.by.some((v) => v !== 0) &&
+        moved.held.k === 1 &&
+        near(moved.held.display, there, 1) &&
+        near(moved.e.then.display, there, 1) &&
+        moved.e.then.scale === moved.before.scale,
+      there,
+      ...moved,
+    });
+    // the place between them, in shares of the display, before and after
+    const shares = ([x, y, w, h], [px, py]) => [(px - x) / w, (py - y) / h];
+    const both = await drag(roomy(30), 0.72);
+    const was = shares(both.before.display, both.mid);
+    const [x, y, w, h] = both.e.then.display;
+    const off = [x + was[0] * w - both.to[0], y + was[1] * h - both.to[1]];
+    const free = [0, 1].map((i) => both.held.room.box[i] > 0 && both.held.room.box[i + 2] > 0);
+    steps.push({
+      name: "smaller while they move",
+      ok:
+        quiet(both) &&
+        larger(both.before, both.e.then) &&
+        free.some(Boolean) &&
+        off.every((v, i) => !free[i] || Math.abs(v) <= 1.5),
+      off,
+      free,
+      ...both,
+    });
+    const ends = [];
+    for (const dir of [1, -1]) {
+      const d = await drag(() => [2500 * dir, 2500 * dir]);
+      const side = dir > 0 ? 0 : 2;
+      // as they lift it stays where they had it, the stage scrolled to its end: WebKit scrolls by whole pixels
+      ends.push({
+        ok:
+          quiet(d) &&
+          near(d.held.display, d.e.then.display, 1) &&
+          d.after.scroll.slice(side, side + 2).every((v) => v < 1.5),
+        ...d,
+      });
+    }
+    steps.push({ name: "moved past its edges", ok: ends.every((d) => d.ok), ends });
+    const fit = await small();
+    steps.push({ name: "closed to Fit", ok: fit.size === "fit" && near(fit.display, first.display, 0.5), fit, first });
     // a call that comes while the fingers are down: its window asked for over the stage, then the phone ringing
-    await small(first.scale);
+    await small();
     const calls = await spread(1.4);
     await menuSection(p, "actions");
     await clickSettled(p, "button", "Incoming call");
@@ -418,7 +525,7 @@ export async function pinchScene({ page, url, browser }) {
     const rung = await ended(lift("touchend", 1, 2));
     steps.push({
       name: "a call under the fingers",
-      ok: rung.clean && rung.joins && whole(rung.then) && rung.then.scale > calls.before.scale && rung.then.keys === 0,
+      ok: rung.clean && rung.joins && whole(rung.then) && larger(rung.then, calls.before) && rung.then.keys === 0,
       call: rings.phone.call,
       during,
       ...rung,

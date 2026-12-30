@@ -199,7 +199,8 @@ upright and once for sideways.
   there, since the keys of its picture are too small for a finger. The 7710 starts whole, and with *Screen and keys*
   once your phone is on its side. *Upright* in *View* puts the display in the middle and the keys under it.
 - Spread two fingers on the display to make it larger, or turn the mouse wheel over it with Ctrl held. The keys stay as
-  they are. Two fingers move the larger display, and one finger presses it as before. *Fit* in *View* brings it back.
+  they are. Two fingers move the larger display, and one finger presses it as before. With *Whole phone* two fingers do
+  the same with the phone. *Fit* in *View* brings it back, and so do two fingers drawn together.
 - On a computer, the mouse wheel over the display presses the up and down keys. Once the display is larger than its
   place, the wheel scrolls it.
 - *ABC 123* shows the 9500's letters, and *Arrows* goes back to the keys for getting about. Tap Shift, Ctrl or Chr once
