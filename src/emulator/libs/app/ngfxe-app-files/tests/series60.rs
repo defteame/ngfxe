@@ -260,6 +260,17 @@ fn a_card_s_folders_have_the_phone_s_names_too() {
         "Memory card › Sound clips › Trip",
     ];
     assert_eq!(words, want);
+
+    // a phone that isn't a Series 60 one, by the letter it has for the card, shows them as they are on the card
+    r.card_drive(Some('D'));
+    let v = r.view();
+    let of_card = v.folders.iter().filter(|f| f.held.card);
+    let words: Vec<&str> = of_card.map(|f| f.held.words.as_str()).collect();
+    assert_eq!(
+        words,
+        ["Memory card", "Memory card › Sounds", "Memory card › Sounds › Trip"]
+    );
+    assert_eq!(listed(&v.files)[..5], PHONE, "the phone's own as before");
 }
 
 /// What a computer may change in the phone's own memory: the folders in `Nokia`, the ones the phone counts on kept, and the

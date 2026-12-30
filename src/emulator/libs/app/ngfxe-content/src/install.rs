@@ -681,13 +681,21 @@ impl Install {
         }
     }
 
+    /// Where the content lands, in the phone's words: a file that goes by its kind, on the drive it went to.
+    #[must_use]
+    pub fn lands(&self) -> &str {
+        let on_card = self.drive.as_ref().is_some_and(DrivePut::on_card);
+        let card = self.plan.recipe.card_folder().filter(|_| on_card);
+        card.map_or(self.plan.lands.as_str(), |c| c.lands)
+    }
+
     /// Where the content is, and the person's steps; what the phone's installer asked them is answered by now.
     fn done(&self) -> String {
         let p = &self.plan;
         let mut s = if self.hands_over() {
             format!("{}: sent to the phone", p.title)
         } else {
-            format!("{}: in {}", p.title, p.lands)
+            format!("{}: in {}", p.title, self.lands())
         };
         let asked = matches!(p.recipe, InstallRecipe::PcSuiteFile { open: true, .. });
         if !asked && !p.after.is_empty() {

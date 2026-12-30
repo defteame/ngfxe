@@ -199,6 +199,11 @@ impl DrivePut {
         join(&self.folder, &self.name)
     }
 
+    /// Whether it goes by its kind and the phone's memory card is where it is, or goes.
+    pub(crate) fn on_card(&self) -> bool {
+        matches!(&self.to, DriveTo::Kind { card: Some(card), .. } if *card == self.folder)
+    }
+
     /// Whether the phone's installer has the file: no failure of a job is the install's any more.
     pub(crate) fn given(&self) -> bool {
         self.at == At::Look

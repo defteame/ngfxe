@@ -11,7 +11,7 @@
 //! both and opens a program on its own.
 
 use ngfxe_desc::Ev;
-use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Route, Transport, UserStep};
+use ngfxe_desc::content::{CardFolder, ContentCaps, ContentKind, InstallRecipe, Route, Transport, UserStep};
 
 /// What a phone's person does with what came into its Inbox, in the phone's words.
 pub(crate) struct Opened {
@@ -68,7 +68,8 @@ pub(crate) const fn inbox(transport: Transport, ev: Ev, opened: &Opened) -> [Rou
 }
 
 /// The folders of the phone's own drive that its people see as *My files*: a build's names for them. On a card a file goes
-/// where one put there with the phone off goes, by the same names on every phone.
+/// where one put there with the phone off goes, by the same names on every phone; the phone's File manager shows the card's
+/// folders by those \[C:run: a 7710 of 2.300 with a song in `D:\Sounds`\].
 pub(crate) struct MyFiles {
     /// Pictures.
     pub(crate) images: &'static str,
@@ -85,6 +86,9 @@ pub(crate) struct MyFiles {
 /// The routes by PC Suite's service over `transport`: programs (`apps`: how they are known to go, and what the phone's
 /// installer asks), opened in the folder of its own drive they are put into and left there by the phone, and files.
 pub(crate) const fn drives(transport: Transport, my: &MyFiles, (apps, asks): (Ev, &'static [UserStep])) -> [Route; 13] {
+    const fn onto(path: &'static str, lands: &'static str) -> Option<CardFolder> {
+        Some(CardFolder { path, lands })
+    }
     const fn put(
         kind: ContentKind,
         (transport, ev): (Transport, Ev),
@@ -100,11 +104,13 @@ pub(crate) const fn drives(transport: Transport, my: &MyFiles, (apps, asks): (Ev
                 card: match kind {
                     _ if app => None,
                     ContentKind::Jpeg | ContentKind::Gif | ContentKind::Png | ContentKind::Bmp | ContentKind::Wbmp => {
-                        Some("D:\\Images")
+                        onto("D:\\Images", "Memory card › Images")
                     }
-                    ContentKind::Midi | ContentKind::Amr | ContentKind::Mp3 | ContentKind::Aac => Some("D:\\Sounds"),
-                    ContentKind::ThreeGp => Some("D:\\Videos"),
-                    _ => Some("D:"),
+                    ContentKind::Midi | ContentKind::Amr | ContentKind::Mp3 | ContentKind::Aac => {
+                        onto("D:\\Sounds", "Memory card › Sounds")
+                    }
+                    ContentKind::ThreeGp => onto("D:\\Videos", "Memory card › Videos"),
+                    _ => onto("D:", "Memory card"),
                 },
                 phone,
                 open: app,

@@ -164,6 +164,18 @@ pub enum FsFolder {
 
 impl FactValue for FsFolder {}
 
+/// A folder of the memory card, and what a person finds it by.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct CardFolder {
+    /// Its path, by the letter the phone has for the card's drive (`E:\\Images`; `E:`: the card's top).
+    pub path: &'static str,
+    /// Where the person finds a file in it, in the phone's words (`"Memory card › Images"`).
+    pub lands: &'static str,
+}
+
+impl FactValue for CardFolder {}
+
 /// How a PC hands one kind of content over (the operations `ngfxe-content` plans).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -218,9 +230,8 @@ pub enum InstallRecipe {
     /// A file put on one of the phone's drives by PC Suite's service, which shows them: into `card` on the memory card
     /// where one is in and has room, else into `phone` in the phone's own memory; or into the folder a person chose.
     PcSuiteFile {
-        /// The folder on the memory card, by the letter the phone has for the card's drive (`E:\\Images`; `E:`: its top);
-        /// `None`: always the phone's own memory.
-        card: Option<&'static str>,
+        /// The folder on the memory card; `None`: always the phone's own memory.
+        card: Option<CardFolder>,
         /// The folder in the phone's own memory, from the top of its drive.
         phone: &'static str,
         /// The phone opens it there (a program: its installer comes up and asks its person). Not in a folder a person
@@ -246,13 +257,18 @@ impl InstallRecipe {
         matches!(self, InstallRecipe::PcSuiteFile { card: Some(_), .. })
     }
 
+    /// The folder on the memory card that a file goes into where a card is in and has room.
+    pub const fn card_folder(self) -> Option<CardFolder> {
+        match self {
+            InstallRecipe::PcSuiteFile { card, .. } => card,
+            _ => None,
+        }
+    }
+
     /// The letter the phone has for its memory card's drive (`E:`), of a route onto the card; `None` too where the route's
     /// folder begins with no drive.
     pub fn card_drive(self) -> Option<&'static str> {
-        let InstallRecipe::PcSuiteFile { card, .. } = self else {
-            return None;
-        };
-        let drive = card?.split('\\').next()?;
+        let drive = self.card_folder()?.path.split('\\').next()?;
         matches!(drive.as_bytes(), [b'A'..=b'Z', b':']).then_some(drive)
     }
 
@@ -368,7 +384,8 @@ pub struct Route {
     pub transport: Transport,
     /// How the PC hands it over.
     pub recipe: InstallRecipe,
-    /// Where the person finds it afterwards, in the phone's words (`"Games"`, `"Gallery › Graphics"`).
+    /// Where the person finds it afterwards, in the phone's words (`"Games"`, `"Gallery › Graphics"`); one that went onto the
+    /// memory card, by the words of its folder there ([`CardFolder::lands`]).
     pub lands: &'static str,
     /// What the phone asks of the person once it arrives (an inbox push: show, save).
     pub after: &'static [UserStep],
@@ -664,8 +681,12 @@ mod tests {
     fn an_inbox_and_the_phonebook_are_no_folders() {
         assert!(!InstallRecipe::ObexInbox { mime: "image/jpeg" }.into_folders());
         assert!(!InstallRecipe::PhonebookWrite.into_folders());
+        let of_card = |path| CardFolder {
+            path,
+            lands: "Memory card",
+        };
         let suite = InstallRecipe::PcSuiteFile {
-            card: Some("E:"),
+            card: Some(of_card("E:")),
             phone: "Nokia",
             open: false,
             stays: false,
@@ -679,9 +700,9 @@ mod tests {
             stays: false,
         };
         assert!(!own.onto_drives() && !own.into_folders());
-        assert_eq!(own.card_drive(), None);
-        let onto = |card| InstallRecipe::PcSuiteFile {
-            card: Some(card),
+        assert_eq!((own.card_folder(), own.card_drive()), (None, None));
+        let onto = |path| InstallRecipe::PcSuiteFile {
+            card: Some(of_card(path)),
             phone: "Nokia",
             open: false,
             stays: false,

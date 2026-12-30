@@ -16,7 +16,7 @@ use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_desc::Ev;
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link, TransportCaps, UserStep,
+    CardFolder, ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link, TransportCaps, UserStep,
 };
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, GnokiiIdentity, Script, ScriptResult};
@@ -960,6 +960,8 @@ fn a_cancel_stops_an_item_takes_back_its_part_and_the_queue_goes_on() {
 #[derive(Default)]
 struct Drives {
     card: bool,
+    /// The letter the phone has for the card's drive; Series 60's `E:` where none is given.
+    letter: Option<&'static str>,
     files: BTreeMap<String, Vec<u8>>,
     /// What its installer asks its person about.
     asks: Option<String>,
@@ -982,7 +984,9 @@ impl Drives {
         };
         match s {
             FileStep::Drives => {
-                let letters = [("C:", true), ("E:", self.card)].into_iter().filter(|d| d.1);
+                let letters = [("C:", true), (self.letter.unwrap_or("E:"), self.card)]
+                    .into_iter()
+                    .filter(|d| d.1);
                 let drive = |(path, _): (&str, bool)| Drive {
                     path: path.to_owned(),
                     ..Drive::default()
@@ -1066,7 +1070,7 @@ fn with_drives() -> &'static ContentCaps {
 fn drives_of(stays: bool) -> &'static ContentCaps {
     const fn route(
         kind: ContentKind,
-        (card, phone): (Option<&'static str>, &'static str),
+        (card, phone): (Option<CardFolder>, &'static str),
         lands: &'static str,
         stays: bool,
     ) -> Route {
@@ -1089,12 +1093,16 @@ fn drives_of(stays: bool) -> &'static ContentCaps {
             ev: Ev::d("made for this test"),
         }
     }
+    const PICTURES: CardFolder = CardFolder {
+        path: "E:\\Images",
+        lands: "Memory card › Images",
+    };
     const fn routes(stays: bool) -> [Route; 2] {
         [
             route(ContentKind::MidletSuite, (None, "Nokia"), "Menu", stays),
             route(
                 ContentKind::Gif,
-                (Some("E:\\Images"), "Nokia\\Images"),
+                (Some(PICTURES), "Nokia\\Images"),
                 "Gallery › Images",
                 stays,
             ),
@@ -1137,14 +1145,22 @@ fn pass(flow: &mut Flow, port: &mut Port, drives: &mut Drives, now: Duration) {
     }
 }
 
-/// Pictures go to the card where one is in, else to the phone. A name that is taken is the person's to decide, and the
-/// phone's own file stays theirs until they say so.
+/// Pictures go to the card where one is in, else to the phone, and the queue says which: both before it is known, then the
+/// one the file is in. A name that is taken is the person's to decide, and the phone's own file stays theirs until they say
+/// so.
 #[test]
 fn a_picture_goes_to_the_card_and_a_taken_name_is_asked_about() {
     let caps = with_drives();
-    for (card, path) in [(true, "E:\\Images\\p.gif"), (false, "C:\\Nokia\\Images\\p.gif")] {
+    for (card, path, place) in [
+        (true, "E:\\Images\\p.gif", "Memory card › Images"),
+        (false, "C:\\Nokia\\Images\\p.gif", "Gallery › Images"),
+    ] {
         let mut flow = over_usb(caps);
         flow.add(vec![file("p.gif", synth::gif())]);
+        assert_eq!(
+            flow.view().items[0].routes[0].words,
+            "Memory card › Images or Gallery › Images, over the USB cable"
+        );
         let mut drives = Drives {
             card,
             ..Drives::default()
@@ -1162,7 +1178,7 @@ fn a_picture_goes_to_the_card_and_a_taken_name_is_asked_about() {
                     ask: None
                 },
                 Stage::Installed {
-                    words: String::from("p.gif: in Gallery › Images")
+                    words: format!("p.gif: in {place}")
                 },
             ],
             "{total} bytes, and none of a list's"
@@ -1189,6 +1205,46 @@ fn a_picture_goes_to_the_card_and_a_taken_name_is_asked_about() {
         }
         assert!(drives.files.keys().any(|p| p.ends_with("\\p (2).gif")));
         assert!(!flow.busy());
+    }
+}
+
+/// The 9500 and the 7710: a file of each kind is said to be where it went, on the card by the name its listing in *Phone
+/// content* has for the folder, else in *My files*.
+#[cfg(feature = "upp-omap1")]
+#[test]
+fn a_file_is_said_to_be_where_the_phone_shows_it() {
+    use ngfxe_app_files::places::{CARD, on_my_files};
+    let named = |path: &str| -> String {
+        let folders = path.split('\\').skip(1).map(str::to_owned);
+        on_my_files(&[CARD.to_owned()].into_iter().chain(folders).collect::<Vec<_>>()).join(" › ")
+    };
+    let clip = b"\0\0\0\x18ftyp3gp5\0\0\0\x003gp53gp4".to_vec();
+    let files = [
+        ("p.gif", synth::gif(), "D:\\Images", "My files › Images"),
+        ("t.mid", synth::midi(&[60, 64]), "D:\\Sounds", "My files › Sound clips"),
+        ("v.3gp", clip, "D:\\Videos", "My files › Video clips"),
+        ("n.txt", b"a note".to_vec(), "D:", "My files › Downloaded"),
+    ];
+    for id in ["ra2-v4.55.01", "rm12-v2.300"] {
+        let caps = caps::by_id(id).expect("its caps");
+        for card in caps.routes.iter().filter_map(|r| r.recipe.card_folder()) {
+            assert_eq!(card.lands, named(card.path), "{id}: {}", card.path);
+        }
+        for ((name, bytes, on_card, own), card) in files.iter().flat_map(|f| [(f, true), (f, false)]) {
+            let mut flow = over_usb(caps);
+            flow.add(vec![file(name, bytes.clone())]);
+            let mut drives = Drives {
+                card,
+                letter: Some("D:"),
+                ..Drives::default()
+            };
+            pass(&mut flow, &mut Port::default(), &mut drives, Duration::ZERO);
+            let place = if card { named(on_card) } else { String::from(*own) };
+            let words = format!("{name}: in {place}");
+            assert_eq!(flow.view().items[0].stage, Stage::Installed { words }, "{id}");
+            let path = drives.files.keys().next().expect("the file");
+            assert_eq!(path.starts_with("D:"), card, "{id}: {path}");
+        }
     }
 }
 
@@ -1350,7 +1406,10 @@ fn a_card_whose_drive_has_no_letter_takes_nothing() {
     let InstallRecipe::PcSuiteFile { card, .. } = &mut route.recipe else {
         panic!("{route:?}")
     };
-    *card = Some("Images");
+    *card = Some(CardFolder {
+        path: "Images",
+        lands: "Memory card › Images",
+    });
     let caps: &'static ContentCaps = Box::leak(Box::new(ContentCaps {
         routes: Box::leak(Box::new([route])),
         ..*named

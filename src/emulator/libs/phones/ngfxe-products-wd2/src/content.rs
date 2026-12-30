@@ -9,7 +9,7 @@
 //! over Bluetooth it asks first whether the file may come.
 
 use ngfxe_desc::Ev;
-use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Route, Transport, UserStep};
+use ngfxe_desc::content::{CardFolder, ContentCaps, ContentKind, InstallRecipe, Route, Transport, UserStep};
 
 /// A step whose words and evidence are the family's.
 const fn step(text: &'static str, ev: Ev) -> [UserStep; 1] {
@@ -133,7 +133,8 @@ pub(crate) const fn drives(transport: Transport, (apps, files): (Ev, Ev)) -> [Ro
             kind,
             transport,
             recipe: InstallRecipe::PcSuiteFile {
-                card: Some(card),
+                // the phone's Gallery and its File manager show the card's files too: the same words
+                card: Some(CardFolder { path: card, lands }),
                 phone,
                 open: false,
                 stays: false,

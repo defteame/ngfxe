@@ -1065,9 +1065,12 @@ impl Reader {
         self.series60 && top.is_some_and(|top| top.eq_ignore_ascii_case("System"))
     }
 
-    /// The names of `folder` (raw, from the top) for a person.
+    /// The names of `folder` (raw, from the top) for a person. Where the phone's own letter for the card's drive isn't Series
+    /// 60's, neither are its names for the card's folders.
     pub(crate) fn shown(&self, folder: &[String]) -> Vec<String> {
-        if self.series60 {
+        if self.series60 && self.card_letter.is_some_and(|l| l != drives::CARD) {
+            places::on_my_files(folder)
+        } else if self.series60 {
             places::on_series60(folder)
         } else {
             folder.iter().map(|f| places::shown(f)).collect()

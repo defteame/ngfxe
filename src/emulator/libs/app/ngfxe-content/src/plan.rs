@@ -531,7 +531,8 @@ pub struct InstallPlan {
     pub before: Vec<&'static str>,
     /// What the phone will ask the person.
     pub after: Vec<&'static str>,
-    /// Where it lands, in the phone's words.
+    /// Where it lands, in the phone's words; a file that goes by its kind may land on the memory card instead
+    /// ([`crate::Install::lands`]).
     pub lands: String,
     /// What the content asks that the phone may not give.
     pub warnings: Vec<String>,
@@ -1058,7 +1059,7 @@ fn file_ops(
                 Some(i) => DriveTo::folder(None, &i.path),
                 None if card.is_some() && recipe.card_drive().is_none() => return Err(unreached()),
                 None => DriveTo::Kind {
-                    card: card.map(String::from),
+                    card: card.map(|c| String::from(c.path)),
                     phone: String::from(phone),
                 },
             };

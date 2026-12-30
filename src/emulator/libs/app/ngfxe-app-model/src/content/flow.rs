@@ -337,7 +337,8 @@ const fn link_of(v: Via) -> Link {
 }
 
 /// A route: where the content lands, the folder `into` where a person chose one and the route takes it there, and the link
-/// the PC hands it over by: a choice's, or the one taken (`one`).
+/// the PC hands it over by: a choice's, or the one taken (`one`). Whether a card is in and has room is known only on the way,
+/// so a phone with other words for its card has both.
 fn route_words(r: &Route, into: Option<&PutInto>, one: bool) -> String {
     let by = match r.transport {
         Link::Fbus if one => ", over the cable",
@@ -348,8 +349,11 @@ fn route_words(r: &Route, into: Option<&PutInto>, one: bool) -> String {
         Link::Usb => ", over the USB cable",
     };
     let lands = match into {
-        Some(i) if goes_into(&r.recipe) => i.words.as_str(),
-        _ => r.lands,
+        Some(i) if goes_into(&r.recipe) => i.words.clone(),
+        _ => match r.recipe.card_folder() {
+            Some(card) if card.lands != r.lands => format!("{} or {}", card.lands, r.lands),
+            _ => r.lands.to_owned(),
+        },
     };
     format!("{lands}{by}")
 }

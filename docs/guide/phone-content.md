@@ -224,7 +224,8 @@ differs:
 - In the phone's memory, everything of yours is in the folder *My files* of *Phone memory (C:)*, which the 7710 calls
   *Mydocs* there. It can't be deleted, nor can the folders in it that the phone keeps for each kind (*Images*, *Sound
   clips*, *Video clips* and *Downloaded*).
-- The memory card is *Memory card (D:)*.
+- The memory card is *Memory card (D:)*. Its folder for sounds is *Sounds* and the one for videos *Videos*, as the phone
+  shows them.
 - An app goes into the phone's memory, not onto the card. It is opened on the phone, which asks you whether to install it.
 - The 9500 shows the times in its calendar by the city it is at home in, and so does *Phone content*.
 - The 9500 has some 130 of its built-in files twice, for English and for Dutch. *Built-in files (Z:)* has the English

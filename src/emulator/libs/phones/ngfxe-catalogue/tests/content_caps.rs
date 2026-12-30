@@ -104,6 +104,8 @@ fn the_wd2_builds_take_the_operator_s_settings_files_and_programs() {
                 InstallRecipe::PcSuiteFile { open, card, .. } => {
                     assert_eq!(open, r.kind.is_app(), "{id}: {r:?}");
                     assert_eq!(card.is_none(), open, "{id}: a program not on the card: {r:?}");
+                    // its Gallery has the card's files and the phone's own in one
+                    assert!(card.is_none_or(|c| c.lands == r.lands), "{id}: {r:?}");
                     open
                 }
                 _ => panic!("{id}: {r:?}"),
@@ -164,6 +166,8 @@ fn the_two_processor_phones_take_the_operator_s_settings_files_and_programs() {
                 InstallRecipe::PcSuiteFile { card, open, stays, .. } => {
                     let app = r.kind.is_app();
                     assert_eq!((card.is_none(), open, stays), (app, app, app), "{id}: {r:?}");
+                    assert!(card.is_none_or(|c| c.lands.starts_with("Memory card")), "{id}: {r:?}");
+                    assert!(app || r.lands.starts_with("My files › "), "{id}: {r:?}");
                     open
                 }
                 _ => panic!("{id}: {r:?}"),

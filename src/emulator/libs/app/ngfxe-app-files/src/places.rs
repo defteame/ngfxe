@@ -8,7 +8,8 @@
 //! 40 2nd Edition (the 3220's Gallery) names its folders by aliases (`predefgallery/predefphotos`). A Series 60 phone (the
 //! 7610, the 6600) has no Gallery folder: a person's files lie in `Nokia/Images` and its like, which its File manager shows
 //! by names of its own, on the memory card too ([`on_series60`]). On a communicator and on the 7710 they lie in *My files*,
-//! which the one names so on its drive and the other `Mydocs`.
+//! which the one names so on its drive and the other `Mydocs`, and the card's folders have no other names
+//! ([`on_my_files`]).
 
 use ngfxe_app_proto::protocol::{AppKind, FileFrom};
 use ngfxe_media::names::display_name;
@@ -99,6 +100,18 @@ pub fn on_series60(folder: &[String]) -> Vec<String> {
             .collect(),
         _ if place(folder) == Place::Java => vec![JAVA_APPS.to_owned()],
         _ => folder.iter().map(|f| display_name(f)).collect(),
+    }
+}
+
+/// The same of a Symbian OS phone that is no Series 60 one: its File manager shows the card's folders by the names they have
+/// there \[C:run: `Sounds` on the 7710\].
+#[must_use]
+pub fn on_my_files(folder: &[String]) -> Vec<String> {
+    match folder {
+        [card, top, ..] if card == CARD && !top.eq_ignore_ascii_case("System") => {
+            folder.iter().map(|f| display_name(f)).collect()
+        }
+        _ => on_series60(folder),
     }
 }
 
@@ -391,6 +404,14 @@ mod tests {
             ("Memory card/System/MIDlets/[1013f50e]", "Memory card/Java apps"),
         ] {
             assert_eq!(on_series60(&f(path)), f(want), "{path}");
+        }
+        for (path, want) in [
+            ("Mydocs/Sound clips", "My files/Sound clips"),
+            ("Memory card", "Memory card"),
+            ("Memory card/Sounds/Trip", "Memory card/Sounds/Trip"),
+            ("Memory card/System/MIDlets/[1013f50e]", "Memory card/Java apps"),
+        ] {
+            assert_eq!(on_my_files(&f(path)), f(want), "{path}");
         }
         // the other phones' cards keep their folders' own names
         assert_eq!(shown("Videos"), "Videos");
