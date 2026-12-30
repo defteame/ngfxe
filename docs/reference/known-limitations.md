@@ -157,6 +157,10 @@ With the operator's network off, a new one asks for the time and the date. So do
 longer: its own software takes no clock that has counted so many days. It then shows 09:00 and 1 January 2005, so set
 both. A run of `ngfxe run` without `--rtc` asks the same.
 
+If you open the lid of a new 9500 within about a minute of its first start, the desk's title says *Saturday 1st January
+2005* beside the right time: the phone writes it before the network has told it the date. Open any program, and the date
+is right when you come back.
+
 ### The Nokia 7710
 
 The Nokia 7710 (RM-12) has two processors too, and Symbian with a touch screen in place of keys. Its flash image is two
