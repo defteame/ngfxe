@@ -1402,7 +1402,7 @@ fn a_saved_node_goes_on_with_its_dsp() {
 /// What the switch for the DSP's second fabric is told besides: how far it goes ahead, in microseconds, and which of
 /// its times it is set back or brought home for no reason. The words that begin with a line's ([`lines`]) have it at one's
 /// far end, the others by turns.
-const AHEAD: [&str; 19] = [
+const AHEAD: [&str; 21] = [
     "turns",
     "turns lead.1",
     "turns lead.137",
@@ -1411,17 +1411,19 @@ const AHEAD: [&str; 19] = [
     "turns home.2",
     "turns random.7",
     "turns lead.90 random.8",
-    "line:16384 made after.0",
+    "line:16384 made after.0 tries.0",
+    "line:16384 made after.0 tries.300",
     "line:16384 made pays lead.1",
     "line:7 made pays lead.137",
     "line:40 made pays back.3",
     "line:16384 made pays home.2",
     "line:300 made pays random.7",
     "line:16384 made pays lead.90 random.8",
-    "goes:30 made after.0",
+    "goes:30 made after.0 tries.0",
+    "goes:2000 made after.0 tries.500",
     "goes:900 made pays lead.200",
     "goes:5000 made pays random.9",
-    "shared:3 made after.0",
+    "shared:3 made after.0 tries.0",
 ];
 
 /// A line as `way` has it: with room for so many items, to a processor core that goes after so many calls, or to one

@@ -24,9 +24,9 @@ pub const DSP_XLAT: &str = "app-dsp-xlat";
 /// The DSP runs ahead of the machine on a second fabric (`beside`), on a processor core the host lends; without one all
 /// is as it was. Off as built. With a word behind a point it says how, for the tests: `turns`, on the machine's own
 /// thread; `lead.N`, so many microseconds ahead at most; `after.N`, once it has been at work for so many milliseconds;
-/// `back.N`, every so many groups of notes are taken back; `home.N`, every so many phases it comes home; `random.SEED`,
-/// both now and then; `made`, the machine waits until the second fabric is made; `pays`, the DSP goes out whatever it
-/// costs.
+/// `tries.N`, slices of so many microseconds show whether it saves time, 0 none; `back.N`, every so many groups of notes
+/// are taken back; `home.N`, every so many phases it comes home; `random.SEED`, both now and then; `made`, the machine
+/// waits until the second fabric is made; `pays`, the DSP goes out whatever it costs.
 pub const TWO_CORES: &str = "app-two-cores";
 
 /// The switches that are on as built.

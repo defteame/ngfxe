@@ -201,11 +201,9 @@ impl Lined {
         self.gain.waited(ns);
     }
 
-    /// The second fabric's core ran for `ticks`, which took `took` nanoseconds; on the machine's thread 1024 of them take
-    /// `pace`, or as long as there where that is 0.
-    pub(crate) fn worth(&mut self, ticks: u32, pace: u64, took: u32) {
-        let here = u64::from(ticks) * pace / 1024;
-        self.gain.worth(if pace == 0 { u64::from(took) } else { here });
+    /// The second fabric's core ran for `ticks`, which took `took` nanoseconds.
+    pub(crate) fn worth(&mut self, ticks: u32, took: u32) {
+        self.gain.worth(u64::from(took));
         let ran = &mut self.work.ran;
         *ran = (ran.0 + u64::from(took), ran.1 + u64::from(ticks));
     }

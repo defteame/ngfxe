@@ -735,7 +735,8 @@ machine's node carries each note out where the DSP's own run would have come to 
 stands there. Where they differ, the DSP goes back to that place on its own side, or comes home. It goes out once it has
 been at work for half a second, pauses of up to 40 milliseconds counted in, so that a short sound costs the machine
 nothing, and comes home once it has slept for three milliseconds. It stays home for a time where the core is not free or
-where the split saves nothing: now and then it runs at home for a moment, so that both paces are known. The node keeps
+where the split saves less than a twentieth of the machine's time: slices of a fifth of a second with the DSP out and at
+home, turn about, show that by the host's clock, and are tried again now and then. The node keeps
 what the DSP went out with and all it was told since. If the other side is lost, the DSP is made again from that at
 home, at the step the phone stood at.
 

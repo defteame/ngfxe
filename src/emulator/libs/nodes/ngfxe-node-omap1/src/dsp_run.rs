@@ -176,7 +176,6 @@ impl Fab {
     #[inline(never)]
     fn dsp_runs(&mut self, to: Time, alone: bool) {
         // out of the fabric while it runs on it
-        let from = self.out_paces();
         let Some(mut core) = self.dsp.take() else { return };
         let (touched, needs) = (self.cx.fx.take_touched(), core::mem::take(&mut self.needs));
         self.dsp_sees(&mut core);
@@ -188,9 +187,6 @@ impl Fab {
         self.needs = needs;
         if touched {
             self.cx.fx.touch();
-        }
-        if let Some(from) = from {
-            self.out_paced(from);
         }
     }
 

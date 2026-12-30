@@ -131,6 +131,12 @@ impl Stretch {
         Some(step.saturating_sub(from))
     }
 
+    /// Whether it has rested for longer than `rest` steps at step `step`.
+    #[must_use]
+    pub fn over(&self, step: u64, rest: u64) -> bool {
+        self.from.is_none_or(|(_, last)| step.saturating_sub(last) > rest)
+    }
+
     /// It was at work up to step `step`, elsewhere.
     pub fn worked(&mut self, step: u64) {
         if let Some((_, last)) = &mut self.from {
@@ -139,9 +145,168 @@ impl Stretch {
     }
 }
 
+/// The phone's time a slice of a [`Trial`] takes, in microseconds: a film has three of its pictures in it.
+pub const SLICE: u64 = 200_000;
+/// The least pairs of slices that send the second node out, and the most a trial takes.
+const FEWEST: u64 = 2;
+const MOST: u64 = 8;
+/// What the second node has to save to be worth its core, in thousandths of the machine's time, and how much more or less
+/// decides after one pair: two pairs decide where it is half of that, and so on.
+const SAVES: i64 = 50;
+const CLEAR: i64 = 160;
+/// How long what a trial has shown holds, in slices: at first, twice as long each time the next one shows the same, and at
+/// most.
+const HOLDS: u64 = 15;
+const HOLDS_MOST: u64 = 240;
+/// The most that counts between two looks at the clock beside what was waited, in nanoseconds: so much, and so much a
+/// microsecond of the phone's. What is over is no work: the program stood still, or it was ahead of the phone's time.
+const STOOD: u64 = 4_000_000;
+const STOOD_US: u64 = 8_000;
+
+/// Whether the second node saves the machine's thread time, by the clock. The account ([`Gain`]) has to guess what the
+/// second node's work would take on the machine's thread; for work that goes on there is no need to. A slice of it runs
+/// with the second node out and one with it at home, turn about, and what the phone's time took in each says which way
+/// is the faster. Work comes in frames and pictures, so slices that lie side by side are held against each other, more of
+/// them the closer the two are.
+#[derive(Clone, Debug)]
+pub struct Trial {
+    /// A slice's length in microseconds of the phone's time; 0 where nothing is tried.
+    slice: u64,
+    out: bool,
+    /// When the slice under way began, or what the last trial showed; and until when. Nothing begun where that is 0.
+    from: u64,
+    to: u64,
+    /// The slice of the trial, the first one 0; `None` while what it showed holds.
+    at: Option<u64>,
+    /// The phone's time in microseconds and the host's in nanoseconds, at home and out; the last trial's, and what it
+    /// showed.
+    took: [(u64, u64); 2],
+    seen: [(u64, u64); 2],
+    was: bool,
+    /// The last look: the phone's time, the host's, and what had been waited for the second node.
+    last: Option<(u64, u64, u64)>,
+    /// How long what the last trial showed holds, in slices.
+    holds: u64,
+    /// The trials that ended with it at home and out, and what the last one showed: nanoseconds for a microsecond of the
+    /// phone's, at home and out.
+    pub shown: ([u64; 2], [u64; 2]),
+}
+
+impl Trial {
+    /// Nothing tried yet, in slices of `slice` microseconds; without any where that is 0: the second node is out.
+    #[must_use]
+    pub const fn new(slice: u64) -> Trial {
+        Trial {
+            slice,
+            out: true,
+            from: 0,
+            to: 0,
+            at: None,
+            took: [(0, 0); 2],
+            seen: [(0, 0); 2],
+            was: true,
+            last: None,
+            holds: 0,
+            shown: ([0; 2], [0; 2]),
+        }
+    }
+
+    /// The work is over: another one is tried anew.
+    pub fn ends(&mut self) {
+        let shown = self.shown;
+        *self = Trial {
+            shown,
+            ..Trial::new(self.slice)
+        };
+    }
+
+    /// Whether the second node may be out.
+    #[must_use]
+    pub const fn out(&self) -> bool {
+        self.out
+    }
+
+    /// Whether a trial has begun for this work.
+    #[must_use]
+    pub const fn begun(&self) -> bool {
+        self.to != 0
+    }
+
+    /// Whether the clock is needed at `us`, the phone's time in microseconds.
+    #[must_use]
+    pub const fn due(&self, us: u64) -> bool {
+        self.slice != 0 && (self.at.is_some() || us >= self.to)
+    }
+
+    /// The work has come to `us`, the phone's time, at `ns`, the host's, and the machine has waited for the second node for
+    /// `waited` in all.
+    pub fn look(&mut self, us: u64, ns: u64, waited: u64) {
+        let last = self.last.replace((us, ns, waited));
+        let Some(at) = self.at else {
+            // it starts out: at home it has been
+            self.at = Some(0);
+            self.was = self.out;
+            return self.goes(us, true);
+        };
+        if let Some(last) = last.filter(|l| l.0 >= self.from + self.slice / 8) {
+            let (time, waits) = (us.saturating_sub(last.0), waited.saturating_sub(last.2));
+            let own = ns.saturating_sub(last.1).saturating_sub(waits);
+            if own <= STOOD + time * STOOD_US {
+                let took = &mut self.took[usize::from(self.out)];
+                *took = (took.0 + time, took.1 + own + waits.min(ONE_WAIT));
+            }
+        }
+        if us < self.to {
+            return;
+        }
+        if at == 0 {
+            // its blocks were made, or fetched again: that does not count, what the last trial saw does by half
+            self.took = self.seen.map(|(us, ns)| (us / 2, ns / 2));
+        }
+        let shows = (at != 0 && at.is_multiple_of(2)).then(|| self.shows(at / 2)).flatten();
+        if let Some(out) = shows {
+            let same = self.holds != 0 && out == self.was;
+            self.holds = if same { (2 * self.holds).min(HOLDS_MOST) } else { HOLDS };
+            (self.at, self.last, self.seen) = (None, None, self.took);
+            self.shown.0[usize::from(out)] += 1;
+            self.goes(us, out);
+            self.to = us + self.holds * self.slice;
+        } else {
+            self.at = Some(at + 1);
+            // out, home, home, out: a load that grows or falls is the same for both
+            self.goes(us, matches!((at + 1) % 4, 0 | 1));
+        }
+    }
+
+    const fn goes(&mut self, us: u64, out: bool) {
+        (self.from, self.to, self.out) = (us, us + self.slice, out);
+    }
+
+    /// After so many pairs: whether it is worth it, where they are enough to tell.
+    fn shows(&mut self, pairs: u64) -> Option<bool> {
+        let [home, out] = self.took.map(|(us, ns)| ns.checked_div(us).unwrap_or(0));
+        let saves = if home == 0 || out == 0 {
+            0
+        } else {
+            1000 - (out * 1000 / home) as i64
+        };
+        let clear = CLEAR / pairs as i64;
+        let shows = match saves - SAVES {
+            _ if pairs >= MOST => Some(saves >= SAVES),
+            more if more >= clear && pairs >= FEWEST => Some(true),
+            more if more <= -clear => Some(false),
+            _ => None,
+        };
+        if shows.is_some() {
+            self.shown.1 = [home, out];
+        }
+        shows
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Gain, Meter, Stretch};
+    use super::{Gain, Meter, SLICE, Stretch, Trial};
 
     /// A run of `looks` looks, `ns` each; one in `every` waits `turn` for its core besides: its worth and its time.
     fn run(looks: u64, ns: u64, every: u64, turn: u64) -> (u64, u64) {
@@ -260,6 +425,76 @@ mod tests {
         assert_eq!(s.look(505 * MS, false, 10 * MS), None);
         assert_eq!(s.look(510 * MS, true, 10 * MS), Some(509 * MS));
         assert_eq!(s.look(521 * MS, true, 10 * MS), Some(0));
+    }
+
+    /// A minute of work whose every microsecond takes `home` nanoseconds with the second node at home and `out` with it out,
+    /// `more` of a thousandth more or less from one picture to the next, a pause of the program's own every so often: the
+    /// part of the time it was out, and what the minute took beside the faster way's, in thousandths.
+    fn minute(home: u64, out: u64, more: u64) -> (u64, u64) {
+        let (mut t, mut ns, mut waits) = (Trial::new(SLICE), 0, 0);
+        let (mut away, mut took, mut seed) = (0, 0, 7u64);
+        let mut part = 1000;
+        for k in 0..240_000u64 {
+            let us = 500_000 + k * 250;
+            if us.is_multiple_of(66_500) {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                part = 1000 - more + (seed >> 33) % (2 * more + 1);
+            }
+            let is = 250 * if t.out() { out } else { home } * part / 1000;
+            if t.out() {
+                away += 1;
+                // a part of it is waiting for the other core
+                waits += is / 3;
+            }
+            (ns, took) = (ns + is, took + is);
+            if k.is_multiple_of(64) {
+                ns += 9_000_000;
+            }
+            if t.due(us) {
+                t.look(us, ns, waits);
+            }
+        }
+        (away / 240, took * 1000 / (240_000 * 250 * home.min(out)))
+    }
+
+    /// What saves a tenth of the time and more is out, with pictures that differ by a third. What saves a hundredth stays
+    /// home but for the trials, and so does what a host without a core to spare makes slower. None takes a thirtieth more
+    /// than the faster way.
+    #[test]
+    fn a_trial_finds_the_faster_way() {
+        for (home, out, stays) in [
+            (1290, 1086, true),
+            (1033, 925, true),
+            (1261, 1249, false),
+            (1000, 1000, false),
+            (900, 1500, false),
+        ] {
+            for more in [0, 150, 300] {
+                let (away, took) = minute(home, out, more);
+                assert!(
+                    if stays { away > 850 } else { away < 200 },
+                    "{home} {out} {more}: out {away}, took {took}"
+                );
+                assert!(took < 1030, "{home} {out} {more}: out {away}, took {took}");
+            }
+        }
+    }
+
+    /// New work is tried anew, and with no slices the second node is out.
+    #[test]
+    fn a_trial_ends_with_its_work() {
+        let mut t = Trial::new(SLICE);
+        for us in (0..3_000_000).step_by(250) {
+            if t.due(us) {
+                t.look(us, us * if t.out() { 1500 } else { 1000 }, 0);
+            }
+        }
+        assert!(!t.out() && t.shown == ([1, 0], [1000, 1500]), "{t:?}");
+        t.ends();
+        assert!(t.out() && t.due(3_000_000), "{t:?}");
+        assert!(Trial::new(0).out() && !Trial::new(0).due(5_000_000));
     }
 
     /// The program halted in the midst of one wait, for 0.75 s and for ten: it stays out, whether the split had saved
