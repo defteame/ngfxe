@@ -272,6 +272,78 @@ describe("Start's dialog", () => {
     expect(h.store.getState().library?.phones.length).toBe(phones + 1);
   });
 
+  it("closes at Start, before its phone is made; the row's Start waits until then", async () => {
+    const { h, user, row } = await modelPage();
+    const make = h.core.makePhone.bind(h.core);
+    let go: () => void = () => undefined;
+    const held = new Promise<void>((ok) => {
+      go = ok;
+    });
+    h.core.makePhone = async (...a) => {
+      await held;
+      return make(...a);
+    };
+    const phones = h.store.getState().library?.phones.length ?? 0;
+    const dialog = await configure(user, row);
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(h.store.getState().flow).toMatchObject({ configuring: false, busy: true });
+    expect(h.store.getState().library?.phones.length).toBe(phones);
+    const start = within(row).getByRole("button", { name: `Start a new phone instance from ${LABEL}` });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAttribute("aria-busy", "true");
+    go();
+    await running(h);
+    expect(h.store.getState().library?.phones.length).toBe(phones + 1);
+  });
+
+  it("comes back with its answers and the reason where its phone can't be made", async () => {
+    const { h, user, row } = await modelPage();
+    const make = h.core.makePhone.bind(h.core);
+    h.core.makePhone = () => Promise.reject(new Error("No room for the phone's files"));
+    let dialog = await configure(user, row);
+    const name = within(dialog).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Pocket phone");
+    act(() => {
+      h.store.getState().setDraft({ sound: false });
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No room for the phone's files");
+    dialog = screen.getByRole("dialog", { name: "New phone instance" });
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("Pocket phone");
+    expect(h.store.getState().draft.sound).toBe(false);
+    expect(h.store.getState().flow).toMatchObject({ configuring: true, busy: false });
+    // pressed again, it makes the phone
+    h.core.makePhone = make;
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(h.store.getState().library?.phones.some((p) => p.name === "Pocket phone")).toBe(true);
+  });
+
+  it("stays closed where the person has gone Home before its phone fails to be made: the reason is said there", async () => {
+    const { h, user, row } = await modelPage();
+    let fail: () => void = () => undefined;
+    const held = new Promise<string>((_, no) => {
+      fail = () => {
+        no(new Error("No room for the phone's files"));
+      };
+    });
+    h.core.makePhone = () => held;
+    const dialog = await configure(user, row);
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    act(() => {
+      h.store.getState().goHome();
+    });
+    fail();
+    await waitFor(() => {
+      expect(h.store.getState().message).toEqual({ text: "No room for the phone's files", error: true });
+    });
+    expect(h.store.getState()).toMatchObject({ route: "home", flow: { configuring: false, busy: false } });
+  });
+
   it("starts from a new phone's defaults whatever the last phone used: no section marked, nothing to reset", async () => {
     const { h, user, row } = await modelPage();
     lastUsed(h);

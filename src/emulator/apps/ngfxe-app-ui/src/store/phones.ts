@@ -819,9 +819,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     async createPhone(start) {
-      const f = get().flow;
+      const { flow: f, draft, route } = get();
       if (f.image === null || f.busy) return null;
-      const options = { ...get().draft, board: f.board ?? "" };
+      const options = { ...draft, board: f.board ?? "" };
       const wrong = checkOptions(options);
       if (wrong !== null) {
         patchFlow({ error: wrong });
@@ -833,7 +833,8 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       // the memory card it starts with, where its face has a slot: as the dialog showed it, before the library is
       // listed again
       const card = facts.face.card_slot === true ? newCardOf(f.card, f.cardFiles) : null;
-      patchFlow({ busy: true, error: null });
+      // its dialog closes at the press, not once the phone is made: the image's Start says that it is being made
+      patchFlow({ busy: true, error: null, configuring: false });
       try {
         const key = await core.makePhone(f.image, f.name, options, f.dsp);
         // made and put into its slot before it first starts; what went wrong is said, and the phone is made all the same
@@ -853,7 +854,15 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         if (start) await get().startPhone(key);
         return key;
       } catch (e) {
-        patchFlow({ busy: false, error: errorText(e) });
+        const error = errorText(e);
+        const s = get();
+        // the dialog again, as it was, with the reason; said on the page where the person has gone on meanwhile
+        const back = s.route === route && s.flow.product === f.product && s.phone === null && !somethingOver(s);
+        if (f.configuring && back) set({ flow: { ...f, error }, draft });
+        else {
+          patchFlow({ busy: false, error });
+          if (f.configuring) s.say(error, true);
+        }
         return null;
       }
     },

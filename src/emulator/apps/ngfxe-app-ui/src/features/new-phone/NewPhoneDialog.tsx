@@ -135,10 +135,10 @@ export function NewPhoneDialog() {
     changedSections(draft, f.dsp, defaults, host).size > 0 ||
     (panel?.face?.card_slot === true && f.card !== NEW_CARD_DEFAULT);
   const why = f.name.trim() === "" ? "Name needed" : f.image === null ? "No flash image" : checkOptions(draft);
-  // a failed start: its words in sight at the body's end
+  // a failed start, the dialog open again with it: its words in sight at the body's end
   useEffect(() => {
     if (f.error !== null) failed.current?.scrollIntoView({ block: "nearest" });
-  }, [f.error]);
+  }, [f.error, f.configuring]);
   const start = () => {
     // closed, it still fades with its answers in it: pressed again there, it makes no second phone
     if (why !== null || f.busy || !act().flow.configuring) return;
@@ -159,8 +159,9 @@ export function NewPhoneDialog() {
         onCloseAutoFocus={giveBack}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          // a finger alone: no field focused unasked, so no on-screen keyboard comes up
-          if (softKeyboard()) primary.current?.focus();
+          // a finger alone: no field focused unasked, so no on-screen keyboard comes up; nor after a failed start,
+          // whose words at the body's end the name would scroll away
+          if (softKeyboard() || act().flow.error !== null) primary.current?.focus();
           else {
             name.current?.focus();
             name.current?.select();
