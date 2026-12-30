@@ -296,6 +296,7 @@ import { diagScenes } from "./diag.mjs";
 import { photoHeldScenes } from "./photo-held.mjs";
 import { browserNeedsScenes } from "./browser-needs.mjs";
 import { drawnKeys } from "./drawn-keys.mjs";
+import { INTO_VIEW, genericTaps, toastsGone } from "./drawn-taps.mjs";
 import { keyHighlightScenes } from "./key-highlight.mjs";
 import { hapticsScene } from "./haptics.mjs";
 import { rockPhone, rockScene } from "./rock.mjs";
@@ -752,90 +753,6 @@ async function test_log_burst() {
   } finally {
     await b.close();
   }
-}
-
-/** Page script: brings a point of the page into the window (scrolling the stage where the phone is larger); `at()`
- *  gives the point in client pixels and is asked again after a scroll. */
-const INTO_VIEW = `const intoView = (at) => {
-  let [x, y] = at();
-  const area = document.querySelector("[data-phone-scroll]");
-  const a = area.getBoundingClientRect();
-  if (x < a.left + 8 || y < a.top + 8 || x > a.right - 8 || y > a.bottom - 8) {
-    area.scrollBy(x - (a.left + a.width / 2), y - (a.top + a.height / 2));
-    [x, y] = at();
-  }
-  return [x, y];
-};`;
-
-/** Waits until the toasts are gone (an import's, a notice's): a toast covers the stage while it shows. */
-async function toastsGone(p) {
-  await until(() => p.eval(`document.querySelector("[data-sonner-toast]") === null`), 15000, "the toasts gone");
-}
-
-/** The drawn phone's keys as the browser hit-tests them and as the Generic presenter places them
- *  (`window.__ngfxe.scene()`): each key's element within half a pixel of its shape's box, and at every point of a grid
- *  over that box both find the same key or neither; at the screen's middle neither finds one. */
-async function genericTaps(p) {
-  await toastsGone(p);
-  return p.eval(`(() => {
-    ${INTO_VIEW}
-    const s = window.__ngfxe.scene();
-    const names = window.__ngfxe.state().phone?.names ?? [];
-    if (!s || s.scene.items.length === 0) return { ok: false, error: "no scene" };
-    const item = s.scene.items[s.scene.anchor];
-    const origin = () => {
-      const r = document.querySelector("[data-phone-keys]").getBoundingClientRect();
-      return [r.left, r.top];
-    };
-    const found = (x, y) => {
-      const [cx, cy] = intoView(() => {
-        const [ox, oy] = origin();
-        return [ox + x, oy + y];
-      });
-      const dom = document.elementFromPoint(cx, cy)?.closest("[data-key]")?.dataset.key ?? null;
-      const h = window.__ngfxe.hit(cx, cy);
-      return { dom, hit: h && "key" in h ? names[h.key] : null };
-    };
-    const boxOf = (shape) => {
-      if ("rect" in shape) return shape.rect;
-      if ("ellipse" in shape) return shape.ellipse;
-      const xs = shape.polygon.map((q) => q[0]);
-      const ys = shape.polygon.map((q) => q[1]);
-      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-    };
-    const wrong = [];
-    let keys = 0;
-    let points = 0;
-    for (const place of item.places) {
-      if (!("key" in place)) continue;
-      keys++;
-      const name = names[place.key];
-      const { x, y, w, h } = boxOf(place.shape);
-      found(x + w / 2, y + h / 2);
-      const [ox, oy] = origin();
-      const r = document.querySelector("[data-phone-keys] [data-key=" + JSON.stringify(name) + "]")?.getBoundingClientRect();
-      const off = r
-        ? Math.max(Math.abs(r.left - ox - x), Math.abs(r.top - oy - y), Math.abs(r.width - w), Math.abs(r.height - h))
-        : Infinity;
-      if (!(off <= 0.5)) wrong.push({ key: name, box: [x, y, w, h], laid: r ? [r.left - ox, r.top - oy, r.width, r.height] : null });
-      let mine = 0;
-      for (let i = 0; i <= 4; i++) {
-        for (let j = 0; j <= 4; j++) {
-          const f = found(x + 1 + ((w - 2) * i) / 4, y + 1 + ((h - 2) * j) / 4);
-          points++;
-          if (f.dom === name) mine++;
-          if ((f.dom === name) !== (f.hit === name)) wrong.push({ key: name, at: [x + 1 + ((w - 2) * i) / 4, y + 1 + ((h - 2) * j) / 4], ...f });
-        }
-      }
-      if (mine < 5) wrong.push({ key: name, mine });
-    }
-    const screen = item.screens[0];
-    if (screen) {
-      const f = found(...screen.centre);
-      if (f.dom !== null || f.hit !== null) wrong.push({ screen: screen.centre, ...f });
-    }
-    return { ok: keys > 0 && wrong.length === 0, keys, points, wrong: wrong.slice(0, 8) };
-  })()`);
 }
 
 /** The shown photo view's tap cases in the browser: `@ngfxe/core`'s generated `skin-cases/` (what the skin crate's
