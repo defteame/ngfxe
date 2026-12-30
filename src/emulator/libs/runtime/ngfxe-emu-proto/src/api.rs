@@ -129,12 +129,13 @@ pub enum Command {
     /// into the live microphone's stream as it is (8 kHz; another rate is refused with a line), whether or not the
     /// phone listens.
     Supply(InputSupply),
-    /// A live camera's frame, pushed from the host. Slot: the top of the step. Converted once (to RGB888, cut and
-    /// area-averaged to the sensor's size) and put in front of the lens for the camera's next picture. Logged as a
-    /// [`ReplayEntry::Supply`] of the converted picture once the camera has read it; a frame replaced unread is not
-    /// logged. A frame with no pixels ends the live picture: the camera sees the session's opening scene again (black
-    /// under `--camera live`). The camera asks for each next frame with [`Event::Need`], at most the sensor's 15 a
-    /// second. Dropped with a line on a board without a camera or when the pixels do not match the size.
+    /// A live camera's frame, pushed from the host. Slot: the top of the step. Converted once (to RGB888, cut to the
+    /// sensor's aspect, a larger one area-averaged to its size) and put in front of the lens for the camera's next
+    /// picture. Logged as a [`ReplayEntry::Supply`] of the converted picture once the camera has read it; a frame
+    /// replaced unread is not logged. A frame with no pixels ends the live picture: the camera sees the session's
+    /// opening scene again (black under `--camera live`). The camera asks for each next frame with [`Event::Need`], at
+    /// most the sensor's 15 a second. Dropped with a line on a board without a camera or when the pixels do not match
+    /// the size.
     CameraFrame {
         /// Pixels per row.
         width: u16,

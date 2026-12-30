@@ -6,9 +6,9 @@
 //! and logged as what the machine took in. They are the machine's first camera and first microphone, each named by its
 //! node and its index there.
 //!
-//! The camera: a pushed frame is rendered once to the sensor's size (`ngfxe-part-camera`'s `Scene::render`) and put in
-//! front of the lens as an image scene named `live`, like `--camera FILE`'s picture. It is logged
-//! ([`ReplayEntry::Supply`] of the sensor-sized picture, keyed by the step it was applied at) once the camera has read
+//! The camera: a pushed frame is cut to the sensor's aspect, a larger one also rendered to the sensor's size, once
+//! ([`sensor_picture`]), and put in front of the lens as an image scene named `live`, like `--camera FILE`'s picture. It
+//! is logged ([`ReplayEntry::Supply`] of that picture, keyed by the step it was applied at) once the camera has read
 //! it; a frame replaced unread is not. The camera asks for each next frame by [`Event::Need`], so frames flow on
 //! demand. A supplied picture without pixels ends the live picture: [`PATTERN`] puts the camera's test card in front of
 //! the lens, any other name the scene the session opened with.
@@ -51,16 +51,46 @@ pub fn frame_rgb(width: u16, height: u16, format: FrameFormat, data: &[u8]) -> O
     }
     Some(match format {
         FrameFormat::Rgb888 => data.to_vec(),
-        FrameFormat::Rgba8888 => data.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect(),
-        FrameFormat::Bgra8888 => data.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect(),
+        FrameFormat::Rgba8888 => without_fourth(n, data, |p| [p[0], p[1], p[2]]),
+        FrameFormat::Bgra8888 => without_fourth(n, data, |p| [p[2], p[1], p[0]]),
     })
 }
 
-/// A picture as the sensor sees it: `rgb` (`width × height`, RGB888) cut to the sensor's aspect and area-averaged to
-/// its size by the camera model's render, once, and named `LIVE`.
+/// The `n` pixels of four bytes in `data` as three bytes each, by `rgb`.
+fn without_fourth(n: usize, data: &[u8], rgb: impl Fn(&[u8]) -> [u8; 3]) -> Vec<u8> {
+    let mut out = alloc::vec![0u8; n * 3];
+    for (to, p) in out.chunks_exact_mut(3).zip(data.chunks_exact(4)) {
+        to.copy_from_slice(&rgb(p));
+    }
+    out
+}
+
+/// A picture as the sensor sees it: `rgb` (`width × height`, RGB888) cut to the sensor's aspect and, where it is larger
+/// than the sensor, area-averaged to its size by the camera model's render, once, and named `LIVE`. A smaller one keeps
+/// its own pixels: the camera's render makes it larger as it needs it, and there is less to keep and to log.
 #[must_use]
 pub fn sensor_picture(width: u16, height: u16, rgb: Vec<u8>, sensor: (u16, u16)) -> Option<Scene> {
-    let (sw, sh) = sensor;
+    // the part of the picture the sensor sees, at its own size, never larger than the sensor
+    let (w, h) = (u32::from(width), u32::from(height));
+    let (across, down) = (u32::from(sensor.0), u32::from(sensor.1));
+    let cut = if w * down > h * across {
+        (h * across / down.max(1), h)
+    } else {
+        (w, w * down / across.max(1))
+    };
+    let (sw, sh) = if cut.0 < across && cut.1 < down {
+        (cut.0.max(1) as u16, cut.1.max(1) as u16)
+    } else {
+        sensor
+    };
+    if (sw, sh) == (width, height) && rgb.len() == usize::from(sw) * usize::from(sh) * 3 {
+        return Some(Scene {
+            name: String::from(LIVE),
+            width,
+            height,
+            rgb,
+        });
+    }
     let im = ImageScene::new(LIVE, u32::from(width), u32::from(height), rgb.into())?;
     let mut out = alloc::vec![0u8; usize::from(sw) * usize::from(sh) * 3];
     CamScene::Image(im).render(0, u32::from(sw), u32::from(sh), &mut out);
@@ -524,6 +554,34 @@ mod tests {
         let s = sensor_picture(4, 2, rgb, (2, 1)).unwrap();
         assert_eq!((s.width, s.height, s.name.as_str()), (2, 1, LIVE));
         assert_eq!(s.rgb, alloc::vec![255, 0, 0, 0, 0, 255]);
+    }
+
+    /// A picture smaller than the sensor keeps its pixels, cut to the sensor's aspect, and the camera sees the same as
+    /// of one made as large as the sensor first.
+    #[test]
+    fn a_picture_smaller_than_the_sensor_keeps_its_pixels() {
+        let rgb: Vec<u8> = (0..64 * 48 * 3u32).map(|n| (n * 7 % 251) as u8).collect();
+        let s = sensor_picture(64, 48, rgb.clone(), (128, 96)).unwrap();
+        assert_eq!((s.width, s.height, &s.rgb), (64, 48, &rgb));
+        let seen = |rgb: &[u8], (w, h): (u32, u32), size: (u32, u32)| {
+            let scene = CamScene::Image(ImageScene::new(LIVE, w, h, rgb.into()).unwrap());
+            let mut out = alloc::vec![0u8; (size.0 * size.1 * 3) as usize];
+            scene.render(0, size.0, size.1, &mut out);
+            out
+        };
+        let large = seen(&rgb, (64, 48), (128, 96));
+        for size in [(16, 12), (32, 24), (64, 48), (128, 96)] {
+            assert_eq!(seen(&rgb, (64, 48), size), seen(&large, (128, 96), size), "{size:?}");
+        }
+        // a wide one loses its sides, a high one its top and bottom
+        assert_eq!(
+            sensor_picture(64, 48, rgb.clone(), (96, 96)).map(|s| (s.width, s.height)),
+            Some((48, 48))
+        );
+        assert_eq!(
+            sensor_picture(48, 64, rgb, (96, 96)).map(|s| (s.width, s.height)),
+            Some((48, 48))
+        );
     }
 
     #[test]

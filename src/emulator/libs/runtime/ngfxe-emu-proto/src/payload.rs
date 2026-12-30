@@ -269,6 +269,7 @@ pub struct Scene {
     /// Rows.
     pub height: u16,
     /// `width × height × 3` bytes.
+    #[serde(with = "serde_bytes")]
     pub rgb: Vec<u8>,
 }
 

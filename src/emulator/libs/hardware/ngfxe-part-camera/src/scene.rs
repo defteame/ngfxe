@@ -8,6 +8,8 @@
 
 use alloc::boxed::Box;
 use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
 
 /// The test card's bars, left to right: studio-range (235/16) colour bars \[S\].
 pub const PATTERN_BARS: [[u8; 3]; 8] = [
@@ -102,47 +104,70 @@ fn fit_part(src: &[u8], (sw, sh): (u32, u32), dst: &mut [u8], (dw, dh): (u32, u3
     } else {
         ch = ((u64::from(sw) * u64::from(dh)) / u64::from(dw)) as u32;
     }
-    if cw == 0 {
-        cw = 1;
-    }
-    if ch == 0 {
-        ch = 1;
-    }
-    let cx = sw.wrapping_sub(cw) / 2;
-    let cy = sh.wrapping_sub(ch) / 2;
-    for oy in part.y..part.y + part.h {
-        let y0 = cy.wrapping_add(((u64::from(oy) * u64::from(ch)) / u64::from(dh)) as u32);
-        let mut y1 = cy.wrapping_add(((u64::from(oy + 1) * u64::from(ch)) / u64::from(dh)) as u32);
-        if y1 <= y0 {
-            y1 = y0.wrapping_add(1);
+    let (cw, ch) = (cw.max(1), ch.max(1));
+    let (cx, cy) = (sw.wrapping_sub(cw) / 2, sh.wrapping_sub(ch) / 2);
+    // where the source pixels of each output column lie in a row's bytes, all of them between two of its columns
+    let columns: Vec<(usize, usize)> = (part.x..part.x + part.w)
+        .map(|x| source(x, cx, cw, dw, sw))
+        .map(|(from, to)| (from * 3, to * 3))
+        .collect();
+    let (Some(&(left, _)), Some(&(_, right))) = (columns.first(), columns.last()) else {
+        return;
+    };
+    let single = columns.iter().all(|&(from, to)| to - from == 3);
+    let (line, row) = (part.w as usize * 3, sw as usize * 3);
+    // the source rows added up, column by column, and the output row they were for
+    let mut sums = vec![0u32; right.saturating_sub(left)];
+    let mut made: Option<(usize, usize)> = None;
+    for n in 0..part.h as usize {
+        let (top, bottom) = source(part.y + n as u32, cy, ch, dh, sh);
+        let at = n * line;
+        if made == Some((top, bottom)) {
+            // a picture made larger: the row before it again
+            dst.copy_within(at - line..at, at);
+            continue;
         }
-        for ox in part.x..part.x + part.w {
-            let x0 = cx.wrapping_add(((u64::from(ox) * u64::from(cw)) / u64::from(dw)) as u32);
-            let mut x1 = cx.wrapping_add(((u64::from(ox + 1) * u64::from(cw)) / u64::from(dw)) as u32);
-            if x1 <= x0 {
-                x1 = x0.wrapping_add(1);
+        made = Some((top, bottom));
+        let out = &mut dst[at..at + line];
+        if single && bottom - top == 1 {
+            let from = &src[top * row..];
+            if right - left == line {
+                out.copy_from_slice(&from[left..right]);
+                continue;
             }
-            let mut acc = [0u64; 3];
-            let mut cnt = 0u64;
-            let mut y = y0;
-            while y < y1 && y < sh {
-                let mut x = x0;
-                while x < x1 && x < sw {
-                    let p = (y as usize * sw as usize + x as usize) * 3;
-                    for (a, &c) in acc.iter_mut().zip(&src[p..p + 3]) {
-                        *a += u64::from(c);
-                    }
-                    cnt += 1;
-                    x += 1;
+            for (to, &(x, _)) in out.chunks_exact_mut(3).zip(&columns) {
+                to.copy_from_slice(&from[x..x + 3]);
+            }
+            continue;
+        }
+        sums.fill(0);
+        for y in top..bottom {
+            for (sum, &c) in sums.iter_mut().zip(&src[y * row + left..y * row + right]) {
+                *sum += u32::from(c);
+            }
+        }
+        for (to, &(from, end)) in out.chunks_exact_mut(3).zip(&columns) {
+            let count = ((bottom - top) * ((end - from) / 3)) as u64;
+            let mut all = [0u64; 3];
+            for of in sums[from - left..end - left].chunks_exact(3) {
+                for (all, &sum) in all.iter_mut().zip(of) {
+                    *all += u64::from(sum);
                 }
-                y += 1;
             }
-            let o = ((oy - part.y) as usize * part.w as usize + (ox - part.x) as usize) * 3;
-            for (k, a) in acc.iter().enumerate() {
-                dst[o + k] = (a + cnt / 2).checked_div(cnt).map_or(0, |x| x as u8); // 0 with no pixel
+            for (to, all) in to.iter_mut().zip(all) {
+                *to = (all + count / 2).checked_div(count).map_or(0, |x| x as u8); // 0 with no pixel
             }
         }
     }
+}
+
+/// The source pixels of output pixel `n` along one side, from the first to before the last: the side has `to` pixels,
+/// made of the `cut` source pixels from `from` on, of `most` in all. At least one where the source has it.
+fn source(n: u32, from: u32, cut: u32, to: u32, most: u32) -> (usize, usize) {
+    let at = |n: u32| from.wrapping_add(((u64::from(n) * u64::from(cut)) / u64::from(to)) as u32);
+    let first = at(n);
+    let end = at(n + 1).max(first.wrapping_add(1));
+    (first.min(most) as usize, end.min(most) as usize)
 }
 
 /// What the sensor sees.
@@ -189,18 +214,21 @@ fn pattern_render(frame: u32, (w, h): (u32, u32), part: Part, rgb: &mut [u8]) {
     let phase = frame.wrapping_mul(4) % (2 * span);
     let sx = if phase < span { phase } else { 2 * span - phase };
     let sy = (bar_h / 2).saturating_sub(sq / 2);
-    for y in part.y..part.y + part.h {
-        for x in part.x..part.x + part.w {
-            let p = ((y - part.y) as usize * part.w as usize + (x - part.x) as usize) * 3;
-            let px: [u8; 3] = if x >= sx && x < sx + sq && y >= sy && y < sy + sq {
-                [255, 128, 0] // the moving square
-            } else if y < bar_h {
-                PATTERN_BARS[((x * 8) / w) as usize]
-            } else {
-                let g = ((x * 255) / if w > 1 { w - 1 } else { 1 }) as u8;
-                [g, g, g]
-            };
-            rgb[p..p + 3].copy_from_slice(&px);
+    if part.w == 0 {
+        return;
+    }
+    // two rows make all of it, the bars' and the ramp's, and the square goes over them
+    let row = |px: &dyn Fn(u32) -> [u8; 3]| (part.x..part.x + part.w).flat_map(px).collect::<Vec<u8>>();
+    let bars = row(&|x| PATTERN_BARS[((x * 8) / w) as usize]);
+    let ramp = row(&|x| [((x * 255) / if w > 1 { w - 1 } else { 1 }) as u8; 3]);
+    let square = sx.max(part.x)..(sx + sq).min(part.x + part.w);
+    for (y, out) in (part.y..part.y + part.h).zip(rgb.chunks_exact_mut(part.w as usize * 3)) {
+        out.copy_from_slice(if y < bar_h { &bars } else { &ramp });
+        if (sy..sy + sq).contains(&y) {
+            for x in square.clone() {
+                let p = (x - part.x) as usize * 3;
+                out[p..p + 3].copy_from_slice(&[255, 128, 0]);
+            }
         }
     }
 }
@@ -248,6 +276,53 @@ mod tests {
         }
     }
 
+    /// The scaler makes what its rule says, pixel by pixel: the mean of each output pixel's source pixels, rounded half
+    /// up, at least one of them, in the largest centred window of the output's aspect.
+    #[test]
+    fn the_scaler_keeps_to_its_rule() {
+        for (sw, sh) in [(1u32, 1u32), (7, 5), (40, 30), (41, 23), (64, 48)] {
+            let src = picture(sw, sh, |x, y| {
+                [(x * 91 + y * 37) as u8, (x * y) as u8, ((x * 13) ^ (y * 29)) as u8]
+            });
+            for (dw, dh) in [
+                (1, 1),
+                (3, 9),
+                (16, 12),
+                (17, 11),
+                (40, 30),
+                (64, 48),
+                (80, 60),
+                (97, 31),
+            ] {
+                let (cw, ch) = if sw * dh > sh * dw {
+                    (sh * dw / dh, sh)
+                } else {
+                    (sw, sw * dh / dw)
+                };
+                let (cw, ch) = (cw.max(1), ch.max(1));
+                let (cx, cy) = ((sw - cw) / 2, (sh - ch) / 2);
+                let of = |n: u32, from: u32, cut: u32, to: u32| {
+                    let first = from + n * cut / to;
+                    first..(from + (n + 1) * cut / to).max(first + 1)
+                };
+                let want = picture(dw, dh, |x, y| {
+                    let (mut all, mut count) = ([0u32; 3], 0);
+                    for b in of(y, cy, ch, dh).filter(|&b| b < sh) {
+                        for a in of(x, cx, cw, dw).filter(|&a| a < sw) {
+                            let p = ((b * sw + a) * 3) as usize;
+                            (0..3).for_each(|k| all[k] += u32::from(src[p + k]));
+                            count += 1;
+                        }
+                    }
+                    all.map(|v| ((v + count / 2) / count) as u8)
+                });
+                let mut got = vec![0xEEu8; (dw * dh * 3) as usize];
+                fit(&src, sw, sh, &mut got, dw, dh);
+                assert_eq!(got, want, "{sw} by {sh} to {dw} by {dh}");
+            }
+        }
+    }
+
     /// The scaler at a VGA sensor's 640 × 480: to 128 × 96 (the same aspect) each output pixel is the mean of its 5 × 5
     /// block; to 640 × 480, the picture itself; to 176 × 144, the largest centred 11:9 window (586 × 480 from column
     /// 27), all of it and nothing outside it.
@@ -285,6 +360,32 @@ mod tests {
         fit(&src, 640, 480, &mut qcif, 176, 144);
         assert_ne!(qcif[..3], [0, 0, 255]);
         assert_ne!(qcif[175 * 3..176 * 3], [0, 0, 255]);
+    }
+
+    /// The test card, pixel by pixel: the square over the bars, the ramp below them.
+    #[test]
+    fn the_test_card_keeps_to_its_rule() {
+        for (w, h) in [(1u32, 1u32), (16, 9), (128, 96), (161, 121)] {
+            for frame in [0, 1, 7, 40, 1000] {
+                let (bar_h, sq) = (h * 2 / 3, (h / 6).max(1));
+                let span = if w > sq { w - sq } else { 1 };
+                let phase = frame * 4 % (2 * span);
+                let sx = if phase < span { phase } else { 2 * span - phase };
+                let sy = (bar_h / 2).saturating_sub(sq / 2);
+                let want = picture(w, h, |x, y| {
+                    if (sx..sx + sq).contains(&x) && (sy..sy + sq).contains(&y) {
+                        [255, 128, 0]
+                    } else if y < bar_h {
+                        PATTERN_BARS[(x * 8 / w) as usize]
+                    } else {
+                        [(x * 255 / (w - 1).max(1)) as u8; 3]
+                    }
+                });
+                let mut got = vec![0u8; (w * h * 3) as usize];
+                Scene::Pattern.render(frame, w, h, &mut got);
+                assert_eq!(got, want, "{w} by {h}, frame {frame}");
+            }
+        }
     }
 
     /// A VGA sensor's test card, cut and scaled to 128 × 96 as the camera does, keeps the card's bars and grey ramp
