@@ -64,7 +64,7 @@ describe("the flags", () => {
     );
     expect(f["dsp.xlat"].value).toBe(false);
     expect(f["dsp.xlat_ring"].value).toBe(false);
-    expect(f["core.second"].value).toBe(false);
+    expect(f["core.second"].value).toBe("off");
     expect(f["mcu.xlat"].value).toBe("on");
     expect(f["debug.trace_ports"].value).toBe(true);
     expect(f["debug.measure"].value).toBe(true);
@@ -78,6 +78,8 @@ describe("the flags", () => {
     expect([on("", true), on("", false)]).toEqual([true, false]);
     expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
+    // one part of a phone that has two
+    expect([on("?secondcore=modem", false), on("?secondcore=engine", true)]).toEqual(["modem", "engine"]);
   });
 
   it("are asked for where a person switched them on: in the address or in this browser", () => {
@@ -87,6 +89,7 @@ describe("the flags", () => {
     expect([by("", null, null), by("", env("any", { "core.second": true }), null)]).toEqual([false, false]);
     expect([by("?secondcore=on", null, null), by("", null, { "core.second": true })]).toEqual([true, true]);
     expect([by("?secondcore=off", null, null), by("", null, { "core.second": false })]).toEqual([false, false]);
+    expect([by("?secondcore=engine", null, null), by("", null, { "core.second": "off" })]).toEqual([true, false]);
   });
 
   it("leave a second core on Android to the phone's family, unless it is asked for by name", () => {

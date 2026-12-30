@@ -5,7 +5,7 @@
 // mock, a fake phone in the page with no wasm for tests and development, is `@ngfxe/core/mock`, so a page that never
 // asks for it never downloads it.
 
-import type { CoreOptions, NgfxeCore } from "./api.ts";
+import type { CoreOptions, NgfxeCore, SecondPart } from "./api.ts";
 import { Client } from "./client.ts";
 import { Factory } from "./factory/host.ts";
 import { LazyTransport, inDesktop, nativeCore } from "@ngfxe/host-web/transport";
@@ -157,8 +157,9 @@ function coreWorker(options: CoreOptions): Worker {
     : new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name });
 }
 
-/** Whether a processor of the core's phones may have a second worker (`CoreOptions.secondCore`). */
-function mayHaveSecond({ secondCore, family }: CoreOptions): boolean {
+/** Which processors of the core's phones may have a second worker (`CoreOptions.secondCore`). */
+function mayHaveSecond({ secondCore, family }: CoreOptions): boolean | SecondPart {
+  if (secondCore === "modem" || secondCore === "engine") return secondCore;
   return typeof secondCore === "string" ? secondIn(family, secondCore) : secondCore !== false;
 }
 

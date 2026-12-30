@@ -8,7 +8,16 @@
 // flag changes what an emulated phone does: those that reach the core do so as host switches (`hostSwitches`, the
 // Rust's `flags::switches`), which the session documents as not state.
 
-import { FLAG_PREFIX, FLAGS, FLAGS_STORED, type EnvFile, type Flag, type FlagKey, type SecondPlace } from "@ngfxe/core";
+import {
+  FLAG_PREFIX,
+  FLAGS,
+  FLAGS_STORED,
+  type EnvFile,
+  type Flag,
+  type FlagKey,
+  type SecondPart,
+  type SecondPlace,
+} from "@ngfxe/core";
 import { getJson, pageStorage } from "@ngfxe/ui-kit/storage";
 
 /** The flags' registry (`@ngfxe/core`'s, generated from the Rust), for listing every flag (Diagnostics). */
@@ -53,6 +62,12 @@ function accepts(f: Flag, v: unknown): v is FlagValue {
   }
 }
 
+/** What this browser or the environment keeps for `f`: a flag that was once on or off, and has more words now, is kept
+ *  as true or false still. */
+function kept(f: Flag, v: unknown): unknown {
+  return f.value.type === "choice" && typeof v === "boolean" ? (v ? "on" : "off") : v;
+}
+
 /** `f`'s value as the query spells it (`off`, `rounds`, `4`, a URL; a bare `?measure` is on), or undefined. */
 export function parseText(f: Flag, text: string): FlagValue | undefined {
   let v: FlagValue;
@@ -85,11 +100,11 @@ export function resolveFlags(search: string, env: EnvFile | null, stored: Record
   const out: Partial<Record<FlagKey, Resolved>> = {};
   for (const f of FLAGS) {
     let r: Resolved = { value: defaultOf(f), source: "default" };
-    const fromEnv = env?.flags?.[f.key];
+    const fromEnv = kept(f, env?.flags?.[f.key]);
     if (fromEnv !== undefined && accepts(f, fromEnv)) r = { value: fromEnv, source: "env" };
     if (overridable(f, overrides)) {
-      const kept = stored?.[f.key];
-      if (kept !== undefined && accepts(f, kept)) r = { value: kept, source: "browser" };
+      const own = kept(f, stored?.[f.key]);
+      if (own !== undefined && accepts(f, own)) r = { value: own, source: "browser" };
       for (const name of [f.alias, FLAG_PREFIX + f.key]) {
         const text = name === undefined ? null : q.get(name);
         const v = text === null ? undefined : parseText(f, text);
@@ -118,13 +133,13 @@ export function flagOn(flags: Flags, key: FlagKey): boolean {
   return flags[key].value === true;
 }
 
-/** Whether a person switched the Bool flag `key` on, in the query or in this browser. */
+/** Whether a person switched the flag `key` on, or to a word other than `off`, in the query or in this browser. */
 export function asked(flags: Flags, key: FlagKey): boolean {
-  const { source } = flags[key];
-  return flagOn(flags, key) && (source === "address" || source === "browser");
+  const { value, source } = flags[key];
+  return value !== false && value !== "off" && (source === "address" || source === "browser");
 }
 
-/** Whether a processor of the phone may run on a second worker (`CoreOptions.secondCore`): as the flag was set; where
+/** Which processors of the phone may run on a second worker (`CoreOptions.secondCore`): as the flag was set; where
  *  nobody set it, as the browser is. In a computer's Chromium, yes. In Chromium on Android, and in the `other` places
  *  (Safari, Firefox on a computer, every browser on an iPhone or iPad), the phone's family says (`@ngfxe/core`'s
  *  `Family.secondIn`, with what has been run where). In any other browser no phone has been run that way: it runs in the
@@ -134,9 +149,10 @@ export function secondCoreOn(
   chromium: boolean,
   android: boolean,
   other: Exclude<SecondPlace, "android"> | null,
-): boolean | SecondPlace {
+): boolean | SecondPart | SecondPlace {
   const { value, source } = flags["core.second"];
-  if (source !== "default" || value !== true) return value === true;
+  if (value === "modem" || value === "engine") return value;
+  if (source !== "default" || value !== "on") return value === "on";
   if (chromium) return android ? "android" : true;
   return other ?? false;
 }

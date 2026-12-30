@@ -270,6 +270,10 @@ export interface KeyboardOptions {
  *  iPhone or iPad, all of them WebKit. */
 export type SecondPlace = "android" | "safari" | "firefox" | "ios";
 
+/** One of the two processors that a phone with an application engine may run on second workers: its modem's DSP, or the
+ *  engine's. */
+export type SecondPart = "modem" | "engine";
+
 /** How to make a core. */
 export interface CoreOptions {
   /** Where the phones are kept: `auto` (OPFS, else IndexedDB, else memory; the default), `opfs`, `idb`, `memory`. */
@@ -314,8 +318,9 @@ export interface CoreOptions {
   xlatRing?: boolean;
   /** `false` keeps every processor of the phone in the core's worker, where the 6230's audio DSP and the 7610's and
    *  6600's DSP else run on a second one on an isolated page and a computer with four processor cores (the app's
-   *  `?secondcore=off`, for diagnosis); a place, so for the families that have none there (`Family`). */
-  secondCore?: boolean | SecondPlace;
+   *  `?secondcore=off`, for diagnosis); a part, that one alone; a place, so for the families that have none there
+   *  (`Family`). */
+  secondCore?: boolean | SecondPart | SecondPlace;
   /** The built-in sounds' folder (radio stations, a call's far end, the microphone's sample), the site's copy of
    *  `modules/ngfxe-assets/sounds/`: a URL relative to the page (default `sounds/`); `false`: none, every sound silent. */
   sounds?: string | false;

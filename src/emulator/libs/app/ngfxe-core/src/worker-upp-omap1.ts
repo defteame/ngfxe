@@ -5,11 +5,12 @@
 // the whole library and runs every phone of today's family and this one, so the page needs no other core meanwhile. Its
 // glue and .wasm are fetched only then, so a visitor who never meets the family never downloads them. The translator's
 // makers are this module's own (./worker-maker-upp-omap1.ts), as ./worker-lle.ts starts the LLE module's. The modem's
-// DSP has a second worker (./worker-second-upp-omap1.ts), started when such a phone first asks for it.
+// DSP has a second worker (./worker-second-upp-omap1.ts), started when such a phone first asks for it, and is out there
+// while a processor core is free.
 
 import * as glue from "../wasm/ngfxe_web_machine_upp_omap1.js";
 import { startMakers } from "./maker-start.ts";
-import { WHOLE_DIE, secondCore } from "./second.ts";
+import { SHORT, WHOLE_DIE, partsOf, secondCore } from "./second.ts";
 import { runCoreWorker } from "./worker-run.ts";
 import { workerConfig } from "./worker/config.ts";
 
@@ -20,11 +21,12 @@ startMakers(
       name: `ngfxe-xlat-maker-${i}`,
     }),
 );
-if (workerConfig((self as unknown as { name?: string }).name).second) {
+const parts = partsOf(workerConfig((self as unknown as { name?: string }).name).second);
+if (parts.length !== 0) {
   secondCore(
     () =>
       new Worker(new URL("./worker-second-upp-omap1.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
-    WHOLE_DIE,
+    { orders: WHOLE_DIE, sleeps: SHORT, parts },
   );
 }
 await runCoreWorker(glue, true);

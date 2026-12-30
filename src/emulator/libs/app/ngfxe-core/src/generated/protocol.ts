@@ -10027,8 +10027,14 @@ export const FLAGS: readonly Flag[] = [
     "key": "core.second",
     "kind": "diagnostic",
     "value": {
-      "type": "bool",
-      "default": true
+      "type": "choice",
+      "choices": [
+        "on",
+        "off",
+        "modem",
+        "engine"
+      ],
+      "default": "on"
     },
     "reach": "host",
     "hosts": [
@@ -10038,7 +10044,7 @@ export const FLAGS: readonly Flag[] = [
     "overridable": "anyone",
     "alias": "secondcore",
     "determinism": "words_that_move_under_the_a_dsp_set_it_back",
-    "description": "A processor of the phone on a second worker (a DSP), where the page shares memory and the computer has four processor cores, in a computer's Chromium browser and Firefox, on Android and in Safari for some phones only, elsewhere if given; off, every one in the core's worker.",
+    "description": "A processor of the phone on a second worker (a DSP), where the page shares memory and the computer has four processor cores, in a computer's Chromium browser and Firefox, on Android and in Safari for some phones only, elsewhere if given; off, every one in the core's worker. Of a phone with two such parts, each on a worker of its own where a core is free for it, the modem's DSP alone (modem) or the application engine's (engine).",
     "owner": "the maintainers",
     "added": "2026-12-24"
   },

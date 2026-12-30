@@ -7,13 +7,17 @@ import {
   FarEnd,
   NearEnd,
   ownMaker,
+  partsOf,
   runSecondWorker,
   secondCore,
+  SHORT,
   type SecondHeld,
   type SecondStart,
+  type SecondWays,
   watchSecond,
   WHOLE_DIE,
 } from "../src/second.ts";
+import { Cores } from "../src/second-cores.ts";
 import { installLocks } from "./locks.ts";
 
 /** `x`, which is there. */
@@ -83,6 +87,11 @@ class Far {
   body(b: Uint8Array): void {
     this.end.body(b);
   }
+  /** From an odd address, as a module's bytes may lie. */
+  save(b: Uint8Array): void {
+    new Uint8Array(this.memory.buffer, AT + 1, b.length).set(b);
+    this.end.save(AT + 1, b.length);
+  }
   rest(what: number, step: number): void {
     this.end.rest(what, step);
   }
@@ -90,7 +99,7 @@ class Far {
 const AT = 64;
 
 /** Both ends of a line whose second worker runs, its header, and what makes that worker be gone. */
-function line(orders?: number): {
+function line(ways?: SecondWays): {
   near: NearEnd;
   far: Far;
   h: Int32Array;
@@ -99,7 +108,7 @@ function line(orders?: number): {
   again: () => NearEnd | undefined;
 } {
   const { sent, spawn, ended } = scope(8);
-  const hook = secondCore(spawn, orders);
+  const hook = secondCore(spawn, ways);
   expect(hook?.near(MODULE)).toBeUndefined();
   const { sab } = must(sent[0]);
   const h = new Int32Array(sab);
@@ -263,7 +272,7 @@ describe("the line", () => {
   });
 
   it("carries an order as long as a whole die's window where it was asked to, beside a state", () => {
-    const { near, far } = line(WHOLE_DIE);
+    const { near, far } = line({ orders: WHOLE_DIE });
     const long = new Uint8Array(WHOLE_DIE);
     long[0] = 1;
     long[WHOLE_DIE - 1] = 2;
@@ -273,6 +282,102 @@ describe("the line", () => {
     expect([got.length, got[0], got[WHOLE_DIE - 1]]).toEqual([WHOLE_DIE, 1, 2]);
     expect([...near.body()]).toEqual([9, 8]);
     expect(() => line().near.order(long)).toThrow(RangeError);
+  });
+
+  it("keeps a state put by until it is taken, or until the DSP is home", () => {
+    const { near, far, end } = line();
+    expect([near.saved(), far.end.saves()]).toEqual([undefined, true]);
+    far.save(Uint8Array.of(1, 2, 3));
+    expect(far.end.saves()).toBe(false);
+    expect(near.saved()).toEqual(Uint8Array.of(1, 2, 3));
+    expect([near.saved(), far.end.saves()]).toEqual([undefined, true]);
+    far.memory.grow(1);
+    far.save(Uint8Array.of(4, 5));
+    // one that comes home lies over it
+    far.body(Uint8Array.of(9, 8));
+    expect([...near.body()]).toEqual([9, 8]);
+    expect([near.saved(), far.end.saves()]).toEqual([undefined, true]);
+    // longer than its place
+    far.end.save(0, (1 << 20) + 1);
+    expect(far.end.saves()).toBe(true);
+    // what a second worker that is gone left is there still
+    far.save(Uint8Array.of(6));
+    end();
+    expect(near.body().length).toBe(0);
+    expect(near.saved()).toEqual(Uint8Array.of(6));
+  });
+
+  it("shows how fast it is while it has nothing to do, and only when it is asked to", () => {
+    const { far, h } = line();
+    const [ASKED, TRY, TRIED, PACE] = [0, 18, 19, 20];
+    let slept = 0;
+    vi.spyOn(Atomics, "wait").mockImplementation(() => {
+      slept += 1;
+      if (slept === 2) h[TRY] = 1;
+      // where it is not told to end it ends by itself
+      if (slept === 3) expect([h[TRIED], Number(h[PACE]) > 0]).toEqual([1, true]);
+      if (slept === 4) h[ASKED] = Number(h[ASKED]) + 1;
+      return "ok";
+    });
+    far.order();
+    expect(slept).toBe(4);
+    h[TRY] = 3;
+    far.rest(3, 0);
+    expect(h[TRIED]).toBe(1);
+    far.rest(1, 0);
+    expect(h[TRIED]).toBe(3);
+  });
+
+  it("lends each part a second worker of its own where a phone has several, and tells when a core is free", () => {
+    const { sent, spawn } = scope(8);
+    vi.spyOn(Cores.prototype, "lend").mockImplementation(() => ({ take: (hidden) => !hidden, leave: () => undefined }));
+    const hook = must(secondCore(spawn, { parts: [0, 1] }));
+    for (const part of [0, 1]) expect(hook.near(MODULE, part)).toBeUndefined();
+    expect(sent.length).toBe(2);
+    for (const { sab } of sent) new Int32Array(sab)[READY] = 1;
+    const [a, b] = [must(hook.near(MODULE, 0)), must(hook.near(MODULE, 1))];
+    expect(hook.near(MODULE, 1)).toBeUndefined();
+    a.order(Uint8Array.of(1));
+    expect(new Int32Array(must(sent[0]).sab)[0]).toBe(1);
+    expect(new Int32Array(must(sent[1]).sab)[0]).toBe(0);
+    expect([a.free(), b.free()]).toEqual([true, true]);
+    // the page is in the background, by its word on the second one's line
+    new Int32Array(must(sent[1]).sab)[17] = 1;
+    expect([a.free(), b.free()]).toEqual([true, false]);
+  });
+
+  it("starts them for the parts the page asked for", () => {
+    expect([true, "modem", "engine", false].map((s) => partsOf(s as boolean | "modem" | "engine"))).toEqual([
+      [0, 1],
+      [0],
+      [1],
+      [],
+    ]);
+  });
+
+  it("starts none for a part it is not to, on too small a computer, or again for a minute where no core was free", () => {
+    const { sent, spawn } = scope(3);
+    const none = vi.spyOn(Cores.prototype, "lend").mockReturnValue(undefined);
+    const hook = must(secondCore(spawn, { parts: [1] }));
+    expect(hook.near(MODULE, 0)).toBeUndefined();
+    expect(sent.length).toBe(0);
+    hook.near(MODULE, 1);
+    new Int32Array(must(sent[0]).sab)[READY] = 1;
+    for (let i = 0; i < 3; i++) expect(hook.near(MODULE, 1)).toBeUndefined();
+    expect(none).toHaveBeenCalledTimes(1);
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 61_000);
+    expect(hook.near(MODULE, 1)).toBeUndefined();
+    expect(none).toHaveBeenCalledTimes(2);
+    expect(secondCore(scope(2).spawn, { parts: [0, 1] })).toBeNull();
+  });
+
+  it("gives a second worker up sooner where its phone can do without", () => {
+    const { near, ended } = line({ sleeps: SHORT });
+    const slept = sleeps();
+    expect(near.take(new Uint32Array(6), true)).toBe(0);
+    expect(slept.n).toBe(SHORT);
+    expect(ended).toHaveBeenCalledTimes(1);
   });
 
   it("has one buffer for all orders, and goes on in a memory that grew", () => {

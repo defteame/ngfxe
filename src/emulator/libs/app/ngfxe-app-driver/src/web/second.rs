@@ -23,6 +23,10 @@ extern "C" {
     #[wasm_bindgen(method)]
     fn body(this: &Near) -> Vec<u8>;
     #[wasm_bindgen(method)]
+    fn saved(this: &Near) -> Option<Vec<u8>>;
+    #[wasm_bindgen(method)]
+    fn free(this: &Near) -> bool;
+    #[wasm_bindgen(method)]
     fn close(this: &Near);
     #[wasm_bindgen(method)]
     fn clock(this: &Near) -> f64;
@@ -38,6 +42,10 @@ extern "C" {
     fn put(this: &Far, from: *const u32, len: usize) -> u32;
     #[wasm_bindgen(method, js_name = body)]
     fn put_body(this: &Far, body: &[u8]);
+    #[wasm_bindgen(method)]
+    fn saves(this: &Far) -> bool;
+    #[wasm_bindgen(method)]
+    fn save(this: &Far, from: *const u8, len: usize);
     #[wasm_bindgen(method)]
     fn rest(this: &Far, until: u32, step: u32);
     #[wasm_bindgen(method, js_name = clock)]
@@ -64,6 +72,12 @@ impl NearLine for NearPage {
     }
     fn body(&mut self, out: &mut Vec<u8>) {
         *out = self.0.body();
+    }
+    fn saved(&mut self, out: &mut Vec<u8>) -> bool {
+        self.0.saved().map(|b| *out = b).is_some()
+    }
+    fn free(&mut self) -> bool {
+        self.0.free()
     }
     fn clock(&mut self) -> u64 {
         (self.0.clock() * 1e6) as u64
@@ -92,6 +106,12 @@ impl FarLine for FarPage {
     fn body(&mut self, body: &[u8]) {
         self.0.put_body(body);
     }
+    fn saves(&mut self) -> bool {
+        self.0.saves()
+    }
+    fn save(&mut self, state: &[u8]) {
+        self.0.save(state.as_ptr(), state.len());
+    }
     fn rest(&mut self, until: Until) {
         // `src/second.ts`'s numbers
         match until {
@@ -105,21 +125,21 @@ impl FarLine for FarPage {
     }
 }
 
-/// The line the hook gives, once its worker runs; `None` before, and without a hook. The hook is handed this module as
-/// the engine compiled it, for its worker to run.
-fn near() -> Option<Box<dyn NearLine>> {
+/// The line the hook gives for `part`, once its worker runs; `None` before, and without a hook. The hook is handed this
+/// module as the engine compiled it, for its worker to run.
+fn near(part: u32) -> Option<Box<dyn NearLine>> {
     let hook = Reflect::get(&js_sys::global(), &"ngfxeSecondCore".into()).ok()?;
     let f: Function = Reflect::get(&hook, &"near".into()).ok()?.dyn_into().ok()?;
     let v = f
-        .call1(&hook, &wasm_bindgen::module())
+        .call2(&hook, &wasm_bindgen::module(), &part.into())
         .ok()
         .filter(JsValue::is_object)?;
     Some(Box::new(NearPage(v.unchecked_into())))
 }
 
-/// The page's way to lend its second worker to a phone.
+/// The page's way to lend its second workers to a phone.
 pub(super) fn lines() -> Lines {
-    Lines::new(near)
+    Lines::by_part(near)
 }
 
 /// One service of the second worker (`src/second.ts`): a phone's processor run ahead until the phone ends it. False

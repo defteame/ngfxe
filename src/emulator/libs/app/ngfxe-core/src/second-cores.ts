@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: MPL-2.0
+// Which parts of a phone run beside the machine (./second.ts), where a phone has several of them: as many as there are
+// processor cores free. That is measured, never guessed from the computer's count of cores: other programs take them,
+// two threads on one core count as two, slow cores as much as fast ones, and Safari says four or eight whatever there is.
+// All at work at once must each be nearly as fast as each is alone, and none much slower than the machine's worker.
+
+/** What a look is made of: work of so many rounds, which on a core shared with others takes longer. */
+const ROUNDS = 4000;
+let x = 1;
+function works(): void {
+  for (let i = 0; i < ROUNDS; i++) x = (Math.imul(x, 1103515245) + 12345) | 0;
+}
+
+/** Works until the engine has made its fastest code of it, some 3 ms, once a worker: before that a look would find the
+ *  worker slow, not its core. */
+export function warm(): void {
+  for (let i = 0; i < 750; i++) works();
+}
+
+/** Works until `ends`: the rounds a ms. */
+export function pace(ends: () => boolean): number {
+  const from = performance.now();
+  let n = 0;
+  do {
+    works();
+    n += ROUNDS;
+  } while (!ends());
+  return n / (performance.now() - from);
+}
+
+/** A second worker that can show how fast it is, while it has nothing to do for its phone. */
+export interface Shows {
+  /** It is to work, from now on: the number of the try. */
+  begins(): number;
+  /** Whether it works for try `n`; it is woken where it doesn't yet. */
+  works(n: number): boolean;
+  ends(): void;
+  /** Its rounds a ms in try `n`, once it is done with it. */
+  pace(n: number): number | undefined;
+}
+
+/** How long a try is, ms, and the most the machine's worker waits for a second one to begin or to end it. */
+const TRY_MS = 3;
+export const TRY_MOST = 20;
+/** The least of its pace alone that each must keep beside the others for its core to be free. A computer runs slower
+ *  with more of its cores at work, by a tenth or two; two threads on one core get some half each. */
+export const KEEPS = 0.72;
+/** The least of the machine's worker's pace that a second one must have: on a slow core of a phone or a laptop it has a
+ *  third or so, and the machine would wait for it. */
+export const LEAST = 0.6;
+/** How long after a look that found fewer free cores than there may be the next one comes, ms. */
+export const AGAIN_MS = 60_000;
+
+/** The rounds a ms of `those` at work together, before them those of the worker that calls, where it works `along`; 0
+ *  for one that did not come to it. */
+function paces(those: readonly Shows[], along: boolean): number[] {
+  const tries = those.map((s) => ({ s, n: s.begins() }));
+  const all = (there: (of: { s: Shows; n: number }) => boolean): void => {
+    const till = performance.now() + TRY_MOST;
+    while (!tries.every(there) && performance.now() < till);
+  };
+  all(({ s, n }) => s.works(n));
+  const till = performance.now() + TRY_MS;
+  const mine = along ? [pace(() => performance.now() >= till)] : [];
+  if (!along) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, TRY_MS);
+  for (const { s } of tries) s.ends();
+  all(({ s, n }) => s.pace(n) !== undefined);
+  return [...mine, ...tries.map(({ s, n }) => s.pace(n) ?? 0)];
+}
+
+/** The processor core a part asks for. */
+export interface Place {
+  /** Whether it has one, from now on until it leaves; none where the page is `hidden` in the background. */
+  take(hidden: boolean): boolean;
+  leave(): void;
+}
+
+/** That of a phone with one part: its second worker's alone. */
+export const ALONE: Place = { take: () => true, leave: () => undefined };
+
+/** The processor cores for the parts of a phone, `most` by the computer's count. */
+export class Cores {
+  #most: number;
+  #free = 0;
+  #at = 0;
+  /** The second workers lent, and of them those whose part is out on a core. */
+  #lent = new Set<Shows>();
+  #out = new Set<Shows>();
+  constructor(most: number) {
+    this.#most = most;
+    warm();
+  }
+
+  /** `s` is lent: its place, or none where no core is free for any. */
+  lend(s: Shows): Place | undefined {
+    this.#lent.add(s);
+    this.#look();
+    if (this.#free === 0) {
+      this.back(s);
+      return undefined;
+    }
+    return {
+      take: (hidden) => {
+        if (hidden) return false;
+        if (this.#out.has(s)) return true;
+        const may = Math.min(this.#most, this.#lent.size);
+        if (this.#out.size >= this.#free && this.#free < may && performance.now() - this.#at > AGAIN_MS) this.#look();
+        if (this.#out.size >= this.#free) return false;
+        this.#out.add(s);
+        return true;
+      },
+      leave: () => void this.#out.delete(s),
+    };
+  }
+
+  /** `s` is lent no more. */
+  back(s: Shows): void {
+    this.#lent.delete(s);
+    this.#out.delete(s);
+  }
+
+  /** All at work at once: those out are, the others work for nothing beside the worker that calls. */
+  #look(): void {
+    const home = [...this.#lent].filter((s) => !this.#out.has(s));
+    const alone = [...paces([], true), ...home.flatMap((s) => paces([s], false))];
+    const free = (n: number): boolean => {
+      const all = paces(home.slice(0, n), true);
+      return all.every((p, i) => p > 0 && p >= KEEPS * (alone[i] ?? 0) && p >= LEAST * (all[0] ?? 0));
+    };
+    let n = Math.min(home.length, this.#most - this.#out.size);
+    while (n > 0 && !free(n)) n--;
+    this.#free = this.#out.size + Math.max(0, n);
+    this.#at = performance.now();
+  }
+}

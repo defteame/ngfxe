@@ -396,11 +396,16 @@ pub const FLAGS: &[Flag] = &[
         added: "2026-12-24",
         description: "A processor of the phone on a second worker (a DSP), where the page shares memory and the \
                       computer has four processor cores, in a computer's Chromium browser and Firefox, on Android \
-                      and in Safari for some phones only, elsewhere if given; off, every one in the core's worker.",
+                      and in Safari for some phones only, elsewhere if given; off, every one in the core's worker. \
+                      Of a phone with two such parts, each on a worker of its own where a core is free for it, the \
+                      modem's DSP alone (modem) or the application engine's (engine).",
         ..flag(
             "core.second",
             Kind::Diagnostic,
-            Value::Bool { default: true },
+            Value::Choice {
+                choices: &["on", "off", "modem", "engine"],
+                default: "on",
+            },
             Reach::Host,
             Carrier::Worker,
         )

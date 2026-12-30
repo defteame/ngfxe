@@ -34,6 +34,8 @@ describe("the core's worker's name", () => {
     const configs: WorkerConfig[] = [
       plain,
       { ...plain, second: false },
+      { ...plain, second: "modem" },
+      { ...plain, second: "engine" },
       { maker: { on: false, rounds: false, ring: true }, second: true, sounds },
       { maker: { on: true, rounds: true, makers: 8, ring: false }, second: true, sounds: null },
       { maker: { on: true, rounds: false, warmAhead: 0, makers: 1, ring: true }, second: true, sounds },
