@@ -72,6 +72,13 @@ const SIDEWAYS = [
   [796, 390],
   [884, 430],
 ] as const;
+/** What a stage `w` wide gives with the bar hidden: its tab at the upper right or the lower left, and the room a glass keeps for
+ *  itself at its foot. */
+const tabs = (w: number, h: number): Partial<CloseUpAsk>[] => [
+  { ends: [2, 44], corner: { x: w - 24, y: 0, w: 24, h: 44 }, foot: 21 },
+  { ends: [44, 2], corner: { x: 0, y: h - 44, w: 24, h: 44 }, foot: 21 },
+];
+
 /** The stage of phones' windows from 375 by 553 to 932 by 430, those that stand turned by the page: with the bar and
  *  without, a glass with a notch keeping its room at one side and at its foot. */
 const LYING: readonly (readonly [number, number, Partial<CloseUpAsk>])[] = [
@@ -100,7 +107,7 @@ const LYING: readonly (readonly [number, number, Partial<CloseUpAsk>])[] = [
     const foot = notch > 0 ? 21 : 0;
     return [
       [w - notch - 44, h, { foot }] as const,
-      [w - notch, h, { foot, ends: [2, 44], corner: { x: w - notch - 24, y: 0, w: 24, h: 44 } }] as const,
+      ...tabs(w - notch, h).map((more) => [w - notch, h, { ...more, foot }] as const),
     ];
   }),
 ];
@@ -142,13 +149,6 @@ const ask = (w: number, h: number, more: Partial<CloseUpAsk> = {}): CloseUpAsk =
   ...more,
 });
 
-/** What a stage `w` wide gives with the bar hidden: its tab at the upper right or left, and the room a glass keeps for
- *  itself at its foot. */
-const tabs = (w: number): Partial<CloseUpAsk>[] => [
-  { ends: [2, 44], corner: { x: w - 24, y: 0, w: 24, h: 44 }, foot: 21 },
-  { ends: [44, 2], corner: { x: 0, y: 0, w: 24, h: 44 }, foot: 21 },
-];
-
 /** The same stage with the page's bar beside it, `bar` wide: what a page asks for as the bar comes. */
 const barred = (a: CloseUpAsk, bar = 44): CloseUpAsk => ({
   ...a,
@@ -168,9 +168,9 @@ function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
         ask(w, h, { dpr, ...l }),
         // a glass with round corners, or a notch at one end
         ask(w, h, { dpr, ...l, ends: [44, 6] }),
-        ...tabs(w).map((more) => ask(w, h, { dpr, ...l, ...more })),
+        ...tabs(w, h).map((more) => ask(w, h, { dpr, ...l, ...more })),
         // the bar beside it, on the glass that much wider
-        ...tabs(w + 44).map((more) => barred(ask(w + 44, h, { dpr, ...l, ...more }))),
+        ...tabs(w + 44, h).map((more) => barred(ask(w + 44, h, { dpr, ...l, ...more }))),
       ]),
     ),
     ...STANDING.map(([w, h]) => ask(w, h, { dpr: 3, arrangement: "upright", ...l })),
@@ -291,7 +291,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
     let nearly = 0;
     for (let w = 480; w <= 932; w += 4)
       for (const h of [276, 300, 320, 331, 343, 360, 368, 375, 393, 412, 430])
-        for (const more of tabs(w))
+        for (const more of tabs(w, h))
           for (const foot of [0, 21])
             for (const l of sets) {
               const bare = ask(w, h, { dpr: 3, ...l, ...more, foot });
@@ -447,8 +447,9 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         expect(Math.max(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(44 - 0.01);
       }
       // a finger's way over the key from side to side, and from top to foot: 24 points of each arm on it, but for the
-      // narrowest line of keys
-      const enough = w === 509 ? 21 : 24;
+      // narrowest line of keys, and for one that gives the keys over it their room on a low stage
+      const low = l.pads.some((b) => b.h < 88 && b.x + b.w <= l.display.x);
+      const enough = low ? 16 : w === 509 ? 21 : 24;
       const scene = closeUpScene(facts, l, 1, 3);
       for (const b of l.pads) {
         const own = new Map<string, number>();
@@ -670,29 +671,27 @@ describe("a close up's display", () => {
   };
 
   it.each([
-    ["a browser's page", 806, 369, [672, 336], 3],
-    ["another's, on the whole width of the glass", 814, 366, [680, 340], 3],
-    ["a smaller glass's", 734, 343, [600, 300], 2],
+    ["a browser's page", 806, 369, 672, 672],
+    ["one with a line of tabs", 793, 336, 640, 635],
+    ["another's, on the whole width of the glass", 814, 366, 680, 680],
+    ["a smaller glass's", 734, 343, 600, 576],
+    ["one with a button at its foot", 667, 331, 533, 509],
   ] as const)(
-    "of a phone without one is between its keys on a low stage, as on its case: %s",
-    (_, w, h, size, most) => {
+    "of a phone without one is between its keys on a low stage, each at its side and in its order: %s",
+    (_, w, h, size, beside) => {
       const facts = factsOf(wide);
-      for (const more of [...tabs(w), {}]) {
+      const order = [["send", "end", "voice", "menu", "home", "*"], ["power", "app1", "app2", "back"], []];
+      for (const more of [...tabs(w, h), {}]) {
         const l = closeUpLayout(wide, facts, held(w, h, more));
-        expect([l.display.w, l.display.h].map(Math.floor)).toEqual(size);
-        // the last of the left edge's go over where the tab or what the glass keeps leaves them no room there
-        const kept = more.foot === undefined ? 3 : more.corner?.x === 0 ? most - 1 : most;
-        const edge = ["send", "end", "voice"];
-        expect(columns(l)).toEqual([
-          [...edge.slice(0, kept), "menu", "home", "*"],
-          ["power", ...edge.slice(kept), "app1", "app2", "back"],
-          [],
-        ]);
+        // it stands beside the tab at the left where that leaves its keys too low a column
+        if (more.corner != null) expect(Math.floor(l.display.w)).toBe(more.corner.x === 0 ? beside : size);
+        expect(columns(l)).toEqual(order);
+        // the longest name at the right has room for its two words
+        const named = l.keys.find((k) => wide.names[k.key] === "app2");
+        expect(named === undefined ? 0 : shapeBox(named.shape).h).toBeGreaterThanOrEqual(88);
       }
       // a computer's window has them there where it is as low
-      const mouse = columns(closeUpLayout(wide, facts, ask(w, h, { mouse: true })));
-      expect(mouse[0]).toEqual(["send", "end", ...(h > 360 ? ["voice"] : []), "menu", "home", "*"]);
-      expect(mouse[2]).toEqual([]);
+      expect(columns(closeUpLayout(wide, facts, ask(w, h, { mouse: true })))).toEqual(order);
     },
   );
 
@@ -701,37 +700,45 @@ describe("a close up's display", () => {
     [806, 369],
     [814, 366],
     [734, 343],
+    [793, 336],
+    [667, 331],
     [861, 430],
-  ] as const)("has a five-way key as wide as the keys over it and as high as two of them: %i by %i", (w, h) => {
-    const facts = factsOf(wide);
-    for (const more of tabs(w)) {
-      const l = closeUpLayout(wide, facts, held(w, h, more));
-      const [pad = { x: 0, y: 0, w: 0, h: 0 }] = l.pads;
-      const over = caps(l).filter((k) => ["menu", "home"].includes(wide.names[k.key] ?? ""));
-      expect(over).toHaveLength(2);
-      for (const k of over) {
-        const b = shapeBox(k.shape);
-        expect([b.x, b.w]).toEqual([pad.x, pad.w]);
-        expect(Math.abs(pad.h - 2 * b.h - 4)).toBeLessThan(0.7);
+  ] as const)(
+    "has a five-way key as wide as the keys over it, as high as two or as the least leave it: %i by %i",
+    (w, h) => {
+      const facts = factsOf(wide);
+      for (const more of tabs(w, h)) {
+        const l = closeUpLayout(wide, facts, held(w, h, more));
+        const [pad = { x: 0, y: 0, w: 0, h: 0 }] = l.pads;
+        const over = caps(l).filter((k) => ["menu", "home"].includes(wide.names[k.key] ?? ""));
+        expect(over).toHaveLength(2);
+        for (const k of over) {
+          const b = shapeBox(k.shape);
+          expect([b.x, b.w]).toEqual([pad.x, pad.w]);
+          if (b.h > 44.5) expect(Math.abs(pad.h - 2 * b.h - 4)).toBeLessThan(0.7);
+          else expect(pad.h).toBeLessThan(92.5);
+        }
+        expect(pad.w).toBeGreaterThanOrEqual(78);
+        expect(pad.h).toBeGreaterThanOrEqual(62);
+        for (const k of caps(l)) expect(shapeBox(k.shape).h).toBeGreaterThanOrEqual(44);
+        // both columns begin and end together, but for the row the tab has at the right, and what it takes at the left
+        const [top, foot] = [Math.min(...caps(l).map((k) => shapeBox(k.shape).y)), pad.y + pad.h];
+        const last = caps(l)
+          .map((k) => shapeBox(k.shape))
+          .filter((b) => b.x > l.display.x);
+        const end = Math.max(...last.map((b) => b.y + b.h));
+        if (more.corner?.x === 0 && pad.x < 24) expect(more.corner.y - foot).toBeCloseTo(0, 0);
+        else expect(end).toBeCloseTo(foot, 1);
+        expect(Math.abs(top + end - 2 * l.display.y - l.display.h)).toBeLessThan(h === 366 || h === 336 ? 7.1 : 1.5);
       }
-      expect(pad.w).toBeGreaterThanOrEqual(78);
-      expect(pad.h).toBeGreaterThanOrEqual(84);
-      for (const k of caps(l)) expect(shapeBox(k.shape).h).toBeGreaterThanOrEqual(44);
-      // both columns begin and end together, but for the row the tab has
-      const [top, foot] = [Math.min(...caps(l).map((k) => shapeBox(k.shape).y)), pad.y + pad.h];
-      const last = caps(l)
-        .map((k) => shapeBox(k.shape))
-        .filter((b) => b.x > l.display.x);
-      expect(Math.max(...last.map((b) => b.y + b.h))).toBeCloseTo(foot, 1);
-      expect(Math.abs(top + foot - 2 * l.display.y - l.display.h)).toBeLessThan(h === 366 ? 7 : 1);
-    }
-  });
+    },
+  );
 
   it("has all of the glass's height but for the line at its foot, which begins 13 points over its end", () => {
     const facts = factsOf(wide);
     // a browser's page that keeps the room of its camera at one side alone, and a page alone on the glass
     for (const [w, h] of [[861, 366] as const, [861, 430] as const])
-      for (const more of tabs(w)) {
+      for (const more of tabs(w, h)) {
         const { display } = closeUpLayout(wide, facts, held(w, h, more));
         expect(display.y + display.h).toBeLessThanOrEqual(h - 13);
         expect(display.w).toBeGreaterThanOrEqual(h === 366 ? 700 : 725);
@@ -740,7 +747,7 @@ describe("a close up's display", () => {
 
   it("leaves a finger on a narrow five-way key every arm and its middle, never the display", () => {
     const facts = factsOf(wide);
-    for (const more of tabs(805)) {
+    for (const more of tabs(805, 368)) {
       const l = closeUpLayout(wide, facts, held(805, 368, more));
       const scene = closeUpScene(facts, l, 1, 3);
       // an iPhone's points a millimetre
@@ -788,7 +795,7 @@ describe("a close up's display", () => {
   it("keeps its keys out of the tab's corner and of what the glass keeps at its foot", () => {
     for (const [face, facts] of [[lidded, board] as const, [wide, factsOf(wide)] as const])
       for (const [w, h] of SIDEWAYS)
-        for (const more of tabs(w)) {
+        for (const more of tabs(w, h)) {
           const l = closeUpLayout(face, facts, held(w, h, more));
           const foot = { x: 0, y: h - 21, w, h: 21 };
           const keys = [...caps(l).map((k) => shapeBox(k.shape)), ...l.pads, ...turns(l).map(([, b]) => b)];
@@ -811,9 +818,11 @@ describe("a close up's display", () => {
     (_, [w, h], [sw, sh]) => {
       for (const [face, facts] of [[lidded, board] as const, [wide, factsOf(wide)] as const]) {
         const stands = closeUpLayout(face, facts, held(sw, sh, { ends: [2, 44] }));
-        for (const more of tabs(w)) {
+        for (const more of tabs(w, h)) {
           const lies = closeUpLayout(face, facts, held(w, h, more));
-          expect(lies.display.w, face.title).toBeGreaterThanOrEqual((face === wide ? 0.975 : 1) * stands.display.w);
+          // or, where the tab is under that key on the smaller glass, for the column's place beside it
+          const least = face !== wide ? 1 : more.corner?.x === 0 && h === 343 ? 0.935 : 0.975;
+          expect(lies.display.w, face.title).toBeGreaterThanOrEqual(least * stands.display.w);
         }
       }
     },

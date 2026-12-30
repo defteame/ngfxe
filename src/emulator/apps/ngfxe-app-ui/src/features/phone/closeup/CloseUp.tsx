@@ -161,7 +161,15 @@ export function CloseUp({
       const [far, near] = [2, Math.max(2, by?.w ?? 0)];
       return {
         ends: foot === "right" ? [far, near] : [near, far],
-        corner: by === null ? null : heldBox(lies, at, cornerBox(at, by, rail)),
+        corner:
+          by === null
+            ? null
+            : heldBox(
+                lies,
+                at,
+                // at a page's side a finger has more of it than is drawn
+                cornerBox(at, rail === null ? by : { w: by.w, h: Math.max(by.h, tabReach(rail).h) }, rail),
+              ),
       };
     },
     [own, foot, lies, rail],
