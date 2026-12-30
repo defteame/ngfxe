@@ -4,12 +4,12 @@
 // asks for; or by a plain load, with Chrome's reasons) and checked: the kept state whole (as kept.mjs reads it),
 // nothing committed while away and nothing by the return but by the phone that runs again, the left page's worker gone
 // and the core's files reopened with no handle refused, the phone's Web Lock let go while away and held again, the phone
-// running again (by itself where the browser had kept the page, `store/closedPage.ts`; else by its Start), and a clean
-// stop leaving no journal; that a page back from the cache shows the start, neither the phone it left with nor a
-// failure, before it loads again; and that the tab's history and the page's address are as the leaving left them, though
-// the start puts its own entry in its own place (`app/loadBar.ts`). The lock while away is read from the app's origin by
-// a probe tab on a static file (`LICENSE.txt`). The return is judged once settled, in the document that showed last
-// (`returned`).
+// running again (by itself where the browser had kept the page, or never told it that it was left,
+// `store/closedPage.ts`; else by its Start), and a clean stop leaving no journal; that a page back from the cache shows
+// the start, neither the phone it left with nor a failure, before it loads again; and that the tab's history and the
+// page's address are as the leaving left them, though the start puts its own entry in its own place
+// (`app/loadBar.ts`). The lock while away is read from the app's origin by a probe tab on a static file
+// (`LICENSE.txt`). The return is judged once settled, in the document that showed last (`returned`).
 //
 // Once with a mouse, once with a finger (a phone's viewport). The page, the die's phone and the address are the
 // harness's (`h`); the driving is drive.mjs's.
@@ -98,6 +98,16 @@ function returned(r) {
  *  before the hold. */
 const HOLD_RELOAD_MS = Number(process.env.NGFXE_TEST_HOLD_RELOAD_MS ?? "0");
 const BYPASS_SW = process.env.NGFXE_TEST_BYPASS_SW === "1";
+
+/** For evidence only too: `NGFXE_TEST_BUSY_MS` keeps the page's thread busy this long from the moment it has let itself
+ *  be left (`beforeunload`, which the browser waits for), as a loaded computer does: the browser waits a few seconds only
+ *  for such a page and may then put it away untold. */
+const BUSY_MS = Number(process.env.NGFXE_TEST_BUSY_MS ?? "0");
+
+/** The note the page keeps of its running phone and the last left page's word (`store/closedPage.ts`), by their ids: the
+ *  page come back goes by both. */
+const NOTE = `JSON.parse(sessionStorage.getItem("ngfxe.running") ?? "null")?.id ?? null`;
+const WORD = `JSON.parse(localStorage.getItem("ngfxe.left") ?? "null")`;
 
 /** The locks the app's origin holds now, by name, as its probe asks (`navigator.locks.query()`). */
 const held = (probe) => probe.eval("navigator.locks.query().then((q) => q.held.map((l) => l.name))");
@@ -249,6 +259,12 @@ export function bfcacheScenes(h) {
       const workersBefore = await workersOf(b, origin);
       // the page's comings and goings so far: what follows is the leaving and the return
       const shown = (await shows(p)).length;
+      const note = await p.eval(NOTE);
+      if (BUSY_MS > 0) {
+        await p.eval(`addEventListener("beforeunload", () => {
+          setTimeout(() => { const end = Date.now() + ${String(BUSY_MS)}; while (Date.now() < end); }, 0);
+        }, { once: true })`);
+      }
       // away: the tab sent to the other site
       await p.send("Page.navigate", { url: other.url });
       await until(
@@ -323,6 +339,9 @@ export function bfcacheScenes(h) {
           : kept
             ? "a plain load (kept in the back-forward cache, then put out of it)"
             : "a plain load (not kept in the back-forward cache)";
+      // the page that was left said so, or its browser let it go before it was told: as closed by the browser, then
+      const word = await p.eval(WORD);
+      const told = note !== null && word?.id === note;
       const covered = await p.eval(`sessionStorage.getItem("ngfxe.test.shows.covered")`);
       // the tab's history as the leaving left it, the app's entry shown and put in its own place by the page's start
       const ownEntry = await p.eval("window.__ownEntry ?? null");
@@ -330,9 +349,9 @@ export function bfcacheScenes(h) {
       const urls = (x) => JSON.stringify(x.entries.map((e) => e.url));
       const workersBack = await workersOf(b, origin);
       const listed = home.phones.find((x) => x.key === made.key);
-      // where the browser had kept the page its phone runs again by itself, else it is powered on (by a finger: the
-      // Start's tap); by a finger a key's tap follows
-      const itself = kept ? await runsAgain(p) : null;
+      // where the browser had kept the page, or never told it, its phone runs again by itself, else it is powered on (by a
+      // finger: the Start's tap); by a finger a key's tap follows
+      const itself = !told || word.kept === true ? await runsAgain(p) : null;
       const after = await committedIn(p, folder);
       const wrote = itself === null ? 0 : ((await state(p)).core.stats?.persists ?? 0);
       const again = itself ?? (finger ? await startByFinger(p, name) : await powerOn(p, 1, name));
@@ -382,6 +401,7 @@ export function bfcacheScenes(h) {
         // the bar of WebKit ended by the start (app/loadBar.ts), at the same address, with nowhere new in the history
         own_entry_replaced: ownEntry !== null && ownEntry[0] === ownEntry[1] && ownEntry[2] === hist.entries.length,
         history_as_left: urls(histBack) === urls(hist) && histBack.currentIndex === hist.currentIndex - 1,
+        noted_while_running: note !== null,
         lock_while_running: lockRunning.includes(lock),
         no_lock_away: !lockAway.includes(lock),
         lock_after: lockBack.includes(lock),
@@ -394,7 +414,7 @@ export function bfcacheScenes(h) {
         ok: Object.values(checks).every(Boolean),
         checks,
         how,
-        cache: { kept, restored: restoredAt >= 0, loaded_again: loadedAgain },
+        cache: { kept, told, restored: restoredAt >= 0, loaded_again: loadedAgain },
         returned: { doc: settled.doc, settled: returned(settled) },
         ...(HOLD_RELOAD_MS > 0 ? { hold: { ms: HOLD_RELOAD_MS, bypass_sw: BYPASS_SW, held: heldRequests } } : {}),
         not_restored: notUsed.map((n) => ({
