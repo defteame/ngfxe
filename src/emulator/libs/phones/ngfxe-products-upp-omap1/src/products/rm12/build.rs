@@ -175,7 +175,7 @@ static ACCESSORY_IDS: AccessoryTable = AccessoryTable {
 /// The modem's 2.300 (dated 08-06-05) with the engine's 04.10.0 of 30-09-05: so say the modem image's identity block
 /// and the core's `\System\Versions\sw.txt` (`V 04.10.0`) \[C:fw\]. `Bringup`: both processors start on the die its
 /// pins give, the engine from its DiskOnChip, and the die `dct4-ape` r3 makes from them is pinned
-/// (`tests/tests/omap1_factory.rs`) \[C:run: behaviour 40\].
+/// (`tests/tests/omap1_factory.rs`) \[C:run: behaviour 41\].
 pub static V2_300: Build = Build {
     id: "rm12-v02300",
     kind: BuildKind::Retail,
@@ -226,7 +226,7 @@ pub static V2_300: Build = Build {
     }],
     accessory_ids: Some(&ACCESSORY_IDS),
     status: BuildStatus::Bringup {
-        die: Some("44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5"),
+        die: Some("47df76230024951483f5acafa5cc24c59e721263ded281fce2a12b19a9b2ddea"),
         bare_die: None,
     },
     ev: Ev::c(ROW),

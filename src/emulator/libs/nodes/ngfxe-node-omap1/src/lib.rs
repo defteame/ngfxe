@@ -168,7 +168,7 @@ pub mod masters {
 /// machine's behaviour once a phone of the line is in a build people use: before that nobody keeps a snapshot, a log or
 /// an image of one. Keep it one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md`.
-pub const BEHAVIOUR: u32 = 2;
+pub const BEHAVIOUR: u32 = 3;
 
 /// The oldest [`BEHAVIOUR`] whose phones go on under today's, and the number of the UPP node beside this one they were
 /// kept under. A kept phone or a snapshot from this one on is continued, unasked; a die is made anew all the same. With

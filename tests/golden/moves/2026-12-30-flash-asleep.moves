@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-30): the DiskOnChip of the 9500 and the 7710 leaves the bus alone in its power-down, and two
+# pages come from its flash in 80 us. It is the OMAP1510 node's behaviour 3.
+#
+# In the deep power-down the chip does not drive the data bus, and a read gives indeterminate data [C:doc: M-Systems,
+# Mobile DiskOnChip G3, 1.1, 6.3]. Here a register read 0 then. It gives what last passed over the window now, as a bus
+# keeps it that nobody drives [S]. The phones' driver reads the power register of a chip asleep until it is not 0,
+# 30,000 times at most a floor [C:fw], some 40 ms each time.
+#
+# A 9500 reads 23,292 KiB of one of its drives in 1,271 ticks of 1/64 s [C:hw]. The model takes 1,187 with 50 us for two
+# pages and 1,325 with 100 [C:run], so 80 [D]. It was 50, chosen [S].
+#
+# A phone kept under behaviour 2 and a snapshot of one go on: the chip's section reads the older one.
+#
+# The two dies the factory makes, made twice each, both times alike:
+#
+#   9500 RA-2 4.55.01: effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54 -> b87a2776592c4eddc383f32b0fedc6dec39afe44ba8bb72754e834a0e1c526ec
+#   7710 RM-12 4.10.0: 44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5 -> 47df76230024951483f5acafa5cc24c59e721263ded281fce2a12b19a9b2ddea
+#
+# No golden runs on a build of this node: no line here.

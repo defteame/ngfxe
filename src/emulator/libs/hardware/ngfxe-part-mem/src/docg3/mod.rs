@@ -19,6 +19,15 @@
 //! changes the mode; an access between the two, other than a boot block read, voids it. Four reads of the window's
 //! last byte end a power-down.
 //!
+//! **In a power-down** a write has no effect, but for the mode's two, and the chip does not drive the bus: what a read
+//! gives is indeterminate \[C:doc: §6.3\]. Here it gives what last passed over the window, as a bus keeps it that
+//! nobody drives \[S\]; what other chips pass over the same bus is not told to this one. The driver depends on it
+//! \[C:fw: `0x5006C16C`\]: it lays the chip to sleep after each request, also one that asked nothing of the flash and
+//! found the chip asleep. Before that it writes [`reg::POWER`]'s address to [`reg::READ_ADDRESS`] and reads
+//! [`reg::POWER`] until it is not 0, 30,000 times at most, for each floor: some 40 ms if it only ever reads 0. A search
+//! through the 9500's 80 MB drive lays the chip to sleep like that 1,302 times \[C:run\] and takes the real phone 9.2 s
+//! \[C:hw\], so what the driver reads there is not 0.
+//!
 //! **The flash.** The software writes a sequence number, commands and address bytes:
 //!
 //! | Sequence | Commands | What |
@@ -207,9 +216,10 @@ const BUFFER: usize = 2 * CELL + 2 * EXTRA;
 /// What the extra bytes of an erased block carry \[C:fw: `0x50068BEC` wants it on both planes\].
 const ERASE_MARK: u8 = 0xAA;
 
-/// Two pages from the flash into the buffer, µs \[S: typical of the generation; the data sheet gives 5 MB/s
-/// sustained, which leaves it room\].
-pub const READ_US: u64 = 50;
+/// Two pages from the flash into the buffer, µs \[D: a 9500 reads 23,292 KiB of one of its drives, and hashes most of
+/// them, in 1,271 of its ticks of 1/64 s \[C:hw\]; the model takes 1,187 with 50 here and 1,325 with 100, the bus's own
+/// time counted in both \[C:run\]. It is 57 to 103 if the processor's speed in the model is off by 6 %\].
+pub const READ_US: u64 = 80;
 /// Two pages programmed, µs \[D: the data sheet's 1.1 MB/s sustained, less the bytes' own time\].
 pub const PROGRAM_US: u64 = 800;
 /// Two blocks erased, µs \[D: the data sheet's 30 MB/s\].
@@ -362,6 +372,8 @@ pub struct DocG3 {
     asked: u8,
     /// Reads of the window's last byte in a power-down.
     wakes: u8,
+    /// The two bytes that last passed over the window's 16 lines, the lower first.
+    passed: [u8; 2],
     floor: u8,
     test: u8,
     bus_lock: u8,
@@ -415,10 +427,10 @@ pub struct DocG3 {
     pub n_unmodelled: u64,
 }
 
-/// The section's version.
-pub const STATE_VERSION: u32 = 1;
+/// The section's version. 1 lacks what last passed over the window.
+pub const STATE_VERSION: u32 = 2;
 /// The section's leaf; the node composes the name.
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("docg3", STATE_VERSION);
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("docg3", STATE_VERSION).reading_from(1);
 
 impl ngfxe_emu_state::Visit for DocG3 {
     fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
@@ -432,6 +444,13 @@ impl ngfxe_emu_state::Visit for DocG3 {
         v.u8(&mut self.asked);
         v.field("wakes");
         v.u8(&mut self.wakes);
+        if v.saved_version() == Some(1) {
+            // what a chip asleep read as then
+            self.passed = [0; 2];
+        } else {
+            v.field("passed");
+            v.bytes(&mut self.passed);
+        }
         for (name, r) in [
             ("floor", &mut self.floor),
             ("test", &mut self.test),
@@ -528,6 +547,7 @@ impl DocG3 {
             mode: MODE_BY_INPUT,
             asked: 0,
             wakes: 0,
+            passed: [0; 2],
             floor: 0,
             test: 0,
             bus_lock: 0,
@@ -603,6 +623,31 @@ impl DocG3 {
         self.mode & MODES == MODE_NORMAL
     }
 
+    /// In a power-down: the chip does not drive the bus.
+    fn asleep(&self) -> bool {
+        self.mode & MODES == MODE_POWER_DOWN
+    }
+
+    /// What access `a` gives with nobody on the bus: the bytes that last passed over its lines.
+    fn undriven(&self, a: &Access) -> u32 {
+        let both = u16::from_le_bytes(self.passed);
+        match a.width {
+            Width::W8 => self.passed[(a.off & 1) as usize].into(),
+            Width::W16 => both.into(),
+            Width::W32 => u32::from(both) << 16 | u32::from(both),
+        }
+    }
+
+    /// `v` has passed over the window with access `a`, a word as two halfwords.
+    fn on_bus(&mut self, a: &Access, v: u32) {
+        let [b0, b1, b2, b3] = v.to_le_bytes();
+        match a.width {
+            Width::W8 => self.passed[(a.off & 1) as usize] = b0,
+            Width::W16 => self.passed = [b0, b1],
+            Width::W32 => self.passed = [b2, b3],
+        }
+    }
+
     /// Whether the floor chosen exists: the registers of one that does not read 0.
     fn floor_there(&self) -> bool {
         self.floor < self.cfg.floors
@@ -613,6 +658,7 @@ impl DocG3 {
         let flash = (core::mem::take(&mut self.array), core::mem::take(&mut self.boot));
         *self = DocG3 {
             mode: self.mode,
+            passed: self.passed,
             config: self.config,
             output: self.output,
             n_reads: self.n_reads,
@@ -1125,16 +1171,17 @@ impl Device for DocG3 {
         if part != Part::Boot {
             self.asked = 0;
         }
-        match part {
-            Part::Boot => {
-                if a.off + u32::from(a.width.bytes()) == SPAN && self.mode & MODES == MODE_POWER_DOWN {
-                    self.wakes += 1;
-                    if self.wakes == 4 {
-                        self.enter(MODE_NORMAL);
-                    }
+        if self.asleep() {
+            if a.off + u32::from(a.width.bytes()) == SPAN {
+                self.wakes += 1;
+                if self.wakes == 4 {
+                    self.enter(MODE_NORMAL);
                 }
-                self.peek(a.off, a.width).unwrap_or(0)
             }
+            return self.undriven(a);
+        }
+        let v = match part {
+            Part::Boot => self.peek(a.off, a.width).unwrap_or(0),
             Part::Data if self.normal() && self.floor_there() => {
                 (0..self.passes(a)).fold(0, |v, k| v | u32::from(self.data_read()) << (8 * k))
             }
@@ -1146,7 +1193,9 @@ impl Device for DocG3 {
                 };
                 REGS.read(self, a, fx)
             }
-        }
+        };
+        self.on_bus(a, v);
+        v
     }
 
     fn write(&mut self, a: &Access, v: u32, fx: &mut Effects) {
@@ -1159,6 +1208,7 @@ impl Device for DocG3 {
         if part != Part::Regs || a.off != REG_BASE + reg::MODE_CONFIRM {
             self.asked = 0;
         }
+        self.on_bus(a, v);
         match part {
             Part::Boot => {}
             Part::Data if self.normal() && self.floor_there() => {

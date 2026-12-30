@@ -377,6 +377,8 @@ OMAP line's `mpuio` 2 reads 1, which lacks the pins' changes and masks on their 
 `timer`, `dsp-timer` and `watchdog` 2 read 1, which lacks whether a start still waits for the clock: none does. Its
 `camera` 2 reads 1, which counts a picture's bytes by its lines, all of one length and none before them. Its `links` 2
 reads 1 and the `upp.xbus` 3 of the modem beside it reads 2, which lack the words of the voice bus: none is on its way.
+Its DiskOnChip's `docg3` 2 reads 1, which lacks what last passed over the chip's window: a chip asleep reads as 0, as
+that version had it, until the next access.
 
 A section may be optional, so that a snapshot without it still restores: a scenario's section, the Pop-Port's accessory
 line (`accline`), and what plays the FM radio in stereo on a phone with that line (`lm4855`, the headset's amplifier,
@@ -627,6 +629,7 @@ again; what they switch is unknown.
 |---|---|
 | 1 | the first machine: the application processor of the 9500 and the 7710, beside their modem on the UPP node |
 | 2 | an access to the static memories' bus takes the time its chip select's register sets, on both phones 107 ns to the DiskOnChip, where it took none. The processor's watchdog is stopped before Nokia's loader runs. Known: it bites 19.57 s after a reset, no loader stops it or serves it, the operating system stops it later, and the 7710's loader takes longer than that with the bus's time. Concluded: the DiskOnChip's boot code, which is in no firmware package, must have dealt with it. Both phones' dies moved ([`2026-12-30-static-bus-time`](../../tests/golden/moves/2026-12-30-static-bus-time.moves)) |
+| 3 | the DiskOnChip in its power-down leaves the bus alone, so a register read there gives what last passed over the window, where it gave 0 and the driver of both phones waited some 40 ms for each floor's power register before it laid a sleeping chip to sleep again. Two pages come from the flash in 80 µs, by a 9500's own reading of a drive, where they took 50. Both phones' dies moved. A phone kept under 2 goes on, and so does a snapshot ([`2026-12-30-flash-asleep`](../../tests/golden/moves/2026-12-30-flash-asleep.moves)) |
 
 ## Determinism
 

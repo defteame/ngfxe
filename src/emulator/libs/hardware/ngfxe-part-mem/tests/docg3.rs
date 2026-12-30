@@ -241,11 +241,54 @@ fn a_mode_needs_its_complement_at_once() {
     // the power-down, and the four reads that end it
     assert_ne!(t.rd8(reg::POWER) & 0x80, 0);
     t.mode(2);
-    assert_eq!(t.rd16(reg::CHIP_ID), 0);
+    assert_ne!(t.rd16(reg::CHIP_ID), 0x0200);
     for _ in 0..4 {
         t.b.rd(&mut t.d, 0x1FFF, 1);
     }
     assert_eq!(t.rd16(reg::CHIP_ID), 0x0200);
+}
+
+/// The driver lays a chip to sleep that sleeps already: it takes what the bus still holds, the address it has just
+/// written, for the register's word that the chip can power down.
+#[test]
+fn a_chip_asleep_leaves_the_bus_as_it_was() {
+    let mut t = Doc::new(2);
+    t.wr8(reg::TEST, 0x11);
+    t.mode(2);
+    for _ in 0..2 {
+        assert_eq!(t.rd8(reg::POWER), 0x7C);
+        assert_eq!(t.b.rd(&mut t.d, REG_BASE + reg::POWER + 1, 1), 0x10);
+        assert_eq!((t.rd16(reg::CHIP_ID), t.rd16(reg::MODE)), (0x107C, 0x107C));
+    }
+    assert_eq!(t.b.rd(&mut t.d, DATA, 4), 0x107C_107C);
+    // a write passes over the bus and changes no register
+    t.wr8(reg::TEST, 0x22);
+    assert_eq!(t.rd16(reg::TEST), 0x1022);
+    t.mode(2);
+    t.mode(1);
+    assert_eq!((t.rd8(reg::TEST), t.rd8(reg::MODE) & 3), (0x11, 1));
+}
+
+/// A section of version 1 lacks what last passed over the window: a chip asleep reads as 0, as it did then.
+#[test]
+fn a_section_of_version_1_loads() {
+    let mut t = Doc::new(1);
+    t.wr8(reg::TEST, 0x11);
+    t.mode(2);
+    t.wr16(reg::READ_ADDRESS, 0x107C);
+    let mut then = ngfxe_emu_state::save("docg3", &mut t.d).expect("saved");
+    let at = then
+        .windows(2)
+        .position(|w| w == [0x7C, 0x10])
+        .expect("the address is saved");
+    then.drain(at..at + 2);
+    let mut old = Doc::new(1);
+    let mut l = ngfxe_emu_state::Loader::new("docg3", &then).of_version(1);
+    ngfxe_emu_state::Visit::visit(&mut old.d, &mut l);
+    assert_eq!((l.remaining(), l.into_error()), (0, None));
+    assert_eq!(old.rd16(reg::POWER), 0);
+    old.mode(1);
+    assert_eq!(old.rd8(reg::TEST), 0x11);
 }
 
 #[test]

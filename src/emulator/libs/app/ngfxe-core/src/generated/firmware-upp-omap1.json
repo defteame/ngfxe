@@ -35,11 +35,11 @@
             "RM12mPR4.10.0.V01",
             "OMAP1510_TOSHIBAMDOCG3_7.adl"
           ],
-          "die": "44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5",
+          "die": "47df76230024951483f5acafa5cc24c59e721263ded281fce2a12b19a9b2ddea",
           "dies": [
             {
               "id": "rm12-v02300",
-              "sha256": "44dac652dce2052ac295dca9f544a2c32a6af7266ee067e7a403e8c414e49fc5",
+              "sha256": "47df76230024951483f5acafa5cc24c59e721263ded281fce2a12b19a9b2ddea",
               "product_file": false,
               "runs_fully_with": null
             }
@@ -92,11 +92,11 @@
             "RA2n5227.l01",
             "RA2n5227.u01"
           ],
-          "die": "effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54",
+          "die": "b87a2776592c4eddc383f32b0fedc6dec39afe44ba8bb72754e834a0e1c526ec",
           "dies": [
             {
               "id": "ra2-v4.55.01",
-              "sha256": "effb6aa8a10a4df86bec55b5df0a3bfc40f8305974c835462c9db35b39f15c54",
+              "sha256": "b87a2776592c4eddc383f32b0fedc6dec39afe44ba8bb72754e834a0e1c526ec",
               "product_file": false,
               "runs_fully_with": null
             }
