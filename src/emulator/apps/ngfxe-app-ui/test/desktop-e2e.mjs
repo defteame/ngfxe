@@ -763,6 +763,8 @@ async function test_phone(p) {
   const twoPointers = await mouseAndFinger(p, "2", "9");
   // a finger beside the volume key presses it (its touch area reaches out beside the phone); the mouse there, nothing
   const beside = await mouseAndFingerBeside(p, "volup");
+  // a miss is said here: the next key would only wait for a phone that is not the keyboard's
+  if (!twoPointers.ok || !beside.ok) return { ok: false, two_pointers: twoPointers, finger_beside: beside };
   await pressPhone(p, "end");
   const heard = await sound(p);
   // the stage and status bar as the web view lays them out: the phone alone in the stage's middle, its status on the

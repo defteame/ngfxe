@@ -1234,18 +1234,21 @@ fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
     }
 }
 
-/// Two fingers on the 2 and the 9 (the 04.08 die at idle, touch) hold both in the machine's `keys_down` and on screen
-/// through 300 ms of machine time, sliding apart without a pinch; each lift releases its own key. Two fingers on one
-/// key hold it until the last lifts; a mouse and a finger on two keys hold both.
+/// Two fingers on the 2 and the 9 (the 6610i at idle, touch) hold both in the machine's `keys_down` and on screen
+/// through 300 ms of machine time, sliding apart without a pinch; each lift releases its own key. The 6220 reads one key
+/// at a time: the 9 lets go of the 2 there, whose finger's lift then does nothing. Two fingers on one key hold it until
+/// the last lifts; a mouse and a finger on two keys do as two fingers.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn two_fingers_hold_two_keys_in_the_app() {
-    on_die(
-        "web_app::two_fingers_hold_two_keys_in_the_app",
-        "",
-        &[],
-        &["two-fingers"],
-    );
+    let test = "web_app::two_fingers_hold_two_keys_in_the_app";
+    let Some((dist, die, node)) = die_inputs(test) else {
+        return;
+    };
+    let _ = on_this_die(test, &dist, &die, &node, "", &[], &["two-fingers"]);
+    if let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: rm37-0310"), "rm37-0310") {
+        let _ = on_this_die(test, &dist, &die, &node, "", &[], &["two-fingers"]);
+    }
 }
 
 /// The navigation key rocked by one pointer without lifting, on the demo core (`rock`): by the DevTools' touch in an

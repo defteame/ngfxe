@@ -18,6 +18,7 @@ import {
   KEYS,
   looks,
   mouseAndFinger,
+  oneAtATime,
   powerOn,
   pressPhone,
   runFor,
@@ -41,16 +42,21 @@ export async function twoFingers({ page, importDie, steps }) {
     // the keys down in the machine's `keys_down`, and those drawn pressed
     const downs = (s) => ["2", "5", "9"].filter((k) => isDown(s, k)).join(" ");
     const drawn = () => drawnDown(p);
-    const when = (want, what) => stateWhen(p, (s) => downs(s) === want, 20000, what);
+    const when = (want, what) => stateWhen(p, (s) => downs(s) === want, 5000, what);
     await touch("touchStart", [[two, 0]]);
-    await when("2", "the 2 down under the first finger");
+    const before = await when("2", "the 2 down under the first finger");
+    // a phone that reads one key at a time lets go of the 2 for the 9, once the 2 has had its least time in the machine;
+    // on screen both stay pressed, as the fingers press them
+    const one = oneAtATime(before);
+    const together = one ? "9" : "2 9";
     await touch("touchStart", [
       [two, 0],
       [nine, 1],
     ]);
-    const both = await when("2 9", "the 2 and the 9 down together");
+    if (one) await runFor(p, 100);
+    const both = await when(together, one ? "the 9 down, the 2 let go for it" : "the 2 and the 9 down together");
     const bothDrawn = await drawn();
-    // the two fingers slide apart, as two thumbs on a game's keys do: no pinch takes them; the keys stay held, the
+    // the two fingers slide apart, as two thumbs on a game's keys do: no pinch takes them; what is held stays, the
     // phone's size and the page's zoom unchanged, the stage not scrolled
     const apart = (c, dx) => ({ x: c.x + dx, y: c.y });
     for (const dx of [6, 12, 18]) {
@@ -68,11 +74,12 @@ export async function twoFingers({ page, importDie, steps }) {
       [two, 0],
       [nine, 1],
     ]);
-    // both held through the machine's own time: its keypad scan has both
+    // held through the machine's own time: its keypad scan has them
     const ran = await runFor(p, 300);
     const held = downs(ran);
     // the first finger lifts (a touch end naming its point only): the 2 lets go, the 9 stays
     await touch("touchEnd", [[two, 0]]);
+    if (one) await runFor(p, 100);
     const first = await when("9", "the 2 up, the 9 still down");
     const firstDrawn = await drawn();
     await touch("touchEnd", []);
@@ -99,11 +106,11 @@ export async function twoFingers({ page, importDie, steps }) {
     return {
       ok:
         bothDrawn === "2 9" &&
-        downs(slid) === "2 9" &&
+        downs(slid) === together &&
         slid.phone.scale === both.phone.scale &&
         view.zoom === 1 &&
         view.scrolled === 0 &&
-        held === "2 9" &&
+        held === together &&
         firstDrawn === "9" &&
         oneLifted === "5" &&
         !!second &&
@@ -111,6 +118,7 @@ export async function twoFingers({ page, importDie, steps }) {
         !!bothLifted &&
         mixed.ok &&
         errors.length === 0,
+      one_at_a_time: one,
       skin: both.phone.skin,
       photo: both.phone.photo,
       slid_apart: { keys: downs(slid), scale: [both.phone.scale, slid.phone.scale], ...view },

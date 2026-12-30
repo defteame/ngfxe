@@ -4,7 +4,7 @@
 // (`window.__ngfxe`), the mouse, the keys, the composited screen, and waits on the machine's own time where the machine
 // must see something (a loaded host runs it late, so a wall-clock wait can be no machine time at all). `p` is a page as
 // `openPage` (cdp.mjs) or the desktop's `attach` gives it: `send`, `eval`, `click`, `key`.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
@@ -717,10 +717,22 @@ export function drawnDown(p) {
   );
 }
 
-/** The mouse on phone key `a` and a finger on key `b` at once (the DevTools' mouse and touch, separate pointers): both
- *  down in `keys_down` and drawn pressed; the mouse's release lets go of `a` alone, the finger's lift of `b`. The
- *  machine runs on meanwhile. Returns what each step found. */
+/** Whether the phone of the page's state reads one key at a time: a press lets go of the short one before it there (its
+ *  face's `one_at_a_time`, as the generated cases of its board have it). */
+export function oneAtATime(s) {
+  const { product } = s.phones.find((ph) => ph.key === s.phone.key);
+  const at = `../../../libs/app/ngfxe-core/src/generated/skin-cases/${product.toLowerCase()}.json`;
+  const { faces } = JSON.parse(readFileSync(new URL(at, import.meta.url), "utf8"));
+  if (faces.length === 0) throw new Error(`no generated face of the ${product}`);
+  return faces.some((f) => f.face.one_at_a_time !== undefined);
+}
+
+/** The mouse on phone key `a` and then a finger on key `b` (the DevTools' mouse and touch, separate pointers): both down
+ *  in `keys_down` and drawn pressed; the mouse's release lets go of `a` alone, the finger's lift of `b`. A phone that
+ *  reads one key at a time lets go of `a` as `b` goes down (it stays drawn pressed, as its pointer still presses it),
+ *  and the mouse's release changes nothing there. The machine runs on meanwhile. Returns what each step found. */
 export async function mouseAndFinger(p, a, b) {
+  const one = oneAtATime(await state(p));
   // the mouse at its key's own element, the finger where the scene lays its key out
   const ca = await settledCentre(p, `[data-phone-keys] [data-key="${a}"]`);
   const cb = await keyCentre(p, b);
@@ -731,7 +743,8 @@ export async function mouseAndFinger(p, a, b) {
         const s = await state(p);
         return s && downs(s) === want ? true : null;
       },
-      20000,
+      // no longer: a key held on meanwhile is a long press to the phone
+      5000,
       what,
     ).catch(() => false);
   const mouse = (type, buttons) =>
@@ -739,19 +752,47 @@ export async function mouseAndFinger(p, a, b) {
   await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ca.x, y: ca.y });
   await mouse("mousePressed", 1);
   await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: cb.x, y: cb.y, id: 0 }] });
-  const both = await when(`${a} ${b}`, `${a} (the mouse) and ${b} (a finger) down together`);
+  const both = await when(one ? b : `${a} ${b}`, `${b} (a finger) down after ${a} (the mouse)`);
   const drawn = await drawnDown(p);
   await mouse("mouseReleased", 0);
-  const first = await when(b, `${a} up with the mouse's button, ${b} still down`);
+  await sleep(300);
+  const first = both && (await when(b, `${a} up with the mouse's button, ${b} still down`));
   await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const second = await when("", `${b} up with the finger's lift`);
-  return { ok: both && first && second && drawn === [a, b].sort().join(" "), both, drawn, first, second };
+  const ok = both && first && second && drawn === [a, b].sort().join(" ");
+  return { ok, one_at_a_time: one, both, drawn, first, second };
+}
+
+/** The menu's panel beside the stage folded where it stands open, and the phone still again; returns what opens it as it
+ *  was. */
+async function panelFolded(p) {
+  const toggle = '[data-menu="rail"] [data-menu-toggle]';
+  const open = () => p.eval(`!!document.querySelector('[data-menu="expanded"]')`);
+  const there = await p.eval(`!!document.querySelector(${JSON.stringify(toggle)})`);
+  if (!there || !(await open())) return () => null;
+  const turn = async (want) => {
+    await click(p, toggle, "");
+    await until(async () => (await open()) === want || null, 5000, `the menu's panel ${want ? "open" : "folded"}`);
+    await sleep(400);
+    let was = null;
+    const still = async () => {
+      const now = await p.eval(`JSON.stringify(document.querySelector("[data-phone-keys]").getBoundingClientRect())`);
+      const same = now === was;
+      was = now;
+      return same || null;
+    };
+    await until(still, 5000, "the phone still");
+  };
+  await turn(false);
+  return () => turn(true);
 }
 
 /** A point `mm` millimetres (CSS's 96 an inch) outside phone key `name`'s box, on its side away from the phone's
  *  middle, pressed by the mouse and then by a finger (3 mm round): a finger's touch area reaches past the key's
  *  outline, the mouse's exact outline does not; returns what the machine got from each (`keys_down`). Where the point
- *  is out of the stage's view (the phone above its fit), the stage is scrolled to it first and back after. */
+ *  is out of the stage's view (the phone above its fit), the stage is scrolled to it first and back after; where it
+ *  lies under the menu even so, the menu's panel is folded meanwhile. Nothing is pressed off the stage. The keyboard
+ *  is the phone's after it. */
 export async function mouseAndFingerBeside(p, name, mm = 2) {
   const point = () =>
     p.eval(`(() => {
@@ -774,8 +815,9 @@ export async function mouseAndFingerBeside(p, name, mm = 2) {
     }
     return null;
   })()`);
-  // the stage's scroll as the scene left it, and the stage scrolled where the point is out of its view
-  const scrolled = await p.eval(`(() => {
+  // the stage's scroll as it was, and the stage scrolled where the point is out of its view
+  const intoView = async () =>
+    p.eval(`(() => {
     const at = ${JSON.stringify(await point())};
     const el = document.querySelector("[data-phone-scroll]");
     if (!at || !el) return null;
@@ -786,16 +828,32 @@ export async function mouseAndFingerBeside(p, name, mm = 2) {
     el.scrollBy({ left: at.x - (r.left + r.width / 2), top: at.y - (r.top + r.height / 2), behavior: "instant" });
     return was;
   })()`);
+  const onStage = (c) => p.eval(`!!document.elementFromPoint(${c.x}, ${c.y})?.closest("[data-phone-scroll]")`);
+  const scrolled = await intoView();
   if (scrolled) await sleep(100);
-  const at = await point();
+  let at = await point();
   if (!at) return { ok: false, error: `no ${name} placed` };
-  const back = () =>
-    scrolled
-      ? p.eval(`(() => {
-          const el = document.querySelector("[data-phone-scroll]");
-          el?.scrollTo({ left: ${scrolled[0]}, top: ${scrolled[1]}, behavior: "instant" });
-        })()`)
-      : null;
+  let unfold = () => null;
+  if (!(await onStage(at))) {
+    unfold = await panelFolded(p);
+    if (await intoView()) await sleep(100);
+    at = await point();
+  }
+  const back = async () => {
+    await unfold();
+    await p.eval(`(() => {
+      const was = ${JSON.stringify(scrolled)};
+      if (was) {
+        const el = document.querySelector("[data-phone-scroll]");
+        el?.scrollTo({ left: was[0], top: was[1], behavior: "instant" });
+      }
+      document.querySelector("[data-phone-keys]")?.focus({ preventScroll: true });
+    })()`);
+  };
+  if (!(await onStage(at))) {
+    await back();
+    return { ok: false, error: `the point beside ${name} is not on the stage`, at };
+  }
   const down = async () => {
     const s = await state(p);
     return s?.phone.keys_down ?? [];
@@ -828,7 +886,7 @@ export async function mouseAndFingerBeside(p, name, mm = 2) {
       const s = await state(p);
       return s && isDown(s, name) ? true : null;
     },
-    10000,
+    5000,
     `${name} down under a finger beside it`,
   ).catch(() => false);
   await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
