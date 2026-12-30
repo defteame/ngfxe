@@ -98,19 +98,39 @@ impl Port {
     }
 }
 
-/// What a quiet access must leave as it was. Each port fills its own marks ([`marks`]); the others stay 0 on both
-/// sides.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+/// What a quiet access must leave as it was: of the lines and dues only those the port's handler can move ([`marks`]).
+/// A debug build takes the CTSI's whole outputs beside them, and [`kept`] checks the one against the other.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Marks {
-    rx_request: bool,
-    rx_due: u64,
-    tx_request: bool,
-    tx_due: u64,
-    codec_due: u64,
-    /// The CTSI's outputs (as the CTSI-only phase takes them).
-    ctsi: ctsi::Outputs,
-    /// The block's due, after a sync.
-    ctsi_due: u64,
+    of: Of,
+    #[cfg(debug_assertions)]
+    ctsi: Option<(ctsi::Outputs, u64)>,
+}
+
+/// The marks by what an access can move.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Of {
+    /// Nothing: a latch read.
+    Nothing,
+    /// The MFI's requests, received and transmitted.
+    Requests(bool, bool),
+    /// ... with the dues of the receive path, the transmitter and the codec's frame.
+    Dues {
+        requests: (bool, bool),
+        rx: u64,
+        tx: u64,
+        codec: u64,
+    },
+    /// The codec's frame's due.
+    Codec(u64),
+    /// The CTSI's outputs (as the CTSI-only phase takes them), and its due where the access synced it (else 0): a
+    /// register written.
+    Ctsi(ctsi::Outputs, u64),
+    /// What the CTSI's sync moves (`Ctsi::ticked`), and its due: a synced register read, whose handler then only
+    /// answers.
+    Synced(ctsi::Ticked, u64),
+    /// The MCU's IRQ and FIQ, the only lines an interrupt depth gates: a depth written.
+    Depth(bool, bool),
 }
 
 /// The quiet port at byte offset `off` of the block `dev` on the DSP's I/O view, for a read or a write, if any.
@@ -208,18 +228,15 @@ pub(crate) fn ctsi_port(off: u32, write: bool) -> Option<Port> {
     }
 }
 
-/// The marks an access to `p` must keep, as the node's blocks stand; `None` outside LLE mode. A write of `MFITXSR` or
-/// of the FSMs' program checks every mark: the node first brings the receive path and the transmit window to the
-/// access's time.
+/// The marks an access to `p`, a write where `write`, must keep, as the node's blocks stand; `None` outside LLE mode. A
+/// write of `MFITXSR` or of the FSMs' program checks every mark of the MFI: the node first brings the receive path and
+/// the transmit window to the access's time.
 #[must_use]
-pub(crate) fn marks(p: Port, d: &Devs) -> Option<Marks> {
+pub(crate) fn marks(p: Port, write: bool, d: &Devs) -> Option<Marks> {
     let l = d.lle.as_deref()?;
-    Some(match p {
-        Port::RxFifo => Marks {
-            rx_request: l.mfi.rx_request(),
-            tx_request: l.mfi.tx_request(),
-            ..Marks::default()
-        },
+    let c = &d.ctsi;
+    let of = match p {
+        Port::RxFifo => Of::Requests(l.mfi.rx_request(), l.mfi.tx_request()),
         Port::TxFifo | Port::MfiProgram => {
             let net = l.cell.as_deref().and_then(|c| c.bts.next_due()).unwrap_or(u64::MAX);
             let delay = l
@@ -227,34 +244,33 @@ pub(crate) fn marks(p: Port, d: &Devs) -> Option<Marks> {
                 .as_deref()
                 .and_then(crate::lle::air::RxDelay::next_due)
                 .unwrap_or(u64::MAX);
-            Marks {
-                rx_request: l.mfi.rx_request(),
-                rx_due: l
+            Of::Dues {
+                requests: (l.mfi.rx_request(), l.mfi.tx_request()),
+                rx: l
                     .mfi
                     .rx
                     .due()
                     .min(l.mfi.fsm.next().unwrap_or(u64::MAX))
                     .min(net)
                     .min(delay),
-                tx_request: l.mfi.tx_request(),
-                tx_due: l.mfi.tx.due(),
-                codec_due: l.codec_due(),
-                ..Marks::default()
+                tx: l.mfi.tx.due(),
+                codec: l.codec_due(),
             }
         }
-        Port::Codec => Marks {
-            codec_due: l.codec_due(),
-            ..Marks::default()
-        },
-        Port::Rhea | Port::PllRead | Port::Nor | Port::Trace | Port::MfiLatch | Port::CoderStatus => Marks::default(),
-        Port::Ctsi { sync } | Port::McuCtsi { sync } => {
-            let c = &d.ctsi;
-            Marks {
-                ctsi: c.outputs(),
-                ctsi_due: if sync { c.tick_due() } else { 0 },
-                ..Marks::default()
-            }
-        }
+        Port::Codec => Of::Codec(l.codec_due()),
+        Port::Rhea | Port::PllRead | Port::Nor | Port::Trace | Port::MfiLatch | Port::CoderStatus => Of::Nothing,
+        // read, these answer a latch or the pending words
+        Port::Ctsi { sync: false } | Port::McuCtsi { sync: false } if !write => Of::Nothing,
+        Port::Ctsi { sync: true } | Port::McuCtsi { sync: true } if !write => Of::Synced(c.ticked(), c.tick_due()),
+        // the depths' commands are the only registers of the MCU's side among the quiet writes (`mcu_ctsi`)
+        Port::McuCtsi { .. } => Of::Depth(c.irq_active(), c.fiq_active()),
+        Port::Ctsi { sync } => Of::Ctsi(c.outputs(), if sync { c.tick_due() } else { 0 }),
+    };
+    Some(Marks {
+        of,
+        #[cfg(debug_assertions)]
+        ctsi: matches!(p, Port::Ctsi { .. } | Port::McuCtsi { .. })
+            .then(|| (c.outputs(), if p.synced() { c.tick_due() } else { 0 })),
     })
 }
 
@@ -262,20 +278,45 @@ pub(crate) fn marks(p: Port, d: &Devs) -> Option<Marks> {
 /// earliest due may hold it (`crate::fabric::StepCache::others_due`). The CTSI's device phase finds its own again.
 #[must_use]
 pub(crate) fn later_due(p: Port, before: &Marks, after: &Marks) -> Option<u64> {
-    (p == Port::TxFifo && after.tx_due > before.tx_due).then_some(before.tx_due)
+    match (before.of, after.of) {
+        (Of::Dues { tx: was, .. }, Of::Dues { tx, .. }) if p == Port::TxFifo && tx > was => Some(was),
+        _ => None,
+    }
 }
 
 /// Whether an access to `p` moved no line and brought no due earlier, from its marks `before` and `after`: every mark
 /// as it was, but the transmit due after a write of `MFITXSR` and the CTSI's due after a synced access may come later.
 #[must_use]
 pub(crate) fn kept(p: Port, before: &Marks, after: &Marks) -> bool {
-    after.rx_request == before.rx_request
-        && after.rx_due == before.rx_due
-        && after.tx_request == before.tx_request
-        && after.codec_due == before.codec_due
-        && (after.tx_due == before.tx_due || (p == Port::TxFifo && after.tx_due > before.tx_due))
-        && after.ctsi == before.ctsi
-        && (after.ctsi_due == before.ctsi_due || (p.synced() && after.ctsi_due > before.ctsi_due))
+    let later = |was: u64, is: u64, may: bool| is == was || (may && is > was);
+    let kept = match (before.of, after.of) {
+        (
+            Of::Dues {
+                requests,
+                rx,
+                tx: was,
+                codec,
+            },
+            Of::Dues {
+                requests: r,
+                rx: x,
+                tx,
+                codec: c,
+            },
+        ) => r == requests && x == rx && c == codec && later(was, tx, p == Port::TxFifo),
+        (Of::Ctsi(o, was), Of::Ctsi(n, due)) => n == o && later(was, due, p.synced()),
+        (Of::Synced(o, was), Of::Synced(n, due)) => n == o && later(was, due, true),
+        (was, is) => is == was,
+    };
+    #[cfg(debug_assertions)]
+    if let (Some((o, was)), Some((n, due))) = (before.ctsi, after.ctsi) {
+        let whole = n == o && later(was, due, p.synced());
+        assert_eq!(
+            kept, whole,
+            "{p:?}: the CTSI moved where its marks do not look: {before:?} {after:?}"
+        );
+    }
+    kept
 }
 
 #[cfg(test)]
@@ -349,41 +390,43 @@ mod tests {
         );
     }
 
+    /// Marks with no whole outputs beside them.
+    fn only(of: Of) -> Marks {
+        Marks {
+            of,
+            #[cfg(debug_assertions)]
+            ctsi: None,
+        }
+    }
+
     #[test]
     fn a_request_moved_or_a_due_brought_forward_is_not_quiet() {
-        let m = Marks {
-            rx_request: true,
-            rx_due: 70,
-            tx_request: false,
-            tx_due: 100,
-            codec_due: 50,
-            ..Marks::default()
+        let dues = |requests, rx, tx, codec| {
+            only(Of::Dues {
+                requests,
+                rx,
+                tx,
+                codec,
+            })
         };
-        assert!(kept(Port::RxFifo, &m, &m));
-        assert!(!kept(Port::RxFifo, &m, &Marks { rx_request: false, ..m }));
+        let m = dues((true, false), 70, 100, 50);
+        assert!(kept(Port::TxFifo, &m, &m) && kept(Port::MfiProgram, &m, &m));
         assert!(
-            !kept(Port::TxFifo, &m, &Marks { rx_due: 80, ..m }),
+            !kept(Port::TxFifo, &m, &dues((true, false), 80, 100, 50)),
             "the receive path's due as it was"
         );
-        assert!(
-            kept(Port::TxFifo, &m, &Marks { tx_due: 120, ..m }),
-            "a later due is kept"
-        );
-        assert!(!kept(Port::TxFifo, &m, &Marks { tx_due: 90, ..m }));
-        assert!(!kept(Port::TxFifo, &m, &Marks { tx_request: true, ..m }));
-        assert!(
-            !kept(Port::MfiProgram, &m, &Marks { tx_due: 120, ..m }),
-            "only MFITXSR's due may come later"
-        );
-        assert!(!kept(Port::Codec, &m, &Marks { codec_due: 49, ..m }));
-        assert!(
-            !kept(Port::Rhea, &m, &Marks { rx_request: false, ..m }),
-            "every mark is looked at"
-        );
-        assert!(
-            !kept(Port::Rhea, &m, &Marks { tx_due: 120, ..m }),
-            "a later due only after MFITXSR"
-        );
+        let later = dues((true, false), 70, 120, 50);
+        assert!(kept(Port::TxFifo, &m, &later), "a later due is kept");
+        assert_eq!(later_due(Port::TxFifo, &m, &later), Some(100));
+        assert!(!kept(Port::TxFifo, &m, &dues((true, false), 70, 90, 50)));
+        assert!(!kept(Port::TxFifo, &m, &dues((true, true), 70, 100, 50)));
+        assert!(!kept(Port::TxFifo, &m, &dues((true, false), 70, 100, 49)));
+        assert!(!kept(Port::MfiProgram, &m, &later), "only MFITXSR's due may come later");
+        assert_eq!(later_due(Port::MfiProgram, &m, &later), None);
+        let r = only(Of::Requests(true, false));
+        assert!(kept(Port::RxFifo, &r, &r));
+        assert!(!kept(Port::RxFifo, &r, &only(Of::Requests(false, false))));
+        assert!(!kept(Port::Codec, &only(Of::Codec(50)), &only(Of::Codec(49))));
     }
 
     #[test]
@@ -508,12 +551,13 @@ mod tests {
             rtc: 5,
             engine: (2, [10, 20]),
         };
-        let m = Marks {
-            ctsi: o,
-            ctsi_due: 1_000,
-            ..Marks::default()
+        let marks = |ctsi, due| Marks {
+            of: Of::Ctsi(ctsi, due),
+            #[cfg(debug_assertions)]
+            ctsi: Some((ctsi, due)),
         };
-        let with = |ctsi| Marks { ctsi, ..m };
+        let m = marks(o, 1_000);
+        let with = |ctsi| marks(ctsi, 1_000);
         let sync = Port::Ctsi { sync: true };
         let latch = Port::Ctsi { sync: false };
         assert!(kept(sync, &m, &m) && kept(latch, &m, &m));
@@ -564,17 +608,25 @@ mod tests {
             !kept(latch, &m, &with(ctsi::Outputs { sssr: 0x40, ..o })),
             "the system select"
         );
+        assert!(kept(sync, &m, &marks(o, 1_200)), "a sync took an edge: the due later");
+        assert!(!kept(sync, &m, &marks(o, 900)), "a compare brought forward");
         assert!(
-            kept(sync, &m, &Marks { ctsi_due: 1_200, ..m }),
-            "a sync took an edge: the due later"
-        );
-        assert!(
-            !kept(sync, &m, &Marks { ctsi_due: 900, ..m }),
-            "a compare brought forward"
-        );
-        assert!(
-            !kept(latch, &m, &Marks { ctsi_due: 1_200, ..m }),
+            !kept(latch, &m, &marks(o, 1_200)),
             "only a synced access's due may come later"
+        );
+        // a synced read's marks, and a depth's
+        let read = |pending, engine, due| only(Of::Synced((pending, Some(engine)), due));
+        let r = read(o.pending, o.engine, 1_000);
+        assert!(kept(sync, &r, &r) && kept(sync, &r, &read(o.pending, o.engine, 1_200)));
+        assert!(!kept(sync, &r, &read(o.pending, o.engine, 900)), "the due forward");
+        assert!(!kept(sync, &r, &read(p, o.engine, 1_000)), "a source raised");
+        assert!(!kept(sync, &r, &read(o.pending, (3, [10, 20]), 1_000)), "a strobe");
+        let depth = Port::McuCtsi { sync: false };
+        let lines = |irq, fiq| only(Of::Depth(irq, fiq));
+        assert!(kept(depth, &lines(false, true), &lines(false, true)));
+        assert!(
+            !kept(depth, &lines(false, false), &lines(true, false)),
+            "the IRQ let through"
         );
     }
 }

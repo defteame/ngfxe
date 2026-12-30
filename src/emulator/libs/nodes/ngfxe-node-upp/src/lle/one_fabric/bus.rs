@@ -156,7 +156,13 @@ impl Fab {
             d.views[IO]
                 .region(ri)
                 .and_then(|r| crate::quiet::port(r.dev?, b.wrapping_sub(r.base), value.is_some()))
-                .and_then(|p| Some((p, crate::quiet::marks(p, &self.d)?, self.cx.fx.touched())))
+                .and_then(|p| {
+                    Some((
+                        p,
+                        crate::quiet::marks(p, value.is_some(), &self.d)?,
+                        self.cx.fx.touched(),
+                    ))
+                })
         } else {
             None
         };
@@ -220,7 +226,7 @@ impl Fab {
         self.drain();
         // quiet (`crate::quiet`): no event, and the step's touched mark restored
         if let Some((p, before, touched)) = quiet
-            && let Some(after) = crate::quiet::marks(p, &self.d)
+            && let Some(after) = crate::quiet::marks(p, value.is_some(), &self.d)
             && crate::quiet::kept(p, &before, &after)
             && self.nothing_pending()
             && let others = crate::quiet::later_due(p, &before, &after).is_some_and(|t| t <= self.st.others_due)

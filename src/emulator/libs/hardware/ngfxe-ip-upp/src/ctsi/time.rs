@@ -409,11 +409,12 @@ impl Ctsi {
         }
     }
 
-    /// The part of [`Ctsi::outputs`] a tick can move, asked on both sides of one: the pending words and the timing
-    /// engine's lines and pulses. The rest hangs on these and on registers only an access or the MCU's step writes.
+    /// The part of [`Ctsi::outputs`] a tick, or a register's sync, can move, asked on both sides of one: the pending
+    /// words and the timing engine's lines and pulses. The rest hangs on these and on registers only an access or the
+    /// MCU's step writes.
     #[inline]
     #[must_use]
-    pub fn ticked(&self) -> ([u16; GROUPS], Option<(u8, [u32; 2])>) {
+    pub fn ticked(&self) -> Ticked {
         (self.pending, self.tdma_outputs())
     }
 

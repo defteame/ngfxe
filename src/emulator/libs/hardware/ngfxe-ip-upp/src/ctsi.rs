@@ -338,6 +338,10 @@ pub struct Outputs {
     pub engine: (u8, [u32; 2]),
 }
 
+/// What a sync of the block can move of its outputs ([`Ctsi::ticked`]): the pending words, and the timing engine's lines
+/// and pulses.
+pub type Ticked = ([u16; GROUPS], Option<(u8, [u32; 2])>);
+
 /// How the machine configures the block.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CtsiConfig {

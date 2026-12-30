@@ -448,7 +448,7 @@ impl Fab {
         };
         self.obs.held = false;
         let abort = self.after_cpu_access();
-        let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, abort));
+        let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, false, abort));
         self.mcu_quiet_reads += u64::from(found);
         // a waiting loop's recording: a full-path access fouls it, except the quiet reads it logs
         if self.watch.on {
@@ -494,12 +494,12 @@ impl Fab {
         w: Width,
         write: bool,
     ) -> Option<(crate::quiet::Port, crate::quiet::Marks, bool)> {
-        if !self.quiet_ports || matches!(self.d.dsp, crate::slot::DspSlot::Shadow(_)) {
+        if !self.quiet_ports || self.d.lle.is_none() || matches!(self.d.dsp, crate::slot::DspSlot::Shadow(_)) {
             return None;
         }
         let r = self.view.region(self.view.region_at(pa)?)?;
         let p = crate::quiet::mcu_port(r.dev?, pa.wrapping_sub(r.base), w, write, self.mcu_quiet)?;
-        Some((p, crate::quiet::marks(p, &self.d)?, self.cx.fx.touched()))
+        Some((p, crate::quiet::marks(p, write, &self.d)?, self.cx.fx.touched()))
     }
 
     /// Whether the access was quiet (`crate::quiet`): every mark kept, no abort, nothing raised, printed, traced or
@@ -508,10 +508,11 @@ impl Fab {
     fn mcu_quiet_after(
         &mut self,
         (p, before, touched): (crate::quiet::Port, crate::quiet::Marks, bool),
+        write: bool,
         abort: bool,
     ) -> bool {
         if !abort
-            && let Some(after) = crate::quiet::marks(p, &self.d)
+            && let Some(after) = crate::quiet::marks(p, write, &self.d)
             && crate::quiet::kept(p, &before, &after)
             && self.nothing_pending()
             && self.phases_hold(p.synced(), false)
@@ -547,7 +548,7 @@ impl Fab {
             }
         }
         let abort = self.after_cpu_access();
-        let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, abort));
+        let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, true, abort));
         self.mcu_quiet_writes += u64::from(found);
         Ack { abort }
     }
