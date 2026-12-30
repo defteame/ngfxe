@@ -12,12 +12,12 @@
 //! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; a language pack the MCU image's header has the phone read enciphered, deciphered with the image's own key; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas. A lay without a content (`dct4-ppm`) reads none | [`ngfxe_fw_facade::window::window_of`], [`ngfxe_fw_facade::window::placed`] |
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
 //! | the PMM | the `.pm` imported over the MCU image as a flat PMM (SW type `auto`); without a product file, the records the factory makes for the product (`PackageRule::made`, as [`crate::recipe::made_text`]) with what its SW-type rule derives from the image, at the writer's base; with neither, no store | [`ngfxe_fw_facade::pm::import`] |
-//! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files; for `dct4-tiku`, also beside its `.dpc`, the product's folder), else 5000 ms | [`crate::procedure::dct4::before_extract_delay`] |
+//! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files; for `dct4-tiku`, also beside its `.dpc`, the product's folder), else the procedure's own: 5000 ms, for `dct4-tiku` 6500 | [`crate::procedure::dct4::before_extract_delay`] |
 //! | a core and its variant | for the WD2 procedure (with the feature `wd2`): the MCU member and the language-pack member read whole, laid as Phoenix flashes them and checked by its module | `Members`, `crate::procedure::dct4_wd2` |
 //! | an application engine's files | for `dct4-ape` (with the feature `upp-omap1`): each read whole, as its flash loader takes them | `Members`, `crate::procedure::dct4_ape` |
 
 use ngfxe_bytes::Memory;
-use ngfxe_desc::{LoaderPin, SwTypeRule};
+use ngfxe_desc::{LoaderPin, ProcedureId, SwTypeRule};
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Limits, NodeId, OpCtx};
 use ngfxe_fw_facade::decrypt::DataCipher;
@@ -28,6 +28,7 @@ use ngfxe_fw_facade::{Config, HostServices, Session};
 use crate::error::{FactoryError, Stage};
 use crate::host::{FileError, Host};
 use crate::procedure::dct4::{self, BEFORE_EXTRACT_MS};
+use crate::procedure::dct4_tiku;
 use crate::recipe::{BuildRecipe, Loader};
 use crate::stamp::{Fingerprint, fingerprint};
 
@@ -551,6 +552,19 @@ pub(crate) fn main_image(
     })
 }
 
+/// How long after its start the phone is sent the extraction, in ms, and where that was read: the settings file among
+/// `inis` that states it, else what the packages of the `procedure`'s phones state. Loose flash files come without one.
+fn extraction_delay(procedure: ProcedureId, inis: &[(String, Vec<u8>)]) -> (u32, String) {
+    dct4::before_extract_delay(inis.iter().map(|(n, b)| (n.as_str(), b.as_slice()))).unwrap_or_else(|| {
+        let ms = if procedure == dct4_tiku::PROCEDURE {
+            dct4_tiku::BEFORE_EXTRACT_MS
+        } else {
+            BEFORE_EXTRACT_MS
+        };
+        (ms, String::from("default"))
+    })
+}
+
 /// Takes the recipe's inputs out of its files.
 ///
 /// # Errors
@@ -559,11 +573,9 @@ pub(crate) fn main_image(
 pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     // `dct4-tiku`: both packs little-endian windows, each laid where its container lays it; the package's flashing
     // stated in the product's folder; the image linked at flash address 0
-    let le_packs = r.procedure == crate::procedure::dct4_tiku::PROCEDURE;
+    let le_packs = r.procedure == dct4_tiku::PROCEDURE;
     let members = Members::open(r, files, le_packs)?;
-    let (before_extract_ms, before_extract_from) =
-        dct4::before_extract_delay(members.inis.iter().map(|(n, b)| (n.as_str(), b.as_slice())))
-            .unwrap_or((BEFORE_EXTRACT_MS, String::from("default")));
+    let (before_extract_ms, before_extract_from) = extraction_delay(r.procedure, &members.inis);
     let member = |m: &str| members.member(m);
     // the limits the containers are parsed under: the factory's sessions' (`Config::default()`'s)
     let limits = Limits::default();
@@ -654,4 +666,26 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
         before_extract_ms,
         before_extract_from,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A package's own word comes first; flash files without their settings file get what their phone's package states,
+    /// so that they make the same image as the package.
+    #[test]
+    fn the_extraction_waits_as_the_package_states_it() {
+        let ini = |name: &str, text: &str| (String::from(name), text.as_bytes().to_vec());
+        let stated = [
+            ini("other.ini", "[Flashing]\r\n"),
+            ini("RH_12.ini", "BeforeExtractDelay=7000\r\n"),
+        ];
+        for procedure in [dct4::PROCEDURE, dct4_tiku::PROCEDURE] {
+            assert_eq!(extraction_delay(procedure, &stated), (7000, String::from("RH_12.ini")));
+        }
+        let none = (String::from("default"), &stated[..1]);
+        assert_eq!(extraction_delay(dct4::PROCEDURE, none.1), (5000, none.0.clone()));
+        assert_eq!(extraction_delay(dct4_tiku::PROCEDURE, none.1), (6500, none.0));
+    }
 }

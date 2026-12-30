@@ -93,6 +93,10 @@ const NAND_PAGE: usize = 512;
 /// See [`NAND_PAGE`].
 const NAND_CELL: usize = NAND_PAGE + 16;
 
+/// The package's `BeforeExtractDelay`: how long after its start the phone is sent the extraction \[C:fw: `RH_12.ini`,
+/// 6500 ms\]. Taken where the phone's flash files come without that file.
+pub const BEFORE_EXTRACT_MS: u32 = 6500;
+
 /// The package's `ContentExtractingTimeOut`: how long the phone has to answer the extraction \[C:fw: `RH_12.ini`,
 /// 90000 ms\].
 pub const EXTRACT_TIMEOUT_MS: u32 = 90_000;

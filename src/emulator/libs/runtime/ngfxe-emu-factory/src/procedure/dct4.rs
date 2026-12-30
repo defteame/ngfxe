@@ -52,7 +52,7 @@ pub(crate) const ROW: super::Procedure = super::Procedure {
 };
 
 /// Phoenix's wait, in ms, between restarting a flashed phone and sending the content extraction, for a package that
-/// states none: every package that states `BeforeExtractDelay` says 5000 (RH-20 DP 14.0's `rh_20.ini`, RM-37's
+/// states none: every S40 package that states `BeforeExtractDelay` says 5000 (RH-20 DP 14.0's `rh_20.ini`, RM-37's
 /// `rm_37.ini`) \[C\]; 04.08's older package states none \[D\] (`docs/reference/known-limitations.md#the-table`).
 pub const BEFORE_EXTRACT_MS: u32 = 5000;
 
