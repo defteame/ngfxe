@@ -10,6 +10,7 @@ import { CoreFiles } from "../src/phone-files/files.ts";
 import type { Feed, FilesOut } from "../src/phone-files/messages.ts";
 import { BEGIN_MS, type FilesWorker, PageFiles, SAVE_MS } from "../src/phone-files/page.ts";
 import { type FilesGlue, PIECE_BYTES, runFilesWorker } from "../src/phone-files/run.ts";
+import { refuseLargeReads } from "./large-reads.ts";
 import type { FileBytes, SaveStep } from "../wasm/ngfxe_web_files.js";
 
 const file = (id: string): PhoneFile => ({
@@ -723,6 +724,24 @@ describe("a memory card changed in the page", () => {
     // each a worker of its own, ended once it answered
     expect(p.made()).toBe(7);
     expect(p.ended).toHaveLength(7);
+  });
+
+  it("is read a block at a time, whatever its size, as the files put on it are", async () => {
+    const p = page();
+    // a card's file and a song that are each more than a block and no whole number of them
+    const old = `Music files/${"Old".repeat(1_000_000)}.mp3`;
+    const song = { name: "Song.mp3", time: 0, file: new Blob(["x".repeat(2_500_000)]) };
+    FakeCardChange.room = song.file.size;
+    const reads = refuseLargeReads();
+    try {
+      const { card, put } = await p.files.changeCard(new Blob([old]), { add: { folder: null, files: [song] } });
+      expect(put).toEqual(["Sounds/Song.mp3"]);
+      expect(new TextDecoder().decode(await reads.whole(card)) === `${old}\nSounds/Song.mp3`).toBe(true);
+      expect(reads.refused).toEqual([]);
+    } finally {
+      reads.end();
+      FakeCardChange.room = 10;
+    }
   });
 });
 

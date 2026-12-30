@@ -6,6 +6,7 @@
 // carry it back; requests are taken one at a time, in order (a build holds the worker to its end). Each factory's entry
 // runs it with its module's glue (./worker.ts today's, ./worker-tiku.ts the TIKU family's).
 
+import { blobBytes } from "../blob-bytes.ts";
 import { errorText } from "../images/rust-str.ts";
 import type { Port } from "../worker/layer.ts";
 import type { FirmwareFile } from "../generated/protocol.ts";
@@ -43,14 +44,10 @@ export function runFactoryWorker(glue: FactoryGlue, lle?: FactoryLle): void {
     scope.postMessage(m, transfer);
   }
 
-  async function bytesOf(b: Blob): Promise<Uint8Array> {
-    return new Uint8Array(await b.arrayBuffer());
-  }
-
   /** The files given: their names, and their bytes in the same order. */
   async function named(files: Given[]): Promise<[string[], Uint8Array[]]> {
     const bytes: Uint8Array[] = [];
-    for (const f of files) bytes.push(await bytesOf(f.file));
+    for (const f of files) bytes.push(await blobBytes(f.file));
     return [files.map((f) => f.name), bytes];
   }
 
@@ -59,7 +56,7 @@ export function runFactoryWorker(glue: FactoryGlue, lle?: FactoryLle): void {
       loaded ??= glue.default();
       await loaded;
       if (m.type === "identify") {
-        const identified = JSON.parse(glue.identify(m.name, await bytesOf(m.file))) as FirmwareFile;
+        const identified = JSON.parse(glue.identify(m.name, await blobBytes(m.file))) as FirmwareFile;
         post({ id: m.id, identified });
         return;
       }

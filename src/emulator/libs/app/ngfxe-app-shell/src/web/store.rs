@@ -47,6 +47,7 @@ use crate::storage::{
     MemoryStorage, Owners, Recovery, Share, Silence, Storage, Turns, bound_name, bound_to, last_bound, normal, parts,
     recovery,
 };
+use crate::web::files;
 
 /// The root folder in the origin's storage.
 const ROOT: &str = "ngfxe";
@@ -1692,11 +1693,11 @@ impl Store {
         }
     }
 
-    /// A file's bytes through its `File` (no handle).
+    /// A file's bytes through its `File` (no handle), a block at a time ([`files::whole`]): a phone's flash or its
+    /// memory card may be larger than Safari's engine reads at once.
     async fn bytes_of(fh: &FileSystemFileHandle) -> Result<Vec<u8>, String> {
         let file = Self::file_of(fh).await?;
-        let buf = JsFuture::from(file.array_buffer()).await.map_err(|e| js_err(&e))?;
-        Ok(Uint8Array::new(&buf).to_vec())
+        files::whole(&file, None).await
     }
 
     /// The `File` of a handle.

@@ -4,7 +4,8 @@
 // what its SIM card holds; the card's own file is written as the phone stops. Tab B opens the phone's files meanwhile.
 //
 // It passes when B's files worker is given the card as A last kept it, and, once A's phone has stopped, the card of its
-// file. Prints one JSON line; exits 0 when it passed.
+// file; and when no file, the flash image A holds among them, was asked for more than a block at once
+// (test/large-reads.ts). Prints one JSON line; exits 0 when it passed.
 //
 //   node opfs-other-tab.ts --wasm DIR --image FILE
 
@@ -13,6 +14,7 @@ import { pathToFileURL } from "node:url";
 
 import type { NgfxeCore } from "../src/api.ts";
 import type { FilesView } from "../src/generated/protocol.ts";
+import { refuseLargeReads } from "./large-reads.ts";
 import { installLocks } from "./locks.ts";
 import { finish, madePhone, opt, ranAMoment, startNodeCore } from "./node-core.ts";
 import { asTab, installOpfs, opfsFiles } from "./opfs.ts";
@@ -49,6 +51,7 @@ PhoneFiles.prototype.sim = function (file) {
   sim.call(this, file);
 };
 
+const reads = refuseLargeReads();
 installLocks();
 installOpfs(new Map());
 const tabs: NgfxeCore[] = [];
@@ -95,9 +98,11 @@ try {
     read_from_the_other_tabs_phone: running.state === "ready" && running.source === "other_tab",
     its_file_is_not_written_yet: before === null,
     the_card_is_given: (card?.length ?? 0) > 0 && card?.length === file.length,
+    a_block_at_a_time: reads.refused.length === 0,
     then_the_files_own: stopped.state === "ready" && stopped.source === "kept" && last?.equals(file) === true,
   };
   result.checks = checks;
+  result.refused = reads.refused;
   result.cards = [card?.length, before, last?.length, file.length];
   result.views = [running, stopped].map((v) => [v.state, v.source, v.files.length, v.error]);
   result.ok = Object.values(checks).every(Boolean);

@@ -58,6 +58,7 @@ import type {
   SendsFiles,
   Via,
 } from "../generated/protocol.ts";
+import { blobBytes } from "../blob-bytes.ts";
 import { PROTOCOL } from "../generated/protocol.ts";
 import { errorText } from "../images/rust-str.ts";
 import { isReceived } from "../phone-files/received.ts";
@@ -148,7 +149,7 @@ const LINKS: Via[] = ["cable", "infrared", "bluetooth", "usb"];
 /** A file's bytes as they travelled with the command: a `Blob` (a `File`), an `ArrayBuffer`, a typed array. */
 async function bytesOf(f: unknown): Promise<Uint8Array> {
   if (f instanceof Blob) {
-    return new Uint8Array(await f.arrayBuffer());
+    return blobBytes(f);
   }
   if (f instanceof ArrayBuffer) {
     return new Uint8Array(f);

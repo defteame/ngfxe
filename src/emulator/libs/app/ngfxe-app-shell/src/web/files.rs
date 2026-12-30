@@ -2,9 +2,10 @@
 
 //! Files the person picked or dropped, read in the core (the page hands over `File` handles and never reads a byte
 //! itself) in blocks of 1 MiB (`BlobSource`'s block: 537 MB/s against 71 at 64 KiB \[C\]), written into storage as they
-//! come, so a large file is never held twice. A dedicated worker reads with `FileReaderSync`; where there is none
-//! (Node), a blob's own `arrayBuffer()` is awaited. What a probe's test driver sends may also be an `ArrayBuffer` or a
-//! typed array, taken as it is.
+//! come, so a large file is never held twice. No more than a block is asked for at once, of a file read whole either
+//! ([`whole`]). A dedicated worker reads with `FileReaderSync`; where there is none (Node), a blob's own
+//! `arrayBuffer()` is awaited. What a probe's test driver sends may also be an `ArrayBuffer` or a typed array, taken as
+//! it is.
 
 use js_sys::{ArrayBuffer, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -49,7 +50,7 @@ fn reader() -> Option<FileReaderSync> {
     if has { FileReaderSync::new().ok() } else { None }
 }
 
-/// The bytes of a blob (read with `reader`, else awaited).
+/// The bytes of a blob of a block at most (read with `reader`, else awaited), in one read.
 async fn blob_bytes(b: &Blob, reader: Option<&FileReaderSync>) -> Result<Vec<u8>, String> {
     if let Some(r) = reader {
         let buf = r.read_as_array_buffer(b).map_err(|e| js_err(&e))?;
@@ -57,6 +58,28 @@ async fn blob_bytes(b: &Blob, reader: Option<&FileReaderSync>) -> Result<Vec<u8>
     }
     let buf = JsFuture::from(b.array_buffer()).await.map_err(|e| js_err(&e))?;
     Ok(Uint8Array::new(&buf).to_vec())
+}
+
+/// All the bytes of a blob, whatever its size, a block at a time (read with `reader`, else awaited): Safari's engine
+/// refuses to read 128 MiB or more at once (`NotReadableError`; 27.3 on macOS \[C\]), and an exported 7710 or 9500 is
+/// larger.
+///
+/// # Errors
+/// The browser's.
+pub async fn whole(b: &Blob, reader: Option<&FileReaderSync>) -> Result<Vec<u8>, String> {
+    let size = b.size();
+    if size <= BLOCK {
+        return blob_bytes(b, reader).await;
+    }
+    let mut all = Vec::with_capacity(size as usize);
+    let mut at = 0.0;
+    while at < size {
+        let end = (at + BLOCK).min(size);
+        let part = b.slice_with_f64_and_f64(at, end).map_err(|e| js_err(&e))?;
+        all.append(&mut blob_bytes(&part, reader).await?);
+        at = end;
+    }
+    Ok(all)
 }
 
 /// A whole file's bytes: a `File` or `Blob`, an `ArrayBuffer`, a typed array.
@@ -74,7 +97,7 @@ pub async fn read(v: &JsValue) -> Result<Vec<u8>, String> {
         return Err("not a file, a blob or a buffer".to_owned());
     };
     let name = v.dyn_ref::<File>().map(File::name).unwrap_or_default();
-    blob_bytes(b, reader().as_ref())
+    whole(b, reader().as_ref())
         .await
         .map_err(|e| if name.is_empty() { e } else { format!("{name}: {e}") })
 }

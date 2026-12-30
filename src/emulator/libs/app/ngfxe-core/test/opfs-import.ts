@@ -4,11 +4,14 @@
 // of `--image`, run a moment and exported, so that the phone started last has them all on. It is then taken in again as a
 // stranger's would be: a zip whose options are spelled another way, and a folder with none. Each time its options must
 // be there, with the links off, the camera and the microphone asked for again. Then, with its flash image refused as a full
-// storage does, nothing of it may stay, and the next try must take it in. Prints one JSON line; exits 0 when it passed.
+// storage does, nothing of it may stay, and the next try must take it in. No file is asked for more than a block at once
+// (test/large-reads.ts): Safari's engine reads no more than so much of one. Prints one JSON line; exits 0 when it passed.
 //
 //   node opfs-import.ts --wasm DIR --image FILE
 
 import type { ImportFile } from "../src/api.ts";
+import { BLOCK } from "../src/blob-bytes.ts";
+import { refuseLargeReads } from "./large-reads.ts";
 import { finish, madePhone, opt, ranAMoment, startNodeCore } from "./node-core.ts";
 import { installOpfs, opfsFiles } from "./opfs.ts";
 
@@ -19,6 +22,7 @@ if (!wasm || !image) {
   process.exit(2);
 }
 
+const reads = refuseLargeReads();
 let refusing = false;
 installOpfs(new Map(), { refuse: (path) => refusing && path.endsWith("/media/upp.nor") });
 const core = await startNodeCore(wasm, { store: "opfs" });
@@ -32,7 +36,7 @@ const exported = await core.exportPhone(key);
 if (exported.type !== "download") throw new Error("the web's export is a download");
 
 /** The exported zip with its options' file named in capitals, in its header and in the directory. */
-const spelled = Buffer.from(await exported.blob.arrayBuffer());
+const spelled = Buffer.from(await reads.whole(exported.blob));
 let renamed = 0;
 for (let at = spelled.indexOf("/options.toml"); at >= 0; at = spelled.indexOf("/options.toml", at + 1)) {
   spelled.write("/OPTIONS.TOML", at, "latin1");
@@ -82,6 +86,8 @@ finish(
   {
     ok:
       renamed === 2 &&
+      spelled.length > BLOCK &&
+      reads.refused.length === 0 &&
       bare.length > 3 &&
       settled(bySpelling) &&
       settled(withNone) &&
@@ -89,6 +95,8 @@ finish(
       whole(folderRefused) &&
       report.phones === 1,
     renamed,
+    zip: spelled.length,
+    refused: reads.refused,
     bySpelling,
     withNone,
     zipRefused,

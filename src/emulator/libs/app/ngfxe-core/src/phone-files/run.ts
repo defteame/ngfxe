@@ -5,6 +5,7 @@
 // an export. One thing at a time, in order, but a save, which lets the rest in between its files: a file the phone is
 // still writing is waited for until the flash shows it settled.
 
+import { blobBytes } from "../blob-bytes.ts";
 import type { FilesSaved, FilesSaving, FilesView, PersonalData } from "../generated/protocol.ts";
 import { errorText } from "../images/rust-str.ts";
 import type { CardChange as Changer, NewCard, PhoneFiles, SaveStep } from "../../wasm/ngfxe_web_files.js";
@@ -85,7 +86,7 @@ async function newCard(glue: FilesGlue, { from, mb = 0, files = [] }: NewMemoryC
     const image = files[0]?.file;
     if (image === undefined) throw new Error("No image was chosen.");
     await glue.default();
-    return new Blob([glue.card_of_image(new Uint8Array(await image.arrayBuffer())) as Uint8Array<ArrayBuffer>]);
+    return new Blob([glue.card_of_image(await blobBytes(image)) as Uint8Array<ArrayBuffer>]);
   }
   // the largest card holds less: nothing is read that cannot go on one
   const most = mb > 0 ? mb : LARGEST_MB;
@@ -95,7 +96,7 @@ async function newCard(glue: FilesGlue, { from, mb = 0, files = [] }: NewMemoryC
   await glue.default();
   const card = new glue.NewCard();
   for (const f of files) {
-    card.add(f.path, new Uint8Array(await f.file.arrayBuffer()), ...civil(f.file.lastModified));
+    card.add(f.path, await blobBytes(f.file), ...civil(f.file.lastModified));
   }
   return new Blob([card.make(mb, ...civil(Date.now())) as Uint8Array<ArrayBuffer>]);
 }
@@ -105,7 +106,7 @@ async function newCard(glue: FilesGlue, { from, mb = 0, files = [] }: NewMemoryC
  *  Its file as it is then. */
 async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Promise<CardChanged> {
   await glue.default();
-  const c = new glue.CardChange(new Uint8Array(await card.arrayBuffer()));
+  const c = new glue.CardChange(await blobBytes(card));
   let put: readonly string[] = [];
   try {
     if ("add" in change) {
@@ -118,7 +119,7 @@ async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Prom
         BigUint64Array.from(files, (f) => BigInt(f.file.size)),
       );
       if (too !== undefined) throw new Error(too);
-      for (const f of files) c.give(f.name, new Uint8Array(await f.file.arrayBuffer()), ...civil(f.time));
+      for (const f of files) c.give(f.name, await blobBytes(f.file), ...civil(f.time));
       put = c.add(folder, ...civil(Date.now()));
     } else if ("make" in change) {
       put = [c.add_folder([...change.make.folder], change.make.name, ...civil(Date.now()))];
