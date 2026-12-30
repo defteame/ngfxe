@@ -1906,11 +1906,13 @@ dependencies = [
 name = "ngfxe-subsys-lead3"
 version = "0.5.0"
 dependencies = [
+ "ngfxe-bts",
  "ngfxe-cpu-c55x",
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
  "ngfxe-ip-lead3",
+ "ngfxe-part-audio",
  "ngfxe-um",
 ]
 
