@@ -57,6 +57,7 @@ pub mod mic;
 mod output;
 mod resample;
 mod resume;
+mod stretch;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -152,6 +153,9 @@ pub struct Options {
     pub roots: Roots,
     /// Sound through the host's output (false: silent — tests, a host without a device).
     pub sound: bool,
+    /// Where the machine is too slow for a phone, its sound is made longer, its pitch as it was, in place of torn: for a
+    /// host whose machines often are. While it keeps up nothing is changed.
+    pub stretches_sound: bool,
     /// The shell's own file dialogs ([`NoDialogs`]: none).
     pub dialogs: Arc<dyn Dialogs>,
     /// The shell's window, closed when the page answers a close it asked ([`NoWindow`]: none).
@@ -194,6 +198,7 @@ impl Options {
             host: HostKind::DESKTOP,
             roots,
             sound,
+            stretches_sound: false,
             dialogs: Arc::new(NoDialogs),
             window: Arc::new(NoWindow),
             keymap: None,

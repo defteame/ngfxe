@@ -409,6 +409,12 @@ pub mod talk {
             self.tone > 0
         }
 
+        /// The samples of silence so far while the last key's tone is to come; 0: none is, or a sound plays.
+        #[must_use]
+        pub const fn before_tone(&self) -> u64 {
+            if self.hurries() { self.still } else { 0 }
+        }
+
         /// The next sample, `level` its magnitude (of two channels the larger).
         pub fn sample(&mut self, level: u16) {
             self.tone = self.tone.saturating_sub(1);
@@ -526,13 +532,17 @@ pub mod talk {
             s.pressed();
             let mut plays = |level: u16, n: u64| {
                 (0..n).for_each(|_| s.sample(level));
-                (s.hurries(), s.quiet())
+                (s.hurries(), s.quiet(), s.before_tone())
             };
-            assert_eq!(plays(900, STILL), (true, false), "the talk before the tone");
-            assert_eq!(plays(0, BEFORE_TONE - 1), (true, false), "the phone's silence");
-            assert_eq!(plays(0, 1), (true, true), "a quiet without a tone");
-            assert_eq!(plays(900, 1), (false, false), "the tone");
-            assert_eq!(plays(0, STILL), (false, true), "after it");
+            assert_eq!(plays(900, STILL), (true, false, 0), "the talk before the tone");
+            assert_eq!(
+                plays(0, BEFORE_TONE - 1),
+                (true, false, BEFORE_TONE - 1),
+                "the phone's silence"
+            );
+            assert_eq!(plays(0, 1), (true, true, BEFORE_TONE), "a quiet without a tone");
+            assert_eq!(plays(900, 1), (false, false, 0), "the tone");
+            assert_eq!(plays(0, STILL), (false, true, 0), "after it");
             s.pressed();
             (1..TONE_WITHIN).for_each(|_| s.sample(900));
             assert!(s.hurries(), "a tune");

@@ -164,6 +164,8 @@ struct Core {
     roots: Roots,
     windows: bool,
     sound: bool,
+    /// [`super::Options::stretches_sound`].
+    stretches_sound: bool,
     /// Other programs' sound, for the output of every phone.
     beside: Arc<super::audio::Beside>,
     /// What a key leaves queued of a held cushion, milliseconds (a run's own setting: `Command::AudioQueue`'s
@@ -325,6 +327,7 @@ pub(super) fn run(
         roots: options.roots,
         windows: cfg!(windows),
         sound: options.sound,
+        stretches_sound: options.stretches_sound,
         gaps_seen: 0,
         phone: None,
         pace: Pace::Wait,
@@ -640,7 +643,7 @@ impl Core {
         if !self.sound || self.services.audio.is_some() {
             return;
         }
-        let (mut sink, out) = crate::native::audio::start(Arc::clone(&self.beside));
+        let (mut sink, out) = crate::native::audio::start(Arc::clone(&self.beside), self.stretches_sound);
         sink.talk(self.services.talk);
         self.services.audio = Some((sink, out));
         // the queue as the launcher keeps it (`audio.toml`), and the run's key floor

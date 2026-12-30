@@ -960,9 +960,9 @@ A copy you build never asks.
 
 ## The Android app
 
-ngfxe for Android is an early version. On a mid-range device ringing and calls run at 40 to 80 % of full speed,
-depending on the phone, and their sound breaks up. Idle runs at full speed. On the 6220 and the 6610i the DSP's stand-in
-(HLE) keeps up in calls too: choose it under *DSP* in the phone's configuration.
+ngfxe for Android is an early version. On a mid-range device, ringing and calls run at 40 to 98 % of the real phone's
+speed, depending on the phone, and so does their sound. Idle runs at full speed. On the 6220 and the 6610i the DSP's
+stand-in (HLE) keeps up in calls too: choose it under *DSP* in the phone's configuration.
 
 You need Android 10 or later, a 64-bit ARM processor, and Android System WebView 116 or later, which your app store keeps
 up to date.

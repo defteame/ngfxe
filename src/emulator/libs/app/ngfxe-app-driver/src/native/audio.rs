@@ -13,6 +13,9 @@
 //! ended is opened again at the present device's rate and the ring flushed, not counted as underruns. The producer
 //! drops and counts overflow. At full speed the phone is silent (its sound at three times the rate is noise and would
 //! only overflow the ring): the driver holds the output as for a pause.
+//!
+//! A host whose machines are often too slow for a phone has its sound made longer in place of torn
+//! ([`crate::native::stretch`]): from where the ring would have run dry on, and nothing is changed before.
 
 use std::any::Any;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -24,6 +27,7 @@ use cpal::{FromSample, SampleFormat, SizedSample};
 
 use crate::native::output::{Output, Outputs};
 use crate::native::resample::{Heard, RING_MS, Steered, resync_excess};
+use crate::native::stretch::Stretch;
 use ngfxe_app_proto::protocol::AudioGap;
 use ngfxe_app_proto::protocol::sound_ring::{
     Behind, Cover, DRAIN_CALM_US, DRAIN_SILENCE, FAINT, Hearing, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET,
@@ -512,11 +516,14 @@ impl AudioSink {
 struct Speakers {
     consumer: Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
     shared: Arc<AudioShared>,
+    /// [`crate::native::Options::stretches_sound`].
+    stretches: bool,
 }
 
 /// A ring, its producer's end and its output's end, the default device's stream being opened. A computer without a
-/// device runs silent until it has one ([`crate::native::output`]). `beside`: what other programs' sound asks of it.
-pub(crate) fn start(beside: Arc<Beside>) -> (AudioSink, Output) {
+/// device runs silent until it has one ([`crate::native::output`]). `beside`: what other programs' sound asks of it; `stretches`:
+/// [`crate::native::Options::stretches_sound`].
+pub(crate) fn start(beside: Arc<Beside>, stretches: bool) -> (AudioSink, Output) {
     let (producer, consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
     let shared = Arc::new(AudioShared {
         beside,
@@ -525,6 +532,7 @@ pub(crate) fn start(beside: Arc<Beside>) -> (AudioSink, Output) {
     let speakers = Speakers {
         consumer: Arc::new(Mutex::new(consumer)),
         shared: Arc::clone(&shared),
+        stretches,
     };
     let sink = AudioSink {
         producer,
@@ -548,10 +556,17 @@ impl Outputs for Speakers {
         let format = supported.sample_format();
         let config: cpal::StreamConfig = supported.into();
         self.shared.device_rate.store(config.sample_rate, Relaxed);
+        let fill = filler(
+            number,
+            config.sample_rate,
+            Arc::clone(&self.consumer),
+            Arc::clone(&self.shared),
+            self.stretches.then(Stretch::new),
+        );
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, config, number, &self.consumer, &self.shared)?,
-            SampleFormat::I16 => build::<i16>(&device, config, number, &self.consumer, &self.shared)?,
-            SampleFormat::U16 => build::<u16>(&device, config, number, &self.consumer, &self.shared)?,
+            SampleFormat::F32 => build::<f32>(&device, config, number, fill, &self.shared)?,
+            SampleFormat::I16 => build::<i16>(&device, config, number, fill, &self.shared)?,
+            SampleFormat::U16 => build::<u16>(&device, config, number, fill, &self.shared)?,
             other => return Err(format!("unsupported sample format {other:?}")),
         };
         stream.play().map_err(|e| format!("cannot start the stream: {e}"))?;
@@ -563,11 +578,10 @@ fn build<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     number: u32,
-    consumer: &Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
+    mut fill: impl FnMut(&mut [Heard], Instant) + Send + 'static,
     shared: &Arc<AudioShared>,
 ) -> Result<cpal::Stream, String> {
     let channels = usize::from(config.channels.max(1));
-    let mut fill = filler(number, config.sample_rate, Arc::clone(consumer), Arc::clone(shared));
     let mut heard = vec![[0.0f32; 2]; 16_384];
     let errors = Arc::clone(shared);
     let beside = Arc::clone(&shared.beside);
@@ -596,12 +610,13 @@ fn build<T: SizedSample + FromSample<f32>>(
 }
 
 /// What stream `number`'s callback does, a buffer of frames at the device's `rate` at a time and when: the ring
-/// pulled through a resampler of its own.
+/// pulled through a resampler of its own, by way of `stretch` where the sound is made longer in place of torn.
 fn filler(
     number: u32,
     rate: u32,
     consumer: Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
     counters: Arc<AudioShared>,
+    mut stretch: Option<Stretch>,
 ) -> impl FnMut(&mut [Heard], Instant) + Send + 'static {
     let mut resampler = Steered::new(PCM_RATE, rate, TARGET);
     let mut last: Option<Instant> = None;
@@ -623,6 +638,7 @@ fn filler(
     let mut in_call = false;
     let mut still = talk::Still::default();
     let mut fell = talk::Fell::default();
+    let stretches = stretch.is_some();
     move |out: &mut [Heard], now: Instant| {
         if counters.stream.load(Relaxed) != number {
             // given up, and another in use
@@ -689,8 +705,12 @@ fn filler(
         if key != key_seen {
             key_seen = key;
             still.pressed();
-            // what a sound run dry again waits for is cut too
-            let held = (goal + cover.past() as usize).max(cover.again() as usize);
+            // what a sound run dry again waits for is cut too, and what is queued of one made longer, the oldest first
+            let mut held = (goal + cover.past() as usize).max(cover.again() as usize);
+            if let Some(s) = stretch.as_mut().filter(|s| s.works()) {
+                s.cut();
+                held = held.max(ring.slots());
+            }
             cover.at_once();
             if held > TARGET {
                 let (n, keep) = key_cut(ring.slots(), held, counters.floor.load(Relaxed) as usize);
@@ -735,12 +755,19 @@ fn filler(
             }
             onset_done = onset;
         }
+        if let Some(s) = &mut stretch {
+            s.hurry(usize::try_from(still.before_tone()).unwrap_or(usize::MAX));
+        }
+        // while the sound is made longer the stretch keeps what is queued: no resync, no steer, no wait in a quiet
+        let longer = stretch.as_ref().is_some_and(|s| resampler.primed() && s.works());
         // a call's rules (`sound_ring::talk`) from where it is connected until what it left is played; and in a quiet
         // of it, what is queued past the goal skipped, or a wait where the ring falls short
         let (at, came) = (counters.us(now), counters.produced.load(Relaxed));
         fell.look(at, came, in_call && still.quiet());
         let on = counters.talk.load(Relaxed) && queue > 0;
-        let aims = |fell: &talk::Fell| talk::goal(queue as u32, counters.adaptive.load(Relaxed), fell.most()) as usize;
+        // a sound made longer is whole without a cushion for what the machine falls behind
+        let most = |fell: &talk::Fell| if stretches { 0 } else { fell.most() };
+        let aims = |fell: &talk::Fell| talk::goal(queue as u32, counters.adaptive.load(Relaxed), most(fell)) as usize;
         if on && !in_call {
             in_call = true;
             fell.connects(at, came);
@@ -751,6 +778,9 @@ fn filler(
             onset_wait = None;
             goal = aims(&fell);
             let before = ring.slots().saturating_sub(goal);
+            if let Some(s) = stretch.as_mut().filter(|_| before > 0) {
+                s.cut();
+            }
             if let Ok(c) = ring.read_chunk(before) {
                 c.commit_all();
             }
@@ -773,7 +803,7 @@ fn filler(
             if resampler.primed() {
                 goal = aim;
             }
-            if still.quiet() {
+            if still.quiet() && !longer {
                 let past = ring.slots().saturating_sub(aim);
                 let mut skipped = 0;
                 while skipped < past && ring.peek().is_ok_and(|&f| loudness(f) < QUIET) {
@@ -835,7 +865,7 @@ fn filler(
                 0
             }
         } else {
-            resync_excess(fill, aim, resampler.primed())
+            resync_excess(fill, aim, resampler.primed() && !longer)
         };
         if excess > 0
             && let Ok(c) = ring.read_chunk(excess)
@@ -856,13 +886,23 @@ fn filler(
         } else {
             goal.max(cover.again() as usize)
         });
-        let done = resampler.render(out, fill, || {
-            let frame = ring.pop().ok();
-            if let Some(f) = frame {
-                still.sample(loudness(f));
+        // a quiet is counted by the phone's own samples, as they leave the ring
+        let mut taken = |f: [i16; 2]| still.sample(loudness(f));
+        let done = if let Some(s) = &mut stretch {
+            if !was_primed {
+                s.clear();
             }
-            frame
-        });
+            let done = resampler.render(out, if longer { aim } else { fill }, || s.frame(&mut ring, &mut taken));
+            if !longer && s.works() {
+                // the cushion spent, as by a run dry, but nothing is missing
+                goal = TARGET;
+                cover = Cover::default();
+                counters.unsteady(now);
+            }
+            done
+        } else {
+            resampler.render(out, fill, || ring.pop().ok().inspect(|&f| taken(f)))
+        };
         read += (before - ring.slots()) as u64;
         if done.underrun {
             // the cushion spent: primed again at the target, no gap longer than without a queue, or at what the cover
@@ -1066,6 +1106,8 @@ mod tests {
         /// The stream open now: its callback and the frames of 10 ms.
         stream: Option<(Callback, Vec<Heard>)>,
         now: Instant,
+        /// The sound is made longer in place of torn.
+        stretches: bool,
     }
     impl Rig {
         /// The queue before sound plays, milliseconds, and whether only a slowdown arms it. The phone is quiet at first.
@@ -1090,6 +1132,7 @@ mod tests {
                 consumer: Arc::new(Mutex::new(consumer)),
                 stream: None,
                 now,
+                stretches: false,
             }
         }
         /// Another stream in use, as [`crate::native::output`] opens one.
@@ -1097,7 +1140,8 @@ mod tests {
             let shared = self.sink.shared();
             let number = shared.stream.fetch_add(1, Relaxed) + 1;
             shared.drop_to(u64::MAX);
-            let fill = filler(number, rate, Arc::clone(&self.consumer), Arc::clone(shared));
+            let stretch = self.stretches.then(Stretch::new);
+            let fill = filler(number, rate, Arc::clone(&self.consumer), Arc::clone(shared), stretch);
             self.stream = Some((Box::new(fill), vec![[0.0; 2]; rate as usize / 100]));
         }
         /// 10 ms of the phone's sound at this level, which the output takes or not: the loudest it plays.
@@ -1460,6 +1504,75 @@ mod tests {
         }
         let waits = (1..300).find(|_| r.step(8_000, true) > 0.1).expect("heard");
         assert!((140..160).contains(&waits), "a tune waits its queue: {waits}0 ms");
+    }
+
+    /// A call on a machine that never keeps up, its sound made longer in place of torn: the words are whole, and heard
+    /// sooner than where each quiet waits for as much as the machine falls behind; a stall is heard for less long. A key's
+    /// tone comes as soon as without that, in a call or out of one. On a machine that keeps up the call's own rules hold.
+    #[test]
+    fn a_slow_machines_call_is_whole_without_a_wait_where_its_sound_is_made_longer() {
+        for (queue_ms, adaptive) in [(1_500, false), (1_500, true), (0, false)] {
+            let plays = |stretches, talks| {
+                let mut r = Rig::new(queue_ms, adaptive);
+                r.stretches = stretches;
+                r.open(48_000);
+                r.sink.talk(talks);
+                r
+            };
+            // the silence inside a word: none, but where half of the sound is missing a little at its end
+            for (pace, silent) in [(50, 15), (80, 0)] {
+                let heard = words(&mut plays(true, true), 7, pace, &[]);
+                assert!(
+                    heard.iter().all(|w| w[1] <= silent && w[2] < 2),
+                    "{queue_ms} {adaptive} {pace}: {heard:?}"
+                );
+                // the first waits as the call begins
+                assert!(
+                    heard[1..].iter().all(|w| w[0] <= 130),
+                    "{queue_ms} {adaptive} {pace}: {heard:?}"
+                );
+                for (talks, silence) in [(true, 100), (true, 320), (true, 800), (false, 320)] {
+                    let tone = |stretches| key_after_a_word(&mut plays(stretches, talks), pace, silence);
+                    let (longer, torn) = (tone(true), tone(false));
+                    // an empty ring plays once its target is made
+                    assert!(
+                        longer <= torn.max(50 * 100 / pace),
+                        "{queue_ms} {adaptive} {pace} {talks} {silence}: {longer} {torn}"
+                    );
+                }
+            }
+            let stalled = |stretches| words(&mut plays(stretches, true), 9, 100, &[480, 1_480]);
+            let (longer, torn) = (stalled(true), stalled(false));
+            let silent = |heard: &[[usize; 3]]| heard.iter().map(|w| w[1]).max();
+            assert!(
+                silent(&longer) < silent(&torn),
+                "{queue_ms} {adaptive}: {longer:?} {torn:?}"
+            );
+            assert_eq!(
+                words(&mut plays(true, true), 5, 100, &[]),
+                words(&mut plays(false, true), 5, 100, &[]),
+                "{queue_ms} {adaptive}: a machine that keeps up"
+            );
+        }
+    }
+
+    /// Two words, a key inside the third, `silence` ms of the phone's own and then the key's tone, the machine at `pace`
+    /// hundredths of real time: how long after it was made the tone is heard, milliseconds.
+    fn key_after_a_word(r: &mut Rig, pace: usize, silence: usize) -> usize {
+        let n = 160 * pace / 100;
+        let _ = words(r, 2, pace, &[]);
+        let _ = slow(r, 80, n, 8_000);
+        let at = r.sink.shared().us(r.now);
+        r.sink.key(at);
+        let _ = slow(r, silence * 10 / pace, n, 0);
+        let waits = (1..500).find(|_| {
+            r.now += Duration::from_millis(10);
+            r.sink.push(&vec![20_000; n], &[]);
+            let (fill, out) = r.stream.as_mut().expect("open");
+            fill(out, r.now);
+            out.iter().any(|f| f[0] > 0.5)
+        });
+        waits.expect("heard") * 10
     }
 
     /// The rates a stream opens at, the one after it at another.
@@ -1835,6 +1948,81 @@ mod tests {
 
     /// A key's cut keeps the floor's worth of a held cushion (the target by default), never more than the cushion,
     /// and leaves the goal there.
+    /// `seconds` of a tone through the ring and the callback, a queue held as `queue_ms` says, `made` giving the 10 ms
+    /// steps' worth of sound made in each step: what is heard, and the counters.
+    fn tone_heard(stretches: bool, queue_ms: u32, seconds: usize, made: impl Fn(usize) -> usize) -> (Vec<Heard>, Rig) {
+        let mut rig = Rig::new(queue_ms, false);
+        rig.stretches = stretches;
+        rig.open(48_000);
+        let (mut heard, mut at) = (Vec::new(), 0usize);
+        for step in 0..seconds * 100 {
+            for _ in 0..made(step) {
+                let pcm: Vec<i16> = (at..at + 160)
+                    .map(|i| ((i as f64 * 0.1728).sin() * 9_000.0) as i16)
+                    .collect();
+                at += 160;
+                let us = u64::try_from(rig.now.duration_since(rig.sink.shared().origin).as_micros()).unwrap();
+                rig.sink.push_at(us, &pcm, &[]);
+            }
+            if step == 700 {
+                rig.sink.flush();
+            }
+            rig.now += Duration::from_millis(10);
+            let (fill, out) = rig.stream.as_mut().expect("a stream");
+            fill(out, rig.now);
+            heard.extend_from_slice(out);
+        }
+        (heard, rig)
+    }
+
+    /// On a machine that keeps up a host that has its sound made longer hears the very samples another does: late steps
+    /// made up at once, a trim, a held queue and a flush among them.
+    #[test]
+    fn nothing_is_changed_where_the_ring_never_runs_dry() {
+        // two steps late and made up for, now and then, and once a burst that is trimmed
+        let made = |step: usize| match step % 37 {
+            11 | 12 => 0,
+            13 => 3,
+            _ if step == 400 => 9,
+            _ => 1,
+        };
+        for queue_ms in [0, 500] {
+            let (plain, a) = tone_heard(false, queue_ms, 12, made);
+            let (whole, b) = tone_heard(true, queue_ms, 12, made);
+            assert!(plain == whole, "a queue of {queue_ms} ms: not the same samples");
+            for rig in [&a, &b] {
+                let s = rig.sink.shared();
+                assert_eq!(s.underrun_events.load(Relaxed), 0, "run dry");
+                assert!(queue_ms > 0 || s.trims.load(Relaxed) > 0, "no trim");
+            }
+        }
+    }
+
+    /// A machine at 60 % of full speed: torn without the stretch, whole with it, whatever queue was held at first; and once
+    /// it keeps up no more is queued than ever.
+    #[test]
+    fn a_slow_machines_sound_is_whole() {
+        let made = |step: usize| if step < 600 { usize::from(step % 5 < 3) } else { 1 };
+        for queue_ms in [0, 500] {
+            let (_, torn) = tone_heard(false, queue_ms, 14, made);
+            assert!(torn.sink.shared().underrun_events.load(Relaxed) > 2, "never torn");
+            let (whole, rig) = tone_heard(true, queue_ms, 14, made);
+            let s = rig.sink.shared();
+            assert_eq!(s.underrun_events.load(Relaxed), 0, "run dry");
+            // from the first second, the queue filled by then, to the flush: no place as long as 5 ms is silent
+            let still = whole[48_000 * 3 / 2..48_000 * 6]
+                .chunks(240)
+                .filter(|c| c.iter().all(|f| f[0].abs() < 0.02))
+                .count();
+            assert_eq!(still, 0, "a queue of {queue_ms} ms: silent places");
+            assert!(
+                s.fill.load(Relaxed) as usize <= 2 * TARGET,
+                "{} queued",
+                s.fill.load(Relaxed)
+            );
+        }
+    }
+
     #[test]
     fn a_key_cuts_a_held_cushion_back_to_its_floor() {
         // the default: the target, the key's sound at once

@@ -522,6 +522,9 @@ memory, or because the web view itself is updated), and the core is in the app's
 - The system places the core's and the translators' threads (`ngfxe_host::placement`'s `off`). The web view draws on
   the fast cores too, so the core's thread is held to none.
 - Sound asks Android for its fast way out (`cpal`'s `realtime` feature, on Android alone).
+- A phone the device is too slow for has its sound made longer in place of torn, its pitch as it was (`Options`'
+  `stretches_sound`, off in the desktop app; the driver's `native/stretch.rs`). It sets in only where the output would
+  fall silent, so while the phone runs at full speed every sample is as it was.
 - The shell looks several times a second whether the phone sounds (`NativeCore::sounding`). While it does, the app
   holds the device's sound, and other programs' music goes down. A call, an alarm, the device's silent mode and pulled
   headphones hush the phone (`NativeCore::hush`): it goes on, unheard. `SoundRules` holds the rules, tested on a

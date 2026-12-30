@@ -7,7 +7,7 @@ export const EARLY_TITLE = "ngfxe for Android is an early version.";
 
 /** What is slow in it. */
 export const EARLY_WORDS =
-  "On a mid-range device ringing and calls run at 40 to 80 % of full speed, depending on the phone, and their sound breaks up.";
+  "On a mid-range device, ringing and calls run at 40 to 98 % of the real phone's speed, depending on the phone, and so does their sound.";
 
 /** The card's close button, which hides the card for good. */
 export const EARLY_CLOSE = "Close";

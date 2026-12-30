@@ -195,6 +195,7 @@ impl Program {
             trust: held(&self.trust).clone(),
             dialogs: Arc::clone(&self.pickers) as Arc<dyn Dialogs>,
             owns_picks: true,
+            stretches_sound: true,
             ..Options::new(Roots::under(&start.files), start.sound)
         };
         let core = NativeCore::start(options, Arc::new(to_page))?;
