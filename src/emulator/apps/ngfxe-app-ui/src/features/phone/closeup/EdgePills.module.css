@@ -19,6 +19,8 @@
   --ground: 0;
   --more: 0;
   --fade: 180ms;
+  /* how far from its middle the words beside its sign begin */
+  --words: 15px;
 
   position: absolute;
   color: var(--sign);
@@ -133,7 +135,7 @@
 .words {
   position: absolute;
   top: 50%;
-  left: calc(50% + 15px);
+  left: calc(50% + var(--words));
   translate: 0 -50%;
   font-size: 12px;
   line-height: 16px;
@@ -141,7 +143,7 @@
 }
 
 .words[data-before] {
-  right: calc(50% + 15px);
+  right: calc(50% + var(--words));
   left: auto;
   text-align: right;
 }
@@ -150,9 +152,9 @@
   --rest: var(--muted-foreground);
 }
 
-/* its ground ends before them */
+/* its ground ends 4 px before them */
 .button[data-told] .ground {
-  inset-inline: calc(50% - 11px);
+  inset-inline: calc(50% - var(--words) + 4px);
 }
 
 /* over the case's edge, which has no place for its sign: on its own ground, or that would be lost there */

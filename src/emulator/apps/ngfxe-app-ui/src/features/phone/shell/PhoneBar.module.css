@@ -7,6 +7,11 @@
    and one gap (`--gap`, `../../../shared/layout/line.ts`) is between any two neighbours, half of it each one's. What the
    first draws begins as far from the glass's end as the arrow's sign is from the other. What is free is between the two
    groups, so what changes its length there moves nothing. */
+.bar {
+  /* from the glass's end to what the first item draws */
+  --start: 0.8125rem;
+}
+
 .bar [data-toast-band] {
   flex: 1 1 0;
 }
@@ -24,7 +29,7 @@
 
 .bar:not(.rail) [data-meters] > button:first-child,
 .bar:not(.rail) [data-meters] > [data-not-kept]:first-child > button {
-  padding-inline-start: 0.8125rem;
+  padding-inline-start: var(--start);
 }
 
 /* nothing in the bar has a ground or an edge of its own: what is wrong says so by its colour */

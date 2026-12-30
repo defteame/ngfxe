@@ -93,7 +93,7 @@ export function PhoneStatusLine({ controls = [] }: { controls?: readonly StageCo
             {/* over it for a moment, moving nothing: that the page started this phone again (`../stage/BackNote.tsx`) */}
             {rail === null && notice?.text === CAME_BACK ? (
               <span
-                className="absolute inset-x-0 inset-y-px flex items-center bg-background pl-[0.8125rem]"
+                className="absolute inset-x-0 inset-y-px flex items-center bg-background pl-(--start)"
                 aria-hidden="true"
               >
                 <span className="line-clamp-2 text-balance text-foreground" data-hint="back">

@@ -13,6 +13,14 @@
   padding-inline: var(--half);
 }
 
+/* half of its width is taken back at either side */
+.rule {
+  --line: 1px;
+
+  width: var(--line);
+  margin-inline: calc(var(--line) / -2);
+}
+
 /* what has a ground of its own has the room round it */
 .bar [data-meters] > :is([data-live], [data-not-kept]) {
   margin-inline: var(--half);
