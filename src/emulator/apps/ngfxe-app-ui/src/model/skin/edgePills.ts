@@ -198,12 +198,22 @@ interface Unit {
   readonly long: number;
 }
 
+/** Where the lid's button has its middle along an edge, `strip` the lid's place there and `whole` the case, each from and
+ *  how long: on an edge that runs down at the middle of the phone, where a hand opens it, as far as the strip reaches
+ *  under all of the button; on one that lies at the middle of the strip. */
+function lidAt(side: CaseSide, strip: readonly [number, number], whole: readonly [number, number]): number {
+  const [middle, half] = [strip[0] + strip[1] / 2, PILL.long / 2];
+  if (lies(side) || strip[1] <= PILL.long) return middle;
+  return Math.min(Math.max(whole[0] + whole[1] / 2, strip[0] + half), strip[0] + strip[1] - half);
+}
+
 /** The buttons of an item, in order along each edge. */
 function unitsOf(item: SceneItem, face: Pick<Face, "names">, places: readonly (KeyPlace | null)[]): Unit[] {
+  const body = caseBox(item);
   const all = item.places.flatMap((p, place) => {
     const own = shapeBox(p.shape);
     if ("move" in p) {
-      const side = sideOf(own, caseBox(item));
+      const side = sideOf(own, body);
       return side === "bottom" ? [] : [{ place, side, own, name: "" }];
     }
     const at = places[p.key];
@@ -221,15 +231,17 @@ function unitsOf(item: SceneItem, face: Pick<Face, "names">, places: readonly (K
       if (one === undefined) break;
       const pair = two !== undefined && rocks(one) && rocks(two) ? two : null;
       const own = pair === null ? one.own : around(one.own, pair.own);
+      const lid = "move" in (item.places[one.place] ?? {});
       units.push({
         side,
         parts: pair === null ? [one] : [one, pair],
-        at: mid(own),
+        at: lid ? lidAt(side, [own[from], own[long]], [body[from], body[long]]) : mid(own),
         long: pair === null ? PILL.long : Math.max(PILL.rocker, own[long]),
       });
       if (pair !== null) i++;
     }
-    return units;
+    // the lid's may stand past a key that is before its strip's middle
+    return units.sort((a, b) => a.at - b.at);
   });
 }
 

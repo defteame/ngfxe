@@ -225,7 +225,9 @@
   stroke-linejoin: round;
 }
 
+/* what is drawn of a sign may end between two of the screen's pixels: none of it is cut there */
 .fill {
+  overflow: visible;
   fill: currentColor;
 }
 

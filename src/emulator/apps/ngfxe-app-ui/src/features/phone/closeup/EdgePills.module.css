@@ -129,10 +129,11 @@
   }
 }
 
+/* as far from the sign beside a button that lies along its edge as beside one that stands */
 .words {
   position: absolute;
   top: 50%;
-  left: calc(100% + 4px);
+  left: calc(50% + 15px);
   translate: 0 -50%;
   font-size: 12px;
   line-height: 16px;
@@ -140,13 +141,18 @@
 }
 
 .words[data-before] {
-  right: calc(100% + 4px);
+  right: calc(50% + 15px);
   left: auto;
   text-align: right;
 }
 
 .button[data-told] {
   --rest: var(--muted-foreground);
+}
+
+/* its ground ends before them */
+.button[data-told] .ground {
+  inset-inline: calc(50% - 11px);
 }
 
 /* over the case's edge, which has no place for its sign: on its own ground, or that would be lost there */

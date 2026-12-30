@@ -104,7 +104,7 @@ describe("the buttons of an edge", () => {
     expect(before).toBe(after);
     expect(after).toBeGreaterThanOrEqual(PILL_ROOM);
     const lidHandle = handle(alone);
-    expect(lidHandle).toMatchObject({ side: "right", box: { y: 200, w: 22, h: 40 } });
+    expect(lidHandle).toMatchObject({ side: "right", box: { y: 190, w: 22, h: 40 } });
     expect((lidHandle?.box.x ?? 0) + PILL_ROOM - 2).toBeCloseTo(alone.w - (after ?? 0) + PILL_ROOM, 6);
     expect(pillWays(alone)).toEqual({ across: true, down: false });
     // a key's button near it: both give way
@@ -112,6 +112,35 @@ describe("the buttons of an edge", () => {
     const beside = withPills(lidded({ [POWER]: box(206, 190, 6, 40) }), right, WIDE, none);
     const [key, lid] = [at(beside, POWER).pill.box, handle(beside)?.box];
     expect((lid?.y ?? 0) - key.y - key.h).toBeCloseTo(8, 6);
+  });
+
+  it("have the lid's at the middle of the phone on an edge that runs down, beside its strip, clear of a key's", () => {
+    // the phone is 10 to 410 down and 10 to 210 across
+    const tidy = (n: number) => Math.round(n * 1e6) / 1e6;
+    const lidOn = (strip: Box, keys: Readonly<Record<number, Box>> = {}, face: typeof FACE = FACE) => {
+      const s = phone(keys);
+      const items = s.items.map((i) => ({ ...i, places: [...i.places, { move: 1, shape: { rect: strip } }] }));
+      const laid = withPills({ ...s, items }, face, WIDE, none);
+      const [item, place] = [laid.items[0], laid.items[0]?.places.find((p) => "move" in p)];
+      if (item === undefined || place?.pill === undefined) throw new Error("none");
+      const [{ body }, pill] = [item, place.pill.box];
+      const downOf = (b: Box) => tidy(b.y + b.h / 2 - body.y + 10);
+      return { laid, downOf, down: downOf(pill), across: tidy(pill.x + pill.w / 2 - body.x + 10) };
+    };
+    // the strip's own middle is 130, 300 and 210
+    expect([box(200, 20, 10, 220), box(200, 200, 10, 200), box(10, 20, 10, 380)].map((b) => lidOn(b).down)).toEqual([
+      210, 220, 210,
+    ]);
+    // no farther than the strip reaches under all of it, and beside the middle of one shorter than it
+    expect([box(200, 300, 10, 100), box(200, 20, 10, 100)].map((b) => lidOn(b).down)).toEqual([320, 100]);
+    expect(lidOn(box(200, 300, 10, 30)).down).toBe(315);
+    // an edge that lies keeps it at the strip's middle
+    expect(lidOn(box(20, 10, 80, 10)).across).toBe(60);
+    // a key before the strip's middle and past the phone's: each on its own side of the other
+    const right = { ...FACE, places: FACE.names.map((_, k) => (k === POWER ? edge("right", 0) : null)) };
+    const { laid, downOf, down } = lidOn(box(200, 100, 10, 300), { [POWER]: box(206, 215, 6, 20) }, right);
+    expect(down).toBeLessThan(210);
+    expect(downOf(at(laid, POWER).pill.box) - down).toBe(48);
   });
 
   it("are of keys that a picture shows as a sliver of the rim, no round one", () => {

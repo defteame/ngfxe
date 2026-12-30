@@ -3,8 +3,8 @@
 // strip along one of its edges, and the page takes the whole edge there, from the strip's outer half out past the case
 // as far as a target is tall. A finger that misses a key beside it is not to open the phone: no part of the edge is
 // nearer to a key than `KEEP`, and where that leaves too little of the case, the edge begins outside it. Its sign, the
-// handle and the words beside it, stands beside the middle of the strip (`../../features/phone/stage/LidEdge.tsx`), and
-// always answers.
+// handle and the words beside it (`../../features/phone/stage/LidEdge.tsx`), stands beside the strip, on an edge that
+// runs down at the middle of the phone (`./edgePills.ts`), and always answers.
 
 import { caseBox, shapeBox, type Box, type PillGround, type Scene, type Shape } from "./scene";
 
