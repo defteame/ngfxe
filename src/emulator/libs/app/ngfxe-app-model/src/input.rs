@@ -44,9 +44,9 @@
 //! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
 //!   waits until [`MIN_GAP_MS`] after the up the phone saw. Even when several commands arrive between slices, a
 //!   double tap stays two presses. A long press lasts as long as it is held. Menu holds keep their own duration;
-//! - keyboard events retain their order while a release or a second press waits, and so do the pointers' presses. Two
-//!   downs before the first up still form a chord. Two taps one after the other stay separate even on different keys:
-//!   the firmware reads no second key while the first is down;
+//! - what waits keeps the order it was done in, the PC's keys and the pointers alike: a click comes after what was
+//!   typed before it. Two downs before the first up still form a chord. Two taps one after the other stay separate even
+//!   on different keys: the firmware reads no second key while the first is down;
 //! - a pointer's release of the phone's Shift, Ctrl or Chr keeps its place among the presses: it comes after the keys
 //!   pressed while it was held;
 //! - when the window loses the keyboard, every PC key it held is released, and so is every pointer's key, each as by
@@ -211,8 +211,8 @@ pub struct Input {
     /// The key's minimum is a pointer's press's, not a PC key's.
     min_by_ptr: Vec<bool>,
     /// Pointers' presses waiting for an earlier tap's minimum or their key's gap to pass, and among them the releases
-    /// of the keyboard's modifiers, in order.
-    waiting: VecDeque<Turn>,
+    /// of the keyboard's modifiers, in order, each with its number ([`Input::number`]).
+    waiting: VecDeque<(u64, Turn)>,
     /// Machine milliseconds a timed hold lets go at; 0: none.
     timed_until: Vec<u64>,
     /// A timed hold waiting to begin: when (machine milliseconds; 0: none) and for how long.
@@ -222,9 +222,11 @@ pub struct Input {
     down: Vec<bool>,
     /// The PC keys down now.
     pc: Vec<Pc>,
-    /// Mapped keyboard actions behind a release or a gap. The front up may already have let go of
+    /// Mapped keyboard actions behind a release or a gap, each with its number. The front up may already have let go of
     /// its holder while the minimum alone still keeps the key down.
-    pending: VecDeque<KeyEdge>,
+    pending: VecDeque<(u64, KeyEdge)>,
+    /// The number of the last thing that the PC's keys or a pointer did.
+    n_done: u64,
     now_ms: u64,
     out: Vec<KeyEdge>,
     /// Edges given so far.
@@ -265,6 +267,7 @@ impl Input {
             down: vec![false; n],
             pc: Vec::with_capacity(MAX_DOWN),
             pending: VecDeque::new(),
+            n_done: 0,
             now_ms: 0,
             out: Vec::new(),
             n_edges: 0,
@@ -430,14 +433,15 @@ impl Input {
         self.pc.iter().any(named)
     }
 
-    /// Whether the keyboard's Chr was let go and is still down for the key pressed with it: a key pressed now would be
-    /// one more. Its release waits for time alone.
-    fn third_leaves(&self) -> bool {
+    /// Whether the keyboard's Chr was let go before the `nth` thing done and is still down for the key pressed with it:
+    /// a key pressed now would be one more.
+    fn third_leaves(&self, nth: u64) -> bool {
         let Some(third) = self.typing.as_ref().map(|t| t.third).filter(|&k| self.is_down(k)) else {
             return false;
         };
-        let typed = self.pending.iter().take_while(|e| !e.down).any(|e| e.key == third);
-        typed || self.waiting.front() == Some(&Turn::Release(third))
+        let mut ups = self.pending.iter().take_while(|(_, e)| !e.down);
+        ups.any(|(n, e)| *n < nth && e.key == third)
+            || (self.waiting.front()).is_some_and(|(n, w)| *n < nth && *w == Turn::Release(third))
     }
 
     /// Which of the keyboard's modifiers the PC holds.
@@ -643,7 +647,7 @@ impl Input {
                 self.settle(j);
             }
         }
-        for turn in &mut self.waiting {
+        for (_, turn) in &mut self.waiting {
             if let Turn::Press(j, held) = turn {
                 *held &= *j == k || for_others.contains(j);
             }
@@ -729,9 +733,23 @@ impl Input {
 
     /// Apply a keyboard action immediately unless this or an earlier action has to wait.
     fn keyboard(&mut self, edge: KeyEdge) {
-        if !self.pending.is_empty() || !self.try_keyboard(edge) {
-            self.pending.insert(self.turn_of(edge), edge);
+        let nth = self.number();
+        if !self.pending.is_empty() || !self.try_keyboard(nth, edge) {
+            self.pending.insert(self.turn_of(edge), (nth, edge));
         }
+    }
+
+    /// The number of what the PC's keys or a pointer do now.
+    fn number(&mut self) -> u64 {
+        self.n_done += 1;
+        self.n_done
+    }
+
+    /// Whether something done before the `nth` thing still waits, by the PC's keys or by a pointer. Nothing waits for
+    /// what was done after it, so the two never wait for each other.
+    fn behind(&self, nth: u64) -> bool {
+        let by_pointers = self.waiting.iter().map(|(n, _)| *n);
+        by_pointers.chain(self.pending.iter().map(|(n, _)| *n)).any(|n| n < nth)
     }
 
     /// Where an action comes among those waiting: after them all. The release of a key of a phone's keyboard comes
@@ -742,18 +760,22 @@ impl Input {
             return self.pending.len();
         }
         let press = KeyEdge { down: true, ..edge };
-        self.pending.iter().rposition(|e| *e == press).map_or(0, |at| at + 1)
+        self.pending
+            .iter()
+            .rposition(|(_, e)| *e == press)
+            .map_or(0, |at| at + 1)
     }
 
     /// A new down starts its minimum when the phone sees it. An alias of a held key joins that
     /// press without starting the minimum again. An early up releases its holder now and keeps
     /// later keyboard actions behind it until the minimum expires.
-    fn try_keyboard(&mut self, edge: KeyEdge) -> bool {
+    fn try_keyboard(&mut self, nth: u64, edge: KeyEdge) -> bool {
         let k = edge.key;
         if edge.down {
-            let behind = self.short_for.is_some() && self.tap_ending();
-            let waits = behind || self.must_wait(k) || self.third_leaves() || self.press_too_soon(k) || self.leads(k);
-            if self.kbd[k] == 0 && waits {
+            let ending = self.short_for.is_some() && self.tap_ending();
+            let waits =
+                ending || self.must_wait(k) || self.third_leaves(nth) || self.press_too_soon(k) || self.leads(k);
+            if self.kbd[k] == 0 && (waits || self.behind(nth)) {
                 return false;
             }
             if !self.down[k] {
@@ -761,7 +783,7 @@ impl Input {
                 self.min_by_ptr[k] = false;
             }
             self.kbd[k] = self.kbd[k].saturating_add(1);
-        } else if self.too_soon(k) {
+        } else if self.too_soon(k) || self.is_modifier(k) && self.behind(nth) {
             return false;
         } else if self.kbd[k] != 0 {
             self.kbd[k] -= 1;
@@ -774,8 +796,8 @@ impl Input {
     /// pointer's press counts on its key until that pointer releases, so two pointers hold two keys, or one key until
     /// the last releases. A press holds its key at least [`MIN_HOLD_MS`] of machine time; one that comes while a tap
     /// already released still holds its own key for that minimum, or less than [`MIN_GAP_MS`] after its key went up,
-    /// waits, and so do the presses after it ([`Input::tick`]). A release naming no key releases every key a pointer
-    /// holds. A release of a key no pointer holds, or past the board's set, is dropped.
+    /// waits, and so does all that is done after it ([`Input::tick`]). A release naming no key releases every key a
+    /// pointer holds. A release of a key no pointer holds, or past the board's set, is dropped.
     pub fn pointer(&mut self, key: Option<usize>, down: bool) {
         let n = self.names.len();
         if down {
@@ -793,9 +815,10 @@ impl Input {
             if !held.is_empty() {
                 self.with(&held);
             }
-            let first = self.waiting.is_empty() && !self.must_wait(k) && !self.tap_ending();
-            if !first || self.third_leaves() || self.press_too_soon(k) {
-                self.waiting.push_back(Turn::Press(k, true));
+            let nth = self.number();
+            let first = !self.behind(nth) && !self.must_wait(k) && !self.tap_ending();
+            if !first || self.third_leaves(nth) || self.press_too_soon(k) {
+                self.waiting.push_back((nth, Turn::Press(k, true)));
                 return;
             }
             self.ptr[k] = self.ptr[k].saturating_add(1);
@@ -814,14 +837,14 @@ impl Input {
                 } else if self.ptr[k] != 0 {
                     self.ptr[k] -= 1;
                     self.settle(k);
-                } else if let Some(w) = self.waiting.iter_mut().find(|w| **w == Turn::Press(k, true)) {
+                } else if let Some((_, w)) = self.waiting.iter_mut().find(|(_, w)| *w == Turn::Press(k, true)) {
                     // a press still waiting for its turn, let go first: a tap, down for the minimum when it comes
                     *w = Turn::Press(k, false);
                 }
             }
             None => {
                 let (modifiers, keys): (Vec<usize>, Vec<usize>) = (0..n).partition(|&k| self.is_modifier(k));
-                for w in &mut self.waiting {
+                for (_, w) in &mut self.waiting {
                     if let Turn::Press(k, held) = w
                         && !modifiers.contains(k)
                     {
@@ -843,7 +866,7 @@ impl Input {
 
     /// The pointers that hold a key, those whose press or release still waits counted as they are now.
     fn pointers_on(&self, k: usize) -> usize {
-        let waiting = |turn: Turn| self.waiting.iter().filter(|w| **w == turn).count();
+        let waiting = |turn: Turn| self.waiting.iter().filter(|(_, w)| *w == turn).count();
         (usize::from(self.ptr[k]) + waiting(Turn::Press(k, true))).saturating_sub(waiting(Turn::Release(k)))
     }
 
@@ -853,12 +876,12 @@ impl Input {
         if self.pointers_on(k) == 0 {
             return;
         }
-        if self.waiting.back() == Some(&Turn::Press(k, true)) {
+        let nth = self.number();
+        if let Some((_, last)) = self.waiting.back_mut().filter(|(_, w)| *w == Turn::Press(k, true)) {
             // no key after it: tapped alone
-            self.waiting.pop_back();
-            self.waiting.push_back(Turn::Press(k, false));
-        } else if !self.waiting.is_empty() || self.tap_ending() || self.too_soon(k) {
-            self.waiting.push_back(Turn::Release(k));
+            *last = Turn::Press(k, false);
+        } else if self.behind(nth) || self.tap_ending() || self.too_soon(k) {
+            self.waiting.push_back((nth, Turn::Release(k)));
         } else {
             self.ptr[k] -= 1;
             self.settle(k);
@@ -882,39 +905,46 @@ impl Input {
         !self.down[k] && self.up_at[k].is_some_and(|t| self.now_ms < t + MIN_GAP_MS)
     }
 
-    /// Wait for an earlier press of the key to end, the gap after it, and any waiting pointer presses of it.
+    /// Wait for an earlier press of the key to end, and the gap after it.
     fn must_wait(&self, k: usize) -> bool {
-        self.only_minimum(k) || self.in_gap(k) || self.waiting.iter().any(|w| w.key() == k)
+        self.only_minimum(k) || self.in_gap(k)
     }
 
-    /// What the pointers did that waits takes its turn in its order, up to the first whose turn has not come: a tap
-    /// before it still ending, its key down, the gap not passed, or Chr not to move yet. A modifier already held is
-    /// held by one more.
-    fn start_waiting(&mut self) {
-        while let Some(&turn) = self.waiting.front() {
-            let k = turn.key();
-            let stands = match turn {
-                Turn::Release(_) => self.too_soon(k),
-                Turn::Press(..) => self.third_leaves() || self.press_too_soon(k),
-            };
-            if self.tap_ending() || stands {
-                return;
-            }
-            match turn {
-                Turn::Release(_) => self.ptr[k] = self.ptr[k].saturating_sub(1),
-                Turn::Press(_, held) => {
-                    let joins = self.is_modifier(k) && !self.only_minimum(k);
-                    if (self.down[k] && !joins) || self.in_gap(k) {
-                        return;
-                    }
-                    self.ptr[k] = self.ptr[k].saturating_add(u8::from(held));
-                    self.min_until[k] = self.now_ms + MIN_HOLD_MS;
-                    self.min_by_ptr[k] = true;
-                }
-            }
-            self.waiting.pop_front();
-            self.settle(k);
+    /// What a pointer did that waits first takes its turn; `false`: its turn has not come. It waits for what was done
+    /// before it, for a tap before it still ending, for the gap after its key's last press, and until Chr may move. A
+    /// key that something still holds is held by one more.
+    fn next_of_pointers(&mut self) -> bool {
+        let Some(&(nth, turn)) = self.waiting.front() else {
+            return false;
+        };
+        let k = turn.key();
+        let stands = match turn {
+            Turn::Release(_) => self.too_soon(k),
+            Turn::Press(..) => self.must_wait(k) || self.third_leaves(nth) || self.press_too_soon(k),
+        };
+        if stands || self.tap_ending() || self.behind(nth) {
+            return false;
         }
+        match turn {
+            Turn::Release(_) => self.ptr[k] = self.ptr[k].saturating_sub(1),
+            Turn::Press(_, held) => {
+                self.ptr[k] = self.ptr[k].saturating_add(u8::from(held));
+                self.min_until[k] = self.now_ms + MIN_HOLD_MS;
+                self.min_by_ptr[k] = true;
+            }
+        }
+        self.waiting.pop_front();
+        self.settle(k);
+        true
+    }
+
+    /// The same for what the PC's keys did.
+    fn next_of_keys(&mut self) -> bool {
+        let taken = (self.pending.front().copied()).is_some_and(|(nth, edge)| self.try_keyboard(nth, edge));
+        if taken {
+            self.pending.pop_front();
+        }
+        taken
     }
 
     /// Holds `key` for `ms` of machine time from now (a plug: one press).
@@ -946,8 +976,8 @@ impl Input {
         self.timed_for[key] = ms;
     }
 
-    /// The machine's time: timed holds whose time has come begin, due ones and pointer minimums release, and pointer
-    /// presses whose turn has come begin; then the keyboard actions waiting are taken in their original order.
+    /// The machine's time: timed holds whose time has come begin, due ones and minimums release, and what the pointers
+    /// and the PC's keys did that waits is taken in the order it was done.
     pub fn tick(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
         for k in 0..self.names.len() {
@@ -966,13 +996,7 @@ impl Input {
                 self.settle(k);
             }
         }
-        self.start_waiting();
-        while let Some(&edge) = self.pending.front() {
-            if !self.try_keyboard(edge) {
-                break;
-            }
-            self.pending.pop_front();
-        }
+        while self.next_of_pointers() || self.next_of_keys() {}
     }
 
     /// The keyboard went to another window: every PC key is let go, then every pointer's, each as by its own release.
@@ -1108,6 +1132,39 @@ mod tests {
     fn run(i: &mut Input, ms: u64) {
         let now = i.now_ms;
         i.tick(now + ms);
+    }
+
+    /// The computer's keyboard and pointers hold the same two keys crosswise: neither waits for the other, and all are
+    /// let go. `tests/tests/ui_hands.rs` has every other way that random hands find.
+    #[test]
+    fn two_keys_held_crosswise_are_all_let_go() {
+        // a phone that reads one key at a time lets go of the pointer's first key for its second
+        for (one_at_a_time, edges) in [(None, "2+ 9+ 9- 5+"), (Some(700), "2+ 9+ 9- 5+ 2-")] {
+            let mut i = input().one_at_a_time(one_at_a_time);
+            let pc = |i: &mut Input, code, down| i.pc_key(code, Mods::NONE, None, down, false);
+            pc(&mut i, Code::Digit2, true);
+            run(&mut i, 800);
+            // while a tap ends, a pointer presses the key that the keyboard holds, and one the key that it presses next
+            i.pointer(Some(2), true);
+            i.pointer(Some(2), false);
+            i.pointer(Some(0), true);
+            i.pointer(Some(1), true);
+            pc(&mut i, Code::Digit5, true);
+            pc(&mut i, Code::Digit2, false);
+            for _ in 0..10 {
+                run(&mut i, 20);
+            }
+            assert_eq!(log(&mut i), edges);
+            i.pointer(Some(0), false);
+            i.pointer(Some(1), false);
+            pc(&mut i, Code::Digit5, false);
+            for _ in 0..10 {
+                run(&mut i, 20);
+            }
+            assert!(!i.any_down() && i.waiting.is_empty() && i.pending.is_empty());
+            i.pointer(Some(1), true);
+            assert!(i.is_down(1), "the next press goes at once");
+        }
     }
 
     #[test]
@@ -1662,21 +1719,37 @@ mod tests {
     }
 
     #[test]
-    fn pending_keyboard_input_does_not_delay_a_pointer_plug_or_timed_hold() {
+    fn pending_keyboard_input_does_not_delay_a_plug_or_timed_hold() {
         let mut i = input();
         tap(&mut i, Code::Digit9);
         tap(&mut i, Code::Digit5);
-        i.pointer(Some(0), true);
-        i.pointer(Some(0), false);
         tap(&mut i, Code::KeyC);
         i.hold(0, 200);
-        assert_eq!(log(&mut i), "9+ 2+ charger+");
+        assert_eq!(log(&mut i), "9+ charger+ 2+");
         i.tick(60);
         assert_eq!(log(&mut i), "9- 5+");
         i.tick(120);
         assert_eq!(log(&mut i), "5-");
         i.tick(200);
         assert_eq!(log(&mut i), "2-");
+    }
+
+    /// Digits typed faster than the phone takes them, then a click, and one more digit: each in its turn.
+    #[test]
+    fn a_click_comes_after_what_was_typed_before_it() {
+        // a phone that reads two keys at once gets a typed one while the click before it still has its minimum
+        for (one_at_a_time, last) in [(None, "2+ 9+ 2- 9-"), (Some(700), "2+ 2- 9+ 9-")] {
+            let mut i = input().one_at_a_time(one_at_a_time);
+            tap(&mut i, Code::Digit9);
+            tap(&mut i, Code::Digit5);
+            i.pointer(Some(0), true);
+            i.pointer(Some(0), false);
+            tap(&mut i, Code::Digit9);
+            for _ in 0..30 {
+                run(&mut i, 10);
+            }
+            assert_eq!(log(&mut i), format!("9+ 9- 5+ 5- {last}"));
+        }
     }
 
     #[test]
