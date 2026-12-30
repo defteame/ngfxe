@@ -70,6 +70,11 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(ngfxe-node-omap1) & binary(dsp) & test(=near_phases_leave_what_whole_ones_do)"
 slow-timeout = { period = "60s", terminate-after = 12 }
 
+# a stopped phone's file that grows for over twenty seconds of its own time: up to 404 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-app-driver) & binary(stopped_writes) & test(=a_long_file_is_whole_on_a_fast_computer)"
+slow-timeout = { period = "60s", terminate-after = 20 }
+
 # the 6230's first runs, always set back, beside its other DSP: 104 s alone, up to 282 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-node-tiku) & binary(dsp_runs) & test(=first_runs_always_set_back_keep_their_clock_beside_the_a_dsp_s)"
