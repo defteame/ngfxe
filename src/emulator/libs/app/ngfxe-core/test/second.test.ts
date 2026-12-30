@@ -14,10 +14,11 @@ import {
   type SecondHeld,
   type SecondStart,
   type SecondWays,
+  type Threads,
   watchSecond,
   WHOLE_DIE,
 } from "../src/second.ts";
-import { Cores } from "../src/second-cores.ts";
+import { Cores, type Why } from "../src/second-cores.ts";
 import { installLocks } from "./locks.ts";
 
 /** `x`, which is there. */
@@ -370,6 +371,76 @@ describe("the line", () => {
     expect(hook.near(MODULE, 1)).toBeUndefined();
     expect(none).toHaveBeenCalledTimes(2);
     expect(secondCore(scope(2).spawn, { parts: [0, 1] })).toBeNull();
+  });
+
+  it("tells how many parts run beside the machine, and why no more", () => {
+    const now = (): Threads => (globalThis as unknown as { ngfxeThreads: () => Threads }).ngfxeThreads();
+    const { sent, spawn } = scope(8);
+    const cores = { free: 0, why: "waits" as Why };
+    vi.spyOn(Cores.prototype, "lend").mockReturnValue({ take: () => true, leave: () => undefined });
+    vi.spyOn(Cores.prototype, "free", "get").mockImplementation(() => cores.free);
+    vi.spyOn(Cores.prototype, "why", "get").mockImplementation(() => cores.why);
+    const hook = must(secondCore(spawn, { parts: [0, 1] }));
+    for (const part of [0, 1]) hook.near(MODULE, part);
+    expect(now()).toEqual({ beside: 0, why: "waits" });
+    for (const { sab } of sent) new Int32Array(sab)[READY] = 1;
+    for (const part of [0, 1]) hook.near(MODULE, part);
+    for (const [free, why] of [
+      [1, "cores"],
+      [1, "slower"],
+      [2, ""],
+    ] as const) {
+      Object.assign(cores, { free, why });
+      expect(now()).toEqual({ beside: free, why });
+    }
+    new Int32Array(must(sent[1]).sab)[GONE] = 1;
+    expect(now()).toEqual({ beside: 1, why: "lost" });
+    secondCore(scope(8, false).spawn, { parts: [0, 1] });
+    expect(now()).toEqual({ beside: 0, why: "memory" });
+    secondCore(scope(2).spawn, { parts: [0, 1] });
+    expect(now()).toEqual({ beside: 0, why: "cores" });
+  });
+
+  it.each([
+    [2, [0]],
+    [3, [0, 1]],
+  ] as const)("runs %i threads where the page says so, whatever cores are free", (threads, lent) => {
+    const { sent, spawn } = scope(2);
+    const look = vi.spyOn(Cores.prototype, "lend");
+    const hook = must(secondCore(spawn, { parts: [0, 1], threads }));
+    for (const part of [0, 1]) hook.near(MODULE, part);
+    for (const { sab } of sent) new Int32Array(sab)[READY] = 1;
+    const ends = [0, 1].map((part) => hook.near(MODULE, part));
+    expect([0, 1].filter((part) => ends[part] !== undefined)).toEqual(lent);
+    expect(look).not.toHaveBeenCalled();
+    expect((globalThis as unknown as { ngfxeThreads: () => Threads }).ngfxeThreads()).toEqual({
+      beside: lent.length,
+      why: "",
+    });
+    for (const part of lent) expect(must(ends[part]).free()).toBe(true);
+    // in the background each comes home all the same
+    for (const { sab } of sent) new Int32Array(sab)[17] = 1;
+    for (const part of lent) expect(must(ends[part]).free()).toBe(false);
+  });
+
+  it.each([2, 3] as const)(
+    "runs the one part of a phone that has no more, with %i threads on any computer",
+    (threads) => {
+      const { sent, spawn } = scope(2);
+      const hook = must(secondCore(spawn, { threads }));
+      hook.near(MODULE);
+      new Int32Array(must(sent[0]).sab)[READY] = 1;
+      expect(hook.near(MODULE)?.free()).toBe(true);
+    },
+  );
+
+  it("runs the part the page named where it says two threads", () => {
+    const { sent, spawn } = scope(8);
+    const hook = must(secondCore(spawn, { parts: [1], threads: 2 }));
+    for (const part of [0, 1]) hook.near(MODULE, part);
+    expect(sent.length).toBe(1);
+    new Int32Array(must(sent[0]).sab)[READY] = 1;
+    expect([hook.near(MODULE, 0), hook.near(MODULE, 1)?.free()]).toEqual([undefined, true]);
   });
 
   it("gives a second worker up sooner where its phone can do without", () => {

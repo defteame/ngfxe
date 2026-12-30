@@ -68,6 +68,15 @@ function paces(those: readonly Shows[], along: boolean): number[] {
   return [...mine, ...tries.map(({ s, n }) => s.pace(n) ?? 0)];
 }
 
+/** The part that goes out where a page asks for one of several and names none, by number (./second.ts): the modem's,
+ *  which has work in all a phone does; the application engine's DSP has some only where the phone plays or films. */
+export const FIRST_PART = 0;
+
+/** Why no more parts run beside the machine than do: nothing is wanting; this page shares no memory; a second worker is
+ *  gone; the free cores are too slow; too few are free, or there; or a second worker still starts, or was not asked for
+ *  yet. */
+export type Why = "" | "memory" | "lost" | "slower" | "cores" | "waits";
+
 /** The processor core a part asks for. */
 export interface Place {
   /** Whether it has one, from now on until it leaves; none where the page is `hidden` in the background. */
@@ -78,10 +87,14 @@ export interface Place {
 /** That of a phone with one part: its second worker's alone. */
 export const ALONE: Place = { take: () => true, leave: () => undefined };
 
+/** That of one of several where the page said how many run: a core, free or not, but none in the background. */
+export const SAID: Place = { take: (hidden) => !hidden, leave: () => undefined };
+
 /** The processor cores for the parts of a phone, `most` by the computer's count. */
 export class Cores {
   #most: number;
   #free = 0;
+  #why: Why = "waits";
   #at = 0;
   /** The second workers lent, and of them those whose part is out on a core. */
   #lent = new Set<Shows>();
@@ -89,6 +102,14 @@ export class Cores {
   constructor(most: number) {
     this.#most = most;
     warm();
+  }
+
+  /** How many parts may be out at once, and why there are no more. */
+  get free(): number {
+    return Math.min(this.#free, this.#lent.size);
+  }
+  get why(): Why {
+    return this.#why;
   }
 
   /** `s` is lent: its place, or none where no core is free for any. */
@@ -123,12 +144,15 @@ export class Cores {
   #look(): void {
     const home = [...this.#lent].filter((s) => !this.#out.has(s));
     const alone = [...paces([], true), ...home.flatMap((s) => paces([s], false))];
-    const free = (n: number): boolean => {
+    const wanting = (n: number): Why => {
       const all = paces(home.slice(0, n), true);
-      return all.every((p, i) => p > 0 && p >= KEEPS * (alone[i] ?? 0) && p >= LEAST * (all[0] ?? 0));
+      if (!all.every((p, i) => p > 0 && p >= KEEPS * (alone[i] ?? 0))) return "cores";
+      return all.every((p) => p >= LEAST * (all[0] ?? 0)) ? "" : "slower";
     };
     let n = Math.min(home.length, this.#most - this.#out.size);
-    while (n > 0 && !free(n)) n--;
+    let why: Why = n < home.length ? "cores" : "";
+    for (let now: Why; n > 0 && (now = wanting(n)) !== ""; n--) why = now;
+    this.#why = why;
     this.#free = this.#out.size + Math.max(0, n);
     this.#at = performance.now();
   }

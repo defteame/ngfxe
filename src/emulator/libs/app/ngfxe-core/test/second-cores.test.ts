@@ -129,6 +129,25 @@ describe("the processor cores for a phone's parts", () => {
     expect(cores.lend(fast)?.take(false)).toBe(true);
   });
 
+  it.each([
+    [8, 0, 1, 2, ""],
+    [4, 3, 1, 1, "cores"],
+    [2, 1, 1, 0, "cores"],
+    [8, 0, 0.35, 0, "slower"],
+  ])(
+    "of %i cores with %i busy, the second workers' as fast as %d: %i free, for the rest %j",
+    (n, others, core, free, why) => {
+      computer(n).others = others;
+      const cores = new Cores(2);
+      expect([cores.free, cores.why]).toEqual([0, "waits"]);
+      for (const s of [new Second(on), new Second(on)]) {
+        s.core = core;
+        cores.lend(s);
+      }
+      expect([cores.free, cores.why]).toEqual([free, why]);
+    },
+  );
+
   it("are none for a second worker that does not answer", () => {
     const dead = new Second(on);
     dead.dead = true;

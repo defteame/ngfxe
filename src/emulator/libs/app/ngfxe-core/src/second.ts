@@ -12,7 +12,19 @@
 import type { SecondPart } from "./api.ts";
 import { canShare } from "./can-share.ts";
 import { useMaker } from "./maker.ts";
-import { AGAIN_MS, ALONE, Cores, pace, type Place, type Shows, TRY_MOST, warm } from "./second-cores.ts";
+import {
+  AGAIN_MS,
+  ALONE,
+  Cores,
+  FIRST_PART,
+  pace,
+  type Place,
+  SAID,
+  type Shows,
+  TRY_MOST,
+  warm,
+  type Why,
+} from "./second-cores.ts";
 
 /** The processor cores a computer must have for it: the machine's, the second worker's, a maker's and the page's. */
 const CORES = 4;
@@ -549,25 +561,52 @@ export interface SecondWays {
   /** The parts that may have one, by number (`PARTS`), each only on a core that is found free; left out: the first, on
    *  any computer of `CORES`. */
   parts?: readonly number[];
+  /** The threads the page wants, the machine's among them, whatever cores are free; left out: as many as are. */
+  threads?: 2 | 3;
+}
+
+/** How many parts of the phone may run beside the machine now, and why no more. */
+export interface Threads {
+  beside: number;
+  why: Why;
+}
+
+/** Leaves on this scope what tells it, `ngfxeThreads`, with second workers or without. */
+function tellThreads(now: () => Threads): void {
+  (globalThis as unknown as { ngfxeThreads?: () => Threads }).ngfxeThreads = now;
 }
 
 /** Leaves the hook on this scope: a second worker is started by `spawn` when a phone first asks for it. */
 export function secondCore(
   spawn: () => Worker,
-  { orders = ORDER_BYTES, sleeps = SLEEPS, parts }: SecondWays = {},
+  { orders = ORDER_BYTES, sleeps = SLEEPS, parts, threads }: SecondWays = {},
 ): SecondCore | null {
-  if (typeof Worker !== "function" || !canShare()) return null;
+  const none = (why: Why): null => {
+    tellThreads(() => ({ beside: 0, why }));
+    return null;
+  };
+  if (typeof Worker !== "function" || !canShare()) return none("memory");
+  const said = threads !== undefined;
+  const wanted = parts === undefined ? [0] : threads === 2 && parts.length > 1 ? [FIRST_PART] : parts;
   // one for the machine and one for the page, whatever else runs
   const most = Math.min(PARTS, navigator.hardwareConcurrency - 2);
-  if (parts === undefined ? navigator.hardwareConcurrency < CORES : most < 1) return null;
-  const cores = parts === undefined ? null : new Cores(most);
+  if (!said && (parts === undefined ? navigator.hardwareConcurrency < CORES : most < 1)) return none("cores");
+  const cores = said || parts === undefined ? null : new Cores(most);
   // the scope's own, which the core's layers have not taken over yet
   const tell = postMessage.bind(globalThis) as (said: SecondHeld) => void;
   const seconds = new Map<number, Second>();
   let refused = -Infinity;
+  tellThreads(() => {
+    const all = [...seconds.values()];
+    const gone = all.filter((s) => Atomics.load(s.h, GONE) !== 0).length;
+    const lent = all.filter((s) => s.given && Atomics.load(s.h, GONE) === 0).length;
+    const beside = cores === null ? lent : Math.min(lent, cores.free);
+    if (beside >= wanted.length) return { beside, why: "" };
+    return { beside, why: gone > 0 ? "lost" : (cores?.why ?? "") || "waits" };
+  });
   const hook: SecondCore = {
     near(module, part = 0) {
-      if (!(parts ?? [0]).includes(part) || performance.now() - refused < AGAIN_MS) return undefined;
+      if (!wanted.includes(part) || performance.now() - refused < AGAIN_MS) return undefined;
       let s = seconds.get(part);
       if (s === undefined) {
         s = new Second(spawn, module, orders);
@@ -575,7 +614,7 @@ export function secondCore(
       }
       const one = s;
       if (one.given || !one.runs(tell) || !one.idle()) return undefined;
-      const place = cores === null ? ALONE : cores.lend(one);
+      const place = cores !== null ? cores.lend(one) : parts === undefined ? ALONE : SAID;
       if (place === undefined) {
         refused = performance.now();
         return undefined;
