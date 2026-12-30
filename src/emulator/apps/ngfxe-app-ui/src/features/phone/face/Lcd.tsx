@@ -2,10 +2,11 @@
 // The phone's screen: the core's canvas at an integer scale in device pixels (`scale` per phone pixel,
 // nearest-neighbour, the box nudged onto the device-pixel grid so it stays crisp at any zoom), filtered where the
 // phone is drawn smaller than its pixels so that none is left out, dimmed as its light fades (by the core, or by a
-// veil over the mock's picture; either way screenshots stay exact). And a second placement of that display
-// (`ScreenCopy`, the same display in another view): a copy of the one canvas at the scene's physical scale, at a
-// steady 25 copies a second while the machine runs. A monochrome display's canvas holds its glass round the cells too
-// (`Round`), past the screen's box: as much of it shows as the phone's window leaves.
+// veil over the mock's picture; either way screenshots stay exact). A colour display's canvas holds the display's own
+// pixels, which the browser enlarges; the core draws it at the scale only where it is filtered (`setFiltered`). And a
+// second placement of that display (`ScreenCopy`, the same display in another view): a copy of the one canvas at the
+// scene's physical scale, at a steady 25 copies a second while the machine runs. A monochrome display's canvas holds
+// its glass round the cells too (`Round`), past the screen's box: as much of it shows as the phone's window leaves.
 
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
@@ -144,7 +145,7 @@ export function Lcd({
   beneath = false,
   clear = false,
 }: LcdProps) {
-  const { canvas } = usePhoneUi();
+  const { canvas, setFiltered } = usePhoneUi();
   // a core that dims the screen itself (the machine's) needs no veil; the mock draws it undimmed
   const coreDims = useApp((s) => s.info?.dims === true);
   const host = useRef<HTMLDivElement>(null);
@@ -171,12 +172,13 @@ export function Lcd({
   // drawn smaller than its pixels: filtered, its style given back as it leaves
   const smaller = shownSmaller(dpr);
   useLayoutEffect(() => {
+    setFiltered(smaller);
     if (!smaller) return;
     canvas.style.setProperty("image-rendering", "auto");
     return () => {
       canvas.style.removeProperty("image-rendering");
     };
-  }, [canvas, smaller]);
+  }, [canvas, smaller, setFiltered]);
 
   useLayoutEffect(() => {
     const el = host.current;

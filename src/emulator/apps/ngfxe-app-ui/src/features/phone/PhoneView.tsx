@@ -21,7 +21,7 @@ import { askFrame, laidBoxOf, UPRIGHT } from "@ngfxe/ui-kit/frame";
 import { fieldHasKeyboard, onOverlays, openOverlays, type OpenOverlay } from "@ngfxe/ui-kit/overlay";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
-import { glassMargin } from "../../model/skin/layout";
+import { glassMargin, glassOf } from "../../model/skin/layout";
 import { navDown } from "../../model/skin/nav";
 import { PHONE, type Scene } from "../../model/skin/scene";
 import { shownSkin } from "../../model/skin/shown";
@@ -175,12 +175,17 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   useEffect(() => {
     core.attachDisplay(canvas);
   }, [core, canvas]);
+  // a colour screen is drawn at the phone's own pixels, and the browser enlarges each to a whole block (the canvas's
+  // `image-rendering`): at a large scale a browser holds several frames of megabytes else. Shown between two scales it
+  // is drawn at the larger, for the browser to filter; and a monochrome glass's cells are no square blocks
+  const [filtered, setFiltered] = useState(false);
+  const drawnAt = filtered || glassOf(phone.face) !== null ? phone.scale : 1;
   const margin = glassMargin(phone.face, phone.scale);
   const plain = !phone.options.realistic_lcd;
   const strength = lcdStrengthOf(phone.options);
   useEffect(() => {
-    core.displayScale(phone.scale, margin, plain, strength);
-  }, [core, phone.scale, margin, plain, strength]);
+    core.displayScale(drawnAt, margin, plain, strength);
+  }, [core, drawnAt, margin, plain, strength]);
   useMonitorDpi();
 
   // the skin shown, through its presenter: the one the options name, else the look's default, else Generic (a picture
@@ -295,6 +300,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     };
     return {
       canvas,
+      setFiltered,
       hands,
       focusStage,
       stageCame,

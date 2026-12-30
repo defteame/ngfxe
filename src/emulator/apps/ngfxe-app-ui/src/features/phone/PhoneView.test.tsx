@@ -421,7 +421,11 @@ describe("the drawn phone", () => {
     const look = document.querySelector<HTMLElement>(".photoVibra");
     expect(look).not.toBeNull();
     expect(look).toHaveAttribute("aria-hidden", "true");
-    expect(look?.getAttribute("style")).toBe(document.querySelector(".photoShadow")?.getAttribute("style"));
+    // the shadow the same silhouette, drawn four times smaller
+    const shadow = document.querySelector<HTMLElement>(".photoShadow");
+    expect([look?.style.left, look?.style.top]).toEqual([shadow?.style.left, shadow?.style.top]);
+    expect(shadow?.style.getPropertyValue("--small")).toBe("4");
+    expect(parseFloat(shadow?.style.width ?? "")).toBeCloseTo(parseFloat(look?.style.width ?? "") / 4, 3);
     // the mark on the photo's stage while the motor runs (a call's alert), where the person wants it; the layer there
     // only while the motor or its fade runs (`data-vibra-shown`): none at rest, let go once the fall has run
     const marked = () => look?.parentElement?.hasAttribute("data-vibra") === true;
@@ -910,6 +914,20 @@ describe("the menus and dialogs", () => {
     expect(screen.queryByRole("group", { name: "Restart needed" })).toBeNull();
   });
 
+  it("a larger size leaves a colour display drawn at its own pixels: the browser enlarges each to a whole block", async () => {
+    const h = await phone();
+    const drawn = vi.spyOn(h.core, "displayScale");
+    for (const scale of [2, 5]) {
+      act(() => {
+        h.store.getState().setScale(scale);
+      });
+      expect(h.store.getState().phone?.scale).toBe(scale);
+    }
+    expect(drawn.mock.calls.filter(([scale]) => scale !== 1)).toEqual([]);
+    const sheet = readFileSync(join(import.meta.dirname, "face", "Face.module.css"), "utf8").replace(/\s+/g, " ");
+    expect(sheet).toMatch(/\.canvas \{[^}]*image-rendering: pixelated;/);
+  });
+
   it("turn Realistic LCD off while the phone runs: Live, the core asked for flat pixels at once, kept with the phone", async () => {
     const h = await phone();
     const drawn = vi.spyOn(h.core, "displayScale");
@@ -918,7 +936,7 @@ describe("the menus and dialogs", () => {
       act(() => {
         h.store.getState().changeRunning({ realistic_lcd: on });
       });
-      expect(drawn).toHaveBeenLastCalledWith(h.store.getState().phone?.scale, 0, !on, 100);
+      expect(drawn).toHaveBeenLastCalledWith(1, 0, !on, 100);
       expect(kept).toHaveBeenLastCalledWith(
         h.store.getState().phone?.key,
         expect.objectContaining({ realistic_lcd: on }),
@@ -936,7 +954,7 @@ describe("the menus and dialogs", () => {
       act(() => {
         h.store.getState().changeRunning({ lcd_strength });
       });
-      expect(drawn).toHaveBeenLastCalledWith(h.store.getState().phone?.scale, 0, false, lcd_strength);
+      expect(drawn).toHaveBeenLastCalledWith(1, 0, false, lcd_strength);
       expect(h.store.getState().pending.options).toEqual({});
     }
     expect(kept).not.toHaveBeenCalled();
@@ -1907,8 +1925,10 @@ describe("where typing goes (a glow round the phone, not a border)", () => {
     // look's anchor, the glow, then (its lights' blooms, where the picture has lights, and) the look's box beneath the
     // picture
     const shadow = stage.querySelector<HTMLElement>(".photoShadow");
-    expect(glow?.getAttribute("style")).toBe(shadow?.getAttribute("style"));
-    expect(glow?.getAttribute("style")).toContain("width:");
+    expect(parseFloat(glow?.style.width ?? "")).toBeGreaterThan(0);
+    expect(parseFloat(glow?.style.width ?? "")).toBeCloseTo(4 * parseFloat(shadow?.style.width ?? ""), 3);
+    expect([glow?.style.left, glow?.style.top]).toEqual([shadow?.style.left, shadow?.style.top]);
+    expect(glow?.style.backgroundImage).toBe(shadow?.style.backgroundImage);
     expect(shadow?.nextElementSibling?.className).toBe("photoVibra");
     expect(glow?.previousElementSibling?.className).toBe("photoVibra");
     expect(glow?.nextElementSibling?.className).toBe("vibraEcho");

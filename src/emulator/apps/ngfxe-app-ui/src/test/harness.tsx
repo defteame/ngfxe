@@ -298,6 +298,7 @@ export function testPhoneUi(
   const pointers = new Map<number, number>();
   const ui: Omit<PhoneUi, "acts"> = {
     canvas: document.createElement("canvas"),
+    setFiltered: () => undefined,
     hands,
     focusStage: () => undefined,
     stageCame: () => undefined,

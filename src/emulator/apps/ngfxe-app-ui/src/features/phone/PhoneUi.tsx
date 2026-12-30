@@ -46,6 +46,8 @@ import { useAppStore } from "../../store/context";
 
 export interface PhoneUi {
   canvas: HTMLCanvasElement;
+  /** Says whether the screen is shown smaller than it is drawn, and so filtered (`./face/Lcd.tsx`). */
+  setFiltered: (on: boolean) => void;
   focusStage: () => void;
   /** A stage has come. The page's first takes the keyboard; one in the place of another takes it where nothing else has
    *  it: a bar's button that changed the stage by the keyboard keeps it. */

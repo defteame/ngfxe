@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Box } from "../../../model/skin/scene";
+import { fittedMultiple } from "../face/ScreenCopy";
 import { usePhoneUi } from "../PhoneUi";
 import { wordIn } from "./words";
 
@@ -39,7 +40,10 @@ export function WordCopy({
     small.width = pw;
     small.height = ph;
     const s = small.getContext("2d", { willReadFrequently: true });
-    if (c === null || g === null || s === null) return;
+    // the word at the whole multiple above its size on the key, drawn nearest to nearest, then fitted
+    const big = document.createElement("canvas");
+    const b = big.getContext("2d");
+    if (c === null || g === null || s === null || b === null) return;
     let last: string | null = null;
     const look = () => {
       if (document.hidden || canvas.width === 0) return;
@@ -60,19 +64,14 @@ export function WordCopy({
         const { ink } = word;
         const z = Math.min(MOST, (w - 8) / ink.w, (h - 8) / ink.h) * dpr;
         const [tw, th] = [ink.w * z, ink.h * z];
+        const n = fittedMultiple(ink.w, ink.h, tw, th);
+        big.width = ink.w * n;
+        big.height = ink.h * n;
+        b.imageSmoothingEnabled = false;
+        b.drawImage(small, ink.x, ink.y, ink.w, ink.h, 0, 0, big.width, big.height);
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = "high";
-        g.drawImage(
-          canvas,
-          (x + ink.x) * k,
-          (y + ink.y) * k,
-          ink.w * k,
-          ink.h * k,
-          Math.round((c.width - tw) / 2),
-          Math.round((c.height - th) / 2),
-          tw,
-          th,
-        );
+        g.drawImage(big, Math.round((c.width - tw) / 2), Math.round((c.height - th) / 2), tw, th);
       } catch {
         // a canvas the core has not drawn on yet: looked at again
       }
