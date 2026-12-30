@@ -32,7 +32,7 @@ use crate::dsp;
 use crate::kept::DieFrom;
 use crate::web::host::{Kept, plain};
 use crate::web::owner;
-use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule, serve_requests};
+use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, opens_as, schedule, serve_requests};
 use ngfxe_app_model::store::layout::{PHONES, PhoneDir};
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::journal::{Added, Commit, Journal, Media, Recovered, State, With};
@@ -723,7 +723,7 @@ pub(in crate::web) async fn power_on(
         let installed = Rc::clone(&w.borrow().skins);
         library::face_with_installed(&img, &installed.packages)
     };
-    w.borrow_mut().opening = Some(face.clone());
+    opens_as(w, face.clone());
     // its board: its skins fitted again when the library changes while it runs
     w.borrow_mut().running_board = img.machine.as_ref().map(|m| m.board_id.clone());
     let from_kept_die = l.from_kept_die;

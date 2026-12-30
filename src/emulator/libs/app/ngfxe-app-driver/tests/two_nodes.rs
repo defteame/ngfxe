@@ -783,6 +783,37 @@ fn the_computer_s_keys_press_the_keys_a_person_reaches() {
     }
 }
 
+/// One pressed before the phone's first step presses the key of the position the start begins in.
+#[test]
+fn a_key_before_the_first_step_is_one_of_the_position_the_start_begins_in() {
+    let dir = TempDir::new("two-nodes-early").expect("a scratch directory");
+    for (left, name) in [(None, "5"), (Some(0), "5"), (Some(1), "kb-5")] {
+        let mut h = Watching::default();
+        let mut launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+        launch.left = left.map(|pose| PhoneLeft {
+            pose: Some(pose),
+            telephone: Some(false),
+        });
+        let key = launch.face.names.iter().position(|n| n == name).expect(name);
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        for down in [true, false] {
+            let pressed = PhoneCmd::Key {
+                code: Code::Digit5,
+                mods: Mods::NONE,
+                typed: None,
+                down,
+                repeat: false,
+            };
+            p.command(pressed, &mut h);
+            for _ in 0..50 {
+                slice(&mut p, &mut h);
+            }
+            let want: Vec<u16> = u16::try_from(key).into_iter().filter(|_| down).collect();
+            assert_eq!(h.keys, want, "left in {left:?}");
+        }
+    }
+}
+
 /// The 7710's main display takes a touch, none of the 9500's does. A finger that lands there, moves and lifts is one
 /// touch of the phone's, where it landed.
 #[test]

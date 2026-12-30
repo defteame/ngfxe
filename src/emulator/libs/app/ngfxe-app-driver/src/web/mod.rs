@@ -64,7 +64,7 @@ use ngfxe_app_model::command::{Notice, PhoneCmd};
 use ngfxe_app_model::recent::Recent;
 use ngfxe_app_model::store::layout::PhoneDir;
 use ngfxe_app_proto::face::Face;
-use ngfxe_app_proto::protocol::{Command, Event, PROTOCOL};
+use ngfxe_app_proto::protocol::{Command, Event, PROTOCOL, PhoneCommand};
 use ngfxe_app_shell::image::PhoneImage;
 use ngfxe_emu_session::line::Lines;
 use ngfxe_hostlink::web::WsEndpoint;
@@ -79,7 +79,7 @@ use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
 use self::run::{
-    display_blank, kick_keeper, phone_command, phone_command_named, schedule, serve_requests, try_download,
+    display_blank, kick_keeper, opens_as, phone_command, phone_command_named, schedule, serve_requests, try_download,
     try_download_parts, try_downloads,
 };
 #[cfg(feature = "second-core")]
@@ -165,6 +165,9 @@ pub struct Core {
     opening: Option<Face>,
     /// The commands that wait for it, each with the name of the snapshot it asks for, where it has one.
     pending: Vec<(PhoneCmd, Option<String>)>,
+    /// What the page asks of a phone whose start it asked for and whose face is not known yet ([`run::opens_as`]);
+    /// `None`: no start waits or begins.
+    early: Option<Vec<PhoneCommand>>,
     /// The running (or opening) phone's lock across the origin's tabs (`owner`): one owner a phone folder.
     owned: Option<owner::Owned>,
     /// The phones stopped here whose locks are not let go yet.

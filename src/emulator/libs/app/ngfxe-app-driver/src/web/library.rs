@@ -156,6 +156,12 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
                 closed(w);
             }
             Box::pin(power_on(w, &key, options, from, dsp.unwrap_or_default(), (fast, left))).await;
+            // what was asked of a phone that did not open is not the next one's
+            let mut wb = w.borrow_mut();
+            wb.early = None;
+            if wb.phone.is_none() {
+                wb.pending.clear();
+            }
         }
         Command::WriteConfig { name, text } => Box::pin(write_config(w, name, text)).await,
         Command::Probe { request, sliced } => Box::pin(start_probe(w, request, sliced, x.files)).await,

@@ -1156,6 +1156,12 @@ impl<E: Opens> Phone<E> {
         self.switch_on = Some(Box::new(SwitchOn::asked(id.0, now, t.hold_ms, to.and(here))));
     }
 
+    /// The position the phone is in: before its first step has brought it there, the one its start begins in.
+    fn pose(&self) -> Option<usize> {
+        let begins = self.begins.filter(|_| self.s.steps() == 0);
+        begins.map_or_else(|| self.s.pose(), |at| usize::try_from(at).ok())
+    }
+
     /// Brings the phone into the position `at`: the switch moves at the next step, and the status tells the position
     /// from it. The face lists the board's positions, so there is one of that number.
     fn move_to(&mut self, at: usize) {
@@ -1195,7 +1201,7 @@ impl<E: Opens> Phone<E> {
                 repeat,
             } => {
                 // a keyboard's lines of the key map count while the phone's position gives a person its keys
-                let pose = self.s.pose().and_then(|at| self.face.poses.get(at));
+                let pose = self.pose().and_then(|at| self.face.poses.get(at));
                 self.input.set_reached(pose.map(|p| p.keys.as_slice()));
                 let _ = self.input.pc_key(code, mods, typed, down, repeat);
                 self.give_edges();

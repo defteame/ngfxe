@@ -976,6 +976,51 @@ describe("the client", () => {
     expect((await fake.next("phone")).command).toEqual({ type: "phone", cmd: "focus_lost" });
   });
 
+  it("takes a key for the phone whose start was asked for, before the core says that it opens", async () => {
+    const { fake, core } = await started();
+    const panel = { rows: [], why: null, note: null, has_folder: true, kept: true, face: MOCK_FACE };
+    const listed = { ...MODEL, panels: [["phone:a", panel]] } as unknown as Model;
+    fake.send({ type: "library", ...listed });
+    // the phone before it, which finishes what it writes
+    fake.send({ type: "opened", face: MOCK_FACE, folder: "f" });
+    fake.send({ type: "state", state: "running" });
+    const settled = () => new Promise((ok) => setTimeout(ok, 10));
+    await settled();
+    core.close();
+    const digit = { cmd: "key", code: "Digit5", mods: 0, repeat: false };
+    const sent = async () => (await fake.next("phone")).command;
+    expect((await sent()).cmd).toBe("close");
+    const failed = core.open("phone:a", DEFAULT_OPTIONS);
+    const first = await fake.next("open");
+    fake.send({ type: "state", state: "closed" });
+    await settled();
+    expect(core.face).toBeNull();
+    expect(core.keyboard({ code: "Digit5", down: true }).prevent).toBe(true);
+    expect(await sent()).toMatchObject({ ...digit, down: true });
+    // opened with the key still down: its release is kept from the browser as its press was
+    fake.answer(first, { type: "opened", face: MOCK_FACE, folder: "f" });
+    await settled();
+    expect(core.keyboard({ code: "Digit5", down: false }).prevent).toBe(true);
+    expect(await sent()).toMatchObject({ ...digit, down: false });
+    fake.send({ type: "state", state: { refused: ["no"] } });
+    await expect(failed).rejects.toThrow("no");
+    // refused, given up, or not listed: there is no phone to press a key of
+    const nothing = () => {
+      expect(core.keyboard({ code: "Digit5", down: true }).prevent).toBe(false);
+      expect(core.keyboard({ code: "Digit5", down: false }).prevent).toBe(false);
+    };
+    nothing();
+    const refused = core.open("phone:a", DEFAULT_OPTIONS);
+    fake.answer(await fake.next("open"), { type: "failed", message: "no" });
+    await expect(refused).rejects.toThrow("no");
+    nothing();
+    void core.open("phone:a", DEFAULT_OPTIONS).catch(() => undefined);
+    core.close();
+    nothing();
+    void core.open("phone:b", DEFAULT_OPTIONS).catch(() => undefined);
+    nothing();
+  });
+
   it("puts files beside an import and resolves with the report", async () => {
     const { fake, core } = await started();
     const f = new File([new Uint8Array([1, 2])], "a.nor");

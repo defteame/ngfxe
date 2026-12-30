@@ -3,7 +3,8 @@
 // the running phone, every key pressed in the browser and read on the machine.
 //
 // - First with a key map that 0.4.9 wrote and a person changed in one line, kept in the browser over a reload: their
-//   line holds, and the others are today's, so a letter that 0.4.9 gave to a plug presses nothing.
+//   line holds, and the others are today's, so a letter that 0.4.9 gave to a plug presses nothing. A key pressed as
+//   soon as the page shows the phone that starts reaches it.
 // - Then with the built-in map, on a phone closed or of one position: each line of `[keys]` presses its key; the
 //   digits, `*`, `#` and `+` go by the sign on a US, a German and a French keyboard; a sign that the phone lacks
 //   presses nothing, and neither does a letter by itself.
@@ -695,6 +696,45 @@ export async function computerKeys({ page, importDie, steps, at, browser }) {
     await outAndBack();
   };
 
+  /** The next phone's 5 is pressed right behind the page's word to the core that it starts, before the core has said
+   *  anything of it, and let go once it is down on the phone. */
+  const pressAtStart = () =>
+    p.eval(`(() => {
+      const five = (type) =>
+        document.body.dispatchEvent(
+          new KeyboardEvent(type, { code: "Digit5", key: "5", bubbles: true, cancelable: true }),
+        );
+      const early = { pressed: null, taken: false };
+      const { postMessage } = Worker.prototype;
+      Worker.prototype.postMessage = function (...sent) {
+        postMessage.apply(this, sent);
+        if (sent[0]?.command?.type !== "open") return;
+        Worker.prototype.postMessage = postMessage;
+        queueMicrotask(() => {
+          early.pressed = window.__ngfxe.state().phone.state;
+          five("keydown");
+          const look = setInterval(() => {
+            const { phone } = window.__ngfxe.state();
+            if (!phone.open || !phone.keys_down.some((k) => phone.names[k] === "5")) return;
+            early.taken = true;
+            early.end();
+          }, 2);
+          early.end = () => {
+            clearInterval(look);
+            five("keyup");
+          };
+        });
+      };
+      window.__early = early;
+    })()`);
+  /** Whether the phone took it. */
+  const taken = async () => {
+    count();
+    const { pressed, taken } = await p.eval("({ pressed: __early.pressed, taken: __early.taken })");
+    if (!taken) await p.eval("__early.end?.()");
+    if (pressed !== "opening" || !taken) say("Digit5 as the phone starts", { expected: "5", pressed, taken });
+  };
+
   try {
     part = "a map of 0.4.9";
     const own = EARLIER.replace(/^F3 = send.*$/m, "G = send");
@@ -717,7 +757,9 @@ export async function computerKeys({ page, importDie, steps, at, browser }) {
     ])
       if (await p.eval(`document.querySelector('select[name="${name}"]') !== null`)) await choose(p, name, own);
     await saveConfig(p);
+    await pressAtStart();
     await powerOn(p, steps);
+    await taken();
     const { names } = (await state(p)).phone;
     if (names.includes("kb-a")) await lid("closed");
     await presses("KeyG", keysOf("send", names));

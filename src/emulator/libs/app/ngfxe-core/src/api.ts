@@ -648,7 +648,8 @@ export interface NgfxeCore {
   /** Starts a phone instance with its options, from its kept state (default) or a snapshot, with the core's DSP
    *  (`dsp`); resolves with its face once it runs, rejects with the refusal's lines (at once when the core is gone).
    *  `fast`: it starts as fast as the host can while it makes no sound, then goes at a phone's own speed. `left`: how
-   *  the phone was, where this start goes on from it with nobody touching it; left out, it starts from switched off. */
+   *  the phone was, where this start goes on from it with nobody touching it; left out, it starts from switched off.
+   *  A key pressed from the call on is that phone's (`keyboard`): it waits until the phone runs. */
   open(key: string, options: PhoneOptions, from?: RestartFrom, fast?: boolean, left?: PhoneLeft): Promise<Face>;
   /** Keeps options changed while a phone instance runs (its look, say) as its options, without changing the running
    *  phone; `refresh()` lists them. */

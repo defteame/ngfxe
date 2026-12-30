@@ -223,6 +223,9 @@ export class Client implements NgfxeCore {
    *  was told nothing was exported). Kept until the id is given again. */
   private readonly abandoned = new Map<number, { prefix: string; told: boolean }>();
   private readonly held = new Held();
+  /** The phone whose start was asked for, by the listing's face, until the core says that it opens or why not. What is
+   *  pressed from there on is its: the core keeps it until the phone runs. `pose`: the position it starts in. */
+  private starts: { face: Face; pose: number | undefined } | null = null;
   /** The running phone's pace as the page asked for it, held until the core's statuses agree (./pace.ts). */
   private pace = new Pace();
   private readonly readyP: Promise<Ready>;
@@ -492,7 +495,9 @@ export class Client implements NgfxeCore {
       case "opened":
         this.face = e.face;
         this.status = null;
-        this.held.clear();
+        // what is held since its start was asked for is held on it
+        if (this.starts === null) this.held.clear();
+        this.starts = null;
         this.pace = new Pace();
         break;
       case "status": {
@@ -1136,6 +1141,9 @@ export class Client implements NgfxeCore {
     // a core that is gone answers nothing: rejected at once (`race`)
     let face: Face | null = null;
     this.started = key;
+    const listed = this.model?.panels.find(([k]) => k === key)?.[1].face ?? null;
+    this.held.clear();
+    this.starts = listed === null ? null : { face: listed, pose: left?.pose };
     return this.race<Face>((ok, fail) => {
       // its answer: the phone opened (its face), or its refusal: a phone runs already (stop it first), or a refusal
       // before it opened (its image or options: the state's words)
@@ -1146,6 +1154,7 @@ export class Client implements NgfxeCore {
         else if (e.type === "failed") fail(new Error(e.message));
         else if (why !== null) fail(new Error(why));
         else return false;
+        this.starts = null;
         return true;
       });
       return [
@@ -1336,20 +1345,27 @@ export class Client implements NgfxeCore {
     return link;
   }
 
+  /** The phone that a key pressed now is for, with the position it is in: the one that starts, else the running one. */
+  private shown(): { face: Face; pose: number | undefined } | null {
+    if (this.dead !== null) return null;
+    return this.starts ?? (this.face === null ? null : { face: this.face, pose: this.status?.pose });
+  }
+
   private phoneShows(): boolean {
     return this.face !== null && this.dead === null;
   }
 
   keyboard(key: KeyInput): KeyVerdict {
+    const at = this.shown();
     const v = verdict(
       this.keys,
       this.held,
       key.code,
       key.down,
       key.repeat ?? false,
-      this.phoneShows() && this.face !== null ? reachedOn(this.face, this.status?.pose) : null,
+      at === null ? null : reachedOn(at.face, at.pose),
       key.textFocus ?? false,
-      this.face === null ? null : keyboardOn(this.face, this.status?.pose),
+      at === null ? null : keyboardOn(at.face, at.pose),
       key.typed,
     );
     for (const c of v.send) {
@@ -1370,13 +1386,13 @@ export class Client implements NgfxeCore {
 
   focusLost(): void {
     this.held.clear();
-    if (this.phoneShows()) {
+    if (this.shown() !== null) {
       this.send({ type: "phone", cmd: "focus_lost" });
     }
   }
 
   pressKey(key: number | string, down: boolean): void {
-    const index = typeof key === "number" ? key : (this.face?.names.indexOf(key) ?? -1);
+    const index = typeof key === "number" ? key : (this.shown()?.face.names.indexOf(key) ?? -1);
     if (down) {
       if (index >= 0) {
         this.send({ type: "phone", cmd: "press", key: index, down: true });
@@ -1837,6 +1853,7 @@ export class Client implements NgfxeCore {
   }
 
   close(): void {
+    this.starts = null;
     this.send({ type: "phone", cmd: "close" });
   }
 

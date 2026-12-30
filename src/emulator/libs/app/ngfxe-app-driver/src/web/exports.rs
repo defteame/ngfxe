@@ -183,6 +183,7 @@ pub fn start(port: JsValue) -> Result<CoreHandle, JsValue> {
         from_image: None,
         opening: None,
         pending: Vec::new(),
+        early: None,
         owned: None,
         letting_go: 0,
         packing: false,

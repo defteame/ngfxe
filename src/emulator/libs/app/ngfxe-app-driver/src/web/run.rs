@@ -183,6 +183,10 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
             super::internet::online(&g, online);
         }
         other => {
+            // the page shows the phone from here on: a key pressed now is that phone's
+            if matches!(other, Command::Open { .. }) {
+                w.borrow_mut().early.get_or_insert_default();
+            }
             w.borrow_mut().requests.push_back((other, x));
             serve_requests(w);
         }
@@ -191,7 +195,9 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
 
 /// A phone command of the typed protocol: the driver's command for it on the running (or opening) phone's face.
 fn phone_typed(w: &Shared, pc: &PhoneCommand) {
-    let face = {
+    let face = if for_the_next(w, pc) {
+        None
+    } else {
         let wb = w.borrow();
         wb.phone
             .as_ref()
@@ -199,6 +205,10 @@ fn phone_typed(w: &Shared, pc: &PhoneCommand) {
             .or_else(|| wb.opening.clone())
     };
     let Some(face) = face else {
+        if let Some(early) = w.borrow_mut().early.as_mut() {
+            early.push(pc.clone());
+            return;
+        }
         // keys with no phone go nowhere, as a window's keys do
         if !matches!(
             pc,
@@ -215,6 +225,21 @@ fn phone_typed(w: &Shared, pc: &PhoneCommand) {
     match pc.to_cmd(&face) {
         Ok(c) => phone_command_named(w, c, name),
         Err(why) => notice(w, Notice::error(why)),
+    }
+}
+
+/// Whether the page asks this of the phone whose start waits until the one before it has finished what it writes, as on
+/// a restart. That the state is written it asks of the one before.
+fn for_the_next(w: &Shared, pc: &PhoneCommand) -> bool {
+    w.borrow().early.is_some() && settling(w) && !matches!(pc, PhoneCommand::Persist)
+}
+
+/// The phone that opens has this face: what the page asked of it before that waits with what it asks until it runs.
+pub(super) fn opens_as(w: &Shared, face: Face) {
+    w.borrow_mut().opening = Some(face);
+    let early = w.borrow_mut().early.take();
+    for pc in early.into_iter().flatten() {
+        phone_typed(w, &pc);
     }
 }
 
