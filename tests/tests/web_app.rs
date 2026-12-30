@@ -3194,7 +3194,9 @@ const RELAY_ANSWERED: &str = "71B88BCAF768C257";
 /// A MIDlet's `socket://echo.relay.test:7000` through the gateway's relay WebSocket (`NGFXE_GW_RELAY=on`,
 /// `NGFXE_GW_RELAY_TCP=7000`) to the canned echo, on the 3220 (RH-37 06.22, its recorded DSP): the MIDlet (the
 /// testkit's `net_jar`) dropped, installed and opened from *Applications › Games* titles its form `110`, the echo's
-/// first octet (by its hash); the gateway logs the lookup and the closed link, 13 octets each way.
+/// first octet (by its hash); the gateway logs the lookup and the closed link, 13 octets each way. Every place on the
+/// relay is taken when the MIDlet connects: the page says the gateway busy, and the connection takes the place given
+/// back meanwhile.
 #[test]
 #[ignore = "gate: the 3220's die, the web build and the relay (cargo xtask validate --tier default)"]
 fn a_midlets_own_connection_goes_through_the_relays_websocket() {
@@ -3268,6 +3270,8 @@ fn a_midlets_own_connection_goes_through_the_relays_websocket() {
         dsp.as_str(),
         "--shots",
         shots.as_str(),
+        "--full",
+        relay.origin.as_str(),
     ];
     let results = e2e(&node, &url, &args, &["relay"]);
     let lines = relay.lines();
@@ -3275,6 +3279,8 @@ fn a_midlets_own_connection_goes_through_the_relays_websocket() {
     for r in results {
         say(&format!("{test}: {r}"));
         assert_eq!(r["ok"], true, "{test}: {r} (the screens in {shots})");
+        let busy = r["busy"].as_str().unwrap_or_default();
+        assert!(busy.starts_with("Gateway busy"), "{test}: the page's words: {r}");
     }
     assert!(
         lines

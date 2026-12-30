@@ -430,9 +430,10 @@ impl Gateway {
         self.cfg.gate.admits(cookies, &self.cfg.cookie)
     }
 
-    /// The `GET` answer: whether it fetches, its build, its gate's fingerprint, the wires it serves, and the relay's
-    /// when it is on (a page asks once whether the gateway has a relay).
-    fn status(&self) -> Response {
+    /// The `GET` answer to `client`: whether it fetches, its build, its gate's fingerprint, the wires it serves, and the
+    /// relay's when it is on (a page asks once whether the gateway has a relay), with `relay_full` while the relay has
+    /// no place for that client (a page whose socket was refused asks why: the browser hides the `429`).
+    fn status(&self, client: &Key) -> Response {
         let mut body = serde_json::json!({
             "proxy": true,
             "build": self.cfg.build,
@@ -442,6 +443,9 @@ impl Gateway {
         });
         if self.cfg.relay {
             body["relay"] = serde_json::json!(RELAY_WIRE);
+            if !self.limiter.has_place(client) {
+                body["relay_full"] = serde_json::json!(true);
+            }
         }
         Response::new(200, "application/json", body.to_string().into_bytes())
     }
@@ -510,7 +514,7 @@ impl Gateway {
             return crate::diag::check(self, head, &client, cors);
         }
         if method == "GET" {
-            return Checked::Answer(self.finish(self.status(), cors));
+            return Checked::Answer(self.finish(self.status(&client), cors));
         }
         // the body's type and size
         if !head.media_type().eq_ignore_ascii_case("application/octet-stream") {

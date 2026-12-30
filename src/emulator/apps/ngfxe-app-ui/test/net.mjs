@@ -467,12 +467,64 @@ export function netScenes({
     }
   }
 
+  /** Every place the relay of the gateway at `origin` has for this address, taken by sockets of the test's own; one the
+   *  gateway closes is opened again. `giveBack` closes one, `close` all. */
+  async function relayTaken(origin) {
+    const { connect } = await import("node:net");
+    const gw = new URL(origin);
+    const held = new Set();
+    let keeping = true;
+    const open = () =>
+      new Promise((ok) => {
+        const s = connect(Number(gw.port), gw.hostname);
+        s.on("error", () => {});
+        s.on("close", () => {
+          ok(0);
+          if (held.delete(s) && keeping) void open();
+        });
+        s.once("data", (b) => {
+          const status = Number(b.toString("latin1").split(" ")[1]);
+          if (status === 101) held.add(s.resume());
+          else s.destroy();
+          ok(status);
+        });
+        s.write(
+          [
+            "GET /api/relay/v1 HTTP/1.1",
+            `Host: ${gw.host}`,
+            `Origin: ${new URL(url).origin}`,
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "Sec-WebSocket-Version: 13",
+            `Sec-WebSocket-Key: ${Buffer.alloc(16, held.size).toString("base64")}`,
+            "Sec-WebSocket-Protocol: ngfxe-relay.1",
+            "",
+            "",
+          ].join("\r\n"),
+        );
+      });
+    let status = 101;
+    while (status === 101) status = await open();
+    if (status !== 429 || held.size === 0) throw new Error(`the relay's places: ${held.size} taken, then ${status}`);
+    const giveBack = () => {
+      keeping = false;
+      [...held][0]?.destroy();
+    };
+    const close = () => {
+      keeping = false;
+      for (const s of held) s.destroy();
+    };
+    return { giveBack, close };
+  }
+
   /** A Java app's own connections through the page's gateway (`relay`): its internet route and its relay WebSocket, on
    *  the 3220 (`--walk rh37`, the default) or the 6220 (`--walk rh20`), walked as the native tests walk them
    *  (`internet_replay`'s `OWN_AP_SCRIPT` and `RELAY_SCRIPT`). The suite (`--jar`, listed under Games) is dropped on the
    *  phone and opened; each time it asks for network access the left key allows it, until the screen's `--region`
    *  (the form's title by default) hashes to one of `--answered` (a comma list). The caller checks the gateway's
-   *  lines. */
+   *  lines. With `--full ORIGIN` every place that gateway's relay has for this address is taken before the suite may
+   *  connect: the page says the gateway busy, a place is given back three seconds later, and the same connection goes
+   *  through (`busy`: the page's words). */
   async function test_relay() {
     const jar = opt("--jar");
     const answered = opt("--answered");
@@ -487,6 +539,8 @@ export function netScenes({
     const dsp = opt("--dsp", "hle");
     const { b, p, errors, ready } = await page({ dsp: dsp === "none" ? null : dsp });
     const dl = await downloads(b);
+    const full = opt("--full");
+    let taken = null;
     let shot = 0;
     const keep = async (what) => {
       if (shots) {
@@ -523,12 +577,36 @@ export function netScenes({
       await keep("note");
       if (walk === "rh20") await settingsAndSuite6220();
       else await settingsAndSuite3220();
+      if (full) taken = await relayTaken(full);
+      const said = taken === null ? null : busyThenFree(taken).catch((e) => e);
       const title = await allowedUntilAnswered();
       await keep("answered");
-      return { ok: errors.length === 0, title, errors };
+      const busy = await said;
+      if (busy instanceof Error) throw busy;
+      // the place found, nothing is shown of the gateway
+      await until(() => p.eval(`document.querySelector("[data-relay]") === null`), 10000, "the gateway's item gone");
+      return { ok: errors.length === 0, title, busy, errors };
     } finally {
+      taken?.close();
       await b.close();
       dl.remove();
+    }
+
+    /** The page's words once it says the gateway busy; three seconds later one of the places taken is given back. */
+    async function busyThenFree(places) {
+      const words = await until(
+        () =>
+          p.eval(`(() => {
+            const item = document.querySelector('[data-relay="busy"]');
+            return item === null ? null : item.textContent?.trim() || item.getAttribute("aria-label");
+          })()`),
+        240000,
+        "the page saying the gateway busy",
+      );
+      await keep("busy");
+      await sleep(3000);
+      places.giveBack();
+      return words;
     }
 
     /** The 6220's note saved (Options › Save, the scenarios' welcome-rh20), the suite dropped, then Menu › Games ›

@@ -14,15 +14,17 @@
 //! else *gone*); a new one opens at the next link's ask after a wait that doubles with each consecutive close (1, 2, 4
 //! … 30 s, jittered; longer if a `1013`'s words name more), and a link asked before then fails at once, as it does
 //! while the way to the gateway fails ([`super::internet::Gateway`]). For a socket the gateway would not open (the
-//! browser hides why), the gateway is asked why ([`super::internet::ask_why`]).
+//! browser hides why), the gateway is asked why ([`super::internet::ask_why`]): with every place on the relay taken, the
+//! links are held and the socket opens as soon as one is free, for eight seconds at most (*past a limit* after them:
+//! `ngfxe_app_model::gateway::health`'s `RelayPlace`); else they fail, *gone*.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use js_sys::{ArrayBuffer, Uint8Array};
-use ngfxe_app_model::gateway::health::{reopen_delay, seconds_in};
-use ngfxe_app_model::gateway::relay_reopens;
+use ngfxe_app_model::gateway::health::{RelayPlace, reopen_delay, seconds_in};
+use ngfxe_app_model::gateway::{RELAY_FULL, RELAY_GONE, relay_reopens};
 use ngfxe_emu_proto::payload::{RelayAnswer, RelayAsk, RelayFailure};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -46,6 +48,19 @@ struct Socket {
     _handlers: Vec<Closure<dyn FnMut(JsValue)>>,
 }
 
+impl Socket {
+    /// Open: the asks made before go to the gateway, whose place this page has.
+    fn begin(&mut self, gateway: &super::internet::Shared) {
+        if self.waiting.is_empty() {
+            return;
+        }
+        gateway.borrow_mut().relay_settled();
+        for w in core::mem::take(&mut self.waiting) {
+            let _ = self.ws.send_with_u8_array(&w);
+        }
+    }
+}
+
 impl Drop for Socket {
     fn drop(&mut self) {
         self.ws.set_onopen(None);
@@ -62,6 +77,8 @@ pub(super) struct Relay {
     /// The socket's URL.
     url: String,
     socket: Option<Socket>,
+    /// The asks held while no socket is open and none of the relay's places is known to be free.
+    held: Option<Vec<Vec<u8>>>,
     /// The links asked for and not yet ended (failed by the gateway, or closed by the phone).
     live: BTreeSet<u32>,
     /// Failures for the links of a socket that closed, for the next slice.
@@ -81,6 +98,7 @@ impl Relay {
             off,
             url,
             socket: None,
+            held: None,
             live: BTreeSet::new(),
             due: Vec::new(),
             gateway,
@@ -100,14 +118,15 @@ impl Relay {
     /// The phone was let go, or went back to a snapshot: its socket closed, its links forgotten.
     pub(super) fn close(&mut self) {
         self.socket = None;
+        self.held = None;
         self.live.clear();
         self.due.clear();
         self.closes = 0;
         self.reopen_at = 0;
     }
 
-    /// Opens the socket.
-    fn open(&self) -> Result<Socket, String> {
+    /// Opens the socket, `waiting` its first asks.
+    fn open(&self, waiting: Vec<Vec<u8>>) -> Result<Socket, String> {
         let ws = WebSocket::new_with_str(&self.url, ngfxe_emu_proto::gateway::RELAY_PROTOCOL)
             .map_err(|e| format!("the browser would not open the relay's socket: {}", super::js_err(&e)))?;
         ws.set_binary_type(BinaryType::Arraybuffer);
@@ -140,7 +159,7 @@ impl Relay {
         Ok(Socket {
             ws,
             heard,
-            waiting: Vec::new(),
+            waiting,
             _handlers: handlers,
         })
     }
@@ -161,7 +180,7 @@ impl Relay {
             self.take(&mut due);
             self.due.extend(due);
         }
-        if self.socket.is_none() {
+        if self.socket.is_none() && self.held.is_none() {
             if !matches!(a, RelayAsk::Open { .. } | RelayAsk::Datagram { .. }) {
                 // a link of a socket that closed: its failure is on its way
                 return Ok(());
@@ -177,7 +196,11 @@ impl Relay {
             if now < self.reopen_at {
                 return Err(relay_reopens((self.reopen_at - now).div_ceil(1_000)));
             }
-            self.socket = Some(self.open()?);
+            if self.gateway.borrow_mut().relay_wanted() == RelayPlace::Free {
+                self.socket = Some(self.open(Vec::new())?);
+            } else {
+                self.held = Some(Vec::new());
+            }
         }
         match a {
             RelayAsk::Open { id, .. } | RelayAsk::Datagram { id, .. } => {
@@ -188,13 +211,19 @@ impl Relay {
             }
             RelayAsk::Send { .. } => {}
         }
+        if let Some(held) = self.held.as_mut() {
+            held.push(bytes);
+            if self.live.is_empty() {
+                // the phone gave up every one of them
+                self.held = None;
+            }
+            return Ok(());
+        }
         let Some(s) = self.socket.as_mut() else {
-            return Err(ngfxe_app_model::gateway::RELAY_GONE.to_owned());
+            return Err(RELAY_GONE.to_owned());
         };
         if s.heard.borrow().open {
-            for w in core::mem::take(&mut s.waiting) {
-                let _ = s.ws.send_with_u8_array(&w);
-            }
+            s.begin(&self.gateway);
             s.ws.send_with_u8_array(&bytes)
                 .map_err(|e| format!("the relay's socket: {}", super::js_err(&e)))?;
         } else {
@@ -203,10 +232,63 @@ impl Relay {
         Ok(())
     }
 
+    /// A failure for each link still open, to `out`.
+    fn fail(&mut self, why: RelayFailure, detail: &str, out: &mut Vec<RelayAnswer>) {
+        for id in core::mem::take(&mut self.live) {
+            out.push(RelayAnswer::Failed {
+                id,
+                why,
+                detail: detail.to_owned(),
+            });
+        }
+    }
+
+    /// The next socket waits, longer after each close in a row, and at least `least` ms.
+    fn wait(&mut self, least: u64) {
+        let wait = reopen_delay(self.closes, js_sys::Math::random()).max(least);
+        self.closes += 1;
+        self.reopen_at = self.gateway.borrow().now() + wait;
+    }
+
+    /// The held asks: the socket opened for them once a place may be free, or a failure for each of their links in
+    /// `out` when none came free in time, or the gateway refuses the socket for another reason.
+    fn place(&mut self, held: Vec<Vec<u8>>, out: &mut Vec<RelayAnswer>) {
+        let (failing, place) = {
+            let g = self.gateway.borrow();
+            (g.refused_now(), g.relay_place())
+        };
+        let (why, detail) = match (failing, place) {
+            (Some(words), _) => (RelayFailure::Gone, words),
+            (None, RelayPlace::Held) => {
+                self.held = Some(held);
+                return;
+            }
+            (None, RelayPlace::Free) => match self.open(held) {
+                Ok(s) => {
+                    self.socket = Some(s);
+                    return;
+                }
+                Err(words) => (RelayFailure::Gone, words),
+            },
+            (None, RelayPlace::Full) => {
+                // the next connection asks the gateway for a place at once: no wait of its own
+                self.fail(RelayFailure::Limit, RELAY_FULL, out);
+                return;
+            }
+            (None, RelayPlace::Refused) => (RelayFailure::Gone, RELAY_GONE.to_owned()),
+        };
+        self.gateway.borrow_mut().relay_settled();
+        self.wait(0);
+        self.fail(why, &detail, out);
+    }
+
     /// Appends the gateway's answers that have come to `out`, and once its socket closed, a failure for each link still
-    /// open.
+    /// open; the asks held for a place on the relay go on ([`Relay::place`]).
     pub(super) fn take(&mut self, out: &mut Vec<RelayAnswer>) {
         out.append(&mut self.due);
+        if let Some(held) = self.held.take() {
+            self.place(held, out);
+        }
         let Some(s) = self.socket.as_mut() else { return };
         let (answers, closed, open) = {
             let mut h = s.heard.borrow_mut();
@@ -214,9 +296,7 @@ impl Relay {
         };
         // the asks held while it opened
         if open && closed.is_none() {
-            for w in core::mem::take(&mut s.waiting) {
-                let _ = s.ws.send_with_u8_array(&w);
-            }
+            s.begin(&self.gateway);
         }
         if !answers.is_empty() {
             // the gateway answers: a close after this one is the first in a row
@@ -228,32 +308,23 @@ impl Relay {
             }
             out.push(a);
         }
-        if let Some((code, reason)) = closed {
-            // the next socket waits, longer after each close in a row, and at least what a limit's words name
-            let now = self.gateway.borrow().now();
-            let mut wait = reopen_delay(self.closes, js_sys::Math::random());
-            if code == 1013 {
-                wait = wait.max(seconds_in(&reason).unwrap_or(0) * 1_000);
-            }
-            self.closes += 1;
-            self.reopen_at = now + wait;
-            if !open {
-                // the gateway would not open it: the gateway asked why
-                super::internet::ask_why(&self.gateway);
-            }
-            let (why, detail) = if code == 1013 && !reason.is_empty() {
-                (RelayFailure::Limit, reason)
-            } else {
-                (RelayFailure::Gone, ngfxe_app_model::gateway::RELAY_GONE.to_owned())
-            };
-            for id in core::mem::take(&mut self.live) {
-                out.push(RelayAnswer::Failed {
-                    id,
-                    why,
-                    detail: detail.clone(),
-                });
-            }
-            self.socket = None;
+        let Some((code, reason)) = closed else { return };
+        let waiting = core::mem::take(&mut s.waiting);
+        self.socket = None;
+        if !open {
+            // the gateway would not open it: the asks held while it is asked why
+            super::internet::ask_why(&self.gateway);
+            self.held = (!self.live.is_empty()).then_some(waiting);
+            return;
+        }
+        self.gateway.borrow_mut().relay_settled();
+        if code == 1013 && !reason.is_empty() {
+            // at least what a limit's words name
+            self.wait(seconds_in(&reason).unwrap_or(0) * 1_000);
+            self.fail(RelayFailure::Limit, &reason, out);
+        } else {
+            self.wait(0);
+            self.fail(RelayFailure::Gone, RELAY_GONE, out);
         }
     }
 }

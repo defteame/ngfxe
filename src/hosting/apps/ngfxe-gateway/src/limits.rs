@@ -720,6 +720,12 @@ impl Limiter {
             })
     }
 
+    /// Whether the relay has a place for client `key` now: what [`Limiter::open_socket`] would answer.
+    #[must_use]
+    pub fn has_place(&self, key: &Key) -> bool {
+        self.room(&self.lock(), key).is_ok()
+    }
+
     /// The page of the socket at `place` is silent `since` then (ms), or not (none). A silent page keeps its place until
     /// another finds none free.
     pub fn silent(&self, place: u64, since: Option<u64>) {

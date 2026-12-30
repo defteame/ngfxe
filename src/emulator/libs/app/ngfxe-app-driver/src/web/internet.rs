@@ -30,7 +30,7 @@ use std::rc::Rc;
 
 use js_sys::Uint8Array;
 use ngfxe_app_model::gateway::health::{
-    Admit, BUDGET_MS, FETCH_DEADLINE_MS, Health, Lanes, PROBE_DEADLINE_MS, Place, Tried, Way, retry_delay,
+    Admit, BUDGET_MS, FETCH_DEADLINE_MS, Health, Lanes, PROBE_DEADLINE_MS, Place, RelayPlace, Tried, Way, retry_delay,
 };
 use ngfxe_app_model::gateway::{GatewayStatus, NO_ANSWER, NO_CODE, NO_RELAY_GATEWAY, QUEUE_FULL, relay_socket};
 use ngfxe_app_model::internet::{InternetWay, NO_SITE_RELAY};
@@ -210,6 +210,23 @@ impl Gateway {
         matches!(self.way.admit(now), Admit::Fail).then(|| self.way.health(now).failure().detail)
     }
 
+    /// Whether the relay's socket opens now for a connection of the phone's own, or the connection is held
+    /// ([`Way::relay_wanted`]).
+    pub(super) fn relay_wanted(&mut self) -> RelayPlace {
+        let now = self.now();
+        self.way.relay_wanted(now)
+    }
+
+    /// Whether the connections held for a place on the relay go on waiting ([`Way::relay_place`]).
+    pub(super) fn relay_place(&self) -> RelayPlace {
+        self.way.relay_place(self.now())
+    }
+
+    /// The relay's socket is open, or its connections failed ([`Way::relay_settled`]).
+    pub(super) fn relay_settled(&mut self) {
+        self.way.relay_settled();
+    }
+
     /// The page told what changed; whether the timer must run (a state shown, or a probe ahead).
     fn tell(&mut self) -> bool {
         let health = self.way.health(self.now());
@@ -254,10 +271,13 @@ pub(super) fn online(g: &Shared, online: bool) {
     settle(g);
 }
 
-/// The gateway would not open a socket of the relay (the browser hides why): a probe says why, unless one is out.
+/// The gateway would not open a socket of the relay (the browser hides why): a probe says why, unless one is out, and
+/// whether every place is taken ([`Way::relay_refused`]).
 pub(super) fn ask_why(g: &Shared) {
     let go = {
         let mut gb = g.borrow_mut();
+        let now = gb.now();
+        gb.way.relay_refused(now);
         !gb.url.is_empty() && gb.way.probe_now()
     };
     if go {
@@ -287,7 +307,7 @@ async fn tick(g: &Shared) {
         let (probe, run) = {
             let mut gb = g.borrow_mut();
             let now = gb.now();
-            let probe = gb.way.probe_due(now);
+            let probe = gb.way.probe_due(now) || gb.way.relay_due(now);
             let run = gb.tell();
             if !run && !probe {
                 gb.ticking = false;
@@ -316,9 +336,11 @@ async fn probe(g: &Shared) {
     let (tried, got) = attempt(&url, &init, PROBE_DEADLINE_MS).await;
     {
         let mut gb = g.borrow_mut();
+        let mut relay_full = None;
         if let (Tried::Answered, Some(got)) = (&tried, &got) {
             match serde_json::from_slice::<GatewayStatus>(&got.body) {
                 Ok(s) if s.proxy => {
+                    relay_full = Some(s.relay_full);
                     gb.internet_off = None;
                     gb.relay_off = (!(s.relay.contains(&gateway::RELAY_WIRE) && relay_socket(&url).is_some()))
                         .then(|| NO_RELAY_GATEWAY.to_owned());
@@ -328,6 +350,7 @@ async fn probe(g: &Shared) {
         }
         let now = gb.now();
         gb.way.record(now, &tried, jitter());
+        gb.way.relay_said(now, relay_full);
     }
     settle(g);
 }

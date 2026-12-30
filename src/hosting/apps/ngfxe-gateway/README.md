@@ -18,7 +18,7 @@ digest; `cargo xtask gateway image` builds it and runs its tests, and `ngfxe-gat
 | Route | Answer |
 |---|---|
 | `POST /api/internet/v1` | a `NetRequest`'s bytes → its `NetAnswer`'s (`application/octet-stream` both ways) |
-| `GET /api/internet/v1` | the status (`proxy`, `build`, `gate`, `wire`, `env`), through the gate |
+| `GET /api/internet/v1` | the status (`proxy`, `build`, `gate`, `wire`, `env`; `relay` with the relay on, `relay_full` while it has no place for the client), through the gate |
 | `OPTIONS /api/internet/v1` | the CORS preflight: the app's one origin, `POST` or `GET`, `Content-Type` alone |
 | `GET /api/relay/v1` | with `NGFXE_GW_RELAY=on`, [the relay](#the-relay)'s WebSocket (`ngfxe-relay.1`); off, `404` |
 | `POST /api/counts/v1` | the app's opt-in counts, through the gate |

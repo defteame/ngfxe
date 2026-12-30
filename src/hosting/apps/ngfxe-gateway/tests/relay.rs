@@ -181,11 +181,19 @@ fn send(id: u32, data: &[u8]) -> RelayAsk {
 }
 
 fn status(r: &Running) -> serde_json::Value {
+    status_of(r, "192.0.2.1")
+}
+
+/// The status as the client at `ip` has it.
+fn status_of(r: &Running, ip: &str) -> serde_json::Value {
     let mut s = TcpStream::connect(r.api).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
     s.write_all(
-        format!("GET {API_V1} HTTP/1.1\r\nHost: gw\r\nCookie: {COOKIE}=code-now\r\nConnection: close\r\n\r\n")
-            .as_bytes(),
+        format!(
+            "GET {API_V1} HTTP/1.1\r\nHost: gw\r\nCF-Connecting-IP: {ip}\r\nCookie: {COOKIE}=code-now\r\nConnection: \
+             close\r\n\r\n"
+        )
+        .as_bytes(),
     )
     .unwrap();
     let (st, _, body) = head(&mut s);
@@ -289,6 +297,10 @@ fn a_shared_address_has_eight_sockets_and_a_network_never_all() {
     assert_eq!(st, 429, "{words}");
     assert!(words.starts_with("Busy: this address has as many"), "{words}");
     assert!(hs.iter().any(|(k, _)| k == "retry-after"));
+    // the status says so to that address, and to no other
+    let full = |ip: &str| status_of(&r, ip).get("relay_full").cloned();
+    assert_eq!(full("198.51.100.40"), Some(serde_json::json!(true)));
+    assert_eq!(full("198.51.100.41"), None);
     let line = |n: usize| opening(&format!("2001:db8:1:{n:x}::1"));
     let mut home: Vec<Ws> = (0..16).map(|n| open(&r, &line(n)).ok().unwrap()).collect();
     let (st, hs, words) = open(&r, &line(16)).err().unwrap();
@@ -303,6 +315,7 @@ fn a_shared_address_has_eight_sockets_and_a_network_never_all() {
     let mut elsewhere = open(&r, &opening("2001:db8:2::1")).ok().unwrap();
     elsewhere.ask(&tcp(1, [1, 2, 3, 4], 7000));
     assert_eq!(elsewhere.answers(1), [RelayAnswer::Opened { id: 1 }]);
+    assert_eq!(full("2001:db8:1:10::1"), Some(serde_json::json!(true)), "its network's");
     drop(home.pop());
     assert!(open_when_closed(&r, &line(16)).is_ok(), "the closed socket's place");
     drop((held, home));

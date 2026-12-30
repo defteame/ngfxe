@@ -76,6 +76,9 @@ pub struct GatewayStatus {
     /// The wire versions of its WebSocket for a phone's own connections, if it has one (`"relay": [1]`); empty: none.
     #[serde(default)]
     pub relay: Vec<u16>,
+    /// That WebSocket has no place for this page now (a gateway older than the question never says so).
+    #[serde(default)]
+    pub relay_full: bool,
 }
 
 /// The relay WebSocket's URL beside a gateway's internet route (`https://gw.ngfxe.com/api/internet/v1` →
@@ -99,6 +102,10 @@ pub const NO_RELAY_GATEWAY: &str = "No direct connections on this site";
 /// The relay's socket closed under a phone's open connections (the gateway gone, or the page's network), or never
 /// opened.
 pub const RELAY_GONE: &str = "ngfxe's gateway closed the phone's own connections: a new one opens them again";
+
+/// No place came free on the relay for a connection of the phone's own (`crate::gateway::health::PLACE_WAIT_MS`).
+pub const RELAY_FULL: &str =
+    "ngfxe's gateway carries as many phones' own connections as it may: none came free in time";
 
 /// A connection of the phone's own asked while the relay's socket waits to open again after a close (`seconds` more).
 #[must_use]
@@ -151,6 +158,7 @@ mod tests {
             USED_UP,
             QUEUE_FULL,
             RELAY_GONE,
+            RELAY_FULL,
         ] {
             assert!(!w.contains("  ") && !w.ends_with('.'), "{w}");
         }
@@ -165,6 +173,7 @@ mod tests {
             USED_UP,
             QUEUE_FULL,
             RELAY_GONE,
+            RELAY_FULL,
         ] {
             assert!(w.contains("ngfxe's gateway") && !w.contains("relay"), "{w}");
         }
@@ -191,7 +200,9 @@ mod tests {
             assert_eq!(relay_socket(not), None, "{not}");
         }
         let s: GatewayStatus = serde_json::from_str(r#"{"proxy":true,"wire":[1],"relay":[1]}"#).unwrap();
-        assert_eq!(s.relay, [gateway::RELAY_WIRE]);
+        assert_eq!((s.relay.as_slice(), s.relay_full), (&[gateway::RELAY_WIRE][..], false));
+        let s: GatewayStatus = serde_json::from_str(r#"{"proxy":true,"relay":[1],"relay_full":true}"#).unwrap();
+        assert!(s.relay_full);
         let s: GatewayStatus = serde_json::from_str(r#"{"proxy":true,"wire":[1]}"#).unwrap();
         assert!(s.relay.is_empty(), "a gateway without the relay names none");
     }

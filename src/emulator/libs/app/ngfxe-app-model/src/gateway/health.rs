@@ -47,6 +47,13 @@ pub const QUEUE: u32 = 8;
 pub const REOPEN_FIRST_MS: u64 = 1_000;
 /// … at most, ms.
 pub const REOPEN_MAX_MS: u64 = 30_000;
+/// A connection of the phone's own that finds every place on the relay taken is held for one at most this long, ms:
+/// with the far end's own time to open (8 s) well inside the phone's wait (30 s).
+pub const PLACE_WAIT_MS: u64 = 8_000;
+/// The gateway asked for a place while a connection is held, every so often, ms.
+pub const PLACE_ASK_MS: u64 = 1_000;
+/// … and later on, while the page shows the gateway busy, ms.
+pub const PLACE_ASK_LATER_MS: u64 = 10_000;
 
 /// The words of a `429` that says the day's share is used up (the gateway's `Refusal::Day` and `ClientDay`).
 const DAY_WORDS: &str = "Busy until 00:00 UTC";
@@ -179,7 +186,33 @@ enum State {
     Reload,
 }
 
-/// The way to the gateway: the breaker, the gateway's own waits, the page's being offline.
+/// A place on the relay for the phone's own connections ([`Way::relay_place`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RelayPlace {
+    /// One is free, as far as the page knows: the socket opens.
+    Free,
+    /// Every place is taken, or the gateway is being asked: the connections are held.
+    Held,
+    /// None came free in time.
+    Full,
+    /// The gateway names a free one and refuses the socket all the same, or did not say in time.
+    Refused,
+}
+
+/// The page wants a place on the relay: the gateway refused its socket, and is asked why until there is one.
+#[derive(Clone, Copy, Debug)]
+struct Want {
+    /// The phone's connections are held until then, ms.
+    until: u64,
+    /// The gateway is asked next then, ms; none: it is being asked.
+    ask_at: Option<u64>,
+    /// It said last that every place is taken …
+    full: bool,
+    /// … or that one is free, so often in a row.
+    free: u32,
+}
+
+/// The way to the gateway: the breaker, the gateway's own waits, a place on its relay, the page's being offline.
 #[derive(Clone, Debug)]
 pub struct Way {
     state: State,
@@ -189,6 +222,8 @@ pub struct Way {
     open_ms: u64,
     /// The gateway asked for a wait until then, ms (a rate's `429`, a `503`).
     busy_until: u64,
+    /// A place on the relay wanted, none found yet.
+    want: Option<Want>,
     online: bool,
 }
 
@@ -199,6 +234,7 @@ impl Default for Way {
             failures: 0,
             open_ms: OPEN_FIRST_MS,
             busy_until: 0,
+            want: None,
             online: true,
         }
     }
@@ -323,6 +359,87 @@ impl Way {
         }
     }
 
+    /// The gateway refused the relay's socket at `now` (the browser hides why): its status, asked next, says whether
+    /// every place is taken.
+    pub fn relay_refused(&mut self, now: u64) {
+        let w = self.want.get_or_insert(Want {
+            until: now + PLACE_WAIT_MS,
+            ask_at: None,
+            full: false,
+            free: 0,
+        });
+        w.ask_at = None;
+    }
+
+    /// The gateway's status at `now`: every place on the relay taken for this page (`full`), or not; none: it did not
+    /// answer. Nothing where the page wants no place.
+    pub fn relay_said(&mut self, now: u64, full: Option<bool>) {
+        let Some(w) = self.want.as_mut() else { return };
+        match full {
+            Some(true) => (w.full, w.free) = (true, 0),
+            Some(false) => (w.full, w.free) = (false, w.free + 1),
+            None => {}
+        }
+        if full == Some(false) && now >= w.until {
+            // a place, and no connection held for it
+            self.want = None;
+            return;
+        }
+        let every = if now < w.until {
+            PLACE_ASK_MS
+        } else {
+            PLACE_ASK_LATER_MS
+        };
+        w.ask_at = Some(now + every);
+    }
+
+    /// Whether the gateway's status is asked now for a place on the relay (it is then being asked).
+    pub fn relay_due(&mut self, now: u64) -> bool {
+        // while the breaker is not closed its own probe asks the same
+        if !self.online || self.state != State::Closed {
+            return false;
+        }
+        match self.want.as_mut() {
+            Some(w) if w.full && w.ask_at.is_some_and(|at| now >= at) => {
+                w.ask_at = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The phone asks for a connection of its own at `now`, with no socket open and none held: whether the socket opens
+    /// ([`RelayPlace::Free`]), or the connection is held from now on (every place was taken when the gateway last said:
+    /// it is asked again at once).
+    pub fn relay_wanted(&mut self, now: u64) -> RelayPlace {
+        match self.want.as_mut() {
+            Some(w) if w.full => {
+                w.until = now + PLACE_WAIT_MS;
+                w.ask_at = w.ask_at.map(|at| at.min(now));
+            }
+            _ => self.want = None,
+        }
+        self.relay_place(now)
+    }
+
+    /// Whether the connections held for a place on the relay go on waiting at `now`.
+    #[must_use]
+    pub fn relay_place(&self, now: u64) -> RelayPlace {
+        match &self.want {
+            None => RelayPlace::Free,
+            Some(w) if w.full && now < w.until => RelayPlace::Held,
+            Some(w) if w.full => RelayPlace::Full,
+            Some(w) if w.ask_at.is_none() && now < w.until => RelayPlace::Held,
+            Some(w) if w.ask_at.is_some() && w.free == 1 => RelayPlace::Free,
+            Some(_) => RelayPlace::Refused,
+        }
+    }
+
+    /// The relay's socket is open, or its connections failed for another reason than a full relay.
+    pub fn relay_settled(&mut self) {
+        self.want = None;
+    }
+
     /// What the page shows at `now`.
     #[must_use]
     pub fn health(&self, now: u64) -> Health {
@@ -340,7 +457,13 @@ impl Way {
             _ if self.busy_until > now => Health::Busy {
                 seconds: seconds(now, self.busy_until),
             },
-            _ => Health::Working,
+            // every place on the relay taken: the next time the gateway is asked for one (the phone's pages go on)
+            _ => match &self.want {
+                Some(w) if w.full => Health::Busy {
+                    seconds: w.ask_at.map_or(1, |at| seconds(now, at).max(1)),
+                },
+                _ => Health::Working,
+            },
         }
     }
 }
@@ -715,6 +838,119 @@ mod tests {
             seconds_in("Busy: the relay carries as many phones' own connections as it may; try again"),
             None
         );
+    }
+
+    /// Every place on the relay taken: the phone's connection is held, the gateway asked each second, the page shows it
+    /// busy while the phone's pages go on; a place given back opens the socket. Past eight seconds the connection fails,
+    /// and the gateway is still asked, more slowly, until a place is free.
+    #[test]
+    fn a_connection_waits_eight_seconds_for_a_place_on_the_relay() {
+        let mut w = Way::default();
+        assert_eq!(w.relay_wanted(0), RelayPlace::Free);
+        w.relay_said(0, Some(true));
+        assert_eq!(
+            w.health(0),
+            Health::Working,
+            "a full relay is nothing to a page that wants no place"
+        );
+        w.relay_refused(1_000);
+        assert!(w.probe_now());
+        assert_eq!(
+            (w.relay_place(1_050), w.health(1_050)),
+            (RelayPlace::Held, Health::Working)
+        );
+        w.record(1_100, &Tried::Answered, 0.5);
+        w.relay_said(1_100, Some(true));
+        assert_eq!(
+            (w.relay_place(1_100), w.health(1_100), w.admit(1_100)),
+            (RelayPlace::Held, Health::Busy { seconds: 1 }, Admit::Send)
+        );
+        assert!(!w.relay_due(2_000));
+        assert!(w.relay_due(2_100) && !w.relay_due(2_100), "one question at once");
+        assert_eq!(
+            (w.relay_place(2_150), w.health(2_150)),
+            (RelayPlace::Held, Health::Busy { seconds: 1 })
+        );
+        // a place given back: taken by another before the socket opened, then free again
+        w.relay_said(2_200, Some(false));
+        assert_eq!(
+            (w.relay_place(2_200), w.health(2_200)),
+            (RelayPlace::Free, Health::Working)
+        );
+        w.relay_refused(2_300);
+        assert_eq!(w.relay_place(2_300), RelayPlace::Held);
+        w.relay_said(2_400, Some(true));
+        assert!(w.relay_due(3_400));
+        w.relay_said(3_450, Some(false));
+        assert_eq!(w.relay_place(3_450), RelayPlace::Free);
+        w.relay_settled();
+        assert_eq!(
+            (w.relay_place(3_500), w.health(3_500)),
+            (RelayPlace::Free, Health::Working)
+        );
+
+        // none given back in time
+        w.relay_refused(10_000);
+        for now in (10_000..18_000).step_by(1_000) {
+            assert_eq!(w.relay_place(now), RelayPlace::Held);
+            w.relay_said(now, Some(true));
+            assert!(w.relay_due(now + 1_000));
+        }
+        assert_eq!(w.relay_place(18_000), RelayPlace::Full);
+        w.relay_said(18_050, Some(true));
+        assert_eq!(w.health(18_050), Health::Busy { seconds: 10 });
+        assert!(!w.relay_due(28_000));
+        // the phone tries again: held anew, the gateway asked at once
+        assert_eq!(w.relay_wanted(20_000), RelayPlace::Held);
+        assert!(w.relay_due(20_000));
+        w.relay_said(20_100, Some(true));
+        assert_eq!(w.relay_place(28_000), RelayPlace::Full);
+        // nobody waits when a place comes free: the page shows nothing
+        assert!(w.relay_due(28_000));
+        w.relay_said(28_100, Some(false));
+        assert_eq!(
+            (w.relay_place(28_100), w.health(28_100)),
+            (RelayPlace::Free, Health::Working)
+        );
+    }
+
+    /// A socket refused for another reason than a full relay: one more try, then the connection fails at once, as with
+    /// a gateway that does not answer or is older than the question.
+    #[test]
+    fn a_socket_refused_with_places_free_is_not_waited_for() {
+        let mut w = Way::default();
+        w.relay_refused(0);
+        w.relay_said(100, Some(false));
+        assert_eq!(w.relay_place(100), RelayPlace::Free);
+        w.relay_refused(200);
+        w.relay_said(300, Some(false));
+        assert_eq!(
+            (w.relay_place(300), w.health(300)),
+            (RelayPlace::Refused, Health::Working)
+        );
+        w.relay_settled();
+        w.relay_refused(1_000);
+        w.relay_said(6_000, None);
+        assert_eq!(w.relay_place(6_000), RelayPlace::Refused);
+        assert!(!w.relay_due(60_000));
+        assert_eq!(
+            w.relay_wanted(60_000),
+            RelayPlace::Free,
+            "the next connection asks anew"
+        );
+        // an answer that never came
+        w.relay_refused(70_000);
+        assert_eq!(w.relay_place(77_999), RelayPlace::Held);
+        assert_eq!(w.relay_place(78_000), RelayPlace::Refused);
+        // offline, or while the breaker's own probes ask, no question of its own
+        w.relay_said(78_100, Some(true));
+        w.set_online(78_200, false);
+        assert!(!w.relay_due(90_000));
+        assert_eq!(w.health(90_000), Health::Offline);
+        w.set_online(90_000, true);
+        w.record(90_000, &Tried::TimedOut, 0.5);
+        assert!(!w.relay_due(90_001));
+        assert_eq!(w.health(90_001), Health::Unavailable { seconds: 5 });
     }
 
     #[test]
