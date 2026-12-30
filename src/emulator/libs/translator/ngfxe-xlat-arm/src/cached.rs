@@ -24,6 +24,7 @@
 //! behind it.
 
 use alloc::boxed::Box;
+use core::mem::offset_of;
 
 use ngfxe_xlat::field::{Field, FieldInfo};
 use ngfxe_xlat::frame::{Frame, NCTR};
@@ -32,10 +33,20 @@ use ngfxe_xlat::mem::{Mem, TlbEntry};
 
 use crate::front::{Block, FrontOptions, Src};
 use crate::guests::ArmGuest;
-use crate::ti925t::guest::{Regs, Ti925t};
+use crate::ti925t::guest::{NF, PAGE, RegsOf, Ti925t, fields};
 
 /// The arena's bytes: 128 MiB.
 pub const ARENA: usize = 1 << 27;
+/// The soft TLB's entries, as a power of two (direct-mapped): twice the other guests'. The phones' software lays a
+/// process's memory, the kernel's and the pictures' at multiples of 4 MiB, so a copy from one to another often meets the
+/// same place of a table for 4 MiB with both its pages, and leaves its run at each access.
+pub const TLB_BITS: u8 = 11;
+/// Its entries.
+pub const TLB_N: usize = 1 << TLB_BITS;
+/// The TI925T's register file with that TLB.
+pub type Regs = RegsOf<TLB_N>;
+/// Its field table.
+const FIELDS: [FieldInfo; NF] = fields::<TLB_N>();
 /// A cache line's bytes.
 pub const LINE: u32 = 16;
 /// The sets of the instruction cache.
@@ -222,19 +233,16 @@ impl Guest for Cached {
     /// A making's copies as data, its code little-endian.
     type Copied = crate::copies::Copied<Cached>;
 
-    const FIELDS: &'static [FieldInfo] = <Ti925t as Guest>::FIELDS;
+    const FIELDS: &'static [FieldInfo] = &FIELDS;
     const PC: Field = <Ti925t as Guest>::PC;
     const BUDGET: Field = <Ti925t as Guest>::BUDGET;
     const COUNTERS: [Field; NCTR] = <Ti925t as Guest>::COUNTERS;
     const AGES: &'static [Field] = &[];
-    const MEM: Mem = match <Ti925t as Guest>::MEM {
-        Mem::Tlb { offset, bits, page, .. } => Mem::Tlb {
-            offset,
-            bits,
-            page,
-            bytes: ARENA,
-        },
-        flat @ Mem::Flat { .. } => flat,
+    const MEM: Mem = Mem::Tlb {
+        offset: offset_of!(Regs, tlb) as u32,
+        bits: TLB_BITS,
+        page: PAGE,
+        bytes: ARENA,
     };
     const ATTR: Table = Table::NONE;
     const MIRROR: Table = Table { offset: 0, len: WORDS };
@@ -248,7 +256,7 @@ impl Guest for Cached {
     }
 
     fn tlb(r: &Regs) -> &[TlbEntry] {
-        Ti925t::tlb(r)
+        &r.tlb
     }
 
     fn mirror(fr: &Frame<Ready>, i: usize) -> u32 {
@@ -282,12 +290,13 @@ impl ArmGuest for Cached {
 
     #[inline(always)]
     fn exit(r: &Regs) -> (u32, bool) {
-        Ti925t::exit(r)
+        (r.pc, r.thumb)
     }
 
     #[inline(always)]
     fn set_exit(r: &mut Regs, pc: u32, thumb: bool) {
-        Ti925t::set_exit(r, pc, thumb);
+        r.pc = pc;
+        r.thumb = thumb;
     }
 
     #[inline(always)]
@@ -322,9 +331,9 @@ mod tests {
     use super::*;
     use ngfxe_cpu_arm::{Caches, NO_LINE_READY, READY_WORDS, Ti925tCaches, Use as Of};
 
-    /// Its register file and its fields are the TI925T's, its tag and its memory's span its own, its words the model's.
+    /// Its fields are the TI925T's, its tag, its soft TLB and its memory's span its own, its words the model's.
     #[test]
-    fn it_differs_from_the_ti925t_in_its_tag_its_arena_and_its_words() {
+    fn it_differs_from_the_ti925t_in_its_tag_its_tlb_its_arena_and_its_words() {
         for id in [
             Ti925t::TAG.id,
             crate::ti915t::Ti915t::TAG.id,
@@ -332,7 +341,12 @@ mod tests {
         ] {
             assert_ne!(Cached::TAG.id, id);
         }
-        assert_eq!(Cached::FIELDS.len(), Ti925t::FIELDS.len());
+        let same = |(a, b): (&FieldInfo, &FieldInfo)| (a.name, a.w, a.frame) == (b.name, b.w, b.frame);
+        assert!(Cached::FIELDS.iter().zip(Ti925t::FIELDS).all(same));
+        let end = offset_of!(Regs, tlb) + size_of::<[TlbEntry; TLB_N]>();
+        assert!(end <= size_of::<Regs>() && Cached::tlb(&Regs::boxed()).len() == TLB_N);
+        let tlb = offset_of!(Regs, tlb)..end;
+        assert!(Cached::FIELDS.iter().all(|f| f.frame || !tlb.contains(&f.offset)));
         assert!(Cached::MEM.fits(4) && Cached::MEM.bytes() == ARENA);
         assert_eq!(Cached::MIRROR.len, READY_WORDS);
         assert!(Cached::MIRROR.len.is_power_of_two());

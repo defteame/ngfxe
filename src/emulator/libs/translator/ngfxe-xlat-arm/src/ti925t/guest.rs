@@ -22,11 +22,14 @@ pub use crate::guest::{ARENA, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, TLB_
 /// are the window's, for the core's census.
 pub const FOLDS: usize = 5;
 
-/// The register file. `#[repr(C)]`: the executors reach each field at its offset. Its 24 KiB soft TLB lies inside it,
-/// so it lives boxed ([`Regs::boxed`]) and is never copied.
+/// The register file with a soft TLB of [`TLB_N`] entries.
+pub type Regs = RegsOf<TLB_N>;
+
+/// The register file. `#[repr(C)]`: the executors reach each field at its offset. Its soft TLB of `N` entries, 24 bytes
+/// each, lies inside it, so it lives boxed ([`RegsOf::boxed`]) and is never copied.
 #[derive(Debug)]
 #[repr(C)]
-pub struct Regs {
+pub struct RegsOf<const N: usize> {
     /// r0–r15 of the current mode (no block reads r15).
     pub r: [u32; 16],
     /// N and Z as the result they were set from: N its bit 31, Z its being 0. Never both (only a write of the CPSR or
@@ -48,7 +51,7 @@ pub struct Regs {
     /// store journals its old value as the lockstep's blocks do. 0 elsewhere.
     pub lead: u32,
     /// The soft TLB ([`Mem::Tlb`]).
-    pub tlb: [TlbEntry; TLB_N],
+    pub tlb: [TlbEntry; N],
     /// The TI915T's alone from here ([`crate::ti915t`]). N and Z as a 64-bit result: [`Regs::nz`], or
     /// [`NZ_BOTH`] for both set.
     pub nzx: u64,
@@ -63,12 +66,12 @@ pub struct Regs {
 /// N and Z both set, as [`Regs::nzx`] holds them.
 pub const NZ_BOTH: u64 = 0x1_8000_0000;
 
-impl Default for Regs {
-    /// Every register 0, N and Z clear, the TLB empty. Build it only boxed: its 24 KiB passes the stack-size lints'
-    /// 16 KiB threshold.
+impl<const N: usize> Default for RegsOf<N> {
+    /// Every register 0, N and Z clear, the TLB empty. Build it only boxed: its TLB passes the stack-size lints' 16 KiB
+    /// threshold.
     #[allow(clippy::large_stack_frames, clippy::large_stack_arrays)]
-    fn default() -> Regs {
-        Regs {
+    fn default() -> RegsOf<N> {
+        RegsOf {
             r: [0; 16],
             nz: 1,
             c: false,
@@ -78,7 +81,7 @@ impl Default for Regs {
             va: 0,
             jidx: 0,
             lead: 0,
-            tlb: [TlbEntry::EMPTY; TLB_N],
+            tlb: [TlbEntry::EMPTY; N],
             nzx: 1,
             psr: 0,
             held: 0,
@@ -87,11 +90,11 @@ impl Default for Regs {
     }
 }
 
-impl Regs {
-    /// A register file as [`Regs::default`] makes it, on the heap.
+impl<const N: usize> RegsOf<N> {
+    /// A register file as [`RegsOf::default`] makes it, on the heap.
     #[must_use]
     #[allow(clippy::large_stack_frames)]
-    pub fn boxed() -> alloc::boxed::Box<Regs> {
+    pub fn boxed() -> alloc::boxed::Box<RegsOf<N>> {
         alloc::boxed::Box::default()
     }
 
@@ -128,7 +131,7 @@ impl Regs {
 
     /// Takes the flags of `cpsr` (`false`, nothing taken, where N and Z are both set).
     pub fn set_flags(&mut self, cpsr: u32) -> bool {
-        let Some(nz) = Regs::nz_of(cpsr) else {
+        let Some(nz) = Self::nz_of(cpsr) else {
             return false;
         };
         self.nz = nz;
@@ -221,46 +224,50 @@ pub const CACHES: Field = Field::new(34);
 /// The fields.
 pub const NF: usize = 35;
 
-const R0: usize = offset_of!(Regs, r);
-
 /// The field table.
-pub const FIELDS: [FieldInfo; NF] = [
-    FieldInfo::reg("r0", R0, W::B32),
-    FieldInfo::reg("r1", R0 + 4, W::B32),
-    FieldInfo::reg("r2", R0 + 8, W::B32),
-    FieldInfo::reg("r3", R0 + 12, W::B32),
-    FieldInfo::reg("r4", R0 + 16, W::B32),
-    FieldInfo::reg("r5", R0 + 20, W::B32),
-    FieldInfo::reg("r6", R0 + 24, W::B32),
-    FieldInfo::reg("r7", R0 + 28, W::B32),
-    FieldInfo::reg("r8", R0 + 32, W::B32),
-    FieldInfo::reg("r9", R0 + 36, W::B32),
-    FieldInfo::reg("r10", R0 + 40, W::B32),
-    FieldInfo::reg("r11", R0 + 44, W::B32),
-    FieldInfo::reg("r12", R0 + 48, W::B32),
-    FieldInfo::reg("sp", R0 + 52, W::B32),
-    FieldInfo::reg("lr", R0 + 56, W::B32),
-    FieldInfo::reg("r15", R0 + 60, W::B32),
-    FieldInfo::reg("nz", offset_of!(Regs, nz), W::B32),
-    FieldInfo::reg("c", offset_of!(Regs, c), W::B1),
-    FieldInfo::reg("v", offset_of!(Regs, v), W::B1),
-    FieldInfo::reg("exit pc", offset_of!(Regs, pc), W::B32),
-    FieldInfo::reg("exit thumb", offset_of!(Regs, thumb), W::B1),
-    FieldInfo::reg("va", offset_of!(Regs, va), W::B32),
-    FieldInfo::reg("jidx", offset_of!(Regs, jidx), W::B32),
-    FieldInfo::slot("frame budget", offset_of!(Head, budget)),
-    FieldInfo::slot("frame steps", Head::counter_offset(STEPS)),
-    FieldInfo::slot("frame counter 1", Head::counter_offset(INSTR)),
-    FieldInfo::slot("frame eighths", Head::counter_offset(CYCLES)),
-    FieldInfo::slot("frame reads", Head::counter_offset(READS)),
-    FieldInfo::slot("frame writes", Head::counter_offset(WRITES)),
-    FieldInfo::slot("frame folds", Head::counter_offset(FOLDS)),
-    FieldInfo::reg("lead", offset_of!(Regs, lead), W::B32),
-    FieldInfo::reg("nzx", offset_of!(Regs, nzx), W::B64),
-    FieldInfo::reg("psr", offset_of!(Regs, psr), W::B32),
-    FieldInfo::reg("held", offset_of!(Regs, held), W::B32),
-    FieldInfo::reg("caches", offset_of!(Regs, caches), W::B32),
-];
+pub const FIELDS: [FieldInfo; NF] = fields::<TLB_N>();
+
+/// The field table of the register file with a soft TLB of `N` entries.
+pub(crate) const fn fields<const N: usize>() -> [FieldInfo; NF] {
+    let r0 = offset_of!(RegsOf<N>, r);
+    [
+        FieldInfo::reg("r0", r0, W::B32),
+        FieldInfo::reg("r1", r0 + 4, W::B32),
+        FieldInfo::reg("r2", r0 + 8, W::B32),
+        FieldInfo::reg("r3", r0 + 12, W::B32),
+        FieldInfo::reg("r4", r0 + 16, W::B32),
+        FieldInfo::reg("r5", r0 + 20, W::B32),
+        FieldInfo::reg("r6", r0 + 24, W::B32),
+        FieldInfo::reg("r7", r0 + 28, W::B32),
+        FieldInfo::reg("r8", r0 + 32, W::B32),
+        FieldInfo::reg("r9", r0 + 36, W::B32),
+        FieldInfo::reg("r10", r0 + 40, W::B32),
+        FieldInfo::reg("r11", r0 + 44, W::B32),
+        FieldInfo::reg("r12", r0 + 48, W::B32),
+        FieldInfo::reg("sp", r0 + 52, W::B32),
+        FieldInfo::reg("lr", r0 + 56, W::B32),
+        FieldInfo::reg("r15", r0 + 60, W::B32),
+        FieldInfo::reg("nz", offset_of!(RegsOf<N>, nz), W::B32),
+        FieldInfo::reg("c", offset_of!(RegsOf<N>, c), W::B1),
+        FieldInfo::reg("v", offset_of!(RegsOf<N>, v), W::B1),
+        FieldInfo::reg("exit pc", offset_of!(RegsOf<N>, pc), W::B32),
+        FieldInfo::reg("exit thumb", offset_of!(RegsOf<N>, thumb), W::B1),
+        FieldInfo::reg("va", offset_of!(RegsOf<N>, va), W::B32),
+        FieldInfo::reg("jidx", offset_of!(RegsOf<N>, jidx), W::B32),
+        FieldInfo::slot("frame budget", offset_of!(Head, budget)),
+        FieldInfo::slot("frame steps", Head::counter_offset(STEPS)),
+        FieldInfo::slot("frame counter 1", Head::counter_offset(INSTR)),
+        FieldInfo::slot("frame eighths", Head::counter_offset(CYCLES)),
+        FieldInfo::slot("frame reads", Head::counter_offset(READS)),
+        FieldInfo::slot("frame writes", Head::counter_offset(WRITES)),
+        FieldInfo::slot("frame folds", Head::counter_offset(FOLDS)),
+        FieldInfo::reg("lead", offset_of!(RegsOf<N>, lead), W::B32),
+        FieldInfo::reg("nzx", offset_of!(RegsOf<N>, nzx), W::B64),
+        FieldInfo::reg("psr", offset_of!(RegsOf<N>, psr), W::B32),
+        FieldInfo::reg("held", offset_of!(RegsOf<N>, held), W::B32),
+        FieldInfo::reg("caches", offset_of!(RegsOf<N>, caches), W::B32),
+    ]
+}
 
 /// The TI925T guest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

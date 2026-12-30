@@ -53,7 +53,7 @@ use ngfxe_xlat_arm::front::{Block, FrontOptions, ResumeSite, Src, Window};
 use ngfxe_xlat_arm::guests::ArmGuest;
 use ngfxe_xlat_arm::ti915t::{Ports, Ti915t};
 use ngfxe_xlat_arm::ti925t::guest::{
-    FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, Regs, TLB_BITS, Ti925t, WRITES,
+    FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, RegsOf, TLB_N, Ti925t, WRITES,
 };
 use ngfxe_xlat_native::{Native, NativeOptions};
 
@@ -71,8 +71,8 @@ const USER: u32 = 0x10;
 /// A page's bytes.
 const PAGE_BYTES: u32 = 1 << PAGE;
 
-/// A die whose blocks are tried: its guest, and its interpreter's variant.
-trait Die: ArmGuest + Guest<Regs = Regs> {
+/// A die whose blocks are tried: its guest, with a soft TLB of `N` entries, and its interpreter's variant.
+trait Die<const N: usize>: ArmGuest + Guest<Regs = RegsOf<N>> {
     type Core: CoreVariant;
     const NAME: &'static str;
     /// Its blocks take `MRS` and `MSR` of the CPSR and the cache operations, and hold N and Z both set.
@@ -80,50 +80,50 @@ trait Die: ArmGuest + Guest<Regs = Regs> {
     /// Its blocks wait for the memory as the core's caches say.
     const CACHED: bool = false;
     /// The ports of a run: the twin's, where the blocks ask a core, else ones that hold no device.
-    fn ports(twin: &mut Twin<Self>) -> &mut Self::Ports<'_>;
+    fn ports(twin: &mut Twin<Self, N>) -> &mut Self::Ports<'_>;
     /// The core's whole state, its caches' with it, where the blocks ask it.
-    fn saved(_: &mut Cpu<Self>) -> Vec<u8> {
+    fn saved(_: &mut Cpu<Self, N>) -> Vec<u8> {
         Vec::new()
     }
     /// The core takes that state.
-    fn take(_: &mut Cpu<Self>, _: &[u8]) {}
+    fn take(_: &mut Cpu<Self, N>, _: &[u8]) {}
     /// The frame's part brought up to date with the core's caches.
-    fn follow(_: &mut Twin<Self>) {}
+    fn follow(_: &mut Twin<Self, N>) {}
 }
 
-impl Die for Ti925t {
+impl Die<TLB_N> for Ti925t {
     type Core = Ti925tLe;
     const NAME: &'static str = "TI925T";
     const STATUS: bool = false;
-    fn ports(twin: &mut Twin<Self>) -> &mut () {
+    fn ports(twin: &mut Twin<Self, TLB_N>) -> &mut () {
         &mut twin.none
     }
 }
 
-impl Die for Ti915t {
+impl Die<TLB_N> for Ti915t {
     type Core = Ti915tLe;
     const NAME: &'static str = "TI915T";
     const STATUS: bool = true;
-    fn ports(twin: &mut Twin<Self>) -> &mut (dyn Ports + '_) {
+    fn ports(twin: &mut Twin<Self, TLB_N>) -> &mut (dyn Ports + '_) {
         &mut twin.none
     }
 }
 
-impl Die for Cached {
+impl Die<{ cached::TLB_N }> for Cached {
     type Core = Ti925tPagesLe;
     const NAME: &'static str = "TI925T with its caches' time";
     const STATUS: bool = true;
     const CACHED: bool = true;
-    fn ports(twin: &mut Twin<Self>) -> &mut (dyn cached::Ports + '_) {
+    fn ports(twin: &mut Twin<Self, { cached::TLB_N }>) -> &mut (dyn cached::Ports + '_) {
         twin
     }
-    fn saved(cpu: &mut Cpu<Self>) -> Vec<u8> {
+    fn saved(cpu: &mut Cpu<Self, { cached::TLB_N }>) -> Vec<u8> {
         save("core", cpu).expect("a core saves")
     }
-    fn take(cpu: &mut Cpu<Self>, state: &[u8]) {
+    fn take(cpu: &mut Cpu<Self, { cached::TLB_N }>, state: &[u8]) {
         load("core", cpu, state).expect("and loads");
     }
-    fn follow(twin: &mut Twin<Self>) {
+    fn follow(twin: &mut Twin<Self, { cached::TLB_N }>) {
         twin.cpu.ready_changes(&mut |at, word| twin.part.words[at] = word);
         assert_eq!(twin.part.words[..], *twin.cpu.caches().ready_words());
     }
@@ -131,8 +131,8 @@ impl Die for Cached {
 
 /// The core a run's blocks ask for their waits, and that the run lands in; its bus, which counts the memory's time; the
 /// frame's part between the runs.
-struct Twin<D: Die> {
-    cpu: Cpu<D>,
+struct Twin<D: Die<N>, const N: usize> {
+    cpu: Cpu<D, N>,
     bus: Bus,
     part: D::Part,
     none: (),
@@ -142,8 +142,8 @@ struct Twin<D: Die> {
     asked: u64,
 }
 
-impl<D: Die> Twin<D> {
-    fn new() -> Twin<D> {
+impl<D: Die<N>, const N: usize> Twin<D, N> {
+    fn new() -> Twin<D, N> {
         Twin {
             cpu: Arm::new(),
             bus: Bus::default(),
@@ -155,7 +155,7 @@ impl<D: Die> Twin<D> {
     }
 
     /// The run of `b` that left at `site` with `counts` lands in the core.
-    fn land(&mut self, x: &Machine, b: &Block, (site, counts): (u16, [u64; NCTR])) {
+    fn land(&mut self, x: &Machine<N>, b: &Block, (site, counts): (u16, [u64; NCTR])) {
         let g = &x.regs;
         let (pc, thumb) = match b.exits[usize::from(site)].pc {
             Some(pc) => (pc, b.exit_thumb(site)),
@@ -174,7 +174,7 @@ impl<D: Die> Twin<D> {
     }
 }
 
-impl cached::Ports for Twin<Cached> {
+impl cached::Ports for Twin<Cached, { cached::TLB_N }> {
     fn starts(&mut self, before: u64) {
         self.before = before;
     }
@@ -356,7 +356,7 @@ impl ArmBus for Bus {
 
 impl ngfxe_emu_core::StepCrossing for Bus {}
 
-type Cpu<D> = Arm<<D as Die>::Core, Bus>;
+type Cpu<D, const N: usize> = Arm<<D as Die<N>>::Core, Bus>;
 
 /// Vector `t`'s state in the interpreter's registers (as `ngfxe-cpu-arm`'s own test lays it), r15 the instruction's
 /// address.
@@ -444,9 +444,9 @@ const SLOTS: usize = 0x10_0000;
 /// ... and the journal's.
 const JOURNAL: usize = 0x8_0000;
 
-struct Machine {
+struct Machine<const N: usize> {
     arena: Vec<u8>,
-    regs: Box<Regs>,
+    regs: Box<RegsOf<N>>,
     /// The pages mapped but the journal's, each with its place.
     pages: Vec<(u32, usize)>,
     /// [`Die::STATUS`].
@@ -455,11 +455,11 @@ struct Machine {
     held: u32,
 }
 
-impl Machine {
-    fn new<D: Die>() -> Machine {
+impl<const N: usize> Machine<N> {
+    fn new<D: Die<N>>() -> Machine<N> {
         Machine {
             arena: vec![0u8; D::MEM.bytes()],
-            regs: Regs::boxed(),
+            regs: RegsOf::boxed(),
             pages: Vec::new(),
             status: D::STATUS,
             held: 0,
@@ -467,7 +467,7 @@ impl Machine {
     }
 
     fn entry(&mut self, va: u32) -> &mut TlbEntry {
-        &mut self.regs.tlb[((va >> PAGE) as usize) & ((1 << TLB_BITS) - 1)]
+        &mut self.regs.tlb[((va >> PAGE) as usize) & (N - 1)]
     }
 
     fn set(&mut self, va: u32, at: usize, write: bool) {
@@ -567,11 +567,11 @@ impl Machine {
 
 /// `b` run on `e` from its start or a resume point within `budget` eighths of a cycle: the exit site and the counters as
 /// a dispatcher hands them back.
-fn run_on<D: Die, E: Executor<D>>(
+fn run_on<D: Die<N>, E: Executor<D>, const N: usize>(
     e: &mut E,
     b: &Block,
-    x: &mut Machine,
-    twin: &mut Twin<D>,
+    x: &mut Machine<N>,
+    twin: &mut Twin<D, N>,
     from: Option<&ResumeSite>,
     budget: u64,
 ) -> (u16, [u64; NCTR]) {
@@ -590,7 +590,7 @@ fn run_on<D: Die, E: Executor<D>>(
             regs: &mut x.regs,
             mem: &mut x.arena,
             frame: &mut frame,
-            ports: <D as ArmGuest>::ports(<D as Die>::ports(twin), owed[CYCLES] as u64),
+            ports: <D as ArmGuest>::ports(<D as Die<N>>::ports(twin), owed[CYCLES] as u64),
             writes: None,
             lookup: None,
         },
@@ -602,7 +602,7 @@ fn run_on<D: Die, E: Executor<D>>(
 }
 
 /// The desktop executor, its blocks compiled as they are asked for.
-fn native<D: Die>() -> Native<D> {
+fn native<D: Die<N>, const N: usize>() -> Native<D> {
     Native::new(NativeOptions {
         chain: false,
         threads: 1,
@@ -613,8 +613,8 @@ fn native<D: Die>() -> Native<D> {
 
 /// How the run of `b` that left at `site` with `counts` differs from the interpreter's `steps` steps from `before` to
 /// `after` over `bus` (`time`: what they took): empty where in nothing.
-fn differences(
-    x: &Machine,
+fn differences<const N: usize>(
+    x: &Machine<N>,
     b: &Block,
     (site, counts): (u16, [u64; NCTR]),
     before: &ArchRegs,
@@ -846,10 +846,10 @@ fn lay(t: &Test, thumb: bool) -> Memory {
     m
 }
 
-fn vector<D: Die>(
+fn vector<D: Die<N>, const N: usize>(
     t: &Test,
-    x: &mut Machine,
-    (cpu, twin): (&mut Cpu<D>, &mut Twin<D>),
+    x: &mut Machine<N>,
+    (cpu, twin): (&mut Cpu<D, N>, &mut Twin<D, N>),
     native: Option<&mut Native<D>>,
 ) -> Outcome {
     let thumb = t.initial[V_CPSR] & T != 0;
@@ -910,7 +910,7 @@ fn vector<D: Die>(
     x.clear();
     let ran = loop {
         x.enter(&before, 0, &mem);
-        let ran = run_on::<D, _>(&mut Safe::new(), &b, x, twin, None, 1);
+        let ran = run_on::<D, _, _>(&mut Safe::new(), &b, x, twin, None, 1);
         let side = b.exits[usize::from(ran.0)].kind == ExitKind::Side;
         if !(side && x.map(x.regs.va, true)) {
             break ran;
@@ -919,7 +919,7 @@ fn vector<D: Die>(
     if let Some(n) = native {
         let safe = x.left();
         x.enter(&before, 0, &mem);
-        if run_on::<D, _>(n, &b, x, twin, None, 1) != ran || x.left() != safe {
+        if run_on::<D, _, _>(n, &b, x, twin, None, 1) != ran || x.left() != safe {
             return wrong("the desktop executor leaves another state than the safe one");
         }
     }
@@ -948,7 +948,7 @@ fn vector<D: Die>(
 
 #[test]
 fn singlestep_through_the_ti925t_front_end() {
-    vectors::<Ti925t>(&[
+    vectors::<Ti925t, _>(&[
         "arm_cdp",
         "arm_mcr_mrc",
         "arm_mrs",
@@ -964,7 +964,7 @@ fn singlestep_through_the_ti925t_front_end() {
 
 #[test]
 fn singlestep_through_the_ti915t_front_end() {
-    vectors::<Ti915t>(&[
+    vectors::<Ti915t, _>(&[
         "arm_cdp",
         "arm_stc_ldc",
         "arm_swi",
@@ -976,15 +976,15 @@ fn singlestep_through_the_ti915t_front_end() {
 
 /// Every vector of each file: none differs from the interpreter, every form that translates does (`no_file`: the files of
 /// which none does), every side exit has its reason and leaves the state as it found it.
-fn vectors<D: Die>(no_file: &[&str]) {
+fn vectors<D: Die<N>, const N: usize>(no_file: &[&str]) {
     let Some(dir) = dataset(&format!("singlestep_ti925t on the {}", D::NAME)) else {
         return;
     };
     let cap = cap();
     let mut x = Machine::new::<D>();
-    let mut cpu: Cpu<D> = Arm::new();
-    let mut twin = Twin::<D>::new();
-    let mut native = native::<D>();
+    let mut cpu: Cpu<D, N> = Arm::new();
+    let mut twin = Twin::<D, N>::new();
+    let mut native = native::<D, _>();
     let mut table = format!(
         "{:<30} {:>8} {:>10} {:>6} {:>9} {:>8}  kept by the interpreter\n",
         "file", "vectors", "translated", "wrong", "side exit", "refused"
@@ -1001,7 +1001,7 @@ fn vectors<D: Die>(no_file: &[&str]) {
             row[0] += 1;
             let n = (i as u64).is_multiple_of(NATIVE_EVERY).then_some(&mut native);
             let on_native = u64::from(n.is_some());
-            match vector::<D>(t, &mut x, (&mut cpu, &mut twin), n) {
+            match vector::<D, _>(t, &mut x, (&mut cpu, &mut twin), n) {
                 Outcome::Same => {
                     row[1] += 1;
                     n_native += on_native;
@@ -1222,24 +1222,24 @@ fn thumb_insn(g: &mut Rng) -> u16 {
 
 #[test]
 fn random_code_through_the_ti925t_front_end() {
-    random_code::<Ti925t>(0x0925_7E57);
+    random_code::<Ti925t, _>(0x0925_7E57);
 }
 
 #[test]
 fn random_code_through_the_ti915t_front_end() {
-    random_code::<Ti915t>(0x0915_7E57);
+    random_code::<Ti915t, _>(0x0915_7E57);
 }
 
 #[test]
 fn random_code_with_the_caches_time() {
-    random_code::<Cached>(0x0C0D_7E57);
+    random_code::<Cached, _>(0x0C0D_7E57);
 }
 
 /// The boot code's page.
 const BOOT: u32 = 0x0070_0000;
 
 /// The core's MMU on over the bus's tables and its caches as `control` says (c1), whatever they held gone.
-fn boot<D: Die>(cpu: &mut Cpu<D>, bus: &mut Bus, control: u32) {
+fn boot<D: Die<N>, const N: usize>(cpu: &mut Cpu<D, N>, bus: &mut Bus, control: u32) {
     // MCR p15: c1 (off), c2, c3, c8 and c7 (all entries, all lines), c1; a branch to itself drops what was fetched before
     let code = [
         0xEE01_4F10,
@@ -1280,7 +1280,7 @@ fn elsewhere(g: &mut Rng) -> (ngfxe_cpu_arm::Use, u32, u32) {
 
 /// A block at `pc` of the code in `mem`, made with options at random; its stops, its entries and the places whose
 /// transfers ask the devices are at random too.
-fn any_block<D: Die>(
+fn any_block<D: Die<N>, const N: usize>(
     g: &mut Rng,
     mem: &Memory,
     win: Window,
@@ -1317,17 +1317,17 @@ fn any_block<D: Die>(
 /// from the interpreter's state within a budget of eighths and held to as many of its steps, each of which started
 /// below the budget; an instruction no block takes is the interpreter's. The TI915T's have its status forms too, some of
 /// the interrupt lines up: no step of a run may let one in.
-fn random_code<D: Die>(seed: u64) {
+fn random_code<D: Die<N>, const N: usize>(seed: u64) {
     /// The programs, and the steps each runs at most.
     const PROGRAMS: u64 = 100;
     const STEPS_EACH: u64 = 400;
     let seed = Rng::seed_from_env(seed);
     let g = &mut Rng::seeded(seed);
     let mut x = Machine::new::<D>();
-    let mut cpu: Cpu<D> = Arm::new();
-    let mut twin = Twin::<D>::new();
-    let mut spare = Twin::<D>::new();
-    let mut native = native::<D>();
+    let mut cpu: Cpu<D, N> = Arm::new();
+    let mut twin = Twin::<D, N>::new();
+    let mut spare = Twin::<D, N>::new();
+    let mut native = native::<D, _>();
     let (mut runs, mut translated, mut alone) = (0u64, 0u64, 0u64);
     let (mut resumed, mut journaled, mut on_native) = (0u64, 0u64, 0u64);
     // in translated runs: the steps that moved a mask, those with N and Z both set, the cache operations; the runs that
@@ -1385,8 +1385,8 @@ fn random_code<D: Die>(seed: u64) {
             let off = |g: &mut Rng, bit: u32| if g.chance(15) { bit } else { 0 };
             let control = 0x100D & !(off(g, 4) | off(g, 8));
             twin.bus = bus.clone();
-            boot::<D>(&mut cpu, &mut bus, control);
-            boot::<D>(&mut twin.cpu, &mut twin.bus, control);
+            boot::<D, _>(&mut cpu, &mut bus, control);
+            boot::<D, _>(&mut twin.cpu, &mut twin.bus, control);
             cpu.regs_mut().r[15] = 0;
         }
         // the interrupt lines that are up, as the masks that keep them out
@@ -1450,7 +1450,7 @@ fn random_code<D: Die>(seed: u64) {
             } else if resume.is_some() {
                 resume
             } else {
-                any_block::<D>(g, &bus.mem, win, (before.r[15], in_thumb))
+                any_block::<D, _>(g, &bus.mem, win, (before.r[15], in_thumb))
             };
             let Some((b, o, from)) = made else {
                 cpu.run_step(&mut bus);
@@ -1479,7 +1479,7 @@ fn random_code<D: Die>(seed: u64) {
                 D::follow(&mut spare);
             }
             let asked = twin.asked;
-            let ran = run_on::<D, _>(&mut Safe::new(), &b, &mut x, &mut twin, from.as_ref(), budget);
+            let ran = run_on::<D, _, _>(&mut Safe::new(), &b, &mut x, &mut twin, from.as_ref(), budget);
             ready += u64::from(D::CACHED && twin.asked == asked);
             let (n, kind) = (ran.1[STEPS], b.exits[usize::from(ran.0)].kind);
             let what = || {
@@ -1495,7 +1495,7 @@ fn random_code<D: Die>(seed: u64) {
             if on_the_desktop {
                 let safe = x.left();
                 x.enter(&before, jidx, &bus.mem);
-                let same = run_on::<D, _>(&mut native, &b, &mut x, &mut spare, from.as_ref(), budget) == ran;
+                let same = run_on::<D, _, _>(&mut native, &b, &mut x, &mut spare, from.as_ref(), budget) == ran;
                 assert!(
                     same && x.left() == safe,
                     "{}: the desktop executor leaves another state",
@@ -1536,7 +1536,7 @@ fn random_code<D: Die>(seed: u64) {
             assert!(d.is_empty(), "{}:{d}", what());
             if D::CACHED {
                 let same = D::saved(&mut twin.cpu) == D::saved(&mut cpu) && twin.bus.row == bus.row;
-                let of = |c: &Cpu<D>, b: &Bus| (c.count(), c.memory().1, c.counts().steps, b.row);
+                let of = |c: &Cpu<D, N>, b: &Bus| (c.count(), c.memory().1, c.counts().steps, b.row);
                 assert!(
                     same,
                     "{}: the cores differ after the run: count, memory done, steps, row {:?}/{:?}",
@@ -1593,7 +1593,14 @@ fn random_code<D: Die>(seed: u64) {
 /// eighths (`states`, the interpreter's before each step and after the last, with the eighths before it; `owed` the
 /// steps and the eighths of the block before a resumed run's first), each store's address and width the interpreter's,
 /// and the old values undoing the run's stores to the memory before it.
-fn journal(x: &Machine, states: &[(ArchRegs, u64)], bus: &Bus, memory: &Memory, jidx: u32, owed: (u32, u64)) -> String {
+fn journal<const N: usize>(
+    x: &Machine<N>,
+    states: &[(ArchRegs, u64)],
+    bus: &Bus,
+    memory: &Memory,
+    jidx: u32,
+    owed: (u32, u64),
+) -> String {
     let (owed, owed_units) = owed;
     let mut d = String::new();
     let word = |e: u32, k: u32| x.word(JOURNAL + (e * JENTRY + 4 * k) as usize);

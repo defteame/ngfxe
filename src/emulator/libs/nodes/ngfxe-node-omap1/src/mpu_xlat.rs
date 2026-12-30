@@ -48,10 +48,10 @@ use ngfxe_cpu_arm::TablePage;
 use ngfxe_emu_core::StoreId;
 use ngfxe_xlat::exec::Executor;
 use ngfxe_xlat::mem::TlbEntry;
-use ngfxe_xlat_arm::cached::{ARENA, Cached};
+use ngfxe_xlat_arm::cached::{ARENA, Cached, Regs, TLB_N};
 use ngfxe_xlat_arm::dispatch::{DispatchOptions, Dispatcher};
 use ngfxe_xlat_arm::front::Window;
-use ngfxe_xlat_arm::ti925t::guest::{JPAGES, JVA, PAGE, Regs, TLB_N};
+use ngfxe_xlat_arm::ti925t::guest::{JPAGES, JVA, PAGE};
 
 use crate::fabric::Fab;
 use crate::map::MEMORIES;
