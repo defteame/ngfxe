@@ -47,6 +47,11 @@ pub trait Host {
     /// Seconds since 1970 (the system's clock, the browser's `Date.now()`): `rtc.txt`'s `saved_unix`, the snapshots'
     /// names.
     fn unix(&self) -> i64;
+    /// The computer's time zone now: minutes east of UTC, daylight saving included, and how many of them are daylight
+    /// saving. UTC unless the host says.
+    fn zone(&self) -> (i32, i32) {
+        (0, 0)
+    }
     /// An event for the page (`ngfxe_app_proto::protocol`).
     fn post(&mut self, e: PageEvent);
     /// A frame of one of the phone's displays, for the page's canvas of that display (drawn into it in the browser, sent

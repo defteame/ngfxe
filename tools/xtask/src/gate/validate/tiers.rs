@@ -1430,6 +1430,7 @@ nor-dump default
 internet default upp
 features-wd2-internet default wd2
 operator-settings default upp
+left-alone default upp
 parity-ab default-only
 parity-ab-long long-twin
 replay-trial default upp
@@ -1512,6 +1513,7 @@ lle-gprs long upp
 features-wd2-liveness long wd2
 features-wd2-network long wd2
 features-operator-settings long
+features-left-alone long
 features-wd2-internet-long long wd2
 features-wd2-profile long wd2
 features-wd2-alarm long wd2

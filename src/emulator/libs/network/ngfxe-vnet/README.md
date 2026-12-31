@@ -14,14 +14,18 @@ two modes.
 - `Vnet`: the network, behind `ngfxe_um::AirL2` (`--net` sets the cell's fields; `--net off` takes it off the air).
   Its clock advances only through `AirL2::clock`, and the session's network pump (`Vnet::pump`) fires the host
   script's events (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-  `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`).
+  `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`, `--time-in`).
 - `msc`: after each registration, MM INFORMATION with the network's names and, unless `time=off`, its time: the local
   time zone, the universal time with it and the daylight saving (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12). The network's
   clock is a start (`clock=`; 2026-01-01 00:00 UTC by default, the computer's clock in the apps) plus the machine's
   clock, in `zone=` with `dst=` hours of daylight saving; the text messages' time stamps read it too. The phones set
   their clock from 10.5.3.9 where their Auto-update of date and time is On or, after asking, Confirm first [C:run]:
   Nokia's phones left their factory with it Off, ngfxe's factory makes them with it On. The start and the zone are the
-  run's input, not snapshot facts.
+  run's input, not snapshot facts. The host may set the clock anew while the phone runs (`--time-in`; the apps do it
+  after the phone stood still for a minute or more). A phone in the network is told by another MM INFORMATION before the
+  release of the next connection that ends (24.008 4.3.6), and is paged for one unless the host says to wait. One with a
+  data connection isn't paged: GMM INFORMATION tells it there (4.7.12), and the connection goes on. The apps give the
+  clock at once without a page, and with one when nobody uses the phone.
 - A call for the phone is paged for, or, where the phone is on a signalling channel already, set up on that connection
   (24.008 4.5.1.3.1). So a call that comes in the middle of a message of several parts shows at once: the part on its way
   ends beside it, and the others come once the call is up. A phone that doesn't confirm it there is paged for it once the

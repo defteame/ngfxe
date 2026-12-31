@@ -66,7 +66,7 @@ pub struct WorldOptions {
     /// The cell; `None` is `--net off`: the network is still built and saves its sections, but no cell is on the air.
     pub cell: Option<VnetCell>,
     /// The host's script (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-    /// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`), in the order given.
+    /// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`, `--time-in`), in the order given.
     pub host_events: Vec<HostEv>,
     /// What the operator knows of the phone: the settings it is sent over the air.
     pub handset: Handset,
@@ -118,7 +118,7 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
         net.host_add(e).map_err(|_| {
             NodeRefusal(String::from(
                 "too many --sms-in/--call-in/--hangup/--settings-in/--service-in/--broadcast-in/--port-in/--smart-in/\
-                 --flash-in/--position-in",
+                 --flash-in/--position-in/--time-in",
             ))
         })?;
     }
@@ -187,7 +187,7 @@ fn own_code_network(
         net.host_add(e).map_err(|_| {
             NodeRefusal(String::from(
                 "too many --sms-in/--call-in/--hangup/--settings-in/--service-in/--broadcast-in/--port-in/--smart-in/\
-                 --flash-in/--position-in",
+                 --flash-in/--position-in/--time-in",
             ))
         })?;
     }
@@ -479,6 +479,8 @@ impl AnyNode {
             calls_lost: s.calls_lost,
             takes_positions: s.takes_positions,
             programs_wait: s.programs_wait,
+            time_due: s.time_due,
+            data: s.data,
             position: s.position.into(),
         })
     }

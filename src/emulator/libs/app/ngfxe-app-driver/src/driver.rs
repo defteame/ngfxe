@@ -59,6 +59,7 @@
 mod again;
 mod card;
 mod census;
+mod clock;
 pub use census::{KeyStats, RingCarry};
 mod events;
 mod files;
@@ -409,6 +410,8 @@ pub struct Phone<E: Opens> {
     /// The wall time the last step ended at and what followed it, since the last [`Phone::anchor`]: where the time
     /// between two steps the report's parts measure starts ([`SliceParts`](ngfxe_app_proto::protocol::SliceParts)).
     step_end: Option<(u64, Between)>,
+    /// When the phone ran last, by the computer's clock, and whether it is owed the time ([`Phone::look_clock`]).
+    awake: clock::Awake,
     /// What a yield has cost lately, wall microseconds ([`Phone::turn_us`]).
     yield_cost_us: u64,
     /// The folder's snapshots and the names used in it.
@@ -714,6 +717,7 @@ impl<E: Opens> Phone<E> {
             last_stats_at: 0,
             last_slice_end: None,
             step_end: None,
+            awake: clock::Awake::new(restoring),
             yield_cost_us: 0,
             book: SnapshotBook::new(snapshots, own_ring),
             stats: Box::default(),
@@ -1064,12 +1068,17 @@ impl<E: Opens> Phone<E> {
         }
     }
 
+    /// Whether the slice's sound, not handed on yet, is one a person hears.
+    fn sounds(&self) -> bool {
+        self.pcm.iter().any(|s| s.unsigned_abs() > takes::FLOOR)
+    }
+
     /// After a slice of a fast start, its sound not handed on yet: how the phone runs from here.
     fn look_start<H: Host>(&mut self, h: &mut H) {
         if !self.start.going() {
             return;
         }
-        let sounds = self.pcm.iter().any(|s| s.unsigned_abs() > takes::FLOOR);
+        let sounds = self.sounds();
         let heard = sounds || self.last_status.vibra;
         if heard && self.start.fast() {
             if sounds && self.tail == Tail::Over {
@@ -1100,6 +1109,7 @@ impl<E: Opens> Phone<E> {
         }
         if !self.start.going() {
             let (at, ahead) = (self.s.status().guest_us / 1_000_000, self.start.ahead_s());
+            self.awake.ran_ahead(ahead);
             self.log(
                 h,
                 vec![format!("fast start  over at {at} s, its clock {ahead} s ahead")],
@@ -1227,6 +1237,7 @@ impl<E: Opens> Phone<E> {
     /// Brings the phone into the position `at`: the switch moves at the next step, and the status tells the position
     /// from it. The face lists the board's positions, so there is one of that number.
     fn move_to(&mut self, at: usize) {
+        self.awake.used();
         if let Some(pose) = self.s.poses().get(at) {
             self.s
                 .command(Command::Pose(ngfxe_emu_proto::common::PoseId(pose.id.to_owned())));
@@ -1237,6 +1248,7 @@ impl<E: Opens> Phone<E> {
         for e in self.input.take_edges() {
             if let Some(c) = edge_command(&self.face, e) {
                 self.stats.key_edges += 1;
+                self.awake.used();
                 if let Command::Key { key, down } = c {
                     self.pressed |= down;
                     // the person has the power key in hand: theirs from here on
@@ -1247,6 +1259,7 @@ impl<E: Opens> Phone<E> {
         }
         for Touch { display, x, y, down } in self.pen.take() {
             self.pressed |= down;
+            self.awake.used();
             let display = DisplayId(display);
             self.s.command(Command::Pointer { display, x, y, down });
         }
@@ -1663,6 +1676,7 @@ impl<E: Opens> Phone<E> {
             // what the snapshot kept of a position request is no answer to one of before
             self.position = PositionRequest::None;
             self.start.elsewhere();
+            self.awake.elsewhere();
             let steps = self.s.steps();
             self.log(h, vec![format!("restored  {path} at step {steps} (the window)")]);
             Self::notice(h, Notice::info("Snapshot loaded"));
@@ -1703,6 +1717,7 @@ impl<E: Opens> Phone<E> {
             self.step_end = None;
             return self.paused_next(h);
         }
+        self.look_clock(h);
         self.open_links(h);
         if let Some(next) = self.held(h) {
             return next;
@@ -1876,6 +1891,9 @@ impl<E: Opens> Phone<E> {
         self.side.clear();
         self.s.drain_sound(&mut self.pcm, &mut self.side);
         self.stats.driver.audio.produced += self.pcm.len() as u64;
+        if self.sounds() {
+            self.awake.used();
+        }
         self.look_start(h);
         // the model ring hears every slice's sound as made, sound on or off, never at full speed
         let hands_on = self.hands_on();

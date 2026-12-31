@@ -25,6 +25,7 @@ use ngfxe_gsm::sms::ADDR_MAX;
 use ngfxe_gsm::tdma;
 use ngfxe_um::{AirClock, AirL2, BLOCK_BYTES, Cs, L2Block, NOISE_DBM, PdchBlock, UmBlock, UmChan};
 
+use crate::clock::Given;
 use crate::gprs::Gprs;
 use crate::host::HostEv;
 use crate::smsc::{FromPhone, HeldSms, SMS_Q};
@@ -423,6 +424,8 @@ pub struct Vnet {
     /// clock from a snapshot), from which a given clock counts ([`crate::VnetCell::start_given`]). The run's input,
     /// not saved.
     pub run_from: Option<u64>,
+    /// The times the host gave while the phone ran, in their order (the run's input, never saved).
+    pub given: Vec<Given>,
 
     /// BCCH blocks sent.
     pub n_bcch: u32,
@@ -505,6 +508,11 @@ pub struct NetStatus<'a> {
     pub takes_positions: Option<bool>,
     /// Whether what is sent for the phone's programs now waits until they are up ([`Vnet::programs_wait`]).
     pub programs_wait: bool,
+    /// Whether the phone has yet to hear a time the host gave while it ran
+    /// ([`HostKind::Time`](ngfxe_emu_core::surface::HostKind::Time)).
+    pub time_due: bool,
+    /// Whether the phone has a data connection: a PDP context.
+    pub data: bool,
     /// What became of the last one.
     pub position: crate::position::Fate,
 }
@@ -689,6 +697,7 @@ impl Vnet {
             host_through: 0,
             now: 0,
             run_from: None,
+            given: Vec::new(),
             n_bcch: 0,
             n_ccch: 0,
             n_rach: 0,
@@ -765,6 +774,8 @@ impl Vnet {
             calls_lost: self.calls_lost,
             takes_positions: self.takes_positions(),
             programs_wait: self.programs_wait(),
+            time_due: self.time_due(),
+            data: self.user_plane.sm.any_active(),
             position: self
                 .services
                 .as_deref()

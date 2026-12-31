@@ -1892,6 +1892,23 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .of("upp"),
+    // each product's newest build, nobody using it, hears the time by itself after the computer slept (left_alone): two to
+    // five minutes of its time each
+    Row::new(
+        "left-alone",
+        "each phone left alone hears the time after the computer slept (left_alone)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["left_alone"],
+            args: &["--ignored"],
+            threads: Threads::Quota,
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    )
+    .of("upp"),
     // the A/B (super::ab): the default tier's, and its long twin with the snapshot plans
     Row::new(
         "parity-ab",
@@ -3167,6 +3184,29 @@ pub(super) static STEPS: &[Row] = &[
             ],
             "the operator's settings no longer come to a new phone, come again at a later start, are lost when the phone \
              is switched off before they arrive, or do not come when they are asked for",
+        ),
+    ),
+    // left-alone for the families with a feature of their own
+    Row::new(
+        "features-left-alone",
+        "each phone of the tiku, wd2 and upp-omap1 families left alone hears the time after the computer slept \
+         (left_alone)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku,wd2,upp-omap1",
+                "--test",
+                "left_alone",
+                "--locked",
+            ],
+            "a phone nobody uses is not told the time after the computer slept: its display's light no longer goes out by \
+             itself, its idle screen moves, or it doesn't answer the page or take the time",
         ),
     ),
     // the wd2 family's internet row in its other settings (features-wd2-internet has the first): the content as served,

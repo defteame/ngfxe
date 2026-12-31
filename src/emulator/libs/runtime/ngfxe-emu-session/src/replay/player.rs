@@ -47,6 +47,7 @@ pub fn is_network(r: &ReplayRecord) -> bool {
                 | Command::SmartIn { .. }
                 | Command::FlashIn { .. }
                 | Command::PositionIn { .. }
+                | Command::TimeIn { .. }
         )
     )
 }

@@ -271,6 +271,10 @@ pub struct CellOptions {
     /// default, and nothing without the mail service ([`CellOptions::mailbox_on`]). No `--net` key: `ngfxe run
     /// --mailbox` and the apps set it.
     pub mailbox: bool,
+    /// The host may set the network's clock anew while the phone runs ([`NetHost::Time`],
+    /// [`crate::api::Command::TimeIn`]), as after a time in which the phone stood still. Off by default. No `--net` key:
+    /// `--time-in` and the apps set it.
+    pub clock_again: bool,
     /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
     pub time: NetTime,
     /// `settings=on` (the default) or `off`: the operator sends the phone its settings by itself after it first
@@ -437,6 +441,7 @@ impl Default for CellOptions {
             mail: false,
             sync: false,
             mailbox: false,
+            clock_again: false,
             time: NetTime::default(),
             settings: true,
             push: false,
@@ -567,6 +572,18 @@ pub enum NetHost {
         notice: Notice,
         /// Who asks: a number or a name, as a text's sender ([`crate::sms::sender`]).
         from: String,
+    },
+    /// `--time-in STEP:CLOCK[,ZONE[,DST[,wait]]]`: the network's clock is set anew, and a phone in the network is told
+    /// (the network needs [`CellOptions::clock_again`], which the flag switches on).
+    Time {
+        /// The time, in seconds since 1970-01-01 00:00 UTC, as [`NetTime::clock`].
+        clock: u64,
+        /// The local time zone, as [`NetTime::zone_q`].
+        zone_q: i8,
+        /// The hours of daylight saving in it, as [`NetTime::dst`].
+        dst: u8,
+        /// Whether the phone is paged for it. Otherwise it is told at the end of the connection it has next.
+        page: bool,
     },
 }
 

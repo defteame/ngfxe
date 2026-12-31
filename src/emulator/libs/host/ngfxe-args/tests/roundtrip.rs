@@ -151,7 +151,7 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         let n = r.range(1, 20);
         format!("{plus}{}", digits(r, n))
     };
-    let what = match r.below(11) {
+    let what = match r.below(12) {
         4 => NetHost::HangupOf { peer: from(r) },
         5 => {
             let opens = r.chance(30);
@@ -191,6 +191,12 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         10 => NetHost::Position {
             notice: Notice::ALL[r.below(3) as usize],
             from: from(r),
+        },
+        11 => NetHost::Time {
+            clock: r.range(NetTime::CLOCK_MIN, NetTime::CLOCK_MAX),
+            zone_q: r.below(105) as i8 - 48,
+            dst: r.below(3) as u8,
+            page: r.chance(50),
         },
         3 => NetHost::Settings {
             format: if r.chance(50) {
@@ -245,6 +251,7 @@ fn options(r: &mut Rng, valid_late: bool) -> SessionOptions {
             NetHost::Service { .. } | NetHost::Port { .. } | NetHost::Smart { .. } | NetHost::Flash { .. }
         );
         o.net.cell.broadcast |= matches!(e.what, NetHost::Broadcast { .. });
+        o.net.cell.clock_again |= matches!(e.what, NetHost::Time { .. });
         o.net.host.push(e);
     }
     if r.chance(40) {

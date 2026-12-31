@@ -12,7 +12,7 @@ use ngfxe_emu_core::surface::{Applied, FrameSource, HostEvent, HostKind, Input, 
 use ngfxe_emu_core::{Diag, NodeId, StepNode};
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::common::{DisplayId, PlugAt};
-use ngfxe_emu_proto::options::{NetHost, NetHostEvent};
+use ngfxe_emu_proto::options::{NetHost, NetHostEvent, NetTime};
 use ngfxe_emu_proto::payload::{Shot, ShotCause};
 use ngfxe_emu_script::fbus::pc::{DEV_PC, Dialect, ScriptedPc};
 use ngfxe_emu_script::fbus::{FbusPc, PcCounts, PcMsg};
@@ -103,6 +103,20 @@ pub(crate) fn with_host<R>(e: &NetHostEvent, f: impl FnOnce(&HostEvent<'_>) -> R
         NetHost::Smart { from, kind, content } => (HostKind::Smart(*kind), from.as_str(), content.as_str()),
         NetHost::Flash { from, text } => (HostKind::Flash, from.as_str(), text.as_str()),
         NetHost::Position { notice, from } => (HostKind::Position { notice: *notice }, from.as_str(), ""),
+        NetHost::Time {
+            clock,
+            zone_q,
+            dst,
+            page,
+        } => {
+            let time = HostKind::Time {
+                seconds: clock.saturating_sub(NetTime::CLOCK_MIN),
+                zone_q: *zone_q,
+                dst: *dst,
+                page: *page,
+            };
+            (time, "", "")
+        }
     };
     f(&HostEvent {
         at: e.at,

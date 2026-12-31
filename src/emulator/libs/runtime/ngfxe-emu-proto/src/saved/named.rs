@@ -114,6 +114,15 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // the network's clock set anew by the host: its session may hold `Command::TimeIn`
+    Named {
+        name: "net.clock",
+        get: |o| o.net.cell.clock_again.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.net.cell.clock_again = take(b)?;
+            Some(())
+        },
+    },
 ];
 
 /// `value` in postcard, for [`Named::get`].

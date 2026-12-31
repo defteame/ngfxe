@@ -770,7 +770,7 @@ impl Vnet {
         if !sub.srr || self.services.is_none() {
             return;
         }
-        let at = sms::scts_in(self.seconds(), self.cell.zone_q);
+        let at = sms::scts_in(self.seconds(), self.zone().0);
         let Some(slot) = self.mt.get_mut(self.mt_n as usize) else {
             vout!(
                 self,

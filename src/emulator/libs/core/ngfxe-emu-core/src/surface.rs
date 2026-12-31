@@ -489,6 +489,10 @@ pub struct Network {
     /// Whether what is sent for the phone's programs (a business card, settings) now waits on the network until they are
     /// up.
     pub programs_wait: bool,
+    /// Whether the phone has yet to hear a time the network was given while it ran.
+    pub time_due: bool,
+    /// Whether the phone has a data connection.
+    pub data: bool,
     /// What became of the last such request.
     pub position: PositionRequest,
 }

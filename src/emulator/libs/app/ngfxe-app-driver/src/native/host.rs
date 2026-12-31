@@ -224,6 +224,10 @@ impl Host for Services {
             .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
     }
 
+    fn zone(&self) -> (i32, i32) {
+        ngfxe_host::local::zone()
+    }
+
     fn post(&mut self, e: PageEvent) {
         // the host's camera answers the phone's ask itself (a frame fed before the next slice)
         if let (PageEvent::NeedFrame { .. }, (Some(w), _)) = (&e, self.devices()) {

@@ -115,6 +115,12 @@ impl Sm {
         self.pdp.get(i).filter(|p| p.active)
     }
 
+    /// Whether a context is active.
+    #[must_use]
+    pub fn any_active(&self) -> bool {
+        self.pdp.iter().any(|p| p.active)
+    }
+
     /// The NSAPI of the active context with address `addr`.
     #[must_use]
     pub(crate) fn nsapi_of(&self, addr: [u8; 4]) -> Option<u8> {
@@ -161,7 +167,7 @@ impl Vnet {
                         vout!(self, fx, "NET  PDP context {nsapi} deactivated by the phone");
                     }
                 }
-                if !self.user_plane.sm.pdp.iter().any(|p| p.active) {
+                if !self.user_plane.sm.any_active() {
                     self.user_plane.ip.phone_left();
                 }
                 vlog!(self, fx, "VNET sgsn: -> DEACTIVATE PDP CONTEXT ACCEPT ti={ti}");

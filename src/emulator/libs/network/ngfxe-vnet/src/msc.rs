@@ -15,8 +15,9 @@
 //! Messages from the mobile carry N(SD) in bits 7..8 of the MM message type (24.007 §11.2.3.2.3), masked off here.
 
 use ngfxe_gsm::ie::{self, cstr};
-use ngfxe_gsm::l3::{PD_CC, PD_MM, PD_RR, PD_SMS, PD_SS, mm, rr};
+use ngfxe_gsm::l3::{PD_CC, PD_GMM, PD_MM, PD_RR, PD_SMS, PD_SS, gmm, mm, rr};
 use ngfxe_gsm::lapdm::L3_MAX;
+use ngfxe_gsm::llc;
 use ngfxe_gsm::sms::{
     self, CP_ACK, CP_DATA, CP_ERROR, RP_ACK_MS, RP_ACK_NET, RP_CAUSE_NO_ROOM, RP_DATA_MS, RP_DATA_NET, RP_ERROR_MS,
     RP_SMMA_MS,
@@ -48,8 +49,12 @@ impl Vnet {
     }
 
     /// CHANNEL RELEASE (44.018 §9.1.7, RR cause 0, normal event) on the main signalling link; the MS then disconnects
-    /// and the channel is freed.
+    /// and the channel is freed. A time the phone has yet to be told of goes before it ([`Self::time_due`]).
     pub(crate) fn rr_release(&mut self, fx: &mut Effects, di: usize) {
+        if self.time_due() && self.is_subscriber(di) {
+            self.mm_information(fx, di);
+            vout!(self, fx, "NET  the phone is told the time");
+        }
         self.send0(di, &[PD_RR, rr::CHANNEL_RELEASE, 0x00]);
         self.ded[di].wait = Wait::Release;
         self.ded[di].idle_blocks = 0;
@@ -72,27 +77,48 @@ impl Vnet {
         self.mt_due(0) || self.ota_due()
     }
 
-    /// 24.008 s9.2.15a: the network's names for the display, then its time as real networks send it (unless
-    /// `time=off`): the local time zone (10.5.3.8), the universal time with the zone (10.5.3.9) and the daylight saving
-    /// (10.5.3.12), in the IEs' order. The phones measured set their clock from 10.5.3.9 alone, where their *Auto-update
-    /// of date and time* is On (or Confirm first, after asking) **\[C:run\]**.
+    /// MM INFORMATION on channel `di` ([`Self::information`]).
     fn mm_information(&mut self, fx: &mut Effects, di: usize) {
+        let (m, n) = self.information([PD_MM, mm::INFORMATION]);
+        self.send0(di, &m[..n]);
+        self.time_told();
+        self.say(fx, "MM INFORMATION");
+    }
+
+    /// GMM INFORMATION, for a phone with a data connection (24.008 s4.7.12): it needs no channel of its own, and the
+    /// connection goes on beside it.
+    pub(crate) fn gmm_information(&mut self, fx: &mut Effects) {
+        let (m, n) = self.information([PD_GMM, gmm::INFORMATION]);
+        self.send_l3(fx, llc::SAPI_GMM, &m[..n]);
+        self.time_told();
+        self.say(fx, "GMM INFORMATION");
+        vout!(self, fx, "NET  the phone is told the time on its data connection");
+    }
+
+    /// The message `head` begins and its length, 24.008 s9.2.15a's and s9.4.19's alike: the network's names for the
+    /// display, then its time as real networks send it (unless `time=off`): the local time zone (10.5.3.8), the universal
+    /// time with the zone (10.5.3.9) and the daylight saving (10.5.3.12), in the IEs' order. The phones measured set their
+    /// clock from 10.5.3.9 alone, where their *Auto-update of date and time* is On (or Confirm first, after asking)
+    /// **\[C:run\]**.
+    fn information(&self, head: [u8; 2]) -> ([u8; L3_MAX], usize) {
         let mut m = [0u8; L3_MAX];
-        let mut k = 0usize;
-        m[k] = PD_MM;
-        k += 1;
-        m[k] = mm::INFORMATION;
-        k += 1;
+        m[..2].copy_from_slice(&head);
+        let mut k = 2;
         k += ie::network_name(0x43, cstr(&self.cell.name_long), &mut m[k..]) as usize;
         k += ie::network_name(0x45, cstr(&self.cell.name_short), &mut m[k..]) as usize;
         if self.cell.time {
-            let (q, now) = (self.cell.zone_q, self.seconds());
+            let ((q, dst), now) = (self.zone(), self.seconds());
             k += ie::local_time_zone(q, &mut m[k..]) as usize;
             k += ie::universal_time(now, q, &mut m[k..]) as usize;
-            k += ie::daylight_saving(self.cell.dst, &mut m[k..]) as usize;
+            k += ie::daylight_saving(dst, &mut m[k..]) as usize;
         }
-        self.send0(di, &m[..k]);
-        self.say(fx, "MM INFORMATION");
+        (m, k)
+    }
+
+    /// The registered subscriber is on `di`, known there.
+    fn is_subscriber(&self, di: usize) -> bool {
+        let d = &self.ded[di];
+        self.sub.registered && d.has_imsi && cstr(&d.imsi) == cstr(&self.sub.imsi)
     }
 
     /// 24.008 s9.2.13: the LAI the MS is now registered in; no TMSI (the network keeps paging by IMSI).
@@ -153,7 +179,7 @@ impl Vnet {
     /// Sends the head of the queue as an SMS-DELIVER in RP-DATA (24.011 §7.3.1.1); with no text message to send now, the
     /// operator's settings' next part, if any.
     fn sms_mt_send(&mut self, fx: &mut Effects, di: usize) {
-        let st = sms::scts_in(self.seconds(), self.cell.zone_q);
+        let st = sms::scts_in(self.seconds(), self.zone().0);
         if !self.mt_due(0) && self.ota_send(fx, di, &st) {
             return;
         }
@@ -460,7 +486,7 @@ impl Vnet {
         self.sc_alert(fx, "a paging response");
         self.ded[di].purpose = if self.call.state == CallState::MtPaging {
             Purpose::MtCall
-        } else if self.services_due() && !self.sms_due() {
+        } else if (self.services_due() || self.time_due()) && !self.sms_due() {
             Purpose::MtService
         } else {
             Purpose::MtSms

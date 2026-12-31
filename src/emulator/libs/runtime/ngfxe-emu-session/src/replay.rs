@@ -54,6 +54,7 @@ pub fn entry_of(command: &Command) -> Option<ReplayEntry> {
         | Command::HangupOf { .. }
         | Command::SettingsIn { .. }
         | Command::PositionIn { .. }
+        | Command::TimeIn { .. }
         | Command::Battery(_)
         | Command::Screenshot
         | Command::SaveSnapshot

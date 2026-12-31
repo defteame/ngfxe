@@ -62,6 +62,17 @@ pub enum HostKind {
         /// What the phone does with its user.
         notice: crate::position::Notice,
     },
+    /// The network's clock is set anew, and a phone in the network is told.
+    Time {
+        /// The time, in seconds after 2000-01-01 00:00 UTC.
+        seconds: u64,
+        /// The local time zone in quarter hours east of UTC, daylight saving included.
+        zone_q: i8,
+        /// The hours of daylight saving in it.
+        dst: u8,
+        /// Whether the phone is paged for it. Otherwise it is told at the end of the connection it has next.
+        page: bool,
+    },
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the

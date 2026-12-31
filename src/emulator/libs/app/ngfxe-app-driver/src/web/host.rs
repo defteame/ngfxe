@@ -441,6 +441,10 @@ impl Host for Services {
         super::library::now_unix()
     }
 
+    fn zone(&self) -> (i32, i32) {
+        super::library::zone()
+    }
+
     fn post(&mut self, mut e: Event) {
         // the timeline's clock in a trace: a mark at every report, its time the report's own, cleared off the page's
         // buffer at once (the trace keeps its event)

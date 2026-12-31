@@ -1094,7 +1094,7 @@ impl Vnet {
         vout!(self, fx, "NET  the phone chooses {}", CStr(&text));
         match cstr(&text) {
             b"1" => {
-                let t = sms::scts_in(self.seconds(), self.cell.zone_q);
+                let t = sms::scts_in(self.seconds(), self.zone().0);
                 // the time stamp's semi-octets, tens in the low one
                 let two = |o: u8| format!("{}{}", o & 0x0F, o >> 4);
                 let now = format!(

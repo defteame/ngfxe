@@ -478,6 +478,7 @@ impl Visit for Vnet {
                 self.host_i += 1;
             }
         }
+        v.skip(ngfxe_emu_state::Skip::Input); // given
         v.field("n->now");
         v.u64(&mut self.now);
         for (name, c) in [

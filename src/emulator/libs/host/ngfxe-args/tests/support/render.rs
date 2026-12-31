@@ -109,6 +109,21 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
                 HostKind::Position,
                 format!("{}:{}:{from}", e.at, notice.name()),
             ),
+            NetHost::Time {
+                clock,
+                zone_q,
+                dst,
+                page,
+            } => (
+                "--time-in",
+                HostKind::Time,
+                format!(
+                    "{}:{clock},{},{dst}{}",
+                    e.at,
+                    zone(*zone_q),
+                    if *page { "" } else { ",wait" }
+                ),
+            ),
             NetHost::Settings { format } => (
                 "--settings-in",
                 HostKind::Settings,
@@ -552,12 +567,17 @@ fn cell_spec(c: &CellOptions) -> Result<Option<String>, Inexpressible> {
         kv.push(format!("clock={clock}"));
     }
     if t.zone_q != dt.zone_q {
-        let m = i32::from(t.zone_q.unsigned_abs()) * 15;
-        let sign = if t.zone_q < 0 { '-' } else { '+' };
-        kv.push(format!("zone={sign}{:02}:{:02}", m / 60, m % 60));
+        kv.push(format!("zone={}", zone(t.zone_q)));
     }
     if t.dst != dt.dst {
         kv.push(format!("dst={}", t.dst));
     }
     Ok((!kv.is_empty()).then(|| kv.join(",")))
+}
+
+/// A zone of so many quarter hours as the flags spell it.
+fn zone(q: i8) -> String {
+    let m = i32::from(q.unsigned_abs()) * 15;
+    let sign = if q < 0 { '-' } else { '+' };
+    format!("{sign}{:02}:{:02}", m / 60, m % 60)
 }

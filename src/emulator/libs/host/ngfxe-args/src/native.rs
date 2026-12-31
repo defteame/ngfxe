@@ -260,6 +260,15 @@ pub struct SessionArgs {
     /// services=on
     #[arg(long, value_name = "STEP:NOTICE:FROM", help_heading = "The user and the world")]
     pub position_in: Vec<String>,
+    /// The network's clock is set at STEP to CLOCK, seconds since 1970, in ZONE (+HH:MM or -HH:MM) with DST hours of
+    /// daylight saving (0, 1 or 2), UTC unless given. A phone in the network is paged and told, or, with wait, told at the
+    /// end of the connection it has next. Repeatable
+    #[arg(
+        long,
+        value_name = "STEP:CLOCK[,ZONE[,DST[,wait]]]",
+        help_heading = "The user and the world"
+    )]
+    pub time_in: Vec<String>,
     /// The operator sends the phone its internet settings at STEP, in FORMAT if given (ota, oma, oma-netwpin,
     /// oma-userpin; cp-netwpin, cp-userpin: client provisioning; cp-mms, ota-mms: the multimedia message settings;
     /// internet, mms, ptt, all: those settings in the phone's form); repeatable; needs --net internet=
@@ -607,8 +616,8 @@ pub fn parse_run_edge<E: Args + FromArgMatches>(
 }
 
 /// Where each `--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`, `--broadcast-in`, `--port-in`,
-/// `--smart-in`, `--flash-in` and `--position-in` stood on the command line: the network fires equal steps in the order
-/// given, across the ten flags.
+/// `--smart-in`, `--flash-in`, `--position-in` and `--time-in` stood on the command line: the network fires equal steps
+/// in the order given, across the eleven flags.
 fn host_order(m: &clap::ArgMatches) -> Vec<(usize, HostKind, usize)> {
     let mut v = Vec::new();
     for (id, kind) in [
@@ -622,6 +631,7 @@ fn host_order(m: &clap::ArgMatches) -> Vec<(usize, HostKind, usize)> {
         ("smart_in", HostKind::Smart),
         ("flash_in", HostKind::Flash),
         ("position_in", HostKind::Position),
+        ("time_in", HostKind::Time),
     ] {
         if let Some(ix) = m.indices_of(id) {
             v.extend(ix.enumerate().map(|(n, at)| (at, kind, n)));
@@ -707,6 +717,7 @@ impl SessionArgs {
             &a.smart_in,
             &a.flash_in,
             &a.position_in,
+            &a.time_in,
         ];
         network(&mut o.net, order, given, &a.net)?;
         if let Some(s) = &a.sim {
@@ -853,7 +864,7 @@ impl SessionArgs {
 fn network(
     net: &mut NetOptions,
     order: &[(usize, HostKind, usize)],
-    given: [&Vec<String>; 10],
+    given: [&Vec<String>; 11],
     cell: &[String],
 ) -> Result<(), NativeError> {
     let [
@@ -867,13 +878,14 @@ fn network(
         smart_in,
         flash_in,
         position_in,
+        time_in,
     ] = given;
     if order.len() > NET_HOST_MAX {
         return Err(NativeError::Refused {
             flag: "--sms-in",
             why: format!(
                 "at most {NET_HOST_MAX} --sms-in/--call-in/--hangup/--settings-in/--service-in/--broadcast-in/--port-in/\
-                 --smart-in/--flash-in/--position-in"
+                 --smart-in/--flash-in/--position-in/--time-in"
             ),
         });
     }
@@ -889,6 +901,7 @@ fn network(
             HostKind::Smart => ("--smart-in", smart_in),
             HostKind::Flash => ("--flash-in", flash_in),
             HostKind::Position => ("--position-in", position_in),
+            HostKind::Time => ("--time-in", time_in),
         };
         let spec = &list[n];
         let ev = values::net_host(kind, spec).ok_or_else(|| bad(flag, spec, format!("want {}", kind.want())))?;
@@ -906,6 +919,7 @@ fn network(
     }
     net.cell.push |= [service_in, port_in, smart_in, flash_in].iter().any(|l| !l.is_empty());
     net.cell.broadcast |= !broadcast_in.is_empty();
+    net.cell.clock_again |= !time_in.is_empty();
     Ok(())
 }
 

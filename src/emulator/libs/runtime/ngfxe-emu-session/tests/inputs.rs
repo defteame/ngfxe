@@ -630,3 +630,39 @@ fn what_the_push_server_sends_needs_it() {
         "{lines:?}"
     );
 }
+
+/// A log says at its start whether it may hold the network's clock set anew (`net.clock`), so only a session whose host
+/// does so takes it, and logs it at the network's next point.
+#[test]
+fn the_network_s_clock_is_set_anew_only_where_the_session_says_so() {
+    let time = Command::TimeIn {
+        clock: 1_798_211_531,
+        zone_q: 8,
+        dst: 0,
+        page: true,
+    };
+    let given = |on: bool| {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
+        o.board.id = Some(String::from("rm37"));
+        o.run.interactive = true;
+        o.net.cell.clock_again = on;
+        let inputs = SessionInputs {
+            image: Some(Ok(synthetic::synthetic_image())),
+            ..SessionInputs::default()
+        };
+        let mut s = Session::open(o, inputs).expect("the synthetic program opens");
+        let _ = said(&mut s);
+        s.command(time.clone());
+        said(&mut s)
+    };
+    let (lines, log) = given(true);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(log, [(4_096, time.clone())]);
+    let (lines, log) = given(false);
+    assert!(log.is_empty(), "{log:?}");
+    assert!(
+        lines.len() == 1 && lines[0].1.contains("a clock for the network"),
+        "{lines:?}"
+    );
+}

@@ -341,6 +341,8 @@ mod tests {
             calls_lost: 0,
             takes_positions: Some(true),
             programs_wait: false,
+            time_due: false,
+            data: false,
             position: PositionRequest::Waits,
         }
     }

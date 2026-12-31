@@ -189,7 +189,8 @@ for the other phones. Once you switch it on or off, that counts for every phone,
   connect a PC tool.
 - It helps most with the 9500, the 7710, the 7610 and the 6600, which are silent for most of their start. The other
   phones gain less.
-- The phone's clock is ahead by the time you saved, until you stop the phone for at least that long.
+- The phone's clock is ahead by the time you saved. The network sets it right as a minute begins, once you have left the
+  phone alone for half a minute with its display's light out.
 - A phone that goes on from a snapshot does not start, so nothing changes for it.
 
 ### The 9500 and the 7710
@@ -526,10 +527,16 @@ on the 6600 the same under Tools › Settings.
 - A 7610 or 6600 that is closed or switched off within about a minute and a half of its start can ask for the time and
   date once more at its next start. Press *OK* twice, and the network's time takes their place.
 - Confirm first asks "Update date and time of the phone?" each time. Off takes nothing.
+- While you pause a phone, your computer sleeps or the browser stops a page in the background, the phone's clock stands
+  still too. If that lasted a minute or more, or the phone goes on from a snapshot, the network sends it the time again,
+  but not while you use the phone, because that would slow it down for some seconds. Until then it shows the old time. It
+  gets the new one with its next call or text, or as a minute begins once you have left it alone for half a minute, with
+  its display's light out, no call and nothing playing.
 - The idle screen shows the clock only once Clock › Show clock is on.
 
 On the command line the network's clock starts at 2026-01-01 00:00 UTC, so every run sees the same time. `--net
-clock=SECONDS,zone=+HH:MM` gives another, and `--net time=off` sends none.
+clock=SECONDS,zone=+HH:MM` gives another, and `--net time=off` sends none. `--time-in STEP:SECONDS,+HH:MM` sets it anew
+while the phone runs and pages the phone for it.
 
 ### Accessories
 

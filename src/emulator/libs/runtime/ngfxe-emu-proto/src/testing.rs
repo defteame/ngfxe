@@ -168,6 +168,7 @@ pub fn options(g: &mut G) -> SessionOptions {
         mail: false,
         sync: false,
         mailbox: false,
+        clock_again: false,
         time: NetTime {
             on: g.b(),
             clock: g.opt(|g| g.u()),
@@ -188,9 +189,10 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.mail = g.b();
     o.net.cell.sync = g.b();
     o.net.cell.mailbox = g.b();
+    o.net.cell.clock_again = g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(11) {
+        what: match g.n(12) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -227,6 +229,12 @@ pub fn options(g: &mut G) -> SessionOptions {
             9 => NetHost::Position {
                 notice: g.pick(&Notice::ALL),
                 from: g.s(),
+            },
+            10 => NetHost::Time {
+                clock: g.u(),
+                zone_q: g.u() as i8,
+                dst: g.u() as u8,
+                page: g.b(),
             },
             _ => NetHost::Hangup,
         },
@@ -583,7 +591,13 @@ pub fn command(g: &mut G) -> Command {
             notice: g.pick(&Notice::ALL),
             from: g.s(),
         },
-        _ => Command::Pose(PoseId(g.s())),
+        38 => Command::Pose(PoseId(g.s())),
+        _ => Command::TimeIn {
+            clock: g.u(),
+            zone_q: g.u() as i8,
+            dst: g.u() as u8,
+            page: g.b(),
+        },
     }
 }
 
@@ -702,6 +716,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::FlashIn { .. } => 36,
         Command::PositionIn { .. } => 37,
         Command::Pose(_) => 38,
+        Command::TimeIn { .. } => 39,
     }
 }
 

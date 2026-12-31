@@ -167,6 +167,8 @@ pub mod gmm {
     pub const RAU_ACCEPT: u8 = 0x09;
     /// GMM STATUS.
     pub const STATUS: u8 = 0x20;
+    /// GMM INFORMATION.
+    pub const INFORMATION: u8 = 0x21;
 
     /// IEI of the READY timer, a GPRS timer TV (24.008 s9.4.1).
     pub const IEI_READY_TIMER: u8 = 0x17;

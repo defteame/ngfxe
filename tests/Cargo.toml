@@ -346,6 +346,10 @@ name = "operator_settings"
 harness = false            # --ignored: the operator's settings reach a phone by themselves once, and when asked for
 
 [[test]]
+name = "left_alone"
+harness = false            # --ignored: each phone left alone hears the time after the computer slept
+
+[[test]]
 name = "wd2_internet"
 harness = false             # the 7610 and the 6600 open a page through the operator's gateway
 required-features = ["wd2"]

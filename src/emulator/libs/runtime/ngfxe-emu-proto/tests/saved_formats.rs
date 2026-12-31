@@ -1179,6 +1179,30 @@ fn a_log_with_a_kept_mailbox_names_it() {
     assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
 }
 
+/// A session whose host may set the network's clock anew names that, and the record that does so reads back. An earlier
+/// build refuses the log by the name.
+#[test]
+fn a_log_with_the_clock_set_anew_names_it() {
+    let (mut header, mut records) = kept_log();
+    header.options = SessionOptions::default();
+    let without = encode_replay_header(&header).unwrap();
+    header.options.net.cell.clock_again = true;
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(head[4..6], 23u16.to_le_bytes());
+    assert_eq!(head[6..], [&without[6..], b"\x01\x01\x09net.clock\x01\x01"].concat());
+    records.push(ReplayRecord {
+        epoch: 1,
+        step: 8_192,
+        entry: ReplayEntry::Command(Command::TimeIn {
+            clock: 1_798_211_531,
+            zone_q: 8,
+            dst: 0,
+            page: true,
+        }),
+    });
+    assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
+}
+
 /// The operator's Sync service is held the same way, and with the mail service both are named, in the names' order. The
 /// entries put into it, and the service as a computer brings it back, read back.
 #[test]

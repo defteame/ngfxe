@@ -620,6 +620,8 @@ impl PhoneOptions {
             }
             // the operator's push-to-talk service
             o.net.cell.poc = self.poc;
+            // the network's clock is the computer's again after the phone stood still
+            o.net.cell.clock_again = true;
             // the operator's push server and the cell's broadcasts: Incoming message… sends both
             o.net.cell.push = true;
             o.net.cell.broadcast = true;
@@ -1252,6 +1254,7 @@ mod tests {
         cell.internet = ngfxe_emu_proto::options::Internet::Host;
         cell.content = ngfxe_emu_proto::options::Content::Served;
         (cell.poc, cell.broadcast, cell.relay, cell.push) = (true, true, true, true);
+        cell.clock_again = true;
         base.sim.spec = "full".into();
         assert_eq!(
             none, base,

@@ -6,11 +6,12 @@
 
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::net_options::Internet;
+use ngfxe_emu_core::surface::HostKind;
 use ngfxe_emu_core::sync::SyncStage;
 use ngfxe_gsm::sndcp::{self, UnitHeader};
 use ngfxe_gsm::{llc, tdma};
 use ngfxe_um::Cs;
-use ngfxe_vnet::{AirL2, NetConfig, UmBlock, UmChan, Vnet, VnetCell};
+use ngfxe_vnet::{AirL2, HostEv, NetConfig, UmBlock, UmChan, Vnet, VnetCell};
 
 const HZ: u64 = 26_000_000;
 /// Ticks a TDMA frame.
@@ -541,6 +542,57 @@ fn a_handset_that_hangs_up_ends_its_synchronisation() {
         let told = ms.n.sync_report().map(|r| r.stage);
         assert_eq!(told, Some(SyncStage::Ended), "{what}");
     }
+}
+
+/// A time the host gives while the phone has a data connection goes to it there, as GMM INFORMATION (24.008 §9.4.19), with
+/// no page. Once the connection has ended it is paged for the next one.
+#[test]
+fn the_time_goes_on_the_data_connection() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen(30);
+    ms.frames.clear();
+    for _ in 0..200 {
+        let _ = ms.frame(false, None);
+    }
+    ms.n.sub.registered = true;
+    let gives = |ms: &mut Ms| {
+        let at = ms.n.now;
+        let kind = HostKind::Time {
+            seconds: 857_451_967, // 2027-03-04 05:06:07 UTC
+            zone_q: 8,
+            dst: 0,
+            page: true,
+        };
+        ms.n.host_add(&HostEv {
+            at,
+            kind,
+            ..HostEv::default()
+        })
+        .unwrap();
+        ms.n.pump(&mut ms.fx, at);
+    };
+    gives(&mut ms);
+    assert_eq!((ms.n.page_left, ms.n.status().time_due), (0, false));
+    let ia = ms.wait_ccch_assignment(2000).expect("a downlink TBF on the CCCH");
+    assert_eq!(ia[3] >> 4, 3, "TBF, downlink");
+    ms.listen(10);
+    let told = llc::parse_ui(&ms.frames[0]).expect("a UI frame").info.to_vec();
+    assert_eq!(told[..2], [0x08, 0x21], "GMM INFORMATION");
+    // after the two names the zone, +02:00; the universal time in it (§10.5.3.9); no daylight saving
+    assert_eq!(
+        told[18..],
+        [
+            0x46, 0x80, 0x47, 0x72, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x49, 0x01, 0x00
+        ]
+    );
+
+    // DEACTIVATE PDP CONTEXT REQUEST, regular deactivation
+    let f = ms.llc(llc::SAPI_GMM, &[0x0A, 0x46, 36]);
+    ms.send_one_phase(&f);
+    gives(&mut ms);
+    assert_ne!(ms.n.page_left, 0);
 }
 
 /// With the internet option off (the default) the SGSN rejects the context (cause 33).

@@ -328,6 +328,19 @@ pub enum Command {
     /// lacks is unsupported. Slot: item 17a of the next step. A log needs no word at its start that it may hold one: only
     /// a board with positions gives it one, and no build without this command had such a board.
     Pose(PoseId),
+    /// The network's clock is set anew, and a phone in the network is told, as after a time in which the phone stood
+    /// still. Slot: item 17g, as `--time-in`; a session whose host doesn't do so
+    /// ([`crate::options::CellOptions::clock_again`]) drops it with a line.
+    TimeIn {
+        /// The time, in seconds since 1970-01-01 00:00 UTC ([`crate::options::NetTime::clock`]).
+        clock: u64,
+        /// The local time zone in quarter hours east of UTC, daylight saving included.
+        zone_q: i8,
+        /// The hours of daylight saving in it.
+        dst: u8,
+        /// Whether the phone is paged for it. Otherwise it is told at the end of the connection it has next.
+        page: bool,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

@@ -457,7 +457,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
 }
 
 /// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-/// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`).
+/// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`, `--position-in`, `--time-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -480,6 +480,8 @@ pub enum HostKind {
     Flash,
     /// `--position-in STEP:NOTICE:FROM` (not a classic flag).
     Position,
+    /// `--time-in STEP:CLOCK[,ZONE[,DST[,wait]]]` (not a classic flag).
+    Time,
 }
 
 impl HostKind {
@@ -506,6 +508,10 @@ impl HostKind {
                  or group-logo (252 hexadecimal digits), picture (504 of them[ TEXT]) or bookmark (URL NAME)"
             }
             HostKind::Position => "STEP:NOTICE:FROM, NOTICE ask, ask-else-yes or tell",
+            HostKind::Time => {
+                "STEP:CLOCK[,ZONE[,DST[,wait]]], CLOCK in seconds since 1970 (2000 to 2099), ZONE +HH:MM or -HH:MM, DST 0, \
+                 1 or 2"
+            }
         }
     }
 }
@@ -700,6 +706,32 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
                 what: NetHost::Position {
                     notice: Notice::from_name(&spec[c1 + 1..c2])?,
                     from: String::from(from),
+                },
+            })
+        }
+        HostKind::Time => {
+            let c1 = c1?;
+            let mut said = spec[c1 + 1..].split(',');
+            let clock = clock_seconds(said.next()?)?;
+            let zone_q = said.next().map_or(Some(0), zone_quarters)?;
+            let dst = match said.next() {
+                None | Some("0") => 0,
+                Some("1") => 1,
+                Some("2") => 2,
+                Some(_) => return None,
+            };
+            let page = match said.next() {
+                None => true,
+                Some("wait") => false,
+                Some(_) => return None,
+            };
+            said.next().is_none().then_some(NetHostEvent {
+                at: net_steps(&b[..c1])?,
+                what: NetHost::Time {
+                    clock,
+                    zone_q,
+                    dst,
+                    page,
                 },
             })
         }
@@ -1353,6 +1385,36 @@ mod tests {
             "5:ask:More than eleven",
         ] {
             assert!(net_host(HostKind::Position, bad).is_none(), "{bad}");
+        }
+        for (spec, zone_q, dst, page) in [
+            ("5:1765900000", 0, 0, true),
+            ("5:1765900000,+05:45", 23, 0, true),
+            ("5:1765900000,-03:00,1", -12, 1, true),
+            ("5:1765900000,-03:00,0,wait", -12, 0, false),
+        ] {
+            let e = net_host(HostKind::Time, spec).unwrap();
+            let clock = 1_765_900_000;
+            let what = NetHost::Time {
+                clock,
+                zone_q,
+                dst,
+                page,
+            };
+            assert_eq!((e.at, e.what), (5, what));
+        }
+        for bad in [
+            "5",
+            "5:",
+            "5:946684799",
+            "5:1765900000,",
+            "5:1765900000,1",
+            "5:1765900000,+02:00,3",
+            "5:1765900000,+02:00,1,",
+            "5:1765900000,+02:00,wait",
+            "5:1765900000,+02:00,1,wait,",
+            "x:1765900000",
+        ] {
+            assert!(net_host(HostKind::Time, bad).is_none(), "{bad}");
         }
         let of = net_host(HostKind::Hangup, "5:+15551234").unwrap();
         assert_eq!(

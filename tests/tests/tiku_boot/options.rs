@@ -78,6 +78,7 @@ const CASES: &[(&str, &[Case])] = &[
     ),
     ("flash-in", &[(&["img", "--flash-in", "100M:+15551234:hi"], Takes)]),
     ("position-in", &[(&["img", "--position-in", "100M:ask:Taxi"], Takes)]),
+    ("time-in", &[(&["img", "--time-in", "100M:1765900000,+02:00"], Takes)]),
     ("call-in", &[(&["img", "--call-in", "100M:+15551234"], Takes)]),
     ("hangup", &[(&["img", "--hangup", "100M"], Takes)]),
     ("settings-in", &[(&["img", "--settings-in", "100M"], Takes)]),
