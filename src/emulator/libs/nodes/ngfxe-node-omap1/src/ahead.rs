@@ -714,6 +714,8 @@ pub(crate) struct Ahead {
     /// How far the notes go, and how many of the voice bus' words are in them.
     front: (Time, Time),
     told: u32,
+    /// What the DSP's own blocks had yet to do there ([`Place::owed`]).
+    owes: Option<Time>,
     /// Every bundle that starts before this ran, and none that starts later.
     upto: Time,
     halted: bool,
@@ -743,6 +745,7 @@ impl Ahead {
             awake: 0,
             front: (Time::ZERO, Time::ZERO),
             told: 0,
+            owes: None,
             upto: Time::ZERO,
             halted: false,
             misses: false,
@@ -823,7 +826,7 @@ impl Ahead {
         l.muted = false;
         l.fetched = false;
         self.upto = self.ran();
-        (self.front, self.told) = ((Time(now), self.upto), 0);
+        (self.front, self.told, self.owes) = ((Time(now), self.upto), 0, self.owing());
         self.point();
     }
 
@@ -917,7 +920,7 @@ impl Ahead {
         l.phases.clear();
         (l.open, l.fixed, l.moves, l.reached) = (None, None, None, false);
         l.muted = false;
-        (self.front, self.told) = ((Time(self.fab.cx.now), self.upto), self.heard);
+        (self.front, self.told, self.owes) = ((Time(self.fab.cx.now), self.upto), self.heard, self.owing());
         self.point();
     }
 
@@ -1114,6 +1117,8 @@ impl Ahead {
         if self.goes_on() {
             self.brought.push((self.heard, to));
             self.fab.run_dsp(to);
+            // the phases may be past that: beside a core that went to wait, its blocks' work up to there is next
+            self.fab.dsp_catches_up(Time(self.fab.cx.now));
             self.upto = self.upto.max(to);
             if let Some(l) = self.fab.log.as_deref_mut() {
                 l.close();
@@ -1222,6 +1227,17 @@ impl Ahead {
         f.dsp.as_deref().map_or(Time::ZERO, Lead3::local)
     }
 
+    /// When its own blocks are next to work beside a core that waits, where a phase at that time is over already.
+    fn owing(&self) -> Option<Time> {
+        let f = &*self.fab;
+        let side = &f.d.side;
+        let core = f
+            .dsp
+            .as_deref()
+            .filter(|_| side.runs() && (side.s.asleep || side.mmu.held()))?;
+        Some(side.next_due().max(core.local())).filter(|t| t.0 <= f.cx.now)
+    }
+
     /// The groups made since the last time, and how far they go. What a stop cut short is not told.
     fn tells(&mut self, out: &mut Vec<u32>) {
         let wants = self.log().wants;
@@ -1251,8 +1267,7 @@ impl Ahead {
         l.run.clear();
         l.phases.clear();
         if on {
-            self.front = (now, ran);
-            self.told = self.heard;
+            (self.front, self.told, self.owes) = ((now, ran), self.heard, self.owing());
         }
         if let Some(at) = wants {
             out.extend_from_slice(&[note::WANTS, 1, 0, 0, 0, at]);
@@ -1364,6 +1379,7 @@ impl Ahead {
             done,
             ran,
             voices,
+            owed: self.owes,
             ..Place::default()
         });
         self.upto = self.upto.max(ran);

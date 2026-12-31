@@ -297,6 +297,8 @@ enum Mpu {
     Asks,
     /// It reads the SDRAM's word at `0x2000` again and again and keeps a sum of all it saw.
     Looks,
+    /// The same, and it asks the mailboxes' register after each eighth look.
+    LooksAndAsks,
 }
 
 /// The same beside an MPU that waits as `mpu` says.
@@ -366,10 +368,26 @@ fn start_beside(mpu: Mpu, program: &[u8], counted: u8) -> Start {
         0xEAFF_FFFC, // B to the LDRH
         SDRAM_BASE + 0x2000,
     ];
+    let looks_and_asks = || {
+        let mut code = looks[..5].to_vec();
+        code[0] = 0xE59F_0058; // LDR r0, =SDRAM_BASE + 0x2000
+        code.insert(1, 0xE59F_3058); // LDR r3, =MAILBOX
+        for _ in 0..8 {
+            code.extend(&looks[5..7]);
+        }
+        code.extend([
+            0xE1D3_61B8, // LDRH r6, [r3, #0x18]
+            0xEAFF_FFED, // B to the first LDRH
+            SDRAM_BASE + 0x2000,
+            MAILBOX,
+        ]);
+        code
+    };
     let (code, on_mail) = match mpu {
         Mpu::Polls => (bytes(&polls), ON_MAIL),
         Mpu::Asks => (bytes(&asks), ON_MAIL),
         Mpu::Looks => (bytes(&looks), ON_MAIL),
+        Mpu::LooksAndAsks => (bytes(&looks_and_asks()), ON_MAIL),
         // STR r6, [r5, #4]
         Mpu::Sleeps => (bytes(&sleeps(0xE585_6004)), ON_MAIL_LATE),
         // MCR p15, 0, r0, c7, c0, 4
@@ -1739,16 +1757,13 @@ fn a_word_of_the_dma_comes_with_a_second_fabric_when_it_comes_without() {
 }
 
 /// Two channels of the DMA lay one word of the SDRAM, channel 1 by itself and channel 3 at each event of a serial port,
-/// also at one time: an MPU that reads the word again and again sees with two cores the one that came last with one.
-#[test]
-fn two_words_of_the_dma_at_one_time_keep_their_order_with_a_second_fabric() {
+/// also at one time: an MPU that reads the word again and again sees with two cores, told each of `ways`, the one that came
+/// last with one. `asks`: it has the DSP brought to its time between two looks.
+fn two_words_keep_their_order(asks: bool, cases: &[((u16, u16), u64)], ways: &[&str]) {
     const END: Time = Time(1_400_000);
     let port = |of: u32| mcbsp::DSP_BASES[0] + of;
     let mut wrong = Vec::new();
-    for (count, at) in [(1, 700), (2, 350)]
-        .into_iter()
-        .flat_map(|count| [4_440, 5_233, 6_111, 6_667].map(|at| (count, at)))
-    {
+    for &(count, at) in cases {
         let start = || {
             // channel 2: a word for McBSP1 at each of its events, block after block
             let mut program = Vec::new();
@@ -1776,7 +1791,8 @@ fn two_words_of_the_dma_at_one_time_keep_their_order_with_a_second_fabric() {
                 program.extend([0xFB, 0x51, vh, vl, ph, pl]); // MOV #v, port(#port)
             }
             program.extend(moves(2 << 9 | 1, 0x1_2000, count, 0x1080));
-            let mut start = start_beside(Mpu::Looks, &program, 9);
+            let mpu = if asks { Mpu::LooksAndAsks } else { Mpu::Looks };
+            let mut start = start_beside(mpu, &program, 9);
             let words = (1..=2048u16).flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
             start.pieces.push((RAM + 0x1_2000, words.into()));
             let mut n = support::node_of(start);
@@ -1803,13 +1819,7 @@ fn two_words_of_the_dma_at_one_time_keep_their_order_with_a_second_fabric() {
             let moved = plain.fab().d.side.dma.n_elements;
             assert!(moved > 900, "{count:?}: {moved} words");
             let whole = saved(&mut plain);
-            for words in [
-                "turns",
-                "turns lead.1",
-                "turns lead.10 back.3",
-                "turns lead.10 random.7",
-                "line:16384 made after.0 tries.0",
-            ] {
+            for words in ways {
                 let mut n = ahead(start, words);
                 n.set_dsp_xlat(on).unwrap();
                 run(&mut n, END);
@@ -1824,6 +1834,38 @@ fn two_words_of_the_dma_at_one_time_keep_their_order_with_a_second_fabric() {
         }
     }
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn two_words_of_the_dma_at_one_time_keep_their_order_with_a_second_fabric() {
+    two_words_keep_their_order(
+        false,
+        &[(1, 700), (2, 350)]
+            .map(|count| [4_440, 5_233, 6_111, 6_667].map(|at| (count, at)))
+            .concat(),
+        &[
+            "turns",
+            "turns lead.1",
+            "turns lead.10 back.3",
+            "turns lead.10 random.7",
+            "line:16384 made after.0 tries.0",
+        ],
+    );
+}
+
+/// The second fabric's notes go past the time the machine asks for, and the core goes to wait before it: what its DMA
+/// does until the notes' end is in them.
+#[test]
+fn two_words_of_the_dma_keep_their_order_beside_an_mpu_that_brings_the_dsp_forward() {
+    two_words_keep_their_order(
+        true,
+        &[4_440, 5_030, 6_210].map(|at| ((1, 700), at)),
+        &[
+            "turns lead.1",
+            "turns lead.2 back.5",
+            "line:16384 made after.0 tries.0 lead.1",
+        ],
+    );
 }
 
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.
