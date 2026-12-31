@@ -483,7 +483,7 @@ fn started(
         "first start: the start-up assistant answered to the desk, {} presses, then the phone left to come to rest",
         r.first_start.len()
     ));
-    crate::watch::parts(&[told::first_start(r.first_start)]);
+    crate::watch::parts(&told::first_start(r.first_start));
     Ok(match run_first_start(r, host, opts, &die, &chip)? {
         Ok((record, die, file)) => {
             say.line(format!(
@@ -644,8 +644,12 @@ mod told {
 
     /// The thousandths reading takes.
     const LOADED: u32 = 10;
-    /// The thousandths done when the DiskOnChip is written.
-    const WRITTEN: u32 = 140;
+    /// The thousandths done when the DiskOnChip is written, by the time measured on both phones' makings, natively and
+    /// in a browser: about 170, and a little more for the phone's first seconds, which cost most.
+    const WRITTEN: u32 = 200;
+    /// The thousandths done when the phone asks its first question. Until then it starts its programs without a pause;
+    /// after that it waits for its person most of the time, and as many of its steps take about half the time.
+    const ASKS: u32 = 640;
 
     /// The package read, the modem's image deciphered.
     pub(super) const LOADING: Part = Part {
@@ -667,15 +671,22 @@ mod told {
         }
     }
 
-    /// The phone's first start: `keys` pressed, then the phone left until it is at rest.
-    pub(super) fn first_start(keys: &[FirstKey]) -> Part {
-        Part {
+    /// The phone's first start: the phone started until the first of `keys` is pressed, then all of them pressed and
+    /// the phone left until it is at rest. One word for both: a person sees one start.
+    pub(super) fn first_start(keys: &[FirstKey]) -> [Part; 2] {
+        let steps = stages::steps_of(keys);
+        let [asks, last] = [steps.first(), steps.last()].map(|s| s.copied().unwrap_or_default());
+        let part = |(from, to), (start, end)| Part {
             words: "first start",
-            from: WRITTEN,
-            to: MILLE,
-            start: 0,
-            end: stages::steps_of(keys).last().copied().unwrap_or_default() + AT_REST,
-        }
+            from,
+            to,
+            start,
+            end,
+        };
+        [
+            part((WRITTEN, ASKS), (0, asks)),
+            part((ASKS, MILLE), (asks, last + AT_REST)),
+        ]
     }
 }
 
@@ -809,20 +820,29 @@ mod tests {
     /// phone at rest, short of the build's end; the first start, the longest, climbs with the phone's steps.
     #[test]
     fn a_build_s_parts_climb_to_the_phone_at_rest() {
-        let (loading, writing, start) = (told::LOADING, told::writing(1_000), told::first_start(&KEYS));
+        let (loading, writing) = (told::LOADING, told::writing(1_000));
+        let [starting, asked] = told::first_start(&KEYS);
         assert_eq!(
-            [loading, writing, start].map(|p| p.words),
-            ["loading your package", "writing the phone's memory", "first start"]
+            [loading, writing, starting, asked].map(|p| p.words),
+            [
+                "loading your package",
+                "writing the phone's memory",
+                "first start",
+                "first start"
+            ]
         );
-        assert_eq!((loading.from, loading.to, writing.to), (0, writing.from, start.from));
-        assert_eq!((start.to, start.end), (crate::watch::MILLE, 2_990_000_000 + AT_REST));
+        assert_eq!((loading.from, loading.to, writing.to), (0, writing.from, starting.from));
+        assert_eq!((starting.to, starting.end), (asked.from, asked.start));
+        assert_eq!((asked.to, asked.end), (crate::watch::MILLE, 2_990_000_000 + AT_REST));
         assert!(
-            start.to - start.from > 5 * (writing.to - writing.from),
-            "{writing:?} {start:?}"
+            asked.to - starting.from > 4 * (writing.to - writing.from),
+            "{writing:?} {starting:?} {asked:?}"
         );
-        let told = [0, start.end / 2, start.end, u64::MAX].map(|s| start.at(s));
-        assert!(told.is_sorted() && told[1] > told[0] && told[2] > told[1], "{told:?}");
-        assert!(told[3] < crate::watch::MILLE, "the build's end is the host's to tell");
+        for p in [starting, asked] {
+            let told = [p.start, p.start.midpoint(p.end), p.end, u64::MAX].map(|s| p.at(s));
+            assert!(told.is_sorted() && told[1] > told[0] && told[2] > told[1], "{told:?}");
+            assert!(told[3] < p.to, "a part's end is the next one's, or the host's, to tell");
+        }
     }
 
     /// A page is known by the part of the display its rule names, wherever the rest changes; a part that is not on the

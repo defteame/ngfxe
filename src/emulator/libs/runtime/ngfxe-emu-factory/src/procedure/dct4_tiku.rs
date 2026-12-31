@@ -746,10 +746,10 @@ pub(crate) fn build(
 }
 
 /// The first boot's parts as a person's build is told them (`crate::watch`): its words for each, and its share of the
-/// build by the steps it runs. Reading the package and laying it is the first fiftieth; the rest goes by the phone's
-/// steps, from 05.50's runs (stage A ends 20 M steps after the phone's `0x45` at 316 M, stage C's boot at the phone's
-/// NORMAL announce at 379 M, stage C's run with the phone off 54 M steps after its power-off \[C:run: 05.50\]); a run
-/// that goes past them is held short of its part's end until the next begins.
+/// build by the time it takes, measured on 05.50's makings natively and in a browser. Inside a part it goes by the
+/// phone's steps, from 05.50's runs (stage A ends 20 M steps after the phone's `0x45` at 316 M, stage C's boot at the
+/// phone's NORMAL announce at 379 M, stage C's run with the phone off 54 M steps after its power-off
+/// \[C:run: 05.50\]); a run that goes past them is held short of its part's end until the next begins.
 #[cfg(feature = "tiku")]
 mod told {
     use super::{OFF_AFTER_SET, SET_AFTER_NORMAL};
@@ -763,57 +763,58 @@ mod told {
     const OFF: u64 = BOOT_END + SET_AFTER_NORMAL + OFF_AFTER_SET;
     /// Where stage C's run ends, about.
     const C_END: u64 = OFF + 54_000_000;
-    /// The thousandths reading and laying take.
+
+    /// The build's thousandths done when the package is read and the content laid.
     const LOADED: u32 = 20;
+    /// The thousandths done when the content's unpacking begins.
+    const STARTED: u32 = 220;
+    /// The thousandths done when it has ended.
+    const UNPACKED: u32 = 380;
+    /// The thousandths done when the phone has started again.
+    const AGAIN: u32 = 680;
+    /// The thousandths done when it has started for its factory settings: they are set in an idle phone, in no time.
+    const ONCE_MORE: u32 = 940;
+    /// The thousandths done when it is switched off.
+    const SET: u32 = 984;
 
-    /// The build's thousandths at `steps` of the first boot's three runs, each counted after the ones before it.
-    const fn at(steps: u64) -> u32 {
-        LOADED + ((steps * (MILLE - LOADED) as u64) / (A_END + BOOT_END + C_END)) as u32
-    }
-
-    /// A part of one of the runs: its words, its steps in the run, and where that run starts among them.
-    const fn part(words: &'static str, start: u64, end: u64, run_at: u64) -> Part {
+    /// A part: its words, its span of the build's thousandths and its steps in its run.
+    const fn part(words: &'static str, (from, to): (u32, u32), (start, end): (u64, u64)) -> Part {
         Part {
             words,
-            from: at(run_at + start),
-            to: at(run_at + end),
+            from,
+            to,
             start,
             end,
         }
     }
 
     /// The package read, the content and the language pack taken out, the content laid.
-    pub(super) const LOADING: Part = Part {
-        words: "loading your package",
-        from: 0,
-        to: LOADED,
-        start: 0,
-        end: 0,
-    };
+    pub(super) const LOADING: Part = part("loading your package", (0, LOADED), (0, 0));
 
     /// Stage A, its extraction sent at `send_at`: the phone's first start (its NAND formatted), then the content
     /// unpacked into its memory.
     pub(super) fn stage_a(send_at: u64) -> [Part; 2] {
         let send_at = send_at.min(A_END);
         [
-            part("first start", 0, send_at, 0),
-            part("unpacking the content", send_at, A_END, 0),
+            part("first start", (LOADED, STARTED), (0, send_at)),
+            part("unpacking the content", (STARTED, UNPACKED), (send_at, A_END)),
         ]
     }
 
     /// FINAL: the language pack laid over the content's window, at once.
-    pub(super) const LANGUAGE: Part = part("adding the language pack", 0, 0, A_END);
+    pub(super) const LANGUAGE: Part = part("adding the language pack", (UNPACKED, UNPACKED), (0, 0));
 
     /// Stage C's boot: the phone started again, to its announce.
-    pub(super) const BOOT: Part = part("starting the phone again", 0, BOOT_END, A_END);
+    pub(super) const BOOT: Part = part("starting the phone again", (UNPACKED, AGAIN), (0, BOOT_END));
 
-    /// Stage C: the phone started once more and its factory settings set, then switched off.
-    pub(super) const STAGE_C: [Part; 2] = [
-        part("factory settings", 0, OFF, A_END + BOOT_END),
-        part("switching off", OFF, C_END, A_END + BOOT_END),
+    /// Stage C: the phone started once more and its factory settings set, one word for both, then switched off.
+    pub(super) const STAGE_C: [Part; 3] = [
+        part("factory settings", (AGAIN, ONCE_MORE), (0, BOOT_END)),
+        part("factory settings", (ONCE_MORE, SET), (BOOT_END, OFF)),
+        part("switching off", (SET, MILLE), (OFF, C_END)),
     ];
 
-    // the factory set comes inside the first of stage C's parts
+    // the factory set comes inside the second of stage C's parts
     const _: () = assert!(BOOT_END + SET_AFTER_NORMAL < OFF && OFF < C_END);
 }
 
@@ -970,6 +971,7 @@ mod tests {
             told::BOOT,
             told::STAGE_C[0],
             told::STAGE_C[1],
+            told::STAGE_C[2],
         ];
         assert_eq!(
             all.map(|p| p.words),
@@ -980,6 +982,7 @@ mod tests {
                 "adding the language pack",
                 "starting the phone again",
                 "factory settings",
+                "factory settings",
                 "switching off"
             ]
         );
@@ -988,15 +991,15 @@ mod tests {
             "{all:?}"
         );
         assert_eq!(all[0].from, 0);
-        assert_eq!(all[6].to, crate::watch::MILLE);
+        assert_eq!(all[7].to, crate::watch::MILLE);
         assert!(
-            all[6].at(u64::MAX) < crate::watch::MILLE,
+            all[7].at(u64::MAX) < crate::watch::MILLE,
             "the build's end is the host's to tell"
         );
-        // the first start is the shorter part of stage A, the factory settings the largest part of the build
+        // the phone's three starts take most of the build, the second, the first with its content, the longest
         let width = |p: &crate::watch::Part| p.to - p.from;
-        assert!(a[0].to - a[0].from > 100, "{all:?}");
-        assert!(all.iter().all(|p| width(p) <= width(&all[5])), "{all:?}");
+        assert!(all.iter().all(|p| width(p) <= width(&all[4])), "{all:?}");
+        assert!([1, 4, 5].map(|n| width(&all[n])).iter().sum::<u32>() > 600, "{all:?}");
     }
 
     /// The stages' options: stage A's extraction at the package's delay, run to the phone's answer or the package's
