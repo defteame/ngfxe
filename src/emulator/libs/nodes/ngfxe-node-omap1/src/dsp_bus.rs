@@ -21,6 +21,9 @@
 //! the chip's one block, reached through the MPU's window on the same registers. The mailboxes have a side for each
 //! processor. The rest is kept or logged (known limitations, `ngfxe-node-omap1::dsp-ports`).
 
+use core::hint::black_box;
+use core::sync::atomic::{Ordering, compiler_fence};
+
 use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult, Shape};
 use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, Mode, VectorSlot};
 use ngfxe_emu_bus::Device;
@@ -737,6 +740,11 @@ impl C55xBus for Fab {
 
     /// TI's extensions for image and video beside the core \[C: SPRS197D §3.13; C:fw: the phone's video and picture
     /// coders use them\]: the model TIKU's A-DSP has, `ngfxe_ip_tiku::hwe`.
+    ///
+    /// The operands are taken one by one: the caller has just written each by itself, and two copied as one would wait
+    /// for both writes to reach the cache, at every operation. The compiler would join them: behind [`black_box`] it
+    /// knows neither what lies beside the words nor that nobody writes them, and [`compiler_fence`] keeps the reads
+    /// apart.
     fn copr(&mut self, op: &CoprOp) -> Option<CoprResult> {
         let extensions = &mut self.d.side.hwe;
         let flow = match op.shape {
@@ -749,12 +757,20 @@ impl C55xBus for Fab {
             Some(Shape::Acc) => Flow::Acc,
             Some(Shape::Long) => Flow::Long,
         };
+        let apart = || compiler_fence(Ordering::SeqCst);
+        let acx = op.acx;
+        apart();
+        let acy = op.acy;
+        let mem = black_box(&op.mem).each_ref().map(|word| {
+            apart();
+            *word
+        });
         let out = extensions.run(&hwe::Op {
             code: op.code,
             flow,
-            acx: op.acx,
-            acy: op.acy,
-            mem: op.mem,
+            acx,
+            acy,
+            mem,
         });
         Some(CoprResult {
             acx: out.acx,
