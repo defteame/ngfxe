@@ -144,6 +144,8 @@ pub struct Fab {
     pub(crate) dsp_out: bool,
     /// What the fabric notes, where it is the second one ([`crate::ahead`]).
     pub(crate) log: Option<Box<Log>>,
+    /// What the DSP's own blocks do from then on while its core waits is not to be done: never but on a way back.
+    pub(crate) holds: Time,
     /// The clocks the models have.
     pub tree: Tree,
     /// What the SDRAM takes, by those clocks.
@@ -225,6 +227,7 @@ impl Fab {
             out: None,
             dsp_out: false,
             log: None,
+            holds: Time::NEVER,
             mpu_clock: None,
             woken: false,
             boot,

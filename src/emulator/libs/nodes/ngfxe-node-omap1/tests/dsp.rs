@@ -1665,6 +1665,13 @@ fn a_dma_beside_a_core_that_sleeps_loses_nothing_to_a_second_fabric_a_microsecon
     no_frame_is_lost(&[2535, 3705], "lead.1", 1..=4);
 }
 
+/// Here frames are due while the bundle runs that puts the core to sleep: they move when it ends.
+#[test]
+fn a_dma_beside_a_core_that_goes_to_sleep_loses_nothing_to_a_second_fabric() {
+    no_frame_is_lost(&[2604, 4145], "lead.1", 1..=4);
+    no_frame_is_lost(&[2604, 4145], "", 1..=4);
+}
+
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.
 #[test]
 fn a_second_fabric_is_for_work_that_lasts() {

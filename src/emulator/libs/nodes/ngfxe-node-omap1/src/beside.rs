@@ -144,11 +144,12 @@ const WHY: [&str; 12] = [
     "read", "event", "line", "order", "halt", "asked", "voice", "whole", "test", "sleep", "long", "cost",
 ];
 
-/// A group of notes: its kind and flags, its time, where its words are and how many.
+/// A group of notes: its kind and flags, its time, when what it tells was due, where its words are and how many.
 #[derive(Copy, Clone, Debug)]
 struct Head {
     what: u32,
     t: Time,
+    asked: Time,
     at: usize,
     len: usize,
 }
@@ -158,12 +159,12 @@ impl Head {
         self.what & 0xFF
     }
 
-    /// When the machine comes to it: the end of the beat its bundle starts in, or its time.
+    /// When the machine comes to it: the end of the beat its bundle starts in, or when it was due.
     const fn due(self) -> Time {
         if self.kind() == note::RUN {
             Time((self.t.0 / BEAT + 1) * BEAT)
         } else {
-            self.t
+            self.asked
         }
     }
 }
@@ -222,14 +223,20 @@ impl Notes {
             self.read += 1;
         }
         let &[what, len, lo, hi, _] = self.words.get(self.read..)?.first_chunk::<{ note::HEAD }>()?;
-        let h = Head {
+        let t = Time(u64::from(lo) | u64::from(hi) << 32);
+        let mut h = Head {
             what,
-            t: Time(u64::from(lo) | u64::from(hi) << 32),
+            t,
+            asked: t,
             at: self.read + note::HEAD,
             len: len as usize,
         };
         (h.at + h.len <= self.words.len()).then(|| {
             self.read = h.at + h.len;
+            if h.kind() == note::OWN {
+                h.asked = Time(t.0.saturating_sub(u64::from(self.words[h.at])));
+                (h.at, h.len) = (h.at + 1, h.len - 1);
+            }
             h
         })
     }
@@ -741,7 +748,7 @@ impl Out {
     /// beat the core went to sleep in, whose bundles go at its end) the place says so.
     fn owing(&self, at: Place) -> Place {
         let by = at.phase.map_or(at.done, |p| p.0).max(at.ran);
-        let mut run = self.notes.run.iter().take_while(|h| h.t <= by);
+        let mut run = self.notes.run.iter().take_while(|h| h.asked <= by);
         let Some(t) = run.find(|h| h.kind() == note::OWN).map(|h| h.t) else {
             return at;
         };
@@ -1416,7 +1423,7 @@ impl Fab {
         };
         while let Some(&h) = o.notes.run.front() {
             let own = h.kind() == note::OWN;
-            if if own { h.t > last } else { h.t >= bound } {
+            if if own { h.asked > last } else { h.t >= bound } {
                 break;
             }
             let (from, ran) = if own {
@@ -1655,7 +1662,7 @@ impl Fab {
             let (mut waits, mut back) = (false, false);
             while let Some(&g) = o.notes.run.front() {
                 let own = g.kind() == note::OWN;
-                if if own { g.t >= to } else { g.t >= last } {
+                if if own { g.asked >= to } else { g.t >= last } {
                     break;
                 }
                 if g.what & note::MOVED != 0 {

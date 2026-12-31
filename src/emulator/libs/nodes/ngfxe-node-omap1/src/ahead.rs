@@ -46,7 +46,8 @@ pub(crate) mod note {
     pub(crate) const HEAD: usize = 5;
     /// A group: the core's, from its time on.
     pub(crate) const RUN: u32 = 1;
-    /// ... the DSP's own blocks' while the core waits.
+    /// ... the DSP's own blocks' while the core waits: how long before the group's time that was due, then its notes. The
+    /// bundle the core went to wait in may end after it.
     pub(crate) const OWN: u32 = 2;
     /// ... the DMA's, for events of the chip's blocks: the start of the first bundle that ran after it, the events and
     /// those that came twice, then its notes.
@@ -161,6 +162,8 @@ pub(crate) struct Log {
     open: Option<(Key, usize)>,
     /// The group the notes belong to where that is not the bundle's that runs.
     fixed: Option<Key>,
+    /// ... and how long before its time what it tells was due.
+    since: u32,
     /// The head's place of the DMA's group under way in `phases`.
     moves: Option<usize>,
     /// The groups made.
@@ -199,6 +202,7 @@ impl Log {
             phases: Vec::new(),
             open: None,
             fixed: None,
+            since: 0,
             moves: None,
             made: 0,
             muted: false,
@@ -255,6 +259,9 @@ impl Log {
             _ => {
                 self.close();
                 let at = Log::head(&mut self.run, key);
+                if key.kind == note::OWN {
+                    self.run.push(self.since);
+                }
                 self.open = Some((key, at));
                 at
             }
@@ -326,14 +333,15 @@ impl Log {
 
 /// What the fabric that notes does at the places the DSP's code has for it; nothing on the machine's.
 impl Fab {
-    /// The notes from here on belong to the work of the DSP's own blocks at `t`, or to the bundles from there (`waits`:
-    /// the core waits), or, without one, to the bundle that runs.
+    /// The notes from here on belong to the work of the DSP's own blocks at `t`, or to the bundles from there (`due`: the
+    /// core waits, and the work was due then), or, without one, to the bundle that runs.
     #[inline]
-    pub(crate) fn notes_for(&mut self, of: Option<(bool, Time)>) {
+    pub(crate) fn notes_for(&mut self, of: Option<(Option<Time>, Time)>) {
         if let Some(l) = self.log.as_deref_mut() {
-            l.fixed = of.map(|(waits, t)| Key {
-                kind: if waits { note::OWN } else { note::RUN },
-                t,
+            l.fixed = of.map(|(due, t)| {
+                let kind = if due.is_some() { note::OWN } else { note::RUN };
+                l.since = due.map_or(0, |due| (t.0 - due.0).min(u64::from(u32::MAX)) as u32);
+                Key { kind, t }
             });
         }
     }
@@ -931,6 +939,8 @@ impl Ahead {
                 self.spare.push(p.ram);
             }
         }
+        // the machine has not carried that out: it comes, and is noted, after this way
+        self.fab.holds = at.owed.unwrap_or(Time::NEVER);
         self.restore();
         let l = self.log();
         (l.muted, l.wants) = (true, None);
@@ -980,6 +990,7 @@ impl Ahead {
             self.fab.cx.now = t.0;
             self.fab.ahead_turns(t, n);
         }
+        self.fab.holds = Time::NEVER;
         debug_assert!(self.fab.stop.is_none(), "the way back ends where the machine is");
     }
 

@@ -96,7 +96,12 @@ impl Fab {
             return Time::NEVER;
         };
         if side.s.asleep || side.mmu.held() {
-            return side.next_due();
+            let due = side.next_due();
+            return if due.max(core.local()) < self.holds {
+                due
+            } else {
+                Time::NEVER
+            };
         }
         Time((core.local().0 / BEAT + 1) * BEAT)
     }
@@ -201,7 +206,7 @@ impl Fab {
             let side = &mut self.d.side;
             let waits = side.s.asleep || side.mmu.held();
             let (from, due) = (core.local(), side.next_due());
-            if waits && due > to {
+            if waits && (due > to || due.max(from) >= self.holds) {
                 if !side.s.asleep && from < to {
                     // the pipeline stands until the MPU has seen to the fault
                     core.set_local(to);
@@ -227,7 +232,7 @@ impl Fab {
                     return;
                 }
                 self.dsp_moved = true;
-                self.notes_for(Some((waits, at)));
+                self.notes_for(Some((waits.then_some(due), at)));
                 self.d.side.advance(at, &mut self.cx);
                 self.drain();
                 self.dsp_dma(at);
@@ -241,7 +246,7 @@ impl Fab {
             self.dsp_bundles(core, to.min(due));
             self.dsp_woke += core.local().0.saturating_sub(from.0);
             // what the DMA does now belongs to the last bundle
-            self.notes_for(Some((false, self.d.side.at)));
+            self.notes_for(Some((None, self.d.side.at)));
             self.dsp_dma(core.local());
             self.notes_for(None);
             self.dsp_sees_dma(core);
