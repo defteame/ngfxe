@@ -493,15 +493,19 @@ export async function computerKeys({ page, importDie, steps, at, browser }) {
     await edit();
     const verdict = () => p.eval(`document.querySelector("[data-keymap-verdict]")?.textContent ?? ""`);
     await until(async () => /^\d+ keys bound.*Not saved/.test(await verdict()) || null, 30_000, "the map checked");
+    /** The editor off the page: it stays there, with the keyboard, while it moves out. */
+    const gone = (ms) =>
+      until(
+        () => p.eval(`document.querySelector('textarea[name="keymap"]') === null || null`),
+        ms,
+        "the editor closed",
+      );
     await clickSettled(p, '[role="dialog"] button', "Save");
-    await until(
-      () => p.eval(`document.querySelector('textarea[name="keymap"]') === null || null`),
-      20_000,
-      "the editor closed",
-    ).catch(async () => {
+    await gone(20_000).catch(async () => {
       // it stays, and says the map is saved
       await until(async () => !(await verdict()).includes("Not saved") || null, 20_000, "the map saved");
       await clickSettled(p, '[role="dialog"] button', "Close");
+      await gone(10_000);
     });
   };
 
@@ -792,7 +796,12 @@ export async function computerKeys({ page, importDie, steps, at, browser }) {
     await clickSettled(p, '[data-section-body="keyboard"] button', "Edit…");
     await saved(() => clickSettled(p, '[role="dialog"] button', "Built-in map"));
     await menuAway(p);
-    if ((await focused()) !== "phone") say("Save", { expected: "the keyboard on the phone", now: await focused() });
+    // the window gone, the phone itself has the keyboard, not only the page's body
+    const onPhone = () => p.eval(`document.activeElement?.closest("[data-phone-keys]") != null || null`);
+    await until(onPhone, 2_000, "the keyboard back").catch(async () => {
+      const now = await p.eval(`document.activeElement?.tagName ?? "nothing"`);
+      say("Close", { expected: "the keyboard on the phone", now });
+    });
     await p.eval("document.activeElement?.blur()");
     if (chrome) {
       await menuSection(p, "actions");
