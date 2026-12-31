@@ -174,7 +174,7 @@ describe("the quick guide", () => {
     expect(text(parts, "start")).not.toContain("New from firmware files");
   });
 
-  it("says that the Android app is an early version and what is slow in it, no other host", () => {
+  it("says that the Android app is an early version and may run more slowly, no other host", () => {
     const what = (place: "android" | "desktop" | "browser") => text(quickGuide(facts({ place })), "what");
     expect(what("android")).toContain(`${EARLY_TITLE} ${EARLY_WORDS}`);
     for (const place of ["desktop", "browser"] as const) expect(what(place)).not.toContain(EARLY_TITLE);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Home's card in the Android app alone: it is an early version, and what is slow in it (`../../model/early/words.ts`).
+// Home's card in the Android app alone: it is an early version and may run more slowly (`../../model/early/words.ts`).
 // First of Home's notes, until its button closes it for good; the quick guide keeps the words.
 
 import { InfoIcon } from "lucide-react";

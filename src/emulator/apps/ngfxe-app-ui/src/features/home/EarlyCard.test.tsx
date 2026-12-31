@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// Home's card of the Android app's early version: in that app alone, first of the notes, saying what is slow; closed
-// for good by its button, and remembered.
+// Home's card of the Android app's early version: in that app alone, first of the notes, saying that it may be slow;
+// closed for good by its button, and remembered.
 
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -31,7 +31,7 @@ async function withPrefs(prefs: Record<string, string>): Promise<Harness> {
 }
 
 describe("Home's card of the Android app's early version", () => {
-  it("stands first in the Android app, before the vote's card, and says what is slow", async () => {
+  it("stands first in the Android app, before the vote's card, and says that it may be slow", async () => {
     vi.stubGlobal(ANDROID_SHELL, { postMessage: vi.fn(), addEventListener: vi.fn() });
     renderIn(await withPrefs({}), <App />);
     await screen.findByRole("list", { name: "Phone instances" });
