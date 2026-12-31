@@ -147,12 +147,19 @@ async function attachAnother(old) {
   return p;
 }
 
-/** The program ended by File › Quit: its exit code. */
+/** The program ended by File › Quit: whether its web view still answered the click. It may be gone before it does, so its
+ *  exit code alone says that it quit: a program that fell over at Quit ends with another. */
 async function quit(d, program) {
-  await d.menu("File", "Quit");
+  const answered = await d.menu("File", "Quit").then(
+    () => true,
+    (e) => {
+      if (!/^Input\.dispatchMouseEvent: .*DevTools connection closed$/.test(e.message)) throw e;
+      return false;
+    },
+  );
   const code = await Promise.race([program.exited, sleep(timeoutMs).then(() => "still running")]);
   if (code !== 0) throw new Error(`Quit: the program ended with ${String(code)}; ${program.tail()}`);
-  return code;
+  return answered;
 }
 
 async function main() {
@@ -262,11 +269,11 @@ async function main() {
 
     // File › Quit, the browser answering now the first program's
     const first = await devtools();
-    await quit(d, program);
+    const answered = await quit(d, program);
     // its page let go: its web view's hang watch ended (a capture under way finished)
     await p.close();
     const goneMs = await browserGone(first);
-    step("quit", { browser_gone_ms: goneMs, browser_pid: first?.pid ?? null });
+    step("quit", { click_answered: answered, exit: 0, browser_gone_ms: goneMs, browser_pid: first?.pid ?? null });
 
     // a second program over the same --data: the recent list kept
     program = startProgram();
