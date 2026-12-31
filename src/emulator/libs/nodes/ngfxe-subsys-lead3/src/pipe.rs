@@ -3,7 +3,7 @@
 //! A line ([`crate::line`]) between two threads of one process that share nothing else, as a page's two workers do: one
 //! order at a time and a ring of so many items. The native tests and tools run a second node over it as a browser does.
 //!
-//! An end that waits sleeps at once ([`line`]), or looks again and again for a while first ([`line_that_looks`]): where
+//! An end that waits sleeps at once ([`line()`]), or looks again and again for a while first ([`line_that_looks`]): where
 //! the two have to do with each other every few microseconds, most waits are shorter than the system's way to wake a
 //! thread.
 
@@ -340,7 +340,7 @@ pub fn line(
     laid(core, items, 0, serve)
 }
 
-/// [`line`], each end of which looks for some tens of microseconds before it sleeps.
+/// [`line()`], each end of which looks for some tens of microseconds before it sleeps.
 #[must_use]
 pub fn line_that_looks(
     core: &Spawner,
