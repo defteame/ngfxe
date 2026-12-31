@@ -28,6 +28,7 @@ line (`--install`), the browser's PC module (`ngfxe-web-pc`) and xtask use it.
 - `internet`, `settings`, `gateway`, `mms`, `mail`, `ota`, `accessory`: the phone's internet and the operator's services
   as the apps word them, and the site's gateway as the web core asks it, kept graceful (`gateway::health`).
 - `mailbox`: the phone's mailbox at the operator's mail service, as its folder keeps it.
+- `threads`: how many threads a phone runs on, and why no more.
 - `env`, `flags`: the app's environment file (`env.json`, `ngfxe.env/1`) and the feature flags' one registry
   ([the flags](../../../../../docs/reference/flags.md)).
 

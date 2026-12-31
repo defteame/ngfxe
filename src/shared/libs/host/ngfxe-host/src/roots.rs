@@ -43,7 +43,7 @@ const fn v(canonical: &'static str, default: &'static str, meaning: &'static str
 }
 
 /// The environment table: the variables of the products and of the data roots.
-pub const ENV: [EnvVar; 24] = [
+pub const ENV: [EnvVar; 25] = [
     v("NGFXE_CORPUS", "../ngfxe-corpus", "the decrypted-image corpus"),
     v(
         "NGFXE_FIRMWARES",
@@ -121,6 +121,11 @@ pub const ENV: [EnvVar; 24] = [
         "apart",
         "where LLE mode's machine thread and its translator's compiler threads run: apart (cores of their own, the \
          compiler threads on the others) or off (the system's placement); `ngfxe run --placement` wins",
+    ),
+    v(
+        "NGFXE_THREADS",
+        "unset: as many as there are processor cores for",
+        "how many threads the desktop app runs a phone on: 1, 2 or 3, as far as the phone can use them",
     ),
     v(
         "NGFXE_DESKTOP_DATA",

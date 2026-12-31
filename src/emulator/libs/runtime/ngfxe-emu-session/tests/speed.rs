@@ -80,6 +80,34 @@ fn the_speed_switches_are_set_after_the_build_and_after_every_restore() {
     assert!(!translated(&hle), "no MCU translator in HLE mode");
 }
 
+/// A host that turns a switch once the phone is open: as if it were set at the open, a load included.
+#[test]
+fn a_speed_switch_turned_on_an_open_session_stays_as_it_is_through_a_load() {
+    let mut s = open(DspChoice::Lle, &[("mcu-xlat", true)], None).expect("opens");
+    let _ = s.run(GuestDuration::Steps(200_000));
+    let held = snapshot(&mut s);
+    for on in [false, true, false] {
+        assert!(s.set_speed("mcu-xlat", on));
+        assert_eq!(translated(&s), on);
+        s.command(Command::LoadSnapshot(held.clone()));
+        let _ = s.run(GuestDuration::Steps(1_000));
+        assert_eq!(translated(&s), on, "after a load");
+    }
+    assert!(!s.set_speed("no-such-switch", true), "no node has it");
+    s.command(Command::LoadSnapshot(held));
+    let mut ev = Vec::new();
+    s.drain_events(&mut ev);
+    let said: Vec<_> = ev.iter().flat_map(Event::lines).map(|l| l.text.as_str()).collect();
+    assert!(
+        said.iter().all(|l| !l.contains("no-such-switch")),
+        "none was kept: {said:?}"
+    );
+    assert!(
+        !s.joined() && s.app_speed().is_empty(),
+        "a phone of one node offers its app none"
+    );
+}
+
 #[test]
 fn a_speed_switch_the_node_refuses_is_the_session_s_refusal() {
     let e = match open(DspChoice::Lle, &[("mcu-xlat", true), ("no-such-switch", true)], None) {

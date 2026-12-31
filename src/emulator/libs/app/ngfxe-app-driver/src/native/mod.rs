@@ -58,6 +58,7 @@ mod output;
 mod resample;
 mod resume;
 mod stretch;
+mod threads;
 
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -267,8 +267,8 @@ export interface KeyboardOptions {
 
 /** A kind of browser where a second worker for one of the phone's processors is left to the phone's family
  *  (`CoreOptions.secondCore`): Chromium on Android; Safari's WebKit on a Mac; Firefox on a computer; any browser on an
- *  iPhone or iPad, all of them WebKit. */
-export type SecondPlace = "android" | "safari" | "firefox" | "ios";
+ *  iPhone or iPad, all of them WebKit; any other browser, in which no family has one. */
+export type SecondPlace = "android" | "safari" | "firefox" | "ios" | "other";
 
 /** One of the two processors that a phone with an application engine may run on second workers: its modem's DSP, or the
  *  engine's. */
@@ -319,8 +319,8 @@ export interface CoreOptions {
   /** `false` keeps every processor of the phone in the core's worker, where the 6230's audio DSP and the 7610's and
    *  6600's DSP else run on a second one on an isolated page and a computer with four processor cores (the app's
    *  `?secondcore=off`, for diagnosis); a part, that one alone; a place, so for the families that have none there
-   *  (`Family`). */
-  secondCore?: boolean | SecondPart | SecondPlace;
+   *  (`Family`); a number, so many threads for the phone, that worker's among them, whatever the computer has free. */
+  secondCore?: boolean | SecondPart | SecondPlace | 1 | 2 | 3;
   /** The built-in sounds' folder (radio stations, a call's far end, the microphone's sample), the site's copy of
    *  `modules/ngfxe-assets/sounds/`: a URL relative to the page (default `sounds/`); `false`: none, every sound silent. */
   sounds?: string | false;

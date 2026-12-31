@@ -17,8 +17,10 @@ use crate::native::mic::Microphone;
 use crate::native::output::Output;
 use ngfxe_app_model::content::Via;
 use ngfxe_app_model::content::module::PcModule;
+use ngfxe_app_model::threads::{Lent, Parts};
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::protocol::envelope::event_json;
+use ngfxe_emu_session::Spawner;
 use ngfxe_host::sounds::{BESIDE, MANIFEST, Sounds};
 use ngfxe_hostlink::TcpEndpoint;
 
@@ -121,6 +123,8 @@ pub(super) struct Services {
     pub(super) trust: ngfxe_host_fetch::Trust,
     /// The built-in sounds: their folder ([`sounds_folder`]), and answers waiting for the next slice.
     sounds: SoundsHere,
+    /// The threads this computer lent the running phone's parts, as it opened (`native::threads`).
+    lent: Lent,
     /// The relay: this computer's sockets, opened at the first ask of each run of a phone and closed with it.
     relay: Option<ngfxe_host_fetch::relay::Relay>,
 }
@@ -149,6 +153,7 @@ impl Services {
                 folder: sounds,
                 ready: Vec::new(),
             },
+            lent: Lent::NONE,
             relay: None,
         }
     }
@@ -212,6 +217,15 @@ pub(super) fn sounds_folder(given: Option<&Path>) -> Result<Sounds, String> {
 impl Host for Services {
     fn internet_through(&self) -> &'static str {
         self.device
+    }
+
+    fn threads_most(&mut self, parts: Parts, core: Option<&Spawner>) -> u8 {
+        self.lent = super::threads::lent(parts, core);
+        self.lent.beside
+    }
+
+    fn threads_lent(&self, _parts: Parts, lost: u8) -> Lent {
+        self.lent.less(lost)
     }
 
     fn wall_us(&self) -> u64 {

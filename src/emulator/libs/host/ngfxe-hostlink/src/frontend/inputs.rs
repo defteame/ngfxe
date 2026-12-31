@@ -178,15 +178,14 @@ fn compile_threads_of(place: Placement) -> Spawner {
 #[cfg(not(target_arch = "wasm32"))]
 const CORES: usize = 4;
 
-/// The threads that run a part of the phone beside the machine's (`SessionInputs::core`), placed with it by `place`;
-/// none on a computer with fewer than [`CORES`] logical processors.
+/// Whether a part of the phone gets a thread of its own beside the machine's: not on a computer with fewer than
+/// [`CORES`] logical processors.
 #[cfg(not(target_arch = "wasm32"))]
-fn core_threads(place: Placement) -> Option<Spawner> {
-    std::thread::available_parallelism()
-        .is_ok_and(|n| n.get() >= CORES)
-        .then(|| core_thread(place))
+fn enough_cores() -> bool {
+    std::thread::available_parallelism().is_ok_and(|n| n.get() >= CORES)
 }
 
+/// The threads that run a part of the phone beside the machine's (`SessionInputs::core`), placed with it by `place`.
 #[cfg(not(target_arch = "wasm32"))]
 fn core_thread(place: Placement) -> Spawner {
     Spawner::new(move |job| {
@@ -208,10 +207,18 @@ fn core_thread(place: Placement) -> Spawner {
 #[cfg(not(target_arch = "wasm32"))]
 #[must_use]
 pub fn host_side(o: &SessionOptions, now_unix: i64, placement: Policy) -> SessionInputs {
+    host_side_with(o, now_unix, placement, enough_cores())
+}
+
+/// [`host_side`] for a frontend that decides by itself whether the phone's parts may have threads of their own
+/// (`beside`).
+#[cfg(not(target_arch = "wasm32"))]
+#[must_use]
+pub fn host_side_with(o: &SessionOptions, now_unix: i64, placement: Policy, beside: bool) -> SessionInputs {
     let place = Placement::new(placement);
     let mut i = SessionInputs {
         spawn: Some(compile_threads_of(place.clone())),
-        core: core_threads(place),
+        core: beside.then(|| core_thread(place)),
         ..SessionInputs::default()
     };
     if let Some(p) = &o.instruments.signatures {

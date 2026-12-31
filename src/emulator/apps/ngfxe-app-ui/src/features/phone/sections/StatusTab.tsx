@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf } from "@ngfxe/ui-kit/frame";
-import { asked, pageFlags } from "../../../core/flags";
+import { pageFlags, secondCoreAsked } from "../../../core/flags";
 import { DSP_NAME } from "../../../model/options/dsp";
 import { useApp } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
@@ -38,7 +38,7 @@ function StatusRows({ phone }: { phone: PhoneSession }) {
   const dark = batteryNote(phone.status, pulse.guest_ms, phone.startAsk) !== null;
   const status = { ...phone.status, ...pulse };
   const sound = soundRow(status, soundOut(status, phone.options.sound, held), touch);
-  const rows = statusRows(status, relay, asked(pageFlags(), "core.second"), dark, failed(phone.state), sound);
+  const rows = statusRows(status, relay, secondCoreAsked(pageFlags()), dark, failed(phone.state), sound);
   return (
     <KeyValueList>
       {rows.map((r) => (

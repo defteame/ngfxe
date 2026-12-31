@@ -748,7 +748,8 @@ home, at the step the phone stood at.
 On a page such a phone's DSP goes out only while a processor core is free for it. That is tried, not counted: the second
 worker and the machine's compute for three milliseconds, each alone and then both at once, and the core is free where
 each keeps nearly its own pace. Where it is not, the next try comes a minute later at the soonest. A page in the
-background has none (`@ngfxe/core`'s `src/second-cores.ts`).
+background has none (`@ngfxe/core`'s `src/second-cores.ts`). The desktop app goes by the count alone, eight logical
+processors or more; the app for Android gives such a phone none (`ngfxe-app-driver`'s `src/native/threads.rs`).
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two

@@ -5,7 +5,7 @@
 // mock, a fake phone in the page with no wasm for tests and development, is `@ngfxe/core/mock`, so a page that never
 // asks for it never downloads it.
 
-import type { CoreOptions, NgfxeCore, SecondPart } from "./api.ts";
+import type { CoreOptions, NgfxeCore } from "./api.ts";
 import { Client } from "./client.ts";
 import { Factory } from "./factory/host.ts";
 import { LazyTransport, inDesktop, nativeCore } from "@ngfxe/host-web/transport";
@@ -136,7 +136,7 @@ let secondGone = false;
 function coreWorker(options: CoreOptions): Worker {
   const maker = options.xlatMaker;
   // the worker's settings travel in its name (./worker/config.ts): the LLE translator's makers (`nomaker`: none;
-  // `noring` keeps their answers to messages on an isolated page), `nosecond` and the built-in sounds' folder
+  // `noring` keeps their answers to messages on an isolated page), its second workers and the built-in sounds' folder
   const config: WorkerConfig = {
     maker: {
       on: maker !== false,
@@ -145,7 +145,7 @@ function coreWorker(options: CoreOptions): Worker {
       ...(options.xlatMakers === undefined ? {} : { makers: options.xlatMakers }),
       ring: options.xlatRing !== false,
     },
-    second: !secondGone && mayHaveSecond(options),
+    ...(secondGone ? { second: false, why: "lost" } : secondOf(options)),
     sounds: soundsFolder(options.sounds),
   };
   if (options.family !== undefined) {
@@ -157,10 +157,13 @@ function coreWorker(options: CoreOptions): Worker {
     : new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name });
 }
 
-/** Which processors of the core's phones may have a second worker (`CoreOptions.secondCore`). */
-function mayHaveSecond({ secondCore, family }: CoreOptions): boolean | SecondPart {
-  if (secondCore === "modem" || secondCore === "engine") return secondCore;
-  return typeof secondCore === "string" ? secondIn(family, secondCore) : secondCore !== false;
+/** Which processors of the core's phones may have a second worker (`CoreOptions.secondCore`), and why none. */
+function secondOf({ secondCore, family }: CoreOptions): Pick<WorkerConfig, "second" | "threads" | "why"> {
+  if (secondCore === 2 || secondCore === 3) return { second: true, threads: secondCore };
+  if (secondCore === false || secondCore === 1) return { second: false };
+  if (secondCore === undefined || secondCore === true) return { second: true };
+  if (secondCore === "modem" || secondCore === "engine") return { second: secondCore };
+  return secondIn(family, secondCore) ? { second: true } : { second: false, why: "browser" };
 }
 
 /** The built-in sounds' folder (`CoreOptions.sounds`): the one named, else `sounds/` beside the page (none without a

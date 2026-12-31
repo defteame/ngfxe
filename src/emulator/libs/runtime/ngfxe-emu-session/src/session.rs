@@ -774,6 +774,39 @@ impl Session {
         self.assembled.machine.set_rewind_due(Some(rw.next_due()));
     }
 
+    /// Whether the phone's machine is one of several nodes, as an application engine beside its modem.
+    #[must_use]
+    pub fn joined(&self) -> bool {
+        self.assembled.machine.nodes().len() > 1
+    }
+
+    /// The speed switches the phone's nodes ask the apps to turn on ([`Session::open_app`]), in node order.
+    #[must_use]
+    pub fn app_speed(&self) -> Vec<&'static str> {
+        let nodes = self.assembled.machine.nodes().iter();
+        nodes.flat_map(PhoneIo::app_speed_switches).copied().collect()
+    }
+
+    /// The speed switches as they were set, at the open and since ([`Session::set_speed`]).
+    #[must_use]
+    pub fn speed(&self) -> &[(String, bool)] {
+        &self.speed
+    }
+
+    /// Turns the speed switch `name` on or off on every node that has it, now and again after every load; false where
+    /// none has. The machine is the same either way.
+    pub fn set_speed(&mut self, name: &str, on: bool) -> bool {
+        let mut taken = false;
+        for n in self.assembled.machine.nodes_mut() {
+            taken |= PhoneIo::set_speed(n, name, on);
+        }
+        if taken {
+            self.speed.retain(|(n, _)| n != name);
+            self.speed.push((String::from(name), on));
+        }
+        taken
+    }
+
     /// The rewind ring's end-of-run line (printed after the `--snapshot-out` line unless `--quiet`), with the captures
     /// the frontend wrote (`written`) and a capture time of 0 ms: the session reads no clock. `None` without a ring.
     pub fn rewind_report(&mut self, written: u64) -> Option<String> {

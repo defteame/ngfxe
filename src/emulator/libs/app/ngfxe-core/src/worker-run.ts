@@ -19,7 +19,7 @@ import { browserPc } from "./content/load.ts";
 import { PROTOCOL } from "./generated/protocol.ts";
 import { errorText } from "./images/rust-str.ts";
 import { browserSoundFiles, browserSounds } from "./sounds/load.ts";
-import { workerConfig } from "./worker/config.ts";
+import { sayAlone, workerConfig } from "./worker/config.ts";
 import { holdEarly } from "@ngfxe/host-web/early";
 import { sha256Of, type CoreModule, type Port } from "./worker/layer.ts";
 import { startCoreStack } from "./worker/stack.ts";
@@ -71,7 +71,9 @@ export async function runCoreWorker(glue: CoreGlue, media = false): Promise<void
   try {
     const id = await startHashed(glue);
     if (id !== null) glue.set_build?.(id);
-    const base = workerConfig(scope.name).sounds;
+    const config = workerConfig(scope.name);
+    sayAlone(config);
+    const base = config.sounds;
     startCoreStack(scope, glue, {
       pc: browserPc,
       images: { media },

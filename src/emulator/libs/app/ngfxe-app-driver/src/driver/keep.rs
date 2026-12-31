@@ -1087,6 +1087,7 @@ impl<E: Opens> Phone<E> {
         if let Some(rep) = xlat::xlat_report(&self.s) {
             self.log(h, rep.lines().map(str::to_owned).collect());
         }
+        self.say_threads(h, true);
         if let Some(l) = self.s.rewind_report(self.rewind_written.n_written) {
             self.log(h, vec![l]);
         }

@@ -43,7 +43,9 @@ pub(crate) fn placement() -> Policy {
 #[must_use]
 pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionInputs {
     let now = i64::try_from(unix_now()).unwrap_or(i64::MAX);
-    let mut i = ngfxe_hostlink::frontend::inputs::host_side(options, now, placement());
+    // a way to start threads, where any phone may have some here: how many it gets is asked as it opens
+    let beside = super::threads::computer().any();
+    let mut i = ngfxe_hostlink::frontend::inputs::host_side_with(options, now, placement(), beside);
     i.image = Some(Ok(image));
     for (slot, path) in ngfxe_emu_session::open::media::media_beside(options, &i) {
         let most = ngfxe_emu_session::open::media::longest(&slot.0, ngfxe_app_shell::image::STAGE_MAX);

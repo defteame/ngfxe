@@ -39,6 +39,7 @@ pub mod store;
 pub mod stroke;
 pub mod sync;
 pub mod tap;
+pub mod threads;
 pub mod travel;
 pub mod typing;
 

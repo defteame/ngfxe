@@ -30,6 +30,7 @@ use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_model::pen::Touch;
+use ngfxe_app_model::threads::{Computer, Lent, Parts, Threads, Why, parts_of};
 use ngfxe_app_proto::face::{Face, PowerKey};
 use ngfxe_app_proto::library::PhoneLeft;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
@@ -37,7 +38,7 @@ use ngfxe_card::images;
 use ngfxe_card::volumes::{self, UNIT};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
-use ngfxe_emu_session::SessionInputs;
+use ngfxe_emu_session::{SessionInputs, Spawner};
 use ngfxe_emu_testkit::synthetic;
 use ngfxe_fw_media::{Media, Rom};
 use ngfxe_hostlink::TcpEndpoint;
@@ -194,12 +195,21 @@ struct Watching {
     handed: Vec<(bool, usize)>,
     /// What the phone starts from, each time it was handed over.
     images: Vec<Vec<u8>>,
+    /// The computer it runs on, and how many of the threads that one lent have ended.
+    computer: Option<Computer>,
+    lost: u8,
 }
 
 impl Watching {
     /// Each display's number and size, of its last frame.
     fn sizes(&self) -> Vec<(u8, u16, u16)> {
         self.last.iter().map(|(n, (h, _))| (*n, h.width, h.height)).collect()
+    }
+
+    /// The log's lines on the phone's threads.
+    fn threads(&self) -> Vec<&str> {
+        let all = self.log.iter().map(String::as_str);
+        all.filter(|l| l.starts_with("threads ")).collect()
     }
 
     /// The power key's presses on the machine, as its lines tell them: when it went down and came up, in the machine's
@@ -290,6 +300,13 @@ impl Host for Watching {
     fn storage_waits(&self) -> bool {
         false
     }
+    fn threads_most(&mut self, parts: Parts, _core: Option<&Spawner>) -> u8 {
+        self.computer.map_or(parts.count, |c| c.most(parts))
+    }
+    fn threads_lent(&self, parts: Parts, lost: u8) -> Lent {
+        self.computer
+            .map_or(Lent::NONE, |c| c.lent(parts).less(lost.max(self.lost)))
+    }
 }
 
 /// The phone the app's launcher opens on the die `bytes` with its DiskOnChip's contents, or that chip erased.
@@ -374,6 +391,60 @@ fn the_driver_opens_it_with_an_empty_application_engine() {
         slice(&mut p, &mut h);
     }
     assert!(p.session().steps() > from, "it stands still");
+}
+
+/// On computers of 1 to 8 processors as many of the parts its nodes offer have a thread of their own as there are cores
+/// for, the others stay on the main one for the whole run, and the log says it once; again where a thread ends.
+#[test]
+fn it_runs_on_as_many_threads_as_the_computer_has_cores_for() {
+    let dir = TempDir::new("two-nodes-threads").expect("a scratch directory");
+    for cores in [1, 3, 4, 6, 8] {
+        for fixed in [None, Some(1), Some(2), Some(3)] {
+            let computer = Computer {
+                cores,
+                fixed,
+                several: true,
+            };
+            let mut h = Watching {
+                computer: Some(computer),
+                ..Watching::default()
+            };
+            let launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+            let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+            let parts = parts_of(&p.session().app_speed());
+            assert!(p.session().joined());
+            let n = u8::try_from(parts.len()).unwrap();
+            let lent = computer.lent(Parts { count: n, joined: true });
+            for (i, name) in parts.iter().enumerate() {
+                let set: Vec<bool> = p
+                    .session()
+                    .speed()
+                    .iter()
+                    .filter(|(s, _)| s == name)
+                    .map(|(_, on)| *on)
+                    .collect();
+                assert_eq!(set, [i < usize::from(lent.beside)], "{name} on {computer:?}");
+            }
+            let first = Threads::new(n, lent).line();
+            assert_eq!(h.threads(), [first.as_str()], "{computer:?}");
+            for _ in 0..100 {
+                slice(&mut p, &mut h);
+            }
+            assert_eq!(h.threads(), [first.as_str()], "said once");
+            h.lost = 1;
+            for _ in 0..100 {
+                slice(&mut p, &mut h);
+            }
+            let mut said = vec![first];
+            if lent.beside != 0 {
+                let beside = lent.beside - 1;
+                said.push(Threads::new(n, Lent { beside, why: Why::Lost }).line());
+            }
+            assert_eq!(h.threads(), said, "{computer:?}");
+            p.command(PhoneCmd::Close, &mut h);
+            assert_eq!(h.threads(), said, "the end says nothing new");
+        }
+    }
 }
 
 /// The files of a phone whose drive is still to be made: one erased unit, handed over once.

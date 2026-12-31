@@ -21,12 +21,13 @@ startMakers(
       name: `ngfxe-xlat-maker-${i}`,
     }),
 );
-const parts = partsOf(workerConfig((self as unknown as { name?: string }).name).second);
+const { second, threads } = workerConfig((self as unknown as { name?: string }).name);
+const parts = partsOf(second);
 if (parts.length !== 0) {
   secondCore(
     () =>
       new Worker(new URL("./worker-second-upp-omap1.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
-    { orders: WHOLE_DIE, sleeps: SHORT, parts },
+    { orders: WHOLE_DIE, sleeps: SHORT, parts, ...(threads && { threads }) },
   );
 }
 await runCoreWorker(glue, true);

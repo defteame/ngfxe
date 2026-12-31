@@ -433,6 +433,12 @@ impl Display {
 }
 
 impl Host for Services {
+    #[cfg(feature = "second-core")]
+    fn threads_lent(&self, _parts: ngfxe_app_model::threads::Parts, _lost: u8) -> ngfxe_app_model::threads::Lent {
+        // the page counts those that ended itself
+        super::second::lent()
+    }
+
     fn wall_us(&self) -> u64 {
         (self.perf.now() * 1_000.0).max(0.0) as u64
     }

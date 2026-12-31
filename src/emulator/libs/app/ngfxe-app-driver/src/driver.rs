@@ -81,6 +81,7 @@ mod status;
 pub mod takes;
 mod talk;
 mod telephone;
+mod threads;
 mod uses;
 mod vibra;
 
@@ -112,6 +113,7 @@ use self::start::{FastStart, Moment, Said, Tail, Turn};
 use self::status::{ended_state, phone_status};
 use self::takes::Takes;
 use self::telephone::SwitchOn;
+use self::threads::Beside;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
 use ngfxe_app_model::keymap::KeyMap;
@@ -449,6 +451,8 @@ pub struct Phone<E: Opens> {
     mailbox: Option<ngfxe_app_model::mailbox::Folder>,
     /// The die's other media as last kept (the 6230's NAND).
     beside: crate::kept::Beside,
+    /// The phone's parts that can have a thread of their own ([`threads`]).
+    threads: Beside,
     /// The moment the phone would be left in, where it is kept (`moment`).
     moment: Option<Box<moment::Moment>>,
     /// The reader of the phone's files, while they are open (`files`).
@@ -620,7 +624,9 @@ impl<E: Opens> Phone<E> {
         let restoring = options.snapshots.restore.is_some();
         let long_start_s = face.abilities.long_start_s;
         let quiet = options.outputs.quiet;
+        let core = launch.inputs.core.clone();
         let mut s = open_session(launch.options, launch.inputs)?;
+        let threads = Beside::new(&mut s, core.as_ref(), h);
         if !own_ring {
             s.fit_rewind(Session::APP_REWIND_BYTES);
         }
@@ -747,6 +753,7 @@ impl<E: Opens> Phone<E> {
             offers,
             mailbox,
             beside: crate::kept::Beside::new(&s, as_kept, lying),
+            threads,
             moment: moment::kept(moment, keeps, &s, h),
             files: None,
             finishing: None,
@@ -805,6 +812,12 @@ impl<E: Opens> Phone<E> {
             ));
         }
         self.log(h, vec![line]);
+    }
+
+    /// Logs how many threads the phone runs on, where that is new; its run `ends`.
+    fn say_threads<H: Host>(&mut self, h: &mut H, ends: bool) {
+        let line = self.threads.line(&self.s, h, ends);
+        self.log(h, line.into_iter().collect());
     }
 
     /// Logs why this system refused the code translator, when it did.
@@ -2097,6 +2110,7 @@ impl<E: Opens> Phone<E> {
         let now = h.wall_us();
         let due = now.saturating_sub(self.last_status_at) >= STATUS_EVERY_US;
         if force || changed || due {
+            self.say_threads(h, false);
             self.say_lines(h);
             st.mic_level = std::mem::take(&mut self.mic_peak);
             h.post(PageEvent::Status(Box::new(st.clone())));

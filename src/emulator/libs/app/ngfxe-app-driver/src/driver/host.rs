@@ -5,7 +5,9 @@
 //! keeper ([`Job`]). Each core's services answer it (the web core's in its worker, the desktop's on its core thread,
 //! `crate::native`); a test's host does natively.
 
+use ngfxe_app_model::threads::{Lent, Parts};
 use ngfxe_emu_proto::payload::{InputKind, InputSupply, NetAnswer, NetRequest};
+use ngfxe_emu_session::Spawner;
 
 use super::PageEvent;
 use super::files::FilesFeed;
@@ -235,6 +237,20 @@ pub trait Host {
     /// requests and links itself, so another run's answer would pass for one of its own. Nothing by default (a host
     /// without either).
     fn network_flush(&mut self) {}
+    /// How many of the opening phone's `parts` (its speed switches of [`ngfxe_app_model::threads::PARTS`]) may run on a
+    /// thread of their own; the others stay on the main thread for the whole run. Asked once, before the first step;
+    /// `core` starts such a thread. All of them by default: a host that starts none, or one that decides at every moment
+    /// (the browser's worker, whose page lends its other workers).
+    fn threads_most(&mut self, parts: Parts, core: Option<&Spawner>) -> u8 {
+        let _ = core;
+        parts.count
+    }
+    /// The threads the running phone's `parts` have now, and why no more; `lost` have ended by the phone's own count.
+    /// None by default.
+    fn threads_lent(&self, parts: Parts, lost: u8) -> Lent {
+        let _ = (parts, lost);
+        Lent::NONE
+    }
     /// Where the host's pages come from, for people: [`ngfxe_app_model::internet::THROUGH_HOST`] by default (natively),
     /// a relay's in the browser.
     fn internet_through(&self) -> &'static str {

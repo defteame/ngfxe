@@ -13,6 +13,7 @@ import {
   parseText,
   pageFlags,
   resolveFlags,
+  secondCoreAsked,
   secondCoreOn,
   setPage,
   type Flags,
@@ -75,11 +76,14 @@ describe("the flags", () => {
   it("have a second core in a computer's Chromium and not in an unknown browser, unless it is asked for by name", () => {
     const on = (search: string, chromium: boolean) =>
       secondCoreOn(resolveFlags(search, null, null), chromium, false, null);
-    expect([on("", true), on("", false)]).toEqual([true, false]);
+    expect([on("", true), on("", false)]).toEqual([true, "other"]);
     expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
     // one part of a phone that has two
     expect([on("?secondcore=modem", false), on("?secondcore=engine", true)]).toEqual(["modem", "engine"]);
+    // so many threads, in every browser
+    expect(["1", "2", "3", "4"].map((n) => on(`?secondcore=${n}`, true))).toEqual([1, 2, 3, true]);
+    expect(["1", "2", "3", "4"].map((n) => on(`?secondcore=${n}`, false))).toEqual([1, 2, 3, "other"]);
   });
 
   it("are asked for where a person switched them on: in the address or in this browser", () => {
@@ -92,10 +96,16 @@ describe("the flags", () => {
     expect([by("?secondcore=engine", null, null), by("", null, { "core.second": "off" })]).toEqual([true, false]);
   });
 
+  it("have no second core to speak of where one thread was asked for", () => {
+    const by = (search: string) => secondCoreAsked(resolveFlags(search, null, null));
+    expect(["", "?secondcore=1", "?secondcore=off"].map(by)).toEqual([false, false, false]);
+    expect(["?secondcore=on", "?secondcore=2", "?secondcore=3"].map(by)).toEqual([true, true, true]);
+  });
+
   it("leave a second core on Android to the phone's family, unless it is asked for by name", () => {
     const on = (search: string, chromium: boolean) =>
       secondCoreOn(resolveFlags(search, null, null), chromium, true, null);
-    expect([on("", true), on("", false)]).toEqual(["android", false]);
+    expect([on("", true), on("", false)]).toEqual(["android", "other"]);
     expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
   });

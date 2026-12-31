@@ -429,6 +429,8 @@ fn check_app_speed(board: &'static Board) {
         .collect();
     assert!(expected.len() > 1);
     assert_eq!(app.speed, expected);
+    assert_eq!(ordinary.app_speed(), app.app_speed());
+    assert!(app.app_speed().into_iter().eq(expected.iter().map(|(name, _)| name)));
     let run = |session: &mut crate::Session| {
         let _ = session.run(crate::GuestDuration::Steps(1_000));
         session.command(Command::SaveSnapshot);

@@ -3,9 +3,10 @@
 //! The page's second worker for a phone whose node runs one of its processors ahead (`ngfxe_node_tiku::line`,
 //! `ngfxe_subsys_lead3::line`): the hook
 //! `@ngfxe/core`'s worker script leaves (`ngfxeSecondCore`, `src/second.ts`) lent to the node, and the service that
-//! worker runs in this module instantiated again ([`second_serve`]).
+//! worker runs in this module instantiated again ([`second_serve`]); and how many are lent ([`lent`]).
 
 use js_sys::{Function, Reflect};
+use ngfxe_app_model::threads::{Lent, Why};
 use ngfxe_emu_session::line::{FarLine, Lines, Look, NearLine, Until};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -145,6 +146,22 @@ fn near(part: u32) -> Option<Box<dyn NearLine>> {
 /// The page's way to lend its second workers to a phone.
 pub(super) fn lines() -> Lines {
     Lines::by_part(near)
+}
+
+/// The page's second workers lent to the running phone's parts now, and why no more, as the core's worker says
+/// (`ngfxeThreads`, `src/second.ts`). None in a page that leaves it out.
+pub(super) fn lent() -> Lent {
+    let get = |of: &JsValue, name: &str| Reflect::get(of, &name.into()).ok();
+    let said = get(&js_sys::global(), "ngfxeThreads")
+        .and_then(|f| f.dyn_into::<Function>().ok())
+        .and_then(|f| f.call0(&JsValue::NULL).ok());
+    let Some(said) = said else {
+        return Lent::NONE;
+    };
+    Lent {
+        beside: get(&said, "beside").and_then(|v| v.as_f64()).unwrap_or(0.0) as u8,
+        why: Why::of_word(&get(&said, "why").and_then(|v| v.as_string()).unwrap_or_default()),
+    }
 }
 
 /// One service of the second worker (`src/second.ts`): a phone's processor run ahead until the phone ends it. False

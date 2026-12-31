@@ -56,7 +56,27 @@ it("is there for every family or for none, and in the places a family names for 
   expect(both("safari")).toEqual([true, false]);
   expect(both("firefox")).toEqual([true, true]);
   expect(both("ios")).toEqual([false, false]);
+  expect(both("other")).toEqual([false, false]);
   expect(both(false)).toEqual([false, false]);
+});
+
+it("is as many as a person fixed, and a worker without one knows why", async () => {
+  vi.stubGlobal("Worker", Fake);
+  vi.resetModules();
+  const { createCore } = await import("../src/index.ts");
+  const words = (secondCore: CoreOptions["secondCore"], family = "wd2") => {
+    createCore({ family, sounds: false, ...(secondCore === undefined ? {} : { secondCore }) });
+    return started.at(-1)?.name;
+  };
+  expect(words(undefined)).toBe("ngfxe-core-lle");
+  expect(words(1)).toBe("ngfxe-core-lle nosecond");
+  expect(words(false)).toBe("ngfxe-core-lle nosecond");
+  expect(words(2)).toBe("ngfxe-core-lle threads=2");
+  expect(words(3)).toBe("ngfxe-core-lle threads=3");
+  expect(words("engine")).toBe("ngfxe-core-lle second=engine");
+  expect(words("safari")).toBe("ngfxe-core-lle nosecond why=browser");
+  expect(words("safari", "tiku")).toBe("ngfxe-core-lle");
+  expect(words("other", "tiku")).toBe("ngfxe-core-lle nosecond why=browser");
 });
 
 it.each([
@@ -75,4 +95,5 @@ it.each([
   expect(gone.said).toContain(words);
   expect(stopped(other).second).toBe(false);
   expect(stopped(other).second).toBe(false);
+  expect(started.at(-1)?.name).toContain("nosecond why=lost");
 });

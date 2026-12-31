@@ -117,6 +117,12 @@ fn a_running_phone_s_lines_reach_the_page_with_its_status() {
     let mut h = Window::default();
     let mut p = started(&mut h);
     assert_eq!(h.page, h.file, "the start's lines, given before its state");
+    let threads: Vec<_> = h.page.iter().filter(|l| l.starts_with("threads")).collect();
+    assert_eq!(
+        threads,
+        ["threads   none"],
+        "a phone with nothing beside its main thread"
+    );
     let _ = p.step(&mut h);
 
     // three snapshots within a moment, a line or more of each

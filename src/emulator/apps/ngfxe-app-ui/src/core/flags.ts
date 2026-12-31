@@ -139,22 +139,28 @@ export function asked(flags: Flags, key: FlagKey): boolean {
   return value !== false && value !== "off" && (source === "address" || source === "browser");
 }
 
+/** Whether a person asked for a second core by name: `?secondcore=1` asks for none, as `off` does. */
+export function secondCoreAsked(flags: Flags): boolean {
+  return asked(flags, "core.second") && flags["core.second"].value !== "1";
+}
+
 /** Which processors of the phone may run on a second worker (`CoreOptions.secondCore`): as the flag was set; where
  *  nobody set it, as the browser is. In a computer's Chromium, yes. In Chromium on Android, and in the `other` places
  *  (Safari, Firefox on a computer, every browser on an iPhone or iPad), the phone's family says (`@ngfxe/core`'s
  *  `Family.secondIn`, with what has been run where). In any other browser no phone has been run that way: it runs in the
- *  core's worker, and `?secondcore=on` tries it. */
+ *  core's worker, and `?secondcore=on` tries it. `?secondcore=1`, `2` or `3` fixes how many threads the phone has. */
 export function secondCoreOn(
   flags: Flags,
   chromium: boolean,
   android: boolean,
   other: Exclude<SecondPlace, "android"> | null,
-): boolean | SecondPart | SecondPlace {
+): boolean | SecondPart | SecondPlace | 1 | 2 | 3 {
   const { value, source } = flags["core.second"];
   if (value === "modem" || value === "engine") return value;
+  if (value === "1" || value === "2" || value === "3") return value === "1" ? 1 : value === "2" ? 2 : 3;
   if (source !== "default" || value !== "on") return value === "on";
   if (chromium) return android ? "android" : true;
-  return other ?? false;
+  return other ?? "other";
 }
 
 /** The text or word of the flag `key` (empty for another type). */
