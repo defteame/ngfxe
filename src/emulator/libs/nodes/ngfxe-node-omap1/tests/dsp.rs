@@ -1607,6 +1607,64 @@ fn a_second_fabric_set_back_beside_its_dma_changes_nothing_to_an_mpu_that_sleeps
     set_back_beside_its_dma(Mpu::Sleeps);
 }
 
+/// The frames of [`one_after_another`].
+const FRAMES: u16 = 128;
+
+/// A node whose DSP starts at `at` and has its DMA fill the SDRAM from `0x2000` on, a frame of one element each three
+/// quarters of a microsecond; it sleeps, and lays a register of a channel that is off at each frame's interrupt.
+fn one_after_another(at: u64) -> Omap1Node {
+    let mut program = copies_from(2 << 9 | 1, 0x1_2000, 0x10_2000, (1, FRAMES), 0x4080);
+    // `DMA_CICR`: at a frame's end, not at the block's
+    let on = [0xFB, 0x51, 0x00, 0x20, 0x0C, 0x22];
+    let on = program.windows(6).position(|w| w == on).unwrap();
+    program[on + 3] = 0x08;
+    program.truncate(program.len() - 3); // in place of the branch back to IDLE
+    program.extend([
+        0xFB, 0x51, 0x00, 0x05, 0x0C, 0x08, // MOV #5, port(#0C08h)
+        0x06, 0xFF, 0xF3, // B to IDLE
+    ]);
+    let mut n = support::node_of(start_beside(Mpu::Sleeps, &program, 9));
+    run(&mut n, Time(at + 1));
+    let_go(n, true)
+}
+
+/// With the DSP of [`one_after_another`], from each of `starts`, on a second fabric that is told `words` and set back at
+/// every so many of its groups (`backs`), each frame is there and the state is the one without it.
+fn no_frame_is_lost(starts: &[u64], words: &str, backs: std::ops::RangeInclusive<u32>) {
+    const END: Time = Time(400_000);
+    let there = |n: &Omap1Node, k: u32| half(n, SDRAM_BASE + 0x2000 + 2 * k) != 0;
+    let mut wrong = Vec::new();
+    for &at in starts {
+        let mut plain = one_after_another(at);
+        run(&mut plain, END);
+        let all = u32::from(FRAMES);
+        assert!((0..all).all(|k| there(&plain, k)), "the frames without it");
+        let whole = saved(&mut plain);
+        for every in backs.clone() {
+            let mut n = ahead(|| one_after_another(at), &format!("turns {words} back.{every}"));
+            run(&mut n, END);
+            assert!(n.two_cores_stats().unwrap().outs > 0, "it was out");
+            let lost: Vec<u32> = (0..all).filter(|k| !there(&n, *k)).collect();
+            if !lost.is_empty() || saved(&mut n) != whole {
+                wrong.push(format!(
+                    "from {at}, \"{words} back.{every}\": without the frames {lost:?}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn a_dma_beside_a_core_that_sleeps_loses_nothing_to_a_second_fabric_far_ahead() {
+    no_frame_is_lost(&[4440, 4485, 4530], "", 1..=3);
+}
+
+#[test]
+fn a_dma_beside_a_core_that_sleeps_loses_nothing_to_a_second_fabric_a_microsecond_ahead() {
+    no_frame_is_lost(&[2535, 3705], "lead.1", 1..=4);
+}
+
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.
 #[test]
 fn a_second_fabric_is_for_work_that_lasts() {

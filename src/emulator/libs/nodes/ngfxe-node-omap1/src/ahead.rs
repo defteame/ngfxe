@@ -644,6 +644,8 @@ pub(crate) struct Place {
     pub(crate) hears: bool,
     /// A phase is under way at this time, and the DMA has worked for events so often in it.
     pub(crate) phase: Option<(Time, u32)>,
+    /// What the DSP's own blocks do at this time is still to come, though a phase after it may be over.
+    pub(crate) owed: Option<Time>,
 }
 
 /// The second fabric at one time.
@@ -951,7 +953,9 @@ impl Ahead {
         self.fab.run_dsp(at.ran);
         if self.fab.d.side.s.asleep {
             // an event of its own blocks had its phase in time, also one the machine has no note of
-            self.fab.dsp_catches_up(at.phase.map_or(at.done, |p| p.0));
+            let to = at.phase.map_or(at.done, |p| p.0);
+            self.fab
+                .dsp_catches_up(at.owed.map_or(to, |t| to.min(Time(t.0.max(1) - 1))));
         }
         if let Some((t, n @ 1..)) = at.phase {
             self.fab.cx.now = t.0;

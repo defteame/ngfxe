@@ -736,6 +736,24 @@ impl Out {
         }
     }
 
+    /// `at`, a place the machine names, no further than what the DSP's own blocks did next, which it has not carried
+    /// out: neither the bundles nor the phases it had none of reach that, and where it is past it (a phase within the
+    /// beat the core went to sleep in, whose bundles go at its end) the place says so.
+    fn owing(&self, at: Place) -> Place {
+        let by = at.phase.map_or(at.done, |p| p.0).max(at.ran);
+        let mut run = self.notes.run.iter().take_while(|h| h.t <= by);
+        let Some(t) = run.find(|h| h.kind() == note::OWN).map(|h| h.t) else {
+            return at;
+        };
+        let before = Time(t.0.max(1) - 1);
+        Place {
+            done: at.done.min(before).max(self.at.done),
+            ran: at.ran.min(before),
+            owed: Some(t),
+            ..at
+        }
+    }
+
     /// The machine was loaded: what was seen of the time before does not count.
     pub(crate) fn loaded(&mut self) {
         (self.stale, self.rests, self.voice) = (true, Time::ZERO, (Time::ZERO, 0));
@@ -1116,6 +1134,7 @@ impl Fab {
     }
 
     fn out_home(&mut self, o: &mut Out, at: Place, why: Why) {
+        let at = o.owing(at);
         match &mut o.far {
             Some(Far::Turns(a)) => {
                 *a.lent() = Some(core::mem::take(&mut self.stores));
@@ -1150,6 +1169,7 @@ impl Fab {
     /// The DSP stays out and goes on from `at`, a place the second fabric is past, with what the chip has now; a phase under
     /// way there is over, one that comes after it (`meets`) is next. False where it has to come home.
     fn out_back(&mut self, o: &mut Out, at: Place, why: Why, meets: Meets) -> bool {
+        let at = o.owing(at);
         let may = match why {
             Why::Line | Why::Read => true,
             Why::Order => meets.is_some(),
@@ -1188,6 +1208,7 @@ impl Fab {
         o.at = Place {
             done: over.unwrap_or(at.done),
             phase: None,
+            owed: None,
             ..at
         };
         (o.front, o.heard, o.halted) = ((o.at.done, at.ran), at.voices, false);

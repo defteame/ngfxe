@@ -532,18 +532,21 @@ fn place_goes(b: &mut Vec<u8>, at: Place) {
     b.push(u8::from(at.hears));
     b.extend_from_slice(&t.0.to_le_bytes());
     b.extend_from_slice(&n.to_le_bytes());
+    b.extend_from_slice(&at.owed.unwrap_or(Time::NEVER).0.to_le_bytes());
 }
 
 /// The place there.
 fn place_comes(b: &mut Read<'_>) -> Place {
     let (done, ran, voices) = (Time(b.n(8)), Time(b.n(8)), b.n(4) as u32);
     let (hears, t, n) = (b.n(1) != 0, Time(b.n(8)), b.n(4) as u32);
+    let owed = Time(b.n(8));
     Place {
         done,
         ran,
         voices,
         hears,
         phase: (t != Time::NEVER).then_some((t, n)),
+        owed: (owed != Time::NEVER).then_some(owed),
     }
 }
 
