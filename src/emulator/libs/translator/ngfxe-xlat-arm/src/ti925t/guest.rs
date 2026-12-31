@@ -91,8 +91,10 @@ impl<const N: usize> Default for RegsOf<N> {
 }
 
 impl<const N: usize> RegsOf<N> {
-    /// A register file as [`RegsOf::default`] makes it, on the heap.
+    /// A register file as [`RegsOf::default`] makes it, on the heap. Never inlined: the stack it takes would be its
+    /// caller's, who would touch all of it at each call.
     #[must_use]
+    #[inline(never)]
     #[allow(clippy::large_stack_frames)]
     pub fn boxed() -> alloc::boxed::Box<RegsOf<N>> {
         alloc::boxed::Box::default()
