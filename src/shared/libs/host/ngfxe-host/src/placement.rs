@@ -344,10 +344,17 @@ pub(crate) fn plan(t: &Topology, here: Option<usize>, p: &Policy) -> Result<Plan
 /// The CPUs of a thread that runs a part of the machine beside it, and its ideal, on another core than the machine's: the
 /// machine's CPUs, or the fastest of the compiler threads' where the machine has one core alone (a host of two or three
 /// cores, or with one fastest core). It isn't left to the system: on Linux a thread starts with the affinity of the one
-/// that made it, here the machine's, so the two would share that one core.
-fn apart(t: &Topology, pl: &Plan) -> Option<(Vec<usize>, usize)> {
-    let core = t.cpus[pl.ideal].core;
-    if let Some(&other) = pl.machine.iter().find(|&&i| t.cpus[i].core != core) {
+/// that made it, here the machine's, so the two would share that one core. Each such thread, by its `turn`, has the
+/// machine's next core as its ideal; one that finds none left there goes to the compiler threads' too.
+fn apart(t: &Topology, pl: &Plan, turn: usize) -> Option<(Vec<usize>, usize)> {
+    let mut seen = vec![t.cpus[pl.ideal].core];
+    let mut others = pl.machine.clone();
+    others.retain(|&i| {
+        let first = !seen.contains(&t.cpus[i].core);
+        seen.push(t.cpus[i].core);
+        first
+    });
+    if let Some(&other) = others.get(turn) {
         return Some((pl.machine.clone(), other));
     }
     // the app for Android leaves that thread where it starts: on a telephone with one fastest core nobody has measured
@@ -357,7 +364,8 @@ fn apart(t: &Topology, pl: &Plan) -> Option<(Vec<usize>, usize)> {
     }
     let class = pl.compilers.iter().map(|&i| t.cpus[i].class).max()?;
     let fast = |&&i: &&usize| t.cpus[i].class == class;
-    let other = *pl.ideals.iter().rev().find(fast)?;
+    let theirs: Vec<usize> = pl.ideals.iter().rev().filter(fast).copied().collect();
+    let other = *theirs.get((turn - others.len()) % theirs.len().max(1))?;
     Some((pl.compilers.iter().filter(fast).copied().collect(), other))
 }
 
@@ -378,6 +386,8 @@ struct State {
     machine: Option<ThreadId>,
     /// The topology it was placed in, and the plan.
     placed: Option<(Topology, Plan)>,
+    /// The threads that run a part of the machine beside it, in turn ([`Placement::beside`]).
+    parts: Vec<ThreadId>,
     /// Compiler threads placed so far (each takes the next ideal).
     compilers: usize,
     /// Each thread placed (the machine's first) with what it had before, to place it again or undo it from another
@@ -419,12 +429,13 @@ impl Placement {
     }
 
     /// Called on the machine's thread before it starts a compiler thread: reads the host, makes the plan from the CPU
-    /// this thread runs on and holds the thread to its cores. A second call on the same thread does nothing.
+    /// this thread runs on and holds the thread to its cores. A second call on the same thread does nothing, nor does
+    /// one on a thread that runs a part of the machine beside it: the compiler threads it starts go by this plan too.
     pub fn machine(&self) {
         let p = self.0.policy;
         let me = std::thread::current().id();
         let mut s = self.state();
-        if s.machine == Some(me) {
+        if s.machine == Some(me) || s.parts.contains(&me) {
             return;
         }
         s.machine = Some(me);
@@ -509,11 +520,13 @@ impl Placement {
             return;
         }
         os::role(os::Role::Machine);
-        let s = self.state();
+        let mut s = self.state();
+        let turn = s.parts.len();
+        s.parts.push(std::thread::current().id());
         let Some((t, pl)) = s.placed.as_ref().filter(|_| s.on) else {
             return;
         };
-        let Some((cpus, other)) = apart(t, pl) else {
+        let Some((cpus, other)) = apart(t, pl, turn) else {
             return;
         };
         let (thread, mut before) = (os::current(), os::Before::default());
@@ -524,7 +537,8 @@ impl Placement {
     /// Turns the placement off, or on again, while its threads run (the bench's in-process A/B), from any thread. Each
     /// thread placed so far (the machine's, and the compiler threads' by the handles they left) gets back what it had
     /// before (CPU sets cleared, affinity and ideal processor restored, normal priority), or is placed by the plan
-    /// again. Returns whether every thread took it (`false` where nothing was placed or the host gives no handle).
+    /// again. A thread that runs a part of the machine beside it stays where it was placed. Returns whether every
+    /// thread took it (`false` where nothing was placed or the host gives no handle).
     pub fn switch(&self, on: bool) -> bool {
         let p = self.0.policy;
         let mut s = self.state();
@@ -855,7 +869,7 @@ mod tests {
     fn a_part_of_the_machine_runs_on_another_core_than_the_machine() {
         let held = |t: &Topology, here: usize| {
             let pl = plan(t, Some(here), &Policy::APART).unwrap();
-            let (cpus, other) = apart(t, &pl).unwrap();
+            let (cpus, other) = apart(t, &pl, 0).unwrap();
             assert_ne!(t.cpus[other].core, t.cpus[pl.ideal].core);
             assert!(cpus.contains(&other));
             let mut cpus = nums(t, &cpus);
@@ -879,7 +893,7 @@ mod tests {
             let t = host(llcs, cores, smt);
             for here in 0..t.cpus.len() {
                 let pl = plan(&t, Some(here), &Policy::APART).unwrap();
-                assert_eq!(apart(&t, &pl).unwrap().0, pl.machine, "{llcs} {cores} {smt} {here}");
+                assert_eq!(apart(&t, &pl, 0).unwrap().0, pl.machine, "{llcs} {cores} {smt} {here}");
             }
         }
     }
@@ -909,6 +923,117 @@ mod tests {
         let core = t.cpus[pl.ideal].core;
         let mine = part.unwrap().cpus;
         assert!(mine.iter().any(|c| c.allowed && c.core != core), "{core}: {mine:?}");
+    }
+
+    /// The hosts most people have, one cache and two, 2 to 16 cores, one thread a core and two.
+    fn hosts() -> impl Iterator<Item = Topology> {
+        let one = [2, 3, 4, 6, 8, 16].map(|cores| (1, cores));
+        let two = [1, 2, 3, 4, 6, 8].map(|cores| (2, cores));
+        one.into_iter()
+            .chain(two)
+            .flat_map(|(llcs, cores)| [1, 2].map(|smt| host(llcs, cores, smt)))
+    }
+
+    /// Two parts of the machine and every compiler thread, wherever the machine's thread was: none has its core as the
+    /// ideal, no compiler thread may run on it, and the two parts have a core each where there are three.
+    #[test]
+    fn the_parts_and_the_compilers_leave_the_machine_its_core() {
+        for t in hosts() {
+            for here in 0..t.cpus.len() {
+                let pl = plan(&t, Some(here), &Policy::APART).unwrap();
+                let core = |i: usize| t.cpus[i].core;
+                let mine = core(pl.ideal);
+                assert!(pl.compilers.iter().all(|&i| core(i) != mine), "{here}: {pl:?}");
+                let parts = [0, 1].map(|turn| apart(&t, &pl, turn).unwrap());
+                assert!(parts.iter().all(|(cpus, i)| cpus.contains(i) && core(*i) != mine));
+                let cores = t.cpus.iter().map(|c| c.core).max().unwrap() + 1;
+                assert_eq!(core(parts[0].1) != core(parts[1].1), cores > 2, "{here}: {pl:?}");
+            }
+        }
+    }
+
+    /// A part's thread asks for a place before each compiler thread it starts, as the machine's does: the machine's
+    /// plan stays, whatever processors this thread may use, and its compiler threads take the next ones' turns.
+    #[test]
+    fn a_part_s_compiler_threads_go_by_the_machine_s_plan() {
+        for t in hosts() {
+            let here = t.cpus.len() / 2;
+            let pl = plan(&t, Some(here), &Policy::APART).unwrap();
+            let p = Placement::new(Policy::APART);
+            let me = std::thread::current().id();
+            {
+                let mut s = p.state();
+                (s.machine, s.placed, s.on) = (Some(me), Some((t.clone(), pl.clone())), true);
+            }
+            for part in 1..=2 {
+                let q = p.clone();
+                let run = move || {
+                    q.beside();
+                    for _ in 0..2 {
+                        q.machine();
+                        let c = q.clone();
+                        std::thread::spawn(move || c.compiler()).join().unwrap();
+                    }
+                };
+                std::thread::spawn(run).join().unwrap();
+                let s = p.state();
+                assert_eq!(s.machine, Some(me));
+                assert_eq!(s.placed.as_ref(), Some(&(t.clone(), pl.clone())));
+                let turns: Vec<_> = s.members.iter().map(|m| m.compiler).collect();
+                assert_eq!(turns, (0..2 * part).map(Some).collect::<Vec<_>>());
+            }
+            // the machine moved to another thread is placed there
+            let q = p.clone();
+            let moved = std::thread::spawn(move || {
+                q.machine();
+                std::thread::current().id()
+            });
+            let moved = moved.join().unwrap();
+            assert!(moved != me && p.state().machine == Some(moved));
+        }
+    }
+
+    /// On this host, where it holds its threads: a part's thread keeps the processors it was given as it starts its
+    /// compiler threads, and none of these may run on the machine's core.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_part_s_compiler_threads_stay_off_the_machine_s_core() {
+        // a thread's processors are read once for good, so another one it starts reads them, which has the same
+        fn allowed() -> Vec<Cpu> {
+            let read = || os::topology().unwrap_or_default().cpus;
+            let cpus = std::thread::spawn(read).join().unwrap();
+            cpus.into_iter().filter(|c| c.allowed).collect()
+        }
+        let p = Placement::new(Policy::APART);
+        let q = p.clone();
+        let part = move || {
+            q.beside();
+            let given = allowed();
+            let compilers = [(); 2].map(|()| {
+                q.machine();
+                let c = q.clone();
+                let run = move || {
+                    c.compiler();
+                    allowed()
+                };
+                std::thread::spawn(run).join().unwrap()
+            });
+            (given, allowed(), compilers)
+        };
+        let q = p.clone();
+        let machine = move || {
+            q.machine();
+            let core = q.state().placed.as_ref().map(|(t, pl)| t.cpus[pl.ideal].core);
+            (core, std::thread::spawn(part).join().unwrap())
+        };
+        let (core, (given, kept, compilers)) = std::thread::spawn(machine).join().unwrap();
+        let Some(core) = core.filter(|_| !p.said().contains("NOT held")) else {
+            return;
+        };
+        assert_eq!(given, kept);
+        for c in compilers {
+            assert!(!c.is_empty() && c.iter().all(|c| c.core != core), "{core}: {c:?}");
+        }
     }
 
     /// A thread of a part of a machine that was never placed (a host that gives no topology, one core) is left where
