@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { fileFrom, keptUnder, pageFrom, type Keeping } from "./keeping";
+import { fileFrom, keep, keptUnder, pageFrom, type Keeping } from "./keeping";
 
 const KEY = "https://app.test/assets/worker-AAAA.js";
 const asked = () => new Request(KEY);
@@ -89,6 +89,23 @@ describe("a file of the build", () => {
       expect(b.seen.fetched).toBe(1);
     });
   }
+
+  it("is kept by a storage that refuses a body still arriving, with its status and headers", async () => {
+    const kept = new Map<string, Response>();
+    const put = async (key: RequestInfo | URL, r: Response) => {
+      const copy = r.clone();
+      const first = await r.body?.getReader().read();
+      if (first?.value?.length !== WHOLE.length) await refused();
+      kept.set(key as string, copy);
+    };
+    await expect(put(KEY, answer())).rejects.toThrow("the storage refuses");
+    expect(await bytes(await fileFrom(browser({ put }).k, asked(), KEY))).toEqual(WHOLE);
+    const r = kept.get(KEY);
+    expect(r && (await bytes(r))).toEqual(WHOLE);
+    await keep({ put }, "wasm", new Response(WHOLE, { headers: { "Content-Type": "application/wasm" } }));
+    expect(kept.get("wasm")?.status).toBe(200);
+    expect(kept.get("wasm")?.headers.get("Content-Type")).toBe("application/wasm");
+  });
 
   it("is never kept unless it came whole", async () => {
     const b = browser({ fetch: () => Promise.resolve(answer(403)) });

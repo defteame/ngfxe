@@ -23,7 +23,7 @@
 
 import { BUILD_PLACEHOLDER, PAGE, readBuild } from "../model/pwa/build";
 import { cacheName, foreignFiles, keepable, keptAs, routeOf, staleCache, type Route } from "../model/pwa/routes";
-import { fileFrom, keptUnder, pageFrom, type Keeping } from "./keeping";
+import { fileFrom, keep, keptUnder, pageFrom, type Keeping } from "./keeping";
 import { takeOver } from "./taking";
 
 /** What a service worker's scope gives it (the DOM's types know only the page's side). */
@@ -83,7 +83,7 @@ async function install(): Promise<void> {
           const foreign = foreignFiles(await r.clone().text(), BUILD);
           if (foreign.length > 0) throw new Error(`the page names files of another build: ${foreign.join(", ")}`);
         }
-        await cache.put(at(path), r);
+        await keep(cache, at(path), r);
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, work));

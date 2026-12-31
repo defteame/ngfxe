@@ -12,6 +12,14 @@ export interface Keeping {
   fetch(req: Request): Promise<Response>;
 }
 
+/** Keeps `r` under `key`, its body read to its end first. With less than about 4 GB free on the computer's disk, Chrome
+ *  refuses a large file whose body still arrives ("Cache.put() encountered a network error"), and takes the same bytes
+ *  at once. */
+export async function keep(cache: Pick<Cache, "put">, key: string, r: Response): Promise<void> {
+  const body = await r.arrayBuffer();
+  await cache.put(key, new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers }));
+}
+
 /** A file of the build or a skin's picture: the copy kept under `key` first, else fetched, and kept if whole and if the
  *  storage takes it. The answer waits for the keeping, and comes whole where that breaks off half way: the network's
  *  bytes go both ways. */
@@ -27,7 +35,7 @@ export async function fileFrom(k: Keeping, req: Request, key: string): Promise<R
   const r = await k.fetch(req);
   if (cache !== null && keepable(r)) {
     try {
-      await cache.put(key, r.clone());
+      await keep(cache, key, r.clone());
     } catch {
       // the storage refusing it (the origin's quota spent): the file answers all the same, fetched again next time
     }

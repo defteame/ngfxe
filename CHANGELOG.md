@@ -57,6 +57,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - In Firefox, a phone started just as the page had loaded for the first time could fail to load. It loads now.
 - When the browser refuses the web app its storage, the phones' pictures and the parts of the page load from the site.
   They could stay missing until the page was loaded again.
+- Chrome keeps the web app for use offline also with little room on the disk. With less than about 4 GB free, that could
+  fail without a word.
 - The web app needs less memory to load a ready-made image and to save a phone.
 - With pages as their sites serve them, a site that moves you to `https://` opens. DuckDuckGo's results and others sent
   the phone round without end.
