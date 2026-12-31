@@ -341,6 +341,26 @@ pub(crate) fn plan(t: &Topology, here: Option<usize>, p: &Policy) -> Result<Plan
     })
 }
 
+/// The CPUs of a thread that runs a part of the machine beside it, and its ideal, on another core than the machine's: the
+/// machine's CPUs, or the fastest of the compiler threads' where the machine has one core alone (a host of two or three
+/// cores, or with one fastest core). It isn't left to the system: on Linux a thread starts with the affinity of the one
+/// that made it, here the machine's, so the two would share that one core.
+fn apart(t: &Topology, pl: &Plan) -> Option<(Vec<usize>, usize)> {
+    let core = t.cpus[pl.ideal].core;
+    if let Some(&other) = pl.machine.iter().find(|&&i| t.cpus[i].core != core) {
+        return Some((pl.machine.clone(), other));
+    }
+    // the app for Android leaves that thread where it starts: on a telephone with one fastest core nobody has measured
+    // whether the next ones are fast enough for it
+    if cfg!(target_os = "android") {
+        return None;
+    }
+    let class = pl.compilers.iter().map(|&i| t.cpus[i].class).max()?;
+    let fast = |&&i: &&usize| t.cpus[i].class == class;
+    let other = *pl.ideals.iter().rev().find(fast)?;
+    Some((pl.compilers.iter().filter(fast).copied().collect(), other))
+}
+
 /// A session's placement: made by the frontend with its policy, shared by the machine's thread and its compiler
 /// threads (a clone is the same placement).
 #[derive(Clone, Debug)]
@@ -481,9 +501,8 @@ impl Placement {
         s.members.push(m);
     }
 
-    /// Called first thing on a thread that runs a part of the machine beside it: the machine's class, and held to the
-    /// machine's CPUs where that is more than its one core, its ideal on another core than the machine's; else the
-    /// system places it.
+    /// Called first thing on a thread that runs a part of the machine beside it: the machine's class, and held where
+    /// `apart` says, its ideal on another core than the machine's.
     pub fn beside(&self) {
         let p = self.0.policy;
         if !p.apart {
@@ -494,12 +513,11 @@ impl Placement {
         let Some((t, pl)) = s.placed.as_ref().filter(|_| s.on) else {
             return;
         };
-        let core = t.cpus[pl.ideal].core;
-        let Some(&other) = pl.machine.iter().find(|&&i| t.cpus[i].core != core) else {
+        let Some((cpus, other)) = apart(t, pl) else {
             return;
         };
         let (thread, mut before) = (os::current(), os::Before::default());
-        let _ = p.how == How::Ideal || os::hold(thread.as_ref(), t, &pl.machine, p.how, &mut before);
+        let _ = p.how == How::Ideal || os::hold(thread.as_ref(), t, &cpus, p.how, &mut before);
         let _ = os::prefer(thread.as_ref(), t, other, &mut before);
     }
 
@@ -831,6 +849,77 @@ mod tests {
         let t = host(1, 2, 1);
         let s = plan(&t, Some(1), &p).unwrap();
         assert_eq!((nums(&t, &s.machine), nums(&t, &s.compilers)), (vec![1], vec![0]));
+    }
+
+    #[test]
+    fn a_part_of_the_machine_runs_on_another_core_than_the_machine() {
+        let held = |t: &Topology, here: usize| {
+            let pl = plan(t, Some(here), &Policy::APART).unwrap();
+            let (cpus, other) = apart(t, &pl).unwrap();
+            assert_ne!(t.cpus[other].core, t.cpus[pl.ideal].core);
+            assert!(cpus.contains(&other));
+            let mut cpus = nums(t, &cpus);
+            cpus.sort_unstable();
+            (cpus, t.cpus[other].number)
+        };
+        // the machine's own cores, where it has more than one
+        assert_eq!(held(&host(1, 4, 2), 2), (vec![2, 3, 4, 5], 4));
+        assert_eq!(held(&host(1, 4, 1), 1), (vec![1, 2], 2));
+        // three cores and two: the machine has one, the part's thread the compilers'
+        assert_eq!(held(&host(1, 3, 2), 2), (vec![0, 1, 4, 5], 4));
+        assert_eq!(held(&host(1, 2, 2), 2), (vec![0, 1], 0));
+        // one fastest core, three fast and four slow ones, each with a cache of its own
+        let mut t = host(8, 1, 1);
+        for (i, c) in t.cpus.iter_mut().enumerate() {
+            c.class = [0, 0, 0, 0, 1, 1, 1, 2][i];
+        }
+        assert_eq!(held(&t, 7), (vec![4, 5, 6], 6));
+        // where the machine has a second core, its own CPUs are the part's too, on every host
+        for (llcs, cores, smt) in [(1, 4, 1), (1, 4, 2), (1, 8, 2), (2, 2, 1), (2, 6, 2), (4, 8, 2)] {
+            let t = host(llcs, cores, smt);
+            for here in 0..t.cpus.len() {
+                let pl = plan(&t, Some(here), &Policy::APART).unwrap();
+                assert_eq!(apart(&t, &pl).unwrap().0, pl.machine, "{llcs} {cores} {smt} {here}");
+            }
+        }
+    }
+
+    /// On this host, where it holds its threads: the thread of a part of the machine leaves the core of the one that
+    /// started it, whose affinity it starts with.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_part_s_thread_leaves_the_core_it_was_started_on() {
+        let p = Placement::new(Policy::APART);
+        let machine = std::thread::spawn({
+            let p = p.clone();
+            move || {
+                p.machine();
+                let part = std::thread::spawn(move || {
+                    p.beside();
+                    os::topology()
+                });
+                part.join().unwrap()
+            }
+        });
+        let part = machine.join().unwrap();
+        let s = p.state();
+        let Some((t, pl)) = s.placed.as_ref().filter(|_| !s.said.concat().contains("NOT held")) else {
+            return;
+        };
+        let core = t.cpus[pl.ideal].core;
+        let mine = part.unwrap().cpus;
+        assert!(mine.iter().any(|c| c.allowed && c.core != core), "{core}: {mine:?}");
+    }
+
+    /// A thread of a part of a machine that was never placed (a host that gives no topology, one core) is left where
+    /// the system put it.
+    #[test]
+    fn a_part_of_a_machine_that_is_not_placed_stays_where_it_is() {
+        let p = Placement::new(Policy::APART);
+        p.beside();
+        assert!(p.state().placed.is_none() && p.state().members.is_empty());
+        let one = host(1, 1, 2);
+        assert!(plan(&one, Some(0), &Policy::APART).is_err());
     }
 
     #[test]
