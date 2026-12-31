@@ -11,8 +11,11 @@ use ngfxe_hostlink::Opens;
 use ngfxe_hostlink::frontend::{self};
 
 use super::host::{Host, Job, JobStore};
-use super::{PageEvent, Phone};
+use super::{PageEvent, Phone, STARTING_US};
 use crate::{display, dsp};
+
+/// What the page says when the phone's software stopped itself and the phone restarted.
+const RESTARTED: &str = "The phone restarted after a reset.";
 
 /// Whether `e` is the firmware trace transport's message-port traffic ([`super::TRACE_PORTS`]) and the host leaves it
 /// out of the log (`keep_ports` false: the browser's default).
@@ -251,6 +254,10 @@ impl<E: Opens> Phone<E> {
                 }
                 // the phone restarts (`Phone::restart_after_reset`): no failure to go back before
                 Event::Rewind(r) if r.reset => self.reset = true,
+                // it restarts by its own reset, not for the first time: that time's capture is kept, no further one
+                Event::Rewind(r) if r.restarts && self.rewind_written.n_written > 0 => {
+                    Self::notice(h, Notice::info(RESTARTED));
+                }
                 Event::Rewind(r) => {
                     // the lines are every frontend's; the file is this phone's to name, and the keeper writes it
                     let file = r.capture.as_ref().map(|c| self.capture_file(h, c));
@@ -261,7 +268,10 @@ impl<E: Opens> Phone<E> {
                     for j in jobs.take() {
                         h.job(j);
                     }
-                    if let (Some(c), Some(p)) = (&r.capture, said.written) {
+                    if r.restarts && self.s.status().guest_us < STARTING_US {
+                        // nothing of the person's is lost with a start: the phone goes on, and the page has only this to say
+                        Self::notice(h, Notice::info(RESTARTED));
+                    } else if let (Some(c), Some(p)) = (&r.capture, said.written) {
                         // the page says it, and how to go back to it
                         h.post(PageEvent::Rewind {
                             step: c.step,

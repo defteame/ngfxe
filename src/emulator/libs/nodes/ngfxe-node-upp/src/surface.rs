@@ -29,6 +29,7 @@ use ngfxe_emu_core::surface::{
     Microphone, Panel, PhoneIo, PlugHow, PortKind, ReportAsk, ReportSection, ReportValue, RtcBackup, SimHolder,
     SoundStream, Supply, SurfaceParts, Switch, Tone, Vibra, sensor,
 };
+use ngfxe_emu_instruments::panic::Restarts;
 use ngfxe_mdi::mdit;
 use ngfxe_part_camera::{ImageScene, Scene};
 use ngfxe_subsys_lead3::beside::{Near as _, NearNode as _};
@@ -790,6 +791,10 @@ impl PhoneIo for UppNode {
                 }
             }
             Switch::DueLate(late) => self.audit_control_ctsi_due_late(late),
+            Switch::Restarts(on) => {
+                let hz = self.fab.power.machine_hz;
+                self.fab.panic.restarts = if on { Restarts::at(hz) } else { Restarts::default() };
+            }
             Switch::DspLeavesOut(_) => return false,
         }
         true

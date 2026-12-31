@@ -454,6 +454,7 @@ impl Node for UppNode {
         if let Some(x) = self.mcu_xlat.as_deref_mut() {
             x.loaded();
         }
+        self.fab.panic.restarts.forget();
         self.cpu.set_steps(self.fab.cx.steps);
         self.cpu.settle(&mut self.fab);
         // LLE mode: the lines back to the core; the tap stands at the restored cursors

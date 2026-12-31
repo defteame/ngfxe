@@ -167,6 +167,10 @@ pub enum Switch {
     /// Where the application engine's DSP meets an instruction whose effect its core does not know: on, the DSP leaves
     /// it out and the log says so (the apps); off, as built, the run stops in words.
     DspLeavesOut(bool),
+    /// Where the phone's software stops itself at a failed assertion the node intercepts: on, the phone goes on into the
+    /// software's own reset and boots again, as a real one does, a few times in a row at most (the apps); off, as built,
+    /// the run halts there.
+    Restarts(bool),
 }
 
 /// Which part of its report a node is asked for ([`PhoneIo::report`](super::PhoneIo::report)); the session places each

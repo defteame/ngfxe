@@ -453,6 +453,9 @@ fn render_rest(o: &SessionOptions, put: &mut dyn FnMut(&str, Option<String>)) ->
     if o.run.interactive {
         return Err(no("an interactive session (the GUI's)"));
     }
+    if o.run.restarts {
+        return Err(no("a phone that restarts by its own reset (the GUI's)"));
+    }
     if o.outputs.shot_every > i64::MAX as u64 || o.run.steps > i64::MAX as u64 {
         return Err(no("a step count past 2^63-1 (a signed 64-bit count)"));
     }

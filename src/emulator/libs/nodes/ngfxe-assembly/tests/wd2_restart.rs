@@ -377,7 +377,7 @@ impl Runner<AnyNode> for Failures {
     }
 
     fn diag(&mut self, _: NodeId, d: &DiagEvent) {
-        if let Diag::Rewind { what, step, reset } = &d.diag {
+        if let Diag::Rewind { what, step, reset, .. } = &d.diag {
             self.said.push((what.clone(), *step, *reset));
         }
     }

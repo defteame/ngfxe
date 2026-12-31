@@ -121,7 +121,7 @@ impl Drivers {
 
     /// A failure the ring rewinds before: an [`Event::Rewind`] with the ring's oldest capture as snapshot-file bytes,
     /// for the frontend to write. Nothing without a ring.
-    pub(crate) fn rewind_failure_at(&mut self, what: &str, step: u64, reset: bool) {
+    pub(crate) fn rewind_failure_at(&mut self, what: &str, step: u64, (reset, restarts): (bool, bool)) {
         let Some(rw) = self.ring.as_deref_mut() else {
             return;
         };
@@ -138,6 +138,7 @@ impl Drivers {
             what: String::from(what),
             step,
             reset,
+            restarts,
             capture,
         }));
     }
@@ -297,12 +298,18 @@ impl Runner<AnyNode> for Drivers {
     }
 
     fn rewind_failure(&mut self, what: &str, step: u64) {
-        self.rewind_failure_at(what, step, false);
+        self.rewind_failure_at(what, step, (false, false));
     }
 
     fn diag(&mut self, _: NodeId, d: &DiagEvent) {
-        if let Diag::Rewind { what, step, reset } = &d.diag {
-            self.rewind_failure_at(what, *step, *reset);
+        if let Diag::Rewind {
+            what,
+            step,
+            reset,
+            restarts,
+        } = &d.diag
+        {
+            self.rewind_failure_at(what, *step, (*reset, *restarts));
             return;
         }
         self.events.push(diag_event(d));

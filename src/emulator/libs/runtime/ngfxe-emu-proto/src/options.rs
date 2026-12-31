@@ -1175,4 +1175,9 @@ pub struct RunOptions {
     /// An interactive session (the apps'): when the phone is off and nothing scripted can switch it on, the session
     /// waits for the power key instead of ending the run. No command-line flag.
     pub interactive: bool,
+    /// A phone whose software stops itself at a failed assertion restarts by its own reset, as a real one does, a few
+    /// times in a row at most (the apps); off, the run halts at the assertion. No command-line flag; a log holds it by
+    /// name (`run.restarts`).
+    #[serde(skip)]
+    pub restarts: bool,
 }

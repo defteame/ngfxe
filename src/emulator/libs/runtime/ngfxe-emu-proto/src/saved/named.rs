@@ -114,6 +114,15 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // a phone whose software stops itself restarts; every earlier log's session ended there
+    Named {
+        name: "run.restarts",
+        get: |o| o.run.restarts.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.run.restarts = take(b)?;
+            Some(())
+        },
+    },
     // the network's clock set anew by the host: its session may hold `Command::TimeIn`
     Named {
         name: "net.clock",

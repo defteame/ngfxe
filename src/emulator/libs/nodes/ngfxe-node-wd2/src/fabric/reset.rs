@@ -83,6 +83,7 @@ impl Fab {
             what,
             step,
             reset: false,
+            restarts: false,
         });
     }
 

@@ -334,6 +334,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.run.steps = g.u();
     o.run.entry_only = g.b();
     o.run.interactive = g.b();
+    o.run.restarts = g.b();
     o
 }
 
@@ -845,6 +846,7 @@ pub fn event(g: &mut G) -> Event {
             what: g.s(),
             step: g.u(),
             reset: g.b(),
+            restarts: g.b(),
             capture: g.opt(|g| RewindCapture {
                 step: g.u(),
                 seq: g.u(),

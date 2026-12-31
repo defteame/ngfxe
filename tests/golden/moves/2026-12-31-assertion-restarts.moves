@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-31): in the apps a phone whose software stops itself at a failed assertion restarts by its own
+# reset, as a real one does, instead of ending as failed. `ngfxe run`, the factory and the tests halt as before.
+#
+# A 7250i that was switched off by a power cut a few seconds after ten rejected calls did not start again. Its
+# settings' journal had a length that shifts the boot by a millisecond or two, and at 0.48 s the software meets a state
+# its table has no entry for and stops itself (cm_commgr.c:1374) [C:run]. It resets the phone there, and the boot after
+# that reset, whose timing is another, comes up [C:run]. Of 120 lengths tried on that phone 18 stop its start.
+#
+# A phone that stops itself every time ends as failed at the fourth stop: after three restarts in a row, none of which
+# ran for 300 s. The software itself switches the phone off after its fourth such reset [C:run].
+#
+# Each restart is a line in the log and a notice; the first keeps the rewind ring's oldest capture, the later ones none.
+# A failed assertion the interception finds only at the reset it ends in (the 8310's 06.20) counts the same. Any other
+# reset is as before.
+#
+# The count is no part of a snapshot and starts anew with one loaded; `halt_on_assert` and `halt_on_reset` stay
+# snapshot facts at their values, so earlier snapshots load. A log says that its phone restarts (`run.restarts`, an
+# option held by name), so its replay does too; a log from before halts where its session did. No A/B output moves.
+#
+# Held by ngfxe-emu-instruments' panic tests, ngfxe-node-upp's `restarts` and, on the 7250i's software made to stop
+# itself at every start, ngfxe-app-driver's `tool_links`.

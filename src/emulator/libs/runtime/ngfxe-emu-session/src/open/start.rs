@@ -290,6 +290,11 @@ impl Session {
             }
             drv.ring = Some(rw);
         }
+        if o.run.restarts {
+            for n in a.machine.nodes_mut() {
+                let _ = n.set_switch(Switch::Restarts(true));
+            }
+        }
         let start_steps = a.machine.steps();
         drv.speed_next = start_steps.saturating_add(o.instruments.speed_every);
         // the run's budget, against which the machine measures the switched-off jump and a switch-off's wake, whatever

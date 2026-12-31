@@ -1715,6 +1715,20 @@ fn a_usb_cable_is_recorded_in_a_log_that_names_it() {
     assert_eq!(decode_replay(&log).unwrap(), (header, vec![record]));
 }
 
+/// A session whose phone restarts by its own reset says so in its log, so a replay of it does too; a log from before
+/// names nothing, and its replay halts where the session did.
+#[test]
+fn a_phone_that_restarts_is_recorded_in_a_log_that_names_it() {
+    let (mut header, _) = kept_log();
+    let before = log_of(&header, &[]);
+    assert!(!decode_replay(&before).unwrap().0.options.run.restarts);
+    header.options.run.restarts = true;
+    let log = log_of(&header, &[]);
+    assert_eq!(log[4..6], 23u16.to_le_bytes());
+    assert!(log.ends_with(b"\x01\x0crun.restarts\x01\x01"));
+    assert_eq!(decode_replay(&log).unwrap(), (header, Vec::new()));
+}
+
 /// The internet port's methods and failures and the relay's failures: each variant by its position in postcard and
 /// by its name in JSON.
 #[test]

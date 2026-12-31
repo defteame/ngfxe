@@ -156,6 +156,7 @@ mod tests {
             what: "data abort".to_owned(),
             step: 1_000,
             reset: false,
+            restarts: false,
             capture: Some(RewindCapture {
                 step: 400,
                 seq: 7,

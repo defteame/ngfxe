@@ -233,6 +233,9 @@ pub struct RewindFailure {
     pub step: u64,
     /// The firmware reset the phone by itself, for a reason of its own: no assert, abort or other failure.
     pub reset: bool,
+    /// The run goes on where it would have ended: the phone restarts by its own reset
+    /// ([`RunOptions::restarts`](crate::options::RunOptions::restarts)).
+    pub restarts: bool,
     /// The ring's oldest capture; `None`: the ring holds none.
     pub capture: Option<RewindCapture>,
 }

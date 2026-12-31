@@ -161,7 +161,9 @@ The keys:
 The model's floors on the anchor and the significant bits do not apply to a /1 file.
 
 A run reads only `assert_fail` and `hw_reset_generate`, with bit 0 of each address cleared. A file's other landmarks are
-resolved and reported but not used.
+resolved and reported but not used. A run halts at a failed assertion and at a reset the software does not plan. In the
+apps a phone whose assertion failed restarts by its own reset instead, as a real one does; after three such restarts in
+a row, none of which ran for five minutes, it halts there too.
 
 `ngfxe-fw mcu landmarks IMG --signatures FILE` is the way to try a file. It resolves the file over an image's MCU span
 and prints its `[sigdump]` line.

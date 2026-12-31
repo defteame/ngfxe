@@ -98,6 +98,9 @@ pub enum Diag {
         step: u64,
         /// The firmware reset the phone by itself, for a reason of its own: no assert and no abort.
         reset: bool,
+        /// The run goes on where it would have ended: the phone restarts by its own reset
+        /// ([`Switch::Restarts`](crate::surface::Switch::Restarts)).
+        restarts: bool,
     },
 }
 

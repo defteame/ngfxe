@@ -3,7 +3,8 @@
 //! Panic-landmark interception. At the firmware's `assert_fail` or `hw_reset_generate` (landmarks resolved
 //! structurally, never by address: [`crate::landmarks`]), the arguments are captured **before** the instruction, since
 //! the sink clobbers them one instruction later. A planned reset (a mode change the firmware makes by resetting) lets
-//! the run go on; an assert or any other reset halts it and triggers the rewind. The counts and the last event are
+//! the run go on; an assert or any other reset halts it and triggers the rewind. In an app a phone whose assertion failed
+//! goes on into its own reset instead, as a real one does ([`Restarts`]). The counts and the last event are
 //! state (`panic` v1, [`Panic::visit`]); the landmarks and the halt policy are facts, and a landmark the snapshot holds
 //! as unresolved is no reason to refuse it: the machine goes on with the one it has.
 //!
@@ -43,6 +44,9 @@ pub const HWRESET_POWER_OFF_RTC: u32 = 0x15;
 /// The MTC's restart into a saved mode.
 pub const HWRESET_MTC_RESTART: u32 = 0x0C;
 
+/// The reset a failed assertion ends in.
+const ASSERTION_FAILED: u32 = 0x0D;
+
 /// The name of a reset code (the five FTD reasons, the undefined-instruction handler's 0x0E, the three planned
 /// resets), or `None`. The **whole** `u32` is matched.
 #[must_use]
@@ -51,7 +55,7 @@ pub const fn ftd_reason_str(code: u32) -> Option<&'static str> {
         0x04 => Some("SW_RESET"),
         0x06 => Some("STACK_OVERFLOW"),
         0x09 => Some("DSP_NO_RESPONSE"),
-        0x0D => Some("ASSERTION_FAILED"),
+        ASSERTION_FAILED => Some("ASSERTION_FAILED"),
         0x18 => Some("DSP_STARTUP_FAILED"),
         0x0E => Some("UNDEF_ABORT (not an FTD code)"),
         HWRESET_POWER_OFF_CHARGER => Some("POWER_OFF_CHARGER_CONNECTED"),
@@ -249,10 +253,67 @@ pub struct PanicHit {
     /// A reset the firmware plans: the machine performs it and the run goes on.
     pub planned: bool,
     /// The rewind's trigger text when the ring runs (`assert FILE:LINE`, `reset 0xRR NAME`); `None` for a planned
-    /// reset.
+    /// reset, and for the one a phone restarts by.
     pub rewind_what: Option<String>,
     /// The run halts here, before the instruction: an assert, or an unplanned reset.
     pub halt: bool,
+    /// A failed assertion after which the run goes on into the software's own reset ([`Restarts`]).
+    pub restarts: bool,
+}
+
+/// How a phone whose software stops itself restarts: a failed assertion ends in the software's own reset, and the phone
+/// boots again. A run halts at the assertion, so that no fault is passed over; an app lets the phone go on. A phone that
+/// stops again and again without getting going halts there too: at the assertion after [`Restarts::MOST`] restarts, each
+/// less than [`Restarts::RUNS_ON_S`] after the one before.
+///
+/// Not state: the count starts anew with a snapshot loaded, for a session played again as for the one that was logged.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Restarts {
+    /// The steps after which a phone that restarted counts as running; 0: a failed assertion halts the run.
+    runs_on: u64,
+    /// The restarts so far, each soon after the one before.
+    in_a_row: u32,
+    /// The step of the last one.
+    last: u64,
+}
+
+impl Restarts {
+    /// The restarts in a row that a phone is given. A start that fails by its timing alone, as one with settings of an
+    /// unlucky length does, succeeds at the first: the boot after a reset has another timing.
+    pub const MOST: u32 = 3;
+    /// How long a phone runs, in seconds of its own time, until its restarts are forgotten: past the end of every start,
+    /// and past the 100 s at which the software of some phones resets a second time.
+    pub const RUNS_ON_S: u64 = 300;
+
+    /// Restarts on a machine of `hz` steps a second.
+    #[must_use]
+    pub const fn at(hz: u64) -> Restarts {
+        Restarts {
+            runs_on: hz.saturating_mul(Self::RUNS_ON_S),
+            in_a_row: 0,
+            last: 0,
+        }
+    }
+
+    /// Another state was loaded: the restarts before it are another phone's.
+    pub const fn forget(&mut self) {
+        (self.in_a_row, self.last) = (0, 0);
+    }
+
+    /// Whether the phone whose assertion failed at `step` goes on into its reset, counted if so.
+    fn again(&mut self, step: u64) -> bool {
+        if self.runs_on == 0 {
+            return false;
+        }
+        if step.saturating_sub(self.last) >= self.runs_on {
+            self.in_a_row = 0;
+        }
+        if self.in_a_row == Self::MOST {
+            return false;
+        }
+        (self.in_a_row, self.last) = (self.in_a_row + 1, step);
+        true
+    }
 }
 
 /// The interception.
@@ -272,6 +333,8 @@ pub struct Panic {
     pub n_reset: u64,
     /// The last event.
     pub last: PanicInfo,
+    /// Whether, and how often, a phone whose assertion failed restarts. Neither state nor a fact.
+    pub restarts: Restarts,
 }
 
 impl Default for Panic {
@@ -292,6 +355,7 @@ impl Panic {
             n_assert: 0,
             n_reset: 0,
             last: PanicInfo::default(),
+            restarts: Restarts::default(),
         }
     }
 
@@ -347,18 +411,36 @@ impl Panic {
             self.n_reset = self.n_reset.wrapping_add(1);
             info.reason = info.r0;
         }
-        self.last = info;
+        let before = core::mem::replace(&mut self.last, info).kind();
 
         let mut lines = self.report();
         let reset = kind == PanicKind::Reset;
         let planned = reset && (reset_is_planned(self.last.reason) || reason_was_kept(regs, peek));
+        // the reset an assertion ended in after which the run went on: one event with it, already told
+        let ends = reset && before == PanicKind::Assert && self.restarts.runs_on != 0;
+        // some software's assertions are caught at that reset alone, its handler not known
+        let failed = !reset || (self.last.reason == ASSERTION_FAILED && !planned);
+        let restarts = !ends && failed && self.restarts.again(step);
+        if restarts {
+            lines.push(format!(
+                "         the phone restarts by its own reset, as a real one does: {} of at most {} in a row",
+                self.restarts.in_a_row,
+                Restarts::MOST
+            ));
+        } else if failed && !ends && self.restarts.runs_on != 0 {
+            lines.push(format!(
+                "         {} restarts, none of which ran for {} s: the run ends here",
+                Restarts::MOST,
+                Restarts::RUNS_ON_S
+            ));
+        }
         if planned {
             lines.push(String::from(
                 "         a planned reset (a mode change the firmware makes by resetting): the machine performs it and \
                  the run goes on",
             ));
         }
-        let rewind_what = (!planned).then(|| {
+        let rewind_what = (!planned && !ends).then(|| {
             if kind == PanicKind::Assert {
                 format!("assert {}:{}", self.last.file(), self.last.line)
             } else {
@@ -371,14 +453,15 @@ impl Panic {
                 )
             }
         });
-        let halt = (kind == PanicKind::Assert && self.halt_on_assert) || (reset && self.halt_on_reset && !planned);
+        let halts = (kind == PanicKind::Assert && self.halt_on_assert) || (reset && self.halt_on_reset && !planned);
         Some(PanicHit {
             kind,
             lines,
             note_reason: reset.then_some(self.last.reason),
             planned,
             rewind_what,
-            halt,
+            halt: halts && !restarts && !ends,
+            restarts,
         })
     }
 
@@ -516,6 +599,7 @@ mod tests {
             cpsr: 0x6000_0033,
         };
         let hit = p.check(&regs, &Flash, 1234).unwrap();
+        assert!(!hit.restarts, "only an app's phone does");
         assert_eq!(hit.kind, PanicKind::Assert);
         assert_eq!(
             hit.lines,
@@ -530,6 +614,90 @@ mod tests {
         assert_eq!(p.n_assert, 1);
         assert_eq!(&p.last.file[..6], b"hw?.c\0", "the buffer is NUL-padded");
         assert!(p.check(&PanicRegs { pc: 1, ..regs }, &Flash, 1).is_none());
+    }
+
+    const ASSERT_VA: u32 = 0x0135_C00E;
+    const RESET_VA: u32 = 0x0134_CF3C;
+
+    /// The software stops itself at `step`: a failed assertion, then the reset it ends in.
+    fn stops_itself(p: &mut Panic, step: u64) -> (PanicHit, PanicHit) {
+        let at = |pc, r0| PanicRegs {
+            pc,
+            r0,
+            ..PanicRegs::default()
+        };
+        let failed = p.check(&at(ASSERT_VA, 0), &Flash, step).unwrap();
+        let reset = p.check(&at(RESET_VA, ASSERTION_FAILED), &Flash, step + 5_000);
+        (failed, reset.unwrap())
+    }
+
+    /// An app's phone goes on into its own reset after a failed assertion, which is told once; after the third restart
+    /// in a row it halts at the assertion. One that ran for five minutes in between, or that a snapshot was loaded into,
+    /// has its three again.
+    #[test]
+    fn a_phone_that_stops_itself_restarts_and_one_that_never_gets_going_halts() {
+        const HZ: u64 = 1_000;
+        let mut p = Panic::bind(ASSERT_VA, RESET_VA);
+        p.restarts = Restarts::at(HZ);
+        let mut step = 477;
+        let mut restarts = |p: &mut Panic, from: u64| {
+            step = from;
+            for n in 1..=Restarts::MOST {
+                let (failed, reset) = stops_itself(p, step);
+                assert!(failed.restarts && !failed.halt && failed.rewind_what.is_some(), "{n}");
+                let said = format!(
+                    "         the phone restarts by its own reset, as a real one does: {n} of at most 3 in a row"
+                );
+                assert_eq!(failed.lines.last(), Some(&said));
+                assert!(
+                    !reset.halt && !reset.restarts && !reset.planned && reset.rewind_what.is_none(),
+                    "{n}"
+                );
+                assert_eq!(reset.note_reason, Some(ASSERTION_FAILED));
+                step += Restarts::RUNS_ON_S * HZ - 1;
+            }
+            step
+        };
+        let next = restarts(&mut p, 477);
+        let mut other = p.clone();
+        let (failed, _) = stops_itself(&mut p, next);
+        assert!(failed.halt && !failed.restarts && failed.rewind_what.is_some());
+        assert_eq!(
+            failed.lines.last().map(String::as_str),
+            Some("         3 restarts, none of which ran for 300 s: the run ends here")
+        );
+        // the same phone had it run a step longer
+        let mut ran = other.clone();
+        let _ = restarts(&mut ran, next + 1);
+        other.restarts.forget();
+        let _ = restarts(&mut other, next);
+    }
+
+    /// Software whose assertion handler is not known: its assertions are caught at the reset they end in. Any other
+    /// reset halts as in every run.
+    #[test]
+    fn an_assertion_caught_at_its_reset_restarts_the_phone_too() {
+        let mut p = Panic::bind(0, RESET_VA);
+        let at = |r0| PanicRegs {
+            pc: RESET_VA,
+            r0,
+            ..PanicRegs::default()
+        };
+        assert!(
+            p.check(&at(ASSERTION_FAILED), &Flash, 1).unwrap().halt,
+            "a run that halts"
+        );
+        p.restarts = Restarts::at(1_000);
+        for step in 2..5 {
+            let hit = p.check(&at(ASSERTION_FAILED), &Flash, step).unwrap();
+            assert!(hit.restarts && !hit.halt && hit.rewind_what.is_some());
+        }
+        let hit = p.check(&at(ASSERTION_FAILED), &Flash, 5).unwrap();
+        assert!(hit.halt && !hit.restarts);
+        p.restarts.forget();
+        let hit = p.check(&at(0x04), &Flash, 6).unwrap();
+        assert!(hit.halt && !hit.restarts && hit.rewind_what.is_some());
+        assert_eq!(hit.lines.len(), 3, "nothing said of a restart");
     }
 
     #[test]

@@ -618,6 +618,8 @@ impl<E: Opens> Phone<E> {
                 ngfxe_emu_proto::common::HostPath(format!("{dir}/snapshots/rewind{}.snap", dsp::mark(&dsp_choice)));
         }
         options.run.interactive = true;
+        // a phone whose software stops itself starts again by its own reset, as a real one does
+        options.run.restarts = true;
         // the built-in sounds: given by the host that can
         launch.inputs.sounds = h.sounds_given();
         let lying = crate::kept::Lying::of(&launch.inputs);

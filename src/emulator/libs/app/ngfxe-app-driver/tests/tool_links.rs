@@ -3,7 +3,8 @@
 //! The PC tools' links of a running phone, on the RH-20 04.08 die: a link that cannot open never holds the phone up, a
 //! link moves and closes while the phone runs, a tool is answered through it, a web request is not, and the replay log
 //! opens a link only where the run did. Skips loudly without the die (`support::die_or_skip`). A reset the firmware
-//! makes at a tool's request, or at a service code typed on the phone, is a restart from the kept memory.
+//! makes at a tool's request, or at a service code typed on the phone, is a restart from the kept memory; a phone whose
+//! software stops itself at a failed assertion restarts by its own reset.
 
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
@@ -48,6 +49,8 @@ struct Window {
     /// The phone's own time, as its last status said.
     guest_ms: u64,
     notices: Vec<String>,
+    /// The captures from before a failure that were kept.
+    captures: usize,
 }
 
 impl Window {
@@ -60,6 +63,7 @@ impl Window {
             state: None,
             guest_ms: 0,
             notices: Vec::new(),
+            captures: 0,
         }
     }
 }
@@ -93,6 +97,7 @@ impl Host for Window {
         match job {
             Job::ReplayOpen { header, .. } => self.replay = header,
             Job::Replay(b) => self.replay.extend(b),
+            Job::Capture { .. } => self.captures += 1,
             _ => {}
         }
     }
@@ -501,6 +506,56 @@ fn a_code_that_resets_the_phone_restarts_it_even_as_it_starts() {
         tried > 0 || !ngfxe_testkit::trial::require_inputs(),
         "no die of any build"
     );
+}
+
+/// The 7250i's software made to stop itself at every start: `cm_commgr.c`'s table of six states taken as empty
+/// (`cmp r2,#6`'s immediate at flash `0x013FB3E6`), so its assertion fails at the first of them.
+const STATES: usize = 0x003F_B3E7;
+
+/// A phone whose software stops itself as it starts restarts by its own reset, as a real one does, and says so once each
+/// time, in the log and on the page, with one capture kept. One that does so every time ends as failed at the fourth: the
+/// software itself switches the phone off after four such resets \[C:run\]. The log says that the phone restarts, so its
+/// replay does; the same phone unharmed restarts never.
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_phone_that_stops_itself_at_every_start_restarts_three_times_and_ends() {
+    let build = "nhl4jx-v0541";
+    let Ok(die) = ngfxe_testkit::corpus::die_or_why(build) else {
+        ngfxe_testkit::trial::say(&format!("SKIP a failed assertion on {build}: no die"));
+        assert!(!ngfxe_testkit::trial::require_inputs(), "no die of {build}");
+        return;
+    };
+    let whole = std::fs::read(&die).unwrap_or_else(|e| panic!("{}: {e}", die.display()));
+    assert_eq!(whole[STATES - 1..=STATES], [0x2A, 0x06], "{build}: the comparison");
+    let mut harmed = whole.clone();
+    harmed[STATES] = 0;
+    let path = die.display().to_string();
+    for (bytes, restarts) in [(harmed, 3), (whole, 0)] {
+        let mut h = Window::new();
+        let mut p = open(&path, &bytes, "", DspChoice::Lle, &mut h);
+        p.command(PhoneCmd::FullSpeed(true), &mut h);
+        let _ = until(&mut p, &mut h, Duration::from_secs(400), |h| {
+            h.guest_ms >= 20_000 || h.state.as_ref().is_some_and(PhoneState::failed)
+        });
+        let said = |what: &str| h.lines.iter().filter(|l| l.contains(what)).count();
+        assert_eq!(said("the phone restarts by its own reset"), restarts, "{:?}", h.lines);
+        assert_eq!(said(" -- the UPP resets"), restarts, "each by its own reset");
+        let told = h
+            .notices
+            .iter()
+            .filter(|n| *n == "The phone restarted after a reset.")
+            .count();
+        assert_eq!((told, h.captures), (restarts, restarts.min(1)), "{:?}", h.notices);
+        assert_eq!(
+            h.state.as_ref().is_some_and(PhoneState::failed),
+            restarts > 0,
+            "{:?}",
+            h.state
+        );
+        assert!(restarts > 0 || h.guest_ms >= 20_000, "20 s of its time");
+        let (header, _) = ngfxe_emu_proto::decode_replay(&h.replay).expect("its replay log");
+        assert!(header.options.run.restarts);
+    }
 }
 
 /// A frame from the PC to the phone.

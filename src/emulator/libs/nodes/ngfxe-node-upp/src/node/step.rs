@@ -129,8 +129,14 @@ impl UppNode {
         if f.sw.rewind
             && let Some(what) = hit.rewind_what
         {
-            let reset = hit.kind == PanicKind::Reset;
-            f.cx.fx.diag(Diag::Rewind { what, step: n, reset });
+            let restarts = hit.restarts;
+            let reset = hit.kind == PanicKind::Reset && !restarts;
+            f.cx.fx.diag(Diag::Rewind {
+                what,
+                step: n,
+                reset,
+                restarts,
+            });
         }
         hit.halt
     }
@@ -286,6 +292,7 @@ pub(crate) fn report_cpu_abort(cpu: &Arm7tdmi<Arm7tdmiBe32, Fab>, f: &mut Fab) {
             what: String::from(what),
             step,
             reset: false,
+            restarts: false,
         });
     }
 }
