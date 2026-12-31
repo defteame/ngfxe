@@ -191,9 +191,20 @@ describe("Storage…", () => {
     const ask = await screen.findByRole("alertdialog", { name: STORAGE_WORDS.askLeftovers });
     // words that follow the count
     expect(within(ask).getByText("1 item (6.1 MB) goes. No phone uses it.")).toBeTruthy();
-    await userEvent.click(within(ask).getByRole("button", { name: STORAGE_WORDS.remove }));
+    // given up: the keyboard back on what asked
+    await userEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe(STORAGE_WORDS.removeLeftovers);
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: STORAGE_WORDS.removeLeftovers }));
+    const again = await screen.findByRole("alertdialog", { name: STORAGE_WORDS.askLeftovers });
+    await userEvent.click(within(again).getByRole("button", { name: STORAGE_WORDS.remove }));
     await screen.findByText(STORAGE_WORDS.noLeftovers);
     expect(row(dialog, "downloads")).toBeNull();
+    // what asked is gone: the keyboard still in Storage
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    });
 
     await userEvent.click(within(dialog).getByRole("button", { name: STORAGE_WORDS.clear }));
     const clear = await screen.findByRole("alertdialog", { name: STORAGE_WORDS.askClear });

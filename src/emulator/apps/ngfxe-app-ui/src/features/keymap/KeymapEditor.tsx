@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@ngfxe/ui-kit/components/dialog";
 import { Callout, Spinner, Textarea } from "@ngfxe/ui-kit/components/form";
+import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import type { KeymapCheck } from "../../core/types";
 import { errorText } from "../../shared/lib/text";
 import { useApp, useAppStore, useCore } from "../../store/context";
@@ -28,6 +29,7 @@ import { verdictLines } from "./verdictLines";
 export function KeymapEditor({ onCloseFocus }: { onCloseFocus?: () => void }) {
   const open = useApp((s) => s.dialog === "editor");
   const store = useAppStore();
+  const giveBack = useOpenerFocus(open);
   const close = () => {
     store.getState().closeDialog();
   };
@@ -46,7 +48,7 @@ export function KeymapEditor({ onCloseFocus }: { onCloseFocus?: () => void }) {
           if (onCloseFocus) {
             e.preventDefault();
             onCloseFocus();
-          }
+          } else giveBack(e);
         }}
       >
         <DialogHeader>

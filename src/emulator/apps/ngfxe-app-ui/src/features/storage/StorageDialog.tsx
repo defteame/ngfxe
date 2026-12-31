@@ -25,6 +25,7 @@ import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list"
 import { PathLine } from "@ngfxe/ui-kit/components/path-line";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { formatBytes, formatSize, sumAsShown } from "@ngfxe/ui-kit/format";
+import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 
 import { dataHome, type DataHome } from "../../core/env";
@@ -103,6 +104,8 @@ export function StorageDialog() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ask, setAsk] = useState<"leftovers" | "clear" | null>(null);
+  // the question answered: the keyboard back on what asked it
+  const giveBack = useOpenerFocus(ask !== null);
   // the start-up cache cleared while the dialog is open: its row stays, at 0 B
   const [cacheCleared, setCacheCleared] = useState(false);
   const [home, setHome] = useState<DataHome | null>(null);
@@ -350,7 +353,7 @@ export function StorageDialog() {
           if (!o) setAsk(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={giveBack}>
           <AlertDialogHeader>
             <AlertDialogTitle>{ask === "clear" ? STORAGE_WORDS.askClear : STORAGE_WORDS.askLeftovers}</AlertDialogTitle>
             <AlertDialogDescription>

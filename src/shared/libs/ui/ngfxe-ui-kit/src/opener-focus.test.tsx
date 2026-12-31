@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useMenuGives, useOpenerFocus, usePointerBack } from "./opener-focus";
+import { overlayRef } from "./overlay";
 
 afterEach(() => {
   cleanup();
@@ -140,6 +141,51 @@ describe("the keyboard given back to a menu's opener", () => {
     h.rerender({ open: true });
     expect(close(h.result.current)).toBe(true);
     expect(focused()).toBe("Actions");
+  });
+});
+
+describe("the keyboard after a question over another window", () => {
+  it("is in that window: on the opener, or on the window where the opener is off or gone", () => {
+    const phone = document.createElement("button");
+    phone.textContent = "Phone";
+    const under = document.createElement("div");
+    under.tabIndex = -1;
+    const ask = document.createElement("button");
+    ask.textContent = "Remove";
+    under.append(ask);
+    document.body.append(phone, under);
+    const ref = overlayRef<HTMLElement>("dialog");
+    // a page that takes the keyboard after what a pointer opened: not from a window still open
+    renderHook(() => {
+      usePointerBack(() => {
+        phone.focus();
+        return true;
+      });
+    });
+    const h = renderHook(({ open }) => useOpenerFocus(open), { initialProps: { open: false } });
+    const after = (meanwhile: () => void) => {
+      ask.focus();
+      fireEvent.pointerDown(ask);
+      h.rerender({ open: true });
+      ask.blur();
+      meanwhile();
+      expect(close(h.result.current)).toBe(true);
+      h.rerender({ open: false });
+      return document.activeElement;
+    };
+    ref(under);
+    expect(after(() => undefined)).toBe(ask);
+    expect(after(() => (ask.disabled = true))).toBe(under);
+    ask.disabled = false;
+    expect(
+      after(() => {
+        ask.remove();
+      }),
+    ).toBe(under);
+    // the window on its way out too: as without it
+    under.append(ask);
+    expect(after(() => (under.dataset.state = "closed"))).toBe(phone);
+    ref(null);
   });
 });
 

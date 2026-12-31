@@ -4,7 +4,8 @@
 // and send a person who opened it from a row's button to the page's top. The element that had the keyboard as the
 // dialog opened is focused again as it closes (scrolled into view if needed, as a Tab would), if it is still on the
 // page; where it went with what the dialog did (a row's button gone with its image, the page moved on) the keyboard is
-// left where the page puts it.
+// left where the page puts it. A question over another window never leaves it outside that window: where its opener can't
+// take it (gone, or off while the answer is carried out), the window itself has it.
 //
 // A dialog a menu's row opened goes back to the menu's button, since the row is gone with its menu (the menu is named
 // by its button: `aria-labelledby`; a menu in a sheet, a phone-shaped window's, is named by its own title, and its
@@ -19,6 +20,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { pointerLast } from "./open-focus";
+import { openOverlays } from "./overlay";
 
 /** The element that last took the keyboard: a menu's row, gone with its menu by the time a dialog opens where the menu
  *  closes at once (no closing motion). */
@@ -101,6 +103,12 @@ export function usePointerBack(take: PointerBack): void {
 const CONTROLS =
   'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+/** The window still open once the one over it is gone: a dialog, a sheet or a drawer that isn't itself closing. */
+function windowUnder(): HTMLElement | null {
+  const el = openOverlays().findLast((o) => o.kind === "dialog" || o.kind === "drawer")?.el;
+  return el instanceof HTMLElement && !el.matches('[data-state="closed"], [data-closed]') ? el : null;
+}
+
 /** A dialog's `onCloseAutoFocus`, given `open`. Read as it opens, before the dialog's own focus moves into it (Radix's,
  *  in an effect after this layout effect). */
 export function useOpenerFocus(open: boolean): (e: Event) => void {
@@ -124,6 +132,14 @@ export function useOpenerFocus(open: boolean): (e: Event) => void {
     const c = card.current;
     opener.current = null;
     card.current = null;
+    const to = o?.control.isConnected ? o.control : c?.isConnected ? c.querySelector<HTMLElement>(CONTROLS) : null;
+    const under = windowUnder();
+    if (under !== null) {
+      e.preventDefault();
+      if (under.contains(to)) to?.focus();
+      if (!under.contains(document.activeElement)) under.focus({ preventScroll: true });
+      return;
+    }
     if (o?.control.isConnected && o.gives?.current !== undefined) {
       // the menu's own say first
       const asked = new Event("closeAutoFocus", { cancelable: true });
@@ -137,7 +153,6 @@ export function useOpenerFocus(open: boolean): (e: Event) => void {
       e.preventDefault();
       return;
     }
-    const to = o?.control.isConnected ? o.control : c?.isConnected ? c.querySelector<HTMLElement>(CONTROLS) : null;
     if (!to) return;
     e.preventDefault();
     to.focus();
