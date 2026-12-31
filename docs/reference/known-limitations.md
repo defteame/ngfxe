@@ -188,6 +188,9 @@ files as well.
 - With no memory card in, it can stay at the NOKIA logo when it is switched off and on again on the phone: in 7 of 48
   tries it did. With a card in, as a new one in the apps has, it did in none of 48. Stop it in ngfxe and start it
   again, and it comes to its desk.
+- Very rarely, with a card in too, it stays at the NOKIA logo as it starts, even after its desk has shown for some
+  seconds. If the logo is still there after three minutes, stop it in ngfxe and start it again, and it comes to its
+  desk.
 - After it is switched off, wait about five seconds after its display goes dark, then hold the power key once. An
   earlier press is not taken.
 - The first text after it starts: wait about five seconds after its note appears, then tap *Open*. Its Messaging is
