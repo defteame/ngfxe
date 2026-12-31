@@ -111,6 +111,7 @@ function line(ways?: SecondWays): {
   end: () => void;
   ended: ReturnType<typeof vi.fn>;
   again: () => NearEnd | undefined;
+  sent: SecondStart[];
 } {
   const { sent, spawn, ended } = scope(8);
   const hook = secondCore(spawn, ways);
@@ -119,7 +120,7 @@ function line(ways?: SecondWays): {
   const h = new Int32Array(sab);
   h[READY] = 1;
   const near = must(hook?.near(MODULE));
-  return { near, far: new Far(sab), h, end: () => (h[GONE] = 1), ended, again: () => hook?.near(MODULE) };
+  return { near, far: new Far(sab), h, end: () => (h[GONE] = 1), ended, again: () => hook?.near(MODULE), sent };
 }
 
 /** The machine's worker sleeps without anything to wake it, `each` at every sleep. One without an end fails. */
@@ -564,8 +565,8 @@ describe("the line", () => {
     expect(ended).not.toHaveBeenCalled();
   });
 
-  it("gives one that stands still up at a phone's last order, watched or not, and lends it to no other", () => {
-    const { near, h, ended, again } = line({ sleeps: SHORT });
+  it("gives one that stands still up at a phone's last order, watched or not, and the next phone has another", () => {
+    const { near, h, ended, again, sent } = line({ sleeps: SHORT });
     h[WATCHED] = WATCHES;
     const slept = sleeps();
     near.order(Uint8Array.of(1));
@@ -573,7 +574,16 @@ describe("the line", () => {
     expect(slept.n).toBe(SHORT);
     expect([h[GONE], ended.mock.calls.length]).toEqual([1, 1]);
     near.close();
+    // the next one starts, and is lent once it runs
     expect(again()).toBeUndefined();
+    expect(sent.length).toBe(2);
+    const { sab } = must(sent[1]);
+    expect(sab).not.toBe(must(sent[0]).sab);
+    new Int32Array(sab)[READY] = 1;
+    const next = must(again());
+    next.order(Uint8Array.of(3));
+    expect([...new Far(sab).order()]).toEqual([3]);
+    expect([sent.length, ended.mock.calls.length]).toEqual([2, 1]);
   });
 
   it("hands the last order over without a wait where the one before is taken, and is lent again once that is too", () => {

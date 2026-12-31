@@ -147,15 +147,16 @@ export class NearEnd {
   #l: Line;
   #bodies: number;
   #closed: () => void;
-  #lost: () => void;
+  #lost: (last: boolean) => void;
   #sleeps: number;
   #place: Place;
-  /** `lost` is called once, where the second worker is given up, after `sleeps` sleeps without a sign of life: it may
-   *  live still, and is to be ended. `place`: the processor core it asks for. */
+  /** `lost` is called once, where the second worker is given up, after `sleeps` sleeps without a sign of life, and told
+   *  whether at a phone's last order: that worker may live still, and is to be ended. `place`: the processor core it
+   *  asks for. */
   constructor(
     sab: SharedArrayBuffer,
     closed: () => void,
-    lost: () => void = () => undefined,
+    lost: (last: boolean) => void = () => undefined,
     sleeps = SLEEPS,
     place: Place = ALONE,
   ) {
@@ -186,7 +187,7 @@ export class NearEnd {
       alive = now;
       if (slept < this.#sleeps) continue;
       Atomics.store(h, GONE, 1);
-      this.#lost();
+      this.#lost(last);
     }
   }
 
@@ -642,7 +643,11 @@ export function secondCore(
           one.given = false;
           cores?.back(one);
         },
-        () => one.end(),
+        (last) => {
+          one.end();
+          // it was only busy, most likely: the next phone has another. One given up as its phone ran is lost for good
+          if (last) seconds.delete(part);
+        },
         sleeps,
         place,
       );
