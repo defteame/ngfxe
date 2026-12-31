@@ -76,6 +76,12 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(ngfxe-node-omap1) & binary(dsp) & test(=near_phases_leave_what_whole_ones_do)"
 slow-timeout = { period = "60s", terminate-after = 12 }
 
+# the application engine's DSP on a second fabric beside one on the machine's, on every program, and its saves: up to
+# 176 s loaded, four cut at 120 s
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-omap1) & binary(dsp) & test(/second_fabric|blocks_ended_by_then|never_sleeps|goes_on_with_its_dsp/)"
+slow-timeout = { period = "60s", terminate-after = 9 }
+
 # a stopped phone's file that grows for over twenty seconds of its own time: up to 404 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-app-driver) & binary(stopped_writes) & test(=a_long_file_is_whole_on_a_fast_computer)"

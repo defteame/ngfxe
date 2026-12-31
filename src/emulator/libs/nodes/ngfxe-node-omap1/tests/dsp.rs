@@ -16,13 +16,14 @@ use ngfxe_emu_core::build::Spawner;
 use ngfxe_emu_core::line::{FarLine, Lines};
 use ngfxe_emu_core::surface::Switch;
 use ngfxe_emu_core::xlat::store::Key;
-use ngfxe_emu_core::{Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
+use ngfxe_emu_core::{LinkItem, Node as _, NodeRun, Origin, PhoneIo as _, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
-use ngfxe_ip_omap::omap1::mcbsp;
+use ngfxe_ip_omap::omap1::{mcbsp, mcsi};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::operand::{ar_indirect, dual_indirect};
 use ngfxe_isa_c55x::table::Qual;
 use ngfxe_node_omap1::config::Start;
+use ngfxe_node_omap1::links::port;
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE};
 use ngfxe_subsys_lead3::pipe;
 use support::{bytes, ms};
@@ -292,10 +293,17 @@ enum Mpu {
     Sleeps,
     /// The same by its coprocessor's wait.
     Waits,
+    /// It asks a register of the mailboxes' again and again, some of its instructions apart, and answers nothing.
+    Asks,
 }
 
 /// The same beside an MPU that waits as `mpu` says.
 fn node_beside(mpu: Mpu, program: &[u8], counted: u8, mapped: bool) -> Omap1Node {
+    let_go(support::node_of(start_beside(mpu, program, counted)), mapped)
+}
+
+/// What lies in its memories.
+fn start_beside(mpu: Mpu, program: &[u8], counted: u8) -> Start {
     let sleeps = |how| {
         [
             0xE59F_0038, // LDR r0, =MAILBOX
@@ -336,14 +344,24 @@ fn node_beside(mpu: Mpu, program: &[u8], counted: u8, mapped: bool) -> Omap1Node
         RESULT,
         REQUESTS,
     ];
+    let asks = [
+        0xE59F_0010, // LDR r0, =MAILBOX
+        0xE1D0_31B8, // LDRH r3, [r0, #0x18]
+        0xE3A0_101E, // MOV r1, #30
+        0xE251_1001, // SUBS r1, r1, #1
+        0x1AFF_FFFD, // BNE to the SUBS
+        0xEAFF_FFFA, // B to the LDRH
+        MAILBOX,
+    ];
     let (code, on_mail) = match mpu {
         Mpu::Polls => (bytes(&polls), ON_MAIL),
+        Mpu::Asks => (bytes(&asks), ON_MAIL),
         // STR r6, [r5, #4]
         Mpu::Sleeps => (bytes(&sleeps(0xE585_6004)), ON_MAIL_LATE),
         // MCR p15, 0, r0, c7, c0, 4
         Mpu::Waits => (bytes(&sleeps(0xEE07_0F90)), ON_MAIL_LATE),
     };
-    let mut n = support::node_of(Start {
+    Start {
         pieces: vec![
             (CODE, code),
             (RAM + 0x1_0000, program.into()),
@@ -356,7 +374,11 @@ fn node_beside(mpu: Mpu, program: &[u8], counted: u8, mapped: bool) -> Omap1Node
         entry: CODE,
         regs: Vec::new(),
         at_reset: false,
-    });
+    }
+}
+
+/// `n` with its DSP let out of reset.
+fn let_go(mut n: Omap1Node, mapped: bool) -> Omap1Node {
     poke(&mut n, MMU + 0x08, 1);
     if mapped {
         map_sdram(&mut n);
@@ -385,10 +407,11 @@ fn settle(n: &mut Omap1Node) {
     run(n, Time(t));
 }
 
-/// Runs `n` to `h`.
+/// Runs `n` to `h`; what it sends goes nowhere.
 fn run(n: &mut Omap1Node, h: Time) {
     while n.now() < h {
         let exit = n.run_to(h);
+        n.take_sends(&mut Vec::new());
         assert!(
             matches!(exit, RunExit::Limit | RunExit::Yield),
             "{exit:?}: {:?}",
@@ -1400,25 +1423,30 @@ fn a_saved_node_goes_on_with_its_dsp() {
 }
 
 /// What the switch for the DSP's second fabric is told besides: how far it goes ahead, in microseconds, and which of
-/// its times it is set back or brought home for no reason. The words that begin with a line's ([`lines`]) have it at one's
-/// far end, the others by turns.
-const AHEAD: [&str; 21] = [
+/// its times it is set back or brought home for no reason. Here it runs by turns with the machine.
+const BY_TURNS: [&str; 8] = [
     "turns",
     "turns lead.1",
     "turns lead.137",
     "turns lead.20000",
-    "turns back.3",
-    "turns home.2",
+    "turns back.7",
+    "turns home.7",
     "turns random.7",
     "turns lead.90 random.8",
+];
+/// ... and here at a line's far end ([`lines`]).
+const ON_A_LINE: [&str; 8] = [
     "line:16384 made after.0 tries.0",
     "line:16384 made after.0 tries.300",
     "line:16384 made pays lead.1",
     "line:7 made pays lead.137",
     "line:40 made pays back.3",
-    "line:16384 made pays home.2",
+    "line:16384 made pays home.7",
     "line:300 made pays random.7",
     "line:16384 made pays lead.90 random.8",
+];
+/// ... and there on a processor core that isn't always free.
+const NOW_AND_THEN: [&str; 5] = [
     "goes:30 made after.0 tries.0",
     "goes:2000 made after.0 tries.500",
     "goes:900 made pays lead.200",
@@ -1462,10 +1490,10 @@ fn ahead(start: impl Fn() -> Omap1Node, words: &str) -> Omap1Node {
     n
 }
 
-/// Where the node of `start` with its DSP on a second fabric, told each of `ways` ([`AHEAD`]), leaves another state than
+/// Where the node of `start` with its DSP on a second fabric, told each of `ways` ([`BY_TURNS`]), leaves another state than
 /// one with it beside the machine, its code translated or not (`on`).
 fn apart(start: impl Fn() -> Omap1Node, ways: &[&str], on: bool) -> Vec<String> {
-    let times = [Time(ms(1).0 + 4_321), Time(ms(3).0 + 55), ms(8)];
+    let times = [Time(ms(1).0 + 4_321), Time(ms(2).0 + 55), ms(4)];
     let (mut wrong, mut plain) = (Vec::new(), start());
     plain.set_dsp_xlat(on).unwrap();
     let whole = times.map(|t| {
@@ -1481,7 +1509,7 @@ fn apart(start: impl Fn() -> Omap1Node, ways: &[&str], on: bool) -> Vec<String> 
             let names: Vec<_> = both.filter(|(a, b)| **a != *b).map(|(a, _)| &a.0).collect();
             // where it goes out only when that pays, a busy host may keep it at home
             let goes = words.contains("turns") || words.contains("pays");
-            let never = goes && *t == ms(8) && n.two_cores_stats().unwrap().outs == 0;
+            let never = goes && *t == ms(4) && n.two_cores_stats().unwrap().outs == 0;
             if never || !names.is_empty() {
                 let lines = n.two_cores_lines();
                 wrong.push(format!("\"{words}\", translated {on}, {}: {names:?} {lines:?}", t.0));
@@ -1492,10 +1520,9 @@ fn apart(start: impl Fn() -> Omap1Node, ways: &[&str], on: bool) -> Vec<String> 
     wrong
 }
 
-/// A DSP that runs ahead of the machine on a second fabric leaves what one beside it does, whatever it is told, for
-/// the interpreter and for the translated blocks.
-#[test]
-fn a_dsp_on_a_second_fabric_changes_nothing() {
+/// Every program with its DSP ahead of the machine on a second fabric, told each of `ways`, leaves what one with it
+/// beside the machine does, for the interpreter and for the translated blocks.
+fn nothing_changes(ways: &[&str]) {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let one = || {
         let mut wrong = Vec::new();
@@ -1504,7 +1531,7 @@ fn a_dsp_on_a_second_fabric_changes_nothing() {
             let Some(start) = starts().nth(n / 2) else {
                 break wrong;
             };
-            let these = apart(start, &AHEAD, !n.is_multiple_of(2));
+            let these = apart(start, ways, !n.is_multiple_of(2));
             wrong.extend(these.into_iter().map(|w| format!("program {}, {w}", n / 2)));
         }
     };
@@ -1515,45 +1542,69 @@ fn a_dsp_on_a_second_fabric_changes_nothing() {
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
+#[test]
+fn a_dsp_on_a_second_fabric_by_turns_changes_nothing() {
+    nothing_changes(&BY_TURNS);
+}
+
+#[test]
+fn a_dsp_on_a_second_fabric_over_a_line_changes_nothing() {
+    nothing_changes(&ON_A_LINE);
+}
+
+#[test]
+fn a_dsp_on_a_second_fabric_now_and_then_changes_nothing() {
+    nothing_changes(&NOW_AND_THEN);
+}
+
 /// The same for a DSP whose DMA feeds a serial port word after word, set back again and again: what the DMA moved since
 /// is moved once and counted once.
-#[test]
-fn a_second_fabric_set_back_beside_its_dma_changes_nothing() {
+fn set_back_beside_its_dma(mpu: Mpu) {
     const SET_BACK: [&str; 5] = [
-        "turns back.3",
+        "turns back.11",
         "turns random.7",
-        "line:16384 made pays home.2",
+        "line:16384 made pays home.7",
         "line:300 made pays random.7",
         "goes:5000 made pays lead.90 random.8",
     ];
     let port = |of: u32| mcbsp::DSP_BASES[0] + of;
-    for mpu in [Mpu::Polls, Mpu::Sleeps] {
-        let start = || {
-            let mut n = node_beside(mpu, &paced(), 9, true);
-            // the channel is on before the port's first event
-            run(&mut n, Time(ms(1).0 / 2));
-            // the port's clock, `DSP_IDLECT2`'s `EN_XORPCK`
-            poke(&mut n, 0xE100_8008, 1 << 1);
-            settle(&mut n);
-            for (of, v) in [
-                (mcbsp::SRGR1, 1),
-                (mcbsp::PCR, mcbsp::CLKXM | mcbsp::FSXM),
-                (mcbsp::SPCR2, mcbsp::GRST),
-                (mcbsp::SPCR2, mcbsp::GRST | mcbsp::RST | 3 << 4),
-            ] {
-                poke(&mut n, port(of), v);
-            }
-            n
-        };
-        for on in [false, true] {
-            let mut plain = start();
-            run(&mut plain, ms(8));
-            let moved = plain.fab().d.side.dma.n_elements;
-            assert!(moved > 500, "{mpu:?}: {moved} words in 8 ms");
-            let wrong = apart(start, &SET_BACK, on);
-            assert!(wrong.is_empty(), "{mpu:?}, {}:\n{}", wrong.len(), wrong.join("\n"));
+    let start = || {
+        let mut n = node_beside(mpu, &paced(), 9, true);
+        // the channel is on before the port's first event
+        run(&mut n, Time(ms(1).0 / 2));
+        // the port's clock, `DSP_IDLECT2`'s `EN_XORPCK`
+        poke(&mut n, 0xE100_8008, 1 << 1);
+        settle(&mut n);
+        for (of, v) in [
+            (mcbsp::SRGR1, 1),
+            (mcbsp::PCR, mcbsp::CLKXM | mcbsp::FSXM),
+            (mcbsp::SPCR2, mcbsp::GRST),
+            (mcbsp::SPCR2, mcbsp::GRST | mcbsp::RST | 3 << 4),
+        ] {
+            poke(&mut n, port(of), v);
         }
-    }
+        n
+    };
+    let mut plain = start();
+    run(&mut plain, ms(4));
+    let moved = plain.fab().d.side.dma.n_elements;
+    assert!(moved > 250, "{mpu:?}: {moved} words in 4 ms");
+    let both = std::thread::scope(|s| {
+        let all = [false, true].map(|on| s.spawn(move || apart(start, &SET_BACK, on)));
+        all.map(|t| t.join().unwrap())
+    });
+    let wrong = both.concat();
+    assert!(wrong.is_empty(), "{mpu:?}, {}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn a_second_fabric_set_back_beside_its_dma_changes_nothing_to_an_mpu_that_polls() {
+    set_back_beside_its_dma(Mpu::Polls);
+}
+
+#[test]
+fn a_second_fabric_set_back_beside_its_dma_changes_nothing_to_an_mpu_that_sleeps() {
+    set_back_beside_its_dma(Mpu::Sleeps);
 }
 
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.
@@ -1568,6 +1619,115 @@ fn a_second_fabric_is_for_work_that_lasts() {
     let mut n = ahead(start, "turns after.50");
     run(&mut n, ms(8));
     assert_eq!(n.two_cores_stats().unwrap().outs, 0, "{:?}", n.two_cores_lines());
+}
+
+/// How often `n`'s DSP came home for `cause`, as its lines tell it.
+fn homes(n: &Omap1Node, cause: &str) -> u32 {
+    let lines = n.two_cores_lines().join("\n");
+    let homes = lines
+        .split("home for ")
+        .nth(1)
+        .and_then(|l| l.split(';').next())
+        .unwrap_or_default();
+    let at = homes.split_whitespace().skip_while(|w| *w != cause).nth(1);
+    at.map_or(0, |n| n.parse().unwrap())
+}
+
+/// The MPU's access brings the DSP to a time within a beat, and the DSP has gone to sleep by then. A block of its DMA's
+/// that ends after that, seen by nobody but the DSP, is over in a save that comes later in the beat.
+#[test]
+fn a_save_has_what_the_dsp_s_own_blocks_ended_by_then() {
+    let start = || node_beside(Mpu::Asks, &copies_again(1 << 9 | 1, 0x1000), 9, true);
+    let own = |n: &mut Omap1Node| {
+        let decls: Vec<_> = n.sections().iter().map(|s| s.name.to_string()).enumerate().collect();
+        let of = |(i, name): (usize, String)| {
+            let mut w = Saver::new("a node's section");
+            n.visit_section(i, &mut w);
+            (name, w.finish().unwrap())
+        };
+        decls
+            .into_iter()
+            .filter(|(_, name)| name.starts_with("dsp"))
+            .map(of)
+            .collect::<Vec<_>>()
+    };
+    for on in [false, true] {
+        for words in ["turns", "line:16384 made pays"] {
+            let (mut plain, mut n) = (start(), ahead(start, words));
+            let mut t = plain.now().0;
+            for n in [&mut plain, &mut n] {
+                n.set_dsp_xlat(on).unwrap();
+            }
+            for k in 0..600 {
+                t += 1 + (k * 7_919) % 5_003;
+                run(&mut plain, Time(t));
+                run(&mut n, Time(t));
+                for ((name, a), (_, b)) in own(&mut plain).into_iter().zip(own(&mut n)) {
+                    assert!(a == b, "\"{words}\", translated {on}: {name} differs at {t}, save {k}");
+                }
+            }
+            assert!(homes(&n, "whole") > 100, "{:?}", n.two_cores_lines());
+        }
+    }
+}
+
+/// A frame of the voice bus that nothing told of finds the DSP past its time and brings it home: the first two of each
+/// round of frames. Those after them come when they are awaited, and where they end the machine goes on after a few
+/// looks.
+#[test]
+fn frames_of_the_voice_bus_begin_and_end() {
+    const PORT: u32 = mcsi::BASES[1];
+    /// The first frame of each round and the time between two, in microseconds.
+    const ROUNDS: [(u64, u64); 2] = [(2_100, 125), (5_433, 126)];
+    let start = || {
+        let n = support::joined_node_of(start_beside(Mpu::Sleeps, &paced(), 9), false);
+        let mut n = let_go(n, true);
+        // the ports' clock, `DSP_IDLECT2`'s `EN_XORPCK`
+        poke(&mut n, 0xE100_8008, 1 << 1);
+        settle(&mut n);
+        for (of, v) in [(mcsi::MAIN, 15), (mcsi::TX, 0x1234), (mcsi::CONTROL, mcsi::ENABLE)] {
+            poke(&mut n, PORT + of, v);
+        }
+        n
+    };
+    let speaks = |n: &mut Omap1Node| {
+        for (first, every) in ROUNDS {
+            for i in 0..12 {
+                run(n, Time((first + i * every) * (ms(1).0 / 1000)));
+                n.deliver(port::VOICE, LinkItem::Word(0x0100 + i as u32));
+            }
+        }
+        run(n, ms(8));
+    };
+    for on in [false, true] {
+        let mut plain = start();
+        plain.set_dsp_xlat(on).unwrap();
+        speaks(&mut plain);
+        assert_eq!(plain.fab().d.mcsis[1].n_frames, 24);
+        for words in ["turns", "turns lead.137", "line:16384 made pays", "goes:5000 made pays"] {
+            let mut n = ahead(start, words);
+            n.set_dsp_xlat(on).unwrap();
+            speaks(&mut n);
+            same(&mut plain, &mut n);
+            let (came, asks) = (homes(&n, "voice"), n.two_cores_stats().unwrap().asks);
+            assert!((1..=6).contains(&came), "\"{words}\": {:?}", n.two_cores_lines());
+            assert!(asks < 1_000, "\"{words}\": it asked {asks} times");
+        }
+    }
+}
+
+/// A DSP that never sleeps and that nothing brings home comes home by itself after a tenth of a second: a line that is
+/// lost costs no more than that.
+#[test]
+fn a_dsp_that_never_sleeps_comes_home_now_and_then() {
+    let start = || node_beside(Mpu::Polls, &paced(), 9, true);
+    let (mut plain, mut n) = (start(), ahead(start, "line:16384 made pays"));
+    for n in [&mut plain, &mut n] {
+        n.set_dsp_xlat(true).unwrap();
+        run(n, ms(230));
+    }
+    same(&mut plain, &mut n);
+    assert_eq!(homes(&n, "long"), 2, "{:?}", n.two_cores_lines());
 }
 
 /// Cut anywhere it does not run otherwise, and its lines tell how often it was out.

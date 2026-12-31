@@ -19,7 +19,7 @@
 //! ports, its clocks, its reset, the memory management unit's registers, a save.
 //!
 //! **How far ahead.** A frame of the voice bus brings a word nobody knows before. While its frames come the DSP runs to
-//! the next one's time at most.
+//! the next one's time at most, and on once that one is late.
 //!
 //! **Where** ([`Ways`]): on a processor core the host lends ([`crate::far`]), or, for the tests, by turns on this thread.
 //! Over a line the DSP goes out awake only, and one that sleeps on comes home, so that nobody waits for it: a phone whose
@@ -74,8 +74,10 @@ const LEAD: u64 = 1000 * US;
 const RESTS: u64 = 200 * US;
 /// The longest time between two frames of the voice bus that is one.
 const FRAMES: u64 = 1000 * US;
-/// How late such a frame may come, for an instruction of the MPU's that is under way.
+/// How late such a frame may come, for an instruction of the MPU's that is under way: so long, and so many phases. Beside
+/// an MPU that sleeps each phase takes a tick further and asks over the line for it.
 const LATE: u64 = 2 * US;
+const LATES: u32 = 16;
 /// How long the DSP stays after the MPU reached what is out with it.
 const SHY: u64 = 20 * US;
 /// How long the DSP is at work before it goes out, and the longest pause that counts as work. It makes sound a frame of
@@ -487,8 +489,9 @@ pub(crate) struct Out {
     /// Whether it saves time out there, and when to look again.
     trial: Trial,
     looks: Time,
-    /// The voice bus' last frame, and the time between two.
+    /// The voice bus' last frame, and the time between two; the phases since the next one was due.
     voice: (Time, u64),
+    late: u32,
     went: Time,
     lead: u64,
     force: Force,
@@ -526,6 +529,7 @@ impl Out {
             trial: Trial::new(SLICE),
             looks: Time::ZERO,
             voice: (Time::ZERO, 0),
+            late: 0,
             went: Time::ZERO,
             lead: LEAD,
             force: Force::default(),
@@ -984,6 +988,13 @@ impl Fab {
     /// The end of a phase at `now` with the DSP out: it is told how far it may run, the machine has notes beyond `now`, or
     /// the DSP comes home.
     fn out_on(&mut self, o: &mut Out, now: Time) {
+        if o.voice.1 != 0 && now.0 >= o.voice.0.0 + o.voice.1 {
+            o.late += 1;
+            if o.late == LATES {
+                // the frames have ended, or have another rhythm: nobody waits for the next one
+                o.voice.1 = 0;
+            }
+        }
         let to = o.limit(now);
         let mut why = None;
         if let Some(Far::Line(l)) = &mut o.far {
@@ -1602,7 +1613,7 @@ impl Fab {
         let Some(mut o) = self.out.take() else { return };
         let follows = self.d.mcsis[VOICE].follows();
         let apart = now.0.saturating_sub(o.voice.0.0);
-        o.voice = (now, if follows && apart <= FRAMES { apart } else { 0 });
+        (o.voice, o.late) = ((now, if follows && apart <= FRAMES { apart } else { 0 }), 0);
         if self.dsp_out {
             let past = match &o.far {
                 Some(Far::Line(l)) => l.told() > now,

@@ -935,9 +935,11 @@ impl Ahead {
             self.hears(word);
             let _ = self.fab.cx.fx.take_touched();
         }
-        let waits = self.fab.d.side.s.asleep;
-        let to = at.phase.filter(|_| waits).map_or(at.ran, |p| at.ran.max(p.0));
-        self.fab.run_dsp(to);
+        self.fab.run_dsp(at.ran);
+        if self.fab.d.side.s.asleep {
+            // an event of its own blocks had its phase in time, also one the machine has no note of
+            self.fab.dsp_catches_up(at.phase.map_or(at.done, |p| p.0));
+        }
         if let Some((t, n @ 1..)) = at.phase {
             self.fab.cx.now = t.0;
             self.fab.ahead_turns(t, n);
