@@ -79,7 +79,7 @@ const FRAMES: u64 = 1000 * US;
 /// How late such a frame may come, for an instruction of the MPU's that is under way: so long, and so many phases. Beside
 /// an MPU that sleeps each phase takes a tick further and asks over the line for it.
 const LATE: u64 = 2 * US;
-const LATES: u32 = 16;
+const LATE_PHASES: u32 = 16;
 /// How long the DSP stays after the MPU reached what is out with it.
 const SHY: u64 = 20 * US;
 /// How long the DSP is at work before it goes out, and the longest pause that counts as work. It makes sound a frame of
@@ -1078,7 +1078,7 @@ impl Fab {
     fn out_on(&mut self, o: &mut Out, now: Time) {
         if o.voice.1 != 0 && now.0 >= o.voice.0.0 + o.voice.1 {
             o.late += 1;
-            if o.late == LATES {
+            if o.late == LATE_PHASES {
                 // the frames have ended, or have another rhythm: nobody waits for the next one
                 o.voice.1 = 0;
             }
