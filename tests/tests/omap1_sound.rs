@@ -16,12 +16,16 @@
 //!   sends back what it hears: the tone at the microphone comes back, heard while the microphone itself is silent, so that
 //!   the phone's own side tone doesn't count. The 9500's lid is open: its call is the hands-free one, and has none.
 //!
+//! At the desk, as it rings and in the call it is saved, and goes on from the save as it does itself
+//! ([`saves`](ngfxe_tests::omap1::saves)).
+//!
 //! It prints counts and levels, never a sample. No firmware byte is kept.
 
 use std::ops::Range;
 
 use ngfxe_emu_proto::api::Command;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
+use ngfxe_tests::omap1::saves::go_on;
 use ngfxe_tests::omap1::sound::{CALLING, DICTATING, Ear, HEARD, PLAYED, PLAYED_BLOCKS, TALK, Voice};
 use ngfxe_tests::omap1::{self, DRAWN_BY, Drawn, HOLD, MAIN, PHONES, Part, RA2, from_desk, morning};
 use ngfxe_tests::phone::{Phone, STILL, Said, Start};
@@ -194,6 +198,7 @@ fn recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let ((build, _), ways, t0) = (PHONES[at], &WAYS[at], std::time::Instant::now());
     let display = all(build == RA2);
     let mut p = from_desk(&format!("omap1_sound {build}: the voice recorder"), build, morning())?;
+    go_on(c, &mut p, build, "at its desk", &morning())?;
     for (step, shows) in ways.recorder {
         let before = p.sum(&display);
         step.to(&mut p)?;
@@ -236,7 +241,11 @@ fn called(c: &mut Checks, at: usize, from: &str) -> Result<Phone, Failed> {
         heard: true,
         ..morning()
     };
-    let mut p = from_desk(&format!("omap1_sound {build}: a call from {from}"), build, start)?;
+    let mut p = from_desk(
+        &format!("omap1_sound {build}: a call from {from}"),
+        build,
+        start.clone(),
+    )?;
     let says = |p: &Phone, from: u64, line: &str| p.heard(from, |s| matches!(s, Said::Net(t) if t.starts_with(line)));
     let began = p.at();
     p.give(Command::CallIn {
@@ -245,10 +254,16 @@ fn called(c: &mut Checks, at: usize, from: &str) -> Result<Phone, Failed> {
     p.until("ringing", ANSWERS, |p| says(p, began, "NET  the phone rings"))?;
     // the 9500 shows the call up to 12 s after it rings: its program starts for it [C:run]
     p.until_shown("the call and its Answer", DRAWN_BY, &WAYS[at].rings)?;
+    if from == PEER {
+        go_on(c, &mut p, build, "that rings", &start)?;
+    }
     WAYS[at].answer.to(&mut p)?;
     p.until("answered", ANSWERS, |p| says(p, began, "NET  the phone answers"))?;
     c.ok(&format!("the phone answers {from}"), true)?;
     p.on(SETTLES)?;
+    if from == PEER {
+        go_on(c, &mut p, build, "in a call", &start)?;
+    }
     Ok(p)
 }
 

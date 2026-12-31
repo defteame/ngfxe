@@ -7,6 +7,7 @@
 //! A phone is a die of the factory's with the engine's DiskOnChip beside it ([`Memory`]). No firmware byte is kept: a
 //! picture is known by its digest.
 
+pub mod saves;
 pub mod sound;
 pub mod typing;
 

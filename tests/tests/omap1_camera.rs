@@ -14,7 +14,8 @@
 //! - the photo found in *Images*: the bars in its small picture, and larger as it is opened;
 //! - a clip recorded with a tone at the microphone, found by *RealPlayer* and played: the bars, the picture moving for
 //!   [`PLAYED`], and the tone heard, by the measure of the voice recorder's trials
-//!   ([`sound`](ngfxe_tests::omap1::sound)).
+//!   ([`sound`](ngfxe_tests::omap1::sound)); saved in the midst of it, the phone goes on from the save as it does itself
+//!   ([`saves`](ngfxe_tests::omap1::saves)).
 //!
 //! It prints the counts and the rows, never a pixel. No firmware byte is kept.
 
@@ -24,6 +25,7 @@ use ngfxe_app_driver::driver::Uses;
 use ngfxe_emu_proto::common::DisplayId;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::fail;
+use ngfxe_tests::omap1::saves::go_on;
 use ngfxe_tests::omap1::sound::{DICTATING, Ear, PLAYED, PLAYED_BLOCKS, Voice};
 use ngfxe_tests::omap1::{self, COVER, Drawn, HOLD, MAIN, Part, RA2, RM12};
 use ngfxe_tests::phone::{LOOK, Phone};
@@ -176,11 +178,13 @@ fn records(p: &mut Phone) -> Result<(), Failed> {
     voice.speaks(p, &mut ear, RECORDED)
 }
 
-/// Holds that the clip on display [`MAIN`] plays from now on: the bars on `least` rows, another picture in each half
-/// second of [`PLAYED`], and the tone in more than [`PLAYED_BLOCKS`] of its blocks of 10 ms.
-fn plays(c: &mut Checks, p: &mut Phone, least: usize) -> Result<usize, Failed> {
-    let mut ear = Ear::new(p);
+/// Holds that the clip on display [`MAIN`] goes on from a save of `build`'s phone, and that it plays from then on: the
+/// bars on `least` rows, another picture in each half second of [`PLAYED`], and the tone in more than [`PLAYED_BLOCKS`]
+/// of its blocks of 10 ms.
+fn plays(c: &mut Checks, p: &mut Phone, build: &str, least: usize) -> Result<usize, Failed> {
     let rows = until_bars(p, "the clip in RealPlayer, moving", MAIN, least, true)?;
+    go_on(c, p, build, "that plays its film", &omap1::morning())?;
+    let mut ear = Ear::new(p);
     let (mut moved, turns) = (0, PLAYED / (SECOND / 2));
     for _ in 0..turns {
         let before = look(p, MAIN).rgb;
@@ -257,7 +261,7 @@ fn on_the_cover(c: &mut Checks) -> Result<(), Failed> {
     )?;
     turns(&mut p, Do::Lid(true), "RealPlayer", &CLIPS)?;
     Do::Key("cba1").to(&mut p)?;
-    let played = plays(c, &mut p, 40)?;
+    let played = plays(c, &mut p, RA2, 40)?;
     over(c, &p, "9500", [seen, taken, small, opened, played], t0)
 }
 
@@ -300,7 +304,7 @@ fn on_the_desk(c: &mut Checks) -> Result<(), Failed> {
     turns(&mut p, MIDDLE, "Record after the clip is saved", &RECORD)?;
     turns(&mut p, LOWEST, "RealPlayer", &CLIPS)?;
     TOP.to(&mut p)?;
-    let played = plays(c, &mut p, 80)?;
+    let played = plays(c, &mut p, RM12, 80)?;
     over(c, &p, "7710", [seen, taken, small, opened, played], t0)
 }
 
