@@ -1135,6 +1135,7 @@ pub(super) static STEPS: &[Row] = &[
         In::Fast,
         Run::Check(crate::assets::attribution::check),
     ),
+    Row::new("counts-check", "counts check", In::Fast, Run::Check(crate::ship::counts::check)),
     Row::new("clippy-conf", "clippy-conf --check", In::Fast, Run::Check(|root| clippy_conf::run(root, true))),
     // informational: whether this branch owes the default tier's A/B
     Row::new(
@@ -3960,6 +3961,8 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .of("tiku"),
+    // what a release's build refuses: counts a busy function has lost since they were made
+    Row::new("counts-fit", "counts check --built", In::Long, Run::Check(crate::ship::counts::built)),
     Row::new("fuzz-smoke", "fuzz smoke (cargo-fuzz)", In::Long, Run::Check(crate::linux::fuzz::gate)),
     Row::new(
         "guard-history",

@@ -1260,7 +1260,7 @@ pub(crate) static COMMANDS: &[Command] = &[
         Run::Report(ship::desktop::command),
         &[Entry::new(
             Ship,
-            "desktop [--app|--studio] [--release] [--no-web] [--test-host] [--bundle [--installers]] [--version V] [--run [-- ARGS]]",
+            "desktop [--app|--studio] [--release] [--no-web] [--test-host] [--bundle [--installers]] [--version V] [--counts-required] [--run [-- ARGS]]",
             Under,
             &[
                 "the desktop programs: `web build`, then the emulator's app (ngfxe-desktop) and the",
@@ -1271,7 +1271,8 @@ pub(crate) static COMMANDS: &[Command] = &[
                 "(ngfxe-windows-x64-portable.zip, ngfxe-fw-studio-windows-x64-portable.zip) and, where",
                 "the release's switch or --installers says, its NSIS installer (per user), into",
                 "<target>/desktop-packages/; --version V: the version stamped in the programs for their",
-                "updates (with --release too; default: the workspace's)",
+                "updates (with --release too; default: the workspace's); --counts-required: fails where a",
+                "program would be built without the counts that lay it out, or with stale ones (`counts`)",
             ],
         )],
     ),
@@ -1649,6 +1650,21 @@ pub(crate) static COMMANDS: &[Command] = &[
                 ],
             ),
         ],
+    ),
+    Command::new(
+        Run::Report(ship::counts::command),
+        &[Entry::new(
+            Ship,
+            "counts make [--jobs N] | check [--built] | lay [TARGET]",
+            Under,
+            &[
+                "how often each part of the machine's code ran in trials of every phone, by which the desktop",
+                "app is laid out (data/counts): make: the trials run and machine.counts written anew for this",
+                "system (the phones' images in NGFXE_CACHE, llvm-tools; about an hour on eight cores); check:",
+                "the file held to the pinned compiler and the sources (--built: to each function's shape, the",
+                "app's phones compiled); lay: the variables a build by hand is laid out with",
+            ],
+        )],
     ),
     Command::new(
         Run::Report(ship::xlat_web::command),

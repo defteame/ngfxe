@@ -53,6 +53,7 @@ Two kinds of variable are not here:
 | `NGFXE_FOR_OTHERS` | ngfxe-host, at build time | the builds for others | the repository's path is built in | set: a program built for others, which bakes no repository path in |
 | `NGFXE_DESKTOP_APP` | the desktop programs' build scripts | `desktop` and the gate's desktop builds | the build fails | the page's folder the program embeds |
 | `NGFXE_RELEASE` | ngfxe-update, at build time | `desktop --version`, `android build --version` | a developer's build, which never updates itself | the release's version the program knows itself by |
+| `NGFXE_COUNTS_APART` | xtask, started as the compiler's wrapper | the builds laid out by the counts | xtask is itself | the folder where each crate's functions are kept whose counts do not fit |
 | `NGFXE_TEST_TIME_SCALE` | the xlat-web browser trials (their own wait, the driver's slack) | npm check, from the host's load | 1: their own timers | how many times longer the web tests' own timers run on a host other runs load: 7.5 where a thread gets less than 0.95 of a core there |
 | `NGFXE_TEST_TMP` | the end-to-end suites' and the web tests' scripts | validate: its temporary folder | the system's temporary folder | where the scripts make their downloads, browser profiles and scratch files |
 | `NGFXE_BUILDS` | ngfxe-tests' per-build trials | validate | every build | the builds the per-build trial rows run on (`validate --builds`) |

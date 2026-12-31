@@ -1,0 +1,328 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# THE TRIALS the machine's code is counted in (`cargo xtask counts make`, tools/xtask/src/ship/counts/make.rs): what a
+# person does with each family of phones, so that the code it runs through is laid out as busy in the desktop app
+# (machine.counts beside this file). A part no trial reaches is compiled as if there were no counts.
+#
+# [[family]] -- phones whose counts are brought to one size, times `weight`, whatever the length of their trials.
+#   [[family.scenario]]  scenarios of tests/scenarios (`defs`) on `builds`, as `ngfxe scenario run` runs them, with its
+#                        `options` (`--dsp lle`: the sound processor's own program runs; `--no-product-file`: on the
+#                        image made from the phone's package alone)
+#   [[family.phone]]     a phone of two nodes for `seconds` of its own time (`ngfxe-bench phone`), with `keys`
+#                        (`MS:NAME[:HOLD]`; `penX.Y` a touch, `drawX.Y-Y2` a second's stroke of the pen, `lid0` and
+#                        `lid1` the lid); with `again` a second time, those speed switches on in its `modem` and its
+#                        `engine`: once as an app runs it on one thread, once as the desktop app does, each of its sound
+#                        processors on a processor core of its own
+#   [[family.scene]]     a phone in the desktop core's driver for `seconds` of its own time (`scene_speed`), with `keys`
+#                        (as above, without the pen) and `calls` to it (`MS:NUMBER`): for the phones whose speed
+#                        switches the apps turn on, which `ngfxe run` leaves off
+
+[[family]]
+name = "upp"
+weight = 2
+
+[[family.scenario]]
+defs = "tests/scenarios"
+options = ["--dsp", "lle"]
+builds = ["nhm7-v0620", "npl5-v0317", "rh18-v0811", "rh37-v0622", "rh64-v0702", "rm30-v0522", "rm4-v0811"]
+names = [
+  "boot-idle",
+  "browser-home",
+  "call-far-end",
+  "call-in",
+  "camera",
+  "gallery-picture",
+  "gallery-tones",
+  "idle-minute",
+  "java-game",
+  "menu-scroll",
+  "menu-tour",
+  "phone-game",
+  "radio",
+  "sms-in",
+  "voice-recorder",
+]
+
+# Eight of these runs end red, in an ordinary program too, and count all the same: the screens and log lines a scenario
+# waits for were recorded with the stand-in for the sound processor's program. Two on rh20-0634 and one on rm37-0440
+# only miss a line of the stand-in's log. Four of rm37-0440's (idle screen, both calls, text) wait for a network that it
+# finds only about a minute into its first start when made without a product file; its camera run ends at a viewfinder
+# picture that differs from the recorded one, why is not known.
+[[family.scenario]]
+defs = "tests/scenarios"
+options = ["--dsp", "lle", "--no-product-file"]
+builds = ["nhl4jx-v0541", "rh19-v0631", "rh20-0634", "rm37-0440"]
+names = [
+  "boot-idle",
+  "browser-home",
+  "call-far-end",
+  "call-in",
+  "camera",
+  "gallery-picture",
+  "gallery-tones",
+  "idle-minute",
+  "java-game",
+  "menu-scroll",
+  "menu-tour",
+  "phone-game",
+  "radio",
+  "sms-in",
+  "voice-recorder",
+]
+
+# the two models that can run with the stand-in for the sound processor's program too, where a person chooses it
+[[family.scenario]]
+defs = "tests/scenarios"
+options = ["--no-product-file"]
+builds = ["rh20-0408", "rm37-0310"]
+names = [
+  "boot-idle",
+  "browser-home",
+  "call-far-end",
+  "call-in",
+  "camera",
+  "gallery-picture",
+  "gallery-tones",
+  "idle-minute",
+  "java-game",
+  "menu-scroll",
+  "menu-tour",
+  "radio",
+  "sms-in",
+]
+
+[[family]]
+name = "tiku"
+weight = 1
+
+[[family.scenario]]
+defs = "tests/scenarios/tiku"
+builds = ["rh12-v0550"]
+names = [
+  "boot-idle",
+  "browser-home",
+  "call-far-end",
+  "call-in",
+  "camera",
+  "camera-video",
+  "gallery-picture",
+  "gallery-tones",
+  "idle-minute",
+  "java-game",
+  "menu-scroll",
+  "menu-tour",
+  "radio",
+  "sms-in",
+  "voice-recorder",
+]
+
+[[family.scene]]
+build = "rh12-v0550"
+seconds = 110
+keys = [
+  # the menu, gone through and back
+  "26000:select:115",
+  "28000:down:115",
+  "29000:down:115",
+  "30000:down:115",
+  "31000:down:115",
+  "32000:down:115",
+  "33000:down:115",
+  "34000:down:115",
+  "35000:down:115",
+  "37000:up:115",
+  "38000:up:115",
+  "39000:select:115",
+  "42000:down:115",
+  "43000:down:115",
+  "45000:end:115",
+  # a call taken, talked and ended
+  "68000:send:115",
+  "98000:end:115",
+]
+calls = ["60000:+15551234"]
+
+[[family]]
+name = "wd2"
+weight = 1
+
+[[family.scene]]
+build = "rh51-v4.0421.4"
+seconds = 245
+keys = [
+  "26924:lsk:115",
+  "30888:lsk:115",
+  "42000:rsk:115",
+  # the menu gone through, its programs opened one after another
+  "72000:menu:115",
+  "74000:right:115",
+  "75000:right:115",
+  "76000:down:115",
+  "77000:up:115",
+  "78000:left:115",
+  "79000:select:115",
+  "85000:down:115",
+  "86500:select:115",
+  "91000:rsk:115",
+  "94000:rsk:115",
+  "98000:right:115",
+  "99500:select:115",
+  "106000:right:115",
+  "107500:down:115",
+  "111000:rsk:115",
+  "115000:right:115",
+  "116500:select:115",
+  "123000:lsk:115",
+  "126000:rsk:115",
+  "129000:rsk:115",
+  "133000:down:115",
+  "134500:select:115",
+  "141000:down:115",
+  "142500:down:115",
+  "146000:rsk:115",
+  "150000:left:115",
+  "151500:select:115",
+  "158000:down:115",
+  "161000:rsk:115",
+  "165000:left:115",
+  "166500:select:115",
+  "173000:rsk:115",
+  "177000:menu:115",
+  # a call taken, talked and ended
+  "199000:send:115",
+  "230000:end:115",
+]
+calls = ["186000:+15551234"]
+
+[[family.scene]]
+build = "nhl10-v5.53.0"
+seconds = 245
+keys = [
+  "26924:lsk:115",
+  "30888:lsk:115",
+  "42000:rsk:115",
+  # the menu gone through, its programs opened one after another
+  "72000:menu:115",
+  "74000:right:115",
+  "75000:right:115",
+  "76000:down:115",
+  "77000:up:115",
+  "78000:left:115",
+  "79000:select:115",
+  "85000:down:115",
+  "86500:select:115",
+  "91000:rsk:115",
+  "94000:rsk:115",
+  "98000:right:115",
+  "99500:select:115",
+  "106000:right:115",
+  "107500:down:115",
+  "111000:rsk:115",
+  "115000:right:115",
+  "116500:select:115",
+  "123000:lsk:115",
+  "126000:rsk:115",
+  "129000:rsk:115",
+  "133000:down:115",
+  "134500:select:115",
+  "141000:down:115",
+  "142500:down:115",
+  "146000:rsk:115",
+  "150000:left:115",
+  "151500:select:115",
+  "158000:down:115",
+  "161000:rsk:115",
+  "165000:left:115",
+  "166500:select:115",
+  "173000:rsk:115",
+  "177000:menu:115",
+  # a call taken, talked and ended
+  "199000:send:115",
+  "230000:end:115",
+]
+calls = ["186000:+15551234"]
+
+[[family]]
+name = "7710"
+weight = 1
+
+[[family.phone]]
+build = "rm12-v02300"
+seconds = 320
+again = { modem = "two-cores", engine = "app-two-cores" }
+keys = [
+  # the desk, to its foot and back, twice
+  "118000:pen430.20",
+  "126000:draw614.100-230",
+  "129000:draw614.230-60",
+  "132000:draw614.100-230",
+  "135000:draw614.230-60",
+  # the File manager, its list scrolled
+  "139000:pen60.212",
+  "140200:pen60.212",
+  "160000:draw487.100-230",
+  "163000:draw487.230-60",
+  "166000:draw487.100-230",
+  "169000:draw487.230-60",
+  # the desk again, and the Camera
+  "173000:home:120",
+  "180000:pen465.116",
+  "181500:pen465.116",
+  # a photo, kept
+  "212000:pen565.85",
+  "219000:pen565.85",
+  # a film of fifteen seconds
+  "226000:pen48.139",
+  "240000:pen565.85",
+  "255000:pen565.166",
+  # RealPlayer, the film found and played
+  "262000:pen565.247",
+  "288000:pen215.20",
+  "290500:pen231.125",
+  "294500:pen132.88",
+  "297000:pen138.268",
+  "304000:pen565.85",
+]
+
+[[family]]
+name = "9500"
+weight = 1
+
+[[family.phone]]
+build = "ra2-v4.55.01"
+seconds = 290
+again = { modem = "two-cores", engine = "app-two-cores" }
+keys = [
+  # closed, as a person has it first; the telephone switched on
+  "1000:lid0",
+  "60000:power:3000",
+  # the cover's list, and its camera
+  "126000:up:120",
+  "136000:select:120",
+  # a photo
+  "143000:rsk:120",
+  "150000:lsk:120",
+  "151600:select:120",
+  # a film of fifteen seconds
+  "153200:up:120",
+  "154400:select:120",
+  "163000:select:120",
+  "178000:rsk:120",
+  "186000:lsk:120",
+  "187600:select:120",
+  # opened: the film is played there
+  "190700:lid1",
+  "205000:cba1:120",
+  # the desk, its icons gone through
+  "222000:kb-desk:120",
+  "230000:kb-right:120",
+  "231500:kb-down:120",
+  "233000:kb-down:120",
+  "234500:kb-left:120",
+  "236000:kb-up:120",
+  # four of its applications
+  "240000:kb-documents:120",
+  "252000:kb-messaging:120",
+  "264000:kb-contacts:120",
+  "276000:kb-calendar:120",
+]

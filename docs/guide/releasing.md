@@ -33,6 +33,12 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
 
    [Setup](../../CONTRIBUTING.md#setup) names the data folders the firmware tiers need, the long tier among them.
 
+   The [counts](../decisions.md#counts) that lay out the desktop app must still fit its source. Its row `counts-fit`
+   fails on Windows where a busy function has lost its counts (one with 1 % of the counted work) or less than 95 % of the
+   work fits. The release's own build (`desktop --counts-required`) fails for the same. `cargo xtask counts check --built`
+   is the row alone. Then make them anew on Windows, with the phones' images in `NGFXE_CACHE` and
+   `rustup component add llvm-tools`: `cargo xtask counts make`, about an hour on eight cores.
+
 3. The version and the changelog are in the commit the tag will point at, never after.
 
    The release's version is:

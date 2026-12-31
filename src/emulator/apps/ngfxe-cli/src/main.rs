@@ -4,9 +4,9 @@
 
 use ngfxe_host::console::Console;
 
-fn main() {
+/// The code is returned: on Windows, `process::exit` passes over what a program does at its end (one built for
+/// `cargo xtask counts make` writes its counts there).
+fn main() -> std::process::ExitCode {
     let mut con = Console::process();
-    let code = ngfxe_cli::main_with(std::env::args_os().collect(), &mut con);
-    drop(con);
-    std::process::exit(i32::from(code));
+    ngfxe_cli::main_with(std::env::args_os().collect(), &mut con).into()
 }

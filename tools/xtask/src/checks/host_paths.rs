@@ -79,9 +79,10 @@ pub(crate) fn remap_flags(root: &Path, msvc_link: bool) -> Vec<String> {
 
 /// `cmd` (a cargo build) made a build for others: this machine's paths remapped, and
 /// `NGFXE_FOR_OTHERS` set, so `ngfxe-host` bakes no repository path (`ngfxe_host::roots::repository`); `wasm`, a
-/// build for the browser.
-pub(crate) fn remap(cmd: &mut Command, root: &Path, wasm: bool) {
-    remap_with(cmd, remap_flags(root, !wasm && cfg!(all(windows, target_env = "msvc"))));
+/// build for the browser; `more`: the compiler's further flags.
+pub(crate) fn remap(cmd: &mut Command, root: &Path, wasm: bool, more: Vec<String>) {
+    let flags = remap_flags(root, !wasm && cfg!(all(windows, target_env = "msvc")));
+    remap_with(cmd, [flags, more].concat());
 }
 
 /// [`remap`] for the Android app's library, its tools in `tools`; `cflags`: the variable its C code takes its flags

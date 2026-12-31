@@ -103,7 +103,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 62] = [
+pub(crate) const VARS: [Var; 63] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -297,6 +297,13 @@ pub(crate) const VARS: [Var; 62] = [
         "`desktop --version`, `android build --version`",
         "a developer's build, which never updates itself",
         "the release's version the program knows itself by",
+    ),
+    s(
+        "NGFXE_COUNTS_APART",
+        "xtask, started as the compiler's wrapper",
+        "the builds laid out by the counts",
+        "xtask is itself",
+        "the folder where each crate's functions are kept whose counts do not fit",
     ),
     s(
         "NGFXE_TEST_TIME_SCALE",

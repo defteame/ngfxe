@@ -165,7 +165,7 @@ items by these paths:
 | [`README.md`](../../README.md) | the front page: what ngfxe is, how to build, run and validate it |
 | [`SECURITY.md`](../../SECURITY.md) | how to report a vulnerability, and how a rights holder asks for a file's removal |
 | [`clippy.toml`](../../clippy.toml) | clippy's workspace settings (copies for the host-touching crates: `cargo xtask clippy-conf`) |
-| [`data/`](../../data/) | the standard licence texts the third-party notices quote (below) |
+| [`data/`](../../data/) | the standard licence texts the third-party notices quote, and the counts the desktop app is laid out by (below) |
 | [`deny.toml`](../../deny.toml) | `cargo deny`'s third-party rules: licences, bans of outside crates, advisories, sources |
 | [`deploy/`](../../deploy/) | the ways to run ngfxe (the gateway's chart, the local stack, the app's environments) and ngfxe's own hosting and its workflows' steps (below) |
 | [`docs/`](../../docs/) | the documentation (below) |
@@ -285,7 +285,7 @@ The code has a folder per section of xtask's usage, and a module of one command 
 | [`phonetools.rs`](../../tools/xtask/src/phonetools.rs) | the real phone tools: `phonetools`, gnokii and Gammu against the emulator |
 | [`reports/`](../../tools/xtask/src/reports/) | the reports by hand: `unused-pub`, `code-diff` |
 | [`reports.rs`](../../tools/xtask/src/reports.rs) | the reports' modules declared |
-| [`ship/`](../../tools/xtask/src/ship/) | the web build and what ships: `web/`, `web-app`, `desktop`, `npm`, `notices`, `gateway`, `app`, `deploy/`, `release`, `affected`, `images`, `registry`, `xlat-web`, the HTTP trials |
+| [`ship/`](../../tools/xtask/src/ship/) | the web build and what ships: `web/`, `web-app`, `desktop`, `counts`, `npm`, `notices`, `gateway`, `app`, `deploy/`, `release`, `affected`, `images`, `registry`, `xlat-web`, the HTTP trials |
 | [`ship.rs`](../../tools/xtask/src/ship.rs) | what ships' modules declared |
 | [`util/`](../../tools/xtask/src/util/) | what every section reads: the arguments, the reports, the tree, the roots, the processes, the environment's table, the slot, the policy, the workspace |
 | [`util.rs`](../../tools/xtask/src/util.rs) | util's modules declared |
@@ -296,6 +296,7 @@ The code has a folder per section of xtask's usage, and a module of one command 
 <!-- @generated begin data: `cargo xtask gen crates` -->
 | Entry | What it is |
 |---|---|
+| [`counts/`](../../data/counts/) | how often each part of the machine's code ran in trials of every phone (`machine.counts`, `cargo xtask counts make`): the desktop app is laid out by it; and the trials (`trials.toml`) |
 | [`licences/`](../../data/licences/) | the standard licence texts the third-party notices quote, as their authors wrote them: xtask's notices (the programs' Rust half) and every page's build (`@ngfxe/ui-kit`'s) |
 <!-- @generated end data -->
 

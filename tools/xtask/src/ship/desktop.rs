@@ -17,6 +17,9 @@
 //! (`ngfxe_update::release_version`). A program that knows its version checks GitHub for newer releases and updates
 //! itself; one built without it never does. `--bundle` always stamps the packages' version.
 //!
+//! **The counts** (`super::counts`): with `--counts-required`, which the release's workflow gives, a program that would
+//! be built without them, or with stale ones, fails the command. Without it the build says so and goes on.
+//!
 //! `--bundle` (implies `--release` and both programs) makes the release's downloads in `<target>/desktop-packages/`
 //! (emptied first; the profile folder `<target>/desktop/` holds debug databases with the build machine's paths). Each
 //! name carries no version, so a release's downloads stay at one address; the version is in the packages' metadata and
@@ -46,6 +49,8 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
+use super::counts::Laid;
+
 /// The packages' folder under the target directory.
 pub(crate) const PACKAGES: &str = "desktop-packages";
 
@@ -54,7 +59,7 @@ pub(crate) const PACKAGES: &str = "desktop-packages";
 pub(crate) const INSTALLERS: bool = false;
 
 const USAGE: &str = "usage: cargo xtask desktop [--app | --studio] [--release] [--no-web] [--test-host] [--bundle \
-                     [--installers]] [--version V] [--run [-- PROGRAM ARGS]]";
+                     [--installers]] [--version V] [--counts-required] [--run [-- PROGRAM ARGS]]";
 
 /// The phone families the emulator's app and its command line are built with beside the default one: the features of
 /// both that add them (their `Cargo.toml`s). The browser app has the same families in modules of their own
@@ -161,7 +166,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         None => (rest, &[][..]),
     };
     let (mut release, mut web, mut start, mut bundle, mut test_host) = (false, true, false, false, false);
-    let (mut only_app, mut only_studio, mut installers) = (false, false, INSTALLERS);
+    let (mut only_app, mut only_studio, mut installers, mut counts) = (false, false, INSTALLERS, false);
     let mut version: Option<String> = None;
     let mut words = ours.iter();
     while let Some(a) = words.next() {
@@ -181,6 +186,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             "--bundle" => bundle = true,
             "--installers" => installers = true,
             "--test-host" => test_host = true,
+            "--counts-required" => counts = true,
             other => bail!("desktop: unknown option `{other}`\n{USAGE}"),
         }
     }
@@ -195,6 +201,9 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     }
     if version.is_some() && !(bundle || release) {
         bail!("desktop: --version names the release's version, stamped in the programs: with --bundle or --release");
+    }
+    if counts && !(bundle || release) {
+        bail!("desktop: --counts-required is of the programs given to others: with --bundle or --release");
     }
     if installers && !INSTALLERS && !bundle {
         bail!("desktop: --installers makes the installers of --bundle");
@@ -225,7 +234,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     let mut built = Vec::new();
     for p in programs {
         let site = root.join(crate::checks::host_paths::DEFAULT_OUT).join(p.site);
-        let exe = build_program(root, *p, &site, profile, features, stamp.as_deref())?;
+        let exe = build_program(root, *p, &site, (profile, features), stamp.as_deref(), counts)?;
         println!("desktop: {} (the page of {} embedded)", exe.display(), site.display());
         // the program carries its page, and the app every built-in skin, or nothing goes further
         check_embedded(root, *p, &exe, &site)?;
@@ -235,7 +244,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     let mut clis = Vec::new();
     if bundle {
         for (p, (package, bin)) in programs.iter().filter_map(|p| Some((p, p.cli?))) {
-            let exe = build_cli(root, package, bin, p.features, stamp.as_deref())?;
+            let exe = build_cli(root, (package, bin), p.features, stamp.as_deref(), counts)?;
             println!("desktop: {} (the command line)", exe.display());
             clis.push((package, exe));
         }
@@ -275,14 +284,14 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
 }
 
 /// The program built in `profile` with its features and `features`, its page's build `site` embedded, the release's
-/// version `stamp` stamped in: its path.
+/// version `stamp` stamped in, never without the `counts` where they are required: its path.
 fn build_program(
     root: &Path,
     program: Program,
     site: &Path,
-    profile: &str,
-    features: &[&str],
+    (profile, features): (&str, &[&str]),
     stamp: Option<&str>,
+    counts: bool,
 ) -> Result<PathBuf> {
     if !site.join(program.page).is_file() {
         bail!(
@@ -291,6 +300,10 @@ fn build_program(
             site.display()
         );
     }
+    let laid = match profile {
+        "desktop" => Laid::or_without(root, program.package, counts)?,
+        _ => None,
+    };
     let mut c = crate::util::process::cargo();
     c.current_dir(root).args([
         "build",
@@ -306,8 +319,12 @@ fn build_program(
         c.args(["--features", *f]);
     }
     if profile == "desktop" {
-        // a program for others: the build machine's paths remapped (`crate::checks::host_paths`)
-        crate::checks::host_paths::remap(&mut c, root, false);
+        // a program for others: the build machine's paths remapped (`crate::checks::host_paths`), laid out by the
+        // counts (`super::counts`)
+        crate::checks::host_paths::remap(&mut c, root, false, laid.as_ref().map(Laid::flags).unwrap_or_default());
+    }
+    if let Some(l) = &laid {
+        l.wrap(&mut c)?;
     }
     c.env("NGFXE_DESKTOP_APP", site);
     match stamp {
@@ -318,19 +335,32 @@ fn build_program(
     if !st.success() {
         bail!("desktop: {} did not build", program.package);
     }
+    if let Some(l) = &laid {
+        l.say(program.package, counts)?;
+    }
     Ok(crate::util::workspace::target_dir(root)?
         .join(if profile == "dev" { "debug" } else { profile })
         .join(program.exe()))
 }
 
 /// The command line `bin` of `package`, built with `features` as the programs of a package are, the release's version
-/// `stamp` stamped in: its path.
-fn build_cli(root: &Path, package: &str, bin: &str, features: &str, stamp: Option<&str>) -> Result<PathBuf> {
+/// `stamp` stamped in, never without the `counts` where they are required: its path.
+fn build_cli(
+    root: &Path,
+    (package, bin): (&str, &str),
+    features: &str,
+    stamp: Option<&str>,
+    counts: bool,
+) -> Result<PathBuf> {
     let mut c = crate::util::process::cargo();
     c.current_dir(root)
         .args(["build", "--locked", "-p", package, "--bin", bin, "--profile", "desktop"])
         .args(["--features", features]);
-    crate::checks::host_paths::remap(&mut c, root, false);
+    let laid = Laid::or_without(root, bin, counts)?;
+    crate::checks::host_paths::remap(&mut c, root, false, laid.as_ref().map(Laid::flags).unwrap_or_default());
+    if let Some(l) = &laid {
+        l.wrap(&mut c)?;
+    }
     match stamp {
         Some(v) => c.env("NGFXE_RELEASE", v),
         None => c.env_remove("NGFXE_RELEASE"),
@@ -338,6 +368,9 @@ fn build_cli(root: &Path, package: &str, bin: &str, features: &str, stamp: Optio
     let st = c.status().context("cannot run cargo")?;
     if !st.success() {
         bail!("desktop: {package} did not build");
+    }
+    if let Some(l) = &laid {
+        l.say(bin, counts)?;
     }
     Ok(crate::util::workspace::target_dir(root)?
         .join("desktop")

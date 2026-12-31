@@ -237,7 +237,7 @@ pub(crate) fn build_module(root: &Path, target: &Path, m: &Module, out: &Path, t
     .args(m.features)
     .current_dir(root);
     // the build machine's paths remapped: a module is for others (`crate::checks::host_paths`)
-    crate::checks::host_paths::remap(&mut c, root, true);
+    crate::checks::host_paths::remap(&mut c, root, true, Vec::new());
     let status = c.status().context("cannot run cargo")?;
     if !status.success() {
         bail!("cargo build of `{}` ({}) failed", m.bin, m.profile);

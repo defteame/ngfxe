@@ -1389,6 +1389,7 @@ check-docs fast
 skins-check fast
 sounds-check fast
 assets-attribution fast
+counts-check fast
 clippy-conf fast
 parity-path fast
 gui-path fast
@@ -1548,6 +1549,7 @@ long-hle-audio long upp
 differential-heavy long
 timer-stores-heavy long wd2
 two-cores-heavy long tiku
+counts-fit long
 fuzz-smoke long
 guard-history long
 archive archive

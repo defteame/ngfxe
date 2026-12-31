@@ -37,7 +37,7 @@ runs:
       run: |
         cargo --version
         echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
-    - name: the desktop programs, each checked to carry its page, and their downloads at the release's version (the app build and the xtask of `tools on windows`, each held first to its job's SHA-256)
+    - name: the desktop programs, each checked to carry its page and laid out by the counts (--counts-required -- one without them fails), and their downloads at the release's version (the app build and the xtask of `tools on windows`, each held first to its job's SHA-256)
       env:
         VERSION: ${{ inputs.version }}
         APP_SHA256: ${{ inputs.app-sha256 }}
@@ -46,7 +46,7 @@ runs:
       run: |
         .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
         echo "$XTASK_SHA256  $RUNNER_TEMP/xtask-windows/xtask.exe" | sha256sum --strict -c -
-        "$RUNNER_TEMP/xtask-windows/xtask.exe" desktop --bundle --no-web --version "$VERSION"
+        "$RUNNER_TEMP/xtask-windows/xtask.exe" desktop --bundle --no-web --version "$VERSION" --counts-required
     - name: the release's downloads, each `release downloads` names (one missing fails the job), each file's SHA-256 here and theirs together
       id: downloads
       env:

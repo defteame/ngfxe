@@ -620,6 +620,8 @@ zones = [ # first match wins; a binding zone's cap is not lifted by a record ([d
   { path = "modules/ngfxe-assets/product-catalog/**", max_kib = 200, binding = true },
   # the rest of the assets: device content, records, notes
   { path = "modules/ngfxe-assets/**", max_kib = 1024 },
+  # the counts the desktop app is laid out by: a line a function that ran in the trials
+  { path = "data/counts/**", max_kib = 4096 },
   { path = "data/**", max_kib = 1024 },
   # the catalog's facts: index.yaml (about 620 KiB) is the largest
   { path = "src/product-catalog/data/**", max_kib = 1024 },

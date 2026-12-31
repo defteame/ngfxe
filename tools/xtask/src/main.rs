@@ -32,6 +32,10 @@ mod util;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // a build laid out by the counts starts the compiler through this program
+    if let Some(code) = ship::counts::compiler() {
+        return code;
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     // a command's help (`--help`, `-h`) prints its entries of the usage and runs nothing
     if let Some(text) = commands::help(&args) {

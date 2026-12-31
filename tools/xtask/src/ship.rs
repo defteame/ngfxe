@@ -11,6 +11,7 @@ pub(crate) mod affected;
 pub(crate) mod android;
 pub(crate) mod answers;
 pub(crate) mod app;
+pub(crate) mod counts;
 pub(crate) mod deploy;
 pub(crate) mod desktop;
 pub(crate) mod gateway;
