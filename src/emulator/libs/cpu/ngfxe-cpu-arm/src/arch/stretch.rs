@@ -161,8 +161,11 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     }
 
     /// Tells `f` each word of what is ready in the caches that changed since the last call ([`Caches::changes`]).
+    #[inline]
     pub fn ready_changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
-        self.caches.changes(f);
+        if self.caches.changed() {
+            self.caches.changes(f);
+        }
     }
 
     /// What [`Arm::waits_in_run`] moves: the caches, and the count at which the memory outside is done.
@@ -184,38 +187,44 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// time. `bus` is asked for the translation tables' words and for what lies outside alone: a node whose memory the
     /// run has in hand gives one of its own.
     pub fn waits_in_run<W: ArmBus>(&mut self, bus: &mut W, what: Use, va: u32, words: u32, now: u64) -> u32 {
+        self.stall = 0;
+        if what == Use::Fetch && self.caches.turned(what, self.mmu.modified(va)) {
+            return 0;
+        }
         let since = self.run.since;
         self.run.since = since.wrapping_add(now);
-        self.stall = 0;
         let privileged = self.privileged();
         if what == Use::Fetch {
-            if self.caches.turned(what, self.mmu.modified(va)) {
-                self.run.since = since;
-                return 0;
-            }
             // the walk, where the MMU holds no entry yet, as the window's would have made it
             if let Ok(page) = self.mmu.fetch(bus, va, privileged) {
                 self.code_waits(bus, va, page.pa_of(va).wrapping_sub(va));
             }
         } else {
             let write = what == Use::Store;
-            for k in 0..words {
+            let access = Access {
+                write,
+                privileged,
+                size: 1,
+            };
+            let mut k = 0;
+            while k < words {
                 let va = va.wrapping_add(4 * k);
                 let mva = self.mmu.modified(va);
+                k += 1;
                 // the other words of a line just asked for: its page is held too
                 if self.caches.ready(what, mva) || self.caches.turned(what, mva) {
                     continue;
                 }
-                let access = Access {
-                    write,
-                    privileged,
-                    size: 1,
+                let Ok(pa) = self.mmu.data(bus, va, access) else {
+                    continue;
                 };
-                match self.mmu.data(bus, va, access) {
-                    Ok(pa) if write => self.store_waits(bus, va, pa),
-                    Ok(pa) => self.load_waits(bus, va, pa),
-                    Err(_) => {}
-                }
+                let line = V::Caches::LINE;
+                let more = (words - k).min((line - 1 - va % line) / 4);
+                k += if write {
+                    self.store_asks(bus, va, mva, pa, more)
+                } else {
+                    self.load_asks(bus, va, mva, pa, more)
+                };
             }
         }
         self.run.since = since;

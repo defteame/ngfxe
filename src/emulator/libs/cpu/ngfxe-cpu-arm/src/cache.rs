@@ -125,6 +125,12 @@ pub trait Caches: Clone + Default + Visit + 'static {
         &[]
     }
 
+    /// Whether one of them changed since the last call of [`Caches::changes`].
+    #[inline(always)]
+    fn changed(&self) -> bool {
+        false
+    }
+
     /// Tells `f` each of them that changed since the last call, with its place.
     fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
         let _ = f;
@@ -436,6 +442,12 @@ impl Caches for Ti925tCaches {
         self.ready.words()
     }
 
+    #[inline(always)]
+    fn changed(&self) -> bool {
+        self.ready.changed()
+    }
+
+    #[inline]
     fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
         self.ready.changes(f);
     }

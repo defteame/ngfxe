@@ -133,6 +133,58 @@ struct Checked {
     domain: u8,
 }
 
+/// A data access's translation kept for the next ones like it: what the checks of [`PageMmu::check`] gave for one KiB,
+/// the smallest piece of memory with one answer. It holds while [`PageMmu::standing`] does.
+#[derive(Copy, Clone, Debug)]
+struct Kept {
+    /// The virtual KiB, with bit 1 for a privileged access and bit 0 set; 0 for none.
+    key: u32,
+    /// The physical KiB.
+    pa: u32,
+    /// [`PageMmu`]'s `last` and `bits` after the access.
+    last: (bool, u8),
+    bits: PageBits,
+}
+
+/// The kept translations. Not state: they say what the TLB does.
+#[derive(Copy, Clone, Debug)]
+struct Keeps {
+    /// A read's and a write's.
+    data: [Kept; 2],
+    /// The page last fetched from by User, and with privilege: one of an address in no page for none.
+    code: [Page; 2],
+}
+
+impl Keeps {
+    const NONE: Self = Self {
+        data: [Kept {
+            key: 0,
+            pa: 0,
+            last: (false, 0),
+            bits: PageBits {
+                cacheable: false,
+                bufferable: false,
+            },
+        }; 2],
+        code: [Page {
+            va: 1,
+            pa: 0,
+            mask: KIB_MASK,
+        }; 2],
+    };
+}
+
+impl PartialEq for Keeps {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Keeps {}
+
+/// The offset in a KiB.
+const KIB_MASK: u32 = 0x3FF;
+
 /// The TLB's work since the MMU was made: not state.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct TlbCounts {
@@ -204,6 +256,8 @@ pub struct PageMmu {
     last: (bool, u8),
     /// Its table entry's bits for the caches. Not state, likewise.
     bits: PageBits,
+    /// The last data accesses' translations.
+    kept: Keeps,
     /// Moves whenever a translation given may be stale. Not state.
     generation: u32,
     /// The TLB's counts. Not state.
@@ -224,6 +278,7 @@ impl Default for PageMmu {
             held: [0; 64],
             last: (false, 0),
             bits: PageBits::default(),
+            kept: Keeps::NONE,
             generation: 0,
             counts: TlbCounts::default(),
         }
@@ -552,6 +607,19 @@ impl PageMmu {
     #[inline]
     fn bump(&mut self) {
         self.generation = self.generation.wrapping_add(1);
+        self.keep_none();
+    }
+
+    /// A translation still cached gives way to another one.
+    fn replaces(&mut self) {
+        self.counts.replaced += 1;
+        self.keep_none();
+    }
+
+    /// Drops the translations that accesses keep. Whatever makes one stale does it, so a call from elsewhere changes
+    /// no answer: a check asks for it, to have a core beside one that keeps them.
+    pub fn keep_none(&mut self) {
+        self.kept = Keeps::NONE;
     }
 
     /// The modified virtual address: FCSE's process id added below 32 MiB.
@@ -629,7 +697,7 @@ impl PageMmu {
                 if let Some(Some(p)) = self.pages.get(mb)
                     && p.slots.iter().any(|s| s.l2 != NONE)
                 {
-                    self.counts.replaced += 1;
+                    self.replaces();
                 }
                 self.counts.fills += 1;
                 return Ok(Entry::Section(l1));
@@ -653,16 +721,18 @@ impl PageMmu {
             });
         };
         self.hold(mb);
+        let mut over = false;
         if let Some(cell) = self.pages.get_mut(mb) {
             let p = cell.get_or_insert_with(|| Box::new(Pages::NEW));
             let first = slot(mva) & !(n - 1);
             p.note(first, n);
             if let Some(s) = p.slots.get_mut(first..first + n) {
-                if s.iter().any(|h| h.l2 != NONE && *h != (Pair { l1, l2 })) {
-                    self.counts.replaced += 1;
-                }
+                over = s.iter().any(|h| h.l2 != NONE && *h != (Pair { l1, l2 }));
                 s.fill(Pair { l1, l2 });
             }
+        }
+        if over {
+            self.replaces();
         }
         self.counts.fills += 1;
         Ok(Entry::Page(l1, l2))
@@ -721,10 +791,22 @@ impl PageMmu {
                 domain: 0,
             });
         }
+        // none is kept with the MMU off
+        let key = (va & !KIB_MASK) | u32::from(acc.privileged) << 1 | 1;
+        let k = self.kept.data[usize::from(acc.write)];
+        if k.key == key {
+            (self.last, self.bits) = (k.last, k.bits);
+            return Ok(k.pa | (va & KIB_MASK));
+        }
         if self.control & C1_M == 0 {
             self.bits = PageBits::default();
             return Ok(va);
         }
+        self.data_checked(bus, va, acc, key)
+    }
+
+    /// [`PageMmu::data_unrecorded`] where the translation is not the one kept: it is kept under `key` from here on.
+    fn data_checked<B: ArmBus>(&mut self, bus: &mut B, va: u32, acc: Access, key: u32) -> Result<u32, Fault> {
         let mva = self.modify(va);
         let e = self.entry(bus, mva)?;
         let c = self.check(e, mva, acc.write, acc.privileged)?;
@@ -733,7 +815,14 @@ impl PageMmu {
             Entry::Section(l1) => l1,
             Entry::Page(_, l2) => l2,
         });
-        Ok(c.base | (mva & c.mask))
+        let pa = c.base | (mva & c.mask);
+        self.kept.data[usize::from(acc.write)] = Kept {
+            key,
+            pa: pa & !KIB_MASK,
+            last: self.last,
+            bits: self.bits,
+        };
+        Ok(pa)
     }
 }
 
@@ -752,6 +841,11 @@ impl Mmu for PageMmu {
     /// The fetch's page: a section's megabyte, or a page; a large or small page whose sub-pages differ in their access
     /// bits gives the sub-page alone, so a fetch from another sub-page is checked again.
     fn fetch<B: ArmBus>(&mut self, bus: &mut B, va: u32, privileged: bool) -> Result<Page, Fault> {
+        // none is kept with the MMU off
+        let k = self.kept.code[usize::from(privileged)];
+        if va & !k.mask == k.va {
+            return Ok(k);
+        }
         if self.control & C1_M == 0 {
             return Ok(Page::FLAT);
         }
@@ -768,11 +862,13 @@ impl Mmu for PageMmu {
             }
             _ => c.mask,
         };
-        Ok(Page {
+        let page = Page {
             va: va & !sub,
             pa: c.base | (mva & c.mask & !sub),
             mask: sub,
-        })
+        };
+        self.kept.code[usize::from(privileged)] = page;
+        Ok(page)
     }
 
     /// Records a fault. An external abort the bus answered to an access, which the core reports as a section's with no

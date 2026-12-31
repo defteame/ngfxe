@@ -173,7 +173,14 @@ impl Ready {
         &self.words
     }
 
+    /// Whether a word changed since the last call of [`Ready::changes`].
+    #[inline(always)]
+    pub(super) const fn changed(&self) -> bool {
+        self.parts != 0
+    }
+
     /// Tells `f` each word changed since the last call, with its place.
+    #[inline]
     pub(super) fn changes(&mut self, f: &mut dyn FnMut(usize, u32)) {
         let mut parts = core::mem::take(&mut self.parts);
         while parts != 0 {

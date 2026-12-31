@@ -914,17 +914,19 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     pub(crate) fn load_waits<W: ArmBus>(&mut self, bus: &mut W, va: u32, pa: u32) {
         let mva = self.mmu.modified(va);
         if !self.caches.ready(Use::Load, mva) {
-            self.load_asks(bus, va, mva, pa);
+            self.load_asks(bus, va, mva, pa, 0);
         }
     }
 
+    /// A read at `va` that is not ready, and with it the `more` words behind it in its line where each is a read of its
+    /// own: how many of them it made.
     #[inline(never)]
-    fn load_asks<W: ArmBus>(&mut self, bus: &mut W, va: u32, mva: u32, pa: u32) {
+    fn load_asks<W: ArmBus>(&mut self, bus: &mut W, va: u32, mva: u32, pa: u32, more: u32) -> u32 {
         if !self.caches.translated(Side::Data, mva) {
             self.walk_waits(bus, Side::Data, va);
         }
         if self.caches.serves(mva) {
-            return;
+            return 0;
         }
         match self.caches.load(mva, pa, self.mmu.page_bits()) {
             Load::Line(replaced) => {
@@ -932,8 +934,14 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
                 if let Some(frame) = replaced {
                     self.line_out(bus, frame);
                 }
+                0
             }
-            Load::Single => self.waits_for_read(bus.outside(pa, Outside::Read)),
+            Load::Single => {
+                for k in 0..=more {
+                    self.waits_for_read(bus.outside(pa + 4 * k, Outside::Read));
+                }
+                more
+            }
         }
     }
 
@@ -943,20 +951,27 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     pub(crate) fn store_waits<W: ArmBus>(&mut self, bus: &mut W, va: u32, pa: u32) {
         let mva = self.mmu.modified(va);
         if !self.caches.ready(Use::Store, mva) {
-            self.store_asks(bus, va, mva, pa);
+            self.store_asks(bus, va, mva, pa, 0);
         }
     }
 
+    /// A write at `va` that is not ready, and with it the `more` words behind it in its line where the line does not
+    /// keep them: how many of them it made.
     #[inline(never)]
-    fn store_asks<W: ArmBus>(&mut self, bus: &mut W, va: u32, mva: u32, pa: u32) {
+    fn store_asks<W: ArmBus>(&mut self, bus: &mut W, va: u32, mva: u32, pa: u32, more: u32) -> u32 {
         if !self.caches.translated(Side::Data, mva) {
             self.walk_waits(bus, Side::Data, va);
         }
-        if let Store::Out { buffered } = self.caches.store(mva, self.mmu.page_bits()) {
-            let cost = bus.outside(pa, Outside::Write);
+        let Store::Out { buffered } = self.caches.store(mva, self.mmu.page_bits()) else {
+            return 0;
+        };
+        // a write that goes outside leaves the caches as the first did
+        for k in 0..=more {
+            let cost = bus.outside(pa + 4 * k, Outside::Write);
             let room = if buffered { V::Caches::BUFFER * cost.takes } else { 0 };
             self.waits_for_writes(cost.whole(), room);
         }
+        more
     }
 
     /// The dirty line at physical address `frame` goes outside through the write buffer.
