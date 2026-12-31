@@ -79,6 +79,25 @@ it("is as many as a person fixed, and a worker without one knows why", async () 
   expect(words("other", "tiku")).toBe("ngfxe-core-lle nosecond why=browser");
 });
 
+it("wants eight processors for a phone of several parts, where nobody asked for one by name", async () => {
+  vi.stubGlobal("Worker", Fake);
+  vi.resetModules();
+  const { createCore } = await import("../src/index.ts");
+  const words = (hardwareConcurrency: number, secondCore: CoreOptions["secondCore"], family?: string) => {
+    vi.stubGlobal("navigator", { hardwareConcurrency });
+    createCore({ sounds: false, ...(family && { family }), ...(secondCore === undefined ? {} : { secondCore }) });
+    return started.at(-1)?.name;
+  };
+  const alone = "ngfxe-core-lle nosecond why=few";
+  expect([7, 8].map((n) => words(n, "chromium", "upp-omap1"))).toEqual([alone, "ngfxe-core-lle"]);
+  expect(["tiku", "wd2"].map((family) => words(2, "chromium", family))).toEqual(["ngfxe-core-lle", "ngfxe-core-lle"]);
+  expect(words(2, "chromium")).toBe(words(2, true));
+  expect(words(2, true, "upp-omap1")).toBe("ngfxe-core-lle");
+  expect(words(2, 3, "upp-omap1")).toBe("ngfxe-core-lle threads=3");
+  expect(words(2, "modem", "upp-omap1")).toBe("ngfxe-core-lle second=modem");
+  expect(words(8, "android", "upp-omap1")).toBe("ngfxe-core-lle nosecond why=browser");
+});
+
 it.each([
   ["tiku", "the A-DSP's processor core is gone"],
   ["wd2", "the DSP's processor core is gone"],

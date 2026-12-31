@@ -12,7 +12,7 @@ import { LazyTransport, inDesktop, nativeCore } from "@ngfxe/host-web/transport"
 import { PROTOCOL } from "./generated/protocol.ts";
 import { watchSecond } from "./second.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
-import { familyCoreWorker, familyFactoryWorker, secondIn } from "./families.ts";
+import { familyCoreWorker, familyFactoryWorker, secondNot } from "./families.ts";
 import { errorText } from "./images/rust-str.ts";
 import type { FilesIn } from "./phone-files/messages.ts";
 import { fetchModule } from "./worker/stall.ts";
@@ -163,7 +163,8 @@ function secondOf({ secondCore, family }: CoreOptions): Pick<WorkerConfig, "seco
   if (secondCore === false || secondCore === 1) return { second: false };
   if (secondCore === undefined || secondCore === true) return { second: true };
   if (secondCore === "modem" || secondCore === "engine") return { second: secondCore };
-  return secondIn(family, secondCore) ? { second: true } : { second: false, why: "browser" };
+  const why = secondNot(family, secondCore);
+  return why === null ? { second: true } : { second: false, why };
 }
 
 /** The built-in sounds' folder (`CoreOptions.sounds`): the one named, else `sounds/` beside the page (none without a

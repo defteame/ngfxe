@@ -39,6 +39,7 @@ describe("the core's worker's name", () => {
       { ...plain, threads: 2 },
       { ...plain, threads: 3, sounds },
       { ...plain, second: false, why: "browser" },
+      { ...plain, second: false, why: "few" },
       { ...plain, second: false, why: "lost" },
       { maker: { on: false, rounds: false, ring: true }, second: true, sounds },
       { maker: { on: true, rounds: true, makers: 8, ring: false }, second: true, sounds: null },

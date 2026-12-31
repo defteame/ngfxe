@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AGAIN_MS, Cores, type Place, type Shows } from "../src/second-cores.ts";
+import { AGAIN_MS, Cores, pace, type Pace, type Place, type Shows } from "../src/second-cores.ts";
 
 /** A computer of `cores` processor cores of which other programs take `others`: all at work share the rest, each as slow
- *  as they are too many. Its time goes on by itself, by a look at the clock. */
+ *  as they are too many. Its time goes on by itself, by a look at the clock: there are two in each work of a try. */
 class Computer implements Disposable {
   others = 0;
   now = 0;
@@ -13,7 +13,7 @@ class Computer implements Disposable {
   readonly cores: number;
   constructor(cores: number) {
     this.cores = cores;
-    vi.spyOn(performance, "now").mockImplementation(() => (this.now += 0.05 * this.slow()));
+    vi.spyOn(performance, "now").mockImplementation(() => (this.now += 0.025 * this.slow()));
     // the machine's worker sleeps
     vi.spyOn(Atomics, "wait").mockImplementation((_a, _i, _v, ms) => {
       this.now += ms ?? 0;
@@ -28,17 +28,23 @@ class Computer implements Disposable {
   }
 }
 
-/** A second worker on it; `dead`, one that does nothing any more; `core`, how fast its core is beside the others. */
+/** A second worker on it; `dead`, one that does nothing any more; `core`, how fast its core is beside the others; `idles`,
+ *  how many ms of a try after its first the core is at a third of that speed. */
 class Second implements Shows {
   dead = false;
   core = 1;
-  #pace = 0;
+  idles = 0;
+  #tries = 0;
+  #from = 0;
+  #pace = { all: 0, ran: 0 };
   #on: Computer;
   constructor(on: Computer) {
     this.#on = on;
   }
   begins(): number {
     this.#on.looks += 1;
+    this.#tries += 1;
+    this.#from = this.#on.now;
     if (!this.dead) this.#on.at.add(this);
     return 1;
   }
@@ -46,10 +52,12 @@ class Second implements Shows {
     return !this.dead;
   }
   ends(): void {
-    this.#pace = (this.core * 4000) / (0.05 * this.#on.slow());
+    const lost = this.#tries > 1 ? (this.idles * 2) / 3 / (this.#on.now - this.#from) : 0;
+    const ran = ((1 - lost) * this.core * 4000) / 0.05;
+    this.#pace = { all: ran / this.#on.slow(), ran };
     this.#on.at.delete(this);
   }
-  pace(): number | undefined {
+  pace(): Pace | undefined {
     return this.dead ? undefined : this.#pace;
   }
 }
@@ -129,9 +137,16 @@ describe("the processor cores for a phone's parts", () => {
     expect(cores.lend(fast)?.take(false)).toBe(true);
   });
 
+  it("are free though a core that was idle takes a while to come to its speed", () => {
+    const s = new Second(on);
+    s.idles = 2;
+    expect(new Cores(1).lend(s)?.take(false)).toBe(true);
+  });
+
   it.each([
     [8, 0, 1, 2, ""],
     [4, 3, 1, 1, "cores"],
+    [4, 4, 1, 0, "cores"],
     [2, 1, 1, 0, "cores"],
     [8, 0, 0.35, 0, "slower"],
   ])(
@@ -147,6 +162,17 @@ describe("the processor cores for a phone's parts", () => {
       expect([cores.free, cores.why]).toEqual([free, why]);
     },
   );
+
+  it("are told by a pace that leaves out the time in which something else had the core", () => {
+    let [looks, works] = [0, 400];
+    // 3 ms gone in one of fifty works
+    vi.spyOn(performance, "now").mockImplementation(() => (on.now += ++looks % 50 === 0 ? 3 : 0.05));
+    const { all, ran } = pace(() => --works === 0);
+    expect([Math.round(all / 4000), Math.round(ran / 4000)]).toEqual([9, 20]);
+    vi.spyOn(performance, "now").mockImplementation(() => (on.now += 3));
+    works = 5;
+    expect(pace(() => --works === 0).ran).toBe(2 ** 31 - 1);
+  });
 
   it("are none for a second worker that does not answer", () => {
     const dead = new Second(on);

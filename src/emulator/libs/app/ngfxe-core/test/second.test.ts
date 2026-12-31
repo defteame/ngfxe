@@ -72,7 +72,7 @@ class Far {
   readonly memory = new WebAssembly.Memory({ initial: 1 });
   readonly end: FarEnd;
   constructor(sab: SharedArrayBuffer) {
-    this.end = new FarEnd(sab, this.memory);
+    this.end = new FarEnd(sab, this.memory, 1);
   }
   look(out: Uint32Array): void {
     this.end.look(AT);
@@ -190,7 +190,12 @@ describe("the second worker", () => {
         },
         second_serve: (end: FarEnd) => {
           expect(end).toBeInstanceOf(FarEnd);
-          ran.push(new Int32Array(start.sab)[READY]);
+          const h = new Int32Array(start.sab);
+          // it runs once it asks for its first order, and hears a try from then on
+          ran.push(h[READY]);
+          h[ASKED] = 1;
+          expect(end.order().length).toBe(0);
+          ran.push(h[READY]);
           return false;
         },
       };
@@ -198,7 +203,7 @@ describe("the second worker", () => {
         throw new Error("no maker here");
       });
       await far.onmessage({ data: start });
-      expect(ran).toEqual([{ module_or_path: MODULE }, says]);
+      expect(ran).toEqual([{ module_or_path: MODULE }, 0, says]);
       expect(load).not.toHaveBeenCalled();
       // as long as it lives, whether it serves or not
       if (locks) expect((await navigator.locks.query()).held?.map((l) => l.name)).toEqual([start.lock]);
@@ -310,13 +315,14 @@ describe("the line", () => {
 
   it("shows how fast it is while it has nothing to do, and only when it is asked to", () => {
     const { far, h } = line();
-    const [ASKED, TRY, TRIED, PACE] = [0, 18, 19, 20];
+    const [ASKED, TRY, TRIED, PACE, RAN] = [0, 18, 19, 20, 21];
     let slept = 0;
     vi.spyOn(Atomics, "wait").mockImplementation(() => {
       slept += 1;
       if (slept === 2) h[TRY] = 1;
       // where it is not told to end it ends by itself
-      if (slept === 3) expect([h[TRIED], Number(h[PACE]) > 0]).toEqual([1, true]);
+      if (slept === 3)
+        expect([h[TRIED], Number(h[PACE]) > 0, Number(h[RAN]) >= Number(h[PACE])]).toEqual([1, true, true]);
       if (slept === 4) h[ASKED] = Number(h[ASKED]) + 1;
       return "ok";
     });
@@ -398,7 +404,7 @@ describe("the line", () => {
     secondCore(scope(8, false).spawn, { parts: [0, 1] });
     expect(now()).toEqual({ beside: 0, why: "memory" });
     secondCore(scope(2).spawn, { parts: [0, 1] });
-    expect(now()).toEqual({ beside: 0, why: "cores" });
+    expect(now()).toEqual({ beside: 0, why: "few" });
   });
 
   it.each([

@@ -18,6 +18,7 @@ import {
   Cores,
   FIRST_PART,
   pace,
+  type Pace,
   type Place,
   SAID,
   type Shows,
@@ -55,6 +56,7 @@ const HIDDEN = 17; // the page is in the background, by its own word
 const TRY = 18; // odd: the second worker is to work for nothing, to show how fast it is (./second-cores.ts)
 const TRIED = 19; // the last TRY it began to work for
 const PACE = 20; // its rounds a ms then, once it is done
+const RAN = 21; // and over the time in which it had a core, there before PACE
 const ALIVE = 32; // moves with all the second worker does, off the cache line of the words above
 const WORDS = 64;
 
@@ -282,8 +284,11 @@ export class FarEnd {
   /** The order taken last. All of them use this one buffer: the module's glue copies an order into the module's memory
    *  before the module goes on, and only `order` writes here, which the module calls when it is done with the one before. */
   #order: Uint8Array<ArrayBuffer>;
-  constructor(sab: SharedArrayBuffer, memory: WebAssembly.Memory) {
+  /** What it says once it runs: RUNS or HOLDS. */
+  #runs: number;
+  constructor(sab: SharedArrayBuffer, memory: WebAssembly.Memory, runs: number) {
     this.#l = new Line(sab);
+    this.#runs = runs;
     this.#order = new Uint8Array(this.#l.orders.length);
     this.#memory = memory;
     this.#words = new Uint32Array(memory.buffer);
@@ -304,14 +309,9 @@ export class FarEnd {
     const till = performance.now() + 2 * TRY_MOST;
     Atomics.store(h, PACE, 0);
     Atomics.store(h, TRIED, n);
-    Atomics.store(
-      h,
-      PACE,
-      Math.max(
-        1,
-        pace(() => Atomics.load(h, TRY) !== n || performance.now() > till),
-      ),
-    );
+    const { all, ran } = pace(() => Atomics.load(h, TRY) !== n || performance.now() > till);
+    Atomics.store(h, RAN, ran);
+    Atomics.store(h, PACE, Math.max(1, all));
   }
 
   #own(): Uint32Array {
@@ -342,6 +342,8 @@ export class FarEnd {
 
   order(): Uint8Array {
     const { h, orders } = this.#l;
+    // from the first time on, not before: only here does it hear a try, and its module's start takes longer than one waits
+    if (Atomics.load(h, READY) === 0) Atomics.store(h, READY, this.#runs);
     for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) {
       this.#lives();
       this.#tries();
@@ -543,8 +545,9 @@ class Second implements Shows {
   ends(): void {
     Atomics.add(this.h, TRY, 1);
   }
-  pace(n: number): number | undefined {
-    return Atomics.load(this.h, TRIED) === n ? Atomics.load(this.h, PACE) || undefined : undefined;
+  pace(n: number): Pace | undefined {
+    const all = Atomics.load(this.h, TRIED) === n ? Atomics.load(this.h, PACE) : 0;
+    return all === 0 ? undefined : { all, ran: Atomics.load(this.h, RAN) };
   }
 }
 
@@ -590,7 +593,7 @@ export function secondCore(
   const wanted = parts === undefined ? [0] : threads === 2 && parts.length > 1 ? [FIRST_PART] : parts;
   // one for the machine and one for the page, whatever else runs
   const most = Math.min(PARTS, navigator.hardwareConcurrency - 2);
-  if (!said && (parts === undefined ? navigator.hardwareConcurrency < CORES : most < 1)) return none("cores");
+  if (!said && (parts === undefined ? navigator.hardwareConcurrency < CORES : most < 1)) return none("few");
   const cores = said || parts === undefined ? null : new Cores(most);
   // the scope's own, which the core's layers have not taken over yet
   const tell = postMessage.bind(globalThis) as (said: SecondHeld) => void;
@@ -674,8 +677,7 @@ export function runSecondWorker(glue: SecondGlue, maker: () => Worker): void {
         hold(lock),
         ownMaker(maker),
       ]);
-      Atomics.store(h, READY, holds ? HOLDS : RUNS);
-      const far = new FarEnd(sab, memory);
+      const far = new FarEnd(sab, memory, holds ? HOLDS : RUNS);
       while (glue.second_serve(far));
     } finally {
       over(h);

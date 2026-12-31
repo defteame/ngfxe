@@ -76,13 +76,13 @@ describe("the flags", () => {
   it("have a second core in a computer's Chromium and not in an unknown browser, unless it is asked for by name", () => {
     const on = (search: string, chromium: boolean) =>
       secondCoreOn(resolveFlags(search, null, null), chromium, false, null);
-    expect([on("", true), on("", false)]).toEqual([true, "other"]);
+    expect([on("", true), on("", false)]).toEqual(["chromium", "other"]);
     expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
     // one part of a phone that has two
     expect([on("?secondcore=modem", false), on("?secondcore=engine", true)]).toEqual(["modem", "engine"]);
     // so many threads, in every browser
-    expect(["1", "2", "3", "4"].map((n) => on(`?secondcore=${n}`, true))).toEqual([1, 2, 3, true]);
+    expect(["1", "2", "3", "4"].map((n) => on(`?secondcore=${n}`, true))).toEqual([1, 2, 3, "chromium"]);
     expect(["1", "2", "3", "4"].map((n) => on(`?secondcore=${n}`, false))).toEqual([1, 2, 3, "other"]);
   });
 

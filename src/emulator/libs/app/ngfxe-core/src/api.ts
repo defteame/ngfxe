@@ -266,9 +266,10 @@ export interface KeyboardOptions {
 }
 
 /** A kind of browser where a second worker for one of the phone's processors is left to the phone's family
- *  (`CoreOptions.secondCore`): Chromium on Android; Safari's WebKit on a Mac; Firefox on a computer; any browser on an
+ *  (`CoreOptions.secondCore`): Chromium on a computer, where every family has one if there are processors enough for it
+ *  (`Family.leastCores`); Chromium on Android; Safari's WebKit on a Mac; Firefox on a computer; any browser on an
  *  iPhone or iPad, all of them WebKit; any other browser, in which no family has one. */
-export type SecondPlace = "android" | "safari" | "firefox" | "ios" | "other";
+export type SecondPlace = "chromium" | "android" | "safari" | "firefox" | "ios" | "other";
 
 /** One of the two processors that a phone with an application engine may run on second workers: its modem's DSP, or the
  *  engine's. */

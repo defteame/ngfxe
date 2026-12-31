@@ -4,7 +4,7 @@
 // its translator's makers, ../worker-run.ts its built-in sounds' folder). The name's words: `ngfxe-core` (the machine
 // module's worker) or `ngfxe-core-lle` (the LLE module's), then the LLE worker's makers — `nomaker` (none: the core
 // makes its blocks itself), `rounds`, `warm0`, `makers=N`, `noring` — then `nosecond` (a family's module: no second
-// worker for a processor of the phone, ../second.ts), with `why=browser` or `why=lost` where nobody switched it off, or
+// worker for a processor of the phone, ../second.ts), with `why=browser`, `why=few` or `why=lost` where nobody switched it off, or
 // `second=modem`, `second=engine` (one for that part alone), or `threads=2`, `threads=3` (so many threads for the
 // phone, whatever the computer has free), and `sounds=<URL>` (the folder, URI-encoded).
 
@@ -32,8 +32,8 @@ export interface WorkerConfig {
   /** The threads a person fixed for the phone, the core's worker among them; left out, as many as there are cores for. */
   threads?: 2 | 3;
   /** Why no processor may, where nobody switched it off: none of the family's phones has been measured in this browser,
-   *  or a second worker of this page was lost. */
-  why?: "browser" | "lost";
+   *  the computer has too few processors for them, or a second worker of this page was lost. */
+  why?: "browser" | "few" | "lost";
   /** The built-in sounds' folder (an absolute URL); null: none named. */
   sounds: string | null;
 }
@@ -85,6 +85,7 @@ export function workerConfig(name: string | undefined): WorkerConfig {
     ...(words.includes("threads=2") ? { threads: 2 as const } : {}),
     ...(words.includes("threads=3") ? { threads: 3 as const } : {}),
     ...(words.includes("why=browser") ? { why: "browser" as const } : {}),
+    ...(words.includes("why=few") ? { why: "few" as const } : {}),
     ...(words.includes("why=lost") ? { why: "lost" as const } : {}),
     sounds: folder,
   };

@@ -44,7 +44,14 @@ export interface Family {
    *  theirs takes about 220 MB of memory. On an iPhone or iPad (`"ios"`) and in Firefox on Android no phone has been
    *  run that way yet. */
   readonly secondIn: readonly SecondPlace[];
+  /** The logical processors a computer has at the least where its phones have one; left out, as many as ./second.ts
+   *  wants for any. */
+  readonly leastCores?: number;
 }
+
+/** The logical processors a computer has for a phone of several parts to have a second worker: fewer than that serve
+ *  the page, its makers and other programs better. The desktop app has its own number (`ngfxe-app-model`'s `threads`). */
+const CORES_FOR_SEVERAL = 8;
 
 /** The families, in the catalogue's order. */
 export const FAMILIES: readonly Family[] = [
@@ -56,7 +63,14 @@ export const FAMILIES: readonly Family[] = [
     secondIn: ["android", "safari", "firefox"],
   },
   { name: "wd2", table: wd2 as Support, flag: "models.early", nand: null, secondIn: ["firefox"] },
-  { name: "upp-omap1", table: uppOmap1 as Support, flag: "models.early", nand: "system", secondIn: [] },
+  {
+    name: "upp-omap1",
+    table: uppOmap1 as Support,
+    flag: "models.early",
+    nand: "system",
+    secondIn: [],
+    leastCores: CORES_FOR_SEVERAL,
+  },
 ];
 
 /** The families a page offers: each whose flag is on, as `on` says. */
@@ -107,9 +121,12 @@ export function laysOf(offered: readonly string[]): readonly Lay[] {
     .map(({ procedure, factory, machine_behaviour }) => ({ procedure, factory, machine_behaviour }));
 }
 
-/** Whether `family`'s phones have a second worker in `place` (`Family.secondIn`). */
-export function secondIn(family: string | undefined, place: SecondPlace): boolean {
-  return FAMILIES.some((f) => f.name === family && f.secondIn.includes(place));
+/** Why `family`'s phones have no second worker in `place`, null where they have: none has been run that way there
+ *  (`Family.secondIn`), or this computer has too few processors for them (`Family.leastCores`). */
+export function secondNot(family: string | undefined, place: SecondPlace): "browser" | "few" | null {
+  const of = FAMILIES.find((f) => f.name === family);
+  if (place !== "chromium" && !of?.secondIn.includes(place)) return "browser";
+  return navigator.hardwareConcurrency < (of?.leastCores ?? 0) ? "few" : null;
 }
 
 /** Whether `name` is one of the families. */
