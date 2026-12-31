@@ -979,8 +979,9 @@ stand-in (HLE) keeps up in calls too: choose it under *DSP* in the phone's confi
 You need Android 10 or later, a 64-bit ARM processor, and Android System WebView 116 or later, which your app store keeps
 up to date.
 
-1. On the device, download `ngfxe-android.apk` from [the release](https://github.com/defteame/ngfxe/releases). In a
-   browser on Android the web app has it too: *Download the Android app*, in the *Help* and *Settings* menus.
+1. On the device, download `ngfxe-android.apk` from
+   [its release](https://github.com/defteame/ngfxe/releases/tag/android-v0.5.0). In a browser on Android the web app has
+   it too: *Download the Android app*, in the *Help* and *Settings* menus.
 2. Open the file. Android asks whether the app you opened it with may install apps: allow it, and take it back in
    Android's settings afterwards if you like.
 3. In ngfxe, choose a phone. The banner above the model's list offers ngfxe's registry of ready-made flash images: turn

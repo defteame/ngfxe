@@ -4,7 +4,7 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## 0.5.0 — 2026-12-30
+## 0.5.0 — 2026-12-31
 
 Two more phones, the Nokia 9500 Communicator and the Nokia 7710, in the web app, the desktop app and on the command
 line. Each has a skin of its own, and ngfxe builds the flash image of each from Nokia's packages.
@@ -16,6 +16,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
   display and its keyboard. *Open lid* and *Close lid* do it, or F8.
 - The 9500 starts closed, and ngfxe switches its telephone on for you. Its small display stays dark for about 50 seconds
   until then.
+- *Fast start* is on for both. What you choose yourself in *Configuration* counts for every phone.
+- A new 9500 gets the operator's settings about two minutes after its first start.
 - Your computer's keyboard types on the 9500's, sign by sign, whatever your layout. F1 to F4 are the buttons beside the
   display, Alt with 1 to 8 opens its programs, and F6 leaves the phone.
 - In full screen a short Esc is the open 9500's own Esc key, where the browser gives it. Esc held leaves full screen.
@@ -39,19 +41,28 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - They take their time and date from the network.
 - They have two processors each, and need a faster computer than the other phones. In the desktop app and in the browser
   they can fall behind real time.
-- In the desktop app, in Chrome and in Edge they use a second processor core on a computer that has four or more: the
-  first seconds after you answer a call run closer to real time for it. In the desktop app they use a third one where it
-  saves time, as in recording a film.
+- The desktop app uses a second processor core in calls on a computer with at least 6 logical processors, and another
+  one for films and songs from 8. Chrome, Edge and Firefox use a second one in calls from 8. The first seconds after
+  you answer, and recording, run closer to real time.
 - Building the image of one takes some minutes, as the phone's first start is run for it. The 9500's also takes the
   installer of a Nokia 9300, which has the program that writes the phone's disk.
 - Their images are two files with one name, `.nor` and `.nand`. Import both together.
 - What does not work yet is in [the known limitations](docs/reference/known-limitations.md#the-nokia-9500-communicator).
 
+### The Android app
+
+- ngfxe runs on Android 10 or later (64-bit ARM), as an early version with a release page of its own.
+  [The guide](docs/guide/running-ngfxe.md#the-android-app) says how to install it, how fast it is and which phones it
+  runs.
+
 ### Every phone
 
 - A click on a button of the page gives the keyboard back to the phone. Before, the next digits you typed were lost, and
   the space bar pressed the button again.
-- Two keys typed quickly after a click both reach the phone.
+- Two keys typed quickly after a click both reach the phone. A click made right after fast typing comes after the text.
+- The same key pressed twice quickly is read twice, also where the phone runs slower than real time.
+- Keys pressed with the computer's keyboard and the mouse at the same time no longer stay down, and none of them is
+  lost.
 - Every phone with a ready-made image has an address that opens it: `app.ngfxe.com/try/3100`, for example.
 - In Firefox, the page's memory grows much less while a phone runs: with the 3100 by 199 MB an hour, where it was 622,
   and with the 6230 by 114, where it was 395.
@@ -65,9 +76,13 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
   the phone round without end.
 - Settings that you sent before the phone had registered are taken by it now.
 - A business card sent to a 6220 or a 7610 within its first 15 seconds is no longer lost.
+- A photo taken just before the 6600 or the 7610 is closed is kept. Before, it could be missing when the phone was
+  opened again.
 - Some snapshots of phones with a memory card could not be opened later, mostly in the browser. Snapshots saved from now
   on open.
 - *Fast start* may last two minutes of the phone's time instead of one.
+- In Safari, and in every browser on an iPhone or iPad, a snapshot saved while a phone started with *Fast start* could
+  be lost if you closed the page soon after. It is now stored within a few seconds.
 - *New from firmware files* takes a folder with Nokia's installers in it. The 6230, the 6600 and the 7610 are built from
   their package's unpacked files too.
 - In the desktop app, *Rebuild and replace* says *Already up to date* where the image is already the one your files make.
@@ -107,6 +122,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - On Windows the desktop app could stand still after Alt or F10 until Escape or a click. It goes on now.
 - A 6230, 7610 or 6600 stood still for good when the browser ended a part of it that runs on a second processor core. It
   starts again by itself now, with its memory as last saved, and says so.
+- Some phones, such as the 7250i, could stop at every start after a while. They now restart by themselves, as a real
+  one does.
 - The status bar shows less: the lights, the machine's time and its steps are now in the menu's Status section only.
 - The bar under the phone and the *View* menu are the same for every phone. *Immersive view* is called *Full screen*
   now.
@@ -123,6 +140,16 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - On an iPhone, the card that explains *Add to Home Screen* is shown in Chrome and Firefox too, and says what it is good
   for.
 - On a small phone screen a phone is drawn as large as it fits. Some stood there at half that size before.
+- When you change a phone's size, everything of it moves together.
+- Two fingers move a phone as well as size it. When they lift, the phone goes to its size in one movement. Drawn
+  together from a larger size, they bring it back to *Fit* and no further; a smaller size takes another pinch.
+- When the browser closes the page while a phone runs, as an iPhone short of memory does, the phone starts again by
+  itself once the page is back, with its memory as last saved. The bar says so for a moment. If it happens again within
+  ten minutes, *All phones* offers the phone as before.
+- With *Allow direct connections* on at app.ngfxe.com, up to eight phones behind one address, as in a school, are online
+  at once. It was two. When the site has no place left, a page whose device sleeps gives its own to the phone that
+  wants it.
+- *Configuration* no longer has the list *About LLE*. What it said about sound is in the guide, under *Captured sounds*.
 
 ## 0.4.9 — 2026-12-29
 
