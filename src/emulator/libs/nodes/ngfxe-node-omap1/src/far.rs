@@ -99,6 +99,8 @@ pub(crate) struct Lined {
     was: Vec<(u32, u32)>,
     was_bytes: Vec<u8>,
     voices: Vec<(Time, u16)>,
+    /// The times its core was to be brought to, each with how many of those words came before.
+    brought: Vec<(u32, Time)>,
     /// ... and the orders that sent it back.
     backs: Vec<Vec<u8>>,
     pub(crate) work: LineWork,
@@ -180,6 +182,7 @@ impl Lined {
             was: Vec::new(),
             was_bytes: Vec::new(),
             voices: Vec::new(),
+            brought: Vec::new(),
             backs: Vec::new(),
             work: LineWork::default(),
         }
@@ -253,6 +256,7 @@ impl Lined {
         self.was.clear();
         self.was_bytes.clear();
         self.voices.clear();
+        self.brought.clear();
         self.backs.clear();
         self.told = to;
         self.line.passed(now.0 as u32, to.0 as u32);
@@ -391,10 +395,10 @@ impl Lined {
         }
         a.comes_again(ram, &self.start);
         for back in &self.backs {
-            a.heard_all(&self.voices);
+            a.heard_all(&self.voices, &self.brought);
             let _ = goes_back(a, &mut Read(&back[1..]), &mut Vec::new());
         }
-        a.heard_all(&self.voices);
+        a.heard_all(&self.voices, &self.brought);
         a.home(at, out);
     }
 
@@ -411,6 +415,7 @@ impl Lined {
 
     /// Every bundle that starts before `to` is to run.
     pub(crate) fn needs(&mut self, to: Time) {
+        self.brought.push((self.voices.len() as u32, to));
         self.order(NEEDS).extend_from_slice(&to.0.to_le_bytes());
         self.orders();
     }
@@ -791,9 +796,9 @@ impl Service {
     /// What the orders before asked for is not wanted any more.
     fn leaves_off(&mut self) {
         if self.ahead.misses() {
-            self.ahead.hears_of(self.todo.iter().filter_map(|t| match *t {
-                Todo::Voice(now, word) => Some((now, word)),
-                Todo::Needs(_) => None,
+            self.ahead.hears_of(self.todo.iter().map(|t| match *t {
+                Todo::Voice(now, word) => (now, Some(word)),
+                Todo::Needs(to) => (to, None),
             }));
         }
         self.todo.clear();

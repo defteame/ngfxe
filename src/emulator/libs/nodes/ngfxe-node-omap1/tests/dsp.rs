@@ -1843,6 +1843,113 @@ fn frames_of_the_voice_bus_begin_and_end() {
     }
 }
 
+/// A program that switches the voice port off and on without end, off for so many cycles and on for so many (`waits`),
+/// and has the DMA's channel 1 move each word the port has received, by event 3, to the subsystem's RAM.
+fn takes_words(waits: [u16; 2]) -> Vec<u8> {
+    let mut code = vec![0x46, 0x52]; // BCLR C54CM
+    let mut lay = |port: u16, v: u16, then: &[u8]| {
+        let ([vh, vl], [ph, pl]) = (v.to_be_bytes(), port.to_be_bytes());
+        code.extend([0xFB, 0x51, vh, vl, ph, pl]); // MOV #v, port(#port)
+        code.extend(then);
+    };
+    for (port, v) in [
+        (0x9001, 0x800F), // the receiver's words by DMA
+        (0x0C20, 1 << 9 | 3 << 2 | 1),
+        (0x0C22, 0),
+        (0x0C24, 0x2060), // `RX_REG0`, a byte's address
+        (0x0C25, 1),
+        (0x0C26, 0x1000),
+        (0x0C27, 0),
+        (0x0C28, 100),
+        (0x0C29, 1),
+        (0x0C21, 0x4383), // the destination post-incremented, block after block, by event 3
+    ] {
+        lay(port, v, &[]);
+    }
+    for (on, waits) in [0, 1].into_iter().zip(waits) {
+        let [h, l] = waits.to_be_bytes();
+        lay(0x9000, on, &[0x0C, h, l, 0x20]); // RPT #waits, NOP
+    }
+    code.extend([0x06, 0xFF, 0xE9]); // B to the first of the two
+    code
+}
+
+/// The MPU's accesses bring the DSP to times within a beat, over what its program does to the voice port there. A frame
+/// that begins later in that beat finds the port as it is by then, also where the second fabric goes back and comes to
+/// the frame again: else the DMA has a word fewer, or one more, from there on.
+#[test]
+fn a_frame_of_the_voice_bus_finds_the_port_again_as_the_dsp_had_left_it() {
+    /// The frames, and the time between two in microseconds.
+    const FRAMES: (u64, u64) = (48, 125);
+    let one = |waits: [u16; 2], on: bool| {
+        let start = || {
+            let mut start = start_beside(Mpu::Asks, &takes_words(waits), 9);
+            // B to the LDRH: it asks as often as it can
+            start.pieces.push((CODE + 8, bytes(&[0xEAFF_FFFD])));
+            let mut n = let_go(support::joined_node_of(start, false), true);
+            // the ports' clock, `DSP_IDLECT2`'s `EN_XORPCK`
+            poke(&mut n, 0xE100_8008, 1 << 1);
+            settle(&mut n);
+            n
+        };
+        let speaks = |n: &mut Omap1Node| {
+            for i in 0..FRAMES.0 {
+                run(n, Time((500 + i * FRAMES.1) * (ms(1).0 / 1000) + 2_100));
+                n.deliver(port::VOICE, LinkItem::Word(0x0100 + i as u32));
+            }
+            run(n, Time(ms(6).0 + 1_234_567));
+        };
+        let mut plain = start();
+        plain.set_dsp_xlat(on).unwrap();
+        speaks(&mut plain);
+        let took = plain.fab().d.side.dma.n_elements;
+        assert!(
+            (8..FRAMES.0 - 8).contains(&took),
+            "{waits:?}: the DMA moved {took} words"
+        );
+        let (whole, mut wrong) = (saved(&mut plain), Vec::new());
+        for words in [
+            "turns lead.10 back.3",
+            "turns lead.10 back.4",
+            "turns lead.10 back.5",
+            "turns lead.10 random.7",
+            "line:16384 made after.0 tries.0 back.3",
+            "line:16384 made after.0 tries.0 home.7",
+            "goes:150 made after.0 tries.0 back.4",
+            "goes:700 made after.0 tries.0 back.5",
+            "goes:1500 made after.0 tries.0 back.3",
+            "goes:3000 made after.0 tries.0 random.9",
+        ] {
+            let mut n = ahead(start, words);
+            n.set_dsp_xlat(on).unwrap();
+            speaks(&mut n);
+            assert!(
+                n.two_cores_stats().unwrap().outs > 0,
+                "{words}: {:?}",
+                n.two_cores_lines()
+            );
+            let of = n.fab().d.side.dma.n_elements;
+            if saved(&mut n) != whole {
+                wrong.push(format!(
+                    "{waits:?}, \"{words}\", translated {on}: {of} words for {took}"
+                ));
+            }
+        }
+        wrong
+    };
+    let wrong: Vec<String> = std::thread::scope(|s| {
+        let all = [
+            ([90, 330], false),
+            ([90, 330], true),
+            ([110, 401], false),
+            ([110, 401], true),
+        ];
+        let all = all.map(|(waits, on)| s.spawn(move || one(waits, on)));
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
 /// A DSP that never sleeps and that nothing brings home comes home by itself after a tenth of a second: a line that is
 /// lost costs no more than that.
 #[test]

@@ -685,6 +685,9 @@ pub(crate) struct Ahead {
     /// The voice bus' words since the DSP came, and how many have had their phase.
     voices: Vec<(Time, u16)>,
     heard: u32,
+    /// The times the machine's MPU had the core brought to ([`Ahead::needs`]), each with how many of those words had their
+    /// phase before.
+    brought: Vec<(u32, Time)>,
     /// The RAM as both fabrics have it.
     agreed: Vec<u8>,
     /// The core whose visit is the DSP's.
@@ -719,6 +722,7 @@ impl Ahead {
             spare: Vec::new(),
             voices: Vec::new(),
             heard: 0,
+            brought: Vec::new(),
             agreed: alloc::vec![0; ram],
             blank: crate::dsp_run::core(),
             counts: Counters::default(),
@@ -785,6 +789,7 @@ impl Ahead {
         self.counts = *f.cx.fx.counters();
         f.ahead_dues();
         self.voices.clear();
+        self.brought.clear();
         self.heard = 0;
         (self.halted, self.misses) = (false, false);
         while let Some(p) = self.points.pop_front() {
@@ -848,6 +853,7 @@ impl Ahead {
         self.back(at);
         self.upto = self.upto.max(at.ran);
         self.voices.truncate(at.voices as usize);
+        self.brought.truncate(self.brought.partition_point(|b| b.1 <= at.ran));
         self.unreads();
         self.fab.places.forgets();
         let l = self.log();
@@ -931,13 +937,26 @@ impl Ahead {
         (self.halted, self.misses) = (false, false);
         loop {
             let voice = (self.heard < at.voices).then(|| self.voices[self.heard as usize]);
-            let to = voice.map_or(at.done, |v| v.0);
+            // the core had been brought to there before that word came: it may have changed what the word met
+            let next = self.brought.partition_point(|b| b.1 <= self.upto);
+            let brought = self.brought.get(next).filter(|b| b.0 <= self.heard && b.1 <= at.ran);
+            let brought = brought.map(|b| b.1);
+            let to = match brought {
+                Some(t) => at.done.min(Time(t.0 - 1)),
+                None => voice.map_or(at.done, |v| v.0),
+            };
             while self.fab.cx.now < to.0 && self.fab.stop.is_none() {
                 let from = self.fab.cx.now;
                 self.stride(to);
                 if !self.fab.d.side.s.asleep {
                     self.work.again += self.fab.cx.now - from;
                 }
+            }
+            if let Some(t) = brought {
+                self.fab.run_dsp(t);
+                self.upto = t;
+                self.fab.ahead_dues();
+                continue;
             }
             let Some((t, word)) = voice else { break };
             self.hears(word);
@@ -1076,6 +1095,7 @@ impl Ahead {
             self.runs(Time(to.0 - 1), out);
         }
         if self.goes_on() {
+            self.brought.push((self.heard, to));
             self.fab.run_dsp(to);
             self.upto = self.upto.max(to);
             if let Some(l) = self.fab.log.as_deref_mut() {
@@ -1142,8 +1162,10 @@ impl Ahead {
                 self.spare.push(p.ram);
             }
         }
-        if let Some(olds) = self.points.front().map(|p| p.olds) {
+        if let Some((olds, ran)) = self.points.front().map(|p| (p.olds, p.ran)) {
             self.log().forget(olds);
+            let gone = self.brought.partition_point(|b| b.1 <= ran);
+            self.brought.drain(..gone);
         }
     }
 
@@ -1250,16 +1272,24 @@ impl Ahead {
         self.misses
     }
 
-    /// The voice bus' words since the DSP came are `voices`.
-    pub(crate) fn heard_all(&mut self, voices: &[(Time, u16)]) {
+    /// The voice bus' words since the DSP came are `voices`, and its core was `brought` forward among them.
+    pub(crate) fn heard_all(&mut self, voices: &[(Time, u16)], brought: &[(u32, Time)]) {
         self.voices.clear();
         self.voices.extend_from_slice(voices);
+        self.brought.clear();
+        self.brought.extend_from_slice(brought);
     }
 
-    /// The voice bus' words after those whose notes went out are `words`.
-    pub(crate) fn hears_of(&mut self, words: impl Iterator<Item = (Time, u16)>) {
+    /// The voice bus' words after those whose notes went out are `words`; one without a word is a time its core was to be
+    /// brought to.
+    pub(crate) fn hears_of(&mut self, words: impl Iterator<Item = (Time, Option<u16>)>) {
         self.voices.truncate(self.told as usize);
-        self.voices.extend(words);
+        for (t, word) in words {
+            match word {
+                Some(word) => self.voices.push((t, word)),
+                None => self.brought.push((self.voices.len() as u32, t)),
+            }
+        }
     }
 
     /// Its time.
