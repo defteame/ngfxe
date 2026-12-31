@@ -5,7 +5,7 @@
 //! by is the phone's own: its display's light put out, its picture standing. So each phone is held to it here. One whose
 //! light stays on, or whose idle screen moves, fails its trial.
 //!
-//! Of each product the newest build the trials run on, started on its die as the driver runs it, both clocks the
+//! Of each product the newest build with a reference die, started on it as the driver runs it, both clocks the
 //! trial's own, the DSP's own code running, the cell without packet data, so that nothing else comes to it. Nothing is
 //! pressed.
 //!
@@ -207,10 +207,12 @@ fn left_alone(c: &mut Checks, b: &TestBuild) -> Result<(), Failed> {
     Ok(())
 }
 
-/// Of each product the newest build the trials run on, in the catalogue's order.
+/// Of each product the newest build with a reference die, in the catalogue's order: a build without one can be in no die
+/// cache, and a product may list its newest first.
 fn phones() -> Vec<TestBuild> {
     let mut out: Vec<TestBuild> = Vec::new();
-    for b in ngfxe_tests::builds().trialled().lle().iter() {
+    let all = ngfxe_tests::builds().trialled().lle();
+    for b in all.iter().filter(|b| b.build.reference_die().is_some()) {
         match out.iter_mut().find(|x| x.product.designator == b.product.designator) {
             Some(x) => *x = *b,
             None => out.push(*b),
