@@ -1699,12 +1699,7 @@ fn the_speed_switches_are_set_by_name() {
     assert_eq!(n.mpu_xlat_mode(), MpuXlatMode::Off, "off as built");
     assert_eq!(
         n.app_speed_switches(),
-        [
-            levers::XLAT_JUMPS,
-            levers::MPU_XLAT,
-            levers::DSP_XLAT,
-            levers::TWO_CORES
-        ],
+        [levers::MPU_XLAT, levers::DSP_XLAT, levers::TWO_CORES],
         "on in the apps"
     );
     for (name, on, mode) in [

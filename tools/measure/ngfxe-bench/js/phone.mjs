@@ -9,7 +9,7 @@
 // Each second of the phone's time is run in slices of --slice milliseconds (8, about a page's turn).
 // --profile: V8's samples of each window of the phone's seconds, as PREFIX-FROM-TO.cpuprofile.
 // --engine: speed switches of the engine's turned on before its translators are made (`xlat-jumps`: their blocks go
-// straight on into blocks of other functions, as in the apps).
+// straight on into blocks of other functions; off in the apps).
 // --warm, --keep: the translators' profile of an earlier run given to this one, and this one's written at its end.
 // --copies: after each of these seconds three copies of the whole machine are timed, as the rewind ring takes them.
 import { readFileSync, writeFileSync } from "node:fs";

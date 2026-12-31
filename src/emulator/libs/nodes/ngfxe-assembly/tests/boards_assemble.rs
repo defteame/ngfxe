@@ -123,6 +123,16 @@ fn tiku_switches(_: &AnyNode) -> Option<[bool; 7]> {
     None
 }
 
+/// In no phone do the apps let translated blocks go straight on into other functions.
+#[test]
+fn the_straight_jumps_are_off_in_the_apps() {
+    for b in CATALOGUE.boards() {
+        let (m, _) = ngfxe_assembly::blank_machine(b.id).unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+        let on = |n: &AnyNode| n.app_speed_switches().contains(&"xlat-jumps");
+        assert!(!m.nodes().iter().any(on), "board {}", b.id);
+    }
+}
+
 /// The TIKU node's switches are the 6230's alone: on as built on each of its boards, each to be turned off by its name,
 /// and unknown to every other board's node, so what they are as built is no other phone's.
 #[test]
