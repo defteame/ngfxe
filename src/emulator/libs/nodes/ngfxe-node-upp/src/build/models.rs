@@ -14,11 +14,12 @@ const MCU_ARENA: usize = ngfxe_xlat_arm::guest::ARENA;
 #[cfg(not(mcu_xlat))]
 const MCU_ARENA: usize = 1;
 
-/// The stores, the models and the fabric, with the fold points and the UEM's power-on reset.
+/// The stores, the models and the fabric, with the fold points and the UEM's power-on reset. Without a `die` the MCU
+/// never runs ([`UppNode::made`]).
 pub(super) fn fabric(
     bf: &BoardFacts,
     o: &UppOptions,
-    die: Box<[u8]>,
+    die: Option<Box<[u8]>>,
     entry: u32,
     plan: Option<&Plan>,
     net: Box<dyn Network>,
@@ -52,9 +53,11 @@ pub(super) fn fabric(
     // base, and each store still saves on its own. PDRAM and the optional SRAM are zeroed, so nothing is copied (the
     // NOR's image comes at its attach). It spans the translator's span at least, which a small NOR's layout would not
     // (`MCU_ARENA`)
-    stores
-        .make_arena_zeroed_spanning(nor_store, &[pdram, sram], MCU_ARENA)
-        .map_err(|e| err(format!("the MCU's arena: {e:?}")))?;
+    if die.is_some() {
+        stores
+            .make_arena_zeroed_spanning(nor_store, &[pdram, sram], MCU_ARENA)
+            .map_err(|e| err(format!("the MCU's arena: {e:?}")))?;
+    }
     let ids = StoreIds {
         pdram,
         dspwin,
@@ -148,7 +151,7 @@ pub(super) fn fabric(
 fn models(
     bf: &BoardFacts,
     o: &UppOptions,
-    die: Box<[u8]>,
+    die: Option<Box<[u8]>>,
     net: Box<dyn Network>,
     cx: &mut Ctx,
     stores: &mut Stores,
@@ -729,11 +732,11 @@ fn mixer(hz: u64) -> Result<Box<Audio>, NodeRefusal> {
     }
 }
 
-/// The NOR die with the laid image, attached over its store but not mapped.
+/// The NOR die with the laid image, attached over its store but not mapped; erased without one.
 fn nor(
     bf: &BoardFacts,
     o: &UppOptions,
-    die: Box<[u8]>,
+    die: Option<Box<[u8]>>,
     stores: &mut Stores,
     nor_store: StoreId,
 ) -> Result<NorAttach, NodeRefusal> {
@@ -763,7 +766,9 @@ fn nor(
         burst_at_reset: false,
         image_bytes: bf.flash_bytes as usize,
     };
-    if die.len() != bf.flash_bytes as usize {
+    if let Some(die) = &die
+        && die.len() != bf.flash_bytes as usize
+    {
         return Err(err(format!(
             "the die is {} bytes; board {}'s NOR is {}",
             die.len(),
@@ -771,7 +776,7 @@ fn nor(
             bf.flash_bytes
         )));
     }
-    NorAttach::new(acfg, Some(die), stores, nor_store, id::NOR).map_err(|e| err(format!("NOR attach failed: {e:?}")))
+    NorAttach::new(acfg, die, stores, nor_store, id::NOR).map_err(|e| err(format!("NOR attach failed: {e:?}")))
 }
 
 /// The models, each moved out of its box into one.

@@ -95,6 +95,9 @@ interface Answer {
 /** The ring's bytes (./maker-ring.ts): a few hundred answers (a block is ~9 KB on average [C]). */
 const RING_BYTES = 8 << 20;
 
+/** ... where the worker reads no messages (`ringOnly`): the maker waits for room, and few answers are out at a time. */
+const RING_ONLY_BYTES = 1 << 20;
+
 /** A measurement's switches on the hook (module head); `ring: false` keeps answers to messages even where the page
  *  could share memory. */
 export interface MakerSwitches {
@@ -165,7 +168,7 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
   const makers: Maker[] = workers.map((worker) => {
     let read: Maker["read"] = null;
     if (shared) {
-      const ring = ringBuffer(RING_BYTES);
+      const ring = ringBuffer(switches.ringOnly ? RING_ONLY_BYTES : RING_BYTES);
       worker.postMessage({ ring, ringOnly: switches.ringOnly === true });
       read = ringReader(ring);
     }

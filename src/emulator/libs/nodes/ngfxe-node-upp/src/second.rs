@@ -70,9 +70,22 @@ pub struct Start {
     pub(crate) body: Body,
     pub(crate) truth: Box<Truth>,
     pub(crate) steps: u64,
-    /// The bytes of the DSP's flash window, where the second node has not had them as they are.
-    pub(crate) flash: Vec<u8>,
+    /// The DSP's flash window.
+    pub(crate) flash: Window,
 }
+
+/// The DSP's flash window, as a start has it.
+pub(crate) enum Window {
+    /// The second node has it as it is.
+    Had,
+    /// It has not: the window is still the machine's die's to give.
+    Owed,
+    /// Its bytes.
+    Here(Vec<u8>),
+}
+
+/// The bytes of the window that cross a line at a time: whole pages.
+pub(crate) const WINDOW_PIECE: usize = 256 << 10;
 
 /// The second node's place on its bus: its record and what it holds of the machine's.
 #[derive(Default)]
@@ -138,10 +151,23 @@ impl Fab {
     }
 
     /// The bytes of the DSP's flash window.
-    pub(crate) fn flash_window(&self) -> Vec<u8> {
-        self.flash_part().map_or_else(Vec::new, |(s, at, n)| {
-            self.stores.bytes(s)[at as usize..(at + n) as usize].to_vec()
-        })
+    pub(crate) fn flash_window(&self) -> &[u8] {
+        self.flash_part()
+            .map_or(&[], |(s, at, n)| &self.stores.bytes(s)[at as usize..(at + n) as usize])
+    }
+
+    /// Takes `b` for the bytes of the DSP's flash window from its byte `from` on, a page's first; returns where the DSP
+    /// sees the pages that differed.
+    pub(crate) fn take_window(&mut self, from: u32, b: &[u8]) -> Vec<AddrRange> {
+        let mut seen = Vec::new();
+        if let Some((store, at, n)) = self.flash_part() {
+            let mut pages = Vec::new();
+            put(&mut self.stores, (store, at + from), b, |off| pages.push(from + off));
+            for off in pages {
+                self.dsp_sees(store, (at + off, at + (off + PAGE).min(n)), |r| seen.push(r));
+            }
+        }
+        seen
     }
 
     /// The program bytes at which the DSP sees `pages` of `parts`, each by its part and its offset there.
@@ -629,14 +655,8 @@ impl UppNode {
         let own = f.own_parts();
         let pages = f.second_memory(&own, &body);
         let mut seen = f.seen_at(&own, &pages);
-        if !flash.is_empty()
-            && let Some((store, at, n)) = f.flash_part()
-        {
-            let mut pages = Vec::new();
-            put(&mut f.stores, (store, at), &flash, |off| pages.push(off));
-            for off in pages {
-                f.dsp_sees(store, (at + off, at + (off + PAGE).min(n)), |r| seen.push(r));
-            }
+        if let Window::Here(b) = &flash {
+            seen.extend(f.take_window(0, b));
         }
         if let Some(d) = f.dsp.as_deref_mut() {
             d.wait = 0;
@@ -649,6 +669,15 @@ impl UppNode {
         a.agent.restore(&body.agent);
         let t = Time(ticks(self.fab.cx.now));
         a.follow(&mut self.agents[1], t);
+    }
+
+    /// The second node takes the piece `b` of the DSP's flash window from its byte `at` on, the DSP not out.
+    pub(crate) fn second_window(&mut self, at: u32, b: &[u8]) {
+        let seen = self.fab.take_window(at, b);
+        let a = self.lle.as_deref_mut().expect("the DSP");
+        for r in seen {
+            a.agent.invalidate_code(r);
+        }
     }
 
     /// The DSP as it stands, for the other node.

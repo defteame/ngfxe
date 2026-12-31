@@ -416,7 +416,7 @@ fn go<N: NearNode>(n: &mut N) {
         f.set_away(true);
         let lead = b.lead;
         if let Some(p) = b.peer.as_mut() {
-            p.start(s, now, lead);
+            p.start(n.bus(), s, now, lead);
         }
         n.gone();
     }

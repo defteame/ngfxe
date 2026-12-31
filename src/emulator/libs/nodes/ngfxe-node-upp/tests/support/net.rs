@@ -8,6 +8,12 @@
 //! - a frame clock at the machine's 26 MHz (see [`AirL2::clock`]) with no block, synchronisation, call or far end;
 //! - the sections it is told, each saved empty, in order.
 
+// the crate's own tests take this file too (`src/beside/tests.rs`), where the prelude is `core`'s
+extern crate alloc;
+use alloc::boxed::Box;
+use alloc::vec;
+use alloc::vec::Vec;
+
 use ngfxe_bts::speech::{FarForm, Plan};
 use ngfxe_bts::{Engine, Layout, Network};
 use ngfxe_emu_core::surface::SoundContent;

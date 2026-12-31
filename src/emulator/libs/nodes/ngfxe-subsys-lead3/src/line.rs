@@ -38,6 +38,19 @@ pub trait Wired: Runner<Ears: Default, Body = Body, Kept = Kept> {
     fn blank_start(w: &Self::Wire, side: &Self::Side) -> Box<Self::Start>;
     /// The DSP of `s`.
     fn start_body(s: &mut Self::Start) -> &mut Body;
+    /// What `s` goes out with of the machine's node's memory, `side`, taken into it: for a second node in this memory.
+    fn fill(side: &Self::Side, s: &mut Self::Start) {
+        let _ = (side, s);
+    }
+    /// ... given to `f` piece by piece instead, each with its place: an order of its own before the start's, for neither
+    /// end's memory shrinks again after it held the whole.
+    fn pieces(side: &Self::Side, s: &mut Self::Start, f: &mut dyn FnMut(u32, &[u8])) {
+        let _ = (side, s, f);
+    }
+    /// The far end takes the piece `b` for the place `at`.
+    fn piece(&mut self, at: u32, b: &[u8]) {
+        let _ = (at, b);
+    }
     /// What `s` left out, for the far end had it, comes from the machine's node's blocks.
     fn complete(side: &Self::Side, s: &mut Self::Start) {
         let _ = (side, s);
@@ -70,6 +83,7 @@ pub fn vec_bytes(v: &mut dyn Visitor, b: &mut Vec<u8>) {
 const START: u8 = 1;
 const BACK: u8 = 2;
 const HOME: u8 = 3;
+const PIECE: u8 = 4;
 const END: u8 = 5;
 const HEAR: u8 = 6;
 /// The first byte of the order that has a second node made, for a WD2 node; what follows is the node's own.
@@ -79,7 +93,7 @@ pub const MAKE_UPP: u8 = 8;
 /// The section's name in a refusal.
 pub(crate) const NAME: &str = "two-cores";
 
-/// What the machine's node asks, but for the node to be made.
+/// What the machine's node asks, but for the node to be made and the pieces before a start ([`Wired::pieces`]).
 enum Order<N: Runner> {
     /// The DSP goes out, with how far ahead it may run.
     Start(Box<N::Start>, u64),
@@ -387,11 +401,24 @@ impl<N: Wired> Lined<N> {
     }
 
     /// The DSP goes out as `s` has it, at the top of step `step`, `lead` steps ahead at most.
-    pub fn start(&mut self, s: Box<N::Start>, step: u64, lead: u64) {
+    /// `side`, the machine's node's blocks.
+    pub fn start(&mut self, side: &N::Side, mut s: Box<N::Start>, step: u64, lead: u64) {
         self.recs.clear();
         self.anew(0);
         self.lead = lead;
         self.passed(0, step);
+        if let Some(l) = self.line.as_deref_mut() {
+            let (bytes, sent) = (&mut self.bytes, &mut self.sent);
+            N::pieces(side, &mut s, &mut |at, b| {
+                bytes.clear();
+                bytes.push(PIECE);
+                bytes.extend_from_slice(&at.to_le_bytes());
+                bytes.extend_from_slice(b);
+                sent.0 += 1;
+                sent.1 += bytes.len() as u64;
+                l.order(bytes);
+            });
+        }
         let mut o = Order::Start(s, lead);
         self.ask(&mut o);
         if let Order::Start(s, _) = o {
@@ -646,6 +673,10 @@ pub fn serve<N: Wired>(mut s: Second<N>, mut wire: N::Wire, l: &mut dyn FarLine)
         let k = l.look();
         if k.order {
             l.order(&mut bytes);
+            if let [PIECE, a, b, c, d, piece @ ..] = &bytes[..] {
+                s.node.piece(u32::from_le_bytes([*a, *b, *c, *d]), piece);
+                continue;
+            }
             match Order::<N>::of(&mut wire, s.node.side(), &bytes) {
                 Order::Start(mut b, n) => {
                     by.start::<N>(&mut b, n);

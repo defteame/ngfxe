@@ -8,6 +8,7 @@ import {
   NearEnd,
   ownMaker,
   partsOf,
+  PIECES,
   runSecondWorker,
   secondCore,
   SHORT,
@@ -16,7 +17,6 @@ import {
   type SecondWays,
   type Threads,
   watchSecond,
-  WHOLE_DIE,
 } from "../src/second.ts";
 import { Cores, type Why } from "../src/second-cores.ts";
 import { installLocks } from "./locks.ts";
@@ -53,7 +53,11 @@ function scope(
   return { sent, spawn: () => new Fake() as unknown as Worker, ended, said };
 }
 
-/** The header's words that count the words put on the ring and taken off it. */
+/** The header's words that count the orders handed over and taken, and the last one's length. */
+const ASKED = 0;
+const GOT = 1;
+const ORDER_LEN = 2;
+/** Those that count the words put on the ring and taken off it. */
 const TAIL = 6;
 const HEAD = 7;
 /** Those that say the second worker runs no more, and that it runs. */
@@ -221,8 +225,14 @@ describe("the second worker", () => {
 describe("its own maker", () => {
   /** A maker's worker that keeps what it is sent; `say` is its message. */
   class Maker extends EventTarget {
-    sent: { ring?: SharedArrayBuffer; ringOnly?: boolean; warm?: number }[] = [];
-    postMessage(m: object): void {
+    readonly #modules: boolean;
+    constructor(modules = true) {
+      super();
+      this.#modules = modules;
+    }
+    sent: { module?: unknown; ring?: SharedArrayBuffer; ringOnly?: boolean; warm?: number }[] = [];
+    postMessage(m: { module?: unknown }): void {
+      if (m.module && !this.#modules) throw new DOMException("no module goes by a message", "DataCloneError");
       this.sent.push(m);
     }
   }
@@ -231,12 +241,13 @@ describe("its own maker", () => {
     scope(8);
     const w = new Maker();
     let runs = false;
-    const started = ownMaker(() => w as unknown as Worker).then(() => (runs = true));
+    const started = ownMaker(() => w as unknown as Worker, MODULE).then(() => (runs = true));
     await Promise.resolve();
     expect(runs).toBe(false);
-    // asked before it has the ring, so its answer is a message
-    expect(w.sent.map((m) => (m.ring ? "ring" : "warm"))).toEqual(["warm", "ring"]);
-    expect(must(w.sent[1]).ringOnly).toBe(true);
+    // its module first; asked before it has the ring, so its answer is a message
+    expect(w.sent.map((m) => (m.ring ? "ring" : m.module ? "module" : "warm"))).toEqual(["module", "warm", "ring"]);
+    expect(must(w.sent[0]).module).toBe(MODULE);
+    expect(must(w.sent[2]).ringOnly).toBe(true);
     w.dispatchEvent(new Event("message"));
     await started;
 
@@ -244,8 +255,8 @@ describe("its own maker", () => {
     const [a, b] = [hook.open(1), hook.open(2)];
     expect(hook.warm(7, new Uint8Array(8), a)).toBe(true);
     expect(hook.post(9, new Uint8Array(8), b)).toBe(true);
-    const [warm, made] = w.sent.slice(2) as [{ warm: number }, { id: number }];
-    const write = ringWriter(must(must(w.sent[1]).ring));
+    const [warm, made] = w.sent.slice(3) as [{ warm: number }, { id: number }];
+    const write = ringWriter(must(must(w.sent[2]).ring));
     expect(hook.warmed(a)).toBeUndefined();
     write(made.id, Uint8Array.of(1, 2));
     write(warm.warm, new Uint8Array(0));
@@ -255,11 +266,19 @@ describe("its own maker", () => {
     expect(hook.take(b)).toEqual([9, Uint8Array.of(1, 2)]);
   });
 
+  it("loads the module itself where the browser cannot send one", () => {
+    scope(8);
+    const w = new Maker(false);
+    void ownMaker(() => w as unknown as Worker, MODULE);
+    expect(w.sent[0]).toEqual({ module: null });
+    expect(w.sent).toHaveLength(3);
+  });
+
   it("is done without where it cannot start", async () => {
     scope(8);
     await ownMaker(() => {
       throw new Error("no worker here");
-    });
+    }, MODULE);
   });
 });
 
@@ -277,17 +296,43 @@ describe("the line", () => {
     expect([...near.body()]).toEqual([9, 8]);
   });
 
-  it("carries an order as long as a whole die's window where it was asked to, beside a state", () => {
-    const { near, far } = line({ orders: WHOLE_DIE });
-    const long = new Uint8Array(WHOLE_DIE);
-    long[0] = 1;
-    long[WHOLE_DIE - 1] = 2;
+  it("carries an order as long as its place at once, beside a state", () => {
+    const { near, far } = line({ orders: PIECES });
+    const long = Uint8Array.from({ length: PIECES }, (_, i) => i % 251);
     far.body(Uint8Array.of(9, 8));
     near.order(long);
-    const got = far.order();
-    expect([got.length, got[0], got[WHOLE_DIE - 1]]).toEqual([WHOLE_DIE, 1, 2]);
+    expect(Buffer.compare(far.order(), long)).toBe(0);
     expect([...near.body()]).toEqual([9, 8]);
-    expect(() => line().near.order(long)).toThrow(RangeError);
+  });
+
+  it("carries a longer order in parts, each once the one before is taken", () => {
+    const { near, h } = line({ orders: 4 });
+    const parts: number[][] = [];
+    const take = () => {
+      parts.push([...new Uint8Array(h.buffer, h.buffer.byteLength - 4)]);
+      Atomics.add(h, GOT, 1);
+    };
+    vi.spyOn(Atomics, "wait").mockImplementation(() => {
+      take();
+      return "ok";
+    });
+    near.order(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9));
+    take();
+    expect(parts.map((p) => p.slice(0, 1))).toEqual([[1], [5], [9]]);
+    expect(parts[1]).toEqual([5, 6, 7, 8]);
+  });
+
+  it("puts the parts of an order together again", () => {
+    const { far, h } = line({ orders: 4 });
+    const parts = [[1, 2, 3, 4], [5, 6, 7, 8], [9]];
+    vi.spyOn(Atomics, "wait").mockImplementation(() => {
+      new Uint8Array(h.buffer, h.buffer.byteLength - 4).set(must(parts.shift()));
+      h[ORDER_LEN] = 9;
+      Atomics.add(h, ASKED, 1);
+      return "ok";
+    });
+    expect([...far.order()]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(parts).toEqual([]);
   });
 
   it("keeps a state put by until it is taken, or until the DSP is home", () => {

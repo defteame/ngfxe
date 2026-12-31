@@ -13,6 +13,9 @@
 /** The header's bytes before the ring's. */
 const HEAD = 16;
 
+/** The longest answer that finds room in a ring of `sab`'s size once the ones before it are taken, wherever they lay. */
+export const ringLongest = (sab) => (sab.byteLength - HEAD) / 2 - 8;
+
 /** A ring of `bytes` bytes (a multiple of 4), its header beside, in shared memory. */
 export function ringBuffer(bytes) {
   return new SharedArrayBuffer(HEAD + (bytes & ~3));
@@ -47,6 +50,14 @@ export function ringWriter(sab) {
     const next = t + n;
     Atomics.store(idx, 1, next === cap ? 0 : next);
     return true;
+  };
+}
+
+/** Waits until the reader has taken an answer, or a few milliseconds: the reader wakes nobody. */
+export function ringRoom(sab) {
+  const idx = new Int32Array(sab, 0, 2);
+  return () => {
+    Atomics.wait(idx, 0, Atomics.load(idx, 0), 2);
   };
 }
 

@@ -68,11 +68,13 @@ const RING = ITEM << 14;
 const TURN = RING << 14;
 /** The words on the ring, put and not yet taken. */
 const onRing = (tail: number, head: number) => (tail < head ? tail - head + TURN : tail - head);
-/** The longest order (a start: the DSP's memories, a window of the SDRAM and one of the flash) and the longest state. */
+/** The place for an order: the longest there is (a start: the DSP's memories, a window of the SDRAM and one of the flash)
+ *  goes over at once. One longer than its place goes over in parts. */
 const ORDER_BYTES = 6 << 20;
+/** ... for a family whose window of the flash goes over in orders of its own, piece by piece: its other orders are short. */
+export const PIECES = 1 << 20;
+/** The longest state. */
 const BODY_BYTES = 1 << 20;
-/** The longest order of a DSP whose window shows 8 MB of the flash. */
-export const WHOLE_DIE = 10 << 20;
 
 /** What the second worker sleeps for besides an order (`Until`): nothing, a step passed, room for an item. */
 const FOR_ORDER = 1;
@@ -209,17 +211,20 @@ export class NearEnd {
     return this.#hands(b, true);
   }
 
+  /** Hands an order over, a part at a time where it is longer than its place; each once the one before is taken. */
   #hands(b: Uint8Array, last: boolean): boolean {
     const { h, orders } = this.#l;
-    const got = Atomics.load(h, GOT);
-    if (got !== Atomics.load(h, ASKED)) this.#until(GOT, got, last);
-    if (Atomics.load(h, GONE) !== 0) return false;
-    orders.set(b);
-    h[ORDER_LEN] = b.length;
-    Atomics.add(h, ASKED, 1);
-    // it sleeps on the orders until its node is made, on the bell after that
-    Atomics.notify(h, ASKED);
-    this.#l.ringBell();
+    for (let at = 0; at < b.length; at += orders.length) {
+      const got = Atomics.load(h, GOT);
+      if (got !== Atomics.load(h, ASKED)) this.#until(GOT, got, last);
+      if (Atomics.load(h, GONE) !== 0) return false;
+      orders.set(b.subarray(at, at + orders.length));
+      h[ORDER_LEN] = b.length;
+      Atomics.add(h, ASKED, 1);
+      // it sleeps on the orders until its node is made, on the bell after that
+      Atomics.notify(h, ASKED);
+      this.#l.ringBell();
+    }
     return true;
   }
 
@@ -281,15 +286,15 @@ export class FarEnd {
   /** The words of the module's memory, and its bytes: other views only where that grew. */
   #words: Uint32Array;
   #bytes: Uint8Array;
-  /** The order taken last. All of them use this one buffer: the module's glue copies an order into the module's memory
-   *  before the module goes on, and only `order` writes here, which the module calls when it is done with the one before. */
-  #order: Uint8Array<ArrayBuffer>;
+  /** The order taken last. All of them use this one buffer, as long as the longest so far: the module's glue copies an
+   *  order into the module's memory before the module goes on, and only `order` writes here, which the module calls when
+   *  it is done with the one before. */
+  #order = new Uint8Array(0);
   /** What it says once it runs: RUNS or HOLDS. */
   #runs: number;
   constructor(sab: SharedArrayBuffer, memory: WebAssembly.Memory, runs: number) {
     this.#l = new Line(sab);
     this.#runs = runs;
-    this.#order = new Uint8Array(this.#l.orders.length);
     this.#memory = memory;
     this.#words = new Uint32Array(memory.buffer);
     this.#bytes = new Uint8Array(memory.buffer);
@@ -344,16 +349,19 @@ export class FarEnd {
     const { h, orders } = this.#l;
     // from the first time on, not before: only here does it hear a try, and its module's start takes longer than one waits
     if (Atomics.load(h, READY) === 0) Atomics.store(h, READY, this.#runs);
-    for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) {
-      this.#lives();
-      this.#tries();
-      this.#l.hold(ASKED, got, 1000);
+    for (let at = 0; ; at += orders.length) {
+      for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) {
+        this.#lives();
+        this.#tries();
+        this.#l.hold(ASKED, got, 1000);
+      }
+      const len = h[ORDER_LEN] ?? 0;
+      if (this.#order.length < len) this.#order = new Uint8Array(len);
+      this.#order.set(orders.subarray(0, len - at), at);
+      Atomics.add(h, GOT, 1);
+      Atomics.notify(h, GOT);
+      if (at + orders.length >= len) return this.#order.subarray(0, len);
     }
-    const b = this.#order.subarray(0, h[ORDER_LEN]);
-    b.set(orders.subarray(0, b.length));
-    Atomics.add(h, GOT, 1);
-    Atomics.notify(h, GOT);
-    return b;
   }
 
   /** Puts the `len` words from `from` on, an address in the module's memory; how many there was room for. */
@@ -557,7 +565,7 @@ export const partsOf = (second: boolean | SecondPart): number[] =>
 
 /** How a family's phones have their second workers. */
 export interface SecondWays {
-  /** The longest order, bytes. */
+  /** The place for an order, bytes. */
   orders?: number;
   /** As `NearEnd` has it. */
   sleeps?: number;
@@ -649,13 +657,19 @@ export interface SecondGlue {
 const EMPTY_MODULE = [0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0];
 
 /** Has this worker's blocks made on a maker of its own (./maker.ts), which runs once this is done: a worker that serves
- *  can start none, and reads what its maker says in the ring alone. Without one it makes its blocks itself. */
-export function ownMaker(spawn: () => Worker): Promise<void> {
+ *  can start none, and reads what its maker says in the ring alone. The maker is handed this worker's `module`, or null
+ *  where the browser cannot send one: it loads its own then. Without a maker this worker makes its blocks itself. */
+export function ownMaker(spawn: () => Worker, module: WebAssembly.Module): Promise<void> {
   return new Promise((done) => {
     try {
       const w = spawn();
       w.addEventListener("message", () => done(), { once: true });
       w.addEventListener("error", () => done(), { once: true });
+      try {
+        w.postMessage({ module });
+      } catch {
+        w.postMessage({ module: null });
+      }
       // answered as soon as it runs, by a message, for it has no ring yet
       w.postMessage({ warm: 0, bytes: Uint8Array.from(EMPTY_MODULE) });
       useMaker([w], { ringOnly: true });
@@ -675,7 +689,7 @@ export function runSecondWorker(glue: SecondGlue, maker: () => Worker): void {
       const [{ memory }, holds] = await Promise.all([
         glue.default({ module_or_path: module }),
         hold(lock),
-        ownMaker(maker),
+        ownMaker(maker, module),
       ]);
       const far = new FarEnd(sab, memory, holds ? HOLDS : RUNS);
       while (glue.second_serve(far));

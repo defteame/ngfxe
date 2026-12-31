@@ -10,7 +10,7 @@
 
 import * as glue from "../wasm/ngfxe_web_machine_upp_omap1.js";
 import { startMakers } from "./maker-start.ts";
-import { SHORT, WHOLE_DIE, partsOf, secondCore } from "./second.ts";
+import { PIECES, SHORT, partsOf, secondCore } from "./second.ts";
 import { runCoreWorker } from "./worker-run.ts";
 import { workerConfig } from "./worker/config.ts";
 
@@ -27,7 +27,7 @@ if (parts.length !== 0) {
   secondCore(
     () =>
       new Worker(new URL("./worker-second-upp-omap1.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
-    { orders: WHOLE_DIE, sleeps: SHORT, parts, ...(threads && { threads }) },
+    { orders: PIECES, sleeps: SHORT, parts, ...(threads && { threads }) },
   );
 }
 await runCoreWorker(glue, true);

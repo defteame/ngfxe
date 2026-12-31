@@ -59,16 +59,21 @@ where
         }
     }
 
-    /// The DSP goes out as `s` has it at the top of step `step`, `lead` steps ahead at most.
-    pub fn start(&mut self, s: Box<N::Start>, step: u64, lead: u64) {
+    /// The DSP goes out as `s` has it at the top of step `step`, `lead` steps ahead at most; `side`, the machine's node's
+    /// blocks.
+    pub fn start(&mut self, side: &N::Side, mut s: Box<N::Start>, step: u64, lead: u64) {
         match self {
             Peer::Turns(p) => {
                 let _ = (step, lead);
+                N::fill(side, &mut s);
                 p.start(s);
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Peer::Thread(p) => p.start(s, step, lead),
-            Peer::Line(p) => p.start(s, step, lead),
+            Peer::Thread(p) => {
+                N::fill(side, &mut s);
+                p.start(s, step, lead);
+            }
+            Peer::Line(p) => p.start(side, s, step, lead),
         }
     }
 

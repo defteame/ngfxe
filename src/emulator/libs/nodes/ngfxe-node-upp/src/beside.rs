@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 use ngfxe_bts::Network;
 use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_emu_bus::kind;
-use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::build::{Accel, BootState, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::line::Lines;
 use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, RegionKind, Time, Width};
 use ngfxe_ip_upp::brain::BrainDma;
@@ -35,7 +35,7 @@ use crate::devs::id;
 use crate::fabric::Fab;
 use crate::lle::one_fabric::{DspTiming, RINGS_READY, RingsGate, Role};
 use crate::node::{UppNode, ticks};
-use crate::second::{Start, Truth, Twin, mcu_alone};
+use crate::second::{Start, Truth, Twin, Window, mcu_alone};
 use crate::slot::DspSlot;
 use crate::wire::{Make, Wire, wire};
 
@@ -69,8 +69,11 @@ impl MadeOf {
         k.mic_sample = false;
         k.null_dsp_agent = false;
         k.dsp_xlat_profile = None;
+        let mut facts = Box::new(facts.clone());
+        // the MCU's memory outside the chip: the DSP has no way to it
+        facts.sram.bytes = 0;
         MadeOf {
-            facts: Box::new(facts.clone()),
+            facts,
             knobs: k,
             entry,
             spawn,
@@ -602,9 +605,9 @@ impl NearNode for UppNode {
         let mut truth = f.truth(None)?;
         f.with_mic(&mut truth);
         let flash = if list || f.flash_stale {
-            f.flash_window()
+            Window::Owed
         } else {
-            Vec::new()
+            Window::Had
         };
         Some((
             Box::new(Start {
@@ -697,23 +700,21 @@ impl UppNode {
     pub(crate) fn twin(made_of: &MadeOf, net: Box<dyn Network>, ways: Ways, pace: Pace) -> Option<Second<Twin>> {
         let mut knobs = made_of.knobs.clone();
         knobs.dsp_xlat = ways.xlat;
-        let die = alloc::vec![0xFF; made_of.facts.flash_bytes as usize].into_boxed_slice();
         let accel = Accel {
             spawn: made_of.spawn.clone(),
             core: None,
             line: None,
         };
-        let mut twin = UppNode::build(
+        let mut twin = UppNode::made(
             &made_of.facts,
             &NodeBuildOptions::default(),
             &knobs,
             net,
-            LaidMedia::one(crate::surface::NOR, die),
+            None,
             BootState::at(made_of.entry),
             &accel,
         )
         .ok()?;
-        let _ = twin.set_mcu_xlat(crate::mcu_xlat::McuXlatMode::Off);
         twin.fab.beside = None;
         twin.fab.second = Some(Box::default());
         twin.fab.quiet_ports = ways.quiet_ports;
@@ -747,3 +748,6 @@ impl UppNode {
         known
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -24,7 +24,7 @@ use crate::fabric::Fab;
 use crate::lle::LleDevs;
 use crate::lle::one_fabric::DspFabricConfig;
 use crate::node::UppNode;
-use crate::second::{Start, Truth, Twin};
+use crate::second::{Start, Truth, Twin, WINDOW_PIECE, Window};
 
 /// The name in a refusal.
 const NAME: &str = "two-cores";
@@ -89,7 +89,6 @@ impl Wired for Twin {
         Twin::body_bytes(w, v, &mut s.body);
         Twin::truth_bytes(w, v, &mut s.truth);
         v.u64(&mut s.steps);
-        vec_bytes(v, &mut s.flash);
     }
 
     #[inline(never)]
@@ -98,7 +97,7 @@ impl Wired for Twin {
             body: Twin::blank_body(w, side),
             truth: Twin::blank_truth(w, side),
             steps: 0,
-            flash: Vec::new(),
+            flash: Window::Had,
         })
     }
 
@@ -106,9 +105,29 @@ impl Wired for Twin {
         &mut s.body
     }
 
+    fn fill(side: &Fab, s: &mut Start) {
+        if matches!(s.flash, Window::Owed) {
+            s.flash = Window::Here(side.flash_window().to_vec());
+        }
+    }
+
+    fn pieces(side: &Fab, s: &mut Start, f: &mut dyn FnMut(u32, &[u8])) {
+        if matches!(s.flash, Window::Owed) {
+            for (k, b) in side.flash_window().chunks(WINDOW_PIECE).enumerate() {
+                f((k * WINDOW_PIECE) as u32, b);
+            }
+            s.flash = Window::Had;
+        }
+    }
+
+    fn piece(&mut self, at: u32, b: &[u8]) {
+        self.0.second_window(at, b);
+    }
+
     fn complete(side: &Fab, s: &mut Start) {
         // a command of the MCU's to the die brings the DSP home first: the window is as it was when it went out
-        s.flash = side.flash_window();
+        s.flash = Window::Owed;
+        Twin::fill(side, s);
     }
 
     fn truth_bytes(w: &mut Wire, v: &mut dyn Visitor, t: &mut Truth) {

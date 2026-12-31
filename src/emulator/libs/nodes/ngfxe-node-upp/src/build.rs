@@ -124,10 +124,25 @@ impl UppNode {
         boot: BootState,
         accel: &Accel,
     ) -> Result<UppNode, NodeRefusal> {
-        let entry = boot.entry;
         let die = media
             .take(crate::surface::NOR)
             .ok_or_else(|| err("no die is laid on the NOR (the media slot `nor`)"))?;
+        UppNode::made(bf, machine, o, net, Some(die), boot, accel)
+    }
+
+    /// [`UppNode::build`] with the NOR's bytes `die`. `None`: the node of a DSP beside the machine's ([`crate::second`]),
+    /// whose MCU never runs. Its die is erased, and its memories take what the DSP reaches and no more: neither the MCU's
+    /// arena nor its translator is made.
+    pub(crate) fn made(
+        bf: &BoardFacts,
+        machine: &NodeBuildOptions,
+        o: &UppOptions,
+        net: Box<dyn Network>,
+        die: Option<Box<[u8]>>,
+        boot: BootState,
+        accel: &Accel,
+    ) -> Result<UppNode, NodeRefusal> {
+        let (entry, mcu_runs) = (boot.entry, die.is_some());
         if o.dsp.runs_own_code() && o.memory == MemoryMap::Hle {
             return Err(err(
                 "--dsp lle runs the Lead3 on the one fabric (MemoryMap::OneFabric): MemoryMap::Hle has no DSP views",
@@ -232,7 +247,9 @@ impl UppNode {
             }
             // the MCU's code translated, on by default (natively and in the web core's LLE module); `mcu-xlat` turns
             // it off (`?mcuxlat=off`). A build without a translator refuses it and nothing moves (`mcu_xlat_none.rs`)
-            let _ = node.set_mcu_xlat(crate::mcu_xlat::McuXlatMode::On);
+            if mcu_runs {
+                let _ = node.set_mcu_xlat(crate::mcu_xlat::McuXlatMode::On);
+            }
         }
         // ... and on a core of its own, where the host has one and the switch is on (crate::beside)
         if matches!(o.dsp, DspSetup::Lle) {
