@@ -42,8 +42,8 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - They have two processors each, and need a faster computer than the other phones. In the desktop app and in the browser
   they can fall behind real time.
 - The desktop app uses a second processor core in calls on a computer with at least 6 logical processors, and another
-  one for films and songs from 8. Chrome, Edge and Firefox use a second one in calls from 8. The first seconds after
-  you answer, and recording, run closer to real time.
+  one from 8, which makes recording a film a little faster. Chrome, Edge, Firefox and Safari on a Mac use a second one
+  in calls from 8. The first seconds after you answer run closer to real time.
 - Building the image of one takes some minutes, as the phone's first start is run for it. The 9500's also takes the
   installer of a Nokia 9300, which has the program that writes the phone's disk.
 - Their images are two files with one name, `.nor` and `.nand`. Import both together.
@@ -57,6 +57,7 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 
 ### Every phone
 
+- In the desktop app, most phones need about a fifth less of your computer's processor.
 - A click on a button of the page gives the keyboard back to the phone. Before, the next digits you typed were lost, and
   the space bar pressed the button again.
 - Two keys typed quickly after a click both reach the phone. A click made right after fast typing comes after the text.
@@ -122,8 +123,7 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - On Windows the desktop app could stand still after Alt or F10 until Escape or a click. It goes on now.
 - A 6230, 7610 or 6600 stood still for good when the browser ended a part of it that runs on a second processor core. It
   starts again by itself now, with its memory as last saved, and says so.
-- Some phones, such as the 7250i, could stop at every start after a while. They now restart by themselves, as a real
-  one does.
+- After some use, the 7250i could stop at every start. It now restarts by itself, as a real one does.
 - The status bar shows less: the lights, the machine's time and its steps are now in the menu's Status section only.
 - The bar under the phone and the *View* menu are the same for every phone. *Immersive view* is called *Full screen*
   now.
