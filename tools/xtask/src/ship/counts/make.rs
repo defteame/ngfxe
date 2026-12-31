@@ -238,28 +238,38 @@ fn make(root: &Path, jobs: Option<&str>) -> Result<()> {
     std::fs::remove_dir_all(&work).with_context(|| format!("cannot remove {}", work.display()))
 }
 
-/// The [`PROGRAMS`] with counters in them, of every family; one after the other, since each takes 7 GB to link whole.
+/// The [`PROGRAMS`] with counters in them, of every family.
 fn counting(root: &Path, work: &Path) -> Result<[PathBuf; 3]> {
     let built = work.join("target");
     let apart = work.join("apart");
     std::fs::create_dir_all(&apart).with_context(|| format!("cannot create {}", apart.display()))?;
     for (program, of, _) in PROGRAMS {
-        let mut c = cargo();
-        c.current_dir(root)
-            .args(["build", "--locked", "--profile", PROFILE])
-            .args(of)
-            .arg(program)
-            .env("CARGO_TARGET_DIR", &built)
-            // nothing here reads it, and it makes the link long
-            .env(format!("CARGO_PROFILE_{}_DEBUG", PROFILE.to_uppercase()), "false")
-            .env_remove("RUSTFLAGS")
-            .env("CARGO_ENCODED_RUSTFLAGS", COUNTING);
+        let mut c = with_counters(root, &built, of, program);
         numbered(&mut c, &apart)?;
         if !c.status().context("cannot run cargo")?.success() {
             bail!("counts: `{program}` did not build with counters");
         }
     }
     Ok(PROGRAMS.map(|(p, _, dir)| built.join(PROFILE).join(dir).join(exe(p))))
+}
+
+/// Cargo's build of one of the [`PROGRAMS`]. The compiler puts its counters into a crate before any of the program is
+/// optimised as one whole, which `desktop` asks for and which takes ten minutes and 7 GB a program: without it a function
+/// is counted in the same form.
+fn with_counters(root: &Path, built: &Path, of: &[&str], program: &str) -> Command {
+    let mut c = cargo();
+    c.current_dir(root)
+        .args(["build", "--locked", "--profile", PROFILE])
+        .args(of)
+        .arg(program)
+        .env("CARGO_TARGET_DIR", built)
+        .env_remove("RUSTFLAGS")
+        .env("CARGO_ENCODED_RUSTFLAGS", COUNTING);
+    // the debug information, too: nothing here reads it, and it makes the link long
+    for (what, put) in [("LTO", "off"), ("DEBUG", "false")] {
+        c.env(format!("CARGO_PROFILE_{}_{what}", PROFILE.to_uppercase()), put);
+    }
+    c
 }
 
 fn scenario(root: &Path, ngfxe: &Path, s: &Scenario, jobs: Option<&str>) -> Command {
@@ -415,7 +425,7 @@ fn read(text: &str) -> Result<Vec<(String, u64, Vec<u64>)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Phone, Scene, Switches, phone, pressed, read, scene};
+    use super::{OF_BOTH, Phone, Scene, Switches, phone, pressed, read, scene, with_counters};
     use ngfxe_testkit::scratch::TempDir;
 
     #[test]
@@ -428,6 +438,18 @@ mod tests {
             ("1000:pen614.230:1008", "1016:pen614.227:992")
         );
         assert_eq!(got[63], "1992:pen614.60:16");
+    }
+
+    #[test]
+    fn a_program_with_counters_is_the_desktops_but_not_optimised_as_a_whole() {
+        let at = std::path::Path::new("built");
+        let c = with_counters(at, at, &OF_BOTH, "ngfxe");
+        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert!(args.windows(2).any(|w| w == ["--profile", "desktop"]), "{args:?}");
+        assert_eq!(args.last().map(String::as_str), Some("ngfxe"));
+        let put = |k: &str| c.get_envs().find(|(n, _)| *n == k).and_then(|(_, v)| v?.to_str());
+        assert_eq!(put("CARGO_PROFILE_DESKTOP_LTO"), Some("off"));
+        assert_eq!(put("CARGO_ENCODED_RUSTFLAGS"), Some("--cfg=ngfxe_counting"));
     }
 
     #[test]
