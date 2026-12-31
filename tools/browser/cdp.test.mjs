@@ -532,6 +532,7 @@ test("a web view's switches: its DevTools, a mouse, an unlimited frame clock, an
       "--disable-background-networking",
       "--disable-component-update",
       "--disable-frame-rate-limit",
+      "--mute-audio",
       "--disable-features=NetworkTimeServiceQuerying",
       '"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost, EXCLUDE ::1"',
     ].join(" "),

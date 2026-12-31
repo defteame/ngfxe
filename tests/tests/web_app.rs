@@ -10,7 +10,9 @@
 //! Each test skips loudly without its inputs: the web build, the die (`ngfxe_testkit::corpus::die_or_why`), Node
 //! (`NGFXE_NODE`) and Chrome (`NGFXE_CHROME`, else Chrome for Testing in the puppeteer cache, else an installed one);
 //! where a test needs them, Firefox (`NGFXE_FIREFOX`, found likewise), the gateway (`NGFXE_GATEWAY_EXE`), the firmware
-//! data roots (`NGFXE_FIRMWARES`, `NGFXE_CORPUS`) and openssl. Every browser runs with a throw-away profile.
+//! data roots (`NGFXE_FIRMWARES`, `NGFXE_CORPUS`) and openssl. Every browser runs with a throw-away profile, without a
+//! window and muted, so nobody at the computer notices it. The scenes that count frames or milliseconds (the skin editor's
+//! drag, the design system, the buzz) want a computer with processors to spare, not one nobody is at.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
