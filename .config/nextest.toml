@@ -9,6 +9,12 @@ nextest-version = { recommended = "0.9.91" }
 fail-fast = false
 slow-timeout = { period = "30s", terminate-after = 4 }
 
+# the application engine's boot ROM with no modem to answer, 1.6 s of the phone's time: 277 to 376 s loaded, once cut at
+# 600 s. Ahead of the next entry, whose ten minutes it would get by its binary's name: the first that fits counts.
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-omap1) & binary(boot) & test(=without_a_boot_command_the_loader_starts_after_four_statuses)"
+slow-timeout = { period = "60s", terminate-after = 30 }
+
 # Binaries that walk a firmware corpus or boot the flash images (skipped without them): on a loaded host they can take
 # minutes, so they get ten.
 [[profile.default.overrides]]
