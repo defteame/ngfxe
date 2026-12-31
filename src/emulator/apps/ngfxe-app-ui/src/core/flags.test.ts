@@ -2,7 +2,7 @@
 // The app's feature flags resolved: the order, the aliases, who may override what where, values skipped, the host
 // switches (the Rust's `flags::switches`, case for case), and the Page flag (the registry's kill switch) both ways.
 
-import { FAMILIES, FLAGS, type EnvFile } from "@ngfxe/core";
+import { FAMILIES, familyOfProduct, FLAGS, type EnvFile } from "@ngfxe/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { appleBrowser } from "../shared/lib/browser";
@@ -122,23 +122,26 @@ describe("the flags", () => {
     const webkit = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
     const safari = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${webkit} Version/26.2 Safari/605.1.15`;
     const iphone = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${webkit} Version/26.2 Mobile/15E148`;
-    const given = (family: string, userAgent: string, maxTouchPoints: number) => {
+    const given = (product: string, userAgent: string, maxTouchPoints: number) => {
       const place = secondCoreOn(
         resolveFlags("", null, null),
         false,
         false,
         appleBrowser({ userAgent, maxTouchPoints }),
       );
-      const of = FAMILIES.find((f) => f.name === family);
+      const of = FAMILIES.find((f) => f.name === familyOfProduct(product));
       return of?.secondIn.some((p) => p === place);
     };
-    expect(given("upp-omap1", safari, 0)).toBe(true);
-    // an iPad asks for a computer's pages and calls itself a Mac: its touch points tell
-    expect(given("upp-omap1", safari, 5)).toBe(false);
-    expect(given("upp-omap1", iphone, 5)).toBe(false);
-    expect(given("upp-omap1", iphone.replace("iPhone;", "iPad;"), 5)).toBe(false);
+    for (const product of ["RA-2", "RM-12"]) {
+      expect(given(product, safari, 0)).toBe(true);
+      // an iPad asks for a computer's pages and calls itself a Mac: its touch points tell
+      expect(given(product, safari, 5)).toBe(false);
+      expect(given(product, iphone, 5)).toBe(false);
+      expect(given(product, iphone.replace("iPhone;", "iPad;"), 5)).toBe(false);
+    }
     // the 6230 has one there as before, the 7610 and the 6600 none
-    expect([given("tiku", safari, 0), given("tiku", safari, 5), given("wd2", safari, 0)]).toEqual([true, false, false]);
+    expect([given("RH-12", safari, 0), given("RH-12", safari, 5)]).toEqual([true, false]);
+    expect([given("RH-51", safari, 0), given("NHL-10", safari, 0)]).toEqual([false, false]);
   });
 
   it("pass over a value that is not the flag's, and an unknown key", () => {
