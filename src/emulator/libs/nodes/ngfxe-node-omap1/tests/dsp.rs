@@ -299,6 +299,8 @@ enum Mpu {
     Looks,
     /// The same, and it asks the mailboxes' register after each eighth look.
     LooksAndAsks,
+    /// It counts in the SDRAM's halfword at `0x1020`, and with each second number in that at `0x80` too, a while later.
+    Counts,
 }
 
 /// The same beside an MPU that waits as `mpu` says.
@@ -383,11 +385,37 @@ fn start_beside(mpu: Mpu, program: &[u8], counted: u8) -> Start {
         ]);
         code
     };
+    let counts = [
+        0xE59F_004C, // LDR r0, =SDRAM_BASE + 0x80
+        0xE59F_304C, // LDR r3, =SDRAM_BASE + 0x1020
+        0xE3A0_2000, // MOV r2, #0
+        0xEE11_1F10, // MRC p15, 0, r1, c1, c0, 0
+        0xE381_1A01, // ORR r1, r1, #0x1000: the instructions' cache on
+        0xEE01_1F10, // MCR p15, 0, r1, c1, c0, 0
+        0xE282_2001, // ADD r2, r2, #1
+        0xE1C3_20B0, // STRH r2, [r3]
+        0xE3A0_1014, // MOV r1, #20
+        0xE251_1001, // SUBS r1, r1, #1
+        0x1AFF_FFFD, // BNE to the SUBS
+        0xE282_2001, // ADD r2, r2, #1
+        0xE1C3_20B0, // STRH r2, [r3]
+        0xE3A0_100F, // MOV r1, #15
+        0xE251_1001, // SUBS r1, r1, #1
+        0x1AFF_FFFD, // BNE to the SUBS
+        0xE1C0_20B0, // STRH r2, [r0]
+        0xE3A0_1F4B, // MOV r1, #300
+        0xE251_1001, // SUBS r1, r1, #1
+        0x1AFF_FFFD, // BNE to the SUBS
+        0xEAFF_FFF0, // B to the first ADD
+        SDRAM_BASE + 0x80,
+        SDRAM_BASE + 0x1020,
+    ];
     let (code, on_mail) = match mpu {
         Mpu::Polls => (bytes(&polls), ON_MAIL),
         Mpu::Asks => (bytes(&asks), ON_MAIL),
         Mpu::Looks => (bytes(&looks), ON_MAIL),
         Mpu::LooksAndAsks => (bytes(&looks_and_asks()), ON_MAIL),
+        Mpu::Counts => (bytes(&counts), ON_MAIL),
         // STR r6, [r5, #4]
         Mpu::Sleeps => (bytes(&sleeps(0xE585_6004)), ON_MAIL_LATE),
         // MCR p15, 0, r0, c7, c0, 4
@@ -1866,6 +1894,58 @@ fn two_words_of_the_dma_keep_their_order_beside_an_mpu_that_brings_the_dsp_forwa
             "line:16384 made after.0 tries.0 lead.1",
         ],
     );
+}
+
+/// The DSP clears its cache, looks at a word of the SDRAM, calls a function there, and looks at that word for longer. The
+/// MPU changes the word twice, which sends a DSP that is ahead back twice, and then the function's number. The DSP had
+/// called the function on the way it left, with no clear since: it takes in the number that stands there at the call.
+#[test]
+fn code_taken_in_on_a_way_left_is_taken_in_again() {
+    const END: Time = Time(9_000_000);
+    let start = || {
+        let mut program = vec![0x46, 0x52]; // BCLR C54CM
+        let top = program.len();
+        program.extend([0x46, 0xD7]); // BSET CACLR
+        for reads in [16, 32] {
+            for _ in 0..reads {
+                program.extend([
+                    0xA9, 0x31, 0x08, 0x08, 0x10, // MOV *(#080810h), AR1
+                    0x0C, 0x02, 0x57, // RPT #599
+                    0x20, // NOP
+                ]);
+            }
+            if reads == 16 {
+                program.extend([0x6C, 0x10, 0x00, 0x80]); // CALL #100080h
+            }
+        }
+        let [h, l] = (top as i16 - program.len() as i16 - 3).to_be_bytes();
+        program.extend([0x06, h, l]); // B to the BSET
+        let mut start = start_beside(Mpu::Counts, &program, 9);
+        // ADD #0, *(#002800h) and RET: with no conversion an instruction's 32 bits have the MPU's value
+        start
+            .pieces
+            .push((SDRAM_BASE + 0x80, bytes(&[0xF731_0000, 0x0028_0048, 0x0420_2020])));
+        let_go(support::node_of(start), true)
+    };
+    let mut plain = start();
+    run(&mut plain, END);
+    assert!(half(&plain, RAM + 0x5000) != 0, "the numbers' sum");
+    let whole = saved(&mut plain);
+    let mut wrong = Vec::new();
+    for words in [
+        "line:16384 made after.0 tries.0 lead.100",
+        "line:16384 made after.0 tries.0 lead.100 home.3",
+        "line:16384 made after.0 tries.0 lead.100 random.7",
+        "shared:3 made after.0 tries.0 lead.100",
+        "turns lead.100",
+    ] {
+        let mut n = ahead(start, words);
+        run(&mut n, END);
+        if saved(&mut n) != whole {
+            wrong.push(format!("\"{words}\": {:?}", n.two_cores_lines()));
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.

@@ -190,6 +190,8 @@ pub(crate) struct Log {
     gone: (u64, u64),
     /// The program's bytes were taken from outside since the DSP came.
     pub(crate) fetched: bool,
+    /// ... the last ones, by the notes' time: when the core's run began in which they were.
+    took: Option<Time>,
     /// The pieces outside that the decoded code came from ([`PIECE`]), and whether one stands otherwise since.
     code: BTreeSet<u32>,
     turned: bool,
@@ -218,6 +220,7 @@ impl Log {
             old_bytes: Vec::new(),
             gone: (0, 0),
             fetched: false,
+            took: None,
             code: BTreeSet::new(),
             turned: false,
         }
@@ -432,10 +435,12 @@ impl Fab {
 
     /// The program's `len` bytes about `at` of `store` were taken in.
     pub(crate) fn note_fetch(&mut self, store: StoreId, lo: u32, hi: u32) {
+        let t = self.d.side.at;
         if store != self.dsp_ram
             && let Some(l) = self.log.as_deref_mut()
         {
             l.fetched = true;
+            l.took = l.took.max(Some(t));
             l.code.extend(
                 (lo..hi)
                     .step_by(PIECE)
@@ -884,7 +889,10 @@ impl Ahead {
     pub(crate) fn makes(&mut self) -> bool {
         self.log().muted = true;
         let more = crate::dsp_xlat::blocks_made(&mut self.fab);
-        self.log().muted = false;
+        let l = self.log();
+        l.muted = false;
+        // nobody was told of their code: it is taken in again when they run
+        l.turned |= l.took.take().is_some();
         self.unreads();
         more
     }
@@ -950,6 +958,9 @@ impl Ahead {
         }
         // the machine has not carried that out: it comes, and is noted, after this way
         self.fab.holds = at.owed.unwrap_or(Time::NEVER);
+        // the notes of what it took in past there go: that is taken in, and noted, again. A run is a stride at most
+        let l = self.log();
+        l.turned |= l.took.take_if(|t| t.0 + STRIDE > at.ran.0).is_some();
         self.restore();
         let l = self.log();
         (l.muted, l.wants) = (true, None);
