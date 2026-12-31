@@ -799,7 +799,7 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
     `SessionInputs::speed`;
   - the WD2 node's, by the same switches, and the OMAP1510 node's two translators, by the switches `mpu-xlat` and
     `app-dsp-xlat`: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a setting given explicitly
-    wins. In a browser `xlat-jumps`, set before them, lets their blocks go straight on into blocks of other generated
+    wins. In Chromium `xlat-jumps`, set before them, lets their blocks go straight on into blocks of other generated
     functions (`ngfxe-xlat-wasm`'s `WasmOptions::through`);
   - a DSP's own core, by a switch of the TIKU node's and one of the WD2 node's, on in the apps: used where the host
     lends a core: a computer with four logical processors at the least and, in a browser, a page that can share

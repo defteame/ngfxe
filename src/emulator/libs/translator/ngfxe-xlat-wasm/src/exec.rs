@@ -524,6 +524,15 @@ enum Lowered {
     Frag(Frag),
 }
 
+/// Whether blocks go straight on into other functions in the browser of this user agent ([`WasmOptions::through`]): in
+/// Chromium, where it was measured to gain, and where no browser is named (Node, the measurements'). Not in Firefox nor
+/// in WebKit, which is Safari and every browser of an iPhone; Chromium's names `AppleWebKit/` too, beside `Chrome/`.
+#[cfg(any(test, all(target_arch = "wasm32", target_os = "unknown")))]
+pub(crate) fn jumps_in(agent: &str) -> bool {
+    let chromium = agent.contains("Chrome/") || agent.contains("Chromium/");
+    chromium || !(agent.contains("AppleWebKit/") || agent.contains("Firefox/"))
+}
+
 impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     /// An executor over `host`.
     pub fn new(host: H, opts: WasmOptions) -> WasmExec<G, H> {
@@ -2432,6 +2441,41 @@ mod tests {
         assert!(regroups && !has(&module));
         let (asked, regroups, module) = made(true, true);
         assert!(asked.through && !regroups && has(&module));
+    }
+
+    /// The browsers whose blocks go straight on into other functions, by their user agents.
+    #[test]
+    fn chromium_and_node_have_the_jumps_by_their_user_agents() {
+        const APPLE: &str = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
+        for (system, rest, has) in [
+            ("Windows NT 10.0; Win64; x64", "Chrome/143.0.0.0 Safari/537.36", true),
+            ("X11; Linux x86_64", "HeadlessChrome/143.0.0.0 Safari/537.36", true),
+            (
+                "Macintosh; Intel Mac OS X 10_15_7",
+                "Version/26.0 Safari/605.1.15",
+                false,
+            ),
+            (
+                "iPhone; CPU iPhone OS 18_7 like Mac OS X",
+                "CriOS/143.0 Mobile/15E148 Safari/604.1",
+                false,
+            ),
+            (
+                "iPhone; CPU iPhone OS 18_7 like Mac OS X",
+                "FxiOS/146.0 Mobile/15E148 Safari/604.1",
+                false,
+            ),
+        ] {
+            assert_eq!(
+                jumps_in(&alloc::format!("Mozilla/5.0 ({system}) {APPLE} {rest}")),
+                has,
+                "{rest}"
+            );
+        }
+        assert!(!jumps_in(
+            "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"
+        ));
+        assert!(jumps_in("Node.js/25") && jumps_in(""));
     }
 
     /// An engine without tail calls gets modules without one, the same as with the links left to the run; the blocks

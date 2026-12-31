@@ -47,7 +47,7 @@ use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::guest::Guest;
 use wasm_bindgen::{JsCast, JsValue};
 
-use crate::exec::{Host, Submit};
+use crate::exec::{Host, Submit, jumps_in};
 use crate::lower::{IMPORT_MODULE, IMPORTED_FUNCS, JUMP_FUNC, TABLE, export_name, jumper};
 use crate::maker_hook::MakerHook;
 
@@ -269,11 +269,12 @@ impl<G: Guest> JsHost<G> {
     }
 
     /// This host with the jump into another function among its imports ([`jumper`]), for an executor that follows links
-    /// there ([`crate::exec::WasmOptions::through`]). As it was where the engine refuses the jump's module (one without
-    /// tail calls does): the executor's run follows those links then.
+    /// there ([`crate::exec::WasmOptions::through`]). As it was in the browsers that go without it ([`jumps_in`]), and
+    /// where the engine refuses the jump's module (one without tail calls does): the executor's run follows those links
+    /// then.
     #[must_use]
     pub fn with_jumps(mut self) -> JsHost<G> {
-        self.jumps = self.tail_calls && self.import_jump().is_ok();
+        self.jumps = self.tail_calls && jumps_in(&user_agent()) && self.import_jump().is_ok();
         self
     }
 
@@ -319,6 +320,15 @@ impl<G: Guest> JsHost<G> {
         }
         Ok(base)
     }
+}
+
+/// The browser's user agent as this worker's global scope gives it; empty where it names none.
+fn user_agent() -> alloc::string::String {
+    Reflect::get(&js_sys::global(), &"navigator".into())
+        .and_then(|n| Reflect::get(&n, &"userAgent".into()))
+        .ok()
+        .and_then(|a| a.as_string())
+        .unwrap_or_default()
 }
 
 impl<G: Guest> Host<G> for JsHost<G> {
