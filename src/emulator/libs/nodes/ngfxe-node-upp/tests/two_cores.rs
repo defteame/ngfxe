@@ -98,6 +98,7 @@ macro_rules! in_every_way {
 
 in_every_way! {
     both_find_what_the_steps_give_them
+    the_mcu_s_dma_requests_leave_it_there
     a_frame_wakes_it_there
     its_mail_finds_the_mcu
     a_bank_it_holds_brings_it_home
@@ -206,6 +207,31 @@ fn both_find_what_the_steps_give_them(way: &[&str]) {
     let by_turns = way.contains(&TURNS);
     assert!(!by_turns || s.backs[1] + s.backs[10] > 0, "it had been ahead: {s:?}");
     assert!(s.batches > 10 && s.accesses > s.eager.iter().sum::<u64>(), "{s:?}");
+}
+
+/// The MCU routes its DMA's requests each turn, by two words this CTSI has and two it has not: the DSP is not set back for
+/// them. One that reads the first word still finds in it what the steps give it.
+fn the_mcu_s_dma_requests_leave_it_there(way: &[&str]) {
+    let code = |m: &mut Asm, at: Places| {
+        m.lit(12, CTSI + 0x100);
+        mcu(m, at, 200, &|m| {
+            meets(m);
+            m.op(0xE1CC_50BA) // STRH r5, [r12, #0x0A]
+                .op(0xE1CC_50BC) // STRH r5, [r12, #0x0C]
+                .op(0xE1CC_52BA) // STRH r5, [r12, #0x2A]
+                .op(0xE1CC_52BC); // STRH r5, [r12, #0x2C]
+        });
+    };
+    let (_, s) = same(way, &|| build(&code, &looped(&turn)), &[2_001, 40_009]);
+    out(&s, 40_009);
+    assert_eq!(s.backs[10], 0, "{s:?}");
+    let reads = looped(&|p| {
+        turn(p);
+        from_port(p, CTSI0 + dsp::MCUDMAIRSR1 / 2, 0x2024);
+    });
+    let (n, s) = same(way, &|| build(&code, &reads), &[2_001, 40_009]);
+    assert!(own(&n, 0x2024) > 20, "it met the word: {}", own(&n, 0x2024));
+    assert!(way != WAYS[0] || s.backs[0] > 0, "it had been ahead: {s:?}");
 }
 
 /// The DSP waiting for the codec's frames in its `IDLE`.

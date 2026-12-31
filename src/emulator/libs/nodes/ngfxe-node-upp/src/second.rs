@@ -403,7 +403,8 @@ fn is_source(off: u32) -> bool {
 }
 
 /// Whether the MCU's store at `off` of block `dev`, one that goes with the DSP, moves nothing the DSP can see but by a
-/// source word or its lines: the CTSI's masks, depths and timer of the MCU's own, a source acknowledged.
+/// source word or its lines: the CTSI's masks, depths and timer of the MCU's own, a source acknowledged, a request of the
+/// MCU's DMA routed (a latch, and a DSP that reads it is told as of any register), a halfword with no register.
 pub(crate) fn mcu_alone(dev: DevId, off: u32) -> bool {
     let off = off & !1;
     dev == id::CTSI
@@ -411,6 +412,9 @@ pub(crate) fn mcu_alone(dev: DevId, off: u32) -> bool {
             || off == ctsi::MTITR
             || off == ctsi::IMMR
             || off == ctsi::FMMR
+            || off == dsp::MCUDMAIRSR1
+            || off == dsp::MCUDMAIRSR2
+            || dsp::row_at(off).is_none()
             || (off >= ctsi::imsr(0) && off <= ctsi::imcr(GROUPS as u32 - 1)))
 }
 

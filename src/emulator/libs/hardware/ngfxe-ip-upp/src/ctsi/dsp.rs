@@ -103,6 +103,10 @@ pub const RTC_TX: u16 = 1 << 2;
 pub const DSTR: u32 = 0x00E2;
 /// `CTSIHRFTCLR`: likewise.
 pub const HRFTCLR: u32 = 0x00F8;
+/// `CTSIMCUDMAIRSR1`: a request of the MCU's DMA routed, a latch no model reads.
+pub const MCUDMAIRSR1: u32 = 0x010A;
+/// `CTSIMCUDMAIRSR2`: likewise.
+pub const MCUDMAIRSR2: u32 = 0x010C;
 
 /// The MCU's bits of `CTSIDSPCCSR1/CCCR1`: bit 3 the IrDA block's clock, bit 4 the FBUS UART's sleep clock \[C\]. The
 /// pair does not enforce this; the DSP sets bit 4 too (its FBUS handler).
