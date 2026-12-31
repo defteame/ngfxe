@@ -805,8 +805,8 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
     functions (`ngfxe-xlat-wasm`'s `WasmOptions::through`);
   - a DSP's own core, by a switch of the TIKU node's and one of the WD2 node's, on in the apps: used where the host
     lends a core: a computer with four logical processors at the least and, in a browser, a page that can share
-    memory: in a computer's Chromium and Firefox for every phone; on Android and in Safari on a Mac for the 6230
-    (`@ngfxe/core`'s `src/families.ts` says why); in no other browser yet;
+    memory: in a computer's Chromium for every phone; in Firefox there for every phone; on Android for the 6230; in
+    Safari on a Mac for the 6230 (`@ngfxe/core`'s `src/families.ts` says why); in no other browser yet;
   - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`), the TIKU C-DSP's on its timing
     counter by the switch `dsp-waits`, its DSPs' repeated copies and fills by `dsp-moves`;
   - the DSP's translator by `SessionInputs::dsp_interpret`.

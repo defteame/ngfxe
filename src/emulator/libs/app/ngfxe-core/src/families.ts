@@ -41,8 +41,9 @@ export interface Family {
    *  been run that way there. The 6230 has been in Safari's WebKit on a Mac: the same state at the end, and a call in
    *  real time that one worker does not hold. All three have been in Firefox on a computer: the same state at the end,
    *  and more of a call's sound, for the 6230 by far the most. Neither on Android nor in Safari for a 7610 or 6600:
-   *  theirs takes about 220 MB of memory. On an iPhone or iPad (`"ios"`) and in Firefox on Android no phone has been
-   *  run that way yet. */
+   *  theirs takes about 220 MB of memory. The 9500 and the 7710 have been run that way in Firefox on a computer, with a
+   *  second worker for the modem's DSP. On an iPhone or iPad (`"ios"`) and in Firefox on Android no phone has been run
+   *  that way yet. */
   readonly secondIn: readonly SecondPlace[];
   /** The logical processors a computer has at the least where its phones have one; left out, as many as ./second.ts
    *  wants for any. */
@@ -68,7 +69,7 @@ export const FAMILIES: readonly Family[] = [
     table: uppOmap1 as Support,
     flag: "models.early",
     nand: "system",
-    secondIn: [],
+    secondIn: ["firefox"],
     leastCores: CORES_FOR_SEVERAL,
   },
 ];
