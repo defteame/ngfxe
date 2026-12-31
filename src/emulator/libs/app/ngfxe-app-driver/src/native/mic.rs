@@ -29,7 +29,7 @@ pub struct MicInfo {
 }
 
 /// The name of a device.
-fn name_of(d: &cpal::Device) -> String {
+pub(super) fn name_of(d: &cpal::Device) -> String {
     d.description()
         .map_or_else(|_| "an unnamed microphone".to_owned(), |x| x.to_string())
 }

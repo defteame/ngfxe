@@ -61,7 +61,7 @@ use ngfxe_app_driver::native::files_helper;
 #[cfg(not(feature = "test-host"))]
 use ngfxe_app_driver::native::{Ask, Pick};
 use ngfxe_app_driver::native::{
-    Dialogs, ImageDefaults, NativeCore, Options, Outlet, Roots, Window, image_key, portable,
+    Dialogs, ImageDefaults, NativeCore, Options, Outlet, Roots, SoundTo, Window, image_key, portable,
 };
 use ngfxe_bytes::percent;
 use ngfxe_update::links;
@@ -384,6 +384,8 @@ struct Cli {
     image: Option<PathBuf>,
     /// Its page parameters: scale, look, skin, views.
     params: Vec<(&'static str, String)>,
+    /// The output the phones' sound goes to: the default one; in the test host silence, or `--sound-to NAME`'s.
+    sound_to: SoundTo,
 }
 
 /// A query parameter's value, percent-encoded (every byte but the unreserved ones).
@@ -406,6 +408,11 @@ fn cli() -> Result<Cli, String> {
     let mut data: Option<PathBuf> = ngfxe_app_driver::native::roots::env_path("NGFXE_DESKTOP_DATA");
     let mut beside = false;
     let (mut keymap, mut image, mut params) = (None, None, Vec::new());
+    let mut sound_to = if cfg!(feature = "test-host") {
+        SoundTo::Silence
+    } else {
+        SoundTo::Default
+    };
     let value = |args: &mut std::iter::Skip<std::env::ArgsOs>, flag: &str| -> Result<String, String> {
         args.next()
             .map(|v| v.to_string_lossy().into_owned())
@@ -452,6 +459,9 @@ fn cli() -> Result<Cli, String> {
                 }
                 params.push(("views", v));
             }
+            "--sound-to" if cfg!(feature = "test-host") => {
+                sound_to = SoundTo::Named(value(&mut args, "--sound-to")?);
+            }
             "-h" | "--help" => return Err(USAGE.to_owned()),
             s if s.starts_with('-') => {
                 return Err(format!(
@@ -483,6 +493,7 @@ fn cli() -> Result<Cli, String> {
         keymap,
         image,
         params,
+        sound_to,
     })
 }
 
@@ -718,6 +729,7 @@ fn main() -> std::process::ExitCode {
         images: image_defaults(),
         page_file: Some(page_file),
         files: files_program(),
+        sound_to: cli.sound_to,
         ..Options::new(roots, true)
     };
     let builder = tauri::Builder::default()

@@ -145,6 +145,18 @@ impl HostKind {
     };
 }
 
+/// Which of the host's outputs a phone's sound goes to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SoundTo {
+    /// The default one, followed as it changes.
+    #[default]
+    Default,
+    /// The default one, opened and fed as ever and given zeros: an end-to-end test's, which nobody hears.
+    Silence,
+    /// The one of this name, as the audio system gives it, and no other.
+    Named(String),
+}
+
 /// How a core starts.
 #[derive(Clone)]
 pub struct Options {
@@ -157,6 +169,8 @@ pub struct Options {
     /// Where the machine is too slow for a phone, its sound is made longer, its pitch as it was, in place of torn: for a
     /// host whose machines often are. While it keeps up nothing is changed.
     pub stretches_sound: bool,
+    /// The output that sound goes to.
+    pub sound_to: SoundTo,
     /// The shell's own file dialogs ([`NoDialogs`]: none).
     pub dialogs: Arc<dyn Dialogs>,
     /// The shell's window, closed when the page answers a close it asked ([`NoWindow`]: none).
@@ -200,6 +214,7 @@ impl Options {
             roots,
             sound,
             stretches_sound: false,
+            sound_to: SoundTo::Default,
             dialogs: Arc::new(NoDialogs),
             window: Arc::new(NoWindow),
             keymap: None,
@@ -221,6 +236,7 @@ impl core::fmt::Debug for Options {
             .field("host", &self.host.app)
             .field("roots", &self.roots)
             .field("sound", &self.sound)
+            .field("sound_to", &self.sound_to)
             .field("keymap", &self.keymap)
             .field("image", &self.image)
             .field("sounds", &self.sounds)

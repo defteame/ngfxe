@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
+use crate::native::SoundTo;
 use crate::native::output::{Output, Outputs};
 use crate::native::resample::{Heard, RING_MS, Steered, resync_excess};
 use crate::native::stretch::Stretch;
@@ -518,12 +519,13 @@ struct Speakers {
     shared: Arc<AudioShared>,
     /// [`crate::native::Options::stretches_sound`].
     stretches: bool,
+    to: SoundTo,
 }
 
 /// A ring, its producer's end and its output's end, the default device's stream being opened. A computer without a
 /// device runs silent until it has one ([`crate::native::output`]). `beside`: what other programs' sound asks of it; `stretches`:
-/// [`crate::native::Options::stretches_sound`].
-pub(crate) fn start(beside: Arc<Beside>, stretches: bool) -> (AudioSink, Output) {
+/// [`crate::native::Options::stretches_sound`]; `to`: another output than the default, or silence.
+pub(crate) fn start(beside: Arc<Beside>, stretches: bool, to: SoundTo) -> (AudioSink, Output) {
     let (producer, consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
     let shared = Arc::new(AudioShared {
         beside,
@@ -533,6 +535,7 @@ pub(crate) fn start(beside: Arc<Beside>, stretches: bool) -> (AudioSink, Output)
         consumer: Arc::new(Mutex::new(consumer)),
         shared: Arc::clone(&shared),
         stretches,
+        to,
     };
     let sink = AudioSink {
         producer,
@@ -547,9 +550,17 @@ pub(crate) fn start(beside: Arc<Beside>, stretches: bool) -> (AudioSink, Output)
 
 impl Outputs for Speakers {
     fn open(&self, number: u32) -> Result<Box<dyn Any>, String> {
-        let device = cpal::default_host()
-            .default_output_device()
-            .ok_or_else(|| "no default output device".to_owned())?;
+        let host = cpal::default_host();
+        let device = match &self.to {
+            SoundTo::Default | SoundTo::Silence => host
+                .default_output_device()
+                .ok_or_else(|| "no default output device".to_owned())?,
+            SoundTo::Named(name) => host
+                .output_devices()
+                .map_err(|e| format!("the audio system lists no outputs: {e}"))?
+                .find(|d| crate::native::mic::name_of(d) == *name)
+                .ok_or_else(|| format!("no output named {name}"))?,
+        };
         let supported = device
             .default_output_config()
             .map_err(|e| format!("no default output config: {e}"))?;
@@ -564,9 +575,9 @@ impl Outputs for Speakers {
             self.stretches.then(Stretch::new),
         );
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, config, number, fill, &self.shared)?,
-            SampleFormat::I16 => build::<i16>(&device, config, number, fill, &self.shared)?,
-            SampleFormat::U16 => build::<u16>(&device, config, number, fill, &self.shared)?,
+            SampleFormat::F32 => build::<f32>(&device, config, number, fill, self)?,
+            SampleFormat::I16 => build::<i16>(&device, config, number, fill, self)?,
+            SampleFormat::U16 => build::<u16>(&device, config, number, fill, self)?,
             other => return Err(format!("unsupported sample format {other:?}")),
         };
         stream.play().map_err(|e| format!("cannot start the stream: {e}"))?;
@@ -579,8 +590,10 @@ fn build<T: SizedSample + FromSample<f32>>(
     config: cpal::StreamConfig,
     number: u32,
     mut fill: impl FnMut(&mut [Heard], Instant) + Send + 'static,
-    shared: &Arc<AudioShared>,
+    speakers: &Speakers,
 ) -> Result<cpal::Stream, String> {
+    let shared = &speakers.shared;
+    let silent = speakers.to == SoundTo::Silence;
     let channels = usize::from(config.channels.max(1));
     let mut heard = vec![[0.0f32; 2]; 16_384];
     let errors = Arc::clone(shared);
@@ -602,6 +615,9 @@ fn build<T: SizedSample + FromSample<f32>>(
                 fill(&mut heard[..frames], Instant::now());
                 beside.leave(&mut heard[..frames]);
                 write(data, channels, &heard[..frames]);
+                if silent {
+                    data.fill(T::EQUILIBRIUM);
+                }
             },
             move |err| errors.reported(number, err.kind(), &err.to_string()),
             None,

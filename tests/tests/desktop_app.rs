@@ -6,14 +6,18 @@
 //! shell's `test_host` answers dialogs, drags and the window's close for the page; every file a test hands it is made
 //! here, outside the repository.
 //!
+//! Nobody at the computer notices a run, so it needs no quiet hour: node and all it starts are on a Windows desktop of
+//! their own (`ngfxe_testkit::own_desktop`: no window on the screen, no focus taken), and the test host's phones and its
+//! web view play silence. On that desktop the page has the focus and draws at the rate it does on the shown one.
+//!
 //! Each test skips loudly without its inputs: the shell (`NGFXE_DESKTOP_EXE`, built by `cargo xtask validate`'s
 //! desktop step or by `cargo build -p ngfxe-desktop --features test-host` with `NGFXE_DESKTOP_APP`), WebView2
 //! (Windows), Node (`NGFXE_NODE`), the dies (`ngfxe_testkit::corpus::die_or_why`; the editor tests need none) and, for
 //! the installer build, the firmware roots (`NGFXE_FIRMWARES`). `NGFXE_CONTENT_KEEP` names a folder to keep screens in.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
+use ngfxe_testkit::own_desktop;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::skip::skip;
 
@@ -109,7 +113,7 @@ fn remove(root: &Path) {
 fn e2e(test: &str, inp: &Inputs, extra: &[String], tests: &[&str]) -> Vec<serde_json::Value> {
     let script = repo_root().join("src/emulator/apps/ngfxe-app-ui/test/desktop-e2e.mjs");
     let port = free_port().to_string();
-    let out = Command::new(&inp.node)
+    let out = own_desktop::command(&repo_root(), &inp.node)
         .arg(&script)
         .args(["--exe", &inp.exe.display().to_string()])
         .args(["--data", &inp.data.display().to_string()])
@@ -632,7 +636,7 @@ fn a_second_start_shows_the_window_already_open_or_says_why_not_in_the_desktop_a
     let image = inp.root.join("any.nor");
     std::fs::write(&image, premade::synthetic_die(1 << 16, 3)).expect("the image");
     let s = |p: &Path| p.display().to_string();
-    let out = Command::new(&inp.node)
+    let out = own_desktop::command(&repo_root(), &inp.node)
         .arg(repo_root().join("src/emulator/apps/ngfxe-app-ui/test/desktop-one-copy.mjs"))
         .args(["--exe", &s(&inp.exe), "--data", &s(&inp.data), "--image", &s(&image)])
         .args(["--other", &s(&inp.root.join("other"))])

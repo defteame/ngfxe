@@ -2343,7 +2343,8 @@ pub(super) static STEPS: &[Row] = &[
         }),
     ).gui(),
     // the shell built with the tier's host (`profile.gate`, `test-host`: its dialogs answered from a script), its page
-    // driven in WebView2 over the DevTools protocol with the web tier's helpers
+    // driven in WebView2 over the DevTools protocol with the web tier's helpers; on a desktop of its own and silent, so
+    // it runs while somebody works at the computer
     Row::new(
         "desktop-app",
         "desktop app: end to end in WebView2 (desktop_app: a phone, the dialogs, a skin, content and drags, \
@@ -2376,7 +2377,7 @@ pub(super) static STEPS: &[Row] = &[
         }),
     ).gui(),
     // built with the tier's host, its page driven in WebView2: a deep link, Open…, a drop, an export and one refused
-    // inside the work tree, the recent list after a restart
+    // inside the work tree, the recent list after a restart; on a desktop of its own
     Row::new(
         "desktop-studio",
         "desktop studio: end to end in WebView2 (desktop_studio: a deep link, dialogs, a drop, exports, recent)",

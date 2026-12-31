@@ -3,14 +3,14 @@
 //! The firmware studio's desktop program end to end (`docs/architecture/apps.md#the-firmware-tools-and-their-studio`):
 //! `ngfxe-fw-studio` with its `test-host` feature, driven in WebView2 over the DevTools Protocol by
 //! `src/firmware-tools/apps/ngfxe-fw-studio-ui/test/studio-desktop-e2e.mjs`, over synthesised fixtures (`synth_die`)
-//! in scratch folders. The program's `test_host` answers dialogs and drops for the page.
+//! in scratch folders. The program's `test_host` answers dialogs and drops for the page. It all runs on a Windows desktop
+//! of its own (`ngfxe_testkit::own_desktop`), so nobody at the computer notices it.
 //!
 //! Skips loudly without the program (`NGFXE_STUDIO_EXE`, built by `cargo xtask validate`'s desktop step or by
 //! `cargo build -p ngfxe-fw-studio --features test-host` with `NGFXE_DESKTOP_APP`), WebView2 (Windows) or Node
 //! (`NGFXE_NODE`).
 
-use std::process::Command;
-
+use ngfxe_testkit::own_desktop;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 
@@ -50,7 +50,7 @@ fn the_studio_program_explores_and_exports_on_the_desktop() {
     std::fs::copy(&die, rev.join("final.nor")).expect("the cache's die");
     let (data, out) = (tmp.path().join("data"), tmp.path().join("out"));
     std::fs::create_dir_all(&out).expect("the exports' folder");
-    let o = Command::new(&node)
+    let o = own_desktop::command(&repo_root(), &node)
         .arg(repo_root().join("src/firmware-tools/apps/ngfxe-fw-studio-ui/test/studio-desktop-e2e.mjs"))
         .arg("--exe")
         .arg(&exe)

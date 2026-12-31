@@ -22,6 +22,9 @@
 //! - **Commands and skin pictures**: the page's commands (`core_post`) counted by type, and the core's answers for an
 //!   imported skin's pictures (blobs sent, refusals, the last of each), so a picture never shown says whether it was
 //!   asked for, sent or refused.
+//! - **Sound**: a phone's sound goes the whole way to the computer's output, opened and fed at its own rate, and plays as
+//!   zeros, so a test is heard by nobody. `--sound-to NAME` on the command line plays it on that output instead (a virtual
+//!   one), for a check that records it.
 //! - **Focus**: each time the main window loses it, the foreground's program and title (`crate::foreground`; the last
 //!   eight), so a scene whose menu closed on a blur says what took it; and a focus steal on request (`steal_focus`: the
 //!   host's own small window shown in front and focused, then hidden and the focus given back), which Windows does not
