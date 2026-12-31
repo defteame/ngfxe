@@ -48,10 +48,10 @@ filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts))
 slow-timeout = { period = "60s", terminate-after = 21 }
 
 # the translator in lockstep with the interpreter on the other synthetic programs, by binary: which test is slowest
-# moves with load (up to 143 s)
+# moves with load; up to 107 s of processor time alone, four cut at 480 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts))"
-slow-timeout = { period = "60s", terminate-after = 8 }
+slow-timeout = { period = "60s", terminate-after = 24 }
 
 # the 7610's MCU ahead of the DSP, its writes that ring nothing and its DSP on a core of its own, with a Bluetooth
 # headset's voice too, beside the run by steps, by binary: up to 229 s loaded, eight cut at 120 s
@@ -119,9 +119,30 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(ngfxe-tests) & binary(desktop_core) & test(=a_first_sessions_snapshot_outlives_its_flash_image)"
 slow-timeout = { period = "60s", terminate-after = 15 }
 
-# two phones that fail in three sessions each, and the captures they keep: up to 129 s loaded, cut at 120 s
+# two phones that fail in three sessions each, and the captures they keep: 97 s of processor time alone, cut at 420 s
+# loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-tests) & binary(desktop_core) & test(=a_phone_that_fails_again_keeps_its_newest_two_captures)"
+slow-timeout = { period = "60s", terminate-after = 21 }
+
+# random hands on every phone's keys: 23 s of processor time alone, cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(ui_hands) & test(=random_hands_lose_no_key)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# contacts synchronised with phones that hold up to 501 of them: 32 s of processor time alone, cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-syncml) & binary(session) & test(=a_phone_whose_contacts_are_known_gets_what_is_new)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the key map's part of the fuzz targets' short run: 22 s of processor time alone, cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-fuzz) & binary(smoke) & test(=keymap)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# a takedown on a copy of the catalog's facts and pictures: 17 s of processor time alone, cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-catalog-facts) & binary(withdraw) & test(=a_takedown_with_variants_is_refused_then_done)"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
 # the web core's phone whose files the browser deletes, four ways one after another: 105 s alone on an unoptimised page,
