@@ -120,9 +120,9 @@ pub struct Computer {
 /// compiler's and the app's.
 const CORES_FOR_ONE: usize = 4;
 
-/// The logical processors a computer has for a phone of several nodes to get a thread for each of its parts. By the count
-/// alone: a part that doesn't pay for its thread at a moment comes back to the main one by itself.
-const CORES_FOR_SEVERAL: usize = 8;
+/// The logical processors a computer has for a phone of several nodes to get a thread for the first of its parts, and for
+/// each. By the count alone: a part that doesn't pay for its thread at a moment comes back to the main one by itself.
+const CORES_FOR_SEVERAL: [usize; PARTS.len()] = [6, 8];
 
 impl Computer {
     /// How many of a phone's `parts` get a thread beside the main one.
@@ -131,12 +131,12 @@ impl Computer {
         if let Some(n) = self.fixed {
             return n.saturating_sub(1).min(count);
         }
-        let (measured, wanted) = if joined {
-            (self.several, CORES_FOR_SEVERAL)
-        } else {
-            (true, CORES_FOR_ONE)
-        };
-        if measured && self.cores >= wanted { count } else { 0 }
+        let has = |wanted: &[usize]| wanted.iter().map(|&n| u8::from(self.cores >= n)).sum::<u8>();
+        match (joined, self.several) {
+            (true, true) => has(&CORES_FOR_SEVERAL).min(count),
+            (true, false) => 0,
+            (false, _) => has(&[CORES_FOR_ONE]).min(count),
+        }
     }
 
     /// Whether any phone may get one, so that the host has to have a way to start it.
@@ -299,8 +299,8 @@ mod tests {
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
-                "1 of 3: the computer has too few processor cores",
-                "1 of 3: the computer has too few processor cores",
+                "2 of 3: the computer has too few processor cores",
+                "2 of 3: the computer has too few processor cores",
                 "3 of 3",
             ]
         );
@@ -323,8 +323,8 @@ mod tests {
                 "1 of 2: the computer has too few processor cores",
                 "1 of 2: the computer has too few processor cores",
                 "1 of 2: the computer has too few processor cores",
-                "1 of 2: the computer has too few processor cores",
-                "1 of 2: the computer has too few processor cores",
+                "2 of 2",
+                "2 of 2",
                 "2 of 2",
             ]
         );
@@ -369,7 +369,7 @@ mod tests {
             [
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
-                "1 of 3: the computer has too few processor cores",
+                "1 of 3: a thread ended",
                 "2 of 3: a thread ended",
                 "2 of 3: a thread ended",
             ]

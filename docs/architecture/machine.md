@@ -762,9 +762,9 @@ core is free where each keeps nearly its own pace, that of the time in which no 
 worker says that it runs only once it waits for its first order, for it hears no try before that. Where no core is free,
 the next try comes a minute later at the soonest. A page in the background has none (`@ngfxe/core`'s
 `src/second-cores.ts`). The engine's DSP goes out there only where the page's address says so (`?secondcore=engine`, or
-`3` for both), as its translator's blocks take some hundred megabytes more. The desktop app goes by the count alone,
-eight logical processors or more; the app for Android gives such a phone none (`ngfxe-app-driver`'s
-`src/native/threads.rs`).
+`3` for both), as its translator's blocks take some hundred megabytes more. The desktop app goes by the count alone, six
+logical processors or more for the modem's DSP and eight for the engine's too; the app for Android gives such a phone
+none (`ngfxe-app-driver`'s `src/native/threads.rs`).
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
