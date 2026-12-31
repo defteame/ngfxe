@@ -347,7 +347,7 @@ harness = false            # --ignored: the operator's settings reach a phone by
 
 [[test]]
 name = "left_alone"
-harness = false            # --ignored: each phone left alone hears the time after the computer slept
+harness = false     # --ignored: each phone left alone hears the time after the computer slept
 
 [[test]]
 name = "wd2_internet"
