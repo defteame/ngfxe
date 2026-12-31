@@ -4,7 +4,7 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## 0.5.0 — 2026-12-31
+## 0.5.0 — 2027-01-01
 
 Two more phones, the Nokia 9500 Communicator and the Nokia 7710, in the web app, the desktop app and on the command
 line. Each has a skin of its own, and ngfxe builds the flash image of each from Nokia's packages.
