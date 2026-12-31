@@ -1551,6 +1551,7 @@ dependencies = [
  "ngfxe-part-mem",
  "ngfxe-part-usb",
  "ngfxe-part-wireless",
+ "ngfxe-subsys-lead3",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",
  "ngfxe-xlat-c55x",
