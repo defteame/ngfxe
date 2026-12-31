@@ -1364,11 +1364,14 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 owed: 0,
             };
         };
-        for (i, (n, o)) in exit.counts.iter().zip(owed).enumerate() {
+        // what the counters come to is kept as it is written: read back from the frame in pairs it would wait for these
+        // very writes
+        let mut counters = [0; NCTR];
+        for (i, ((n, o), ran)) in exit.counts.iter().zip(owed).zip(&mut counters).enumerate() {
             let c = self.frame.head.counter_mut(i);
             *c = c.wrapping_add(n.wrapping_sub(o) as u64);
+            *ran = *c;
         }
-        let counters: [u64; NCTR] = core::array::from_fn(|i| self.frame.head.counter(i));
         self.stats.steps += counters[STEPS];
         if exit.kind == ExitKind::Side {
             self.stats.sides += 1;

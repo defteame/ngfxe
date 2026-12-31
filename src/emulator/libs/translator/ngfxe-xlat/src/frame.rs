@@ -11,6 +11,7 @@
 //! guest's tables, so a run's end does not miss the cache on them.
 
 use alloc::boxed::Box;
+use core::sync::atomic::{Ordering, compiler_fence};
 
 /// The counters' indices ([`Head::counters`], [`crate::guest::Guest::COUNTERS`]: counts of what the guest's
 /// interpreter would have done, which the dispatcher hands back). The engine reads the first three itself: the steps
@@ -115,11 +116,15 @@ impl Head {
 
     /// A hop's entry (a link followed, or the run loop's lookup): adds `delta` to the counters, sets `entry`, `link`
     /// and `last`, and counts a hop.
+    ///
+    /// Counter by counter ([`compiler_fence`], no instruction of its own): the blocks' code has just written each by
+    /// itself, and two read as one would wait for both writes to reach the cache.
     #[inline(always)]
     pub fn enter_hop(&mut self, delta: [i64; NCTR], entry: u64, link: u64, last: u64) {
         for (i, d) in delta.iter().enumerate() {
             let c = self.counter_mut(i);
             *c = c.wrapping_add(*d as u64);
+            compiler_fence(Ordering::SeqCst);
         }
         self.entry = entry;
         self.link = link;
