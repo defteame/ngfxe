@@ -127,6 +127,18 @@ fn pieces(pages: &mut Pages, at: u32, len: usize, mut f: impl FnMut(&mut [u8], u
     }
 }
 
+/// Whether `a` and `b` hold the same bytes, looked at by words: on WebAssembly the slices' own comparison takes one byte
+/// after another, and the machine asks this of every page the second fabric has, hundreds of times a second.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    let ((many, rest), (as_many, others)) = (a.as_chunks::<64>(), b.as_chunks::<64>());
+    many.len() == as_many.len()
+        && rest == others
+        && many.iter().zip(as_many).all(|(a, b)| {
+            let words = a.as_chunks::<8>().0.iter().zip(b.as_chunks::<8>().0);
+            words.fold(0, |d, (a, b)| d | (u64::from_ne_bytes(*a) ^ u64::from_ne_bytes(*b))) == 0
+        })
+}
+
 /// What the line carried, for the report.
 #[derive(Copy, Clone, Debug, Default)]
 pub(crate) struct LineWork {
@@ -263,11 +275,11 @@ impl Lined {
         for (&at, has) in &mut self.pages {
             let (store, from) = placed(at);
             let is = stores.bytes(store).get(from as usize..from as usize + has.len());
-            let Some(is) = is.filter(|is| **is != **has) else {
+            let Some(is) = is.filter(|is| !same(is, has)) else {
                 continue;
             };
             for (k, (is, has)) in is.chunks(PIECE).zip(has.chunks_mut(PIECE)).enumerate() {
-                if is != has {
+                if !same(is, has) {
                     let at = at + (k * PIECE) as u32;
                     self.was.push((at, PIECE as u32));
                     self.was_bytes.extend_from_slice(has);
@@ -724,5 +736,36 @@ impl Service {
             }));
         }
         self.todo.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One bit moved anywhere in a page or in a piece of one is seen, on either side; so is another length.
+    #[test]
+    fn a_byte_that_moved_is_seen_wherever_it_lies() {
+        let page: Vec<u8> = (0..PAGE).map(|i| (i * 7 + i / 256) as u8).collect();
+        let mut other = page.clone();
+        assert!(same(&page, &other));
+        for i in 0..PAGE {
+            other[i] ^= 1 << (i % 8);
+            assert!(!same(&page, &other) && !same(&other, &page), "byte {i} of a page");
+            other[i] = page[i];
+        }
+        for len in 0..200 {
+            let (a, b) = (&page[..len], &mut other[..len]);
+            assert!(same(a, b), "{len} bytes");
+            for i in 0..len {
+                b[i] ^= 0x80;
+                assert!(!same(a, b), "byte {i} of {len}");
+                b[i] ^= 0x80;
+            }
+            assert!(
+                !same(a, &page[..len + 1]) && !same(&page[..len + 1], a),
+                "{len} bytes and one more"
+            );
+        }
     }
 }
