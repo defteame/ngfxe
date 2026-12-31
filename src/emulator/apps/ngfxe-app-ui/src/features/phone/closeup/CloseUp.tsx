@@ -44,7 +44,15 @@ import { type ToastRoom, useToastRoom } from "@ngfxe/ui-kit/components/sonner";
 import { Tip, Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, frameNow, laidBoxOf, pageTurned, useLaid } from "@ngfxe/ui-kit/frame";
-import { noteTabAxis, TAB_AXIS, tabReach, useFloatProfile, useTabSize } from "../../../shared/layout/occluders";
+import {
+  FOOT_TAB,
+  noteTabAxis,
+  noteTabLies,
+  TAB_AXIS,
+  tabReach,
+  useFloatProfile,
+  useTabSize,
+} from "../../../shared/layout/occluders";
 import { useRail } from "../../../shared/layout/rail";
 import { bars as pageBars, safeInsets, useStageRoom, type Room } from "../../../shared/layout/room";
 import { useApp, useAppStore } from "../../../store/context";
@@ -74,6 +82,7 @@ import { TapArea } from "../stage/TapArea";
 import styles from "./CloseUp.module.css";
 import { KeyPrint, printSize, signsNamed, together } from "./KeyPrint";
 import { tapByKey } from "./keyboardTap";
+import { usePressedPlace } from "./pressedPlace";
 import { SignLines } from "./SignLines";
 import { useDisplayZoom } from "./useDisplayZoom";
 import { useFullScreen } from "./useFullScreen";
@@ -200,14 +209,53 @@ export function CloseUp({
       side: rail === null || pageTurned() ? 0 : safe[rail],
     });
   }, [area, whole, rail, lies]);
+  const bar = own && foot !== "bottom" ? Math.max(0, pageBars().line - kept.side) : 0;
+  /** What a room of the stage has free with the tab along the page's foot, in what the glass keeps for itself there. */
+  const over = useCallback(
+    (at: Room): Pick<CloseUpAsk, "ends" | "corner"> => ({
+      ends: [2, 2],
+      corner: { x: 0, y: at.height + kept.under - kept.foot, w: FOOT_TAB.w, h: kept.foot },
+    }),
+    [kept],
+  );
+  // the tab lies there where the display between its keys is larger so than beside the tab at the page's side, whatever
+  // of the phone's keys is shown now, the bar or its tab
+  const tabLies = useMemo(() => {
+    if (!own || rail !== "left" || lies !== 0 || tab === null || kept.foot < FOOT_TAB.h) return false;
+    const at = bars.shown ? { ...whole, width: whole.width + bar } : whole;
+    const across = (free: Pick<CloseUpAsk, "ends" | "corner">) =>
+      closeUpLayout(face, facts, {
+        ...choice,
+        ...free,
+        keysAt: "beside",
+        w: at.width,
+        h: at.height + kept.under,
+        dpr: at.dpr,
+        letters: false,
+        programs: false,
+        copied: false,
+        open: null,
+        bar,
+        foot: kept.foot,
+        away: 0,
+      }).display.w;
+    return across(over(at)) > across(beside(at, tab)) + 1;
+  }, [own, rail, lies, tab, kept, bars.shown, whole, bar, face, facts, choice, over, beside]);
+  useLayoutEffect(() => {
+    noteTabLies(tabLies);
+  }, [tabLies]);
+  useLayoutEffect(
+    () => () => {
+      noteTabLies(false);
+    },
+    [],
+  );
   // the bar beside the keys takes its room from their size, never from their places: they lie as with the bar hidden
-  const { open, bar } = useMemo<Pick<CloseUpAsk, "open" | "bar">>(() => {
-    if (!own || foot === "bottom") return { open: null, bar: 0 };
-    const bar = Math.max(0, pageBars().line - kept.side);
-    if (!bars.shown) return { open: null, bar };
+  const open = useMemo<CloseUpAsk["open"]>(() => {
+    if (!own || foot === "bottom" || !bars.shown) return null;
     const at = lies === 0 ? { ...free, width: free.width + bar } : { ...free, height: free.height + bar };
-    return { open: { w: heldRoom(lies, at).width, ...beside(at, tab) }, bar };
-  }, [own, foot, bars.shown, kept.side, lies, free, beside, tab]);
+    return { w: heldRoom(lies, at).width, ...(tabLies ? over(at) : beside(at, tab)) };
+  }, [own, foot, bars.shown, bar, lies, free, tabLies, over, beside, tab]);
   const layout = useMemo(() => {
     const lay = (atFoot: number) =>
       closeUpLayout(face, facts, {
@@ -218,7 +266,7 @@ export function CloseUp({
         letters,
         programs,
         copied,
-        ...beside(free, stowedTab),
+        ...(tabLies && stowedTab !== null ? over(free) : beside(free, stowedTab)),
         open,
         bar,
         foot: kept.foot,
@@ -230,7 +278,25 @@ export function CloseUp({
     const whole = lay(0);
     const clear = laidClear(closeUpScene(facts, whole, 1, room.dpr), cornerBox(room, stowedTab));
     return clear ? whole : lay(stowedTab.h);
-  }, [face, facts, choice, room, free, own, foot, stowedTab, letters, programs, copied, beside, open, bar, kept]);
+  }, [
+    face,
+    facts,
+    choice,
+    room,
+    free,
+    own,
+    foot,
+    stowedTab,
+    letters,
+    programs,
+    copied,
+    tabLies,
+    over,
+    beside,
+    open,
+    bar,
+    kept,
+  ]);
 
   const { arrangement } = choice;
   const density = useDensity(room.dpr);
@@ -293,7 +359,7 @@ export function CloseUp({
   // end may be past the stage's
   const { axis: inColumn } = layout;
   const arrow = [...(inColumn === null ? [] : [inColumn]), TAB_AXIS - kept.side].find(
-    (at) => own && laidClear(scene, heldBox(lies, free, cornerBox(free, tabReach(rail, at), rail))),
+    (at) => own && !tabLies && laidClear(scene, heldBox(lies, free, cornerBox(free, tabReach(rail, at), rail))),
   );
   const axis = arrow === undefined ? null : arrow + kept.side;
   useEffect(() => {
@@ -639,46 +705,6 @@ const PLACE_SIGNS: Readonly<Record<KeysAt, string>> = {
     "M8.6 5.5H15.4a2 2 0 0 1 2 2V16.5a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2" +
     "M2.6 5.7V7.9M2.6 10.9V13.1M2.6 16.1V18.3M21.4 5.7V7.9M21.4 10.9V13.1M21.4 16.1V18.3",
 };
-
-/** How long the place where the layout's own key was pressed is still that key's after the finger or the mouse has left
- *  it, ms: longer than between two taps of one hand. */
-const STILL_OWN = 500;
-
-/** The place that such a key had as it was pressed, while a second press there is meant for it: whatever of the phone's
- *  lies there now has none of it until the finger or the mouse has left it for STILL_OWN. */
-function usePressedPlace() {
-  const [place, setPlace] = useState<Box | null>(null);
-  const over = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-  const left = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setPlace(null);
-    }, STILL_OWN);
-  };
-  return {
-    place,
-    /** The key was pressed at `at`. A finger has left it by then, a mouse has not. */
-    pressed: (at: Box) => {
-      setPlace(at);
-      if (!over.current) left();
-    },
-    onPointerEnter: () => {
-      over.current = true;
-      clearTimeout(timer.current);
-    },
-    onPointerLeave: () => {
-      over.current = false;
-      left();
-    },
-  };
-}
 
 /** The layout's own key of a phone without a keyboard: its keys beside the display, or below it. It is at one place in
  *  both, and where it was is its own for as long as a second press takes. */

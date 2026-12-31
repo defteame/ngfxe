@@ -49,11 +49,16 @@ describe("the hidden bars' tab, measured", () => {
     const stage = placed(page, "data-stage-area", () => new DOMRect(0, 0, wide, 260));
     // its end is the safe area's, as padding: its content is as high all the while
     const tab = placed(page, "data-tab", () => new DOMRect(781, 0, 24, head + 37));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
     renderHook(() => {
       useMeasureTab({ current: tab }, "p", true, overStage);
     });
     expect(tabSize("p")).toEqual({ w: 0, h: 90 });
     const [watch] = Watcher.all;
+    // watched from the next frame: not within a delivery that it may be drawn in
+    expect(watch?.els.size).toBe(0);
+    for (const f of frames) f(0);
     expect([watch?.els.get(tab), watch?.els.has(stage)]).toEqual(["border-box", true]);
     wide = 805;
     deliver();

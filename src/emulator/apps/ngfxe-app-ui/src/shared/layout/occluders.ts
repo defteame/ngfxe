@@ -69,6 +69,30 @@ export function useTabAxis(): number | null {
   );
 }
 
+/** The tab along the foot of a page on its side, at its left end, CSS pixels: how long it is there, its sign in the middle
+ *  of that, and how deep at the least. It is as deep as what the glass keeps free there for its own line, so it takes
+ *  nothing of the phone's. */
+export const FOOT_TAB = { w: 82, h: 20 } as const;
+
+/** Whether the tab lies so, not along the page's side: where the phone is larger by it. */
+let tabLies = false;
+
+/** Notes it, from the stage as it is laid out. */
+export function noteTabLies(lies: boolean): void {
+  if (tabLies === lies) return;
+  tabLies = lies;
+  told();
+}
+
+/** The same, kept current. */
+export function useTabLies(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => tabLies,
+    () => tabLies,
+  );
+}
+
 /** What the tab measured in a profile; null: not yet drawn. */
 export function tabSize(profile: string): FloatSize | null {
   return sizes.get(profile) ?? null;
@@ -77,6 +101,7 @@ export function tabSize(profile: string): FloatSize | null {
 /** Everything measured forgotten (a test's page drawn anew). */
 export function forgetTab(): void {
   sizes.clear();
+  tabLies = false;
   told();
 }
 
@@ -160,9 +185,14 @@ export function useMeasureTab(
       follow();
       update();
     });
-    watch.observe(e, { box: "border-box" });
-    follow();
+    // from the next frame: the tab may be drawn anew within the delivery of the stage's size, and what is watched first
+    // there is told of too late, the browser's "ResizeObserver loop" error
+    const soon = requestAnimationFrame(() => {
+      watch.observe(e, { box: "border-box" });
+      follow();
+    });
     return () => {
+      cancelAnimationFrame(soon);
       watch.disconnect();
     };
   }, [el, profile, on, measure]);

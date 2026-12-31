@@ -814,7 +814,9 @@ which it stands out from a phone's case that reaches under it. Hidden, it leaves
 edge, along a side one that ends where the phone's drawn keys begin; under a finger a half round stands on that edge.
 Where nothing of the phone lies past the strip a finger has 44 px there, and the chevron stands in the middle of these:
 as far from the edge as in the bar, or in line with the column of drawn keys at that side. It stays there when these go
-into a row below the display, where the display leaves it the room (`noteTabAxis`). Nothing else brings a bar back: no
+into a row below the display, where the display leaves it the room (`noteTabAxis`). At a page's left side, where the
+five-way key stands in that corner, it lies along the page's foot in place of the side wherever the display is larger so
+(`noteTabLies`): under the key, in what the glass keeps free there for its own line. Nothing else brings a bar back: no
 time that passes, no tap on the stage. A bar that shows has its own row, so it never covers a key or a display.
 
 The arrow covers no key, no sign beside the case and no display either, and hiding the bar never makes a phone smaller
@@ -842,6 +844,11 @@ arrangement: which keys lie at which side, in how many columns and rows, is chos
 of a display stay at their height as well, and what the arrow took of a side is then the key's next to it: where a key
 was, a finger has it. They have one order on every stage, each at its side as on the phone's case. On a low one the
 five-way key gives the others their height, and then the display its margin.
+
+Turning the device makes no display smaller by more than 3 in 100, in any browser and either way (the scene `turns`);
+one window is named there with 3.6, that of Chrome on an iPhone 430 px wide. Beside a display that has keys at both its
+sides there is half a gap between them for that, and the column at its right is 41 px wide at the least: a finger has 44
+with what is free beside it. The five-way key is wider than any other key.
 
 A camera or a microphone of this device that the phone has in use stays in sight with the bar hidden: a red mark with
 its sign stands in the arrow's place, and the arrow's name says it (*Show bar, camera in use*). A press brings the bar

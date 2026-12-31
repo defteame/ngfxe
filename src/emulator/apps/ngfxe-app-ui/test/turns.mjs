@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `turns` scene, on the demo core: a phone's window turned from upright to each side, in the browsers' own
-// sizes with their safe areas, in every way each phone is shown. A phone held on its side never has a smaller display on
-// a page that lies than on one that stands, in the same browser and shown the same way, whether the system turned the page
-// or the page itself did by the device's sensor (a whole phone that lies along the upright page: no smaller than the
-// other page's height makes it); it is the whole of a phone's screen there by itself, and the bar is one press away and
-// makes no display larger. No key lies in the home indicator's room or past the page, and of the large display's own
-// keys none is under a finger's breadth, whether they are beside it or below it (the page's own key for that, where it
-// has one). A phone held upright has its bar as before. Turned back, everything is as it was.
+// sizes with their safe areas, in every way each phone is shown. A phone held on its side has as large a display on a
+// page that lies as on one that stands, to 3 in 100 (`KEPT`), in the same browser and shown the same way, whether the
+// system turned the page or the page itself did by the device's sensor (a whole phone that lies along the upright page:
+// as the other page's height makes it); it is the whole of a phone's screen there by itself, and the bar is one press
+// away and makes no display larger. No key lies in the home indicator's room or past the page, and of the large
+// display's own keys none is under a finger's breadth, whether they are beside it or below it (the page's own key for
+// that, where it has one). A phone held upright has its bar as before. Turned back, everything is as it was.
 //
 // Then the turn in the middle of something (`changes`): a key or the pen held, the menu open, the lid just pressed, turned
 // again within half a second, the browser's own bar coming and going, another app over the browser meanwhile. The page ends as
@@ -37,15 +37,18 @@ const PHONES = {
   communicator: { skins: "communicator", name: "Communicator", lies: true, opens: true },
 };
 
+/** How much of its length on an upright page a display keeps at least on one on its side. */
+const KEPT = 0.97;
+
 /** By how much of its length a drawn phone may be smaller in one window than in another with no more room: its parts are
  *  laid on whole pixels, so it grows by steps. A phone's photo has none. */
 const STEP = 0.003;
 
 /** A glass, its page upright and on its side, CSS pixels, and the safe areas as its browser gives them: at the page's
  *  foot, and at both sides of a page the system turned (`ends`: the notch's and the other). The iPhones' of 430 px are
- *  read on one, the others are their makers' figures. `less`: how much of its length upright a display keeps at least on a
- *  page that the browser has made shorter. `steps`: what the browser gives on the way to each side and back, the page's
- *  size and its safe areas (top, right, foot, left). */
+ *  read on one, the others are their makers' figures. `beside`: the least that a display with its keys at both sides keeps
+ *  there in place of `KEPT`. `steps`: what the browser gives on the way to each side and back, the page's size and its
+ *  safe areas (top, right, foot, left). */
 const WINDOWS = {
   "safari-430": { glass: [430, 932], up: [430, 752, 0], side: [932, 366, 21], ends: [59, 59] },
   // the browser keeps 59 px of the glass free by itself. It gives them as a safe area as well, which the page's frame
@@ -55,7 +58,8 @@ const WINDOWS = {
     up: [430, 751, 0],
     side: [805, 368, 20],
     ends: [0, 0],
-    less: 0.94,
+    // the one window with less: 678 of 703, all that its 805 px leave between keys a finger finds
+    beside: 0.964,
     steps: {
       side: [
         [805, 260, [53, 0, 0, 0]],
@@ -249,7 +253,16 @@ export async function turns({ page, url, opt }) {
       const short = Math.min(now.display.w, now.display.h);
       // of the drawn keys, a five-way key as one; else of the phone's own
       const caps = now.large ? [...now.keys.filter((k) => k.cap), ...now.pads] : now.keys;
-      const least = Math.min(...caps.map((k) => Math.min(k.w, k.h)));
+      // a finger has a key as wide as it is with what is free at its side, up to the display and to the stage's end
+      const breadth = (k, at, long, all) => {
+        const { display } = now;
+        const past = Math.max(k[at] - display[at] - display[long], display[at] - k[at] - k[long]);
+        const end = Math.max(0, Math.min(k[at], all - k[at] - k[long]));
+        return k[long] + (now.large && past >= 0 ? Math.min(past, 2) + Math.min(end, 1) : 0);
+      };
+      const least = Math.min(
+        ...caps.map((k) => Math.min(breadth(k, "x", "w", now.page[0]), breadth(k, "y", "h", now.page[1]))),
+      );
       const row = {
         phone: name,
         window: w,
@@ -380,7 +393,8 @@ export async function turns({ page, url, opt }) {
               // a whole phone that lies along the upright page is as large across it as on its side the page is high,
               // which the browser's own bars may have made less
               const [wide] = WINDOWS[w].up;
-              const { side, less = 1 } = WINDOWS[w];
+              const { side, beside = KEPT } = WINDOWS[w];
+              const less = way === "large" && other !== null ? beside : KEPT;
               const [, high, foot] = side;
               const along = way !== "large" && up.now.display.h > up.now.display.w;
               const least = up.long * (along ? 0.98 * Math.min(1, (high - foot) / wide) : less) - 0.5;

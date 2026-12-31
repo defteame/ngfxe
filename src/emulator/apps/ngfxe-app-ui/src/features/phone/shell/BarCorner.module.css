@@ -110,6 +110,16 @@
   padding-left: var(--at);
 }
 
+/* hidden, along the page's foot in what the glass keeps free there for its own line: its sign in the middle, under the
+   phone's keys */
+.corner[data-at="left"][data-away][data-lies] {
+  --in: calc(var(--at) + var(--long) / 2);
+
+  width: calc(var(--at) + var(--long));
+  height: var(--safe-bottom);
+  padding: 0;
+}
+
 /* its button: an item of the bar while the bar shows, all of the place while it is hidden */
 .corner:not([data-away]) > button {
   width: 100%;
@@ -135,6 +145,10 @@
 
 .corner[data-at="left"][data-away] > button {
   --half: radial-gradient(var(--deep) var(--under) at 0 var(--under), var(--on) 96%, transparent);
+}
+
+.corner[data-at="left"][data-away][data-lies] > button {
+  --half: radial-gradient(1.375rem var(--safe-bottom) at var(--in) 100%, var(--on) 96%, transparent);
 }
 
 .corner:is([data-at="right"], [data-at="left"])[data-away] > button:is(:active, [data-pressed]) {
@@ -221,8 +235,18 @@
   translate: calc(var(--in) - 50%) 50%;
 }
 
+.corner[data-lies] > .sign {
+  translate: calc(var(--in) - 50%) calc(50% + var(--along) - var(--safe-bottom) / 2);
+}
+
 .corner > button:is(:active, [data-pressed]) + .sign {
   color: var(--foreground);
+}
+
+/* where it was pressed before it moved, over the phone's keys that lie there now */
+.stillOwn {
+  position: fixed;
+  pointer-events: auto;
 }
 
 @media (hover: hover) {
@@ -340,4 +364,20 @@
 
 .corner:is([data-at="right"], [data-at="left"]) .live:has(svg + svg) ~ [data-held-notices] {
   display: none;
+}
+
+/* along the page's foot all of them stand side by side */
+.corner[data-lies] .live {
+  flex-direction: row;
+}
+
+.corner[data-lies] .live:has(svg + svg) {
+  margin-top: 0;
+}
+
+.corner[data-lies] .sign [data-held-notices] {
+  top: 50%;
+  bottom: auto;
+  left: calc(100% + 0.125rem);
+  translate: 0 -50%;
 }

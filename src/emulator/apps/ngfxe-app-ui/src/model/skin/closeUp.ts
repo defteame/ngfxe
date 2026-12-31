@@ -211,6 +211,9 @@ export const arrangementOn = (stage: { readonly w: number; readonly h: number })
  *  it is free at the page's edges. */
 const G = 4;
 const EDGE = G / 2;
+/** In a phone's window a display with keys at both sides is as wide as these leave it: half as much is free there between
+ *  it and them, and at the page's sides. A finger has all of that with the key beside it (`./touch.ts`). */
+const BESIDE = { gap: G / 2, edge: EDGE / 2 } as const;
 /** How much of what the glass keeps for itself at the foot is that of its line: an iPhone's is 5 points high, 8 over the
  *  end of the 21. */
 const LINE_OF_GLASS = 2 / 3;
@@ -253,13 +256,17 @@ const LINE_OF_ARM = 0.004;
 const MIDDLE_LEAST = 28;
 const MIDDLE_MOST = 0.5;
 const MIDDLE_ROUND = 8;
+/** The least width of a five-way key in a row under the display. */
+const PAD_LEAST = 78;
 /** At both sides of its display, as on its case. The left column with the five-way key: the least and the most it is
  *  wide; the least and the most of the other. And how much smaller the display may be so than over the keys in a line. */
-const PAD_LEAST = 78;
 const PAD_MOST = 148;
 const SIDE_LEAST = 44;
 const SIDE_MOST = 88;
 const SIDED_FOR = 0.98;
+/** The least of both in a phone's window. The five-way key's left and right are as sure to a finger there as in one of 78
+ *  with a whole gap at both its sides; the other column has a finger's 44 with what is free beside it. */
+const BESIDE_LEAST = { left: 80, right: SIDE_LEAST - BESIDE.gap - BESIDE.edge } as const;
 /** The five-way key there is as high as two rows of the keys over it, or as what they leave where they are as low as a
  *  finger bears: at the least a narrow middle and what an arm keeps over and under it. */
 const PAD_ROWS = 2;
@@ -721,7 +728,9 @@ function large(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpL
   const d = { x: at((W - s.w) / 2), y: at(Math.max(pad, spare / 2)), ...s };
   const inset = Math.max(pad, EDGE);
   if (rows === 0) {
-    const sides = sided(facts, { w: W - 2 * pad, h: H - 2 * inset, top: inset, end: H - inset }, null, AIR, fits);
+    const least = { left: PAD_LEAST, right: SIDE_LEAST };
+    const stage = { w: W - 2 * pad, h: H - 2 * inset, top: inset, end: H - inset, gap: AIR, edge: inset, least };
+    const sides = sided(facts, stage, null, fits);
     const y = at(d.y + s.h + AIR);
     if (sides === null) {
       const w = Math.min(W - 2 * AIR, Math.max(s.w, 10 * NAMED));
@@ -734,7 +743,7 @@ function large(face: Names, sheet: Sheet, ask: CloseUpAsk, done: Done): CloseUpL
       return { ...done(besides(face, sheet, sides, { ...ask, foot: 0 }, inset, span)), keysAt: "beside" };
     }
     // from column to column, or from the display's edge where that is nearly in line
-    const { left, right, rw } = columnsOf(sides, ask, inset);
+    const { left, right, rw } = columnsOf(sides, ask);
     const [from, to] = [inLine(left, d.x), inLine(right + rw, d.x + d.w)];
     sheet.swap = { x: to - rw, y, w: rw, h: foot };
     sheet.lined({ x: from, y, w: to - rw - G - from, h: foot }, dpr);
@@ -866,6 +875,7 @@ interface Sided {
   readonly left: number;
   readonly right: number;
   readonly gap: number;
+  readonly edge: number;
   readonly rows: number;
   readonly head: number;
   readonly pad: number;
@@ -875,12 +885,15 @@ interface Sided {
 }
 
 /** A stage with a phone's keys at the sides of its display: how wide it is, how high the display may be there, and from
- *  where to where its keys may be. */
+ *  where to where its keys may be; what is free between them and it, and the least that their columns are wide. */
 interface SidedStage {
   readonly w: number;
   readonly h: number;
   readonly top: number;
   readonly end: number;
+  readonly gap: number;
+  readonly edge: number;
+  readonly least: { readonly left: number; readonly right: number };
 }
 
 /** Whether a corner's box is at the stage's right. */
@@ -934,7 +947,6 @@ function sided(
   facts: CloseUpFacts,
   stage: SidedStage,
   corner: Box | null,
-  gap: number,
   fits: Fits,
   as: Sided | null = null,
 ): Sided | null {
@@ -943,6 +955,7 @@ function sided(
   const n = Math.max(1, rim.left.length);
   // no row of them ends in a hole
   const heads = Array.from({ length: n }, (_, i) => i + 1).filter((h) => n % h === 0 && (as === null || h === as.head));
+  const { gap, edge, least } = stage;
   const W = stage.w;
   const across = corner !== null && atRight(corner, W);
   const asides = corner === null || across ? [0] : [0, corner.x + corner.w];
@@ -955,8 +968,8 @@ function sided(
   const plans = heads.flatMap((head) =>
     asides.flatMap((aside): Sided[] => {
       const round = aside > 0 || across ? null : corner;
-      const cl = Math.max(PAD_LEAST, head * FINGER - G);
-      const room = { w: W - aside - cl - SIDE_LEAST - 2 * gap, h: stage.h };
+      const cl = Math.max(least.left, head * FINGER - G);
+      const room = { w: W - aside - cl - least.right - 2 * gap, h: stage.h };
       const { over, others } = sidesOf(facts, { head, lost });
       const cut = cutOf({ round, lost }, stage.top, stage.end);
       const column = columnOf(over, others, stage.end - stage.top - cut.head - cut.foot);
@@ -964,10 +977,10 @@ function sided(
       const d = fits(room);
       // what the display leaves of the width goes to the keys of both
       const spare = Math.max(0, room.w - d.w);
-      const more = Math.min(SIDE_MOST - SIDE_LEAST, spare * 0.4);
+      const more = Math.min(SIDE_MOST - least.right, spare * 0.4);
       const wide = Math.min(Math.max(cl, PAD_MOST), cl + spare - more);
       const { rows, pad } = column;
-      return [{ d, left: wide, right: SIDE_LEAST + more, gap, rows, head, pad, aside, round, lost }];
+      return [{ d, left: wide, right: least.right + more, gap, edge, rows, head, pad, aside, round, lost }];
     }),
   );
   // of two with as large a display the one closer to the case, which comes first; a little of it for a higher five-way key
@@ -982,11 +995,11 @@ function sided(
 const middleOf = (high: number, inset: number, end: number) => Math.max(inset, (inset + end - high) / 2);
 
 /** Where the two columns of such an arrangement are across a stage, and the display between them. */
-function columnsOf(plan: Sided, { w, dpr }: Pick<CloseUpAsk, "w" | "dpr">, inset: number) {
+function columnsOf(plan: Sided, { w, dpr }: Pick<CloseUpAsk, "w" | "dpr">) {
   const { gap, aside, d } = plan;
   const at = (n: number) => Math.round(n * dpr) / dpr;
   const [lw, rw] = [at(plan.left), at(plan.right)];
-  const x = Math.max(aside > 0 ? aside + inset : 0, (w - lw - d.w - rw - 2 * gap) / 2);
+  const x = Math.max(aside > 0 ? aside + plan.edge : 0, (w - lw - d.w - rw - 2 * gap) / 2);
   const display = at(x + lw + gap);
   return { left: at(display - gap - lw), lw, display, right: at(display + d.w + gap), rw };
 }
@@ -1048,7 +1061,7 @@ function besides(
   const { head, lost } = plan;
   const { w: W, h: H, dpr } = ask;
   const at = (n: number) => Math.round(n * dpr) / dpr;
-  const { left: lx, lw, display, right: rx, rw } = columnsOf(plan, ask, inset);
+  const { left: lx, lw, display, right: rx, rw } = columnsOf(plan, ask);
   const d = { x: display, y: at(middleOf(plan.d.h, inset, H - Math.max(inset, ask.foot))), ...plan.d };
   const own = rowsOf(sheet.facts, as ?? plan, ask, inset, span);
   if (own === null) return d;
@@ -1125,8 +1138,9 @@ function besidePad(facts: CloseUpFacts, ask: CloseUpAsk, as: Sided | null = null
   // between its keys the display has the tab's end of the stage too: they go round it; and all of the stage's height but
   // for the glass's line
   const high = h - EDGE - Math.max(EDGE, foot * LINE_OF_GLASS);
-  const stage = { w: all - 2 * EDGE, h: high, top: EDGE, end: h - Math.max(EDGE, foot) };
-  return sided(facts, stage, corner, G, fits, as);
+  const [w, end] = [all - 2 * BESIDE.edge, h - Math.max(EDGE, foot)];
+  const stage = { ...BESIDE, w, h: high, top: EDGE, end, least: BESIDE_LEAST };
+  return sided(facts, stage, corner, fits, as);
 }
 
 /** The parts of a five-way key in a row under the display, side by side, where the row has a finger's width for each. */
@@ -1194,10 +1208,15 @@ function layBelow(
   const [y, high] = [span.row, span.foot - span.row];
   // from side to side of the stage, or from column to column, each key as wide as a part of the five-way one
   const parts = flat ? FLAT : rows === 1 ? PAD_LEAST / FINGER : PAD_ROWS;
-  const columns = sides === null ? null : columnsOf(sides, ask, EDGE);
-  const line = [room.row.x, room.row.x + room.row.w] as const;
-  let from = columns === null || (sides?.aside ?? 0) > 0 ? line[0] : Math.max(line[0], columns.left);
-  let to = columns === null ? line[1] : Math.min(line[1], columns.right + columns.rw);
+  const columns = sides === null ? null : columnsOf(sides, ask);
+  let from = room.row.x;
+  let to = from + room.row.w;
+  if (columns !== null) {
+    // the columns stand nearer to the stage's ends than a row does
+    const ends = [from > EDGE ? from : BESIDE.edge, ask.w - to > EDGE + 0.01 ? to : ask.w - BESIDE.edge] as const;
+    if ((sides?.aside ?? 0) === 0) from = Math.max(ends[0], columns.left);
+    to = Math.min(ends[1], columns.right + columns.rw);
+  }
   const cols = Math.ceil((keys.length + (columns === null ? 0 : 1)) / rows);
   if (columns === null) {
     const w = whole(Math.min(to - from, (cols + parts) * LINE_MOST - G), dpr);

@@ -895,22 +895,36 @@ describe("a phone's screen that is turned", () => {
 });
 
 describe("the arrow of the hidden bar beside a phone held sideways", () => {
-  it.each([
-    ["nothing", 0, 0],
-    ["the home indicator's place", 0, 21],
-    ["that and the glass's round corner", 12, 21],
-  ])("is in line with the keys under it, whatever the glass keeps for itself: %s", async (_, right, bottom) => {
+  /** What the glass keeps for itself at the page's right end and at its foot. */
+  const glass = (right: number, bottom: number) => {
     const real = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((e) =>
       (e as HTMLElement).style.cssText.includes("--safe-right")
         ? Object.assign(document.createElement("i").style, { padding: `0 ${String(right)}px ${String(bottom)}px 0` })
         : real(e),
     );
+  };
+  /** The stage as the page has it laid out, from its top down to what the glass keeps for itself. */
+  const laidOut = (width: number, height: number) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-stage-area") ? new DOMRect(0, 0, width, height) : new DOMRect();
+    });
+  };
+  /** As much of the tab as is drawn over the stage. */
+  const drawn = (w: number) => {
+    for (const profile of ["comfortable-coarse", "comfortable-fine", "compact-coarse", "compact-fine"])
+      noteTab(profile, { w, h: 51 });
+  };
+
+  it.each([
+    ["nothing", 0, 0],
+    ["the home indicator's place", 0, 21],
+    ["that and the glass's round corner", 12, 21],
+  ])("is in line with the keys under it, whatever the glass keeps for itself: %s", async (_, right, bottom) => {
+    glass(right, bottom);
     page(806 + right, 369, true);
     turnPage(806 + right, 369, 90);
-    // as much of the tab as is drawn over the stage
-    for (const profile of ["comfortable-coarse", "comfortable-fine", "compact-coarse", "compact-fine"])
-      noteTab(profile, { w: 24 - right, h: 51 });
+    drawn(24 - right);
     await running(FRONT, LARGE);
     const corner = one("[data-bar-corner][data-away]");
     const own = one("[data-keys-at]").style;
@@ -919,6 +933,38 @@ describe("the arrow of the hidden bar beside a phone held sideways", () => {
     // from the page's end, past the stage's
     expect(parseFloat(corner.style.getPropertyValue("--axis"))).toBeCloseTo(806 + right - middle, 1);
   });
+
+  it.each([
+    ["is as large with the page turned either way", 21, 270, true],
+    ["is beside it on a glass that keeps nothing at its foot", 0, 270, false],
+    ["has it at its other end turned the other way", 21, 90, false],
+  ] as const)(
+    "lies along the page's foot under a phone that is larger so: one that %s",
+    async (_, foot, angle, lies) => {
+      glass(0, foot);
+      page(734, 343, true);
+      turnPage(734, 343, angle);
+      laidOut(734, 343 - foot);
+      drawn(24);
+      const h = await running(FRONT, LARGE);
+      const corner = one("[data-bar-corner][data-away]");
+      const across = () => shownScene()?.scene.items[0]?.screens[0]?.box.w ?? 0;
+      expect(corner.hasAttribute("data-lies")).toBe(lies);
+      expect(corner.hasAttribute("data-wide")).toBe(angle === 90);
+      expect(Math.floor(across())).toBe(angle === 270 && !lies ? 583 : 607);
+      if (!lies) return;
+      // the bar and its arrow at the page's side, and what the phone's keys had there is the arrow's a while longer
+      act(() => {
+        h.store.getState().sayBars(true, false);
+      });
+      expect(corner.hasAttribute("data-lies")).toBe(false);
+      const toggle = one("[data-bar-toggle]");
+      expect(toggle.querySelector("[data-still-own]")).toBeNull();
+      fireEvent.click(toggle);
+      expect(corner.hasAttribute("data-lies")).toBe(true);
+      expect(toggle.querySelector("[data-still-own]")).not.toBeNull();
+    },
+  );
 });
 
 describe("a phone held sideways in a window that stands", () => {
