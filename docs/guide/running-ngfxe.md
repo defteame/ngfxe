@@ -1092,7 +1092,7 @@ Environment variables say where the programs read and write:
 | `NGFXE_CACHE` | the cache; the flash images are in its `dies/` | `%LOCALAPPDATA%\ngfxe`, `~/.cache/ngfxe`, `~/Library/Caches/ngfxe` |
 | `NGFXE_IMAGE_SERVER` | the one registry asked: its index's or folder's URL, or a folder | the desktop app's registries; none for `ngfxe images` |
 | `NGFXE_DESKTOP_DATA` | the desktop app's folders | the system's |
-| `NGFXE_THREADS` | how many threads the desktop app runs a phone on: 1, 2 or 3 | as many as there are processor cores for |
+| `NGFXE_THREADS` | how many threads the desktop app runs a phone on: 1 or 2 | 2 where there are processor cores for it, else 1 |
 
 `NGFXE_FIRMWARES`, `NGFXE_CORPUS` or `NGFXE_LIBRARY` set to something that does not exist is an error, never a
 fallback. `NGFXE_CACHE` is never a fallback either. `ngfxe` and the desktop app make its folder when they write to it,

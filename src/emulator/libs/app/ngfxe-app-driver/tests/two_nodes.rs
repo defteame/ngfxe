@@ -393,8 +393,8 @@ fn the_driver_opens_it_with_an_empty_application_engine() {
     assert!(p.session().steps() > from, "it stands still");
 }
 
-/// On computers of 1 to 8 processors as many of the parts its nodes offer have a thread of their own as there are cores
-/// for, the others stay on the main one for the whole run, and the log says it once; again where a thread ends.
+/// On computers of 1 to 8 processors as many of the parts its nodes offer have a thread of their own as the computer
+/// lends, the others stay on the main one for the whole run, and the log says it once; again where a thread ends.
 #[test]
 fn it_runs_on_as_many_threads_as_the_computer_has_cores_for() {
     let dir = TempDir::new("two-nodes-threads").expect("a scratch directory");

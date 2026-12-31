@@ -120,9 +120,10 @@ pub struct Computer {
 /// compiler's and the app's.
 const CORES_FOR_ONE: usize = 4;
 
-/// The logical processors a computer has for a phone of several nodes to get a thread for the first of its parts, and for
-/// each. By the count alone: a part that doesn't pay for its thread at a moment comes back to the main one by itself.
-const CORES_FOR_SEVERAL: [usize; PARTS.len()] = [6, 8];
+/// The logical processors a computer has for a phone of several nodes to get a thread for the first of its parts. Its
+/// others stay on the main one unless a person fixes the number. By the count alone: a part that doesn't pay for its
+/// thread at a moment comes back to the main one by itself.
+const CORES_FOR_SEVERAL: usize = 6;
 
 impl Computer {
     /// How many of a phone's `parts` get a thread beside the main one.
@@ -131,11 +132,11 @@ impl Computer {
         if let Some(n) = self.fixed {
             return n.saturating_sub(1).min(count);
         }
-        let has = |wanted: &[usize]| wanted.iter().map(|&n| u8::from(self.cores >= n)).sum::<u8>();
+        let has = |wanted| u8::from(self.cores >= wanted).min(count);
         match (joined, self.several) {
-            (true, true) => has(&CORES_FOR_SEVERAL).min(count),
+            (true, true) => has(CORES_FOR_SEVERAL),
             (true, false) => 0,
-            (false, _) => has(&[CORES_FOR_ONE]).min(count),
+            (false, _) => has(CORES_FOR_ONE),
         }
     }
 
@@ -149,9 +150,10 @@ impl Computer {
     /// What it lends a phone with `parts`, by the count alone.
     #[must_use]
     pub fn lent(self, parts: Parts) -> Lent {
+        let beside = self.most(parts);
         Lent {
-            beside: self.most(parts),
-            why: if self.fixed.is_some() {
+            beside,
+            why: if self.fixed.is_some() || beside != 0 {
                 Why::Off
             } else if parts.joined && !self.several {
                 Why::System
@@ -299,9 +301,9 @@ mod tests {
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
-                "2 of 3: the computer has too few processor cores",
-                "2 of 3: the computer has too few processor cores",
-                "3 of 3",
+                "2 of 3: switched off",
+                "2 of 3: switched off",
+                "2 of 3: switched off",
             ]
         );
         assert_eq!(
@@ -370,17 +372,17 @@ mod tests {
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: a thread ended",
-                "2 of 3: a thread ended",
-                "2 of 3: a thread ended",
+                "1 of 3: a thread ended",
+                "1 of 3: a thread ended",
             ]
         );
-        assert_eq!(words(desktop(8), joined(2), 2), "1 of 3: a thread ended");
         assert_eq!(words(desktop(8), joined(2), 9), "1 of 3: a thread ended");
         let three = Computer {
             fixed: Some(3),
             ..desktop(2)
         };
         assert_eq!(words(three, joined(2), 1), "2 of 3: a thread ended");
+        assert_eq!(words(three, joined(2), 2), "1 of 3: a thread ended");
     }
 
     #[test]

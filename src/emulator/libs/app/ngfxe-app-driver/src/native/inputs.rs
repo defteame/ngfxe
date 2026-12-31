@@ -30,9 +30,9 @@ pub(crate) fn placement() -> Policy {
     Policy::from_env().ok().flatten().unwrap_or(own)
 }
 
-/// The parts of a phone of several nodes that this app lends a thread of their own (`SessionInputs::core`): its modem's
-/// DSP, and its application engine's besides. On Android it runs whole on the core's: what a second one is worth to such a
-/// phone has not been measured there yet.
+/// The parts of a phone of several nodes that this app can lend a thread of their own (`SessionInputs::core`): its
+/// modem's DSP, and its application engine's where the number of threads is fixed at three (`super::threads`). On
+/// Android it runs whole on the core's: what a second one is worth to such a phone has not been measured there yet.
 const BESIDE: (bool, bool) = if cfg!(target_os = "android") {
     (false, false)
 } else {

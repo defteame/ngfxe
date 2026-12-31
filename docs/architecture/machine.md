@@ -732,19 +732,20 @@ shorter, the work of a text message or of keys pressed one upon the other is thi
 dense for so long; its way out would cost the machine's thread some milliseconds just when a person waits for the
 picture.
 
-The OMAP1 node's DSP, the engine's of the 9500 and the 7710, has a way of its own (`app-two-cores`, off as built, on in
-the apps), up to a millisecond ahead, or to the next word of the voice bus while one is on its way. A second fabric runs
-it, with copies of the mailboxes, the serial ports and the DSP's clock manager, and the pages of the memories it has
-reached. It notes what the chip would see: the words it read and wrote, its accesses to blocks, its DMA's moves, the
+The OMAP1 node's DSP, the engine's of the 9500 and the 7710, has a way of its own (`app-two-cores`, off unless a person
+asks for it), up to a millisecond ahead, or to the next word of the voice bus while one is on its way. A second fabric
+runs it, with copies of the mailboxes, the serial ports and the DSP's clock manager, and the pages of the memories it
+has reached. It notes what the chip would see: the words it read and wrote, its accesses to blocks, its DMA's moves, the
 lines it saw. The machine's node carries each note out where the DSP's own run would have come to it, and holds what was
 read against what stands there. Where they differ, the DSP goes back to that place on its own side, or comes home. It
 goes out once it has been at work for half a second, pauses of up to 40 milliseconds counted in, so that a short sound
 costs the machine nothing, and once the second fabric's translator has made the blocks this work ran, the most used
 first, from the pages of code that go there for it: the machine then waits for none of them. Beside a thread of the
-desktop app both wait until the computer has time to spare: two and a half of its processors must have idled since it was
-last asked, a second before. Where the system does not say, the DSP stays home. It comes home once it has slept for
-three milliseconds, and for a time where the core is not free any more. The node keeps what the DSP went out with and all
-it was told since. If the other side is lost, the DSP is made again from that at home, at the step the phone stood at.
+desktop app both wait until the computer has time to spare: two and a half of its processors must have idled since it
+was last asked, a second before. Where the system does not say, the DSP stays home. It comes home once it has slept for
+three milliseconds, and for a time where the core is not free any more. The node keeps what the DSP went out with and
+all it was told since. If the other side is lost, the DSP is made again from that at home, at the step the phone stood
+at.
 
 Whether the OMAP1 node's DSP goes out for as long as its work goes on is measured (`Cost` in `ngfxe-subsys-lead3`'s
 `src/gain.rs`). For up to five seconds of the phone's time it is out and at home by turns, in slices of 0.2 seconds:
@@ -762,9 +763,10 @@ core is free where each keeps nearly its own pace, that of the time in which no 
 worker says that it runs only once it waits for its first order, for it hears no try before that. Where no core is free,
 the next try comes a minute later at the soonest. A page in the background has none (`@ngfxe/core`'s
 `src/second-cores.ts`). The engine's DSP goes out there only where the page's address says so (`?secondcore=engine`, or
-`3` for both), as its translator's blocks take some hundred megabytes more. The desktop app goes by the count alone, six
-logical processors or more for the modem's DSP and eight for the engine's too; the app for Android gives such a phone
-none (`ngfxe-app-driver`'s `src/native/threads.rs`).
+`3` for both), as its translator's blocks take some hundred megabytes more. The desktop app goes by the count alone: a
+thread for the modem's DSP with six logical processors or more. The engine's gets one there only with `NGFXE_THREADS=3`,
+which is for tests and measurements. The app for Android gives such a phone none (`ngfxe-app-driver`'s
+`src/native/threads.rs`).
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two

@@ -41,9 +41,9 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 - They take their time and date from the network.
 - They have two processors each, and need a faster computer than the other phones. In the desktop app and in the browser
   they can fall behind real time.
-- The desktop app uses a second processor core in calls on a computer with at least 6 logical processors, and another
-  one from 8, which makes recording a film a little faster. Chrome, Edge and Firefox use a second one in calls from 8,
-  and Safari on a Mac sometimes does. The first seconds after you answer run closer to real time.
+- The desktop app uses a second processor core in calls on a computer with at least 6 logical processors. Chrome, Edge
+  and Firefox use one from 8, and Safari on a Mac sometimes does. The first seconds after you answer run closer to real
+  time.
 - Building the image of one takes some minutes, as the phone's first start is run for it. The 9500's also takes the
   installer of a Nokia 9300, which has the program that writes the phone's disk.
 - Their images are two files with one name, `.nor` and `.nand`. Import both together.

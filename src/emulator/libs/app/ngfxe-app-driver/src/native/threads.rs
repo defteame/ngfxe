@@ -42,8 +42,8 @@ mod tests {
         }
     }
 
-    /// Each part of a phone gets a thread by the count of processors, the modem's before the engine's; those of a phone of
-    /// several nodes none on Android.
+    /// The modem's part of a phone of several nodes gets a thread by the count of processors, its engine's only where
+    /// the number is fixed; on Android neither does.
     #[test]
     fn a_phone_of_several_nodes_has_no_thread_more_on_android() {
         let here = Computer {
@@ -54,7 +54,7 @@ mod tests {
         let several = |cores| u8::from(here.cores >= cores && !cfg!(target_os = "android"));
         assert_eq!(
             [engine, modem, one].map(|p| here.most(p)),
-            [several(6) + several(8), several(6), u8::from(here.cores >= 4)],
+            [several(6), several(6), u8::from(here.cores >= 4)],
             "{here:?}"
         );
         let three = Computer { fixed: Some(3), ..here };
