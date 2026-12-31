@@ -215,6 +215,8 @@ impl core::str::FromStr for Policy {
 /// Where the threads go ([`plan`]): indices into the topology's CPUs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Plan {
+    /// How many cores it shares out.
+    pub(crate) cores: usize,
     /// The machine thread's logical CPUs: one core's.
     pub(crate) machine: Vec<usize>,
     /// Its ideal processor (where it ran when placed, if that is one of them).
@@ -334,6 +336,7 @@ pub(crate) fn plan(t: &Topology, here: Option<usize>, p: &Policy) -> Result<Plan
         }
     }
     Ok(Plan {
+        cores: cores.len(),
         machine,
         ideal,
         compilers,
@@ -342,10 +345,11 @@ pub(crate) fn plan(t: &Topology, here: Option<usize>, p: &Policy) -> Result<Plan
 }
 
 /// The CPUs of a thread that runs a part of the machine beside it, and its ideal, on another core than the machine's: the
-/// machine's CPUs, or the fastest of the compiler threads' where the machine has one core alone (a host of two or three
-/// cores, or with one fastest core). It isn't left to the system: on Linux a thread starts with the affinity of the one
-/// that made it, here the machine's, so the two would share that one core. Each such thread, by its `turn`, has the
-/// machine's next core as its ideal; one that finds none left there goes to the compiler threads' too.
+/// machine's CPUs, or the fastest of the compiler threads' where the machine has one core alone (a host of three cores,
+/// or with one fastest core). It isn't left to the system: on Linux a thread starts with the affinity of the one that
+/// made it, here the machine's, so the two would share that one core. Each such thread, by its `turn`, has the machine's
+/// next core as its ideal; one that finds none left there goes to the compiler threads' too. On two cores it does share
+/// the machine's, with a logical CPU each where the core has two.
 fn apart(t: &Topology, pl: &Plan, turn: usize) -> Option<(Vec<usize>, usize)> {
     let mut seen = vec![t.cpus[pl.ideal].core];
     let mut others = pl.machine.clone();
@@ -361,6 +365,12 @@ fn apart(t: &Topology, pl: &Plan, turn: usize) -> Option<(Vec<usize>, usize)> {
     // whether the next ones are fast enough for it
     if cfg!(target_os = "android") {
         return None;
+    }
+    // two cores: the other one is the compiler threads' alone. A part beside them there waited for them just when a call
+    // begins, with much to translate: its slowest second took longer than with the whole machine on one thread.
+    if pl.cores == 2 {
+        let sibling = pl.machine.iter().copied().find(|&i| i != pl.ideal);
+        return Some((pl.machine.clone(), sibling.unwrap_or(pl.ideal)));
     }
     let class = pl.compilers.iter().map(|&i| t.cpus[i].class).max()?;
     let fast = |&&i: &&usize| t.cpus[i].class == class;
@@ -513,7 +523,7 @@ impl Placement {
     }
 
     /// Called first thing on a thread that runs a part of the machine beside it: the machine's class, and held where
-    /// `apart` says, its ideal on another core than the machine's.
+    /// `apart` says, its ideal on another core than the machine's if the host has three.
     pub fn beside(&self) {
         let p = self.0.policy;
         if !p.apart {
@@ -879,9 +889,9 @@ mod tests {
         // the machine's own cores, where it has more than one
         assert_eq!(held(&host(1, 4, 2), 2), (vec![2, 3, 4, 5], 4));
         assert_eq!(held(&host(1, 4, 1), 1), (vec![1, 2], 2));
-        // three cores and two: the machine has one, the part's thread the compilers'
+        // three cores: the machine has one, the part's thread the compilers'
         assert_eq!(held(&host(1, 3, 2), 2), (vec![0, 1, 4, 5], 4));
-        assert_eq!(held(&host(1, 2, 2), 2), (vec![0, 1], 0));
+        assert_eq!(held(&host(1, 3, 1), 1), (vec![0, 2], 2));
         // one fastest core, three fast and four slow ones, each with a cache of its own
         let mut t = host(8, 1, 1);
         for (i, c) in t.cpus.iter_mut().enumerate() {
@@ -898,8 +908,41 @@ mod tests {
         }
     }
 
+    /// With two cores a part of the machine shares the machine's core, on its other logical CPU where it has one, and the
+    /// compiler threads have the other core for themselves.
+    #[test]
+    fn on_two_cores_a_part_shares_the_machine_s() {
+        let shared = |t: &Topology, here: usize| {
+            let pl = plan(t, Some(here), &Policy::APART).unwrap();
+            let (cpus, other) = apart(t, &pl, 0).unwrap();
+            assert_eq!(cpus, pl.machine);
+            assert_eq!(apart(t, &pl, 1), Some((cpus, other)), "a second part too");
+            let n = |i: usize| t.cpus[i].number;
+            (nums(t, &pl.machine), n(pl.ideal), n(other), nums(t, &pl.compilers))
+        };
+        let t = host(1, 2, 2);
+        assert_eq!(shared(&t, 2), (vec![2, 3], 2, 3, vec![0, 1]));
+        assert_eq!(shared(&t, 3), (vec![2, 3], 3, 2, vec![0, 1]));
+        assert_eq!(shared(&t, 0), (vec![2, 3], 2, 3, vec![0, 1]), "the first core is left");
+        // one logical CPU a core; a cache for each core
+        assert_eq!(shared(&host(1, 2, 1), 1), (vec![1], 1, 1, vec![0]));
+        assert_eq!(shared(&host(2, 1, 2), 2), (vec![2, 3], 2, 3, vec![0, 1]));
+        // a process held to two cores of four
+        let mut t = host(1, 4, 2);
+        for c in &mut t.cpus {
+            c.allowed = [1, 3].contains(&c.core);
+        }
+        assert_eq!(shared(&t, 7), (vec![6, 7], 7, 6, vec![2, 3]));
+        // a fast core and a slow one: the two threads have the fast one, wherever they start
+        let mut t = host(1, 2, 2);
+        for c in &mut t.cpus {
+            c.class = u8::from(c.core == 0);
+        }
+        assert_eq!(shared(&t, 3), (vec![0, 1], 0, 1, vec![2, 3]));
+    }
+
     /// On this host, where it holds its threads: the thread of a part of the machine leaves the core of the one that
-    /// started it, whose affinity it starts with.
+    /// started it, whose affinity it starts with, unless there are two cores alone.
     #[cfg(target_os = "linux")]
     #[test]
     fn a_part_s_thread_leaves_the_core_it_was_started_on() {
@@ -922,7 +965,8 @@ mod tests {
         };
         let core = t.cpus[pl.ideal].core;
         let mine = part.unwrap().cpus;
-        assert!(mine.iter().any(|c| c.allowed && c.core != core), "{core}: {mine:?}");
+        let left = mine.iter().any(|c| c.allowed && c.core != core);
+        assert_eq!(left, pl.cores > 2, "{core}: {mine:?}");
     }
 
     /// The hosts most people have, one cache and two, 2 to 16 cores, one thread a core and two.
@@ -934,8 +978,8 @@ mod tests {
             .flat_map(|(llcs, cores)| [1, 2].map(|smt| host(llcs, cores, smt)))
     }
 
-    /// Two parts of the machine and every compiler thread, wherever the machine's thread was: none has its core as the
-    /// ideal, no compiler thread may run on it, and the two parts have a core each where there are three.
+    /// Two parts of the machine and every compiler thread, wherever the machine's thread was: no compiler thread may run
+    /// on its core, and where there are three cores the two parts have one each as the ideal, neither the machine's.
     #[test]
     fn the_parts_and_the_compilers_leave_the_machine_its_core() {
         for t in hosts() {
@@ -945,8 +989,9 @@ mod tests {
                 let mine = core(pl.ideal);
                 assert!(pl.compilers.iter().all(|&i| core(i) != mine), "{here}: {pl:?}");
                 let parts = [0, 1].map(|turn| apart(&t, &pl, turn).unwrap());
-                assert!(parts.iter().all(|(cpus, i)| cpus.contains(i) && core(*i) != mine));
                 let cores = t.cpus.iter().map(|c| c.core).max().unwrap() + 1;
+                let apart = |(cpus, i): &(Vec<usize>, usize)| cpus.contains(i) && (core(*i) != mine) == (cores > 2);
+                assert!(parts.iter().all(apart), "{here}: {parts:?} {pl:?}");
                 assert_eq!(core(parts[0].1) != core(parts[1].1), cores > 2, "{here}: {pl:?}");
             }
         }
