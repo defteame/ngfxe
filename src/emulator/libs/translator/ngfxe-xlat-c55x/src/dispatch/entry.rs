@@ -73,7 +73,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     (if e == 0 && !v.checks.is_empty() { R_CHECKS } else { 0 }) | (if v.io { R_IO } else { 0 })
                 });
                 // the pair's previous block-start variant becomes the other
-                let alt = if e == 0 && old.is(Some(tag)) && old.kind == K_BLOCK && old.at == 0 && old.target != r.bits()
+                let alt = if e == 0 && old.is(pc, &key) && old.kind == K_BLOCK && old.at == 0 && old.target != r.bits()
                 {
                     old.target
                 } else {
@@ -198,8 +198,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         &mut self,
         core: &mut Lead3<B>,
         bus: &mut B,
-        pre: Option<Pre>,
-    ) -> Result<Entry, &'static str> {
+        pre: Option<&Pre>,
+    ) -> Result<Found, &'static str> {
         self.fill_handle = usize::MAX;
         // every few offers: take back the blocks made off the machine's thread, hand off a warm start's makings ahead,
         // take in a store's next records
@@ -245,7 +245,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.sync(core);
         self.sync_icache(core);
         if let Some(p) = pre {
-            return self.first_found(core, bus, p.key, fresh);
+            return self.first_found(core, bus, &p.key, p.slot, fresh);
         }
         if !self.models(core) {
             return Err(
@@ -259,7 +259,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let lines = core.boundary_lines(bus);
         entry_state(self.opts.front.model, core.regs(), lines)?;
         let key = Key::of(core.regs());
-        self.first_found(core, bus, key, fresh)
+        let slot = rec_slot(core.regs().pc, key);
+        self.first_found(core, bus, &key, slot, fresh)
     }
 
     /// **Whether the translator models the core** (its page model, status layout and interrupt window one set of
@@ -296,13 +297,13 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// Whether the variant `r` at entry `e` (its start or a resume point), named by the entry record for `key`, runs
     /// the state `regs`: its own key matches on its mask, a resume point's cache blocks are held, and its entry checks
     /// pass.
-    fn rec_holds(&self, r: Ref, e: u16, key: Key, regs: &ngfxe_cpu_c55x::Regs) -> bool {
+    fn rec_holds(&self, r: Ref, e: u16, key: &Key, regs: &ngfxe_cpu_c55x::Regs) -> bool {
         self.cache.get(r).is_some_and(|v| {
             let checks = match e {
-                0 if v.key.matches(key, v.mask) => &v.checks,
+                0 if v.key.matches(*key, v.mask) => &v.checks,
                 0 => return false,
                 _ => match v.resumes.get(usize::from(e) - 1) {
-                    Some(Some(p)) if p.key.matches(key, p.mask) && holds(&self.frame, &p.fetched) => &p.checks,
+                    Some(Some(p)) if p.key.matches(*key, p.mask) && holds(&self.frame, &p.fetched) => &p.checks,
                     _ => return false,
                 },
             };
@@ -318,38 +319,39 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// or count).
     pub(super) fn rec_target(&self, pc: u32, key: Key, regs: &ngfxe_cpu_c55x::Regs) -> Option<Entry> {
         let s = *self.recs.get(rec_slot(pc, key))?;
-        if !s.is(key.tag(pc)) {
+        if !s.is(pc, &key) {
             return None;
         }
         match s.seen() {
             Seen::Block(r, 0) if s.flags & R_CHECKS == 0 && self.cache.get(r).is_some() => Some((r, 0)),
-            Seen::Block(r, e) if self.rec_holds(r, e, key, regs) => Some((r, e)),
+            Seen::Block(r, e) if self.rec_holds(r, e, &key, regs) => Some((r, e)),
             _ => None,
         }
     }
 
     /// [`Dispatcher::first`] past its checks of the core: the variant for the state's `key`, from the entry table, else
-    /// the cache's lookups, else made (`fresh`: every key at the pc hot).
+    /// the cache's lookups, else made (`slot`: the pair's record, [`rec_slot`]; `fresh`: every key at the pc hot).
     pub(super) fn first_found<B: C55xBus + Ram + 'static>(
         &mut self,
         core: &mut Lead3<B>,
         bus: &mut B,
-        key: Key,
+        key: &Key,
+        slot: usize,
         fresh: bool,
-    ) -> Result<Entry, &'static str> {
+    ) -> Result<Found, &'static str> {
         // a store's record for the pair, not taken in yet: taken in now, ahead of the others (its entry record set)
         let pc = core.regs().pc;
+        debug_assert_eq!(slot, rec_slot(pc, *key), "another pair's record");
         if self.pending_at(pc) {
-            let _ = self.take_pending(core, pc, key);
+            let _ = self.take_pending(core, pc, *key);
         }
         let regs = core.regs();
         let (mine, seen, flags, alt) = {
-            let i = rec_slot(pc, key);
-            let s = self.recs[i];
+            let s = &self.recs[slot];
             if s.handle == 0 {
-                self.fill_handle = i;
+                self.fill_handle = slot;
             }
-            (s.is(key.tag(pc)), s.seen(), s.flags, s.alt)
+            (s.is(pc, key), s.seen(), s.flags, s.alt)
         };
         if mine {
             match seen {
@@ -357,11 +359,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 // block found for this very key, entered while it lives
                 Seen::Block(r, 0) if flags & R_CHECKS == 0 && self.cache.get(r).is_some() => {
                     self.stats.firsts[0] += 1;
-                    return Ok((r, 0));
+                    return Ok(Found::of((r, 0)));
                 }
                 Seen::Block(r, e) if self.rec_holds(r, e, key, regs) => {
                     self.stats.firsts[0] += 1;
-                    return Ok((r, e));
+                    return Ok(Found::of((r, e)));
                 }
                 // the pair's other variant (`Rec::alt`), found for this very key, whose entry checks pass: the two
                 // swap in the record and its handle is filled as it runs
@@ -373,15 +375,14 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                                 .all(|&(f, x)| crate::field::get(regs, &self.frame, f) == x)
                         }) =>
                 {
-                    let i = rec_slot(pc, key);
-                    if let Some(s) = self.recs.get_mut(i) {
+                    if let Some(s) = self.recs.get_mut(slot) {
                         (s.target, s.alt, s.handle) = (alt, r.bits(), 0);
                     }
-                    self.fill_handle = i;
+                    self.fill_handle = slot;
                     self.stats.firsts[0] += 1;
-                    return Ok((Ref::from_bits(alt), 0));
+                    return Ok(Found { block: alt, at: 0 });
                 }
-                Seen::Cold if !fresh && !self.heated(pc, key) => {
+                Seen::Cold if !fresh && !self.heated(pc, *key) => {
                     return Err("not hot yet (a key's own heat)");
                 }
                 Seen::Failed(w, at) if at == self.epoch.writes as u32 => {
@@ -392,12 +393,13 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             }
         }
         // the slow path: the cache's lookups, then a translation
+        let key = *key;
         self.stats.slow[usize::from(mine)] += 1;
         if let Some(r) = self.cache.find(pc, key, regs) {
             self.put_entry(pc, key, Seen::Block(r, 0));
-            self.fill_handle = rec_slot(pc, key);
+            self.fill_handle = slot;
             self.stats.firsts[1] += 1;
-            return Ok((r, 0));
+            return Ok(Found::of((r, 0)));
         }
 
         // a block that holds this bundle, entered there (unless one refused this state before)
@@ -412,7 +414,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             ) {
                 self.put_entry(pc, key, Seen::Block(e.0, e.1));
                 self.stats.firsts[2] += 1;
-                return Ok(e);
+                return Ok(Found::of(e));
             }
         }
         if self.cache.given_up(pc) {
@@ -457,7 +459,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         if made.is_ok() {
             self.stats.firsts[3] += 1;
         }
-        made.map(|r| (r, 0)).map_err(Miss::why)
+        made.map(|r| Found::of((r, 0))).map_err(Miss::why)
     }
 }
 

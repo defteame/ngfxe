@@ -217,7 +217,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         left: u64,
         core: &Lead3<B>,
         bus: &mut B,
-    ) -> Option<Entry> {
+    ) -> Option<Found> {
         let v = self.cache.get(r)?;
         let ex = *v.exits.get(usize::from(site))?;
         if left == 0 {
@@ -239,7 +239,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     return None;
                 }
                 self.stats.side_follows += 1;
-                return Some(t);
+                return Some(Found::of(t));
             }
             _ => return None,
         }
@@ -329,7 +329,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         // where the pair's record names no block (a start made since goes first, as in the cache's own lookups)
         let key = Key::of(core.regs());
         let i = rec_slot(pc, key);
-        let (mine, seen) = (self.recs[i].is(key.tag(pc)), self.recs[i].seen());
+        let (mine, seen) = (self.recs[i].is(pc, &key), self.recs[i].seen());
         let to = Seen::Block(target.0, target.1);
         if target.1 == 0 {
             if !(mine && seen == to) {
@@ -347,7 +347,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 self.fill_handle = i;
             }
         }
-        (u64::from(need) <= left).then_some(target)
+        (u64::from(need) <= left).then_some(Found::of(target))
     }
 
     /// The successor after a refusal: `from`'s exit `site` led to `refused`, whose entry checks refused the state. When
@@ -363,7 +363,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         left: u64,
         core: &Lead3<B>,
         bus: &mut B,
-    ) -> Option<Entry> {
+    ) -> Option<Found> {
         if self.opts.diag_ends {
             // the refused block's first entry check (a diagnostic)
             let f = self
@@ -380,7 +380,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         *relinks += 1;
         self.census.relink_why = "no successor found for the state";
         let n = self.next_linked(from, site, left, core, bus)?;
-        if n == refused {
+        if n.entry() == refused {
             self.census.relink_why = match (refused.1 != 0, self.census.relink_code) {
                 (true, true) => "the same target found again (a resume point, a link in the code)",
                 (true, false) => "the same target found again (a resume point, the dispatcher's link)",

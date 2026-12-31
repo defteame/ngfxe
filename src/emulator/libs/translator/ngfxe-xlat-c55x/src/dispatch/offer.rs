@@ -8,41 +8,52 @@ use super::*;
 impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// **An offer's checks, made once**: at a pc whose cold filter counter `first` leaves as it is ([`HOT_PC`],
     /// [`BLOCK_PC`]), with the makings' poll not due, checks the core's readiness and steady state and makes its key,
-    /// once for both the entry record's look and [`Dispatcher::first`] ([`Pre`]). Answers the entry record's refusal
-    /// from them; `Offer::Dispatcher` when the offer needs the dispatcher's own look (a core not enterable among them:
-    /// `first` refuses it).
-    pub(super) fn offer<B: C55xBus>(&mut self, core: &Lead3<B>, bus: &mut B) -> Offer {
+    /// once for both the entry record's look ([`Dispatcher::offer_refused`]) and [`Dispatcher::first`]. `None` when the
+    /// offer needs the dispatcher's own look (a core not enterable among them: `first` refuses it).
+    #[inline]
+    pub(super) fn offer<B: C55xBus>(&self, core: &Lead3<B>, bus: &mut B) -> Option<Pre> {
         if !(self.opts.hot > 1 && self.opts.cold) || self.cfg_ok != Some(true) {
-            return Offer::Dispatcher;
+            return None;
         }
         let regs = core.regs();
         let pc = regs.pc;
         let fresh = match self.filter.cold.get(cold_slot(pc)).copied() {
             Some(HOT_PC) => true,
             Some(BLOCK_PC) => false,
-            _ => return Offer::Dispatcher,
+            _ => return None,
         };
         // the poll as `first` counts it: when due, the dispatcher takes the makings back
-        let away = !self.jobs.is_empty() || (self.warm_go && self.warm_next < self.warm_profile.len());
-        if away && self.filter.poll <= 1 {
-            return Offer::Dispatcher;
+        if self.filter.poll <= 1 && self.away() {
+            return None;
         }
         // the core not enterable: the dispatcher's own look (`first` refuses it with its reason after its syncs)
         if !core.block_ready() || entry_state(self.opts.front.model, regs, core.boundary_lines(bus)).is_err() {
-            return Offer::Dispatcher;
+            return None;
         }
         let key = Key::of(regs);
+        let slot = rec_slot(pc, key);
+        Some(Pre { key, slot, fresh })
+    }
+
+    /// The entry record's refusal of the offer whose checks made `pre`, at this code epoch. The key is lent from where
+    /// the chain reads it too: a copy of what was just written word by word would wait for the words.
+    #[inline]
+    pub(super) fn offer_refused<B: C55xBus>(&mut self, core: &Lead3<B>, pre: &Pre) -> Option<&'static str> {
         let e = core.code_epoch();
-        // the entry record's refusal of this (pc, key) at this code epoch
-        if e.flushes == self.epoch.flushes
-            && let Some(why) = self.rec_refusal(pc, key, fresh, e.writes)
-        {
-            if away {
-                self.filter.poll -= 1;
-            }
-            return Offer::Refused(why);
+        if e.flushes != self.epoch.flushes {
+            return None;
         }
-        Offer::Chain(Pre { key, fresh })
+        let why = self.rec_refusal(core.regs().pc, &pre.key, pre.slot, pre.fresh, e.writes)?;
+        if self.away() {
+            self.filter.poll -= 1;
+        }
+        Some(why)
+    }
+
+    /// Makings are in flight or still to be asked for: the dispatcher polls them.
+    #[inline]
+    fn away(&self) -> bool {
+        !self.jobs.is_empty() || (self.warm_go && self.warm_next < self.warm_profile.len())
     }
 
     /// Syncs the cold filter with the options and the makings in flight ([`OfferFilter::refuse`]), before it refuses an
@@ -56,13 +67,20 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.filter.away = !self.jobs.is_empty() || !self.pending.is_empty();
     }
 
-    /// **The entry record's refusal** of the offer at (`pc`, `key`), as [`Dispatcher::first_found`] would answer from
+    /// **The entry record's refusal** of the offer at (`pc`, `key`), its record at `slot`, as [`Dispatcher::first_found`] would answer from
     /// the record's line alone: a key's heat counted (where no key at the pc is `fresh`), a failure at the code epoch's
     /// writes `writes`, a making in flight. `None` (nothing changed) when the offer needs the dispatcher.
     #[inline]
-    pub(super) fn rec_refusal(&mut self, pc: u32, key: Key, fresh: bool, writes: u64) -> Option<&'static str> {
-        let s = *self.recs.get(rec_slot(pc, key))?;
-        if !s.is(key.tag(pc)) {
+    pub(super) fn rec_refusal(
+        &mut self,
+        pc: u32,
+        key: &Key,
+        slot: usize,
+        fresh: bool,
+        writes: u64,
+    ) -> Option<&'static str> {
+        let s = *self.recs.get(slot)?;
+        if !s.is(pc, key) {
             return None;
         }
         match s.kind {
@@ -72,7 +90,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     return None;
                 }
                 let hot = self.opts.hot;
-                let h = self.heat.get_mut(Self::heat_slot(pc, key))?;
+                let h = self.heat.get_mut(Self::heat_slot(pc, *key))?;
                 if u32::from(h.saturating_add(1)) >= hot {
                     return None;
                 }

@@ -76,6 +76,7 @@ pub const KEY_FIELDS: [Field; 21] = [
 
 impl Key {
     /// The key of the state `r`.
+    #[inline(always)]
     #[must_use]
     pub fn of(r: &Regs) -> Key {
         Key::of_ages(r, [r.flow.brc_age[0], r.flow.brc_age[1], r.flow.mpnmc_age])
@@ -83,6 +84,10 @@ impl Key {
 
     /// The key of the state `r` with the tripwires' ages `ages` (`BRC_AGE0`, `BRC_AGE1`, `MPNMC_AGE`): inside a run the
     /// current ages are the frame's (`ngfxe_xlat::frame::Head::ages`), not the register file's.
+    ///
+    /// Inlined, with [`Key::pack`], so that the key is in registers where it is looked up: written to memory a word at a
+    /// time and read back in pairs, it waited for its own writes at every lookup.
+    #[inline(always)]
     #[must_use]
     pub fn of_ages(r: &Regs, ages: [u8; 3]) -> Key {
         Key::pack(&[
@@ -112,6 +117,7 @@ impl Key {
 
     /// The key a state would have whose [`KEY_FIELDS`] are `v`: a block repeat's addresses only while one runs, an
     /// age by whether it has saturated.
+    #[inline(always)]
     #[must_use]
     pub fn pack(v: &[i64; 21]) -> Key {
         let u = |i: usize, bits: u32| (v[i] as u64) & ((1u64 << bits) - 1);
@@ -272,6 +278,12 @@ impl Key {
             mpnmc_sat: sat & 4 != 0,
             mpnmc: sat & 8 != 0,
         }
+    }
+
+    /// Its words, where they lie.
+    #[inline(always)]
+    pub(crate) const fn words_ref(&self) -> &[u64; 5] {
+        &self.0
     }
 
     /// Its words (a profile's record).

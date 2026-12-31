@@ -437,18 +437,15 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
         if self.opts.front.unit == front::Unit::Cycles && limit > core.clock().local {
             // the core's readiness, its steady state, the entry record's refusal and the key
-            match self.offer(core, bus) {
-                Offer::Refused(why) => {
+            if let Some(pre) = self.offer(core, bus) {
+                if let Some(why) = self.offer_refused(core, &pre) {
                     self.note(why);
                     self.census_offer(why, core, bus);
                     return 0;
                 }
-                Offer::Chain(pre) => {
-                    return self
-                        .chain(core, bus, Budget::Ticks(limit, edge), None, Some(pre))
-                        .unwrap_or(0);
-                }
-                Offer::Dispatcher => {}
+                return self
+                    .chain(core, bus, Budget::Ticks(limit, edge), None, Some(&pre))
+                    .unwrap_or(0);
             }
         }
         self.try_run_to(core, bus, limit, edge, None).unwrap_or(0)

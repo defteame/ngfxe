@@ -58,7 +58,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         bus: &mut B,
         budget: Budget,
         mut writes: Option<&mut Vec<u32>>,
-        pre: Option<Pre>,
+        pre: Option<&Pre>,
     ) -> Result<u64, &'static str> {
         if let Budget::Units(0, _) = budget {
             self.note("no budget");
@@ -66,7 +66,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
         let r = self.first(core, bus, pre);
         let r = match r {
-            Ok(r) => r,
+            Ok(r) => r.entry(),
             Err(why) => {
                 self.note(why);
                 self.census_offer(why, core, bus);
@@ -159,6 +159,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     // the code's chain ended in another block: go on from there, asking the bus after it if it reaches
                     // the I/O space at any entry (a single repeat reaches I/O past the first bundle, even from a
                     // resume point)
+                    let last = last.get();
                     if let Some(l) = last {
                         r = l.0;
                     }
@@ -166,7 +167,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     // a link in the code led to a target that refused the state: find the successor again
                     self.census.relink_code = true;
                     if stop
-                        && let Some((f, s)) = refused
+                        && let Some((f, s)) = refused.get()
                         && let Some(n) = self.relink(
                             f,
                             s,
@@ -178,7 +179,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                         )
                     {
                         from = Some((f, s));
-                        (r, at) = n;
+                        (r, at) = n.entry();
                         linked = true;
                         continue;
                     }
@@ -222,6 +223,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     let next = self.next_linked(r, site, cap.saturating_sub(used), core, bus);
                     match next {
                         Some(n) => {
+                            let n = n.entry();
                             if let Some(before) = before {
                                 let w = self.why_followed(r, site, n, before, used >= edge);
                                 *self.followed.entry(w).or_insert(0) += 1;
@@ -269,7 +271,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                         if let Some(n) =
                             self.relink(p, site, (r, at), &mut relinks, cap.saturating_sub(used), core, bus)
                         {
-                            (r, at) = n;
+                            (r, at) = n.entry();
                             continue;
                         }
                     }

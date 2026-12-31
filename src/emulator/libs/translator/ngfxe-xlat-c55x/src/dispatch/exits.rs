@@ -194,7 +194,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let looker = Looker {
             cache: &self.cache,
             recs: &self.recs,
-            first: (r, at),
+            first: Found::of((r, at)),
             writes: epoch,
             unit,
             far: self.opts.look_far,
@@ -253,7 +253,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         };
         // the exit's own part: its pc when a constant, and the counters' straight-line part since they were last
         // materialised (`ExitSite::counts`) less what the first block's entry owed (a chain's counters run on from
-        // block to block, each link taking off its target's)
+        // block to block, each link taking off its target's); what the counters come to is kept as it is written: read
+        // back from the frame in pairs it would wait for these very writes
+        let mut ran = [0; NCTR];
         let kind = match lv.exits.get(usize::from(site)) {
             Some(e) => {
                 if let Some(pc) = e.pc {
@@ -261,23 +263,27 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 }
                 let c = &e.counts;
                 let n = |i: usize| u64::from(c[i]).wrapping_sub(owed[i] as u64);
-                for (i, ctr) in frame.head.counters.iter_mut().enumerate() {
+                for (i, (ctr, ran)) in frame.head.counters.iter_mut().zip(&mut ran).enumerate() {
                     *ctr = ctr.wrapping_add(n(i));
+                    *ran = *ctr;
                 }
                 if self.opts.diag_sides && e.kind == ExitKind::Side {
                     // bit 0: a block that reaches the I/O space; bit 1: at the first bundle of a block the
                     // dispatcher entered (what makes a block useless)
                     let why = lv.exit_whys.get(usize::from(site)).copied().flatten();
-                    let flags = u8::from(lv.io) | u8::from(hops == 0 && frame.head.counters[STEPS] == 0) << 1;
+                    let flags = u8::from(lv.io) | u8::from(hops == 0 && ran[STEPS] == 0) << 1;
                     let k = why.map_or(0, |a| core::ptr::from_ref(a) as usize) ^ usize::from(flags);
                     self.sides.entry(k).or_insert((why, flags, 0)).2 += 1;
                 }
                 e.kind
             }
-            None => ExitKind::Variant,
+            None => {
+                ran = frame.head.counters;
+                ExitKind::Variant
+            }
         };
         let last_pc = lv.pc;
-        let [steps, instr, cycles, hits] = [STEPS, INSTR, CYCLES, HITS].map(|i| frame.head.counters[i]);
+        let [steps, instr, cycles, hits] = [STEPS, INSTR, CYCLES, HITS].map(|i| ran[i]);
         // the steps the run crossed itself; the frame holds the chain's edge, from the run's start
         let crossed = frame.guest.cross.crossed;
         let edge_after = (crossed != 0).then(|| frame.head.edge.wrapping_sub(owed[unit] as u64));
@@ -290,7 +296,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             f.brc_age = [age(0), age(1)];
             f.mpnmc_age = age(2);
         }
-        let (reads, writes) = (frame.head.counters[READS], frame.head.counters[WRITES]);
+        let (reads, writes) = (ran[READS], ran[WRITES]);
         if reads | writes != 0 {
             bus.counted(reads, writes);
         }
@@ -308,7 +314,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             ExitKind::Side => 2,
         }] += 1;
         let mut stop = false;
-        let mut refused = None;
+        let mut refused = Found::NONE;
         if kind == ExitKind::Variant {
             if hops == 0 {
                 return Run::NotVariant;
@@ -323,7 +329,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             if let Some((f, s)) = via {
                 self.unlink(f, s, last);
             }
-            refused = via;
+            refused = via.map_or(Found::NONE, Found::of);
             stop = true;
         }
         // the heuristics over the block the dispatcher entered: a resume point or block that leaves at its first bundle
@@ -414,7 +420,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             steps,
             spent,
             site,
-            last: (hops != 0).then_some(last),
+            last: if hops != 0 { Found::of(last) } else { Found::NONE },
             stop,
             refused,
             edge: edge_after,

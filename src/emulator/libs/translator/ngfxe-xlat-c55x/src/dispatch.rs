@@ -168,26 +168,52 @@ pub struct DispatchOptions {
     pub look_far: bool,
 }
 
-/// What an offer's checks made (`Dispatcher::offer`): the state's key, and whether every key at the pc is hot
-/// ([`HOT_PC`]).
+/// What an offer's checks made (`Dispatcher::offer`): the state's key, its entry record's place ([`rec_slot`]), and
+/// whether every key at the pc is hot ([`HOT_PC`]). Lent on, not copied.
 #[derive(Clone, Copy, Debug)]
 struct Pre {
     key: Key,
+    slot: usize,
     fresh: bool,
-}
-
-/// An offer's answer before the dispatcher's own look ([`Dispatcher::offer`]).
-enum Offer {
-    /// Refused, for this reason.
-    Refused(&'static str),
-    /// The dispatcher's chain, from what the checks made.
-    Chain(Pre),
-    /// The dispatcher's own look.
-    Dispatcher,
 }
 
 /// Where a run begins: a variant and its entry (0 its start, `n` its `n`-th resume point).
 type Entry = (Ref, u16);
+
+/// **An [`Entry`] as a chain's functions hand it on**: the reference as one word ([`Ref::bits`], never 0 for a live block:
+/// 0 is none) and the entry, each written whole and read whole. The processor hands a load only what one store wrote;
+/// two halves stored apart and loaded as one word wait until both have reached the cache, at each step of a chain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Found {
+    block: u64,
+    at: u32,
+}
+
+impl Found {
+    /// No block.
+    const NONE: Found = Found { block: 0, at: 0 };
+
+    /// `e`, handed on.
+    #[inline(always)]
+    const fn of(e: Entry) -> Found {
+        Found {
+            block: e.0.bits(),
+            at: e.1 as u32,
+        }
+    }
+
+    /// The entry handed on (of a block: not [`Found::NONE`]).
+    #[inline(always)]
+    const fn entry(self) -> Entry {
+        (Ref::from_bits(self.block), self.at as u16)
+    }
+
+    /// The entry handed on, if it names a block.
+    #[inline(always)]
+    const fn get(self) -> Option<Entry> {
+        if self.block == 0 { None } else { Some(self.entry()) }
+    }
+}
 
 /// Why a chain of the dispatcher's ended ([`Stats::ends`]).
 pub const ENDS: [&str; 13] = [
@@ -842,15 +868,16 @@ enum Budget {
 /// How a variant's run went.
 enum Run {
     /// It ran `steps` bundles, `spent` of the budget, and left at `site` (of block `last` when links in the code led
-    /// there); `stop` when the last link's target refused the state.
+    /// there, else [`Found::NONE`]); `stop` when the last link's target refused the state.
     Ran {
         steps: u64,
         spent: u64,
         site: u16,
-        last: Option<Entry>,
+        last: Found,
         stop: bool,
-        /// The exit whose link's target refused the state, with `stop` (the dispatcher's lookup after a refusal).
-        refused: Option<(Ref, u16)>,
+        /// The exit whose link's target refused the state, with `stop` (the dispatcher's lookup after a refusal): its
+        /// block and site, or [`Found::NONE`].
+        refused: Found,
         /// The new step's edge, when the run crossed the machine's step itself (`Guest::cross`).
         edge: Option<u64>,
     },

@@ -2,7 +2,7 @@
 
 //! **The entry records** ([`Rec`]) and the run loop's lookup over them ([`Looker`]).
 
-use super::Seen;
+use super::{Found, Seen};
 use crate::C55x;
 use crate::cache::{Cache, Ref};
 use crate::field::C55xFields as _;
@@ -92,13 +92,20 @@ impl Rec {
         }
     }
 
-    /// Whether it is the record of tag `tag`, the words compared by or'ed differences (array equality compiles to a
-    /// `memcmp` call).
-    #[inline]
-    pub(crate) fn is(&self, tag: Option<[u64; 5]>) -> bool {
-        let Some(t) = tag else { return false };
-        let s = &self.tag;
-        self.kind != K_EMPTY && ((t[0] ^ s[0]) | (t[1] ^ s[1]) | (t[2] ^ s[2]) | (t[3] ^ s[3]) | (t[4] ^ s[4])) == 0
+    /// Whether it is the record of (`pc`, `key`) ([`Key::tag`]), the words compared by or'ed differences (array equality
+    /// compiles to a `memcmp` call). The key's words are taken one by one, as they were written: a tag made of them first
+    /// is copied in pairs, which waits for the key's writes.
+    #[inline(always)]
+    pub(crate) fn is(&self, pc: u32, key: &Key) -> bool {
+        let (s, w) = (&self.tag, key.words_ref());
+        self.kind != K_EMPTY
+            && (w[2] | w[3]) >> 48 == 0
+            && ((w[0] ^ s[0])
+                | (w[1] ^ s[1])
+                | (w[2] ^ u64::from(pc & 0xFFFF) << 48 ^ s[2])
+                | (w[3] ^ u64::from(pc >> 16) << 48 ^ s[3])
+                | (w[4] ^ s[4]))
+                == 0
     }
 }
 
@@ -111,7 +118,7 @@ pub(crate) struct Looker<'a, C> {
     /// The entry records.
     pub(crate) recs: &'a [Rec],
     /// The block the dispatcher entered (the one that left while the frame names none), and where.
-    pub(crate) first: (Ref, u16),
+    pub(crate) first: Found,
     /// The code epoch's writes now (a block verified at another is left to the dispatcher).
     pub(crate) writes: u64,
     /// The budget counter's index.
@@ -146,7 +153,7 @@ impl<C> Looker<'_, C> {
         let (src, from) = if frame.head.last != 0 {
             (Ref::from_bits(frame.head.last), frame.head.entry as u16)
         } else {
-            self.first
+            self.first.entry()
         };
         let v = self.cache.get(src)?;
         if v.io {
@@ -188,7 +195,7 @@ impl<C> Looker<'_, C> {
             Key::of_ages(regs, [age(0), age(1), age(2)])
         };
         let s = self.recs.get(rec_slot(pc, key))?;
-        if !(s.is(key.tag(pc)) && s.kind == K_BLOCK && s.handle != 0) {
+        if !(s.is(pc, &key) && s.kind == K_BLOCK && s.handle != 0) {
             return None;
         }
         let t = Ref::from_bits(s.target);
