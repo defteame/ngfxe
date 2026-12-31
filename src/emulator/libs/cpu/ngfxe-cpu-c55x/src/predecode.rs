@@ -333,6 +333,21 @@ impl<B: C55xBus> Bundle<B> {
         }
     }
 
+    /// Whether `other`, decoded at the same address, is the same code: the same instructions by their own bytes (an
+    /// [`Insn::word`] holds bytes past them too), joined alike.
+    pub(crate) fn same_code(&self, other: &Bundle<B>) -> bool {
+        let own = |i: Insn| (i.form, i.len, i.word >> (64 - 8 * u32::from(i.len.clamp(1, 8))));
+        let all = |x: &Bundle<B>| {
+            (
+                own(x.a.insn),
+                x.b().map(|b| own(b.insn)),
+                x.soft_dual().map(own),
+                x.next,
+            )
+        };
+        all(self) == all(other)
+    }
+
     /// The bytes its decode read: `[pc, end)`, its part past 2^24 wrapping to the space's start.
     #[must_use]
     pub const fn span(&self) -> (u32, u32) {
@@ -354,7 +369,18 @@ pub(crate) fn decode_bundle<B: C55xBus, S: C55xBus + ?Sized>(
 ) -> Bundle<B> {
     let mut buf = [0u8; FETCH];
     let n = bus.fetch(pc, &mut buf).min(FETCH);
-    let bytes = &buf[..n];
+    decode_bytes(bus, table, page, pc, &buf[..n])
+}
+
+/// [`decode_bundle`] of `bytes`, what `bus`'s fetch gave at `pc` (at most [`FETCH`]).
+pub(crate) fn decode_bytes<B: C55xBus, S: C55xBus + ?Sized>(
+    bus: &mut S,
+    table: &Table<B>,
+    page: PageModel,
+    pc: u32,
+    bytes: &[u8],
+) -> Bundle<B> {
+    let n = bytes.len();
     let a = op(bytes, pc, table, page);
     // what the decode reads: this instruction and, for the E bit, as much of the next as one instruction can take
     let read = (a.size() as usize + MAX_LEN).min(n).max(1);

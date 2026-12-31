@@ -7,6 +7,8 @@ use super::*;
 
 use ngfxe_cpu_c55x::xlat::{Bundle, FETCH};
 
+use crate::cache::Bytes;
+
 impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// Translates and compiles the block the registers `snap` stand at, or takes its compiled code back from the park.
     pub(super) fn make<B: C55xBus + Ram + 'static>(
@@ -30,20 +32,19 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
         // a warm start's making may be the first look at the core: the block is made by its model
         self.models(core);
-        // a bundle whose bytes a fetch would leave a trace for (a busy die, a bank the MCU holds) is not decoded ahead:
-        // the interpreter fetches it when it runs it
-        let res = front::translate(self.opts.front, snap, |at| {
-            bus.fetch_quiet(at, at.wrapping_add(FETCH as u32))
-                .then(|| core.decode_at(bus, at))
-        });
-        // the decodes marked their pages as code: sync the frame before the block can run
-        if let Ok(b) = &res {
-            mark_block(core, &b.span);
+        let mut copies = Vec::new();
+        let res = front::translate(self.opts.front, snap, |at| copied(core, bus, &mut copies, at));
+        // the pages marked as code, a failure's too (it stands while its bytes do): sync the frame before the block can
+        // run
+        match &res {
+            Ok(b) => mark_block(core, &b.span),
+            Err(e) if e.0 != front::LOUD => core.mark_code(pc, pc + FETCH as u32),
+            Err(_) => {}
         }
         self.sync(core);
         match res {
             Ok(b) => {
-                let hash = span_hash(bus, &b.span);
+                let hash = span_hash(&mut Copies(&copies), &b.span);
                 self.stats.translated += 1;
                 self.stats.ir += b.func.size() as u64;
                 let code = self.exec.compile(&b.func);
@@ -198,9 +199,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.submit(core, bus, m)
     }
 
-    /// Hands making `m` to the executor: on the machine's thread, copies from each of its starts a run of the bundles
-    /// the core decodes quietly there (`Lead3::decode_quiet`: the pre-decode cache untouched, the bus's fetch free of
-    /// side effects) and their program bytes; the frontend and the compile run in the executor
+    /// Hands making `m` to the executor: on the machine's thread, copies from each of its starts a run of program bytes
+    /// and decodes the bundles there from the copy ([`copied`]: the pre-decode cache untouched, the bus's fetch free of
+    /// side effects); the frontend and the compile run in the executor
     /// ([`Executor::make_away`]). A run reads on past the block's end, into data too, so nothing of it is marked as
     /// code here: the block's own bytes are once it is back ([`Dispatcher::receive`]). [`Miss::Making`] while it is
     /// away; made here when the executor refuses it.
@@ -222,30 +223,22 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let mut bundles: Vec<(u32, Bundle<B>)> = Vec::with_capacity(RUN as usize);
         let mut copies: Vec<(u32, Vec<u8>)> = Vec::with_capacity(m.starts.len());
         for &start in &m.starts {
-            let (mut at, mut hi) = (start, u64::from(start));
+            let mut at = start;
             // a run's own go up: only one before it may hold the next
             let before = bundles.len();
             for _ in 0..RUN {
-                if bundles[..before].iter().any(|(p, _)| *p == at)
-                    || !bus.fetch_quiet(at, at.wrapping_add(FETCH as u32))
-                {
+                if bundles[..before].iter().any(|(p, _)| *p == at) {
                     break;
                 }
-                let bd = core.decode_quiet(bus, at);
-                hi = hi.max(u64::from(bd.end));
+                let Some(bd) = copied(core, bus, &mut copies, at) else {
+                    break;
+                };
                 let (next, stop) = (bd.next, bd.stop().is_some());
                 bundles.push((at, bd));
                 if stop || next <= at {
                     break;
                 }
                 at = next;
-            }
-            let len = usize::try_from(hi - u64::from(start)).unwrap_or(0);
-            if len != 0 {
-                let mut buf = alloc::vec![0u8; len];
-                let got = bus.fetch(start, &mut buf);
-                buf.truncate(got);
-                copies.push((start, buf));
             }
         }
         bundles.sort_unstable_by_key(|e| e.0);
@@ -278,11 +271,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.next_job += 1;
         let taken = if caps.makes_from_copies {
             // the copies as data, for an executor that makes blocks in another worker: each bundle as the bytes its
-            // decode fetched and the bus's two answers it holds (the bus's fetch has no side effect, and these bytes
-            // passed `fetch_quiet` above)
+            // decode had and the bus's two answers it holds
             let fetched = bundles.iter().map(|(pc, bd)| {
                 let mut buf = [0u8; FETCH];
-                let n = bus.fetch(*pc, &mut buf).min(FETCH);
+                let n = Copies(&copies).bytes(*pc, &mut buf);
                 crate::wire::BundleCopy {
                     pc: *pc,
                     bytes: buf[..n].to_vec(),
@@ -450,11 +442,40 @@ pub(crate) fn make_job<B: C55xBus>(
     }
 }
 
-/// Program bytes from copies (`(address, bytes)` runs), for a content hash made off the machine's thread: what the
-/// bus's fetch gave when copied; a read past their end comes back short.
+/// The bundle at `at` for a block, decoded from a copy of its bytes that joins `copies`, so that the block's hash, taken
+/// from them ([`Copies`]), is of the very code it runs ([`Lead3::decode_copy`]). `None` where a fetch now would leave a
+/// trace (a busy die, a bank the MCU holds): the interpreter fetches it when it runs it.
+fn copied<B: C55xBus + Ram>(
+    core: &Lead3<B>,
+    bus: &mut B,
+    copies: &mut Vec<(u32, Vec<u8>)>,
+    at: u32,
+) -> Option<Bundle<B>> {
+    if !bus.fetch_quiet(at, at.wrapping_add(FETCH as u32)) {
+        return None;
+    }
+    // a run goes on while the bundles do
+    let on = |(lo, b): &(u32, Vec<u8>)| at.checked_sub(*lo).is_some_and(|d| d as usize <= b.len());
+    let i = copies.iter().position(on).unwrap_or_else(|| {
+        copies.push((at, Vec::new()));
+        copies.len() - 1
+    });
+    let (lo, bytes) = &mut copies[i];
+    let (from, had) = ((at - *lo) as usize, bytes.len());
+    if had < from + FETCH {
+        bytes.resize(from + FETCH, 0);
+        let got = bus.fetch(lo.wrapping_add(had as u32) & 0xFF_FFFF, &mut bytes[had..]);
+        bytes.truncate(had + got);
+    }
+    let to = bytes.len().min(from + FETCH);
+    Some(core.decode_copy(bus, at, &bytes[from..to]))
+}
+
+/// Program bytes from copies (`(address, bytes)` runs), for a block's content hash: what the bus's fetch gave when
+/// copied; a read past their end comes back short.
 struct Copies<'a>(&'a [(u32, Vec<u8>)]);
 
-impl crate::cache::Bytes for Copies<'_> {
+impl Bytes for Copies<'_> {
     fn bytes(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         let mut n = 0;
         while n < buf.len() {

@@ -6,7 +6,7 @@
 //!
 //! | Item | What |
 //! |---|---|
-//! | [`Lead3::decode_at`], [`Lead3::decode_quiet`], [`Lead3::decode_from`] | the bundle at a pc as the core runs it |
+//! | [`Lead3::decode_at`], [`Lead3::decode_quiet`], [`Lead3::decode_copy`], [`Lead3::decode_from`] | the bundle at a pc as the core runs it |
 //! | [`Lead3::block_ready`], [`Lead3::boundary_lines`], [`boundary_quiet`] | where a block may be entered |
 //! | [`Lead3::retire`] | a translated block's counts and time |
 //! | [`fetch_lines`] (with [`FillMemory`], [`Fetch`], [`BLOCKS`], [`MISS_RETURN_CYCLES`]), [`Lead3::take_fills`] | the instruction cache's fetch over a copy of its lines, and a block's fills taken back |
@@ -552,6 +552,18 @@ impl<B: C55xBus> Lead3<B> {
     /// of this core's (no cache, no page marked).
     pub fn decode_from<S: C55xBus + ?Sized>(&self, src: &mut S, pc: u32) -> Bundle<B> {
         crate::predecode::decode_bundle(src, &self.table, self.core.cfg.page, pc)
+    }
+
+    /// The bundle at `pc` for a block whose hash is taken of `bytes`, the translator's copy of what the bus's fetch gave
+    /// there (at most [`FETCH`]): the code of these very bytes. As [`Lead3::decode_quiet`] gives it, with the waits the
+    /// core holds, but where the core holds other code decoded: another master has laid these bytes since, and the
+    /// program has yet to clear its cache.
+    pub fn decode_copy(&self, bus: &mut B, pc: u32, bytes: &[u8]) -> Bundle<B> {
+        let b = crate::predecode::decode_bytes(bus, &self.table, self.core.cfg.page, pc, bytes);
+        match self.cache.peek(pc).filter(|_| self.run.predecode) {
+            Some(held) if held.same_code(&b) => held.clone(),
+            _ => b,
+        }
     }
 
     /// Marks the program bytes `[lo, hi)` as code ([`Lead3::code_pages`]): the bytes of a translation made from quiet

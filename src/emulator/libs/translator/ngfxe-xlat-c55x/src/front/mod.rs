@@ -141,7 +141,7 @@ pub const COPR_XCC: &str = "a copr() bundle under a conditional execution (the i
 pub const LOUD: &str = "code whose fetch would leave a trace on the bus (a busy die, a bank the MCU holds)";
 
 /// Translates the block at `snap`'s pc under its key. `decode` gives the core's bundle at an address
-/// (`ngfxe_cpu_c55x::Lead3::decode_at`), or none where decoding it would leave a trace on the bus.
+/// (`ngfxe_cpu_c55x::Lead3::decode_copy`), or none where fetching it would leave a trace on the bus.
 ///
 /// # Errors
 /// [`Untranslatable`](ngfxe_xlat::build::Untranslatable) when not even the first bundle translates.

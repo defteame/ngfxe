@@ -312,6 +312,54 @@ fn a_flush_of_the_cores_code_keeps_the_blocks_checked_by_content() {
     );
 }
 
+/// Other code laid under a core by another master, which only the program's own clear of its cache shows it: a block
+/// made before the clear, here, off the machine's thread or through the wire, holds the code whose bytes it is checked
+/// by, so that every step after the clear is the interpreter's.
+#[test]
+fn a_block_made_before_the_clear_holds_the_code_it_is_checked_by() {
+    for (away, wire) in [(false, false), (true, false), (true, true)] {
+        let exec = Scheduled::new(Safe::new(), Schedule::Delay(2));
+        let exec = if wire {
+            exec.through_wire(Box::new(Maker::<SynthBus>::new()))
+        } else {
+            exec
+        };
+        let mut xl = Dispatcher::new(
+            exec,
+            DispatchOptions {
+                hot: 1,
+                away,
+                ..DispatchOptions::default()
+            },
+        );
+        let (mut a, mut b, _, mut bb) = loop_case(1);
+        // decoded, with no block yet
+        for _ in 0..12 {
+            let _ = b.step(&mut bb);
+        }
+        // the second instruction becomes another, and the core is not told; its blocks are made before the clear
+        bb.ram[synth::CODE as usize + 3] = 2 << 4;
+        for _ in 0..300 {
+            if xl.try_run(&mut b, &mut bb, 100, None).unwrap_or(0) == 0 {
+                let _ = b.step(&mut bb);
+            }
+        }
+        assert!(xl.stats.translated > 0, "blocks made before the clear: {:?}", xl.stats);
+        // the clear, and the interpreter's core from the same state on
+        b.flush_code();
+        a.restore(&b.save());
+        let mut ba = bb.clone();
+        let steps = xl.stats.steps;
+        lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 3_000)
+            .unwrap_or_else(|e| panic!("away {away}, wire {wire}, after the clear: {e}"));
+        assert!(
+            xl.stats.steps > steps + 2_000,
+            "away {away}, wire {wire}, and run in blocks: {:?}",
+            xl.stats
+        );
+    }
+}
+
 /// A store's records: a translator keeping records gives its blocks as bytes (another guest's reader refuses them); a
 /// new translator takes them ([`Dispatcher::preload`]) and runs them on new cores, each taken in at an offers' poll,
 /// compiled, and checked by content at its first entry. Every step the interpreter's.
