@@ -298,6 +298,71 @@ fn a_translator_is_told_what_another_knows_and_then_what_is_new() {
     assert!(since(&warm, &mut told, usize::MAX).is_empty(), "and that once");
 }
 
+/// Profiles given one after another, a few entries to many known: each entry is taken once, whether it is new, given
+/// before or of a block made, and one that differs in its key or its checks alone is another. The order is that they came
+/// in.
+#[test]
+fn profiles_given_later_add_each_entry_once() {
+    let opts = DispatchOptions {
+        front: FrontOptions {
+            unit: Unit::Cycles,
+            ..FrontOptions::default()
+        },
+        ..DispatchOptions::default()
+    };
+    let (mut a, mut b, mut ba, mut bb) = loop_case(5);
+    let mut xl = Dispatcher::new(Safe::new(), opts);
+    lockstep_ahead(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    let mut all = xl.cache.profile().to_vec();
+    assert!(!all.is_empty(), "blocks made");
+    // a few places, keys and checks, so that entries that differ in one of them alone are many
+    let checks = xl.cache.profile().iter().find_map(|e| e.checks.first().copied());
+    let field = checks.map_or(ngfxe_xlat::field::Field::new(0), |c| c.0);
+    let mut seed = 0x7810_A3C7_u64;
+    let mut any = move |n: u64| {
+        seed = seed
+            .wrapping_mul(0x5851_F42D_4C95_7F2D)
+            .wrapping_add(0x1405_7B7E_F767_814F);
+        (seed >> 33) % n
+    };
+    let (made, mut known) = (all.clone(), 0);
+    for round in 0..400 {
+        let p: Vec<_> = (0..1 + any(if round % 50 == 0 { 300 } else { 3 }))
+            .map(|_| {
+                let mut e = made[any(made.len() as u64) as usize].clone();
+                if any(4) != 0 {
+                    e.pc += 0x4000 * any(40) as u32;
+                    let mut words = e.key.words();
+                    words[any(5) as usize] ^= any(4) << 60;
+                    e.key = ngfxe_xlat_c55x::front::Key::from_words(words);
+                    e.checks.extend((0..any(3)).map(|k| (field, k as i64)));
+                }
+                e
+            })
+            .collect();
+        for e in &p {
+            let new = all.iter().all(|x| (x.pc, x.key, &x.checks) != (e.pc, e.key, &e.checks));
+            if new {
+                all.push(e.clone());
+            } else {
+                known += 1;
+            }
+        }
+        assert!(Blocks::<SynthBus>::warm_from(&mut xl, &profile_bytes(&p)));
+        assert!(
+            Blocks::<SynthBus>::profile(&xl) == profile_bytes(&all),
+            "round {round}: another list"
+        );
+        // the list hides an entry of a block made, so the count of those taken is looked at too
+        let (taken, r) = (all.len() - made.len(), report_of(&xl));
+        assert!(
+            taken == 0 || r.contains(&format!("a profile of {taken} entries hot from the start")),
+            "round {round}: {taken} entries were new\n{r}"
+        );
+    }
+    assert!(all.len() > 500 && known > 100, "{} entries, {known} known", all.len());
+}
+
 /// A loop at `synth::CODE` on a tamed random state, both cores and buses: `ADD #1, AC0; ADD #2, AC0; ADD #3, AC0` (L1
 /// the second), then `ADD #4, AC1; ADD #5, AC1; B L1`. With blocks of at most three bundles, the second block's end
 /// links into the first block's resume point at `L1`, whose run ends at the second block.

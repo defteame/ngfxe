@@ -112,11 +112,7 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
     fn warm_from(&mut self, profile: &[u8]) -> bool {
         match crate::cache::parse_profiles(profile) {
             Some(mut p) if !p.is_empty() => {
-                let known = self.known();
-                if !known.is_empty() {
-                    let known: alloc::collections::BTreeSet<ProfileId<'_>> = known.iter().map(id_of).collect();
-                    p.retain(|e| !known.contains(&id_of(e)));
-                }
+                self.keep_new(&mut p);
                 for e in &p {
                     self.preheat(e.pc, e.key);
                 }
@@ -417,6 +413,26 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
 }
 
 impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
+    /// Leaves in `p`, each entry there once as [`crate::cache::parse_profiles`] gives them, those of no block made and
+    /// not in the warm start. The known ones are looked for in `p` and never sorted: a DSP that goes between two cores
+    /// brings one or two new entries at a time to thousands known, many times a second.
+    fn keep_new(&self, p: &mut Vec<crate::cache::ProfileEntry>) {
+        let mut pcs: Vec<u32> = p.iter().map(|e| e.pc).collect();
+        pcs.sort_unstable();
+        let mut new: alloc::collections::BTreeMap<ProfileId<'_>, usize> =
+            p.iter().enumerate().map(|(i, e)| (id_of(e), i)).collect();
+        let mut known = alloc::vec![false; p.len()];
+        for e in self.cache.profile().iter().chain(&self.warm_profile) {
+            if pcs.binary_search(&e.pc).is_ok()
+                && let Some(i) = new.remove(&id_of(e))
+            {
+                known[i] = true;
+            }
+        }
+        let mut known = known.into_iter();
+        p.retain(|_| known.next() == Some(false));
+    }
+
     /// Every block made, then the warm start's entries not made yet.
     fn known(&self) -> Vec<crate::cache::ProfileEntry> {
         let mut all = self.cache.profile().to_vec();
