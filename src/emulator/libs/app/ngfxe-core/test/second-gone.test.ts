@@ -96,6 +96,9 @@ it("wants eight processors for a phone of several parts, where nobody asked for 
   expect(words(2, 3, "upp-omap1")).toBe("ngfxe-core-lle threads=3");
   expect(words(2, "modem", "upp-omap1")).toBe("ngfxe-core-lle second=modem");
   expect(words(8, "android", "upp-omap1")).toBe("ngfxe-core-lle nosecond why=browser");
+  // Safari says 8 for a Mac that has 8 or more, 4 for every other
+  expect([4, 8].map((n) => words(n, "safari", "upp-omap1"))).toEqual([alone, "ngfxe-core-lle"]);
+  expect(words(8, "ios", "upp-omap1")).toBe("ngfxe-core-lle nosecond why=browser");
 });
 
 it.each([

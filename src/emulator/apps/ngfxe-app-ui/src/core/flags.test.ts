@@ -2,9 +2,10 @@
 // The app's feature flags resolved: the order, the aliases, who may override what where, values skipped, the host
 // switches (the Rust's `flags::switches`, case for case), and the Page flag (the registry's kill switch) both ways.
 
-import { FLAGS, type EnvFile } from "@ngfxe/core";
+import { FAMILIES, FLAGS, type EnvFile } from "@ngfxe/core";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { appleBrowser } from "../shared/lib/browser";
 import {
   asked,
   flagOf,
@@ -115,6 +116,29 @@ describe("the flags", () => {
       const on = (search: string) => secondCoreOn(resolveFlags(search, null, null), false, false, place);
       expect([on(""), on("?secondcore=on"), on("?secondcore=off")]).toEqual([place, true, false]);
     }
+  });
+
+  it("give the 9500 and the 7710 a second worker in a Mac's Safari, not on an iPhone or an iPad", () => {
+    const webkit = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    const safari = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${webkit} Version/26.2 Safari/605.1.15`;
+    const iphone = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${webkit} Version/26.2 Mobile/15E148`;
+    const given = (family: string, userAgent: string, maxTouchPoints: number) => {
+      const place = secondCoreOn(
+        resolveFlags("", null, null),
+        false,
+        false,
+        appleBrowser({ userAgent, maxTouchPoints }),
+      );
+      const of = FAMILIES.find((f) => f.name === family);
+      return of?.secondIn.some((p) => p === place);
+    };
+    expect(given("upp-omap1", safari, 0)).toBe(true);
+    // an iPad asks for a computer's pages and calls itself a Mac: its touch points tell
+    expect(given("upp-omap1", safari, 5)).toBe(false);
+    expect(given("upp-omap1", iphone, 5)).toBe(false);
+    expect(given("upp-omap1", iphone.replace("iPhone;", "iPad;"), 5)).toBe(false);
+    // the 6230 has one there as before, the 7610 and the 6600 none
+    expect([given("tiku", safari, 0), given("tiku", safari, 5), given("wd2", safari, 0)]).toEqual([true, false, false]);
   });
 
   it("pass over a value that is not the flag's, and an unknown key", () => {

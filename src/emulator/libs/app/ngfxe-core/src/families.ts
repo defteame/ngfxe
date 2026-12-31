@@ -41,9 +41,9 @@ export interface Family {
    *  been run that way there. The 6230 has been in Safari's WebKit on a Mac: the same state at the end, and a call in
    *  real time that one worker does not hold. All three have been in Firefox on a computer: the same state at the end,
    *  and more of a call's sound, for the 6230 by far the most. Neither on Android nor in Safari for a 7610 or 6600:
-   *  theirs takes about 220 MB of memory. The 9500 and the 7710 have been run that way in Firefox on a computer, with a
-   *  second worker for the modem's DSP. On an iPhone or iPad (`"ios"`) and in Firefox on Android no phone has been run
-   *  that way yet. */
+   *  theirs takes about 220 MB of memory. The 9500 and the 7710 have been run that way in Safari's WebKit on a Mac and
+   *  in Firefox on a computer, with a second worker for the modem's DSP. On an iPhone or iPad (`"ios"`) and in Firefox
+   *  on Android no phone has been run that way yet. */
   readonly secondIn: readonly SecondPlace[];
   /** The logical processors a computer has at the least where its phones have one; left out, as many as ./second.ts
    *  wants for any. */
@@ -51,7 +51,8 @@ export interface Family {
 }
 
 /** The logical processors a computer has for a phone of several parts to have a second worker: fewer than that serve
- *  the page, its makers and other programs better. The desktop app has its own number (`ngfxe-app-model`'s `threads`). */
+ *  the page, its makers and other programs better. Safari names no other number than 4 and 8: 8 for a Mac that has 8 or
+ *  more, 4 for every other. The desktop app has its own number (`ngfxe-app-model`'s `threads`). */
 const CORES_FOR_SEVERAL = 8;
 
 /** The families, in the catalogue's order. */
@@ -69,7 +70,7 @@ export const FAMILIES: readonly Family[] = [
     table: uppOmap1 as Support,
     flag: "models.early",
     nand: "system",
-    secondIn: ["firefox"],
+    secondIn: ["safari", "firefox"],
     leastCores: CORES_FOR_SEVERAL,
   },
 ];
