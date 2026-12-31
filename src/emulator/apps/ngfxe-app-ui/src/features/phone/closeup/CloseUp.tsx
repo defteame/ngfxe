@@ -46,6 +46,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { boxOf, frameNow, laidBoxOf, pageTurned, useLaid } from "@ngfxe/ui-kit/frame";
 import {
   FOOT_TAB,
+  footTab,
   noteTabAxis,
   noteTabLies,
   TAB_AXIS,
@@ -170,8 +171,8 @@ export function CloseUp({
   // its keys leave no room beside them for these words: the bar alone says them (`../stage/BackNote.tsx`)
   const saysBack = useSaysBack() && bars.shown && rail === null;
   // beside the bar the display goes up to it; with the bar hidden its tab has that end of the page, or the strip of its
-  // height at the page's foot
-  const tab = useTabSize(useFloatProfile());
+  // height at the page's foot. Its place there is kept from the first, so that nothing moves as the bar goes and comes
+  const tab = useTabSize(useFloatProfile()) ?? (own && rail === null ? footTab() : null);
   const stowedTab = bars.shown ? null : tab;
   /** What a room of the stage beside such a tab has free at its ends, and of its corner. */
   const beside = useCallback(

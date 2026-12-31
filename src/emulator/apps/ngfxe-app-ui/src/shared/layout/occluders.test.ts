@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("the hidden bars' tab, measured", () => {
-  it("keeps the last of it, per density and pointer", () => {
+  it("keeps the last of it, per density, pointer and place", () => {
     noteTab("comfortable-coarse", { w: 44, h: 24 });
     // along the side: as slim the other way
     noteTab("comfortable-coarse", { w: 24, h: 44 });

@@ -2,8 +2,8 @@
 // What floats on the running phone's stage, as the shell measured it: the tab of hidden bars, their arrow
 // (`../../features/phone/shell/BarCorner.tsx`). "As large as fits" keeps every key and screen clear of it
 // (`../../model/skin/scene.ts`'s `floatingSets`), whatever size a theme or density gives it: it is measured as drawn,
-// never estimated. The page keeps what it measured last, per density and pointer (`useFloatProfile`), so the
-// configuration's quote before a phone runs reads what the stage had. The other way round the stage says where the tab's
+// never estimated, but for a close up on an upright page whose tab was never drawn (`footTab`). The page keeps what it
+// measured last, per density, pointer and place (`useFloatProfile`). The other way round the stage says where the tab's
 // sign stands when a finger has more of the tab than is drawn (`noteTabAxis`). Beside the stage, from 1024 px windows the
 // drawn phone keeps 16 px from the bars and the menu (`stageKeep`).
 
@@ -13,6 +13,7 @@ import { TOAST_LANE } from "@ngfxe/ui-kit/components/sonner";
 import { boxOf } from "@ngfxe/ui-kit/frame";
 import { tokenPx } from "@ngfxe/ui-kit/tokens";
 
+import { useRail } from "./rail";
 import type { MenuMode, Shell } from "./shell";
 import { useShellLayout } from "./ShellProvider";
 
@@ -93,6 +94,9 @@ export function useTabLies(): boolean {
   );
 }
 
+/** How deep the hidden bars' tab is at the page's foot, in the theme's steps. */
+const DEEP = 6;
+
 /** What the tab measured in a profile; null: not yet drawn. */
 export function tabSize(profile: string): FloatSize | null {
   return sizes.get(profile) ?? null;
@@ -112,10 +116,23 @@ function subscribe(f: () => void): () => void {
   };
 }
 
-/** The profile what floats is measured in: the density and the pointer (a finger's controls are larger). */
+/** The profile what floats is measured in: the density, the pointer (a finger's controls are larger), and where the bars'
+ *  arrow is, at the page's foot or at a side: it lies there and stands here. */
 export function useFloatProfile(): string {
   const { density, coarse } = useShellLayout();
-  return `${density}-${coarse ? "coarse" : "fine"}`;
+  const rail = useRail();
+  return `${density}-${coarse ? "coarse" : "fine"}-${rail ?? "foot"}`;
+}
+
+let atFoot: FloatSize | null = null;
+
+/** What the tab is at the foot of a phone's window (`BarCorner.module.css`), CSS pixels, for what is laid out as with the
+ *  bar hidden before it ever was. Null where the theme's lengths are not known; the same object while they stay. */
+export function footTab(): FloatSize | null {
+  const [w, h] = [tokenPx("--spacing-target"), DEEP * tokenPx("--spacing")];
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
+  if (atFoot?.w !== w || atFoot.h !== h) atFoot = { w, h };
+  return atFoot;
 }
 
 /** The tab as measured in `profile`, kept current. */

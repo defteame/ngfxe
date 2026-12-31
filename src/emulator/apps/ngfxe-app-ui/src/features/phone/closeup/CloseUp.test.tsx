@@ -17,7 +17,7 @@ import { isShownDown } from "../PhoneUi";
 import { turnRound } from "./turnActs";
 import { BAR_KEY, COMMAND_WORDS_KEY, KEYS_AT_KEY, SHOWN_AS_KEY, UPRIGHT_KEY } from "../../../store/ui";
 import { page, resized, turnPage } from "../../../test/page";
-import { noteTab } from "../../../shared/layout/occluders";
+import { forgetTab, noteTab } from "../../../shared/layout/occluders";
 import { markLines } from "../../../model/skin/marks";
 import { phoneState } from "../shell/phoneState";
 
@@ -61,6 +61,12 @@ const one = (selector: string): HTMLElement => {
 const view = () => one("[data-phone-controls] [data-stage-view]");
 const lid = () => one("[data-phone-controls] [data-pose-switch]");
 const swap = () => one("[data-swap=letters], [data-swap=arrows]");
+
+/** The hidden bar's arrow as measured at a place of the page, whatever the density and the pointer. */
+const tabDrawn = (at: "left" | "right" | "foot", w: number, h: number) => {
+  for (const density of ["comfortable", "compact"])
+    for (const pointer of ["coarse", "fine"]) noteTab(`${density}-${pointer}-${at}`, { w, h });
+};
 
 /** What the core is told of its keys, by their names. */
 function sent(h: Harness) {
@@ -912,8 +918,8 @@ describe("the arrow of the hidden bar beside a phone held sideways", () => {
   };
   /** As much of the tab as is drawn over the stage. */
   const drawn = (w: number) => {
-    for (const profile of ["comfortable-coarse", "comfortable-fine", "compact-coarse", "compact-fine"])
-      noteTab(profile, { w, h: 51 });
+    tabDrawn("left", w, 51);
+    tabDrawn("right", w, 51);
   };
 
   it.each([
@@ -988,6 +994,39 @@ describe("a phone held sideways in a window that stands", () => {
     expect(one("[data-laid]")).toHaveAttribute("data-laid", "right");
     expect(one("[data-laid]")).toContainElement(document.querySelector<HTMLElement>("[data-phone-keys]"));
     expect(one("[data-laid]")).not.toContainElement(one("[data-phone-controls]"));
+  });
+
+  it("has its places from the first as with the bar hidden, and none moves by what its arrow is elsewhere", async () => {
+    const root = document.documentElement.style;
+    root.setProperty("--spacing-target", "44px");
+    root.setProperty("--spacing", "4px");
+    invalidateTokens();
+    forgetTab();
+    // the page's height, which the tab takes from, is what limits the display here
+    page(430, 739, true);
+    unkept = keepFrame();
+    const h = await running(FRONT);
+    act(() => {
+      h.store.getState().showAs("large");
+    });
+    const places = () =>
+      [one("[data-phone-scroll]"), key("home"), key("menu")].map(({ style: s }) => [s.left, s.top, s.width, s.height]);
+    const seen = (...as: Parameters<typeof tabDrawn>) => {
+      act(() => {
+        tabDrawn(...as);
+      });
+      return places();
+    };
+    const first = places();
+    // drawn at a side of the page turned, then at the foot of this one, as wide and as deep as the theme has it
+    expect(seen("right", 24, 51)).toEqual(first);
+    expect(seen("foot", 44, 24)).toEqual(first);
+    // another size there counts
+    expect(seen("foot", 60, 24)).not.toEqual(first);
+    root.removeProperty("--spacing-target");
+    root.removeProperty("--spacing");
+    invalidateTokens();
+    forgetTab();
   });
 
   it("lies in a page that a person turns round: with it, the other way, and upright again as it lay", async () => {

@@ -840,10 +840,12 @@ press alone.
 
 A bar that comes beside a phone in *Screen and keys* changes the size of its display and its keys, never their
 arrangement: which keys lie at which side, in how many columns and rows, is chosen for the stage with the bar hidden
-(`open` in `src/model/skin/closeUp.ts`). So no key is somewhere else for as long as the bar shows. Those at both sides
-of a display stay at their height as well, and what the arrow took of a side is then the key's next to it: where a key
-was, a finger has it. They have one order on every stage, each at its side as on the phone's case. On a low one the
-five-way key gives the others their height, and then the display its margin.
+(`open` in `src/model/skin/closeUp.ts`). So no key is somewhere else for as long as the bar shows, also before the bar
+was ever hidden: the arrow is measured for each place it has, and on a page that stands its size is known before it is
+drawn (`footTab` in `shared/layout/occluders.ts`). Those at both sides of a display stay at their height as well, and
+what the arrow took of a side is then the key's next to it: where a key was, a finger has it. They have one order on
+every stage, each at its side as on the phone's case. On a low one the five-way key gives the others their height, and
+then the display its margin.
 
 Turning the device makes no display smaller by more than 3 in 100, in any browser and either way (the scene `turns`);
 one window is named there with 3.6, that of Chrome on an iPhone 430 px wide. Beside a display that has keys at both its
