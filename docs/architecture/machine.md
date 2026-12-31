@@ -732,18 +732,18 @@ shorter, the work of a text message or of keys pressed one upon the other is thi
 dense for so long; its way out would cost the machine's thread some milliseconds just when a person waits for the
 picture.
 
-The OMAP1 node's DSP, the engine's of the 9500 and the 7710, has a way of its own (`app-two-cores`, off as built), up to
-a millisecond ahead, or to the next word of the voice bus while one is on its way. A second fabric runs it, with copies
-of the mailboxes, the serial ports and the DSP's clock manager, and the pages of the memories it has reached. It notes
-what the chip would see: the words it read and wrote, its accesses to blocks, its DMA's moves, the lines it saw. The
-machine's node carries each note out where the DSP's own run would have come to it, and holds what was read against what
-stands there. Where they differ, the DSP goes back to that place on its own side, or comes home. It goes out once it has
-been at work for half a second, pauses of up to 40 milliseconds counted in, so that a short sound costs the machine
-nothing, and comes home once it has slept for three milliseconds. It stays home for a time where the core is not free or
-where the split saves less than a twentieth of the machine's time: slices of a fifth of a second with the DSP out and at
-home, turn about, show that by the host's clock, and are tried again now and then. The node keeps
-what the DSP went out with and all it was told since. If the other side is lost, the DSP is made again from that at
-home, at the step the phone stood at.
+The OMAP1 node's DSP, the engine's of the 9500 and the 7710, has a way of its own (`app-two-cores`, off as built, on in
+the apps), up to a millisecond ahead, or to the next word of the voice bus while one is on its way. A second fabric runs
+it, with copies of the mailboxes, the serial ports and the DSP's clock manager, and the pages of the memories it has
+reached. It notes what the chip would see: the words it read and wrote, its accesses to blocks, its DMA's moves, the
+lines it saw. The machine's node carries each note out where the DSP's own run would have come to it, and holds what was
+read against what stands there. Where they differ, the DSP goes back to that place on its own side, or comes home. It
+goes out once it has been at work for half a second, pauses of up to 40 milliseconds counted in, so that a short sound
+costs the machine nothing, and comes home once it has slept for three milliseconds. It stays home for a time where the
+core is not free or where the split saves less than a twentieth of the machine's time: slices of a fifth of a second
+with the DSP out and at home, turn about, show that by the host's clock, and are tried again now and then. The node
+keeps what the DSP went out with and all it was told since. If the other side is lost, the DSP is made again from that
+at home, at the step the phone stood at.
 
 On a page such a phone's DSP goes out only while a processor core is free for it. A computer with fewer than eight
 logical processors has none, unless a person asks for it by name (`?secondcore=`). With eight or more it is tried, not

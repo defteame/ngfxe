@@ -33,7 +33,7 @@ pub const TWO_CORES: &str = "app-two-cores";
 pub const ALL: [&str; 2] = [QUIET_ACCESS, LATE_WORDS];
 
 /// The switches the apps turn on besides ([`PhoneIo::app_speed_switches`](ngfxe_emu_core::PhoneIo::app_speed_switches)).
-pub const APP: [&str; 2] = [MPU_XLAT, DSP_XLAT];
+pub const APP: [&str; 3] = [MPU_XLAT, DSP_XLAT, TWO_CORES];
 
 impl Omap1Node {
     /// Sets switch `name`; `false` where the node has none of that name.
