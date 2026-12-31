@@ -571,6 +571,12 @@
   background-image: linear-gradient(var(--card-pressed), var(--card-pressed));
 }
 
+/* moves as one finished picture, what stands in it drawn once: a dialog on its way out (`./closing.ts`) */
+@utility one-picture {
+  contain: paint;
+  will-change: transform, opacity;
+}
+
 /* a sheet out of the page, at the side it comes from and goes back to (`./patterns/bottom-sheet.tsx`) */
 @utility sheet-away-bottom {
   transform: translateY(100%);

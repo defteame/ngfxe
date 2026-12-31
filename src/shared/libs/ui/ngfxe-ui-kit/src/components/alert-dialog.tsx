@@ -3,7 +3,7 @@
 // opens, Escape for Cancel, no click outside and no ×. In the dialog frame's room (head 20 px from the top, the foot
 // 16 px from the end, as `./dialog.tsx`'s sections); clear of the safe areas; on a phone-shaped window a sheet at the
 // foot with the page's gutter, its foot stacked with the action on top (as `./dialog.tsx`). Toasts keep clear of it
-// while open (`../overlay.ts`).
+// while open (`../overlay.ts`). It keeps its words until it is gone (`../closing.ts`).
 //
 // shadcn/ui's notice, as its licence asks:
 //
@@ -32,13 +32,14 @@
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import type { ComponentProps } from "react";
 
+import { CLOSING, tellsOpen, useShown } from "../closing";
 import { PortalInto, useBoxRef, usePortalContainer } from "../layout";
 import { closeFocus, useOverlayRef } from "../overlay";
 import { cn } from "../utils";
 import { buttonVariants } from "./button";
 import { footOrder, LANDSCAPE_DOCK, LANDSCAPE_FOOT, useFootStacked } from "./dialog";
 
-const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialog = tellsOpen(AlertDialogPrimitive.Root);
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 
 /** A confirmation's width where it is not a sheet: a question's, or (`question`) one with room for its choices' words,
@@ -57,8 +58,9 @@ function AlertDialogContent({
   // overlays opened inside it are put in it: its presses and its focus are theirs
   const [boxRef, box] = useBoxRef(ref);
   const own = useOverlayRef("dialog", boxRef);
+  const { shown, opening, presses } = useShown(children);
   return (
-    <AlertDialogPrimitive.Portal container={container}>
+    <AlertDialogPrimitive.Portal key={opening} container={container}>
       <AlertDialogPrimitive.Overlay
         data-slot="alert-dialog-overlay"
         className="fixed inset-0 z-(--z-overlay) bg-(--scrim) data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-out data-[state=open]:fade-in-0"
@@ -69,6 +71,7 @@ function AlertDialogContent({
           // its words' last lines never a word alone (`text-pretty`, which its text inherits)
           "fixed inset-0 z-(--z-overlay) m-auto grid h-fit max-h-[calc(var(--view-h)-2rem-var(--safe-top)-var(--safe-bottom))] w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-xl border border-edge bg-popover px-6 pt-5 pb-4 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
           "phone:inset-x-0 phone:top-auto phone:bottom-0 phone:m-0 phone:max-h-[calc(var(--view-h)-var(--safe-top)-0.5rem)] phone:max-w-none phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:px-pad phone:pt-5 phone:pb-[max(var(--safe-bottom),1rem)] phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:slide-in-from-bottom",
+          CLOSING,
           LANDSCAPE_DOCK,
           // turned on its side, its own width, capped by the window less its gutters
           "phone:landscape:max-w-[min(32rem,calc(var(--view-w)-2*var(--spacing-pad)))]",
@@ -76,12 +79,13 @@ function AlertDialogContent({
           className,
         )}
         {...props}
+        {...presses}
         onCloseAutoFocus={(e) => {
           closeFocus(e, own, onCloseAutoFocus);
         }}
         ref={own}
       >
-        <PortalInto el={box}>{children}</PortalInto>
+        <PortalInto el={box}>{shown}</PortalInto>
       </AlertDialogPrimitive.Content>
     </AlertDialogPrimitive.Portal>
   );

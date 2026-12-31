@@ -10,8 +10,9 @@
 // each edge to edge with its own padding, with hairlines under the head and over the foot only while the body scrolls.
 // An info dialog closes by its × at desktop widths and by a full-width Close at its foot on a phone
 // (`DialogCloseFooter`). `layout="plain"` pads its parts itself. `beside` places it at the window's left over an
-// undimmed page (for a dialog whose work shows on the page). Toasts keep clear of it while open (`../overlay.ts`). Most
-// dialogs use the pattern's simpler API (`../patterns/dialog.tsx`).
+// undimmed page (for a dialog whose work shows on the page). Toasts keep clear of it while open (`../overlay.ts`), and
+// it keeps its words until it is gone (`../closing.ts`). Most dialogs use the pattern's simpler API
+// (`../patterns/dialog.tsx`).
 //
 // shadcn/ui's notice, as its licence asks:
 //
@@ -42,6 +43,7 @@ import { XIcon } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Children, cloneElement, Fragment, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 
+import { CLOSING, tellsOpen, useShown } from "../closing";
 import { focusRoom, useFocusKept } from "../focus-room";
 import { PortalInto, useBoxRef, usePortalContainer, useWindowLayout } from "../layout";
 import { openFocus } from "../open-focus";
@@ -51,7 +53,7 @@ import { cn } from "../utils";
 import { Button } from "./button";
 import { interactive } from "./interactive";
 
-const Dialog = DialogPrimitive.Root;
+const Dialog = tellsOpen(DialogPrimitive.Root);
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -183,8 +185,9 @@ function DialogContent({
   // overlays opened inside it (a menu's action sheet) are put in it: its presses and its focus are theirs
   const [boxRef, box] = useBoxRef(ref);
   const own = useOverlayRef("dialog", boxRef);
+  const { shown, opening, presses } = useShown(children);
   return (
-    <DialogPortal container={container}>
+    <DialogPortal key={opening} container={container}>
       <DialogOverlay className={cn(beside === true && "bg-transparent backdrop-blur-none", overlayClassName)} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
@@ -192,6 +195,7 @@ function DialogContent({
         className={cn(
           // its words' last lines never a word alone (`text-pretty`, which its text inherits)
           "group/dialog fixed inset-0 z-(--z-overlay) flex h-fit max-h-[calc(var(--view-h)-2rem-var(--safe-top)-var(--safe-bottom))] w-full flex-col gap-4 overflow-clip rounded-xl border border-edge bg-popover p-6 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
+          CLOSING,
           DIALOG_SIZES[size],
           // on a phone-shaped window a sheet at the bottom: the whole width, the page's gutter at its sides, the home
           // indicator's room below it; on a phone turned on its side, its size's width, centred
@@ -202,6 +206,7 @@ function DialogContent({
           className,
         )}
         {...props}
+        {...presses}
         onOpenAutoFocus={(e) => {
           openFocus(e, box, onOpenAutoFocus);
         }}
@@ -210,7 +215,7 @@ function DialogContent({
         }}
         ref={own}
       >
-        <PortalInto el={box}>{children}</PortalInto>
+        <PortalInto el={box}>{shown}</PortalInto>
         {showCloseButton ? (
           // the close centred on the title's first line (a box that line's height at the head's top padding), its focus
           // ring inside, since a sectioned frame's edge would cut one outside

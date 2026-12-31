@@ -5,9 +5,9 @@
 // side, the overlay's shadow; from the foot, round top corners); from the right (a phone's configuration, its
 // snapshots) the whole width of a phone's window. Its parts are the dialog's frame (`./dialog.tsx`): `SheetHeader`,
 // `SheetBody` (it alone scrolls) and `SheetFooter`, with hairlines under the head and over the foot only while the body
-// scrolls. Toasts keep clear of it while open (`../overlay.ts`). A sheet from the left may stand in from the window's
-// edges (`inset`: below a bar left in sight, beside a rail) and carry its close in its own head (`close={false}`, a
-// `SheetClose` there).
+// scrolls. Toasts keep clear of it while open (`../overlay.ts`), and it keeps its words until it is gone
+// (`../closing.ts`). A sheet from the left may stand in from the window's edges (`inset`: below a bar left in sight,
+// beside a rail) and carry its close in its own head (`close={false}`, a `SheetClose` there).
 //
 // shadcn/ui's notice, as its licence asks:
 //
@@ -37,6 +37,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 
+import { tellsOpen, useShown } from "../closing";
 import { PortalInto, useBoxRef, usePortalContainer } from "../layout";
 import { openFocus } from "../open-focus";
 import { closeFocus, useOverlayRef } from "../overlay";
@@ -45,7 +46,7 @@ import { cn } from "../utils";
 import { footOrder, LANDSCAPE_FOOT, useFootStacked } from "./dialog";
 import { interactive } from "./interactive";
 
-const Sheet = SheetPrimitive.Root;
+const Sheet = tellsOpen(SheetPrimitive.Root);
 
 /** How far a sheet stands in from the window's edges: `top` (it and its scrim, a bar above staying in sight); `start`
  *  (from its side's edge, a rail beside it under the scrim). The safe area on that edge is then the bar's or rail's. */
@@ -75,10 +76,11 @@ function SheetContent({
   // overlays opened inside it (a row's action sheet) are put in it: its presses and its focus are theirs
   const [boxRef, box] = useBoxRef(ref);
   const own = useOverlayRef("dialog", boxRef);
+  const { shown, opening, presses } = useShown(children);
   const top = side === "bottom" ? undefined : inset?.top;
   const start = side === "bottom" ? undefined : inset?.start;
   return (
-    <SheetPrimitive.Portal container={container}>
+    <SheetPrimitive.Portal key={opening} container={container}>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
         style={top === undefined ? undefined : { top }}
@@ -102,6 +104,7 @@ function SheetContent({
           className,
         )}
         {...props}
+        {...presses}
         onOpenAutoFocus={(e) => {
           openFocus(e, box, onOpenAutoFocus);
         }}
@@ -110,7 +113,7 @@ function SheetContent({
         }}
         ref={own}
       >
-        <PortalInto el={box}>{children}</PortalInto>
+        <PortalInto el={box}>{shown}</PortalInto>
         {close ? <SheetCorner /> : null}
       </SheetPrimitive.Content>
     </SheetPrimitive.Portal>
