@@ -4,6 +4,9 @@
 //! a second node ([`crate::second`]) while this node stays the whole machine: what of it is the UPP node's own. The
 //! common half is `ngfxe_subsys_lead3::beside`, which says how the two stay one machine.
 //!
+//! The apps turn it on where this node is one of several (`UppNode`'s `app_speed_switches`): there the DSP takes its
+//! turns beside another processor's work, on a board of one node it has the machine's core nearly to itself.
+//!
 //! The node's own: the DSP's memory as the MCU meets it ([`Fab::beside_meets`]: a window onto a bank the DSP holds, the
 //! word that hands banks over, a command to the flash the DSP executes from, the megacell's DMA, BRAIN's channels), and
 //! what must stand still before the DSP goes out ([`NearNode::free`]). While the DSP is out the MCU's view has the API

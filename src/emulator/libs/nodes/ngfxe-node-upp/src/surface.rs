@@ -106,7 +106,7 @@ pub mod speed {
     /// as the node is built).
     pub const XLAT_MAKINGS: &str = "xlat-makings";
     /// The DSP on a processor core of its own, run ahead there ([`crate::UppNode::two_cores_stats`]); off as the node is
-    /// built.
+    /// built. An app turns it on where the board has another node.
     pub const TWO_CORES: &str = "two-cores";
     /// Every one that is on as the node is built, or changes how one of those works, in this order.
     pub const ALL: [&str; 15] = [
@@ -695,6 +695,15 @@ impl PhoneIo for UppNode {
 
     fn speed_switches(&self) -> &'static [&'static str] {
         &speed::ALL
+    }
+
+    /// The DSP on a core of its own beside another node's work; a node alone has its machine's core nearly to itself.
+    fn app_speed_switches(&self) -> &'static [&'static str] {
+        if self.sole_node || self.fab.beside.is_none() {
+            &[]
+        } else {
+            &[speed::TWO_CORES]
+        }
     }
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {

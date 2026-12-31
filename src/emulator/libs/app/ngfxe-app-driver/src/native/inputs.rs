@@ -37,6 +37,9 @@ pub(crate) fn placement() -> Policy {
 /// reads it (the files beside the image named by their slots: the SIM card's contents, a 6230's NAND beside its NOR;
 /// without one, the session starts with a new SIM card, and refuses a die whose medium is missing unless the start has
 /// it laid erased, `crate::kept::lay_missing`) and the built-in landmark set when no file names one.
+///
+/// On Android a phone of several nodes is lent no thread for a part of it (`SessionInputs::core`): it runs whole on the
+/// core's. What a second one is worth to such a phone has not been measured there yet.
 #[must_use]
 pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionInputs {
     let now = i64::try_from(unix_now()).unwrap_or(i64::MAX);
@@ -46,6 +49,9 @@ pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionIn
         let most = ngfxe_emu_session::open::media::longest(&slot.0, ngfxe_app_shell::image::STAGE_MAX);
         let m = ngfxe_hostlink::frontend::inputs::file_beside(&path, Some(most));
         i.media.push((slot, m));
+    }
+    if cfg!(target_os = "android") && ngfxe_emu_session::open::media::several_nodes(options, &i) {
+        i.core = None;
     }
     i.builtin_signatures = options.instruments.signatures.is_none();
     i

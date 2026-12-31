@@ -283,6 +283,19 @@ fn judged(
     }
 }
 
+/// Whether the machine `o` opens runs nodes beside its step node, as an application engine beside its modem; `false` for
+/// an image no machine resolves (the open refuses it).
+#[must_use]
+pub fn several_nodes(o: &SessionOptions, inputs: &SessionInputs) -> bool {
+    let Some(image) = o.media.image.as_ref() else {
+        return false;
+    };
+    // no board of several nodes in this build: nothing to resolve
+    ngfxe_catalogue::CATALOGUE.boards().any(|b| b.nodes.len() > 1)
+        && resolve(&image_spec(image, o, inputs), o.board.id.as_deref())
+            .is_ok_and(|r| nodes_beside(&r.resolved).next().is_some())
+}
+
 /// Lays the board's other media into `image`'s media, after the image's, then a memory card where one is given: each as
 /// the frontend read it ([`SessionInputs::media`](crate::SessionInputs::media), by its board name), or erased where the
 /// image is an MCU image or the frontend asked for it ([`SessionInputs::erased`](crate::SessionInputs::erased); the
@@ -496,5 +509,22 @@ mod tests {
         o.sim.spec = SessionOptions::default().sim.spec;
         o.media.image = Some(ImageSource::Firmware(HostPath(String::from("a.fls"))));
         assert!(media_beside(&o, &i).is_empty());
+    }
+
+    /// A phone of several nodes is one by its board, whatever image is given for it.
+    #[test]
+    fn a_phone_of_several_nodes_is_known_by_its_board() {
+        use ngfxe_emu_proto::common::HostPath;
+        let inputs = SessionInputs {
+            image: Some(Ok(vec![0xFF; 4 << 20])),
+            ..SessionInputs::default()
+        };
+        for b in ngfxe_catalogue::CATALOGUE.boards() {
+            let mut o = SessionOptions::default();
+            o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+            o.board.id = Some(String::from(b.id));
+            assert_eq!(several_nodes(&o, &inputs), b.nodes.len() > 1, "{}", b.id);
+        }
+        assert!(!several_nodes(&SessionOptions::default(), &inputs), "no image");
     }
 }

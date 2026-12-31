@@ -721,8 +721,10 @@ memory, once, says so, and gives no core made after that a second worker until i
 `src/index.ts`, the page's `src/store/store.ts`). On the desktop the thread's end is seen by itself; one that hangs is
 waited for.
 
-The UPP node's DSP does it the same way (`two-cores`, off as built). The radio's state machines go along with it, and
-the flash window it runs from, as a copy: a command to the die brings it home first. So does the MCU's access to a
+The UPP node's DSP does it the same way (`two-cores`, off as built). The apps turn it on where the node is one of
+several, as the modem of a phone with an application engine is: there the DSP takes its turns beside the engine's work,
+while on a board of one node it has the machine's core nearly to itself. The radio's state machines go along with it,
+and the flash window it runs from, as a copy: a command to the die brings it home first. So does the MCU's access to a
 memory bank the DSP holds, to the word that hands banks over, and to the DSP's own DMA. It goes out only once it has
 been at work for twice 350 ms of the phone's time, with no rest of ten milliseconds in it, and has done five
 instructions in four steps of the machine in either half, as in a call from its ringing on. A key's or a tap's sound is
