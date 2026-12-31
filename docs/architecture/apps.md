@@ -125,6 +125,10 @@ screen takes a minute and longer. How such a start goes:
 - The phone's clock is then ahead of the host's. The app writes it as of the time it has reached, so the next start's
   clock is right once that time has come, and no clock ever goes back.
 
+In a browser the driver's next turn is a message to its own worker. WebKit fires a worker's timers only while no message
+waits, so a phone that never waits, in a fast start or on a computer too slow for it, would hold up everything that
+waits on a timer, the writing of its files first of all. One turn in 250 ms therefore comes by a timer.
+
 #### Where a phone is kept
 
 Everything a person makes stays on their computer. A phone is a folder, `phones/<slug>/`, with its record

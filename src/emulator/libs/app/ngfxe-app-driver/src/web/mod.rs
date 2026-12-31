@@ -195,6 +195,8 @@ pub struct Core {
     tick_first: bool,
     tick_fn: Option<Function>,
     scheduled: bool,
+    /// When the loop last asked for a turn by a timer (`Performance::now`, ms).
+    timer_at: f64,
     probe: Option<Box<ProbeRun>>,
     /// Images identified, by path: their size then, and what they are.
     images: BTreeMap<String, (u64, PhoneImage)>,

@@ -199,6 +199,7 @@ pub fn start(port: JsValue) -> Result<CoreHandle, JsValue> {
         tick_first: false,
         tick_fn: None,
         scheduled: false,
+        timer_at: 0.0,
         probe: None,
         images: BTreeMap::new(),
         recent: Recent::default(),

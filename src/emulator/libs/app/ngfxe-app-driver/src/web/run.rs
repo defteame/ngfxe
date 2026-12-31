@@ -27,6 +27,11 @@ use ngfxe_app_shell::web::{set_timeout, unref};
 /// How soon a stopped phone that finishes what it writes is looked at again while its loop waits, wall microseconds.
 const SETTLE_LOOK_US: u64 = 20_000;
 
+/// The longest the loop goes on without a turn that comes by a timer, wall milliseconds. WebKit fires a worker's timers
+/// only while no message waits for the worker, and the loop's own next turn always waits as long as a phone starts fast
+/// or runs behind real time: the keeper, which waits on timers, would write nothing until then.
+const TIMERS_EVERY_MS: f64 = 250.0;
+
 /// A message from the page: an envelope of the typed protocol.
 pub(super) fn on_message(w: &Shared, data: &JsValue) {
     if !data.is_object() {
@@ -422,8 +427,9 @@ pub(super) fn schedule(w: &Shared) {
 /// real time), then a yield, a sleep, or nothing. A yield costs (`[C]`: ~0.4 ms in Chrome, 2.4–3.0 ms in Firefox, after
 /// every 4 ms slice), so while the phone is behind, a turn runs its slices on for as long as the driver says
 /// ([`crate::driver::Phone::turn_us`]) and takes the page's keys and commands at its end, still between two slices. A
-/// phone ahead of real time sleeps, and a slice that waits on the loop (a link pumped, a request's storage, the
-/// translator's makings) is never run on ([`crate::driver::Phone::may_run_on`]).
+/// phone ahead of real time sleeps, one that never is has a turn by a timer now and then ([`TIMERS_EVERY_MS`]), and a
+/// slice that waits on the loop (a link pumped, a request's storage, the translator's makings) is never run on
+/// ([`crate::driver::Phone::may_run_on`]).
 pub(super) fn tick(w: &Shared) {
     w.borrow_mut().scheduled = false;
     if w.borrow().probe.is_some() {
@@ -459,20 +465,24 @@ pub(super) fn tick(w: &Shared) {
             next = Next::Sleep(SETTLE_LOOK_US);
         }
     }
-    match next {
-        Next::Yield => schedule(w),
-        Next::Sleep(us) => {
-            let mut wb = w.borrow_mut();
-            if wb.scheduled {
-                return;
-            }
-            let ms = i32::try_from(us.div_ceil(1_000).max(1)).unwrap_or(i32::MAX);
-            if let Some(f) = wb.tick_fn.clone() {
-                unref(&set_timeout(&f, ms));
-                wb.scheduled = true;
-            }
+    let ms = match next {
+        // the timers that are due fire before this turn's
+        Next::Yield if turn - w.borrow().timer_at >= TIMERS_EVERY_MS => 0,
+        Next::Yield => {
+            schedule(w);
+            return;
         }
-        Next::Wait => {}
+        Next::Sleep(us) => i32::try_from(us.div_ceil(1_000).max(1)).unwrap_or(i32::MAX),
+        Next::Wait => return,
+    };
+    let mut wb = w.borrow_mut();
+    if wb.scheduled {
+        return;
+    }
+    if let Some(f) = wb.tick_fn.clone() {
+        unref(&set_timeout(&f, ms));
+        wb.scheduled = true;
+        wb.timer_at = wb.services.perf.now();
     }
 }
 
