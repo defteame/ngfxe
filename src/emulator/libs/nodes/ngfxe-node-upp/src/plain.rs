@@ -68,9 +68,9 @@ impl UppNode {
                 self.mcu_wait.reset(&mut self.fab);
             }
             let p = if lead {
-                self.plain_steps::<true, true>(until_step, events)
+                self.plain_steps::<true, true, true>(until_step, events)
             } else {
-                self.plain_steps::<true, false>(until_step, events)
+                self.plain_steps::<true, false, true>(until_step, events)
             };
             // set the MCU where its virtual steps leave it before anything reads it
             self.mcu_wait_park();
@@ -84,9 +84,11 @@ impl UppNode {
                 self.mcu_wait_end();
             }
             let p = if lead {
-                self.plain_steps::<false, true>(until_step, events)
+                self.plain_steps::<false, true, true>(until_step, events)
+            } else if self.lle.is_some() {
+                self.plain_steps::<false, false, true>(until_step, events)
             } else {
-                self.plain_steps::<false, false>(until_step, events)
+                self.plain_steps::<false, false, false>(until_step, events)
             };
             if p.steps != 0 {
                 self.refresh_agents();
@@ -95,16 +97,21 @@ impl UppNode {
         }
     }
 
-    /// The plain batch's steps. `WAIT`: pass over waiting loops; `LEAD`: run the MCU ahead. A read skipped ([`Once`],
-    /// [`Seen`]) would find what the last one found.
-    #[inline(always)]
-    fn plain_steps<const WAIT: bool, const LEAD: bool>(&mut self, until_step: u64, events: &[u16]) -> Plain {
+    /// The plain batch's steps. `WAIT`: pass over waiting loops; `LEAD`: run the MCU ahead; `LLE`: agent 1 may run.
+    /// A read skipped ([`Once`], [`Seen`]) would find what the last one found. Each form is a function by itself:
+    /// compiled in one, HLE mode's took up to a tenth more instructions a step.
+    #[inline(never)]
+    fn plain_steps<const WAIT: bool, const LEAD: bool, const LLE: bool>(
+        &mut self,
+        until_step: u64,
+        events: &[u16],
+    ) -> Plain {
         let wd0 = self.fab.d.uem.n_wd_starvations;
         let mut n = 0u64;
         let mut tail = false;
         let mut halt: Option<(AgentId, RunExit)> = None;
         let once = Once {
-            lle: self.lle.is_some(),
+            lle: LLE && self.lle.is_some(),
             interleave: self.interleave,
             traced: self.fab.dr4t.is_some(),
             events: !events.is_empty(),
