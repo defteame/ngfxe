@@ -743,11 +743,17 @@ costs the machine nothing, and once the second fabric's translator has made the 
 first, from the pages of code that go there for it: the machine then waits for none of them. Beside a thread of the
 desktop app both wait until the computer has time to spare: two and a half of its processors must have idled since it was
 last asked, a second before. Where the system does not say, the DSP stays home. It comes home once it has slept for
-three milliseconds, and for a time where the core is not free any more or the work is clearly dearer with it out. For
-that, what the phone's time takes by the host's clock, in pieces of 0.6 seconds, is held against what it took before the
-DSP went out: two pieces, one after the other, that each took a quarter more, or one that took half as much again, send
-it home for twelve seconds, soon again for 24, then for 48. The node keeps what the DSP went out with and all it was
-told since. If the other side is lost, the DSP is made again from that at home, at the step the phone stood at.
+three milliseconds, and for a time where the core is not free any more. The node keeps what the DSP went out with and all
+it was told since. If the other side is lost, the DSP is made again from that at home, at the step the phone stood at.
+
+Whether the OMAP1 node's DSP goes out for as long as its work goes on is measured (`Cost` in `ngfxe-subsys-lead3`'s
+`src/gain.rs`). For up to five seconds of the phone's time it is out and at home by turns, in slices of 0.2 seconds:
+home, out, out, home. What the slices take by the host's clock is added up for either, but for the dearest one of each:
+the host may have stood still in it. The DSP stays out where the work takes at least a twenty-fifth less time that way.
+Else it is home until the work ends, and for twelve seconds at least, soon again for 24, then for 48. A tenth more or
+less is enough after half of the slices, and half as much again after the first eight. Where the work takes a quarter
+more later on than it did at home, in two pieces of 0.8 seconds one after the other, or half as much again in one, that
+is measured again.
 
 On a page such a phone's DSP goes out only while a processor core is free for it. A computer with fewer than eight
 logical processors has none, unless a person asks for it by name (`?secondcore=`). With eight or more it is tried, not

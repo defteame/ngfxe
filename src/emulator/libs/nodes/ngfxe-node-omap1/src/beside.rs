@@ -25,9 +25,9 @@
 //! Over a line the DSP goes out awake only, and one that sleeps on comes home, so that nobody waits for it: a phone whose
 //! DSP is at rest has nothing of all this. Nor has one whose DSP makes a short sound: it goes out only once it has been at
 //! work for half a second ([`Stretch`]), and the second fabric's translator has made the blocks that work ran
-//! ([`Lined::makes`]), so that nobody waits for those either. It stays there for as long as the work goes on. Only where
-//! the core is not free any more, or the host's clock shows that the work takes clearly longer with it out ([`Cost`]),
-//! it stays home for a time.
+//! ([`Lined::makes`]), so that nobody waits for those either. It stays there for as long as the work goes on where the
+//! host's clock shows that this saves time ([`Cost`]), else it stays home. So it does for a time where the core is not
+//! free any more.
 //!
 //! **What is not held against the chip.** Code outside the subsystem is, when the core takes it in, not each time it
 //! runs: were the MPU to write other code over it and nobody to clear the DSP's instruction cache, one that is out might
@@ -940,15 +940,15 @@ impl Fab {
                 }
                 Some(true) if o.force.pays => return true,
                 Some(true) if o.cost.may(now.0 / US) && (o.tells == 0 || l.ready(o.force.made)) => {
-                    let asks = !o.stays && o.tells == 0 && o.cost.looks();
+                    let new = !o.stays && !o.cost.tried();
+                    let asks = new && o.tells == 0 && o.cost.looks();
                     let room = if asks { l.room() } else { Some(true) };
                     if !l.free() || room.is_none() {
                         FREES
                     } else if room == Some(false) {
                         o.stats.full += 1;
                         ROOMS
-                    } else if !o.stays && !o.sees && o.tells < TELLS && self.out_names(o) && !o.waits() || o.first(now)
-                    {
+                    } else if new && !o.sees && o.tells < TELLS && self.out_names(o) && !o.waits() || o.first(now) {
                         MAKES
                     } else {
                         return true;

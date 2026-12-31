@@ -181,45 +181,99 @@ impl Load {
 
 /// The phone's time a slice of a [`Cost`] takes, in microseconds: a film has three of its pictures in it.
 pub const SLICE: u64 = 200_000;
-/// The slices of a window, and the least that say what the work costs at home.
-const WINDOW: usize = 3;
-const FEWEST: usize = 3;
-/// What is clearly dearer: five parts of the time for four in two windows, or three for two in one.
-const DEARER: (u64, u64) = (5, 4);
+/// The least slices at home before the second node first goes out.
+const FEWEST: u32 = 3;
+/// The rounds of a trial, and those after which a clear difference is enough, and one by far.
+const ROUNDS: u64 = 6;
+const SOON: u64 = 3;
+const FIRST: u64 = 2;
+/// What the work has to save with the second node out for that to stay so: one part of its time in 25.
+const WORTH: (u64, u64) = (25, 24);
+/// A clear difference, and what is dearer by far.
+const CLEAR: (u64, u64) = (10, 9);
 const FAR_DEARER: (u64, u64) = (3, 2);
-/// How long the second node stays home where it was, in slices: at first, twice as long each time it soon is again, and at
-/// most.
+/// The slices of a window once the second node stays out, and what is dearer there in two of them, one after the other.
+const WINDOW: u32 = 4;
+const DEARER: (u64, u64) = (5, 4);
+/// How long the second node stays home where it was, in slices, whatever work comes: at first, twice as long each time it
+/// soon is again, and at most.
 const RESTS: u64 = 60;
 const RESTS_MOST: u64 = 240;
 
-/// What some slices took, in nanoseconds for a microsecond of the phone's: the middle one of a window's counts, so a
-/// slice in which much code was made, or the host did something else, does not.
-#[derive(Copy, Clone, Debug, Default)]
-struct Slices {
-    took: [u64; WINDOW],
-    n: usize,
+/// Whether `there` is as much more than `home` as `much` is than `little`.
+const fn dearer(home: u64, there: u64, (much, little): (u64, u64)) -> bool {
+    home != 0 && there * little >= home * much
 }
 
-impl Slices {
+/// Slices of the same work with the second node out and at home by turns. What a film's slices take differs by half from
+/// one to the next, far more than what a second node saves. So each round has four of them, home, out, out and home:
+/// what grows or falls over it, or changes with every second slice, meets both alike. The dearest slice of either side
+/// does not count: the host may have stood still in it, as while its window was out of sight.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+struct Trial {
+    /// The slices behind it. The first one is out and does not count: what the second node meets for the first time costs
+    /// it once.
+    n: u64,
+    /// What the others took at home and out there, in nanoseconds for a microsecond of the phone's.
+    took: [u64; 2],
+    /// The dearest of either.
+    most: [u64; 2],
+    /// Whether the second node stays out, once that is known.
+    pays: Option<bool>,
+}
+
+impl Trial {
+    /// One more round and all that follow, after the second node has been out for long.
+    const AGAIN: Trial = Trial {
+        n: 1,
+        took: [0; 2],
+        most: [0; 2],
+        pays: None,
+    };
+
+    /// Whether the second node is out in the next slice.
+    const fn out(&self) -> bool {
+        self.n == 0 || self.n % 4 >= 2
+    }
+
+    /// The next slice took `ns`.
     fn takes(&mut self, ns: u64) {
-        self.took[self.n % WINDOW] = ns;
+        if self.n != 0 {
+            let at = usize::from(self.out());
+            (self.took[at], self.most[at]) = (self.took[at] + ns, self.most[at].max(ns));
+        }
         self.n += 1;
+        let rounds = self.n / 4;
+        if rounds < FIRST || self.n % 4 != 1 {
+            return;
+        }
+        let [home, there] = self.sums();
+        let saves = |(much, little): (u64, u64)| there * much <= home * little;
+        self.pays = if dearer(home, there, FAR_DEARER) || rounds >= SOON && dearer(home, there, CLEAR) {
+            Some(false)
+        } else if rounds >= SOON && saves(CLEAR) {
+            Some(true)
+        } else {
+            (rounds >= ROUNDS).then(|| saves(WORTH))
+        };
     }
 
-    /// The middle one of the last window's, or of as many as there are.
-    fn middle(&self) -> u64 {
-        let mut took = self.took;
-        let took = &mut took[..self.n.min(WINDOW)];
-        took.sort_unstable();
-        took.get(took.len() / 2).copied().unwrap_or(0)
+    /// What the slices that count took at home and out there.
+    const fn sums(&self) -> [u64; 2] {
+        [self.took[0] - self.most[0], self.took[1] - self.most[1]]
+    }
+
+    /// What one of them took.
+    fn each(&self) -> [u64; 2] {
+        self.sums().map(|t| t / (self.n / 4 * 2).saturating_sub(1).max(1))
     }
 }
 
-/// Whether the second node makes work that goes on clearly dearer, by the clock. The account ([`Gain`]) has to guess what
-/// the second node's work would take on the machine's thread. Here the time the phone's own takes is held against what it
-/// took before the second node went out. Work changes, and a pair of figures says little: so the second node stays out
-/// unless each of its last two windows was dearer by a quarter, or the last one by half. Then it stays home for a time,
-/// and what the work costs there is seen anew.
+/// Whether the second node saves time with work that goes on, by the clock. The account ([`Gain`]) has to guess what the
+/// second node's work would take on the machine's thread. Here the time the phone's own takes is measured with the second
+/// node out and at home, by turns. It stays out only where that saves something worth it, else it is home until the work
+/// ends, and for a time beyond that. Where the work gets clearly dearer later on, the two are held against each other
+/// again: it may be the work, or a computer that has other things to do.
 #[derive(Clone, Debug)]
 pub struct Cost {
     /// A slice's length in microseconds of the phone's time; 0 where nothing is looked at.
@@ -227,15 +281,17 @@ pub struct Cost {
     /// The slice under way: the phone's time in microseconds and the host's in nanoseconds it began at, and whether the
     /// second node was out.
     from: Option<(u64, u64, bool)>,
-    /// What the work took at home, and in the window under way out there; whether the window before that was dearer.
-    home: Slices,
-    out: Slices,
+    /// The slices at home before the trial.
+    seen: u32,
+    trial: Trial,
+    /// What the slices of the window under way took, and how many they are; whether the window before that was dearer.
+    window: (u64, u32),
     dear: bool,
-    /// When the second node went out, and until when it stays home; how long it does the next time, in slices.
+    /// When the second node first went out, and until when it stays home; how long it does the next time, in slices.
     went: u64,
     until: u64,
     rests: u64,
-    /// The times it was sent home, and what the last whole window took out there and what the work had taken at home.
+    /// The times it was sent home for good, and what a microsecond last took at home and out there.
     pub shown: (u64, [u64; 2]),
 }
 
@@ -243,15 +299,17 @@ impl Cost {
     /// Nothing seen yet, in slices of `slice` microseconds; without any where that is 0: the second node is out.
     #[must_use]
     pub const fn new(slice: u64) -> Cost {
-        const NONE: Slices = Slices {
-            took: [0; WINDOW],
-            n: 0,
-        };
         Cost {
             slice,
             from: None,
-            home: NONE,
-            out: NONE,
+            seen: 0,
+            trial: Trial {
+                n: 0,
+                took: [0; 2],
+                most: [0; 2],
+                pays: None,
+            },
+            window: (0, 0),
             dear: false,
             went: 0,
             until: 0,
@@ -263,20 +321,24 @@ impl Cost {
     /// The work is over: what another one takes is seen anew.
     pub const fn ends(&mut self) {
         let was = Cost::new(self.slice);
-        (self.from, self.home, self.out, self.dear) = (was.from, was.home, was.out, was.dear);
+        (self.from, self.seen, self.trial) = (was.from, was.seen, was.trial);
+        (self.window, self.dear) = (was.window, was.dear);
     }
 
     /// What the work takes at home is seen anew, though it goes on.
     pub const fn anew(&mut self) {
-        let was = Cost::new(self.slice);
-        (self.from, self.home) = (was.from, was.home);
+        (self.from, self.seen) = (None, 0);
     }
 
-    /// Whether the second node may go out at `us`, the phone's time in microseconds: what the work takes at home is known,
-    /// and it need not stay there.
+    /// Whether the second node may go out at `us`, the phone's time in microseconds.
     #[must_use]
     pub const fn may(&self, us: u64) -> bool {
-        self.slice == 0 || self.home.n >= FEWEST && us >= self.until
+        self.slice == 0
+            || match self.trial.pays {
+                Some(pays) => pays,
+                None if self.trial.n == 0 => self.seen >= FEWEST && us >= self.until,
+                None => self.trial.out(),
+            }
     }
 
     /// Whether anything is looked at.
@@ -285,10 +347,17 @@ impl Cost {
         self.slice != 0
     }
 
+    /// Whether the second node has been out with this work.
+    #[must_use]
+    pub const fn tried(&self) -> bool {
+        self.trial.n != 0
+    }
+
     /// Whether the clock is needed at `us`, with the second node `out` or not.
     #[must_use]
     pub const fn due(&self, us: u64, out: bool) -> bool {
         self.slice != 0
+            && !matches!(self.trial.pays, Some(false))
             && match self.from {
                 Some((from, _, was)) => was != out || us >= from + self.slice,
                 None => true,
@@ -300,40 +369,56 @@ impl Cost {
     pub fn look(&mut self, us: u64, ns: u64, out: bool) -> bool {
         let was = self.from.replace((us, ns, out));
         let Some((from, at, _)) = was.filter(|w| w.2 == out && us > w.0) else {
-            if out {
-                (self.went, self.out, self.dear) = (us, Slices::default(), false);
+            if out && self.trial.n == 0 {
+                self.went = us;
             }
             return false;
         };
         let took = ns.saturating_sub(at) / (us - from);
-        if !out {
-            self.home.takes(took);
+        if self.trial.pays.is_some() {
+            return out && self.dears(took);
+        }
+        if self.trial.n == 0 && !out {
+            self.seen += 1;
             return false;
         }
-        self.out.takes(took);
-        if self.out.n < WINDOW {
+        if out == self.trial.out() {
+            self.trial.takes(took);
+        }
+        if self.trial.pays.is_some() {
+            self.shown.1 = self.trial.each();
+        }
+        if self.trial.pays == Some(false) {
+            // it paid for longer than it was home: the next time counts as the first
+            let long = us - self.went > 2 * self.rests * self.slice;
+            let rests = if long { RESTS } else { self.rests };
+            (self.until, self.rests) = (us + rests * self.slice, (2 * rests).min(RESTS_MOST));
+            self.shown.0 += 1;
+        }
+        out && !self.may(us)
+    }
+
+    /// One more slice out there took `ns`, after the trial. Whether another trial is due.
+    fn dears(&mut self, ns: u64) -> bool {
+        self.window = (self.window.0 + ns, self.window.1 + 1);
+        if self.window.1 < WINDOW {
             return false;
         }
-        let (home, there) = (self.home.middle(), core::mem::take(&mut self.out).middle());
+        let there = core::mem::take(&mut self.window).0 / u64::from(WINDOW);
+        let [home, _] = self.trial.each();
         self.shown.1 = [home, there];
-        let by = |(there_is, home_is): (u64, u64)| home != 0 && there * home_is >= home * there_is;
-        let twice = core::mem::replace(&mut self.dear, by(DEARER)) && self.dear;
-        if !twice && !by(FAR_DEARER) {
-            return false;
+        let twice = core::mem::replace(&mut self.dear, dearer(home, there, DEARER)) && self.dear;
+        if twice || dearer(home, there, FAR_DEARER) {
+            (self.trial, self.dear) = (Trial::AGAIN, false);
+            return true;
         }
-        // it paid for longer than it was home: the next time counts as the first
-        let long = us - self.went > 2 * self.rests * self.slice;
-        let rests = if long { RESTS } else { self.rests };
-        (self.until, self.rests) = (us + rests * self.slice, (2 * rests).min(RESTS_MOST));
-        (self.from, self.home, self.dear) = (None, Slices::default(), false);
-        self.shown.0 += 1;
-        true
+        false
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Cost, Gain, Load, Meter, SLICE, Stretch};
+    use super::{Cost, Gain, Load, Meter, ROUNDS, SLICE, Stretch, Trial};
     use alloc::vec::Vec;
 
     /// A run of `looks` looks, `ns` each; one in `every` waits `turn` for its core besides: its worth and its time.
@@ -487,8 +572,8 @@ mod tests {
     }
 
     /// A minute of work whose every microsecond takes `takes` nanoseconds, by the second of it and whether the second node
-    /// is out, a third more or less from one picture to the next: the times it came home, and the part of the minute it was
-    /// out, in thousandths.
+    /// is out, a third more or less from one picture to the next: the times it was sent home, and the part of the minute it
+    /// was out, in thousandths.
     fn minute(takes: impl Fn(u64, bool) -> u64) -> (u64, u64) {
         let (mut c, mut ns, mut out) = (Cost::new(SLICE), 0, false);
         let (mut away, mut part, mut seed) = (0, 1000, 7u64);
@@ -511,27 +596,85 @@ mod tests {
         (c.shown.0, away / 240)
     }
 
-    /// Work that takes less with the second node out, as much, or a tenth more keeps it there, and so does work that takes
-    /// more and less as it goes on, and a first second out there whose code is made.
+    /// Work that takes a seventh less with the second node out keeps it there, also where it grows twice as heavy or takes
+    /// more and less as it goes on, and with a first moment out there whose code is made.
     #[test]
-    fn a_second_node_that_is_not_clearly_dearer_stays_out() {
-        for (home, out) in [(1290, 1086), (1000, 1000), (1000, 1100)] {
-            assert_eq!(minute(|_, is| if is { out } else { home }), (0, 990), "{home} {out}");
+    fn a_second_node_that_saves_stays_out() {
+        let less = |n: u64, is: bool| if is { n * 6 / 7 } else { n };
+        for (name, (homes, away)) in [
+            ("even", minute(|_, is| less(1290, is))),
+            ("heavier", minute(|s, is| less(if s < 20 { 1000 } else { 2000 }, is))),
+            ("up and down", minute(|s, is| less(1000 + 100 * (s % 3), is))),
+            (
+                "code made",
+                minute(|s, is| if s == 0 && is { 4000 } else { less(1000, is) }),
+            ),
+        ] {
+            assert!(homes == 0 && away > 900, "{name}: {homes} time(s), out {away}");
         }
-        assert_eq!(minute(|s, _| 1000 + 100 * (s % 3)), (0, 990));
-        assert_eq!(minute(|s, is| if s == 1 && is { 1450 } else { 1000 }), (0, 990));
     }
 
-    /// Work that takes half as much again with it out sends it home after two seconds, for three, then for six and so on.
-    /// Where the work grew heavier for both, it goes out again and stays.
+    /// Work that takes as much with it out, or hardly less, or more sends it home once, for as long as the work goes on:
+    /// after five seconds at most, and the sooner the dearer it is.
     #[test]
-    fn a_dearer_second_node_comes_home() {
-        let (homes, away) = minute(|_, is| if is { 1400 } else { 1000 });
-        assert!(homes == 3 && (55..95).contains(&away), "{homes} time(s), out {away}");
-        let (homes, away) = minute(|_, is| if is { 1600 } else { 1000 });
-        assert!(homes == 3 && (25..60).contains(&away), "{homes} time(s), out {away}");
-        let (homes, away) = minute(|s, _| if s < 2 { 1000 } else { 2000 });
-        assert!(homes == 1 && away > 780, "{homes} time(s), out {away}");
+    fn a_second_node_that_saves_nothing_comes_home_once() {
+        for (out, most) in [(1000, 60), (985, 60), (1100, 60), (1250, 40), (1700, 30)] {
+            let (homes, away) = minute(|_, is| if is { out } else { 1000 });
+            assert!(homes == 1 && away <= most, "{out}: {homes} time(s), out {away}");
+        }
+    }
+
+    /// Where the computer has other things to do after half a minute, and the second node's core is no longer its own, it
+    /// comes home within some seconds.
+    #[test]
+    fn a_second_node_that_no_longer_saves_comes_home() {
+        let (homes, away) = minute(|s, is| match (s < 30, is) {
+            (true, true) => 850,
+            (false, true) => 1500,
+            _ => 1000,
+        });
+        assert!(homes == 1 && (440..560).contains(&away), "{homes} time(s), out {away}");
+    }
+
+    /// Slices that take half as much again every other time, or more from one to the next, say nothing of the second node.
+    #[test]
+    fn a_trial_meets_what_changes_with_the_work_alike() {
+        for (name, takes) in [
+            ("every other", (|n| 1000 + n % 2 * 500) as fn(u64) -> u64),
+            ("ever more", |n| 1000 + n * 40),
+        ] {
+            for (saves, pays) in [(0, false), (2, false), (6, true)] {
+                let mut t = Trial::default();
+                while t.pays.is_none() {
+                    let ns = takes(t.n);
+                    t.takes(if t.out() { ns - ns * saves / 100 } else { ns });
+                }
+                assert_eq!((t.pays, t.n), (Some(pays), 25), "{name}, {saves} % saved: {t:?}");
+            }
+        }
+    }
+
+    /// The host stands still for 0.3 seconds or for five in any one slice of the trial: work that takes a twentieth more
+    /// with the second node out comes home all the same, one that takes a seventh less stays, and what it takes at home is
+    /// known as before.
+    #[test]
+    fn a_host_that_stood_still_once_decides_nothing() {
+        for stood in [300_000_000, 5_000_000_000] {
+            for at in 0..=4 * ROUNDS {
+                for (there, pays) in [(1150, false), (1050, false), (1000, false), (850, true)] {
+                    let mut t = Trial::default();
+                    while t.pays.is_none() {
+                        let ns = if t.out() { there } else { 1000 };
+                        t.takes(ns + if t.n == at { stood / SLICE } else { 0 });
+                    }
+                    assert_eq!(
+                        (t.pays, t.each()),
+                        (Some(pays), [1000, there]),
+                        "{stood} ns in slice {at}: {t:?}"
+                    );
+                }
+            }
+        }
     }
 
     /// Other work is seen anew, and a rest goes on over it. With no slices the second node may be out at once.
@@ -539,18 +682,24 @@ mod tests {
     fn what_work_costs_ends_with_it() {
         let mut c = Cost::new(SLICE);
         let mut home = None;
-        let mut out = false;
-        for us in (0..3_000_000).step_by(250) {
-            out |= c.may(us);
-            if c.due(us, out) && c.look(us, us * if out { 1300 } else { 1000 }, out) {
+        let (mut out, mut ns) = (false, 0);
+        for us in (0..9_000_000).step_by(250) {
+            if c.due(us, out) && c.look(us, ns, out) {
+                out = false;
+            } else {
+                out |= c.may(us);
+            }
+            if c.shown.0 != 0 {
                 home = Some(us);
                 break;
             }
+            ns += 250 * if out { 1300 } else { 1000 };
         }
         let home = home.expect("it comes home");
-        assert!((1_800_000..1_900_000).contains(&home), "{home}");
+        assert!((3_200_000..3_300_000).contains(&home), "{home}");
+        assert!(c.tried() && !c.due(home + 60_000_000, false) && !c.may(home + 60_000_000));
         c.ends();
-        assert!(c.due(home, false) && !c.may(home + 11_900_000), "{c:?}");
+        assert!(!c.tried() && c.due(home, false) && !c.may(home + 11_900_000), "{c:?}");
         assert!(!c.may(home + 12_100_000), "nothing known of the new work: {c:?}");
         for k in 0..4 {
             assert!(!c.look(home + 12_100_000 + k * SLICE, 0, false));
