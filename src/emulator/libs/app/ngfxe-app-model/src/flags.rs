@@ -395,11 +395,12 @@ pub const FLAGS: &[Flag] = &[
         determinism: Some("words_that_move_under_the_a_dsp_set_it_back"),
         added: "2026-12-24",
         description: "A processor of the phone on a second worker (a DSP), where the page shares memory and the \
-                      computer has processor cores to spare, in a computer's Chromium browser and Firefox, on Android \
-                      and in Safari for some phones only, elsewhere and with fewer cores if given; off, every one in \
-                      the core's worker. Of a phone with two such parts, each on a worker of its own where a core is \
-                      free for it, the modem's DSP alone (modem) or the application engine's (engine). A number fixes \
-                      how many threads the phone runs on, whatever the computer has free: 1 as off, 2 or 3.",
+                      computer has processor cores to spare, in a computer's Chromium browser and Firefox, on \
+                      Android and in Safari for some phones only, elsewhere and with fewer cores if given; off, \
+                      every one in the core's worker. Of a phone with two such parts, the modem's DSP where a core \
+                      is free for it, as with modem; the application engine's alone with engine, both with 3. A \
+                      number fixes how many threads the phone runs on, whatever the computer has free: 1 as off, 2 \
+                      or 3.",
         ..flag(
             "core.second",
             Kind::Diagnostic,

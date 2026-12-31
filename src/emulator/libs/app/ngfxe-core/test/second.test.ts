@@ -399,12 +399,11 @@ describe("the line", () => {
   });
 
   it("starts them for the parts the page asked for", () => {
-    expect([true, "modem", "engine", false].map((s) => partsOf(s as boolean | "modem" | "engine"))).toEqual([
-      [0, 1],
-      [0],
-      [1],
-      [],
-    ]);
+    expect(partsOf(true)).toEqual([0]);
+    expect(partsOf("modem")).toEqual([0]);
+    expect(partsOf("engine")).toEqual([1]);
+    expect(partsOf(false)).toEqual([]);
+    expect([2, 3].map((n) => partsOf(true, n as 2 | 3))).toEqual([[0], [0, 1]]);
   });
 
   it("starts none for a part it is not to, on too small a computer, or again for a minute where no core was free", () => {

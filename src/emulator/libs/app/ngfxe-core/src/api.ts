@@ -319,8 +319,9 @@ export interface CoreOptions {
   xlatRing?: boolean;
   /** `false` keeps every processor of the phone in the core's worker, where the 6230's audio DSP and the 7610's and
    *  6600's DSP else run on a second one on an isolated page and a computer with processor cores to spare (the app's
-   *  `?secondcore=off`, for diagnosis); a part, that one alone; a place, so for the families that have none there
-   *  (`Family`); a number, so many threads for the phone, that worker's among them, whatever the computer has free. */
+   *  `?secondcore=off`, for diagnosis); a part, that one alone, the application engine's only so or with 3; a place, so
+   *  for the families that have none there (`Family`); a number, so many threads for the phone, that worker's among
+   *  them, whatever the computer has free. */
   secondCore?: boolean | SecondPart | SecondPlace | 1 | 2 | 3;
   /** The built-in sounds' folder (radio stations, a call's far end, the microphone's sample), the site's copy of
    *  `modules/ngfxe-assets/sounds/`: a URL relative to the page (default `sounds/`); `false`: none, every sound silent. */

@@ -559,9 +559,14 @@ class Second implements Shows {
   }
 }
 
-/** The parts of a phone with several that may have a second worker, as the page asked for them. */
-export const partsOf = (second: boolean | SecondPart): number[] =>
-  second === "modem" ? [0] : second === "engine" ? [1] : second ? [0, 1] : [];
+/** The parts of a phone with several that may have a second worker, as the page asked for them: its modem's DSP. With
+ *  its application engine's there too a page holds some hundred megabytes more: that one has a worker only where the
+ *  page names it or wants three threads. */
+export const partsOf = (second: boolean | SecondPart, threads?: 2 | 3): number[] => {
+  if (second === "engine") return [1];
+  if (second === true && threads === 3) return [0, 1];
+  return second === false ? [] : [0];
+};
 
 /** How a family's phones have their second workers. */
 export interface SecondWays {
