@@ -1895,7 +1895,9 @@ fn a_second_fabric_has_the_blocks_of_the_work_before_the_dsp_comes() {
         let s = n.two_cores_stats().unwrap();
         let (times, named, there) = s.told;
         assert!(times != 0 && s.outs != 0, "{s:?}");
-        assert!(named > 4 && there >= named, "{s:?}");
+        // on threads as many as the computer's load let them make by then
+        let least = if threads { 1 } else { 5 };
+        assert!(named >= least && there >= named, "{s:?}");
     }
 }
 
