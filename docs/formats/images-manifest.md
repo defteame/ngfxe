@@ -266,6 +266,10 @@ the image's. The image's entry says nothing of it, so a later profile can replac
 image stays as it is. A profile that is missing or does not check is left out with a note, and the image is
 published.
 
+ngfxe's own `images` workflow makes a profile again when it is started by hand with the builds named in its input
+`profiles`. It refuses a build whose image is not in the index yet. A dry run of the publish comes first, and the
+workflow stops there if anything but those profiles and the stamps of their making would be written.
+
 Only images of one medium appear in the `ngfxe.images/1` offer. The signed registry's index names a
 [part](registry.md#flash-image2) for images with several media where the environment offers any. The part
 is written before the index and named by its SHA-256.

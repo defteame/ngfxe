@@ -1587,11 +1587,12 @@ pub(crate) static COMMANDS: &[Command] = &[
             ),
             Entry::new(
                 Ship,
-                "images due --index URL [--outputs]",
+                "images due --index URL [--profiles LIST] [--outputs]",
                 Under,
                 &[
                     "the listed builds without an image of this tree's factory revision and machine",
-                    "behaviour in the private index",
+                    "behaviour in the private index; with --profiles those of LIST alone, their images",
+                    "in the index already, to have their translators' profiles made again",
                 ],
             ),
             Entry::new(

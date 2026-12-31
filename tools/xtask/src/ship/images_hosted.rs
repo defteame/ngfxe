@@ -13,12 +13,15 @@
 //!   recipes name), with `If-None-Match` and its SHA-256 in its metadata; then `inputs/library.tsv`, the index of what
 //!   the bucket holds: every listed build's inputs, or, of the builds named, their rows laid over those it has. A rerun
 //!   writes nothing new. No copy anywhere but the bucket, no log of a file's bytes.
-//! - **`images due --index URL [--outputs]`**: the listed builds without an image of this ngfxe in the private index
-//!   (`<build>-r<N>-m<M>.json`, the build's pair: [`pair_of`]). A die is due when it was never made, or when its
+//! - **`images due --index URL [--profiles LIST] [--outputs]`**: the listed builds without an image of this ngfxe in
+//!   the private index (`<build>-r<N>-m<M>.json`, the build's pair: [`pair_of`]). A die is due when it was never made, or when its
 //!   procedure's revision of record or its board's machine-behaviour number moved: a change to one SoC line's machines
 //!   makes that line's builds due alone. So is one whose images bring a translator's profile
 //!   (`ngfxe_emu_proto::factory::brings_profile`) and that has none there (`<id>.profile.json`): its image is made again
 //!   and found the same, and the profile goes up. One per line, or `builds=<list>` for a workflow.
+//!   With `--profiles`, the builds of LIST and no other, so that their profiles are made again while their images stand:
+//!   each must bring a profile and have its image in the index. For a workflow it says `only=profiles` too, and the
+//!   publish step then lets nothing else be written (`deploy/images/profiles-only.mjs`).
 //! - **`images links --installers URL --staging URL --source KEY --builds LIST --out FILE [--expires S]`**: the links a
 //!   build server is given and nothing else (it holds no key): a GET for the source archive and each input of the
 //!   builds (with the library rows that place it), a PUT for each file its published folder will hold (`<id>.nor.gz`,
@@ -390,9 +393,59 @@ pub(crate) fn due_of(
     Ok(out)
 }
 
-/// `images due`.
-fn due(root: &Path, index: &str, outputs: bool) -> Result<bool> {
+/// The builds `named` (each a listed one) whose profiles are to be made again while their images stand, each once: one
+/// whose images bring none (`brings`) is refused, and one without an image of its pair (`pair`) in the index
+/// (`present`), since making it would publish an image.
+pub(crate) fn profiles_again_of(
+    named: &[String],
+    pair: &dyn Fn(&str) -> Result<(u32, u32)>,
+    brings: &dyn Fn(&str) -> Result<bool>,
+    present: &dyn Fn(&str) -> Result<bool>,
+) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for b in named {
+        if !brings(b)? {
+            bail!("{b}: its images bring no translator's profile");
+        }
+        let (factory, machine) = pair(b)?;
+        let id = image_id(b, factory, machine);
+        if !present(&index_key(&id))? {
+            bail!("{b}: the index has no image {id}: a run for what is due makes it, with its profile");
+        }
+        if !out.contains(b) {
+            out.push(b.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// The builds a list names, apart by spaces or commas.
+fn list_of(s: &str) -> Vec<String> {
+    s.split([' ', ','])
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// `images due`: with `profiles` naming builds, those ([`profiles_again_of`]) instead of the ones due.
+fn due(root: &Path, index: &str, profiles: &str, outputs: bool) -> Result<bool> {
     let at = bucket(index)?;
+    let named = list_of(profiles);
+    if !named.is_empty() {
+        let again = profiles_again_of(&builds(root, &named)?, &|b| pair_of(root, b), &brings_profile, &|key| {
+            Ok(at.head(key).map_err(|x| anyhow::anyhow!("{x}"))?.is_some())
+        })?;
+        if outputs {
+            println!("builds={}\nonly=profiles", again.join(" "));
+        } else {
+            println!("{}", again.join("\n"));
+            eprintln!(
+                "images due: the profiles of {} build(s) again, their images as they are",
+                again.len()
+            );
+        }
+        return Ok(true);
+    }
     let listed = builds(root, &[])?;
     let due = due_of(&listed, &|b| pair_of(root, b), &brings_profile, &|key| {
         Ok(at.head(key).map_err(|x| anyhow::anyhow!("{x}"))?.is_some())
@@ -450,12 +503,7 @@ fn links(root: &Path, a: &BTreeMap<&str, String>) -> Result<bool> {
         .get("--expires")
         .map_or(Ok(3 * 3600), |s| s.parse())
         .context("--expires: seconds")?;
-    let list: Vec<String> = need("--builds")?
-        .split([' ', ','])
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .collect();
-    let builds = builds(root, &list)?;
+    let builds = builds(root, &list_of(&need("--builds")?))?;
     let inst = bucket(&installers)?;
     let text = inst
         .get(INPUTS_INDEX)
@@ -790,8 +838,13 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Option<Result<bool>> {
             )),
         },
         "due" => match get("--index") {
-            Some(url) => due(root, &url, flags.contains("--outputs")),
-            None => Err(anyhow::anyhow!("usage: cargo xtask images due --index URL [--outputs]")),
+            Some(url) => {
+                let profiles = get("--profiles").unwrap_or_default();
+                due(root, &url, &profiles, flags.contains("--outputs"))
+            }
+            None => Err(anyhow::anyhow!(
+                "usage: cargo xtask images due --index URL [--profiles LIST] [--outputs]"
+            )),
         },
         "links" => links(root, &named),
         "catalogue" => match (get("--env"), get("--files"), get("--index")) {
@@ -1088,6 +1141,29 @@ mod tests {
         );
         let both = |key: &str| Ok(key.starts_with("a-1-r3-m17."));
         assert_eq!(due_of(&listed, &|_| Ok((3, 17)), &brings, &both).unwrap(), ["b-2"]);
+    }
+
+    /// Profiles are made again only of builds that bring one and whose image of this tree stands, in the order named,
+    /// each once.
+    #[test]
+    fn a_profile_is_made_again_only_where_its_image_stands() {
+        let named = |l: &str| list_of(l);
+        let have = |key: &str| Ok(["a-1-r3-m17.json", "b-2-r3-m17.json", "c-3-r3-m16.json"].contains(&key));
+        let brings = |b: &str| Ok(b != "b-2");
+        let again = |l: &str| profiles_again_of(&named(l), &|_| Ok((3, 17)), &brings, &have);
+        assert_eq!(again("a-1").unwrap(), ["a-1"]);
+        assert_eq!(again(" a-1, a-1 ").unwrap(), ["a-1"], "named twice");
+        let why = |l: &str| again(l).unwrap_err().to_string();
+        assert!(why("a-1 b-2").contains("b-2: its images bring no translator's profile"));
+        let e = why("a-1 c-3");
+        assert!(
+            e.contains("the index has no image c-3-r3-m17"),
+            "an older number's image is not this tree's: {e}"
+        );
+        assert!(named(" , ").is_empty());
+        // a build that is not listed is refused before anything is asked for
+        let root = crate::util::tree::repo_root();
+        assert!(builds(&root, &named("zz99-0100")).is_err());
     }
 
     /// The index's entry for a profile is taken for an image of a lay of its own, and the signed index's part then names

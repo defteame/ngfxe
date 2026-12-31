@@ -3,10 +3,12 @@
 # Hetzner's project ngfxe-build, never on a person's machine. On a push to main that touches what makes an image (the
 # factory's and its procedures' revisions, each node kind's machine behaviour, the products' pins, the listings, the
 # registry), and by hand, the listed builds with no image for their pair in this tree (`cargo xtask images due`) are
-# made. The server gets one presigned link and no key (deploy/images/build-server.sh) and is deleted after; any stray
-# is swept. The images are then published to the public files' bucket (each held to its build's recorded image,
-# content-addressed) and its index. Then, in a job of its own (`catalogue`), dev's images offer is made again and its
-# index signed: the signing key is never on a runner that ran the build server's binary.
+# made. By hand it can also be asked for the translators' profiles of named builds alone (`profiles`): they are made
+# again while their images and the machine's number stand, and the run stops before it writes anything else
+# (deploy/images/profiles-only.mjs). The server gets one presigned link and no key (deploy/images/build-server.sh) and
+# is deleted after; any stray is swept. The images are then published to the public files' bucket (each held to its
+# build's recorded image, content-addressed) and its index. Then, in a job of its own (`catalogue`), dev's images
+# offer is made again and its index signed: the signing key is never on a runner that ran the build server's binary.
 # The `images` environment (main only) holds the build project's token, the images' bucket key and the signing key;
 # its jobs compile nothing: xtask and the source archive come from jobs that hold none of them (`tools`, `source`),
 # each held to the SHA-256 its job gives as an output (xtask again in each step that runs it). Never started by a pull
@@ -15,6 +17,11 @@ name: images
 
 on:
   workflow_dispatch:
+    inputs:
+      profiles:
+        description: "Only the translators' profiles of these builds, made again (listed builds, a space between)"
+        type: string
+        default: ""
   push:
     branches: [main]
     paths:
@@ -79,6 +86,8 @@ jobs:
     environment: images
     outputs:
       builds: ${{ steps.due.outputs.builds }}
+      # `profiles` where the run was asked for profiles alone, else empty
+      only: ${{ steps.due.outputs.only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,18 +99,20 @@ jobs:
         with:
           name: xtask
           path: ${{ runner.temp }}/xtask
-      - name: the listed builds without an image of this tree
+      - name: the listed builds without an image of this tree, or those named for their profiles alone
         id: due
         env:
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
           XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+          PROFILES: ${{ inputs.profiles }}
         run: |
           echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           "$RUNNER_TEMP/xtask/xtask" images due --index "https://$ACCOUNT.eu.r2.cloudflarestorage.com/ngfxe-ci/index" \
-            --outputs | tee -a "$GITHUB_OUTPUT"
+            --profiles "$PROFILES" --outputs > "$RUNNER_TEMP/due.txt"
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/due.txt"
 
   source:
     needs: due
@@ -253,12 +264,24 @@ jobs:
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          BUILDS: ${{ needs.due.outputs.builds }}
+          ONLY: ${{ needs.due.outputs.only }}
         run: |
           eu="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
           files="https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files"
           aws s3 cp --only-show-errors "s3://ngfxe-ci/staging/$RUN/ngfxe" "$RUNNER_TEMP/ngfxe" --endpoint-url "$eu"
           chmod +x "$RUNNER_TEMP/ngfxe"
-          "$RUNNER_TEMP/ngfxe" factory publish --from "$eu/ngfxe-ci/staging/$RUN" --s3 "$files" --index "$eu/ngfxe-ci/index"
+          publish=(factory publish --from "$eu/ngfxe-ci/staging/$RUN" --s3 "$files" --index "$eu/ngfxe-ci/index")
+          # asked for profiles alone: a dry run says first what would be written, and anything else stops it here
+          if [ -n "$ONLY" ]; then
+            "$RUNNER_TEMP/ngfxe" "${publish[@]}" --dry-run > "$RUNNER_TEMP/would.txt" || {
+              cat "$RUNNER_TEMP/would.txt"
+              exit 1
+            }
+            cat "$RUNNER_TEMP/would.txt"
+            node deploy/images/profiles-only.mjs --builds "$BUILDS" < "$RUNNER_TEMP/would.txt"
+          fi
+          "$RUNNER_TEMP/ngfxe" "${publish[@]}"
       - name: the run's staging removed
         if: always()
         env:
