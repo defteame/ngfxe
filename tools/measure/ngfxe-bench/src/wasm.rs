@@ -409,6 +409,15 @@ impl Phone {
         self.0.profile()
     }
 
+    /// Turns on the engine's speed switches `names`, by commas, before its translators are made and the first step.
+    ///
+    /// # Errors
+    ///
+    /// A name that is none of the engine's.
+    pub fn engine_on(&mut self, names: &str) -> Result<(), JsError> {
+        self.0.engine_on(names).map_err(|e| JsError::new(&e))
+    }
+
     /// How the engine's MPU runs: `on`, `off` or `check`, then by colons the meetings before a block is made and the
     /// makings away at the most while one of a profile's is made ahead.
     ///

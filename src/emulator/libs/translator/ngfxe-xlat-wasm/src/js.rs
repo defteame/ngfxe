@@ -11,13 +11,14 @@
 //! called, and the trampolines turn the context pointer a block hands back into the run's `Cb`. Sound because (1) every
 //! index called is one [`JsHost::instantiate`] (or [`JsHost::place`]) filled with a function of the block type
 //! `(i32, i32, i32, i32, i32) -> i64` (a mismatch would trap in the engine, not run; an entry past a group's blocks
-//! runs its first; one emptied, [`Host::release`], is no block's any more); (2) a block writes only within the three
+//! runs its first; one emptied, [`Host::release`], is no block's any more, and no link's cell names it); (2) a block writes only within the three
 //! regions it is handed — the register file and the frame at their fields' offsets, the guest's memory at an address
 //! its lowering masks inside the `Mem::bytes` the call checks the slice holds (`crate::lower`'s ABI: a window's unit,
 //! the C55x's internal RAM's 128 KiB; a soft TLB's unit) — which are live, exclusive borrows for the call, and besides
 //! them only reads: its links' cells (`crate::lower::Cell` — boxed slices the executor owns for as long as it enters
 //! their block, not borrowed during the call) and four bytes at a register's offset in the register file for a link's
-//! check; a link it follows is a tail call of its own function, over the same three regions; (3) the context pointer is
+//! check; a link it follows is a tail call of its own function, or by the jump ([`JsHost::with_jumps`]) of another one of
+//! point (1) at the index in the cell, over the same three regions; (3) the context pointer is
 //! a `Cb` on this call's stack, alive until the block returns, and the trampolines are called only by the block, during
 //! the call.
 //!
@@ -47,7 +48,7 @@ use ngfxe_xlat::guest::Guest;
 use wasm_bindgen::{JsCast, JsValue};
 
 use crate::exec::{Host, Submit};
-use crate::lower::{IMPORT_MODULE, IMPORTED_FUNCS, export_name};
+use crate::lower::{IMPORT_MODULE, IMPORTED_FUNCS, JUMP_FUNC, TABLE, export_name, jumper};
 use crate::maker_hook::MakerHook;
 
 /// A module whose one function calls itself by a tail call: an engine without them (Safari before 18.2, Chrome before
@@ -152,6 +153,8 @@ pub struct JsHost<G: Guest> {
     now: Option<(JsValue, Function)>,
     /// Whether the engine has tail calls ([`TAIL_CALL`]).
     tail_calls: bool,
+    /// Whether the jump into another function is among the imports ([`JsHost::with_jumps`]).
+    jumps: bool,
     /// The table's ranges this host filled: emptied when it goes, so the engine can free their modules (a table entry
     /// keeps its instance alive).
     filled: Vec<(u32, u32)>,
@@ -256,12 +259,41 @@ impl<G: Guest> JsHost<G> {
             imports,
             now,
             tail_calls: WebAssembly::validate(&Uint8Array::from(&TAIL_CALL[..])).unwrap_or(false),
+            jumps: false,
             filled: Vec::new(),
             maker: MakerHook::find(G::TAG.id),
             warming: Vec::new(),
             ticket: 0,
             guest: PhantomData,
         })
+    }
+
+    /// This host with the jump into another function among its imports ([`jumper`]), for an executor that follows links
+    /// there ([`crate::exec::WasmOptions::through`]). As it was where the engine refuses the jump's module (one without
+    /// tail calls does): the executor's run follows those links then.
+    #[must_use]
+    pub fn with_jumps(mut self) -> JsHost<G> {
+        self.jumps = self.tail_calls && self.import_jump().is_ok();
+        self
+    }
+
+    /// Adds the jump to the imports. Its module is made over this module's table once and its function kept as the
+    /// table's property, so every host has the same: V8 up to 12.9 keeps a copy of the table for each module that
+    /// imports it.
+    fn import_jump(&self) -> Result<(), JsValue> {
+        let name = JsValue::from(JUMP_FUNC);
+        let mut jump = Reflect::get(&self.table, &name)?;
+        if jump.is_undefined() {
+            let x = Object::new();
+            Reflect::set(&x, &TABLE.into(), &self.table)?;
+            let imports = Object::new();
+            Reflect::set(&imports, &IMPORT_MODULE.into(), &x)?;
+            let module = WebAssembly::Module::new(&Uint8Array::from(&jumper()[..]))?;
+            jump = Reflect::get(&WebAssembly::Instance::new(&module, &imports)?.exports(), &name)?;
+            Reflect::set(&self.table, &name, &jump)?;
+        }
+        Reflect::set(&Reflect::get(&self.imports, &IMPORT_MODULE.into())?, &name, &jump)?;
+        Ok(())
     }
 
     /// The imports a generated module takes (`x`) — what a compile worker's module is instantiated with in this
@@ -374,6 +406,10 @@ impl<G: Guest> Host<G> for JsHost<G> {
 
     fn tail_calls(&self) -> bool {
         self.tail_calls
+    }
+
+    fn jumps(&self) -> bool {
+        self.jumps
     }
 
     fn now(&self) -> f64 {

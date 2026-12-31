@@ -14,7 +14,7 @@ use crate::node::Omap1Node;
 pub(crate) type DspXlat = Box<dyn Blocks<Fab> + Send>;
 
 /// No translator for the second fabric's DSP either.
-pub(crate) fn second_xlat(_: &mut Fab, _: Option<&ngfxe_emu_core::build::Spawner>) {}
+pub(crate) fn second_xlat(_: &mut Fab, _: Option<&ngfxe_emu_core::build::Spawner>, _: bool) {}
 
 /// No blocks to tell of.
 pub(crate) const fn blocks_since(_: &Fab, _: &mut Option<usize>, _: usize) -> alloc::vec::Vec<u8> {

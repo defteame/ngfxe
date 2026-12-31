@@ -637,7 +637,7 @@ impl Omap1Node {
             return Ok(());
         }
         let spawn = self.accel.spawn.as_ref().filter(|_| !setup.here);
-        let execs = [executor(spawn)?, executor(spawn)?];
+        let execs = [executor(spawn, self.xlat_jumps)?, executor(spawn, self.xlat_jumps)?];
         arena(f);
         let x = MpuXlat::new(f, execs, mode, &setup)?;
         f.code.on(&mut f.stores, x.owner);
@@ -695,9 +695,10 @@ impl Omap1Node {
 }
 
 /// The desktop's executor, its blocks made and compiled on `spawn`'s threads when given, else on the machine's; no
-/// Cranelift optimisation passes, since the blocks' IR comes cleaned up.
+/// Cranelift optimisation passes, since the blocks' IR comes cleaned up. Its blocks go straight on whatever `jumps` says.
 #[cfg(not(target_arch = "wasm32"))]
-fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<Exec, String> {
+fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>, jumps: bool) -> Result<Exec, String> {
+    let _ = jumps;
     let opts = ngfxe_xlat_native::NativeOptions {
         opt_level: "none",
         ..ngfxe_xlat_native::NativeOptions::default()
@@ -709,13 +710,16 @@ fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<Exec, Stri
 }
 
 /// The browser's executor: the run-time wasm executor over the module's own memory, its blocks compiled in the core's
-/// worker.
+/// worker; with `jumps`, links into other functions are followed in their code ([`crate::levers::XLAT_JUMPS`]).
 #[cfg(target_arch = "wasm32")]
-fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<Exec, String> {
+fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>, jumps: bool) -> Result<Exec, String> {
     let _ = spawn;
     let host = ngfxe_xlat_wasm::js::JsHost::<Cached>::new().map_err(|_| String::from("no WebAssembly here"))?;
     Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
-        host,
-        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+        if jumps { host.with_jumps() } else { host },
+        ngfxe_xlat_wasm::exec::WasmOptions {
+            through: jumps,
+            ..ngfxe_xlat_wasm::exec::WasmOptions::default()
+        },
     ))
 }

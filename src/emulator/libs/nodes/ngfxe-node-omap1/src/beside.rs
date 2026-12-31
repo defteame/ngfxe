@@ -419,8 +419,8 @@ enum Ask {
 pub(crate) struct Ways {
     /// By turns on the machine's own thread.
     pub(crate) turns: bool,
-    /// Its DSP's code is translated.
-    pub(crate) xlat: bool,
+    /// Its DSP's code is translated: whether its blocks go straight on ([`crate::levers::XLAT_JUMPS`]).
+    pub(crate) xlat: Option<bool>,
     /// The host's threads for the translator's making, its core for a part of the machine, its lines to one.
     pub(crate) spawn: Option<Spawner>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -822,8 +822,8 @@ impl Fab {
         let (quiet, late, w) = (self.quiet, self.late.on, &o.ways);
         o.far = if w.turns {
             second(sdram, quiet, late).map(|mut a| {
-                if w.xlat {
-                    crate::dsp_xlat::second_xlat(&mut a.fab, w.spawn.as_ref());
+                if let Some(jumps) = w.xlat {
+                    crate::dsp_xlat::second_xlat(&mut a.fab, w.spawn.as_ref(), jumps);
                 }
                 Far::Turns(a)
             })

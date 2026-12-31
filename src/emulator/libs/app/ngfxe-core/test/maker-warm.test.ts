@@ -46,6 +46,8 @@ function generated(functions: number, imported: number, warmAnswer = 0): Uint8Ar
     "far_read2",
     "waits",
     "far_write",
+    "ask",
+    "jump",
   ];
   const imports = section(
     2,
@@ -65,7 +67,7 @@ function generated(functions: number, imported: number, warmAnswer = 0): Uint8Ar
 describe("a module warmed on a maker", () => {
   it("compiles, calls each function once with the warming entry, and gives the compiled module", () => {
     expect(WARM_ENTRY).toBe(-1);
-    for (const imported of [6, 7, 9]) {
+    for (const imported of [6, 7, 9, 11]) {
       const m = warmModule(generated(5, imported));
       expect(m).toBeInstanceOf(WebAssembly.Module);
       if (m === null) return;

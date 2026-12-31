@@ -20,20 +20,24 @@
 //! | `far_write(cb, frame, word, value, at) -> i64` | only in a module whose blocks hold one (or a question): a write outside the fast path (`Inst::FarWrite`, the guest's `Guest::far_write` over the frame and the run's ports): the access's code |
 //!
 //! | `ask(cb, frame, a, b, what) -> i64` | only in a module whose blocks hold one: a question to the guest's model (`Inst::Ask`, the guest's `Guest::ask` over the frame and the run's ports): the answer |
+//! | `jump(regs, mem, frame, cb, entry, func) -> i64` | only in a module whose links into other functions are followed in its code (with every import before it, [`JUMPING`]): the block `entry` of the table's function `func`, by a tail call ([`jumper`]) |
 //!
-//! The optional imports ([`optional_imports`]: `copr` with the feature, then `far_read2`, `waits`, `far_write`, `ask`)
-//! keep their indices in every module: a module that calls one imports every one before it too, so a block's code is
-//! the same in any module.
+//! The optional imports ([`optional_imports`]: `copr` with the feature, then `far_read2`, `waits`, `far_write`, `ask`;
+//! then `jump`) keep their indices in every module: a module that calls one imports every one before it too, so a
+//! block's code is the same in any module.
 //!
 //! A module exports its functions as `b0`, `b1`, … ([`export_name`]); the host puts them into the core's function
-//! table. (A module importing the table instead costs every later `table.set` an update of its own copy in V8, where
-//! the JS heap was measured growing without bound.) A function holds one block or a **group** of them
+//! table. No generated module imports the table: V8 kept a copy of it for each module that does, for good (measured
+//! with 12,000 entries: 630 KB a module in V8 12.4 and 12.9, none in 13.6 and 15.9). One small module imports it for all
+//! ([`jumper`]) where links into other functions are followed. A function holds one block or a **group** of them
 //! ([`lower_group`]: JavaScriptCore counts calls per function toward its optimising tier, so a group's blocks share one
 //! count): `(regs, mem, frame, cb, entry: i32) -> i64`, that is the core's register file, the internal RAM's first
 //! byte, the [`ngfxe_xlat::frame::Frame`], the host's context for the trampolines, and the block to run (by a
 //! `br_table`). It returns the block's exit site; at a chain point, the point above its 16 bits ([`chain_exit`]: the
 //! executor's run follows its link); in a function that follows links itself, the slot of the block that left plus
-//! one above bit 32 (a link within the function is a tail call of itself, read from its [`Cell`]). Each block's code is
+//! one above bit 32 (a link within the function is a tail call of itself, read from its [`Cell`]; one into another
+//! function a tail call of `jump`, which makes one through the table, so a chain of any length takes the stack of one
+//! call). Each block's code is
 //! lowered once ([`frag`]) over locals every function declares alike (the exit's, a scratch, then the IR's variables,
 //! as few as their ranges allow, `locals_of`) and goes into its function whole. Generic over the guest ([`Guest`]).
 //! **What it can touch** (the safety argument of the host's call, `crate::js`): the fields of the register file and
@@ -63,7 +67,7 @@ mod group;
 
 #[cfg(feature = "copr")]
 pub use abi::module_copr;
-pub use abi::{export_name, module, module_named, module_with};
+pub use abi::{export_name, jumper, module, module_named, module_with};
 pub use group::lower_group;
 
 use analysis::{fits_of, homes_of, inlined, lean, locals_of};
@@ -82,7 +86,7 @@ use ngfxe_xlat::ir::{Acc, Bin, Func, Inst, Order, Un, Val};
 use ngfxe_xlat::mem::{Mem, TLB_ADDEND, TLB_ENTRY, TLB_READ, TLB_WRITE};
 use wasm_encoder::{
     BlockType, CodeSection, Encode, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection,
-    Instruction as I, MemArg, MemoryType, Module, NameMap, NameSection, TypeSection, ValType,
+    Instruction as I, MemArg, MemoryType, Module, NameMap, NameSection, RefType, TableType, TypeSection, ValType,
 };
 
 /// The module every import comes from.
@@ -113,6 +117,12 @@ pub const FAR_WRITE_FUNC: &str = "far_write";
 /// import before it, the module then imports too); every other module's imports are as without it.
 pub const ASK_FUNC: &str = "ask";
 
+/// The import a module whose links into other functions are followed in its code takes after [`ASK_FUNC`] (and every
+/// optional import before it): the way there ([`jumper`]).
+pub const JUMP_FUNC: &str = "jump";
+/// What [`jumper`]'s module imports from [`IMPORT_MODULE`]: the core's function table.
+pub const TABLE: &str = "t";
+
 /// The imported functions' indices; the module's own follow.
 const PORT_READ: u32 = 0;
 const PORT_WRITE: u32 = 1;
@@ -132,6 +142,11 @@ const WAITS: u32 = FAR_READ2 + 1;
 const FAR_WRITE: u32 = WAITS + 1;
 /// A question's call, in a module that imports it ([`ASK_FUNC`]): after a far write's, whose type it has.
 const ASK: u32 = FAR_WRITE + 1;
+/// The jump into another function, in a module that imports it ([`JUMP_FUNC`]): after a question's.
+const JUMP: u32 = ASK + 1;
+/// The optional imports of a module whose links into other functions are followed in its code: every one, the jump the
+/// last ([`module_with`]).
+pub const JUMPING: u32 = JUMP + 1 - IMPORTED;
 
 /// The type section's entries.
 const T_BLOCK: u32 = 0;
@@ -146,6 +161,8 @@ const T_COPR: u32 = 5;
 const T_WAITS: u32 = if cfg!(feature = "copr") { 6 } else { 5 };
 /// `far_write(cb, frame, word, value, at)`'s type, in a module that imports it (after the waits').
 const T_FAR_WRITE: u32 = T_WAITS + 1;
+/// `jump(regs, mem, frame, cb, entry, func)`'s type, in a module that imports it (after a far write's).
+const T_JUMP: u32 = T_FAR_WRITE + 1;
 
 /// How blocks are lowered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -428,7 +445,7 @@ pub fn lower<G: Guest>(fs: &[&Func], opts: Lowering) -> Function {
             cells: &[],
         })
         .collect();
-    lower_group::<G>(&blocks, 0, opts)
+    lower_group::<G>(&blocks, 0, opts, false)
 }
 
 /// A link cell: the executor's copy of a chain point's link ([`ngfxe_xlat::exec::HeldLink`]) in the core's memory,
@@ -455,6 +472,9 @@ pub struct Cell {
     /// equal to `value` (or not, when `ne` is 1). The mask lies within the register's width and the offset at least
     /// four bytes from the file's end; `(0, 0, 0, 0)` always holds.
     pub checks: [[u32; 4]; CELL_CHECKS],
+    /// The successor's function in the core's table; 0: the function the block is in. The last field, so the others lie
+    /// where they do for code that never reads it.
+    pub func: u32,
 }
 
 /// The most state checks a [`Cell`] holds (a link may make up to `ngfxe_xlat::exec::LINK_CHECKS`; the executor's run
@@ -486,6 +506,7 @@ const C_DELTA: u32 = core::mem::offset_of!(Cell, delta) as u32;
 const C_CASE: u32 = core::mem::offset_of!(Cell, case) as u32;
 const C_ENTRY: u32 = core::mem::offset_of!(Cell, entry) as u32;
 const C_COUNTER: u32 = core::mem::offset_of!(Cell, counter) as u32;
+const C_FUNC: u32 = core::mem::offset_of!(Cell, func) as u32;
 const C_CHECKS: u32 = core::mem::offset_of!(Cell, checks) as u32;
 
 #[cfg(test)]
@@ -642,6 +663,84 @@ mod tests {
         // the call's index: the import after the six (and the coprocessor's)
         let call = [0x10, u8::try_from(super::FAR_READ2).expect("one byte")];
         assert!(find(&with[at..], &call).is_some());
+    }
+
+    /// A module of blocks whose links stay in their function, or are the run's, is the same with the jump in this crate as
+    /// before it came: the FNV-1a of one fixed here, the cells' addresses given.
+    #[test]
+    fn a_group_that_does_not_jump_is_as_it_was() {
+        let f = |k: i64| Func {
+            nvars: 2,
+            prologue: vec![Inst::Load(0, R[0])],
+            body: vec![
+                Inst::Bin(1, Bin::Add, Val::V(0), Val::C(k)),
+                Inst::If(Val::V(1), vec![Inst::Exit(1)], vec![]),
+                Inst::Exit(2),
+            ],
+            epilogue: vec![Inst::Store(R[0], Val::V(1))],
+            chains: vec![1, 2],
+            ..Func::default()
+        };
+        let codes = [1, 2, 3].map(|k| frag(&f(k), Lowering::default()));
+        let cells = [0u32, 1, 2].map(|k| [(1 << 16 | 1, 4096 + 320 * k), (2 << 16 | 2, 4256 + 320 * k)]);
+        let blocks: Vec<_> = (0..3)
+            .map(|k| super::GroupBlock {
+                frag: &codes[k],
+                slot: 40 + k as u32,
+                cells: if k == 1 { &[] } else { &cells[k] },
+            })
+            .collect();
+        let m = module(&[
+            super::lower_group::<Toy>(&blocks, 0, Lowering::default(), false),
+            super::lower_group::<Toy>(&blocks[..1], 1, Lowering::default(), false),
+        ]);
+        let fnv = m.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
+        });
+        assert_eq!(fnv, 0xB284_DE49_24BE_9D22, "{} bytes", m.len());
+    }
+
+    /// A function that follows links into others imports the jump after every other call, and names its block in the exit
+    /// though it has no links of its own; the jump's own module is one tail call through the table it imports.
+    #[test]
+    fn a_function_whose_links_leave_it_imports_the_jump() {
+        let f = Func {
+            nvars: 1,
+            prologue: vec![Inst::Load(0, R[0])],
+            body: vec![Inst::Bin(0, Bin::Add, Val::V(0), Val::C(1)), Inst::Exit(2)],
+            epilogue: vec![Inst::Store(R[0], Val::V(0))],
+            chains: vec![2],
+            ..Func::default()
+        };
+        let code = frag(&f, Lowering::default());
+        let of = |cells: &[(i64, u32)], jumps: bool| {
+            let block = super::GroupBlock {
+                frag: &code,
+                slot: 6,
+                cells,
+            };
+            let n = if jumps { super::JUMPING } else { 0 };
+            super::module_with(
+                &[super::lower_group::<Toy>(&[block], n, Lowering::default(), jumps)],
+                None,
+                n,
+            )
+        };
+        let find = |m: &[u8], s: &[u8]| m.windows(s.len()).position(|w| w == s);
+        let (with, without) = (of(&[(1 << 16 | 2, 4096)], true), of(&[(1 << 16 | 2, 4096)], false));
+        let at = find(&with, b"\x04jump").expect("the jump's import");
+        assert_eq!(find(&without, b"\x04jump"), None);
+        assert!(find(&with, b"\x03ask").is_some_and(|a| a < at));
+        // return_call of the import, and of the function itself after it
+        let jump = u8::try_from(super::JUMP).expect("one byte");
+        assert!(find(&with[at..], &[0x12, jump, 0x0b]).is_some());
+        assert!(find(&with[at..], &[0x12, jump + 1]).is_some());
+        // the slot plus one above bit 32
+        let named = [0x42, 0x80, 0x80, 0x80, 0x80, 0xf0, 0x00, 0x84];
+        assert!(find(&of(&[], true), &named).is_some() && find(&of(&[], false), &named).is_none());
+        let j = super::jumper();
+        assert_eq!(&j[..8], b"\0asm\x01\0\0\0");
+        assert!(find(&j, &[0x20, 5, 0x13, 0, 0, 0x0b]).is_some());
     }
 
     /// The locals: values whose ranges do not meet share one; a value read before it is written keeps its own (its

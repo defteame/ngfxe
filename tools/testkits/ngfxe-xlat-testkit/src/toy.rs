@@ -24,7 +24,8 @@
 //!   ([`Toy`]'s [`Wire`]).
 //!
 //! [`check`] runs the scenario ([`scenario`]) under the toy's run loop ([`crate::run`]) over an executor and under the
-//! interpreter alone, and compares the two machines whole.
+//! interpreter alone, and compares the two machines whole; [`check_random`] does the same with a program, interrupts and
+//! rewritten code made from a number.
 
 use alloc::boxed::Box;
 use alloc::vec;
@@ -943,6 +944,146 @@ pub fn scenario() -> (Vec<u32>, Vec<(u64, Event)>, u64) {
     (p, events, 6_000)
 }
 
+/// Where [`random`] keeps its words for the rewritten places (virtual, in the data page).
+const WORDS: i32 = 0x800;
+/// Its second page of code (physical and virtual).
+const FAR_CODE: u32 = 0x6000;
+
+/// **A program from a number**: 32 short routines in two pages of code, each ending in a branch to another one, their
+/// arithmetic and accesses drawn from `seed`: data written and read in every width and both byte orders, a read-only
+/// page, a page not mapped until its abort's handler maps it and taken away again by a routine, now and then the TLB
+/// emptied. Some places in the code are written over while it runs, by routines and by another bus master, with other
+/// instructions and with branches elsewhere. Its events come at steps drawn too, 1 to 160 apart: an interrupt, such a
+/// write, or nothing but the run cut there.
+#[must_use]
+pub fn random(seed: u64) -> (Vec<u32>, Vec<(u64, Event)>, u64) {
+    use op::*;
+    const ROUTINES: usize = 32;
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    // xorshift64*, its high half
+    let mut below = move |n: u32| {
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        ((state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 32) as u32) % n
+    };
+    let i = ins;
+    // the vectors and the abort's handler as the scenario has them
+    let (mut p, _, _) = scenario();
+    p.truncate(0x40 / 4);
+    let map = |page: i32, entry: u32| {
+        [
+            i(MOVI, 5, 0, 0, page),
+            i(MOVI, 4, 0, 0, entry as i32),
+            i(MAP, 0, 5, 4, 0),
+        ]
+    };
+    for (page, entry) in [
+        (1, 1 << 12 | PTE_V | PTE_W),
+        (2, 2 << 12 | PTE_V),
+        // the code's pages once more, for its own writes
+        (5, PTE_V | PTE_W | PTE_X),
+        (7, 6 << 12 | PTE_V | PTE_W | PTE_X),
+        (6, 6 << 12 | PTE_V | PTE_X),
+    ] {
+        p.extend(map(page, entry));
+    }
+    p.extend([i(MOVI, 0, 0, 0, 7), i(MOVI, 1, 0, 0, 0x1000), i(EI, 0, 0, 0, 0)]);
+    // each routine's place, 16 words apart, half of them in the far page
+    let first = (p.len() as u32 * 4).next_multiple_of(64);
+    let head = |r: usize| {
+        if r < ROUTINES / 2 {
+            first + 64 * r as u32
+        } else {
+            FAR_CODE + 64 * (r - ROUTINES / 2) as u32
+        }
+    };
+    let branch = |op: u32, rn: u32, at: u32, to: u32| i(op, 0, rn, 0, (to as i32 - at as i32 - 4) / 4);
+    p.push(branch(B, 0, p.len() as u32 * 4, first));
+    p.resize((FAR_CODE as usize + 64 * ROUTINES / 2) / 4, 0);
+    // the places written over: the first instruction of some routines, each with its words
+    let mut places: Vec<(u32, u32, u32)> = Vec::new();
+    for k in 0..12u32 {
+        let at = head(below(ROUTINES as u32) as usize);
+        let word = if below(3) == 0 {
+            branch(B, 0, at, head(below(ROUTINES as u32) as usize))
+        } else {
+            i(ADDI, 3, 2, 0, below(1 << 16) as i32)
+        };
+        p[(0x1000 + WORDS as usize) / 4 + k as usize] = word;
+        places.push((at, k, word));
+    }
+    for r in 0..ROUTINES {
+        let mut w: Vec<u32> = Vec::new();
+        match below(16) {
+            // the page the handler maps taken away
+            0 => w.extend(map(3, 0)),
+            // a place in the code written over: through the page's other address
+            1 | 2 => {
+                let (at, k, _) = places[below(places.len() as u32) as usize];
+                let there = if at >= FAR_CODE { at + 0x1000 } else { at + 0x5000 };
+                w.extend([
+                    i(LDR, 3, 1, 0, WORDS + 4 * k as i32),
+                    i(MOVI, 5, 0, 0, there as i32),
+                    i(STR, 3, 5, 0, 0),
+                ]);
+            }
+            3 if below(3) == 0 => w.push(i(TLBFLUSH, 0, 0, 0, 0)),
+            _ => {}
+        }
+        for _ in 0..below(8) {
+            let (rd, rn, rm) = ([0, 2, 3][below(3) as usize], below(4), [2, 3, 6, 7][below(4) as usize]);
+            let at = below(WORDS as u32 / 4) as i32 * 4;
+            w.push(match below(16) {
+                0 | 1 => i(MOVI, rd, 0, 0, below(1 << 16) as i32),
+                2..=4 => i(ADD, rd, rn, rm, 0),
+                5 | 6 => i(SUB, rd, rn, rm, 0),
+                7 => i(ADDI, rd, rn, 0, below(1 << 16) as i32),
+                8 => i([LDR, LDRBE][below(2) as usize], rd, 1, 0, at),
+                9 => i(LDRB, rd, 1, 0, at + below(4) as i32),
+                10 => i(LDRH, rd, 1, 0, at + 2 * below(2) as i32),
+                11 => i([STR, STRBE][below(2) as usize], rd, 1, 0, at),
+                12 => i(STRB, rd, 1, 0, at + below(4) as i32),
+                13 => i(STRH, rd, 1, 0, at + 2 * below(2) as i32),
+                // the read-only page, and the one the handler maps
+                14 => i(LDR, rd, 1, 0, 0x1000 + at),
+                _ => i([LDR, STR][below(2) as usize], rd, 1, 0, 0x2000 + at),
+            });
+        }
+        let at = head(r) + 4 * w.len() as u32;
+        w.push(branch(
+            BNE,
+            [0, 2, 3, 6][below(4) as usize],
+            at,
+            head(below(ROUTINES as u32) as usize),
+        ));
+        w.push(branch(B, 0, at + 4, head(below(ROUTINES as u32) as usize)));
+        for (k, x) in w.iter().enumerate() {
+            p[head(r) as usize / 4 + k] = *x;
+        }
+    }
+    let total = 3_000;
+    let mut events = Vec::new();
+    let mut at = 0;
+    loop {
+        at += 1 + u64::from(below(160));
+        if at >= total {
+            return (p, events, total);
+        }
+        events.push((
+            at,
+            match below(4) {
+                0 => {
+                    let (pa, _, word) = places[below(places.len() as u32) as usize];
+                    Event::Dma(pa, word.to_le_bytes().to_vec())
+                }
+                1 => Event::Dma(0, Vec::new()),
+                _ => Event::Irq,
+            },
+        ));
+    }
+}
+
 /// What [`check`] found.
 #[derive(Clone, Debug)]
 pub struct Checked {
@@ -1033,12 +1174,46 @@ fn own_memory<E: Executor<Toy>>(exec: &mut E) -> Result<(), alloc::string::Strin
 pub fn check_back<E: Executor<Toy>>(mut exec: E) -> Result<(Checked, E), alloc::string::String> {
     use alloc::format;
     own_memory(&mut exec)?;
-    let (program, events, total) = scenario();
-    let mut a = Machine::new(&program);
+    let (c, exec) = alike(exec, &scenario())?;
+    let s = c.stats;
+    let lacking = [
+        (
+            s.hops == 0 && exec.caps().chains,
+            "no link followed in the blocks' code",
+        ),
+        (s.sides == 0, "no side exit (a memory access's miss)"),
+        (c.aborts == 0, "no data abort taken"),
+        (c.irqs == 0, "no interrupt taken"),
+        (s.dropped == 0, "no block dropped by a write to its code"),
+        (s.generations == 0, "no change of the translation"),
+        (s.runs == 0, "no block run"),
+    ];
+    if let Some((_, why)) = lacking.iter().find(|(l, _)| *l) {
+        return Err(format!("the scenario did not exercise it: {why} ({s:?})"));
+    }
+    Ok((c, exec))
+}
+
+/// [`check_back`] with the program and the events made from `seed` ([`random`]).
+///
+/// # Errors
+/// The first difference.
+pub fn check_random<E: Executor<Toy>>(exec: E, seed: u64) -> Result<(Checked, E), alloc::string::String> {
+    alike(exec, &random(seed))
+}
+
+/// The program under the toy's run loop over `exec` and under the interpreter alone, its events at their steps in both:
+/// the machines compared whole at every event and at the end.
+fn alike<E: Executor<Toy>>(
+    exec: E,
+    (program, events, total): &(Vec<u32>, Vec<(u64, Event)>, u64),
+) -> Result<(Checked, E), alloc::string::String> {
+    use alloc::format;
+    let mut a = Machine::new(program);
     let mut b = a.clone();
     let mut runner = Runner::<Toy, E>::new(exec);
     let mut at = 0u64;
-    for (step, ev) in events.iter().chain(core::iter::once(&(total, Event::Irq))) {
+    for (step, ev) in events.iter().chain(core::iter::once(&(*total, Event::Irq))) {
         let n = step - at;
         let ran = runner.run(&mut a, n);
         if ran != n {
@@ -1060,7 +1235,7 @@ pub fn check_back<E: Executor<Toy>>(mut exec: E) -> Result<(Checked, E), alloc::
                 a.regs.r, a.regs.pc, a.counts, b.regs.r, b.regs.pc, b.counts
             ));
         }
-        if *step == total {
+        if step == total {
             break;
         }
         for m in [&mut a, &mut b] {
@@ -1070,24 +1245,8 @@ pub fn check_back<E: Executor<Toy>>(mut exec: E) -> Result<(Checked, E), alloc::
             }
         }
     }
-    let s = runner.stats;
-    let (aborts, irqs) = (a.regs.r[7], a.regs.r[6]);
-    let lacking = [
-        (
-            s.hops == 0 && runner.exec.caps().chains,
-            "no link followed in the blocks' code",
-        ),
-        (s.sides == 0, "no side exit (a memory access's miss)"),
-        (aborts == 0, "no data abort taken"),
-        (irqs == 0, "no interrupt taken"),
-        (s.dropped == 0, "no block dropped by a write to its code"),
-        (s.generations == 0, "no change of the translation"),
-        (s.runs == 0, "no block run"),
-    ];
-    if let Some((_, why)) = lacking.iter().find(|(l, _)| *l) {
-        return Err(format!("the scenario did not exercise it: {why} ({s:?})"));
-    }
-    Ok((Checked { stats: s, aborts, irqs }, runner.exec))
+    let (stats, aborts, irqs) = (runner.stats, a.regs.r[7], a.regs.r[6]);
+    Ok((Checked { stats, aborts, irqs }, runner.exec))
 }
 
 #[cfg(test)]
@@ -1101,6 +1260,30 @@ mod tests {
     fn the_toy_guest_runs_exactly_on_the_safe_executor() {
         let c = check(Safe::new()).expect("the toy guest exact on the safe executor");
         assert!(c.aborts >= 1 && c.irqs >= 2, "{c:?}");
+    }
+
+    /// Programs from a number run exactly, and among them everything they are for happens: links followed, blocks dropped
+    /// by a write to their code, interrupts and aborts taken, the interpreter never halted.
+    #[test]
+    fn random_programs_run_exactly_on_the_safe_executor() {
+        let mut all = RunStats::default();
+        let (mut aborts, mut irqs) = (0, 0);
+        for seed in 0..60 {
+            let (c, _) = check_random(Safe::new(), seed).unwrap_or_else(|why| panic!("program {seed}: {why}"));
+            all.dropped += c.stats.dropped;
+            all.generations += c.stats.generations;
+            all.sides += c.stats.sides;
+            all.steps += c.stats.steps;
+            all.hops += c.stats.hops;
+            aborts += c.aborts;
+            irqs += c.irqs;
+        }
+        assert!(
+            all.dropped > 1_000 && all.generations > 500 && all.sides > 1_000,
+            "{all:?}"
+        );
+        assert!(all.steps > 90_000, "half of the steps in blocks: {all:?}");
+        assert!(aborts > 60 && irqs > 200, "{aborts} aborts, {irqs} interrupts");
     }
 
     /// The blocks are keyed by physical address: a flush of the TLB leaves them in the table, found again — after a

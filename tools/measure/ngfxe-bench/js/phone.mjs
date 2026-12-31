@@ -4,10 +4,12 @@
 //
 //   node phone.mjs --dist DIR [--profile PREFIX --windows FROM-TO,...] phone NOR NAND --to SECONDS [--keys LIST] [--slice MS]
 //     [--card FILE] [--rtc CLOCK] [--copies SECONDS,...] [--mpu-xlat on|off|check[:HOT[:AHEAD[:full]]]] [--dsp-xlat on|off]
-//     [--warm FILE] [--keep FILE]
+//     [--engine SWITCH,...] [--warm FILE] [--keep FILE]
 //
 // Each second of the phone's time is run in slices of --slice milliseconds (8, about a page's turn).
 // --profile: V8's samples of each window of the phone's seconds, as PREFIX-FROM-TO.cpuprofile.
+// --engine: speed switches of the engine's turned on before its translators are made (`xlat-jumps`: their blocks go
+// straight on into blocks of other functions, as in the apps).
 // --warm, --keep: the translators' profile of an earlier run given to this one, and this one's written at its end.
 // --copies: after each of these seconds three copies of the whole machine are timed, as the rewind ring takes them.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -30,6 +32,7 @@ const { values, positionals } = parseArgs({
     copies: { type: "string" },
     "mpu-xlat": { type: "string" },
     "dsp-xlat": { type: "string" },
+    engine: { type: "string" },
     warm: { type: "string" },
     keep: { type: "string" },
   },
@@ -48,6 +51,7 @@ const megabytes = () => (wasm.memory.buffer.byteLength / 1048576).toFixed(0);
 const card = values.card === undefined ? undefined : readFileSync(values.card);
 const p = new mod.Phone(readFileSync(nor), readFileSync(nand), values.keys ?? "", card, values.rtc ?? "");
 if (values.warm !== undefined) p.warm(readFileSync(values.warm));
+if (values.engine !== undefined) p.engine_on(values.engine);
 if (values["mpu-xlat"] !== undefined) p.mpu_xlat(values["mpu-xlat"]);
 if (values["dsp-xlat"] !== undefined) p.dsp_xlat(values["dsp-xlat"]);
 console.log(`MEMORY opened: ${megabytes()} MB of the module's own`);

@@ -450,7 +450,7 @@ fn wasm_of_cmd(args: &[String]) {
                         cells: &cells,
                     },
                 ];
-                let m = module(&[lower_group::<ngfxe_xlat_c55x::C55x>(&blocks, 0, *l)]);
+                let m = module(&[lower_group::<ngfxe_xlat_c55x::C55x>(&blocks, 0, *l, false)]);
                 std::fs::write(format!("{dir}/{k:03}-{name}-group.wasm"), m).expect("write a module");
             }
         }
@@ -501,7 +501,7 @@ fn groups_of(dir: &str, all: &[ngfxe_xlat::ir::Func], l: ngfxe_xlat_wasm::lower:
                 cells: &cells[i],
             })
             .collect();
-        let m = module(&[lower_group::<ngfxe_xlat_c55x::C55x>(&blocks, 0, l)]);
+        let m = module(&[lower_group::<ngfxe_xlat_c55x::C55x>(&blocks, 0, l, false)]);
         std::fs::write(format!("{dir}/groups{cap}-{g:03}.wasm"), m).expect("write a module");
         let ids: Vec<String> = r.map(|i| i.to_string()).collect();
         println!("groups{cap}-{g:03}: blocks {}", ids.join(" "));

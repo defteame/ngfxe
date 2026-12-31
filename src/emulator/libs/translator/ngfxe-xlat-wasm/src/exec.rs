@@ -11,7 +11,8 @@
 //!
 //! A chain point's exit carries the point, and the run calls the successor through the table where its link holds
 //! ([`Lowering::chain`](crate::lower::Lowering::chain)); links within one group function are followed in its code
-//! ([`WasmOptions::in_function`]). A bundle whose fetch misses the Lead3's instruction cache fills it through the
+//! ([`WasmOptions::in_function`]), and those into another one too where asked ([`WasmOptions::through`]). A bundle whose
+//! fetch misses the Lead3's instruction cache fills it through the
 //! module's `fill` import and runs on (`ngfxe_xlat::ir::Inst::Fill`). Blocks may be made on a second worker
 //! ([`Host::maker`], [`crate::maker`]); a making it can no longer answer comes back as [`Made::Lost`] and is made again
 //! later. Hot blocks are lowered again into group functions of their own ([`WasmOptions::regroup_after`]), which go in
@@ -32,7 +33,7 @@ use ngfxe_xlat::ir::Func;
 use ngfxe_xlat::wire::Wire;
 use wasm_encoder::Function;
 
-use crate::lower::{CELL_CHECKS, Cell, Frag, GroupBlock, Lowering, frag, lower_group, module_named};
+use crate::lower::{CELL_CHECKS, Cell, Frag, GroupBlock, JUMPING, Lowering, frag, lower_group, module_named};
 use crate::maker::Whole;
 
 /// JavaScriptCore's `maximumOMGCandidateCost`: a function whose code passes this many bytes never leaves its baseline
@@ -121,6 +122,12 @@ pub trait Host<G: Guest> {
         true
     }
 
+    /// Whether the host's modules may import the jump into another function ([`crate::lower::JUMP_FUNC`]), which
+    /// [`WasmOptions::through`] takes. False by default.
+    fn jumps(&self) -> bool {
+        false
+    }
+
     /// Seconds by the host's clock (the statistics' times; 0 without one).
     fn now(&self) -> f64 {
         0.0
@@ -199,6 +206,12 @@ pub struct WasmOptions {
     /// [`Lowering::chain`](crate::lower::Lowering::chain), and off where the engine has no tail calls
     /// ([`Host::tail_calls`]): the executor's run follows every link then.
     pub in_function: bool,
+    /// The links into other functions followed in the code too ([`Cell::func`]), by a tail call through the core's table
+    /// ([`crate::lower::jumper`]): the run then follows only those a cell can't hold. With
+    /// [`WasmOptions::in_function`], and where the host has the jump ([`Host::jumps`]); else as without it. Hot blocks
+    /// are then not placed together again ([`WasmOptions::regroup_after`]): the run, which counts the entries, no longer
+    /// sees most of them, and a link costs much the same wherever its successor is.
+    pub through: bool,
     /// How many of a warm start's makings may be in flight ahead of their first meeting (`Caps::warm_ahead`), unless
     /// the host names a count ([`Host::maker_warm_ahead`]). `Some(0)`: none (they would queue before the run's own);
     /// `None`: the dispatcher's option.
@@ -235,6 +248,7 @@ impl Default for WasmOptions {
             group_bytes: GROUP_BYTES,
             names: false,
             in_function: true,
+            through: false,
             warm_ahead: Some(0),
             regroup_after: REGROUP_AFTER,
             regroup_every: REGROUP_EVERY,
@@ -372,6 +386,8 @@ pub struct Stats {
     pub oversize: u64,
     /// Links written into their cells for a function's code to follow (the successor in the same function).
     pub in_function: u64,
+    /// Links written into their cells whose successor is in another function ([`WasmOptions::through`]).
+    pub through: u64,
     /// Links set that a function's code cannot follow (the successor in another function, or checks of another form).
     pub across: u64,
     /// Links the executor's run followed between its calls (those across functions, or that a function's code could
@@ -447,6 +463,9 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     /// Their heads ([`LinkHead`]): all a hop of the executor's run reads of nearly every link, a chain point's ways side
     /// by side; the link itself is read only for what its head cannot hold.
     heads: Vec<LinkHead>,
+    /// The chain points (block, point) whose first way leads to a block still away, their cells to be written when it is
+    /// in ([`WasmOptions::through`]).
+    late: Vec<(u32, u32)>,
     /// Each block's cells (with [`WasmOptions::in_function`]): one a chain point, at an address its function's code
     /// names (a boxed slice's: it never moves).
     cells: Vec<Box<[Cell]>>,
@@ -508,9 +527,13 @@ enum Lowered {
 impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     /// An executor over `host`.
     pub fn new(host: H, opts: WasmOptions) -> WasmExec<G, H> {
+        let in_function = opts.in_function && host.tail_calls();
+        let through = opts.through && in_function && opts.lowering.chain && host.jumps();
         let opts = WasmOptions {
             batch: opts.batch.max(1),
-            in_function: opts.in_function && host.tail_calls(),
+            in_function,
+            through,
+            regroup_after: if through { 0 } else { opts.regroup_after },
             ..opts
         };
         WasmExec {
@@ -525,6 +548,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             safe: Safe::new(),
             spans: Vec::new(),
             links: Vec::with_capacity(opts.links as usize),
+            late: Vec::new(),
             heads: Vec::with_capacity(opts.links as usize),
             cells: Vec::new(),
             refs: Vec::new(),
@@ -707,7 +731,12 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         let lowering = self.opts.lowering;
         // a module whose blocks call the coprocessor or the long far read imports those calls too, after the others:
         // its functions as many places on
-        let optional = crate::lower::optional_imports(frags);
+        let jumps = self.opts.through;
+        let optional = if jumps {
+            JUMPING
+        } else {
+            crate::lower::optional_imports(frags)
+        };
         let linked = self.in_function();
         // each block's chain points' exits and cells, for its function's code
         let cells: Vec<Vec<(i64, u32)>> = slots
@@ -749,7 +778,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                     cells: &cells[i],
                 })
                 .collect();
-            bodies.push(lower_group::<G>(&blocks, g as u32 + optional, lowering));
+            bodies.push(lower_group::<G>(&blocks, g as u32 + optional, lowering, jumps));
             self.stats.largest = self.stats.largest.max(r.len() as u32);
         }
         let bytes = if self.opts.names {
@@ -974,7 +1003,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         if r.is_err() {
             self.stats.failed += 1;
         }
-        let mut left = Vec::new();
+        let (mut left, mut moved) = (Vec::new(), false);
         for &(s, func, entry) in places {
             let here = self.alone.iter().any(|a| a.0 == s);
             let Some(slot) = self.slots.get_mut(s as usize) else {
@@ -996,6 +1025,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 }),
             };
             left.extend(self.leaves_own(s));
+            moved |= here;
         }
         if r.is_ok() && self.in_function() {
             // and of those they leave behind in a function made here: no link may lead to their code there
@@ -1006,19 +1036,64 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 }
             }
         }
+        if moved && self.opts.through {
+            self.write_cells_to(places);
+        }
+        for (s, p) in core::mem::take(&mut self.late) {
+            if !self.is_late(s, p) {
+                self.write_cell(s as usize, p as usize);
+            }
+        }
     }
 
-    /// The cell of block `i`'s chain point `p`: followed in the code when the successor is in the block's function and
-    /// its checks fit a cell, else a generation of 0.
+    /// Whether block `s`'s chain point `p` leads to a block still away: then kept for [`WasmExec::place`] to write its
+    /// cell when that is in ([`WasmOptions::through`]).
+    fn is_late(&mut self, s: u32, p: u32) -> bool {
+        let link = self.links_of(s as usize).get(p as usize * self.ways());
+        let to = link
+            .filter(|l| l.generation != 0)
+            .and_then(|l| self.slots.get(l.to as usize));
+        let late = matches!(to, Some(Slot::Waiting { .. }));
+        if late && !self.late.contains(&(s, p)) {
+            self.late.push((s, p));
+        }
+        late
+    }
+
+    /// The cells of every link that leads to a block of `places`, written again: they name its function and its case, and
+    /// none may name those it was in before ([`WasmExec::compile_here`]).
+    fn write_cells_to(&mut self, places: &[Place]) {
+        let mut placed = alloc::vec![false; self.slots.len()];
+        for p in places {
+            if let Some(x) = placed.get_mut(p.0 as usize) {
+                *x = true;
+            }
+        }
+        let ways = self.ways();
+        for s in 0..self.slots.len() {
+            for p in 0..self.links_of(s).len() / ways {
+                let l = &self.links_of(s)[p * ways];
+                if l.generation != 0 && placed.get(l.to as usize).copied().unwrap_or(false) {
+                    self.write_cell(s, p);
+                }
+            }
+        }
+    }
+
+    /// The cell of block `i`'s chain point `p`: followed in the code when the successor is in the block's function (with
+    /// [`WasmOptions::through`], in any) and its checks fit a cell, else a generation of 0.
     fn write_cell(&mut self, i: usize, p: usize) {
-        let same = |a: Option<&Slot>, b: Option<&Slot>| match (a, b) {
-            (Some(Slot::Ready(fa, _)), Some(&Slot::Ready(fb, case))) if *fa == fb => Some(case),
+        let through = self.opts.through;
+        // the successor's function (0: the block's own) and its case there
+        let place = |a: Option<&Slot>, b: Option<&Slot>| match (a, b) {
+            (Some(Slot::Ready(fa, _)), Some(&Slot::Ready(fb, case))) if *fa == fb => Some((0, case)),
+            (Some(Slot::Ready(..)), Some(&Slot::Ready(fb, case))) if through => Some((fb, case)),
             _ => None,
         };
         let held = self.links_of(i).get(p * self.ways()).filter(|l| l.generation != 0);
         let unit = self.spans.get(i).map_or(0, |s| s.unit);
         let new = held.and_then(|h| {
-            let case = same(self.slots.get(i), self.slots.get(h.to as usize))?;
+            let (func, case) = place(self.slots.get(i), self.slots.get(h.to as usize))?;
             let checks = cell_checks::<G>(h)?;
             Some(Cell {
                 generation: h.generation,
@@ -1029,6 +1104,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 entry: u32::from(h.entry),
                 counter: G::info(G::COUNTERS[usize::from(unit)]).offset as u32,
                 checks,
+                func,
             })
         });
         let Some(cell) = self.cells.get_mut(i).and_then(|c| c.get_mut(p)) else {
@@ -1037,7 +1113,11 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         match new {
             Some(c) => {
                 *cell = c;
-                self.stats.in_function += 1;
+                if c.func == 0 {
+                    self.stats.in_function += 1;
+                } else {
+                    self.stats.through += 1;
+                }
             }
             None => {
                 cell.generation = 0;
@@ -1507,6 +1587,9 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
         }
         if way == 0 && self.in_function() {
             self.write_cell(i, point);
+            if self.opts.through {
+                self.is_late(code.0, point as u32);
+            }
         }
     }
 
@@ -1558,6 +1641,13 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                 self.counted
             )?;
         }
+        if self.opts.through {
+            writeln!(
+                out,
+                "xlat      wasm: links into other functions set {} time(s) in the code",
+                s.through
+            )?;
+        }
         if s.jobs != 0 || self.host.maker() {
             writeln!(
                 out,
@@ -1595,14 +1685,23 @@ mod tests {
         modules: Vec<u32>,
         /// The functions taken out, in order.
         released: Vec<u32>,
+        /// It has the jump into another function.
+        jumps: bool,
+        /// The bytes of the last module.
+        last: Vec<u8>,
     }
 
     impl Host<Toy> for Table {
-        fn instantiate(&mut self, _: &[u8], n: u32) -> Result<u32, &'static str> {
+        fn instantiate(&mut self, module: &[u8], n: u32) -> Result<u32, &'static str> {
             let base = self.next;
             self.next += n;
             self.modules.push(n);
+            self.last = module.to_vec();
             Ok(base)
+        }
+
+        fn jumps(&self) -> bool {
+            self.jumps
         }
 
         fn release(&mut self, index: u32) {
@@ -1721,17 +1820,19 @@ mod tests {
         x
     }
 
-    /// A link is in its cell when both its blocks are in one function, at the successor's case there, and in none else.
+    /// A link is in its cell when both its blocks are in one function (with [`WasmOptions::through`], in the table), at
+    /// the successor's function and case there, and in none else.
     fn cells_hold<H: Host<Toy>>(x: &WasmExec<Toy, H>) {
         for s in 0..x.slots.len() {
             for (p, cell) in x.cells[s].iter().enumerate() {
                 let l = &x.links_of(s)[p * x.ways()];
                 let to = (l.generation != 0).then_some(l.to as usize);
                 let case = match (&x.slots[s], to.map(|t| &x.slots[t])) {
-                    (Slot::Ready(here, _), Some(Slot::Ready(there, case))) if here == there => Some(*case),
+                    (Slot::Ready(here, _), Some(Slot::Ready(there, case))) if here == there => Some((0, *case)),
+                    (Slot::Ready(..), Some(Slot::Ready(there, case))) if x.opts.through => Some((*there, *case)),
                     _ => None,
                 };
-                let got = (cell.generation != 0).then_some(cell.case);
+                let got = (cell.generation != 0).then_some((cell.func, cell.case));
                 assert_eq!(got, case, "block {s}, chain point {p}");
             }
         }
@@ -1853,6 +1954,10 @@ mod tests {
 
         fn release(&mut self, index: u32) {
             self.table.release(index);
+        }
+
+        fn jumps(&self) -> bool {
+            self.table.jumps
         }
 
         fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
@@ -2079,6 +2184,42 @@ mod tests {
         }
     }
 
+    /// With links followed into other functions, every link to a block compiled here names its new place once its batch
+    /// is back, whichever block it is of.
+    #[test]
+    fn links_to_a_block_compiled_here_follow_it_to_its_batch() {
+        for lifo in [false, true] {
+            let options = WasmOptions {
+                here_after: LONG as u32,
+                batch: 1,
+                through: true,
+                ..WasmOptions::default()
+            };
+            let mut host = Away {
+                lifo,
+                ..Away::default()
+            };
+            (host.table.jumps, host.table.next) = (true, 100);
+            let mut x = WasmExec::<Toy, _>::new(host, options);
+            let codes: Vec<Code> = (0..3).map(|k| x.compile(&block(k))).collect();
+            for k in 0..3 {
+                link(&mut x, codes[k], 0, codes[(k + 1) % 3]);
+            }
+            runs(&mut x, codes[1], SHORT);
+            runs(&mut x, codes[0], LONG);
+            assert!(x.ready(&codes[0]));
+            assert_eq!(places(&x), [Some((100, 0)), Some((100, 1)), None]);
+            cells_hold(&x);
+            while x.waiting() != 0 {
+                x.host.ready = 1;
+                x.poll();
+                cells_hold(&x);
+            }
+            assert!(x.alone.is_empty() && x.late.is_empty());
+            assert!(x.cells.iter().all(|c| c[0].generation == 1));
+        }
+    }
+
     /// Hot blocks placed together again before the batch of one compiled here is back: it stays with them, where the
     /// links in their function's code lead to it.
     #[test]
@@ -2202,6 +2343,95 @@ mod tests {
         assert!(matches!(x.slots[0], Slot::Ready(0, 0)));
         assert_eq!(x.stats.failed, 1);
         assert!(!x.regrouping());
+    }
+
+    /// Blocks each in a function of its own, their links followed into the others' in the code: the cells of the links
+    /// to a block name its function as soon as it has one, those of the links to blocks still away none; a link taken
+    /// back leaves its cell; the hot blocks are not placed again.
+    #[test]
+    fn links_into_other_functions_are_in_their_cells_as_the_blocks_come() {
+        let opts = WasmOptions {
+            batch: 1,
+            through: true,
+            ..WasmOptions::default()
+        };
+        let host = Table {
+            next: 100,
+            jumps: true,
+            ..Table::default()
+        };
+        let mut x = WasmExec::<Toy, _>::new(host, opts);
+        assert!(x.opts.through && !x.regrouping());
+        let codes: Vec<Code> = (0..12).map(|k| x.compile(&block(k))).collect();
+        for k in 0..12 {
+            link(&mut x, codes[k], 0, codes[(k * 5 + 1) % 12]);
+            link(&mut x, codes[k], 1, codes[k]);
+        }
+        cells_hold(&x);
+        assert_eq!((x.stats.through, x.stats.in_function), (12, 12));
+        x.set_link(&codes[3], 0, 0, None);
+        cells_hold(&x);
+        assert_eq!(x.cells[3][0].generation, 0);
+    }
+
+    /// The same with the modules back late, in an order of their own: links set to waiting blocks take effect when those
+    /// are in.
+    #[test]
+    fn links_into_functions_still_away_wait_for_them() {
+        let opts = WasmOptions {
+            batch: 3,
+            group_bytes: 0,
+            through: true,
+            ..WasmOptions::default()
+        };
+        let mut host = Away::default();
+        host.table.jumps = true;
+        host.table.next = 100;
+        let mut x = WasmExec::<Toy, _>::new(host, opts);
+        let codes: Vec<Code> = (0..12).map(|k| x.compile(&block(k))).collect();
+        for k in 0..12 {
+            link(&mut x, codes[k], 0, codes[(k * 5 + 1) % 12]);
+            link(&mut x, codes[k], 1, codes[(k + 3) % 12]);
+        }
+        cells_hold(&x);
+        assert_eq!(x.stats.through, 0);
+        while x.waiting() != 0 {
+            x.host.ready = 1;
+            x.poll();
+            cells_hold(&x);
+        }
+        assert!(x.cells.iter().flat_map(|c| c.iter()).all(|c| c.generation == 1));
+        assert!(x.late.is_empty());
+    }
+
+    /// Asked for on a host without the jump, or without tail calls, it is as if not asked for: the same modules, the hot
+    /// blocks placed again.
+    #[test]
+    fn a_host_without_the_jump_works_as_before() {
+        let made = |jumps: bool, through: bool| {
+            let opts = WasmOptions {
+                batch: 4,
+                through,
+                ..WasmOptions::default()
+            };
+            let mut x = WasmExec::<Toy, _>::new(
+                Table {
+                    jumps,
+                    ..Table::default()
+                },
+                opts,
+            );
+            let codes: Vec<Code> = (0..4).map(|k| x.compile(&block(k))).collect();
+            link(&mut x, codes[0], 0, codes[1]);
+            (x.opts, x.regrouping(), x.host.last.clone())
+        };
+        let has = |m: &[u8]| m.windows(5).any(|w| w == b"\x04jump");
+        let (asked, regroups, module) = made(false, true);
+        assert!(!asked.through && regroups && !has(&module));
+        let (_, regroups, module) = made(true, false);
+        assert!(regroups && !has(&module));
+        let (asked, regroups, module) = made(true, true);
+        assert!(asked.through && !regroups && has(&module));
     }
 
     /// An engine without tail calls gets modules without one, the same as with the links left to the run; the blocks

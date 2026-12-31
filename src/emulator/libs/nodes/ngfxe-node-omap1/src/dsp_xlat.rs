@@ -55,9 +55,14 @@ const HOT: u32 = 128;
 /// ([`crate::dsp_run::BEAT`]), so what a chain leaves of it to the interpreter counts each time.
 const LEFT: u32 = 2;
 
-/// The desktop's executor, compiling on `spawn`'s threads when given, else on the machine's.
+/// The desktop's executor, compiling on `spawn`'s threads when given, else on the machine's. Its blocks go straight on
+/// whatever `jumps` says.
 #[cfg(not(target_arch = "wasm32"))]
-fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
+fn executor(
+    spawn: Option<&ngfxe_emu_core::build::Spawner>,
+    jumps: bool,
+) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
+    let _ = jumps;
     let opts = ngfxe_xlat_native::NativeOptions::default();
     match spawn {
         Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
@@ -65,16 +70,21 @@ fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<ngfxe_xlat
     }
 }
 
-/// The browser's executor: the run-time wasm executor, its blocks compiled in the core's worker.
+/// The browser's executor: the run-time wasm executor, its blocks compiled in the core's worker; with `jumps`, links into
+/// other functions are followed in their code ([`crate::levers::XLAT_JUMPS`]).
 #[cfg(target_arch = "wasm32")]
 fn executor(
     spawn: Option<&ngfxe_emu_core::build::Spawner>,
+    jumps: bool,
 ) -> Result<ngfxe_xlat_wasm::exec::WasmExec<C55x<DspRam>, ngfxe_xlat_wasm::js::JsHost<C55x<DspRam>>>, String> {
     let _ = spawn;
     let host = ngfxe_xlat_wasm::js::JsHost::<C55x<DspRam>>::new().map_err(|_| String::from("no WebAssembly here"))?;
     Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
-        host,
-        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+        if jumps { host.with_jumps() } else { host },
+        ngfxe_xlat_wasm::exec::WasmOptions {
+            through: jumps,
+            ..ngfxe_xlat_wasm::exec::WasmOptions::default()
+        },
     ))
 }
 
@@ -113,9 +123,10 @@ fn window(f: &mut Fab) {
 }
 
 /// The second fabric `f` ([`crate::ahead`]) has a translator for its DSP's code, the blocks made on `spawn`'s threads.
-pub(crate) fn second_xlat(f: &mut Fab, spawn: Option<&ngfxe_emu_core::build::Spawner>) {
+/// With `jumps` they follow links into other functions, as the machine's do.
+pub(crate) fn second_xlat(f: &mut Fab, spawn: Option<&ngfxe_emu_core::build::Spawner>, jumps: bool) {
     if let Some(core) = f.dsp.as_deref()
-        && let Ok(exec) = executor(spawn)
+        && let Ok(exec) = executor(spawn, jumps)
     {
         let x: DspXlat = Box::new(translator(exec, core.config()));
         window(f);
@@ -206,7 +217,10 @@ impl Omap1Node {
                     x.rebind();
                     x
                 }
-                None => Box::new(translator(executor(self.accel.spawn.as_ref())?, core.config())),
+                None => Box::new(translator(
+                    executor(self.accel.spawn.as_ref(), self.xlat_jumps)?,
+                    core.config(),
+                )),
             };
             self.dsp_ahead.give(&mut x);
             window(&mut self.fab);

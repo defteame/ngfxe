@@ -39,6 +39,51 @@ pub fn module_with(bodies: &[Function], names: Option<(&str, &[String])>, option
     module_of(bodies, names, IMPORTED + optional)
 }
 
+/// The module that takes a block on into another function: `jump(regs, mem, frame, cb, entry, func)` runs the core's
+/// table's function `func` over the same arguments by a tail call (`return_call_indirect`). It alone imports the table
+/// ([`TABLE`]), and every module whose links lead into other functions imports it ([`JUMP_FUNC`]). An engine without the
+/// instruction refuses it.
+#[must_use]
+pub fn jumper() -> Vec<u8> {
+    let mut m = Module::new();
+    let mut types = TypeSection::new();
+    types.ty().function([ValType::I32; 5], [ValType::I64]);
+    types.ty().function([ValType::I32; 6], [ValType::I64]);
+    m.section(&types);
+    let mut imports = ImportSection::new();
+    imports.import(
+        IMPORT_MODULE,
+        TABLE,
+        EntityType::Table(TableType {
+            element_type: RefType::FUNCREF,
+            table64: false,
+            minimum: 1,
+            maximum: None,
+            shared: false,
+        }),
+    );
+    m.section(&imports);
+    let mut funcs = FunctionSection::new();
+    funcs.function(1);
+    m.section(&funcs);
+    let mut exports = ExportSection::new();
+    exports.export(JUMP_FUNC, ExportKind::Func, 0);
+    m.section(&exports);
+    let mut f = Function::new([]);
+    for p in 0..6 {
+        f.instruction(&I::LocalGet(p));
+    }
+    f.instruction(&I::ReturnCallIndirect {
+        type_index: T_BLOCK,
+        table_index: 0,
+    });
+    f.instruction(&I::End);
+    let mut code = CodeSection::new();
+    code.function(&f);
+    m.section(&code);
+    m.finish()
+}
+
 /// The module of `bodies`, its own functions after `imported` imports: [`IMPORTED`], then the optional ones in their
 /// order up to that count.
 fn module_of(bodies: &[Function], names: Option<(&str, &[String])>, imported: u32) -> Vec<u8> {
@@ -81,6 +126,9 @@ fn module_of(bodies: &[Function], names: Option<(&str, &[String])>, imported: u3
             [ValType::I64],
         );
     }
+    if imported > JUMP {
+        types.ty().function([ValType::I32; 6], [ValType::I64]);
+    }
     m.section(&types);
     let mut imports = ImportSection::new();
     imports.import(
@@ -115,6 +163,9 @@ fn module_of(bodies: &[Function], names: Option<(&str, &[String])>, imported: u3
     }
     if imported > ASK {
         imports.import(IMPORT_MODULE, ASK_FUNC, EntityType::Function(T_FAR_WRITE));
+    }
+    if imported > JUMP {
+        imports.import(IMPORT_MODULE, JUMP_FUNC, EntityType::Function(T_JUMP));
     }
     m.section(&imports);
     let mut funcs = FunctionSection::new();

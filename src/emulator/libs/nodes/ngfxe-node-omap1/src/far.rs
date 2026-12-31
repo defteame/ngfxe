@@ -500,11 +500,12 @@ const MADE: [u32; ITEM] = [note::MADE, 1, 0x6E67_6678, 0x6F6D_6170, 0, 0];
 /// The item that says its translator made the blocks it was told of, but for how many it has.
 const READY: [u32; ITEM] = [note::READY, 1, 0x6E67_6678, 0x6F6D_6170, 0, 0];
 
-/// The order that has a second fabric made beside `sdram` bytes of memory, its DSP's code translated or not.
-pub(crate) fn made_of(sdram: u32, quiet: bool, late: bool, xlat: bool) -> Vec<u8> {
+/// The order that has a second fabric made beside `sdram` bytes of memory, its DSP's code translated or not
+/// ([`crate::beside::Ways::xlat`]).
+pub(crate) fn made_of(sdram: u32, quiet: bool, late: bool, xlat: Option<bool>) -> Vec<u8> {
     let mut b = alloc::vec![MAKE];
     b.extend_from_slice(&sdram.to_le_bytes());
-    b.extend_from_slice(&[quiet, late, xlat].map(u8::from));
+    b.extend_from_slice(&[quiet, late, xlat.is_some(), xlat == Some(true)].map(u8::from));
     b
 }
 
@@ -599,13 +600,13 @@ pub fn serve(l: &mut dyn FarLine, make: &[u8], spawn: Option<&Spawner>) -> bool 
     };
     let mut b = Read(make);
     let sdram = b.n(4) as u32;
-    let [quiet, late, xlat] = [(); 3].map(|()| b.n(1) != 0);
+    let [quiet, late, xlat, jumps] = [(); 4].map(|()| b.n(1) != 0);
     let Some(mut ahead) = crate::beside::second(sdram, quiet, late) else {
         return false;
     };
     ahead.by_line();
     if xlat {
-        crate::dsp_xlat::second_xlat(&mut ahead.fab, spawn);
+        crate::dsp_xlat::second_xlat(&mut ahead.fab, spawn, jumps);
     }
     let mut s = Service {
         ahead,

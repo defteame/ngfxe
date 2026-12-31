@@ -30,11 +30,17 @@ pub const DSP_XLAT: &str = "app-dsp-xlat";
 /// whatever it costs.
 pub const TWO_CORES: &str = "app-two-cores";
 
+/// In a browser the two translators' blocks go straight on into a block of another function
+/// (`ngfxe_xlat_wasm::exec::WasmOptions::through`), where its engine can. For the translators made after it is set. Off as
+/// built; the other executors have nothing of it.
+pub const XLAT_JUMPS: &str = "xlat-jumps";
+
 /// The switches that are on as built.
 pub const ALL: [&str; 2] = [QUIET_ACCESS, LATE_WORDS];
 
-/// The switches the apps turn on besides ([`PhoneIo::app_speed_switches`](ngfxe_emu_core::PhoneIo::app_speed_switches)).
-pub const APP: [&str; 3] = [MPU_XLAT, DSP_XLAT, TWO_CORES];
+/// The switches the apps turn on besides ([`PhoneIo::app_speed_switches`](ngfxe_emu_core::PhoneIo::app_speed_switches)),
+/// in this order: what the translators are made with before them.
+pub const APP: [&str; 4] = [XLAT_JUMPS, MPU_XLAT, DSP_XLAT, TWO_CORES];
 
 impl Omap1Node {
     /// Sets switch `name`; `false` where the node has none of that name.
@@ -44,6 +50,7 @@ impl Omap1Node {
             LATE_WORDS => self.fab.late.on = on,
             MPU_XLAT => self.switch_mpu_xlat(MpuXlatMode::On, on),
             MPU_XLAT_CHECK => self.switch_mpu_xlat(MpuXlatMode::Check, on),
+            XLAT_JUMPS => self.xlat_jumps = on,
             DSP_XLAT => self.dsp_refused = self.set_dsp_xlat(on).err(),
             TWO_CORES => self.set_two_cores(on),
             _ => {
@@ -63,7 +70,7 @@ impl Omap1Node {
             let ram = self.fab.stores.bytes(self.fab.dsp_ram).len();
             let ways = Ways {
                 turns: false,
-                xlat: self.fab.dsp_xlat.is_some(),
+                xlat: self.fab.dsp_xlat.is_some().then_some(self.xlat_jumps),
                 spawn: self.accel.spawn.clone(),
                 #[cfg(not(target_arch = "wasm32"))]
                 core: self.accel.core.clone(),
@@ -76,7 +83,7 @@ impl Omap1Node {
     /// The second fabric's DSP has a translator where the machine's has one: it is made anew with it, or without.
     #[cfg(mpu_xlat)]
     pub(crate) fn two_cores_xlat(&mut self) {
-        let xlat = self.fab.dsp_xlat.is_some();
+        let xlat = self.fab.dsp_xlat.is_some().then_some(self.xlat_jumps);
         if let Some(o) = self.fab.out.as_deref_mut()
             && core::mem::replace(&mut o.ways.xlat, xlat) != xlat
         {

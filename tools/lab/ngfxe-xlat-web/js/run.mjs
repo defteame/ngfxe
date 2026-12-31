@@ -5,7 +5,7 @@
 //   node run.mjs DIR ab WORLD... [--rounds N] [--cfg SPEC] [--slice N] [--compile async|worker]
 //   node run.mjs DIR warm WORLD... [--cfg SPEC]       the warm start: the profile made ahead in batches
 //   node run.mjs DIR entry [--runs N]                 a block entry's cost (a loop of 1 and of 16 bundles), linked and not
-//   node run.mjs DIR toy                              the ARM-shaped toy guest over the browser executor
+//   node run.mjs DIR toy [--programs N]               the ARM-shaped toy guest over the browser executor
 //   node run.mjs DIR wide                             the 80 K preset over the browser executor
 //   node run.mjs DIR copr                             the hardware extensions' bundles over the browser executor
 //   node run.mjs DIR mmr                              soft-dual packets reading MMRs through a pointer, over it
@@ -25,7 +25,7 @@ import { ab, compiler, warm } from "./harness.mjs";
 import { worldsOf } from "./worlds.mjs";
 
 const USAGE =
-  "usage: run.mjs DIR gate|ab|warm WORLD... [--rounds N] [--cfg SPEC] [--slice N] [--compile async|worker] | run.mjs DIR entry [--runs N] | run.mjs DIR toy|wide|copr|mmr|rptcc";
+  "usage: run.mjs DIR gate|ab|warm WORLD... [--rounds N] [--cfg SPEC] [--slice N] [--compile async|worker] | run.mjs DIR entry [--runs N] | run.mjs DIR toy [--programs N] | run.mjs DIR wide|copr|mmr|rptcc";
 const argv = process.argv.slice(2);
 const [dir, cmd] = argv;
 if (!dir || !["gate", "ab", "warm", "entry", "toy", "wide", "copr", "mmr", "rptcc"].includes(cmd)) {
@@ -41,6 +41,7 @@ for (let i = 2; i < argv.length; i++) {
   else if (a === "--slice") opt.slice = Number(argv[++i]);
   else if (a === "--compile") opt.compile = argv[++i];
   else if (a === "--runs") opt.runs = Number(argv[++i]);
+  else if (a === "--programs") opt.programs = Number(argv[++i]);
   else if (a.startsWith("--")) {
     console.error(`run.mjs: unknown option ${a}\n${USAGE}`);
     process.exit(2);
@@ -69,7 +70,7 @@ async function compileWorker() {
 }
 
 const legs = {
-  toy: glue.toy_gate,
+  toy: () => (opt.programs ? glue.toy_run(opt.programs) : glue.toy_gate()),
   wide: glue.wide_gate,
   copr: glue.copr_gate,
   mmr: glue.mmr_gate,

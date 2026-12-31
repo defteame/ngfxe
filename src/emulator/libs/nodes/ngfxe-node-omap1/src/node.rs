@@ -210,6 +210,10 @@ pub struct Omap1Node {
     pub(crate) mpu_refused: Option<String>,
     /// Why the DSP's code is interpreted though its translator was switched on.
     pub(crate) dsp_refused: Option<String>,
+    /// The translators made from here on follow links into other functions in a browser
+    /// ([`crate::levers::XLAT_JUMPS`]).
+    #[cfg_attr(not(mpu_xlat), allow(dead_code, reason = "no translator in this build"))]
+    pub(crate) xlat_jumps: bool,
     /// The host's threads, for the translators' makings, and the core or the line it lends the DSP ([`crate::beside`]).
     pub(crate) accel: Accel,
     /// Which of [`LATER`] the load under way has brought.
@@ -283,6 +287,7 @@ impl Omap1Node {
             #[cfg(mpu_xlat)]
             dsp_ahead: Default::default(),
             mpu_refused: None,
+            xlat_jumps: false,
             dsp_refused: None,
             accel,
             came: [false; LATER.len()],

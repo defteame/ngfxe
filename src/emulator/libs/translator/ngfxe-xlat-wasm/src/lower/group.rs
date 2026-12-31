@@ -7,10 +7,11 @@ use super::*;
 /// A group function: runs the `entry` parameter's block ([`WARM_ENTRY`]: none, back with 0 at once). At a chain point
 /// whose cell holds a link into this function at the frame's generation, the link routine makes `HeldLink::holds`'
 /// budget and checks and `HeldLink::enter`'s work, then runs the successor by a tail call of the function itself
-/// (`index`), which the engines count toward their optimising tier. Any other exit returns its block's slot plus one
-/// above bit 32.
+/// (`index`), which the engines count toward their optimising tier. With `jumps`, its module importing the jump
+/// ([`JUMPING`]), a cell may name a successor in another function ([`Cell::func`]), run by a tail call too. Any other
+/// exit returns its block's slot plus one above bit 32.
 #[must_use]
-pub fn lower_group<G: Guest>(blocks: &[GroupBlock<'_>], index: u32, opts: Lowering) -> Function {
+pub fn lower_group<G: Guest>(blocks: &[GroupBlock<'_>], index: u32, opts: Lowering, jumps: bool) -> Function {
     let nvars = blocks.iter().map(|b| b.frag.nvars).max().unwrap_or(0);
     let mut func = locals(nvars);
     let mut code = Vec::new();
@@ -60,8 +61,8 @@ pub fn lower_group<G: Guest>(blocks: &[GroupBlock<'_>], index: u32, opts: Loweri
                 l.i(I::End);
             }
             l.f.extend_from_slice(&b.frag.code);
-            if linked {
-                // the block that leaves, named in the exit's value
+            if linked || jumps {
+                // the block that leaves, named in the exit's value (one that others' links lead to, whatever its own)
                 l.i(I::LocalGet(EXIT));
                 l.i(I::I64Const((i64::from(b.slot) + 1) << 32));
                 l.i(I::I64Or);
@@ -80,7 +81,7 @@ pub fn lower_group<G: Guest>(blocks: &[GroupBlock<'_>], index: u32, opts: Loweri
             l.i(I::Return);
             l.labels.pop();
             l.i(I::End);
-            l.link_routine(IMPORTED + index);
+            l.link_routine(IMPORTED + index, jumps);
         }
         l.i(I::LocalGet(EXIT));
         l.i(I::End);
@@ -133,8 +134,8 @@ impl<G: Guest> L<'_, G> {
 
     /// The link routine ([`lower_group`]), the cell's address in the scratch local and the block's exit in the exit
     /// local: `HeldLink::holds`' budget and checks; when they hold, `HeldLink::enter`'s work and the successor's case
-    /// by a tail call of function `me`; else the exit returned.
-    fn link_routine(&mut self, me: u32) {
+    /// by a tail call of function `me` (with `jumps`, of the cell's function where it names one); else the exit returned.
+    fn link_routine(&mut self, me: u32, jumps: bool) {
         // the budget: the frame's counter plus the need within it (wrapping, unsigned)
         self.i(I::LocalGet(FRAME));
         self.cell_load(C_COUNTER, false);
@@ -161,13 +162,14 @@ impl<G: Guest> L<'_, G> {
         }
         self.i(I::If(BlockType::Empty));
         self.labels.push(Label::If);
-        self.link_enter(me);
+        self.link_enter(me, jumps);
         self.labels.pop();
         self.i(I::End);
     }
 
-    /// The link entered: `HeldLink::enter`'s work and the successor's case by a tail call of function `me`.
-    fn link_enter(&mut self, me: u32) {
+    /// The link entered: `HeldLink::enter`'s work and the successor's case by a tail call of function `me`, or, with
+    /// `jumps`, of the function the cell names.
+    fn link_enter(&mut self, me: u32, jumps: bool) {
         // entered: the counters take the delta, the frame's entry and link the link's, a hop counted
         for i in 0..ngfxe_xlat::frame::NCTR as u32 {
             let off = G::info(G::COUNTERS[i as usize]).offset as u32;
@@ -189,10 +191,23 @@ impl<G: Guest> L<'_, G> {
         self.i(I::I64Const(1));
         self.i(I::I64Add);
         self.i(I::I64Store(ma(F_HOPS, 3)));
+        if jumps {
+            self.cell_load(C_FUNC, false);
+            self.i(I::If(BlockType::Empty));
+            self.successor();
+            self.cell_load(C_FUNC, false);
+            self.i(I::ReturnCall(JUMP));
+            self.i(I::End);
+        }
+        self.successor();
+        self.i(I::ReturnCall(me));
+    }
+
+    /// The successor's arguments: the run's, and its case.
+    fn successor(&mut self) {
         for p in [REGS, MEM, FRAME, CB] {
             self.i(I::LocalGet(p));
         }
         self.cell_load(C_CASE, false);
-        self.i(I::ReturnCall(me));
     }
 }
