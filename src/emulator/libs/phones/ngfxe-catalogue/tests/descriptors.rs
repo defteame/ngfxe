@@ -471,6 +471,7 @@ impl Walker {
             off_hold_ms,
             power,
             telephone_start,
+            photo_within_ms,
             second,
             strokes,
         } = keys;
@@ -485,6 +486,9 @@ impl Walker {
         // the press that switches a telephone on: of a phone whose power key switches that alone, and of every such one
         if let Some(hold) = telephone_start {
             self.fact(&format!("{id}.keys.telephone_start"), hold);
+        }
+        if let Some(within) = photo_within_ms {
+            self.fact(&format!("{id}.keys.photo_within_ms"), within);
         }
         assert_eq!(
             telephone_start.is_some(),

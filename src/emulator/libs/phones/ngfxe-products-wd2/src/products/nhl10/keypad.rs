@@ -27,6 +27,14 @@ const START_HOLD: &str = "survey:wd2-6600: 5.53.0's boot reads the key once, fro
      while bit 1, the key held, is set (0x3910); let go before, the phone switches itself off [C:fw]; the length past \
      that check is chosen, the factory's own press at each start";
 
+/// How long after the press that takes a photo the phone may first write it (`Keypad::photo_within_ms`).
+const PHOTO: Fact<u32> = Fact::c(
+    5_000,
+    "survey:wd2-6600 (5.53.0, a photo taken with the select key: \"Saving image\" stands on the display 0.3 s after \
+     the key goes down, a small write to the flash comes at once and the photo's own first after 2.1 to 2.4 s) \
+     [C:run]; the length past that is chosen",
+);
+
 const fn key(name: &'static str, wires: &'static [(&'static str, KeyWire)], ev: Ev) -> Key {
     Key {
         name,
@@ -79,6 +87,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    photo_within_ms: Some(PHOTO),
     second: Fact::c(
         SecondKey::Missed { short_ms: 500 },
         "survey:runs (nine digits on the idle screen, each pressed before the last one was up: 1, 3, 5, 7 and 9 are read; \

@@ -80,6 +80,48 @@ impl Camera {
     }
 }
 
+/// The pictures the camera takes, in guest time: whether a press was for a photo (`Phone::settle_begin`).
+#[derive(Clone, Debug, Default)]
+pub(super) struct Pictures {
+    /// The guest time of the last look: a look before it (a snapshot loaded) starts afresh.
+    at: u64,
+    /// The pictures taken by then.
+    taken: Option<u64>,
+    /// The last look that found a new one.
+    last: Option<u64>,
+    /// The last look that found the camera set to a photo's size. A phone may set it back to its viewfinder's as soon
+    /// as the photo is there, so the size says it, not a new picture of that size.
+    photo: Option<u64>,
+}
+
+impl Pictures {
+    /// A look after a slice at guest time `now_us`: the camera has taken `taken` pictures by then, and is set to a
+    /// photo's size or not (`large`).
+    pub(super) fn look(&mut self, now_us: u64, (taken, large): (u64, bool)) {
+        if now_us < self.at {
+            *self = Pictures::default();
+        }
+        self.at = now_us;
+        if self.taken.replace(taken).is_some_and(|t| t != taken) {
+            self.last = Some(now_us);
+        }
+        if large {
+            self.photo = Some(now_us);
+        }
+    }
+
+    /// Whether the camera ran at guest time `at_us`: it took a picture in the [`CAMERA_WINDOW_US`] before, or since.
+    pub(super) fn ran_at(&self, at_us: u64) -> bool {
+        self.last
+            .is_some_and(|last| last.saturating_add(CAMERA_WINDOW_US) >= at_us)
+    }
+
+    /// Whether it was set to a photo's size since guest time `at_us`.
+    pub(super) fn photo_since(&self, at_us: u64) -> bool {
+        self.photo.is_some_and(|at| at >= at_us)
+    }
+}
+
 /// The microphone's use: its listening held in guest time.
 #[derive(Clone, Debug, Default)]
 struct Mic {
@@ -147,6 +189,25 @@ impl Uses {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A press while the viewfinder runs may be for a photo, one before the camera ran or a second after it may not;
+    /// it was for one where the camera was set to a photo's size since. The pictures a snapshot brings say nothing.
+    #[test]
+    fn a_press_was_for_a_photo_where_the_camera_took_one_since() {
+        let mut p = Pictures::default();
+        p.look(10_000_000, (40, false));
+        assert!(!p.ran_at(10_000_000) && !p.photo_since(0), "taken before the snapshot");
+        p.look(12_000_000, (41, false));
+        assert!(p.ran_at(12_050_000) && p.ran_at(13_000_000) && !p.ran_at(13_000_001));
+        assert!(p.ran_at(11_990_000), "its first picture came after the press");
+        p.look(12_100_000, (42, false));
+        assert!(!p.photo_since(11_990_000), "a viewfinder's");
+        p.look(12_300_000, (42, true));
+        p.look(12_400_000, (43, false));
+        assert!(p.photo_since(12_050_000) && !p.photo_since(12_300_001));
+        p.look(9_000_000, (40, false));
+        assert!(!p.ran_at(9_000_000) && !p.photo_since(9_000_000), "back in a snapshot");
+    }
 
     /// A slice of the web's driver: 4 ms of guest time.
     const SLICE: u64 = 4_000;

@@ -41,6 +41,14 @@ const START_HOLD: &str = "survey:wd2-7610: 4.0421.4's boot reads the key once, 1
      switches itself off (0x3780, WDR 0) [C:fw + C:run]; the length past that check, the check and a margin, is \
      chosen, the factory's own press at each start (ngfxe_emu_factory::procedure::dct4_wd2::POWER_PRESS)";
 
+/// How long after the press that takes a photo the phone may first write it (`Keypad::photo_within_ms`).
+const PHOTO: Fact<u32> = Fact::c(
+    5_000,
+    "survey:wd2-7610 (4.0421.4, a photo taken with the select key: \"Saving image\" stands on the display 2.9 s after \
+     the key goes down, the first write to the flash comes 4.1 to 4.2 s after it, and from 0.5 s on until then the \
+     processor sleeps less than half of its time) [C:run]; the length past that is chosen",
+);
+
 /// Evidence for every matrix position: the driver's scan and its two key tables, the schematics' matrix.
 const MATRIX_EV: Ev = Ev::c(
     "survey:wd2-7610: ekeyb.dll of 4.0421.4: its line map (0x5036867C) senses UIF port 1's lines 0-5 and drives port \
@@ -122,6 +130,7 @@ pub static KEYPAD_RH51: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    photo_within_ms: Some(PHOTO),
     second: Fact::c(
         SecondKey::Missed { short_ms: 600 },
         "survey:runs (nine digits on the idle screen, each pressed before the last one was up: 1, 3, 5, 7 and 9 are read; \

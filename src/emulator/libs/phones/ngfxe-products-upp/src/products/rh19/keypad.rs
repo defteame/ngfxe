@@ -95,6 +95,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    photo_within_ms: None,
     second: Fact::s(
         SecondKey::Missed { short_ms: 700 },
         "survey:runs (03.10 and 06.31, nine digits on the idle screen, each pressed before the last one was up: 5 is \

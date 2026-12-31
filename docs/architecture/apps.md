@@ -1033,8 +1033,10 @@ phone out of its lists, and an export has its own switch.
 - A phone stopped as it writes would cut its newest file short. Both apps let one finish first, a paused one too
   (`Phone::settle_begin`: at full speed, until its flash is quiet, fifteen seconds at most, and five where it was
   switched on less than five seconds of its own time before). One that writes only the same pages of its DiskOnChip
-  again and again is through after five seconds of that. Nothing is heard of it meanwhile, and its screen stands.
-  In a browser, what is asked meanwhile waits until the phone is closed.
+  again and again is through after five seconds of that. The 6600, the 7610 and the 9500 write a photo only seconds
+  after the press that took it. Such a phone is not through before it has begun to, for five seconds after the press
+  at most and while it works (`Keypad::photo_within_ms`). Nothing is heard of it meanwhile, and its screen stands. In
+  a browser, what is asked meanwhile waits until the phone is closed.
   `ngfxe run --install` without `--steps` lets it finish too: until the flash has been quiet four seconds of the
   phone's time, so its flash image (`--nor-out`) then holds every file, and for a minute at most. A browser's tab
   that is closed ends at once. Its phone has what was last kept, and a file that is not whole there is marked as cut

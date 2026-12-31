@@ -18,7 +18,7 @@ use super::again::Written;
 use super::files;
 use super::host::{Given, Host, Job, Persist};
 use super::takes::{self, Takes};
-use super::{BLOCK, PageEvent, Phone};
+use super::{BLOCK, PageEvent, Phone, start};
 use crate::{dsp, xlat};
 
 /// How often the kept state is written, microseconds of wall time.
@@ -38,6 +38,10 @@ const START_SETTLE_US: u64 = 5_000_000;
 const STARTING_US: u64 = 5_000_000;
 /// How often it is looked at meanwhile, microseconds of the phone's own time.
 const LOOK_US: u64 = 100_000;
+/// How long after the press that takes a photo the phone may still have to take it, and writes only what is not of the
+/// photo, microseconds of its own time: the 6600, the 7610 and the 9500 set their camera to a photo's size within 0.9 s
+/// and first write the photo 1.3 to 4.2 s after the press \[C:run: stopped 0.5 s after it, a look every 0.1 s\].
+const TAKING_US: u64 = 1_000_000;
 
 /// How long the phone's memory has been still when it has finished writing ([`Phone::finish_writing`]), microseconds of its
 /// own time: as for the files read from it (`ngfxe_app_files::reader::QUIET_US`) and for its card
@@ -181,6 +185,32 @@ fn quiet(now: u64, changed: u64) -> bool {
     changed == 0 || now.saturating_sub(changed) >= QUIET_US
 }
 
+/// A press that may have been for a photo: the phone's camera ran then.
+#[derive(Copy, Clone, Debug)]
+struct Shot {
+    /// When it was, in the phone's own time.
+    at: u64,
+    /// Whether the camera was set to a photo's size since.
+    taken: bool,
+    /// When the phone was last seen to write.
+    wrote: Option<u64>,
+}
+
+/// Whether a phone at `now`, its own time, may still have to begin to write the photo of `shot`: its software begins
+/// `within` this long after the press (`None`: at once). It may in the first [`TAKING_US`]; after them where the photo
+/// was taken, nothing was written since, and the phone works: one at rest, its processor `asleep` for [`start::REST`]
+/// of the last second, has nothing more to write.
+fn owes(now: u64, shot: Option<Shot>, within: Option<u64>, asleep: Option<u32>) -> bool {
+    let (Some(shot), Some(within)) = (shot, within) else {
+        return false;
+    };
+    let Some(since) = now.checked_sub(shot.at) else {
+        return false;
+    };
+    let writes = shot.wrote.is_some_and(|at| at >= shot.at.saturating_add(TAKING_US));
+    since < TAKING_US || since < within && shot.taken && !writes && asleep.is_none_or(|m| m < start::REST)
+}
+
 /// How long a phone stopped at `now`, its own time, may finish what it writes, microseconds of the wall.
 fn settle_most(now: u64) -> u64 {
     if now < STARTING_US { START_SETTLE_US } else { SETTLE_US }
@@ -279,6 +309,8 @@ struct Settling {
     /// When it was, and when it last changed, in the phone's own time.
     looked: u64,
     changed: u64,
+    /// When it was last seen to write, as [`Settling::changed`] but for what it had not kept yet when it was stopped.
+    wrote: Option<u64>,
     /// Whether it still writes anything new.
     written: Written,
 }
@@ -903,7 +935,10 @@ impl<E: Opens> Phone<E> {
     /// its flash has been quiet for `QUIET_US` or gets nothing new any more (`Written`), for `SETTLE_US` of the wall at
     /// most (`settle_most`), a paused one too: the host gives it slices until [`Phone::settled`]. Nothing is heard of it,
     /// and what is shown of it stands as it was.
-    /// False, and nothing begun, for a phone that is off, that has ended, or that has written nothing lately.
+    /// A phone whose software writes a photo only a while after its press is not through before it began to
+    /// (`Phone::owes`).
+    /// False, and nothing begun, for a phone that is off, that has ended, or that has written nothing lately and owes
+    /// nothing.
     pub fn settle_begin<H: Host>(&mut self, h: &mut H) -> bool {
         if self.settling() {
             return true;
@@ -925,7 +960,8 @@ impl<E: Opens> Phone<E> {
         } else {
             now
         };
-        if quiet(now, changed) {
+        let wrote = self.beside.disk_moved();
+        if quiet(now, changed) && !self.owes(now, wrote) {
             return false;
         }
         self.kept.settling = Some(Box::new(Settling {
@@ -933,6 +969,7 @@ impl<E: Opens> Phone<E> {
             seen: memory.copy(),
             looked: now,
             changed,
+            wrote,
             written: Written::since(now, self.s.disk(), self.s.disk_changes()),
         }));
         self.start_over(h);
@@ -943,6 +980,29 @@ impl<E: Opens> Phone<E> {
         self.pause_quietly(false, h);
         self.anchor(h);
         true
+    }
+
+    /// Whether the phone, last seen to write at `wrote`, may still have to begin to write the photo its last press was
+    /// for (`Keypad::photo_within_ms`), at `now`.
+    fn owes(&self, now: u64, wrote: Option<u64>) -> bool {
+        let shot = self.pressed.filter(|at| self.pictures.ran_at(*at));
+        let taken = |at| self.pictures.photo_since(at);
+        let shot = shot.map(|at| Shot {
+            at,
+            taken: taken(at),
+            wrote,
+        });
+        owes(now, shot, self.s.photo_within_us(), self.s.mcu_asleep_share())
+    }
+
+    /// A key of the phone, or its pen, goes down now. While the photo of the press before it is still to write, that one
+    /// stands: it says how long the photo may take.
+    pub(super) fn pressed_now(&mut self) {
+        let now = self.s.status().guest_us;
+        let taken = self.pressed.is_some_and(|at| self.pictures.photo_since(at));
+        if !taken || !self.owes(now, self.beside.disk_moved()) {
+            self.pressed = Some(now);
+        }
     }
 
     /// Whether the phone finishes what it writes, to be closed then ([`Phone::settle_begin`]).
@@ -969,6 +1029,7 @@ impl<E: Opens> Phone<E> {
                 through = quiet(now, f.changed);
             } else {
                 f.changed = now;
+                f.wrote = Some(now);
                 memory.lay(&mut f.seen, &blocks);
             }
             let changes = self.s.disk_changes();
@@ -976,8 +1037,10 @@ impl<E: Opens> Phone<E> {
             // its DiskOnChip was last seen to change then
             if let Some(at) = self.beside.disk_moved().filter(|at| !quiet(now, *at)) {
                 f.changed = f.changed.max(at);
+                f.wrote = f.wrote.max(Some(at));
                 through = false;
             }
+            through &= !self.owes(now, f.wrote);
             through |= f.written.only_again(now);
         }
         if !through {
@@ -1036,9 +1099,40 @@ impl<E: Opens> Phone<E> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Finishing, GONE, PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, Unkept, due, kept, not_kept, profile_due,
-        refused, still_at, take_line,
+        Finishing, GONE, PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, Shot, Unkept, due, kept, not_kept, owes,
+        profile_due, refused, still_at, take_line,
     };
+
+    /// A photo the phone says it saves is waited for, from the press on, while the phone works; a phone at rest, one
+    /// that nobody pressed and one that writes at once are not.
+    #[test]
+    fn a_phone_owes_what_its_last_press_was_for_while_it_works() {
+        let shot = |taken, wrote| {
+            Some(Shot {
+                at: 60_000_000,
+                taken,
+                wrote,
+            })
+        };
+        let (photo, within) = (shot(true, None), Some(5_000_000));
+        assert!(owes(60_300_000, shot(false, None), within, Some(790)), "it takes it");
+        assert!(owes(64_999_999, photo, within, Some(499)));
+        assert!(owes(62_000_000, photo, within, None), "no whole second yet: it starts");
+        assert!(
+            owes(62_000_000, shot(true, Some(60_100_000)), within, Some(0)),
+            "not the photo"
+        );
+        assert!(
+            !owes(62_000_000, shot(true, Some(61_400_000)), within, Some(0)),
+            "it writes it"
+        );
+        assert!(!owes(62_000_000, shot(false, None), within, Some(0)), "another key");
+        assert!(!owes(65_000_000, photo, within, Some(0)), "its time is over");
+        assert!(!owes(62_000_000, photo, within, Some(500)), "it rests");
+        assert!(!owes(62_000_000, None, within, Some(0)), "nobody pressed");
+        assert!(!owes(59_000_000, photo, within, Some(0)), "pressed later than now");
+        assert!(!owes(60_000_000, photo, None, Some(0)), "it writes at once");
+    }
 
     #[test]
     fn a_write_not_kept_is_said_once_tried_again_ever_later_and_its_end_said() {

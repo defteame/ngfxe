@@ -262,6 +262,14 @@ const TELEPHONE_START: Fact<TelephoneStart> = Fact::c(
      40 s, and the telephone stays off; from 45 s on it follows the key within 3 s) [C:run]",
 );
 
+/// How long after the press that takes a photo the phone may first write it (`Keypad::photo_within_ms`).
+const PHOTO: Fact<u32> = Fact::c(
+    5_000,
+    "survey:9500 (the software, 05.22, a photo taken on the cover with the select key: \"Saving to Images\" stands \
+     there within 0.7 s after the key goes down, the first write to the DiskOnChip comes 1.3 to 1.5 s after it) \
+     [C:run]; the length past that is chosen",
+);
+
 /// The board's keys. A key's index is its id in replay logs.
 pub(super) static KEYPAD: Keypad = Keypad {
     keys: &[
@@ -413,6 +421,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: POWER,
     telephone_start: Some(TELEPHONE_START),
+    photo_within_ms: Some(PHOTO),
     second: Fact::c(
         SecondKey::Read,
         "survey:9500 (05.22, two texts of 104 letters typed into a document, each key down until after the next one's \

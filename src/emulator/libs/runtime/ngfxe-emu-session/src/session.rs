@@ -192,6 +192,14 @@ impl Session {
             .map_or(1_500, u64::from)
     }
 
+    /// How long after the press that takes a photo the board's phone may first write it, microseconds of its own time
+    /// (`Keypad::photo_within_ms`). `None` on a phone that writes it at once.
+    #[must_use]
+    pub fn photo_within_us(&self) -> Option<u64> {
+        let ms = self.keypad()?.photo_within_ms?.value()?;
+        Some(u64::from(ms) * 1_000)
+    }
+
     /// How a start switches the telephone on, on a phone whose power key switches that alone
     /// (`Keypad::telephone_start`): the key and its times. `None` on every other phone.
     #[must_use]
@@ -844,6 +852,16 @@ impl Session {
             self.camera_at().map(|(n, c)| (&nodes[n], c)),
             self.mic_at().map(|(n, m)| (&nodes[n], m)),
         )
+    }
+
+    /// The pictures the phone's camera has taken since the machine was built, and whether those it gives now have a
+    /// photo's size ([`LiveStatus::camera_reads`], [`LiveStatus::camera_large`]).
+    #[must_use]
+    pub fn camera_pictures(&self) -> (u64, bool) {
+        let nodes = self.assembled.machine.nodes();
+        self.camera_at().map_or((0, false), |(n, c)| {
+            (PhoneIo::camera_reads(&nodes[n], c), PhoneIo::camera_large(&nodes[n], c))
+        })
     }
 
     /// What is in front of the machine's first camera, as its next picture would show it, at `width × height`

@@ -327,9 +327,12 @@ pub struct Phone<E: Opens> {
     reset: bool,
     /// The guest tick at which a PC last told the phone something, over the cable or infrared.
     told_at: Option<u64>,
-    /// A key of the phone was pressed since it started: a reset in its first moments may be what the person asked for
-    /// (a service code that restarts it), not a start that failed.
-    pressed: bool,
+    /// When a key of the phone, or its pen, last went down since it started, in its own time (microseconds). A reset in
+    /// its first moments may be what the person asked for (a service code that restarts it), not a start that failed;
+    /// and a photo the press was for may still be to write ([`Phone::settle_begin`]): one while it is doesn't count.
+    pressed: Option<u64>,
+    /// The pictures its camera takes.
+    pictures: uses::Pictures,
     /// The PC module has work, or was just given some: the next slice exchanges with it ([`Host::pc`]).
     pc_awake: bool,
     /// The links the PC module is there for the phone on, as it last said: one not open yet is opened once the phone can
@@ -660,7 +663,8 @@ impl<E: Opens> Phone<E> {
             ports: ports::ToolPorts::new(&wanted),
             reset: false,
             told_at: None,
-            pressed: false,
+            pressed: None,
+            pictures: uses::Pictures::default(),
             pc_awake: false,
             pc_there: Default::default(),
             pc_live: Default::default(),
@@ -1250,7 +1254,9 @@ impl<E: Opens> Phone<E> {
                 self.stats.key_edges += 1;
                 self.awake.used();
                 if let Command::Key { key, down } = c {
-                    self.pressed |= down;
+                    if down {
+                        self.pressed_now();
+                    }
                     // the person has the power key in hand: theirs from here on
                     self.switch_on = self.switch_on.take().filter(|s| s.key() != key.0);
                 }
@@ -1258,7 +1264,9 @@ impl<E: Opens> Phone<E> {
             }
         }
         for Touch { display, x, y, down } in self.pen.take() {
-            self.pressed |= down;
+            if down {
+                self.pressed_now();
+            }
             self.awake.used();
             let display = DisplayId(display);
             self.s.command(Command::Pointer { display, x, y, down });
@@ -1722,7 +1730,7 @@ impl<E: Opens> Phone<E> {
         if let Some(next) = self.held(h) {
             return next;
         }
-        if self.pressed && self.start.going() {
+        if self.pressed.is_some() && self.start.going() {
             self.start_over(h);
         }
         let start = h.wall_us();
@@ -1883,6 +1891,7 @@ impl<E: Opens> Phone<E> {
         parts.run_max_us = parts.run_max_us.max(u32::try_from(took).unwrap_or(u32::MAX));
         let guest_us = self.s.status().guest_us;
         self.beside.look(&self.s, guest_us);
+        self.pictures.look(guest_us, self.s.camera_pictures());
         self.tick_input(guest_us);
         self.give_edges();
         self.press_on(guest_us, h);
@@ -2014,7 +2023,7 @@ impl<E: Opens> Phone<E> {
         self.persist(h, "reset");
         self.set_state(
             h,
-            if young && !tool && !self.pressed {
+            if young && !tool && self.pressed.is_none() {
                 PhoneState::Ended(String::from("the phone reset itself as it started"))
             } else {
                 PhoneState::Reset { tool }

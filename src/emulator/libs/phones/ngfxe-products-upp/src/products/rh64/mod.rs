@@ -270,6 +270,7 @@ static KEYS: Keypad = Keypad {
     off_hold_ms: Keypad::OFF_HOLD_MS,
     power: Keypad::POWER,
     telephone_start: None,
+    photo_within_ms: None,
     second: Keypad::SECOND_READ,
     strokes: &[Keypad::PLUS],
 };

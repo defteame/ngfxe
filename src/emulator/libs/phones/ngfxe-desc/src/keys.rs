@@ -670,6 +670,10 @@ pub struct Keypad {
     /// How a start switches the telephone on, on a phone whose power key switches that alone ([`PowerKey::Telephone`]):
     /// the rest starts with the battery and leaves the telephone off. `None` for every other phone.
     pub telephone_start: Option<Fact<TelephoneStart>>,
+    /// How long after the press that takes a photo, of a key or of its pen, the phone may first write the photo,
+    /// milliseconds of its own time: it says that it saves it already. An app that stops the phone waits that long for
+    /// it, while the phone works. `None` for a phone that writes it at once.
+    pub photo_within_ms: Option<Fact<u32>>,
     /// What its software makes of a key pressed while another is down: an app gives it the keys of a fast typist so
     /// that it reads them all.
     pub second: Fact<SecondKey>,
@@ -731,6 +735,7 @@ impl Keypad {
         off_hold_ms: Keypad::OFF_HOLD_MS,
         power: Keypad::POWER,
         telephone_start: None,
+        photo_within_ms: None,
         second: Fact::c(SecondKey::Read, "a set of no keys"),
         strokes: &[],
     };
@@ -1139,6 +1144,6 @@ impl DigestRecord for Key {
 
 digest_fields!(Keypad {
     keys => "keys"
-} skip { start_hold_ms, off_hold_ms, power, telephone_start, second, strokes, titles, marks, places, nav, typing });
+} skip { start_hold_ms, off_hold_ms, power, telephone_start, photo_within_ms, second, strokes, titles, marks, places, nav, typing });
 
 digest_record!(KeyWire, Key);
