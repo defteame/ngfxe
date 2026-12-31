@@ -111,6 +111,12 @@ pub(crate) fn work(p: &mut Vec<u8>, n: u32) {
     }
 }
 
+/// `NOP` `n` + 1 times under one `RPT`, which fetches it once: some instructions a step.
+pub(crate) fn dense(p: &mut Vec<u8>, n: u32) {
+    ins(p, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', n)], None);
+    ins(p, "0010000E", &[], None);
+}
+
 /// `MOV #3, AR2`, then `MOV *AR2, T0 || MOV *AR2, T1`: the second member's `Ymem` at an MMR, a bus error the core goes
 /// on from (`ngfxe_cpu_c55x::BusError`).
 pub(crate) fn bus_error(p: &mut Vec<u8>) {

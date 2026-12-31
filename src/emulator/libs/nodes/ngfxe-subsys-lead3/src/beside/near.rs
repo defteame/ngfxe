@@ -23,7 +23,8 @@ pub trait Near: Sized + 'static {
     type Marks: Copy + PartialEq;
     /// The node's steps in a second of the phone's.
     const STEP_HZ: u64;
-    /// How long the DSP is at work before it goes out, in microseconds of the phone's time ([`crate::gain::Stretch`]).
+    /// How long the DSP is at work before it goes out, in microseconds of the phone's time ([`crate::gain::Stretch`]), and
+    /// much twice over ([`crate::gain::Load`]); with 0 it goes out at its first work.
     const AT_WORK_US: u64;
 
     /// The common side, where the node's DSP can have a core of its own.

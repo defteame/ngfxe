@@ -724,9 +724,11 @@ waited for.
 The UPP node's DSP does it the same way (`two-cores`, off as built). The radio's state machines go along with it, and
 the flash window it runs from, as a copy: a command to the die brings it home first. So does the MCU's access to a
 memory bank the DSP holds, to the word that hands banks over, and to the DSP's own DMA. It goes out only once it has
-been at work for 350 ms of the phone's time, with no rest of ten milliseconds in it, as a call is from before its
-ringing on. A key's or a tap's sound is shorter, and its way out would cost the machine's thread some milliseconds just
-when a person waits for the picture.
+been at work for twice 350 ms of the phone's time, with no rest of ten milliseconds in it, and has done five
+instructions in four steps of the machine in either half, as in a call from its ringing on. A key's or a tap's sound is
+shorter, the work of a text message or of keys pressed one upon the other is thinner, and a page over GPRS is seldom so
+dense for so long; its way out would cost the machine's thread some milliseconds just when a person waits for the
+picture.
 
 The OMAP1 node's DSP, the engine's of the 9500 and the 7710, has a way of its own (`app-two-cores`, off as built), up to
 a millisecond ahead, or to the next word of the voice bus while one is on its way. A second fabric runs it, with copies

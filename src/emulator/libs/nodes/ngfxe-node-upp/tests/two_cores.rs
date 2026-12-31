@@ -424,17 +424,38 @@ fn without_a_core_of_the_host_s_it_stays_home() {
     assert_eq!(away_ms(&n), (0, None));
 }
 
-/// Work of three milliseconds stays at home where it has to last five, and goes out after them.
+/// The MCU at work, and the DSP with much to do.
+fn busy() -> UppNode {
+    build(
+        &|m, at| mcu(m, at, 57, &meets),
+        &looped(&|p| {
+            turn(p);
+            dense(p, 20_000);
+        }),
+    )
+}
+
+/// Work stays at home until it has lasted twice five milliseconds, where they are asked for, and goes out after them.
 #[test]
 fn it_goes_out_once_it_has_been_at_work_for_a_while() {
     let ways = [TWO_CORES, TURNS, "two-cores.after.5"];
     let ms = |n: u64| n * 26_000;
-    let (n, s) = alike(&ways, &at_work, &[ms(1), ms(3)]);
+    let (n, s) = alike(&ways, &busy, &[ms(3), ms(9)]);
     assert_eq!(s.outs, 0, "{:?}", n.two_cores_lines());
-    let (n, s) = alike(&ways, &at_work, &[ms(3), ms(8)]);
+    let (n, s) = alike(&ways, &busy, &[ms(9), ms(13)]);
     assert_eq!(s.outs, 1, "{:?}", n.two_cores_lines());
     let out = s.steps_out;
     assert!((ms(2)..ms(3)).contains(&out), "{out} steps out");
+}
+
+/// Work with a third of an instruction a step stays at home however long it lasts, and goes out where it needs to last
+/// no time.
+#[test]
+fn it_stays_home_with_little_to_do() {
+    let (n, s) = alike(&[TWO_CORES, TURNS, "two-cores.after.5"], &at_work, &[26_000 * 30]);
+    assert_eq!(s.outs, 0, "{:?}", n.two_cores_lines());
+    let (n, s) = alike(&[TWO_CORES, TURNS, "two-cores.after.0"], &at_work, &[26_000 * 30]);
+    assert!(s.outs > 0, "{:?}", n.two_cores_lines());
 }
 
 /// How often the time on the second core is listed, and what it is.

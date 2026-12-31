@@ -145,6 +145,40 @@ impl Stretch {
     }
 }
 
+/// What much to do is, in instructions a step: five in four steps.
+const MUCH: (u64, u64) = (5, 4);
+
+/// Whether a core that is at work has much to do, and has it for two parts of its work in a row. A text message on its way
+/// in keeps the UPP's DSP at work for some seconds with half an instruction a step, and keys pressed so fast that their
+/// tones meet with nine tenths of one. The machine's thread does so little in less time than it would wait for the second
+/// node. A page over GPRS has one, and 1.3 for a part now and then; a call has 1.3 or 1.5 all the time it rings, and two or
+/// more once it is answered.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Load {
+    /// The step and the core's instructions the part under way began at.
+    from: (u64, u64),
+    /// What the last whole part showed, and the one before it.
+    much: (bool, bool),
+}
+
+impl Load {
+    /// The core's work begins at step `step`, with `done` instructions behind it.
+    pub const fn begins(&mut self, step: u64, done: u64) {
+        (self.from, self.much) = ((step, done), (false, false));
+    }
+
+    /// At step `step` it has done `done` instructions in all. Whether it had much to do in each of the last two whole
+    /// parts of `part` steps, wherever it ran.
+    pub fn look(&mut self, step: u64, done: u64, part: u64) -> bool {
+        let steps = step.saturating_sub(self.from.0);
+        if steps >= part {
+            let much = done.saturating_sub(self.from.1) * MUCH.1 >= steps * MUCH.0;
+            (self.much, self.from) = ((much, self.much.0), (step, done));
+        }
+        self.much.0 && self.much.1
+    }
+}
+
 /// The phone's time a slice of a [`Trial`] takes, in microseconds: a film has three of its pictures in it.
 pub const SLICE: u64 = 200_000;
 /// The least pairs of slices that send the second node out, and the most a trial takes.
@@ -306,7 +340,8 @@ impl Trial {
 
 #[cfg(test)]
 mod tests {
-    use super::{Gain, Meter, SLICE, Stretch, Trial};
+    use super::{Gain, Load, Meter, SLICE, Stretch, Trial};
+    use alloc::vec::Vec;
 
     /// A run of `looks` looks, `ns` each; one in `every` waits `turn` for its core besides: its worth and its time.
     fn run(looks: u64, ns: u64, every: u64, turn: u64) -> (u64, u64) {
@@ -425,6 +460,37 @@ mod tests {
         assert_eq!(s.look(505 * MS, false, 10 * MS), None);
         assert_eq!(s.look(510 * MS, true, 10 * MS), Some(509 * MS));
         assert_eq!(s.look(521 * MS, true, 10 * MS), Some(0));
+    }
+
+    /// Half an instruction a step is little to do however long it goes on; more is much from the end of the second part that
+    /// has it to the end of the first that has not, and what was done elsewhere counts.
+    #[test]
+    fn a_core_with_little_to_do_is_not_loaded() {
+        let mut l = Load::default();
+        l.begins(1_000, 70);
+        let mut done = 70;
+        let mut seen = Vec::new();
+        for (steps, a_step) in [(1_000, 1), (1_000, 4), (1_000, 1)] {
+            for _ in 0..steps / 10 {
+                done += 10 * a_step / 2;
+                seen.push(l.look(1_000 + 10 * (seen.len() as u64 + 1), done, 350));
+            }
+        }
+        // the parts of 350 steps: two of little, one half and half, and so on
+        let much: Vec<usize> = (1..seen.len())
+            .filter(|&k| seen[k] != seen[k - 1])
+            .map(|k| k + 1)
+            .collect();
+        assert!(!seen[0]);
+        assert_eq!(much, [175, 245]);
+        assert!(!l.look(9_000, done + 9_000, 350), "one part alone");
+        assert!(l.look(18_000, done + 21_000, 350), "away for a while, at work");
+        assert!(!l.look(18_350, done + 21_100, 350));
+        l.begins(18_400, done + 21_900);
+        assert!(
+            !l.look(18_410, done + 21_990, 350),
+            "work begins with nothing known of it"
+        );
     }
 
     /// A minute of work whose every microsecond takes `home` nanoseconds with the second node at home and `out` with it out,

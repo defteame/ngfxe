@@ -12,7 +12,7 @@ use ngfxe_emu_core::{GateReasons, IrqInputs};
 use super::near::{perform, put_back, wait};
 use super::{ASK, Beside, Came, For, IDLE, LOOK, Making, Near, PeerOf, StartOf, TwoCoresStats, WORKS};
 use crate::ahead::{self, Kind, Place, Rec, Second};
-use crate::gain::Stretch;
+use crate::gain::{Load, Stretch};
 use crate::line::{Lined, Wired};
 use crate::peer::Peer;
 
@@ -249,7 +249,7 @@ pub trait NearNode: Sized {
             b.rest = 0;
             // the steps may be earlier ones, and its core another
             (b.look, b.did, b.shut) = (None, None, None);
-            b.stretch = Stretch::default();
+            (b.stretch, b.load) = (Stretch::default(), Load::default());
         }
         self.bus_mut().cut(u64::MAX);
     }
@@ -303,7 +303,7 @@ fn shut_by<N: NearNode>(n: &N) -> Option<usize> {
 }
 
 /// Whether the DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps, and by how
-/// long it has been at work ([`Near::AT_WORK_US`]).
+/// long it has been at work and how much it did in that time ([`Near::AT_WORK_US`], [`Load`]).
 fn works<N: NearNode>(n: &mut N) -> bool {
     let Some(done) = n.dsp_done() else { return false };
     let now = n.bus().now();
@@ -320,7 +320,14 @@ fn works<N: NearNode>(n: &mut N) -> bool {
     }
     b.look = Some((now, done));
     let works = done.saturating_sub(from).saturating_mul(WORKS) >= steps;
-    b.stretch.look(now, works, IDLE.0).is_some_and(|n| n >= b.after_steps)
+    let long = b.stretch.look(now, works, IDLE.0);
+    if b.after_steps == 0 {
+        return works;
+    }
+    if long == Some(0) {
+        b.load.begins(now, done);
+    }
+    b.load.look(now, done, b.after_steps) && long.is_some_and(|n| n >= b.after_steps)
 }
 
 /// Whether the DSP may go out now, at a step's top.
