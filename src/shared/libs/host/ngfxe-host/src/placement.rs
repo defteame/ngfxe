@@ -31,6 +31,7 @@ mod os;
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::ThreadId;
+use std::time::{Duration, Instant};
 
 /// One logical processor as the host describes it ([`Topology`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -667,9 +668,77 @@ fn cpu_sets(b: &[u8], aff: Option<(u16, usize)>) -> Topology {
     Topology { cpus }
 }
 
+/// Whether the computer's processors have time to spare, by how long they idled between two questions. Linux counts those
+/// the process may use, Windows all of them; no other system says.
+#[derive(Debug)]
+pub struct Spare {
+    cpus: Vec<u32>,
+    from: Instant,
+    /// How long they had idled at the last question, in seconds of all of them, and when that was.
+    seen: Mutex<Option<(f64, Duration)>>,
+}
+
+/// The time between two questions that says something: shorter, a processor's turn is not over; longer, it is long ago.
+const SAYS: core::ops::RangeInclusive<Duration> = Duration::from_millis(100)..=Duration::from_secs(8);
+
+impl Spare {
+    /// For the processors this thread may run on now.
+    #[must_use]
+    pub fn new() -> Spare {
+        let cpus = os::topology().unwrap_or_default().cpus;
+        Spare {
+            cpus: cpus.iter().filter(|c| c.allowed).map(|c| c.number).collect(),
+            from: Instant::now(),
+            seen: Mutex::new(None),
+        }
+    }
+
+    /// Whether `processors` of them idled since the last question; none where that was just now, long ago or never, and
+    /// has to be asked again. No on a system that does not say.
+    #[must_use]
+    pub fn room(&self, processors: f64) -> Option<bool> {
+        match os::idle(&self.cpus) {
+            Some(idle) => self.idled(processors, idle, self.from.elapsed()),
+            None => Some(false),
+        }
+    }
+
+    fn idled(&self, processors: f64, idle: f64, now: Duration) -> Option<bool> {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let since = seen.map(|(was, at)| (idle - was, now.saturating_sub(at)));
+        if since.is_some_and(|(_, long)| long < *SAYS.start()) {
+            return None;
+        }
+        *seen = Some((idle, now));
+        since
+            .filter(|(_, long)| SAYS.contains(long))
+            .map(|(idled, long)| idled >= processors * long.as_secs_f64())
+    }
+}
+
+impl Default for Spare {
+    fn default() -> Spare {
+        Spare::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_computer_has_room_by_what_its_processors_idled() {
+        let ms = Duration::from_millis;
+        let s = Spare::new();
+        assert_eq!(s.idled(1.5, 10.0, ms(0)), None, "nothing to compare with");
+        assert_eq!(s.idled(1.5, 10.1, ms(50)), None, "too soon, and the first one stays");
+        assert_eq!(s.idled(1.5, 10.7, ms(400)), Some(true));
+        assert_eq!(s.idled(1.5, 11.0, ms(800)), Some(false));
+        assert_eq!(s.idled(1.5, 90.0, ms(20_000)), None, "long ago");
+        assert_eq!(s.idled(1.5, 91.5, ms(21_000)), Some(true));
+        // whatever this computer says, it is no fault
+        let _ = s.room(1.5);
+    }
 
     /// A host of `llcs` caches of `cores` cores each, `smt` logical CPUs a core, numbered as Windows and Linux number
     /// an AMD part (a core's siblings adjacent: 0-1 core 0).

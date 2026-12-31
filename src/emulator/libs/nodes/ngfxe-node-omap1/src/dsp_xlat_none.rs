@@ -24,6 +24,24 @@ pub(crate) const fn blocks_since(_: &Fab, _: &mut Option<usize>, _: usize) -> al
 /// Nor any to make.
 pub(crate) const fn blocks_told(_: &mut Fab, _: &[u8]) {}
 
+/// Nor any to count.
+pub(crate) const fn blocks_anew(_: &mut Fab) {}
+
+/// None ran.
+pub(crate) fn blocks_ran(_: &Fab, _: usize) -> ngfxe_cpu_c55x::xlat::Ran {
+    ngfxe_cpu_c55x::xlat::Ran::default()
+}
+
+/// Nor one that is made.
+pub(crate) const fn blocks_here(_: &Fab) -> u32 {
+    0
+}
+
+/// Nor more to make.
+pub(crate) const fn blocks_made(_: &mut Fab) -> bool {
+    false
+}
+
 impl Omap1Node {
     /// No translator in this build: anything but off is refused.
     ///

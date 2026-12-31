@@ -112,6 +112,40 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
     }
 
+    /// **Makes a warm start's next blocks with nothing run**
+    /// ([`Blocks::make_named`](ngfxe_cpu_c55x::xlat::Blocks::make_named)), one at a time, so that a computer with little
+    /// to spare has it for what runs meanwhile. Whether there are more, or one in flight.
+    pub(super) fn names_made<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) -> bool {
+        self.models(core);
+        self.receive(core, bus);
+        let caps = self.exec.caps();
+        self.soon = caps.answers_soon;
+        let away = caps.warm_ahead != Some(0) && self.exec_away && self.opts.away && caps.makes_away;
+        while self.jobs.is_empty()
+            && let Some(e) = self.warm_profile.get(self.warm_next)
+        {
+            let (pc, key, snap) = (e.pc, e.key, front::state_of(e.pc, e.key, &e.checks, &e.hints));
+            self.warm_next += 1;
+            if self.cache.given_up(pc)
+                || self.cache.find(pc, key, &snap).is_some()
+                || self.cache.variants_at(pc) >= self.opts.limits.variants
+            {
+                continue;
+            }
+            self.stats.warm_ahead += 1;
+            if away {
+                let _ = self.make_away(core, bus, &snap);
+            } else {
+                let _ = self.make(core, bus, &snap);
+                return true;
+            }
+        }
+        if !self.jobs.is_empty() {
+            self.exec.settle(200);
+        }
+        self.warm_next < self.warm_profile.len() || !self.jobs.is_empty()
+    }
+
     /// Restores the cold filter's counters a making held, where they still hold [`MAKING_PC`].
     pub(super) fn put_back(&mut self, held: &[(usize, u16)]) {
         for &(i, was) in held {

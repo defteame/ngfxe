@@ -30,16 +30,35 @@ pub(crate) fn placement() -> Policy {
     Policy::from_env().ok().flatten().unwrap_or(own)
 }
 
+/// The parts of a phone of several nodes that this app lends a thread of their own (`SessionInputs::core`): its modem's
+/// DSP, and its application engine's besides. On Android it runs whole on the core's: what a second one is worth to such a
+/// phone has not been measured there yet.
+const BESIDE: (bool, bool) = if cfg!(target_os = "android") {
+    (false, false)
+} else {
+    (true, true)
+};
+/// The engine's switch for it (`ngfxe_node_omap1::levers::TWO_CORES`).
+const ENGINE_BESIDE: &str = "app-two-cores";
+
+/// Lends the parts of a phone of several nodes no thread but as `modem` and `engine` say; a switch given by name stays.
+fn lends(i: &mut SessionInputs, (modem, engine): (bool, bool)) {
+    if !modem && !engine {
+        i.core = None;
+    }
+    if !engine && !i.speed.iter().any(|(name, _)| name == ENGINE_BESIDE) {
+        i.speed.push((String::from(ENGINE_BESIDE), false));
+    }
+}
+
 /// The session's inputs for `options` as `ngfxe run` reads them: the host's side by every frontend's reader
 /// (`--signatures`' file, `--camera FILE`'s picture, `--mic`'s WAV, `--rtc`'s backup cell advanced by the host time
 /// since it was written, the threads LLE mode's translator compiles on; the asking thread is the core's, where the
 /// session opens), then the app's own: the image's bytes (read by the caller), what lies beside its die as `ngfxe run`
 /// reads it (the files beside the image named by their slots: the SIM card's contents, a 6230's NAND beside its NOR;
 /// without one, the session starts with a new SIM card, and refuses a die whose medium is missing unless the start has
-/// it laid erased, `crate::kept::lay_missing`) and the built-in landmark set when no file names one.
-///
-/// On Android a phone of several nodes is lent no thread for a part of it (`SessionInputs::core`): it runs whole on the
-/// core's. What a second one is worth to such a phone has not been measured there yet.
+/// it laid erased, `crate::kept::lay_missing`) and the built-in landmark set when no file names one. A phone of several
+/// nodes is lent threads for its parts as [`BESIDE`] says.
 #[must_use]
 pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionInputs {
     let now = i64::try_from(unix_now()).unwrap_or(i64::MAX);
@@ -52,8 +71,8 @@ pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionIn
         let m = ngfxe_hostlink::frontend::inputs::file_beside(&path, Some(most));
         i.media.push((slot, m));
     }
-    if cfg!(target_os = "android") && ngfxe_emu_session::open::media::several_nodes(options, &i) {
-        i.core = None;
+    if BESIDE != (true, true) && ngfxe_emu_session::open::media::several_nodes(options, &i) {
+        lends(&mut i, BESIDE);
     }
     i.builtin_signatures = options.instruments.signatures.is_none();
     i
@@ -301,6 +320,30 @@ mod tests {
     use ngfxe_app_shell::native::folders::write_atomic;
     use ngfxe_emu_proto::options::DspChoice;
     use ngfxe_testkit::scratch::TempDir;
+
+    /// With a thread for neither part none is lent; with one for the modem's alone the engine's switch is off, unless the
+    /// start names it.
+    #[test]
+    fn a_part_without_a_thread_of_its_own_stays_on_the_core_s() {
+        let lent = |parts, given: &[(&str, bool)]| {
+            let mut i = SessionInputs {
+                core: Some(ngfxe_emu_session::Spawner::new(|_| ())),
+                speed: given.iter().map(|&(n, on)| (String::from(n), on)).collect(),
+                ..SessionInputs::default()
+            };
+            lends(&mut i, parts);
+            (i.core.is_some(), i.speed)
+        };
+        let off = || vec![(String::from(ENGINE_BESIDE), false)];
+        assert_eq!(lent((true, true), &[]), (true, vec![]));
+        assert_eq!(lent((true, false), &[]), (true, off()));
+        assert_eq!(lent((false, false), &[]), (false, off()));
+        let given = [(ENGINE_BESIDE, true)];
+        assert_eq!(
+            lent((true, false), &given),
+            (true, vec![(String::from(ENGINE_BESIDE), true)])
+        );
+    }
 
     fn with(dsp: DspChoice) -> SessionOptions {
         let mut o = SessionOptions::default();

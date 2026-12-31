@@ -50,6 +50,19 @@ pub use crate::unit::cond::{Cond, Relop, TcOp};
 pub use crate::unit::d::dp::{Carry, Dm, M32};
 pub use crate::unit::ea::{Dual, Modifier, Ptr, Size, ar_modifier, cdp_modifier, cmem_modifier, dual_modifier};
 
+/// The blocks that ran of late ([`Blocks::ran`]).
+#[derive(Clone, Debug, Default)]
+pub struct Ran {
+    /// How many ran.
+    pub blocks: usize,
+    /// Those entered most often first, as far as they go in, as [`Blocks::warm_from`] takes them.
+    pub profile: alloc::vec::Vec<u8>,
+    /// How many go in.
+    pub named: usize,
+    /// The program's bytes these were made from: from, and up to.
+    pub code: alloc::vec::Vec<(u32, u32)>,
+}
+
 /// Translated code in the core's runs (`docs/architecture/processors-and-dsp.md#the-code-translator`): a translator
 /// (`ngfxe-xlat-c55x`'s `Dispatcher`) that [`Lead3::run_ahead_with`] offers the next bundles to before interpreting
 /// one. It runs translated blocks as the core's steps would, or declines. Its report and profile are the process's
@@ -94,10 +107,27 @@ pub trait Blocks<B: C55xBus> {
         alloc::vec::Vec::new()
     }
 
+    /// The blocks that run from now on are those [`Blocks::ran`] has. Nothing by default.
+    fn runs_anew(&mut self) {}
+
+    /// The blocks that ran since ([`Blocks::runs_anew`]), for another translator of the same code, `most` bytes of
+    /// their profile at most. None by default.
+    fn ran(&self, most: usize) -> Ran {
+        let _ = most;
+        Ran::default()
+    }
+
     /// A warm start from an earlier run's [`Blocks::profile`]: what it names is translated when first met. What it was
     /// given before stays. Whether it was taken (false by default).
     fn warm_from(&mut self, profile: &[u8]) -> bool {
         let _ = profile;
+        false
+    }
+
+    /// Makes blocks a warm start named ahead of their first meeting, from the state each names and the code as it
+    /// stands, with nothing run: a few at a time. Whether there are more. None by default.
+    fn make_named(&mut self, core: &mut Lead3<B>, bus: &mut B) -> bool {
+        let _ = (core, bus);
         false
     }
 

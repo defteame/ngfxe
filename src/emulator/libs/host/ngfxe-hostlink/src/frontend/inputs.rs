@@ -23,7 +23,7 @@ use ngfxe_emu_session::{SessionInputs, Spawner};
 use ngfxe_host::files::{self, Native, ReadError};
 use ngfxe_host::image::{Image, ImageError};
 #[cfg(not(target_arch = "wasm32"))]
-use ngfxe_host::placement::{Placement, Policy};
+use ngfxe_host::placement::{Placement, Policy, Spare};
 use ngfxe_host::rtc::BackupCell;
 
 /// A refusal of an input, with the reason the run prints.
@@ -178,6 +178,12 @@ fn compile_threads_of(place: Placement) -> Spawner {
 #[cfg(not(target_arch = "wasm32"))]
 const CORES: usize = 4;
 
+/// How many processors' time must be idle for a part of the phone that works without a pause to have a thread of its own
+/// at that moment: its own, one more, as two processors that are one core do less than twice the work, and half of one
+/// for what comes and goes beside it.
+#[cfg(not(target_arch = "wasm32"))]
+const IDLE: f64 = 2.5;
+
 /// Whether a part of the phone gets a thread of its own beside the machine's: not on a computer with fewer than
 /// [`CORES`] logical processors.
 #[cfg(not(target_arch = "wasm32"))]
@@ -188,7 +194,8 @@ fn enough_cores() -> bool {
 /// The threads that run a part of the phone beside the machine's (`SessionInputs::core`), placed with it by `place`.
 #[cfg(not(target_arch = "wasm32"))]
 fn core_thread(place: Placement) -> Spawner {
-    Spawner::new(move |job| {
+    let spare = Spare::new();
+    let start = move |job: ngfxe_emu_session::Job| {
         place.machine();
         let place = place.clone();
         let _ = std::thread::Builder::new()
@@ -197,7 +204,8 @@ fn core_thread(place: Placement) -> Spawner {
                 place.beside();
                 job();
             });
-    })
+    };
+    Spawner::with_room(start, move || spare.room(IDLE))
 }
 
 /// The host's side of `o`'s inputs: the `--signatures` landmark-set file when one is named, `--camera FILE`'s picture

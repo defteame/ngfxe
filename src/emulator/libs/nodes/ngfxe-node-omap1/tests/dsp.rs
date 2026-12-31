@@ -1621,6 +1621,75 @@ fn a_second_fabric_is_for_work_that_lasts() {
     assert_eq!(n.two_cores_stats().unwrap().outs, 0, "{:?}", n.two_cores_lines());
 }
 
+/// Before the DSP goes out, the second fabric's translator makes all the blocks its work ran, here or on threads: those
+/// in the DSP's own RAM and the function in the SDRAM, which that fabric has only the pages of that go along.
+#[test]
+fn a_second_fabric_has_the_blocks_of_the_work_before_the_dsp_comes() {
+    for threads in [false, true] {
+        let mut n = ahead(|| turns(threads), "line:16384 made after.2 tries.0");
+        n.set_dsp_xlat(true).unwrap();
+        run(&mut n, ms(1));
+        assert_eq!(n.two_cores_stats().unwrap().told.0, 0, "{:?}", n.two_cores_lines());
+        run(&mut n, ms(5));
+        let s = n.two_cores_stats().unwrap();
+        let (times, named, there) = s.told;
+        assert!(times != 0 && s.outs != 0, "{s:?}");
+        assert!(named > 4 && there >= named, "{s:?}");
+    }
+}
+
+/// The DSP goes out, and its blocks are asked for, only where the host says that its processors have time to spare: asked
+/// once for each time, and not at all where what the DSP takes there is not looked at.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the host's cores are the test's threads")]
+fn the_dsp_stays_on_a_computer_without_time_to_spare() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    for (room, words, stays, full) in [
+        (Some(true), "after.1 tries.300", false, 0),
+        (Some(false), "after.1 tries.300", true, 1),
+        (None, "after.1 tries.300", true, 0),
+        (Some(false), "after.1 tries.0", false, 0),
+    ] {
+        let asked = std::sync::Arc::new(AtomicU32::new(0));
+        let count = std::sync::Arc::clone(&asked);
+        let mut n = turns(false);
+        n.lend_line(Some(Lines::new(move || {
+            let count = std::sync::Arc::clone(&count);
+            let start = |job| drop(std::thread::spawn(job));
+            let core = Spawner::with_room(start, move || {
+                count.fetch_add(1, Ordering::Relaxed);
+                room
+            });
+            Some(pipe::line_that_looks(&core, 1 << 14, |l: &mut dyn FarLine| {
+                let mut order = Vec::new();
+                l.order(&mut order);
+                ngfxe_node_omap1::serve(l, &order, None)
+            }))
+        })));
+        for word in ["", ".made"]
+            .map(String::from)
+            .into_iter()
+            .chain(words.split(' ').map(|w| format!(".{w}")))
+        {
+            assert!(n.set_speed(&format!("app-two-cores{word}"), true), "{word}");
+        }
+        n.set_dsp_xlat(true).unwrap();
+        run(&mut n, ms(8));
+        let s = n.two_cores_stats().unwrap();
+        assert_eq!((s.outs == 0, s.full), (stays, full), "{room:?} {words}: {s:?}");
+        assert_eq!(s.told.0 == 0, stays, "{room:?} {words}: {s:?}");
+        let asked = asked.load(Ordering::Relaxed);
+        assert!(
+            if stays {
+                asked == 1
+            } else {
+                (asked == 0) == words.ends_with(".0")
+            },
+            "{asked}: {s:?}"
+        );
+    }
+}
+
 /// How often `n`'s DSP came home for `cause`, as its lines tell it.
 fn homes(n: &Omap1Node, cause: &str) -> u32 {
     let lines = n.two_cores_lines().join("\n");

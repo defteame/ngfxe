@@ -24,9 +24,10 @@
 //! **Where** ([`Ways`]): on a processor core the host lends ([`crate::far`]), or, for the tests, by turns on this thread.
 //! Over a line the DSP goes out awake only, and one that sleeps on comes home, so that nobody waits for it: a phone whose
 //! DSP is at rest has nothing of all this. Nor has one whose DSP makes a short sound: it goes out only once it has been at
-//! work for half a second ([`Stretch`]). Nor has one whose DSP saves nothing out there: some slices of the work run with it
-//! out and some with it here, and the host's clock says which way is the faster ([`Trial`]). Where the core is not free,
-//! or waits are long all at once ([`ngfxe_subsys_lead3::gain`]), it stays home for a time.
+//! work for half a second ([`Stretch`]), and the second fabric's translator has made the blocks that work ran
+//! ([`Lined::makes`]), so that nobody waits for those either. It stays there for as long as the work goes on. Only where
+//! the core is not free any more, or the host's clock shows that the work takes clearly longer with it out ([`Cost`]),
+//! it stays home for a time.
 //!
 //! **What is not held against the chip.** Code outside the subsystem is, when the core takes it in, not each time it
 //! runs: were the MPU to write other code over it and nobody to clear the DSP's instruction cache, one that is out might
@@ -54,13 +55,14 @@ use ngfxe_ip_omap::omap1::latches::Latches;
 use ngfxe_ip_omap::omap1::mailbox::Mailbox;
 use ngfxe_ip_omap::omap1::mcbsp::Mcbsp;
 use ngfxe_ip_omap::omap1::mcsi::Mcsi;
-use ngfxe_subsys_lead3::gain::{SLICE, Stretch, Trial};
+use ngfxe_subsys_lead3::gain::{Cost, SLICE, Stretch};
 
 use crate::ahead::{self, Ahead, Nothing, Place, lines, note, place, placed};
 use crate::boot::Boot;
 use crate::builder::{GEOMETRY, map};
 use crate::devs::Asked;
 use crate::dsp_run::{BEAT, Core};
+use crate::dsp_xlat::{blocks_anew, blocks_ran};
 use crate::fabric::{Fab, Needs};
 use crate::far::{Far, LineWork, Lined, Meets, made_of};
 use crate::links::VOICE;
@@ -90,12 +92,19 @@ const PAUSES: u64 = 40_000 * US;
 const LENDS: u64 = 10_000 * US;
 const MAKES: u64 = 1000 * US;
 const FREES: u64 = 250_000 * US;
+/// ... and for a host whose processors have no time to spare.
+const ROOMS: u64 = 1_000_000 * US;
 /// How long a DSP that is out at a line's far end may sleep, and how long it stays out at a time: what it takes to make
 /// it again from where it went out, should that end be gone, is so much at most.
 const SLEEPS: u64 = 3000 * US;
 const LONG: u64 = 100_000 * US;
-/// The phone's time between two looks at the clock while a trial shows whether the DSP saves time out there.
-const TRIES: u64 = 250 * US;
+/// The phone's time between two looks at whether a slice of the DSP's work is over ([`Cost`]).
+const LOOKS: u64 = 250 * US;
+/// How long the DSP is at work before the blocks that run count as its work's; how many of them keep it home until the
+/// second one's translator has made them too, and how many times that is asked for them at most before the DSP goes out.
+const COUNTS: u64 = 100_000 * US;
+const BLOCKS: usize = 64;
+const TELLS: u32 = 3;
 /// The items a line on a thread of this process has room for, as many as a page's.
 #[cfg(not(target_arch = "wasm32"))]
 const ITEMS: usize = 1 << 14;
@@ -381,9 +390,14 @@ pub struct TwoCoresStats {
     pub ran: u64,
     /// ... what a microsecond of its core's takes there, in nanoseconds.
     pub pace: u64,
-    /// ... the trials that ended with it at home and out, and what a microsecond of the phone's took in the last one in
-    /// nanoseconds, at home and out.
-    pub shown: ([u64; 2], [u64; 2]),
+    /// ... the times it came home as the dearer way ([`Cost`]), and what a microsecond of the phone's took in nanoseconds
+    /// when that was last looked at, at home and out.
+    pub shown: (u64, [u64; 2]),
+    /// ... the times the second fabric's translator was asked to make blocks before the DSP went out, how many the last
+    /// time, and how many it had then.
+    pub told: (u64, u64, u64),
+    /// ... the times it stayed home as the host's processors had no time to spare.
+    pub full: u64,
     /// ... the orders, their bytes and the pages that went over.
     pub orders: (u64, u64, u64),
     /// ... the far end is gone, and the DSP stays.
@@ -486,9 +500,17 @@ pub(crate) struct Out {
     /// How long it has been at work, and how long it has to be to go out.
     stretch: Stretch,
     after: u64,
-    /// Whether it saves time out there, and when to look again.
-    trial: Trial,
+    /// What it costs there and at home, whether it is there by that, and when to look again.
+    cost: Cost,
+    stays: bool,
     looks: Time,
+    /// Whether the blocks that run are those of the work under way, how many of them the second one's translator was last
+    /// asked to make, and the times it was before the DSP goes out.
+    counts: bool,
+    had: usize,
+    tells: u32,
+    /// Whether they are made, and what the work costs at home is seen once more.
+    sees: bool,
     /// The voice bus' last frame, and the time between two; the phases since the next one was due.
     voice: (Time, u64),
     late: u32,
@@ -526,8 +548,13 @@ impl Out {
             rests: Time::ZERO,
             stretch: Stretch::default(),
             after: AT_WORK,
-            trial: Trial::new(SLICE),
+            cost: Cost::new(SLICE),
+            stays: false,
             looks: Time::ZERO,
+            counts: false,
+            had: 0,
+            tells: 0,
+            sees: false,
             voice: (Time::ZERO, 0),
             late: 0,
             went: Time::ZERO,
@@ -541,9 +568,25 @@ impl Out {
     }
 
     /// Whether the DSP at home, which is `awake` at `now`, has been at work long enough to go out.
-    fn works(&mut self, now: Time, awake: bool) -> bool {
+    fn works(&mut self, now: Time, awake: bool) -> Option<u64> {
         let long = self.stretch.look(now.0, awake, PAUSES);
-        long.is_some_and(|n| n >= self.after) || self.after == 0
+        long.or_else(|| (self.after == 0).then_some(0))
+    }
+
+    /// Whether the work's cost at home is seen anew first: what it took while blocks were made for it says too much.
+    fn first(&mut self, now: Time) -> bool {
+        if self.tells != 0 && !core::mem::replace(&mut self.sees, true) {
+            self.cost.anew();
+        }
+        !self.cost.may(now.0 / US)
+    }
+
+    /// With the word for it, the machine waits until the blocks it asked for are made.
+    fn waits(&mut self) -> bool {
+        match &mut self.far {
+            Some(Far::Line(l)) if self.force.made => l.ready(true),
+            _ => false,
+        }
     }
 
     /// Sets what `word` names; `false` where it names nothing.
@@ -551,7 +594,7 @@ impl Out {
         let (name, n) = word.split_once('.').unwrap_or((word, ""));
         if name == "turns" {
             (self.ways.turns, self.far, self.after) = (true, None, 0);
-            self.trial = Trial::new(0);
+            self.cost = Cost::new(0);
             return n.is_empty();
         }
         if name == "made" {
@@ -559,13 +602,13 @@ impl Out {
             return n.is_empty();
         }
         if name == "pays" {
-            (self.force.pays, self.after, self.trial) = (true, 0, Trial::new(0));
+            (self.force.pays, self.after, self.cost) = (true, 0, Cost::new(0));
             return n.is_empty();
         }
         let Ok(n) = n.parse::<u32>() else { return false };
         match name {
             "lead" => self.lead = u64::from(n.max(1)) * US,
-            "tries" => self.trial = Trial::new(u64::from(n)),
+            "tries" => self.cost = Cost::new(u64::from(n)),
             "after" => self.after = u64::from(n) * 1000 * US,
             "back" => self.force.back = n,
             "home" => self.force.home = n,
@@ -600,7 +643,7 @@ impl Out {
                         l.worth(h.t.0 as u32, (h.t.0 >> 32) as u32);
                     }
                 }
-                note::MADE => {}
+                note::MADE | note::READY => {}
                 _ => self.notes.fresh.push(h),
             }
         }
@@ -627,10 +670,11 @@ impl Out {
                     orders,
                     points,
                     again,
+                    blocks,
                 } = l.work;
                 (s.waits, s.ran, s.orders, s.points, s.again) = (waits, ran.0, orders, points, again);
-                (s.pace, s.shown) = (ran.0 * US / ran.1.max(1), self.trial.shown);
-                s.awake.0 = ran.1;
+                (s.pace, s.shown) = (ran.0 * US / ran.1.max(1), self.cost.shown);
+                (s.awake.0, s.told.2) = (ran.1, u64::from(blocks));
             }
             None => {}
         }
@@ -696,7 +740,14 @@ impl Out {
     pub(crate) fn loaded(&mut self) {
         (self.stale, self.rests, self.voice) = (true, Time::ZERO, (Time::ZERO, 0));
         (self.stretch, self.looks) = (Stretch::default(), Time::ZERO);
-        self.trial.ends();
+        self.ends();
+    }
+
+    /// The DSP's work is over.
+    const fn ends(&mut self) {
+        self.cost.ends();
+        (self.stays, self.tells, self.sees) = (false, 0, false);
+        (self.counts, self.had) = (false, 0);
     }
 
     /// The report's lines; `here` as for [`Out::stats`].
@@ -745,14 +796,13 @@ impl Out {
                 s.orders.1 >> 10,
                 s.orders.2
             ));
-            let ([home, out], [here, there]) = s.shown;
-            if home + out != 0 {
-                lines.push(format!(
-                    "two-cores tried {} time(s), the faster way out {out} time(s); the last time a microsecond took {here} \
-                     ns with the DSP here and {there} with it out",
-                    home + out
-                ));
-            }
+            let (dearer, [here, there]) = s.shown;
+            lines.push(format!(
+                "two-cores its blocks made ahead {} time(s); home as the dearer way {dearer} time(s), a microsecond last took \
+                 {here} ns with the DSP here and {there} with it out; of {} blocks told last {} were there; the \
+                 computer had no time to spare {} time(s)",
+                s.told.0, s.told.1, s.told.2, s.full
+            ));
         }
         lines
     }
@@ -874,8 +924,9 @@ impl Fab {
             && self.dsp.is_some()
     }
 
-    /// Whether a second fabric is there with a core to run on; where not, the DSP stays for a time.
-    fn out_there(&self, o: &mut Out, now: Time) -> bool {
+    /// Whether a second fabric is there with a core to run on, its translator with the work's blocks made; where not, the DSP
+    /// stays for a time.
+    fn out_there(&mut self, o: &mut Out, now: Time) -> bool {
         if o.far.is_none() {
             self.out_makes(o);
         }
@@ -883,18 +934,58 @@ impl Fab {
             None => LENDS,
             Some(Far::Turns(_)) => return true,
             Some(Far::Line(l)) => match l.made(o.force.made) {
-                Some(true) if o.force.pays => return true,
-                Some(true) if l.free() => return true,
-                Some(true) => FREES,
-                Some(false) => MAKES,
                 None => {
                     (o.far, o.on, o.stats.lost) = (None, false, true);
                     return false;
                 }
+                Some(true) if o.force.pays => return true,
+                Some(true) if o.cost.may(now.0 / US) && (o.tells == 0 || l.ready(o.force.made)) => {
+                    let asks = !o.stays && o.tells == 0 && o.cost.looks();
+                    let room = if asks { l.room() } else { Some(true) };
+                    if !l.free() || room.is_none() {
+                        FREES
+                    } else if room == Some(false) {
+                        o.stats.full += 1;
+                        ROOMS
+                    } else if !o.stays && !o.sees && o.tells < TELLS && self.out_names(o) && !o.waits() || o.first(now)
+                    {
+                        MAKES
+                    } else {
+                        return true;
+                    }
+                }
+                Some(_) => MAKES,
             },
         };
         o.rests = Time(now.0 + rests);
         false
+    }
+
+    /// The second one's translator is asked for the blocks of the DSP's work where it was not for so many of them.
+    /// Whether it was now.
+    fn out_names(&mut self, o: &mut Out) -> bool {
+        let ran = blocks_ran(self, ahead::BLOCKS_AHEAD);
+        if ran.blocks <= o.had + if o.force.made { 0 } else { BLOCKS } {
+            return false;
+        }
+        o.had = ran.blocks;
+        (o.stats.told.0, o.stats.told.1) = (o.stats.told.0 + 1, ran.named as u64);
+        self.out_gives(o, Some(&ran.profile));
+        let code = self.code_pages(&ran.code);
+        if let Some(Far::Line(l)) = &mut o.far {
+            l.makes(&self.stores, &o.bytes, &code);
+        }
+        o.tells += 1;
+        true
+    }
+
+    /// The DSP as it goes out is in `o.bytes`; with `ahead`, to have these blocks made there.
+    fn out_gives(&mut self, o: &mut Out, ahead: Option<&[u8]>) {
+        let flushes = self.dsp.as_deref().map_or(0, |c| c.code_epoch().flushes);
+        let cleared = core::mem::take(&mut o.stale) || flushes != o.flushes;
+        o.flushes = flushes;
+        let to = (&mut o.blank, &mut o.agreed, &mut o.blocks, &mut o.bytes);
+        ahead::gives(self, (cleared, ahead), to.0, to.1, to.2, to.3);
     }
 
     /// The DSP goes out at `now`, a phase's end.
@@ -902,19 +993,15 @@ impl Fab {
         let Some(core) = self.dsp.as_deref() else { return };
         let asleep = self.d.side.s.asleep;
         let ran = if asleep { now } else { core.local() };
-        let cleared = core.code_epoch().flushes != o.flushes || core::mem::take(&mut o.stale);
-        let from = o.far.as_mut().map_or(0, Far::clock);
-        ahead::gives(self, cleared, &mut o.blank, &mut o.agreed, &mut o.blocks, &mut o.bytes);
+        self.out_gives(o, None);
         let to = o.limit(now);
         match &mut o.far {
             Some(Far::Turns(a)) => a.comes(&o.bytes),
-            Some(Far::Line(l)) => {
-                l.starts(&self.stores, &o.bytes, now, to);
-                l.worked(from);
-            }
+            Some(Far::Line(l)) => l.starts(&self.stores, &o.bytes, now, to),
             None => return,
         }
         self.dsp_out = true;
+        (o.stays, o.tells, o.sees) = (true, 0, false);
         self.out_window(kind::UNMAPPED);
         o.notes.clear();
         o.at = Place {
@@ -929,38 +1016,39 @@ impl Fab {
         o.stats.outs += 1;
     }
 
-    /// A look at whether the DSP's work, which has come to `now`, takes less with it out.
-    fn out_tries(&self, o: &mut Out, now: Time) {
-        o.looks = Time(now.0 + TRIES);
-        let Some(Far::Line(l)) = &mut o.far else { return };
+    /// A look at what the DSP's work, which has come to `now`, costs: whether it has to come home for that.
+    fn out_looks(&self, o: &mut Out, now: Time) -> bool {
+        o.looks = Time(now.0 + LOOKS);
         if self.dsp_out && o.asleep.is_none() {
             o.stretch.worked(now.0);
         }
-        let us = now.0 / US;
         if o.stretch.over(now.0, PAUSES) {
-            o.trial.ends();
-        } else if (self.dsp_out || o.trial.begun()) && o.trial.due(us) {
-            o.trial.look(us, l.clock(), l.work.waits.1);
+            o.ends();
+            return false;
+        }
+        let us = now.0 / US;
+        match &mut o.far {
+            Some(Far::Line(l)) if o.cost.due(us, o.stays) => o.cost.look(us, l.clock(), o.stays),
+            _ => false,
         }
     }
 
     /// The end of a device phase at `now`: a DSP at home goes out where it may, one that is out runs on.
     pub(crate) fn out_goes(&mut self, now: Time) {
         let Some(mut o) = self.out.take() else { return };
-        if now >= o.looks {
-            self.out_tries(&mut o, now);
+        let dear = now >= o.looks && self.out_looks(&mut o, now);
+        o.stays &= !dear;
+        let long = (!self.dsp_out).then(|| o.works(now, !self.d.side.s.asleep)).flatten();
+        if long.is_some_and(|n| n >= COUNTS) && !core::mem::replace(&mut o.counts, true) {
+            blocks_anew(self);
         }
-        let works = !self.dsp_out && o.works(now, !self.d.side.s.asleep) && o.trial.out();
-        if works && self.out_may(&o, now) && self.out_there(&mut o, now) {
+        if long.is_some_and(|n| n >= o.after) && self.out_may(&o, now) && self.out_there(&mut o, now) {
             self.out_starts(&mut o, now);
         }
         if self.dsp_out {
-            if o.force.picks(false) {
+            if dear || o.force.picks(false) {
                 let at = o.stands(now);
-                self.out_home(&mut o, at, Why::Test);
-            } else if !o.trial.out() {
-                let at = o.stands(now);
-                self.out_home(&mut o, at, Why::Cost);
+                self.out_home(&mut o, at, if dear { Why::Cost } else { Why::Test });
             } else {
                 self.out_on(&mut o, now);
             }
@@ -1000,8 +1088,8 @@ impl Fab {
         if let Some(Far::Line(l)) = &mut o.far {
             if to.0 >= l.told().0 + o.lead / 8 {
                 l.tells(o.at.done, to);
-                if let Some(us) = l.costs(now.0 / US).filter(|_| !o.force.pays) {
-                    why = Some((Why::Cost, us.map_or(FREES, |us| us * US)));
+                if l.taken() && !o.force.pays {
+                    (why, o.stays) = (Some((Why::Cost, FREES)), false);
                 }
             }
             if o.front.0.0 < now.0 + o.lead / 4 && !o.halted {
@@ -1028,7 +1116,6 @@ impl Fab {
     }
 
     fn out_home(&mut self, o: &mut Out, at: Place, why: Why) {
-        let mut from = 0;
         match &mut o.far {
             Some(Far::Turns(a)) => {
                 *a.lent() = Some(core::mem::take(&mut self.stores));
@@ -1036,9 +1123,7 @@ impl Fab {
                 self.stores = a.lent().take().unwrap_or_default();
             }
             Some(Far::Line(l)) => {
-                if l.home(at, &mut o.bytes) {
-                    from = l.clock();
-                } else {
+                if !l.home(at, &mut o.bytes) {
                     self.out_again(o, at);
                 }
             }
@@ -1060,9 +1145,6 @@ impl Fab {
         o.stretch.worked(self.cx.now);
         o.stats.homes[why as usize] += 1;
         o.stats.away += self.cx.now.saturating_sub(o.went.0);
-        if let Some(Far::Line(l)) = &mut o.far {
-            l.worked(from);
-        }
     }
 
     /// The DSP stays out and goes on from `at`, a place the second fabric is past, with what the chip has now; a phase under
@@ -1081,7 +1163,6 @@ impl Fab {
         if !may || at.hears || self.d.side.asks != 0 || self.stop.is_some() || o.backed == Some(at) {
             return false;
         }
-        let from = o.far.as_mut().map_or(0, Far::clock);
         o.bytes.clear();
         ahead::tells_blocks(self, &mut o.bytes);
         let over = at.phase.map(|p| p.0);
@@ -1099,7 +1180,6 @@ impl Fab {
             }
             Some(Far::Line(l)) if l.lives() => {
                 l.goes_back(&self.stores, at, meets, &o.bytes, to);
-                l.worked(from);
                 o.skips += 1;
                 o.notes.drops();
             }

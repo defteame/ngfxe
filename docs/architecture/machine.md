@@ -739,11 +739,15 @@ reached. It notes what the chip would see: the words it read and wrote, its acce
 lines it saw. The machine's node carries each note out where the DSP's own run would have come to it, and holds what was
 read against what stands there. Where they differ, the DSP goes back to that place on its own side, or comes home. It
 goes out once it has been at work for half a second, pauses of up to 40 milliseconds counted in, so that a short sound
-costs the machine nothing, and comes home once it has slept for three milliseconds. It stays home for a time where the
-core is not free or where the split saves less than a twentieth of the machine's time: slices of a fifth of a second
-with the DSP out and at home, turn about, show that by the host's clock, and are tried again now and then. The node
-keeps what the DSP went out with and all it was told since. If the other side is lost, the DSP is made again from that
-at home, at the step the phone stood at.
+costs the machine nothing, and once the second fabric's translator has made the blocks this work ran, the most used
+first, from the pages of code that go there for it: the machine then waits for none of them. Beside a thread of the
+desktop app both wait until the computer has time to spare: two and a half of its processors must have idled since it was
+last asked, a second before. Where the system does not say, the DSP stays home. It comes home once it has slept for
+three milliseconds, and for a time where the core is not free any more or the work is clearly dearer with it out. For
+that, what the phone's time takes by the host's clock, in pieces of 0.6 seconds, is held against what it took before the
+DSP went out: two pieces, one after the other, that each took a quarter more, or one that took half as much again, send
+it home for twelve seconds, soon again for 24, then for 48. The node keeps what the DSP went out with and all it was
+told since. If the other side is lost, the DSP is made again from that at home, at the step the phone stood at.
 
 On a page such a phone's DSP goes out only while a processor core is free for it. A computer with fewer than eight
 logical processors has none, unless a person asks for it by name (`?secondcore=`). With eight or more it is tried, not

@@ -5,9 +5,10 @@
 //!
 //! - Windows (kernel32, as `windows-sys` declares it): CPU sets (`SetThreadSelectedCpuSets`, inside the process's
 //!   affinity mask), group affinity and the ideal processor; the topology from `GetSystemCpuSetInformation` (cores,
-//!   last-level caches, efficiency classes, the sets reserved for another process).
+//!   last-level caches, efficiency classes, the sets reserved for another process); how long the processors idled
+//!   (`GetSystemTimes`).
 //! - Linux: `sched_setaffinity`; the topology from sysfs (`thread_siblings_list`, the last-level cache's
-//!   `shared_cpu_list`, `cpu_capacity` or the hybrid PMUs' CPU lists).
+//!   `shared_cpu_list`, `cpu_capacity` or the hybrid PMUs' CPU lists); how long they idled from `/proc/stat`.
 //! - macOS, with no hard affinity and no SMT on Apple silicon: pthread QoS classes and Mach affinity tags (as `libc`
 //!   declares them).
 //!
@@ -39,15 +40,15 @@ pub(super) enum Priority {
     TimeCritical,
 }
 
-pub(super) use imp::{Before, Thread, current, here, hold, prefer, priority, release, role, topology};
+pub(super) use imp::{Before, Thread, current, here, hold, idle, prefer, priority, release, role, topology};
 
 #[cfg(windows)]
 mod imp {
-    use windows_sys::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
+    use windows_sys::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, FILETIME, HANDLE};
     use windows_sys::Win32::System::Kernel::PROCESSOR_NUMBER;
     use windows_sys::Win32::System::SystemInformation::{GROUP_AFFINITY, GetSystemCpuSetInformation};
     use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentProcessorNumberEx, GetCurrentThread, GetThreadGroupAffinity,
+        GetCurrentProcess, GetCurrentProcessorNumberEx, GetCurrentThread, GetSystemTimes, GetThreadGroupAffinity,
         SetThreadGroupAffinity, SetThreadIdealProcessorEx, SetThreadPriority, SetThreadSelectedCpuSets,
         THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_TIME_CRITICAL,
     };
@@ -111,6 +112,18 @@ mod imp {
             )
         };
         (ok != 0 && !h.is_null()).then_some(Thread(h))
+    }
+
+    /// How long the computer's processors have idled since it started, in seconds of all of them (`GetSystemTimes`).
+    pub(in super::super) fn idle(_: &[u32]) -> Option<f64> {
+        let mut t = FILETIME {
+            dwLowDateTime: 0,
+            dwHighDateTime: 0,
+        };
+        // SAFETY: a valid out pointer for the one time wanted; the two others may be null.
+        let ok = unsafe { GetSystemTimes(&raw mut t, core::ptr::null_mut(), core::ptr::null_mut()) };
+        // in units of 100 ns
+        (ok != 0).then(|| (f64::from(t.dwHighDateTime) * 4_294_967_296.0 + f64::from(t.dwLowDateTime)) / 1e7)
     }
 
     /// `t`'s handle, or the calling thread's pseudo-handle.
@@ -347,6 +360,20 @@ mod imp {
         std::fs::read_to_string(path).ok()
     }
 
+    /// How long the processors of `cpus` have idled since the computer started, in seconds of all of them: the fourth
+    /// and the fifth number of their lines in `/proc/stat`, in hundredths of a second. None where the system does not
+    /// let a program read it (Android).
+    pub(in super::super) fn idle(cpus: &[u32]) -> Option<f64> {
+        let of = |line: &str| {
+            let mut words = line.strip_prefix("cpu")?.split_ascii_whitespace();
+            cpus.contains(&words.next()?.parse().ok()?).then_some(())?;
+            let idle: f64 = words.skip(3).take(2).filter_map(|w| w.parse::<f64>().ok()).sum();
+            Some(idle / 100.0)
+        };
+        let idle: Vec<f64> = read("/proc/stat")?.lines().filter_map(of).collect();
+        (!idle.is_empty()).then(|| idle.iter().sum())
+    }
+
     fn cpu_file(n: u32, rest: &str) -> Option<String> {
         read(&format!("/sys/devices/system/cpu/cpu{n}/{rest}"))
     }
@@ -489,6 +516,11 @@ mod imp {
 
     /// No topology here: macOS has no affinity to hold a thread to ([`role`] asks for its class instead).
     pub(in super::super) fn topology() -> Option<Topology> {
+        None
+    }
+
+    /// Not asked for here.
+    pub(in super::super) fn idle(_: &[u32]) -> Option<f64> {
         None
     }
 

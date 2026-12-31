@@ -21,6 +21,7 @@
 //! the chip's one block, reached through the MPU's window on the same registers. The mailboxes have a side for each
 //! processor. The rest is kept or logged (known limitations, `ngfxe-node-omap1::dsp-ports`).
 
+use alloc::collections::BTreeSet;
 use core::hint::black_box;
 use core::sync::atomic::{Ordering, compiler_fence};
 
@@ -226,6 +227,25 @@ impl Fab {
             self.page_here(b.store, end, at);
         }
         Ok((b.store, offset))
+    }
+
+    /// The places ([`crate::ahead::place`]) of the pages outside the subsystem that have the DSP's code `spans`.
+    pub(crate) fn code_pages(&mut self, spans: &[(u32, u32)]) -> BTreeSet<u32> {
+        let x = self.places.order.fetch();
+        let mut pages = BTreeSet::new();
+        for &(lo, hi) in spans {
+            let mut at = lo;
+            while at < hi {
+                if at >= RAM
+                    && !self.dsp_rom(at)
+                    && let Ok((store, from)) = self.dsp_outside(at ^ x, false)
+                {
+                    pages.insert(crate::ahead::place(store, from / PAGE * PAGE));
+                }
+                at = (at / PAGE + 1) * PAGE;
+            }
+        }
+        pages
     }
 
     /// Whether the page of the DSP's byte `at` is one that [`Fab::dsp_outside`] found to lie whole behind one entry and

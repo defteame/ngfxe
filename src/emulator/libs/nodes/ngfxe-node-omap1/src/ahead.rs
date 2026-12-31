@@ -62,6 +62,8 @@ pub(crate) mod note {
     pub(crate) const WORTH: u32 = 7;
     /// ... it is made.
     pub(crate) const MADE: u32 = 8;
+    /// ... its translator made the blocks it was told of.
+    pub(crate) const READY: u32 = 9;
     /// ... the groups before it are of a way the DSP does not go ([`Ahead::returns`](super::Ahead::returns)).
     pub(crate) const BACK: u32 = 10;
 
@@ -103,8 +105,9 @@ pub(crate) mod note {
 pub(crate) const PAGE: usize = 1 << 12;
 /// A piece of the subsystem's RAM that goes from one fabric to the other when a byte of it moved.
 const PIECE: usize = 256;
-/// The most bytes of the translated blocks' places that go with the DSP one way.
+/// The most bytes of the translated blocks' places that go with the DSP one way, and ahead of it, to be made there.
 const BLOCKS: usize = 1 << 14;
+pub(crate) const BLOCKS_AHEAD: usize = 1 << 18;
 /// The phone's time between two looks at how far the second fabric is.
 const STRIDE: u64 = 50 * BEAT;
 /// The core's own time between two points, and any time.
@@ -819,7 +822,7 @@ impl Ahead {
             v.u64(&mut is[of].wrapping_sub(was[of]));
         }
         let _ = home_bytes(&mut v, f, &mut self.blank, &mut self.agreed);
-        blocks_go(&mut v, f, &mut self.blocks);
+        blocks_go(&mut v, f, &mut self.blocks, BLOCKS);
         *out = v.finish().unwrap_or_default();
         self.unreads();
     }
@@ -849,6 +852,16 @@ impl Ahead {
         for (s, page) in core::mem::take(&mut l.held) {
             *l.here(s, page as usize) = false;
         }
+    }
+
+    /// Makes some of the blocks it was told of, with nothing run and nothing noted: whether there are more. One whose
+    /// code is not all here does not stand.
+    pub(crate) fn makes(&mut self) -> bool {
+        self.log().muted = true;
+        let more = crate::dsp_xlat::blocks_made(&mut self.fab);
+        self.log().muted = false;
+        self.unreads();
+        more
     }
 
     /// It goes on from there, the chip's blocks as `bytes` have them ([`tells_blocks`]); with `over` the phase under way
@@ -1421,9 +1434,9 @@ fn home_bytes(v: &mut dyn Visitor, f: &mut Fab, blank: &mut Core, agreed: &mut [
     wrote
 }
 
-/// The places of the blocks `f`'s translator made since `told` go along.
-fn blocks_go(v: &mut Saver, f: &Fab, told: &mut Option<usize>) {
-    let mut blocks = blocks_since(f, told, BLOCKS);
+/// The places of the blocks `f`'s translator made since `told` go along, those of its work where that has none.
+fn blocks_go(v: &mut Saver, f: &Fab, told: &mut Option<usize>, most: usize) {
+    let mut blocks = blocks_since(f, told, most);
     v.u32(&mut (blocks.len() as u32));
     v.raw(&mut blocks);
 }
@@ -1438,10 +1451,11 @@ fn blocks_come(v: &mut Loader<'_>, f: &mut Fab) {
 }
 
 /// The DSP of the machine's fabric `f` as it goes to the second one, at a phase's end.
-/// `cleared`: its core's decoded code was dropped since the second one last had it. `told`: the blocks it knows of.
+/// `cleared`: its core's decoded code was dropped since the second one last had it. `told`: the blocks it knows of. With
+/// `ahead` it only makes these there.
 pub(crate) fn gives(
     f: &mut Fab,
-    cleared: bool,
+    (cleared, ahead): (bool, Option<&[u8]>),
     blank: &mut Core,
     agreed: &mut [u8],
     told: &mut Option<usize>,
@@ -1456,7 +1470,15 @@ pub(crate) fn gives(
     Visit::visit(&mut f.d.kept[crate::map::TRAFFIC], &mut v);
     blocks(&mut v, &mut f.d);
     let _ = home_bytes(&mut v, f, blank, agreed);
-    blocks_go(&mut v, f, told);
+    if let Some(names) = ahead {
+        // counts them
+        *told = None;
+        let _ = blocks_since(f, told, 0);
+        v.u32(&mut (names.len() as u32));
+        v.raw(&mut names.to_vec());
+    } else {
+        blocks_go(&mut v, f, told, BLOCKS);
+    }
     *out = v.finish().unwrap_or_default();
 }
 

@@ -48,6 +48,11 @@ pub trait NearLine: LineSend {
     fn free(&mut self) -> bool {
         true
     }
+    /// Whether the host's processors have time to spare for the far end's work; none where that is not known yet and has
+    /// to be asked again. Asked before the part goes out.
+    fn room(&mut self) -> Option<bool> {
+        Some(true)
+    }
     /// The host's time in nanoseconds, from any start: whether the split pays is told by it, and nothing else.
     fn clock(&mut self) -> u64;
 }

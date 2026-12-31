@@ -24,7 +24,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 
 use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult};
-use ngfxe_cpu_c55x::xlat::Blocks;
+use ngfxe_cpu_c55x::xlat::{Blocks, Ran};
 use ngfxe_cpu_c55x::{C55xBus, Config, ICacheModel};
 use ngfxe_emu_core::StepCrossing;
 use ngfxe_xlat::exec::{Access, Executor};
@@ -123,12 +123,18 @@ pub(crate) fn second_xlat(f: &mut Fab, spawn: Option<&ngfxe_emu_core::build::Spa
     }
 }
 
-/// The blocks `f`'s translator made since `told`, for the other fabric's, `most` bytes of them at most.
+/// The blocks `f`'s translator made since `told`, for the other fabric's, `most` bytes of them at most; those that ran
+/// since [`blocks_anew`] where that has been told of none.
 pub(crate) fn blocks_since(f: &Fab, told: &mut Option<usize>, most: usize) -> alloc::vec::Vec<u8> {
-    f.dsp_xlat
-        .as_deref()
-        .map(|x| x.profile_since(told, most))
-        .unwrap_or_default()
+    let Some(x) = f.dsp_xlat.as_deref() else {
+        return alloc::vec::Vec::new();
+    };
+    if told.is_none() {
+        // counts them
+        let _ = x.profile_since(told, 0);
+        return x.ran(most).profile;
+    }
+    x.profile_since(told, most)
 }
 
 /// `f`'s translator makes the blocks that the other fabric's told of when it first meets them.
@@ -138,6 +144,38 @@ pub(crate) fn blocks_told(f: &mut Fab, blocks: &[u8]) {
     {
         let _ = x.warm_from(blocks);
     }
+}
+
+/// Work of the DSP's begins: the blocks that run from here on are those it needs.
+pub(crate) fn blocks_anew(f: &mut Fab) {
+    if let Some(x) = f.dsp_xlat.as_deref_mut() {
+        x.runs_anew();
+    }
+}
+
+/// The blocks that `f`'s translator ran since, `most` bytes of them at most, for the other fabric's to make.
+pub(crate) fn blocks_ran(f: &Fab, most: usize) -> Ran {
+    f.dsp_xlat.as_deref().map(|x| x.ran(most)).unwrap_or_default()
+}
+
+/// How many blocks `f`'s translator has.
+pub(crate) fn blocks_here(f: &Fab) -> u32 {
+    f.dsp_xlat.as_deref().map_or(0, |x| x.blocks() as u32)
+}
+
+/// `f`'s translator makes some of the blocks it was told of, with nothing run: whether there are more.
+pub(crate) fn blocks_made(f: &mut Fab) -> bool {
+    let (mut core, mut x, missed) = (f.dsp.take(), f.dsp_xlat.take(), f.dsp_missed);
+    let more = match (core.as_deref_mut(), x.as_deref_mut()) {
+        (Some(core), Some(x)) => {
+            // how the memories have their bytes, as at a run
+            f.dsp_sees(core);
+            x.make_named(core, f)
+        }
+        _ => false,
+    };
+    (f.dsp, f.dsp_xlat, f.dsp_missed) = (core, x, missed);
+    more
 }
 
 impl Omap1Node {

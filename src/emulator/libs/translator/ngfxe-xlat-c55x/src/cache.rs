@@ -152,12 +152,29 @@ pub struct Variant<C> {
     pub first: u32,
     /// The block as the wire carries it, while its dispatcher keeps records for a store.
     pub wire: Option<alloc::boxed::Box<[u8]>>,
+    /// How often a chain had begun in it when [`Cache::ran`] last began again.
+    pub before: u64,
 }
 
 // the first line's fields fit in it for a 32-bit code handle (the desktop and browser executors)
 const _: () = assert!(core::mem::offset_of!(Variant<u32>, io) < 64);
 
 impl<C> Variant<C> {
+    /// How often a chain began in it, at its start or at a resume point.
+    fn entered(&self) -> u64 {
+        self.runs + self.resume_runs.iter().map(|r| u64::from(r.0)).sum::<u64>()
+    }
+
+    /// The blocks its links lead to.
+    fn leads_to(&self) -> impl Iterator<Item = Ref> + '_ {
+        let exits = self.exits.iter().filter_map(|e| e.link);
+        let ways = self.code_links.iter().flat_map(|l| l.ways).filter_map(|w| w.1);
+        exits
+            .chain(ways)
+            .chain(self.alt_links.iter().map(|l| l.1))
+            .map(|(r, _)| r)
+    }
+
     /// The budget it needs entered at `at` (0 its start, `n` its `n`-th resume point); `None` for no such entry.
     #[must_use]
     pub fn need_at(&self, at: u16) -> Option<u32> {
@@ -523,6 +540,7 @@ impl<C> Cache<C> {
             func: keep_ir.then_some(b.func),
             first: u32::MAX,
             wire: None,
+            before: 0,
         };
         self.place(v)
     }
@@ -660,6 +678,44 @@ impl<C> Cache<C> {
     #[must_use]
     pub fn profile_bytes(&self) -> Vec<u8> {
         profile_bytes(&self.profile)
+    }
+
+    /// [`Cache::ran`] begins again: the blocks entered up to now are not among them.
+    pub fn runs_anew(&mut self) {
+        for v in self.blocks.iter_mut() {
+            v.before = v.entered();
+        }
+    }
+
+    /// The profile's entries of the blocks that ran since ([`Cache::runs_anew`]): those entered, most often first, then
+    /// those their links lead to, which are entered in the code.
+    #[must_use]
+    pub fn ran(&self) -> Vec<(&Variant<C>, &ProfileEntry)> {
+        let mut first: Vec<(u64, &Variant<C>)> = self
+            .blocks
+            .iter()
+            .map(|v| (v.entered().saturating_sub(v.before), v))
+            .filter(|v| v.0 != 0)
+            .collect();
+        first.sort_by_key(|v| core::cmp::Reverse(v.0));
+        let mut all: Vec<&Variant<C>> = first.into_iter().map(|v| v.1).collect();
+        let mut at = FxMap::default();
+        let mut next = 0;
+        while let Some(&v) = all.get(next) {
+            next += 1;
+            let n = at.len();
+            at.entry((v.pc, v.key, v.checks.as_slice())).or_insert((n, v));
+            if at.len() > n {
+                all.extend(v.leads_to().filter_map(|r| self.get(r)));
+            }
+        }
+        let mut ran: Vec<_> = self
+            .profile
+            .iter()
+            .filter_map(|e| Some((*at.get(&(e.pc, e.key, e.checks.as_slice()))?, e)))
+            .collect();
+        ran.sort_by_key(|r| r.0.0);
+        ran.into_iter().map(|((_, v), e)| (v, e)).collect()
     }
 }
 

@@ -103,6 +103,25 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         crate::cache::profile_bytes(new)
     }
 
+    fn runs_anew(&mut self) {
+        self.cache.runs_anew();
+    }
+
+    fn ran(&self, most: usize) -> ngfxe_cpu_c55x::xlat::Ran {
+        let ran = self.cache.ran();
+        let entries: Vec<_> = ran.iter().map(|r| r.1.clone()).collect();
+        let told = crate::cache::profile_within(&entries, most);
+        ngfxe_cpu_c55x::xlat::Ran {
+            blocks: ran.len(),
+            profile: crate::cache::profile_bytes(told),
+            named: told.len(),
+            code: ran[..told.len()]
+                .iter()
+                .flat_map(|r| r.0.span.iter().copied())
+                .collect(),
+        }
+    }
+
     /// **The warm start**: `profile`'s (pc, key)s ([`crate::cache::parse_profile`]: `XLP3`) are hot from now, each block
     /// made at its first meeting from the state and code then, instead of after [`DispatchOptions::hot`] meetings.
     /// Nothing is made here: a run from power-on has not loaded the code yet, and making every block at once held the
@@ -121,6 +140,10 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
             }
             _ => false,
         }
+    }
+
+    fn make_named(&mut self, core: &mut Lead3<B>, bus: &mut B) -> bool {
+        self.names_made(core, bus)
     }
 
     /// **Taken to another core**: the code epoch and the configuration it last met forgotten, so the next offer's sync

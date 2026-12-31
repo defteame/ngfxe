@@ -160,20 +160,45 @@ pub type Job = Box<dyn FnOnce() + Send>;
 /// The host's way to start a thread, passed in [`Accel`] by a frontend that has threads. LLE mode's translator compiles
 /// blocks there while the interpreter runs; a model never starts a thread itself.
 #[derive(Clone)]
-pub struct Spawner(alloc::sync::Arc<SpawnFn>);
+pub struct Spawner(alloc::sync::Arc<Starts>);
 
 /// What a [`Spawner`] holds (one pointer wide, so the session's inputs travel by value).
-type SpawnFn = Box<dyn Fn(Job) + Send + Sync>;
+struct Starts {
+    start: Box<dyn Fn(Job) + Send + Sync>,
+    room: Option<Box<dyn Fn() -> Option<bool> + Send + Sync>>,
+}
 
 impl Spawner {
     /// A spawner that runs each job by calling `f` (the host's thread start).
     pub fn new(f: impl Fn(Job) + Send + Sync + 'static) -> Spawner {
-        Spawner(alloc::sync::Arc::new(Box::new(f)))
+        Spawner(alloc::sync::Arc::new(Starts {
+            start: Box::new(f),
+            room: None,
+        }))
+    }
+
+    /// A spawner that runs each job by calling `f`, on a host whose processors have time to spare for one where `room`
+    /// says so ([`Spawner::room`]).
+    pub fn with_room(
+        f: impl Fn(Job) + Send + Sync + 'static,
+        room: impl Fn() -> Option<bool> + Send + Sync + 'static,
+    ) -> Spawner {
+        Spawner(alloc::sync::Arc::new(Starts {
+            start: Box::new(f),
+            room: Some(Box::new(room)),
+        }))
     }
 
     /// Runs `job` on its own thread.
     pub fn spawn(&self, job: Job) {
-        (self.0)(job);
+        (self.0.start)(job);
+    }
+
+    /// Whether the host's processors have time to spare for a job that works without a pause; none where that is not
+    /// known yet and has to be asked again. Without a word about it they have.
+    #[must_use]
+    pub fn room(&self) -> Option<bool> {
+        self.0.room.as_ref().map_or(Some(true), |room| room())
     }
 }
 

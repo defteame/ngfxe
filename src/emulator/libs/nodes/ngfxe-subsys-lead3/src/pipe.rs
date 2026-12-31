@@ -94,7 +94,8 @@ impl End {
     }
 }
 
-struct Near(End);
+/// The machine's end, and who says whether the host has time to spare.
+struct Near(End, Option<Spawner>);
 
 impl Drop for Near {
     fn drop(&mut self) {
@@ -141,6 +142,9 @@ impl NearLine for Near {
             *out = s;
         }
         there
+    }
+    fn room(&mut self) -> Option<bool> {
+        self.1.as_ref().map_or(Some(true), Spawner::room)
     }
     fn clock(&mut self) -> u64 {
         self.0.1.ns()
@@ -318,6 +322,9 @@ impl NearLine for Shared {
         self.asked += 1;
         !self.asked.is_multiple_of(self.every)
     }
+    fn room(&mut self) -> Option<bool> {
+        self.near.room()
+    }
     fn clock(&mut self) -> u64 {
         self.near.clock()
     }
@@ -340,7 +347,8 @@ pub fn line(
     laid(core, items, 0, serve)
 }
 
-/// [`line()`], each end of which looks for some tens of microseconds before it sleeps.
+/// [`line()`], each end of which looks for some tens of microseconds before it sleeps, and whose host may say that
+/// its processors have no time to spare ([`Spawner::room`]).
 #[must_use]
 pub fn line_that_looks(
     core: &Spawner,
@@ -372,7 +380,7 @@ fn laid(
     let held = Arc::new((Mutex::new(held), Condvar::new()));
     let mut far = Far(End(Arc::clone(&held), Since::now(), looks));
     core.spawn(Box::new(move || while serve(&mut far) {}));
-    Box::new(Near(End(held, Since::now(), looks)))
+    Box::new(Near(End(held, Since::now(), looks), (looks != 0).then(|| core.clone())))
 }
 
 #[cfg(test)]

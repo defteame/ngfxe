@@ -16,14 +16,14 @@
 //! voice bus had since: from there it is made again on the machine's own thread ([`Lined::again`]).
 
 use alloc::boxed::Box;
-use alloc::collections::{BTreeMap, VecDeque};
+use alloc::collections::btree_map::Entry;
+use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::Stores;
 use ngfxe_emu_core::Time;
 use ngfxe_emu_core::build::Spawner;
 use ngfxe_emu_core::line::{FarLine, Look, NearLine, Until};
-use ngfxe_subsys_lead3::gain::Gain;
 
 use crate::ahead::{Ahead, PAGE, Place, note, placed};
 use crate::dsp_run::BEAT;
@@ -46,6 +46,9 @@ const END: u8 = 6;
 /// It goes on from a place it is past: the place, how far it may run, the machine's phase under way there, the pieces, the
 /// chip's blocks.
 const BACK: u8 = 7;
+/// The translator is to make its blocks, for a DSP that stays home as yet: the pieces that moved, and what it would go out
+/// with.
+const BLOCKS: u8 = 8;
 
 /// Words an item takes on the ring.
 const ITEM: usize = ngfxe_subsys_lead3::line::ITEM_WORDS;
@@ -57,6 +60,8 @@ const PIECE: usize = 256;
 const STRIDE: u64 = 20 * BEAT;
 /// Times the machine says how far it is between two questions whether the far end's core is still free.
 const TELLS: u32 = 64;
+/// The most pages of code that go there ahead of the DSP at a time.
+const CODE: u32 = 256;
 /// The work that is told of at a time, in the host's nanoseconds.
 const TOLD: u64 = 20_000;
 /// How long the far end looks for something to do before it sleeps: a frame of the voice bus comes every 125 us, and the
@@ -69,16 +74,6 @@ pub(crate) enum Far {
     Turns(Box<Ahead>),
     /// At the far end of a line.
     Line(Box<Lined>),
-}
-
-impl Far {
-    /// The host's time, where it counts.
-    pub(crate) fn clock(&mut self) -> u64 {
-        match self {
-            Far::Turns(_) => 0,
-            Far::Line(l) => l.clock(),
-        }
-    }
 }
 
 /// The machine's end of the line.
@@ -96,7 +91,8 @@ pub(crate) struct Lined {
     tells: u32,
     /// The core is no longer the DSP's.
     taken: bool,
-    gain: Gain,
+    /// The blocks the second fabric's translator was told of ahead of the DSP are made.
+    ready: bool,
     /// What the DSP went out with; since then, what stood in the pages where something was written, places and lengths and
     /// the bytes, and the voice bus' words.
     start: Vec<u8>,
@@ -151,6 +147,8 @@ pub(crate) struct LineWork {
     /// The second fabric's own: the copies it kept, the phone's time it ran again.
     pub(crate) points: u64,
     pub(crate) again: u64,
+    /// ... and the blocks its translator had once it made those it was told of.
+    pub(crate) blocks: u32,
 }
 
 impl Lined {
@@ -177,7 +175,7 @@ impl Lined {
             told: Time::ZERO,
             tells: 0,
             taken: false,
-            gain: Gain::new(1),
+            ready: false,
             start: Vec::new(),
             was: Vec::new(),
             was_bytes: Vec::new(),
@@ -207,32 +205,26 @@ impl Lined {
         !self.gone
     }
 
-    /// The machine worked for the split alone since `from`.
-    pub(crate) fn worked(&mut self, from: u64) {
-        let ns = self.line.clock().saturating_sub(from);
-        self.gain.waited(ns);
-    }
-
     /// The second fabric's core ran for `ticks`, which took `took` nanoseconds.
     pub(crate) fn worth(&mut self, ticks: u32, took: u32) {
-        self.gain.worth(u64::from(took));
         let ran = &mut self.work.ran;
         *ran = (ran.0 + u64::from(took), ran.1 + u64::from(ticks));
     }
 
-    /// At `us`, the phone's time in microseconds: where the DSP has to come home, for how many of them if that is known.
-    pub(crate) fn costs(&mut self, us: u64) -> Option<Option<u64>> {
-        match self.gain.lost(us) {
-            None if self.taken => Some(None),
-            None => None,
-            lost => Some(lost),
-        }
+    /// Whether the core is no longer the DSP's, as last asked.
+    pub(crate) const fn taken(&self) -> bool {
+        self.taken
     }
 
     /// Whether the host has a core for the DSP now.
     pub(crate) fn free(&mut self) -> bool {
         (self.tells, self.taken) = (0, false);
         self.line.free()
+    }
+
+    /// Whether the host's processors have time to spare for the DSP's work, as far as that is known.
+    pub(crate) fn room(&mut self) -> Option<bool> {
+        self.line.room()
     }
 
     fn orders(&mut self) {
@@ -265,6 +257,48 @@ impl Lined {
         self.told = to;
         self.line.passed(now.0 as u32, to.0 as u32);
         self.orders();
+    }
+
+    /// The second fabric's translator makes the blocks it is told of in `start`, the DSP as it goes out, which stays here;
+    /// the machine's memories as they stand in `stores`, with the pages `code` of them, which it has from now on.
+    pub(crate) fn makes(&mut self, stores: &Stores, start: &[u8], code: &BTreeSet<u32>) {
+        let mut b = core::mem::take(&mut self.bytes);
+        b.clear();
+        b.push(BLOCKS);
+        self.moved(stores, &mut b);
+        let (n, mut pages) = (b.len(), 0u32);
+        b.extend_from_slice(&[0; 4]);
+        for &at in code {
+            let (store, from) = placed(at);
+            let from = from as usize;
+            if pages < CODE
+                && let Entry::Vacant(e) = self.pages.entry(at)
+                && let Some(page) = stores.bytes(store).get(from..from + PAGE)
+            {
+                e.insert(page.into());
+                b.extend_from_slice(&at.to_le_bytes());
+                b.extend_from_slice(page);
+                pages += 1;
+            }
+        }
+        b[n..n + 4].copy_from_slice(&pages.to_le_bytes());
+        b.extend_from_slice(start);
+        self.bytes = b;
+        self.ready = false;
+        self.orders();
+    }
+
+    /// Whether it made them, awaited with `wait`.
+    pub(crate) fn ready(&mut self, wait: bool) -> bool {
+        if !self.ready && !self.gone {
+            let mut words = Vec::new();
+            let _ = self.pull(&mut words, wait);
+            let last = ITEM - 1;
+            if let Some(w) = words.chunks_exact(ITEM).find(|w| w[..last] == READY[..last]) {
+                (self.ready, self.work.blocks) = (true, w[last]);
+            }
+        }
+        self.ready
     }
 
     /// The pieces of the pages that stand otherwise in the machine's `stores` now go to the end of `b`.
@@ -337,7 +371,6 @@ impl Lined {
         let ns = self.line.clock().saturating_sub(from);
         let w = &mut self.work.waits;
         *w = (w.0 + 1, w.1 + ns, w.2 + if home { ns } else { 0 });
-        self.gain.waited(ns);
     }
 
     /// The DSP as it was at `at`, the far end gone: made again on `a` from where it went out, the subsystem's memory
@@ -464,6 +497,9 @@ impl Drop for Lined {
 /// The item that says the second fabric is made.
 const MADE: [u32; ITEM] = [note::MADE, 1, 0x6E67_6678, 0x6F6D_6170, 0, 0];
 
+/// The item that says its translator made the blocks it was told of, but for how many it has.
+const READY: [u32; ITEM] = [note::READY, 1, 0x6E67_6678, 0x6F6D_6170, 0, 0];
+
 /// The order that has a second fabric made beside `sdram` bytes of memory, its DSP's code translated or not.
 pub(crate) fn made_of(sdram: u32, quiet: bool, late: bool, xlat: bool) -> Vec<u8> {
     let mut b = alloc::vec![MAKE];
@@ -544,6 +580,8 @@ struct Service {
     ahead: Box<Ahead>,
     /// The DSP is here.
     out: bool,
+    /// Its translator makes blocks for a DSP that is not here yet.
+    makes: bool,
     limit: Time,
     /// The words made and not yet on the line, from `sent` on.
     words: Vec<u32>,
@@ -572,6 +610,7 @@ pub fn serve(l: &mut dyn FarLine, make: &[u8], spawn: Option<&Spawner>) -> bool 
     let mut s = Service {
         ahead,
         out: false,
+        makes: false,
         limit: Time::ZERO,
         words: MADE.to_vec(),
         sent: 0,
@@ -636,6 +675,14 @@ impl Service {
 
     /// Runs a stride where it may: whether it did.
     fn goes(&mut self, l: &mut dyn FarLine, k: Look) -> bool {
+        if self.makes {
+            self.makes = self.ahead.makes();
+            if !self.makes {
+                self.words.extend_from_slice(&READY[..ITEM - 1]);
+                self.words.push(crate::dsp_xlat::blocks_here(&self.ahead.fab));
+            }
+            return true;
+        }
         if !self.out || !self.ahead.goes_on() || !self.todo.is_empty() || self.sent < self.words.len() {
             return false;
         }
@@ -690,7 +737,17 @@ impl Service {
                 lays(&mut self.ahead, &mut b);
                 self.words.clear();
                 self.todo.clear();
-                (self.sent, self.out) = (0, true);
+                (self.sent, self.out, self.makes) = (0, true, false);
+                self.ahead.comes(b.0);
+            }
+            BLOCKS => {
+                lays(&mut self.ahead, &mut b);
+                for _ in 0..b.n(4) {
+                    let at = b.n(4) as u32;
+                    self.ahead.page(at, b.take(PAGE));
+                }
+                self.words.clear();
+                (self.sent, self.makes) = (0, true);
                 self.ahead.comes(b.0);
             }
             HOME => {
