@@ -22,6 +22,7 @@ import {
   TableNote,
   TableRow,
 } from "@ngfxe/ui-kit/components/table";
+import { readWhole } from "@ngfxe/ui-kit/focus-room";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { clearStored, FLAGS, pageEnv, pageFlags, type FlagKey, type FlagSource } from "../../core/flags";
 import { forgetCode, holdsCode, OPENED_WITH_CODE } from "../../core/gate";
@@ -57,16 +58,7 @@ export function DiagnosticsDialog() {
       description="Changes apply on the next load."
       initialFocus={() => text.current}
     >
-      <div
-        ref={text}
-        tabIndex={-1}
-        // its text focused as it opens draws no ring and scrolls nothing
-        onFocus={(e) => {
-          if (e.target === e.currentTarget) e.stopPropagation();
-        }}
-        className="@container flex flex-col gap-6 outline-none"
-        data-diagnostics-text=""
-      >
+      <div ref={text} {...readWhole} className="@container flex flex-col gap-6 outline-none" data-diagnostics-text="">
         <section className="flex flex-col gap-1" aria-label="This site">
           <SectionHead
             actions={

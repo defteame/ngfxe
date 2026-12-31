@@ -22,6 +22,7 @@ import {
 import { paletteKeys } from "@ngfxe/ui-kit/components/palette-hint";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { TextLink } from "@ngfxe/ui-kit/components/text-link";
+import { readWhole } from "@ngfxe/ui-kit/focus-room";
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { host } from "../../core/env";
 import { GUIDE_DESCRIPTION, GUIDE_TITLE, guideFacts, quickGuide, type Run } from "../../model/guide/quickGuide";
@@ -91,14 +92,9 @@ export function GuideDialog() {
             ref={text}
             role="document"
             aria-label={GUIDE_TITLE}
-            tabIndex={-1}
+            {...readWhole}
             className="flex flex-col gap-6 outline-none"
             data-guide-text=""
-            // the text focused whole as it opens draws no ring, so the body's room for one scrolls nothing (its
-            // links' focus still does)
-            onFocus={(e) => {
-              if (e.target === e.currentTarget) e.stopPropagation();
-            }}
           >
             {parts.map((part) => (
               <section

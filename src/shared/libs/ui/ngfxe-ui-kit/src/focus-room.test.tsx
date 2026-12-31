@@ -7,7 +7,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FOCUS_ROOM, focusRoom, keepRingInView, useFocusKept } from "./focus-room";
+import { FOCUS_ROOM, focusRoom, keepRingInView, readWhole, useFocusKept } from "./focus-room";
+import { Dialog } from "./patterns/dialog";
 
 /** The frames asked for, run when the test says. */
 let frames: FrameRequestCallback[] = [];
@@ -67,6 +68,30 @@ describe("a scrolling area that keeps the focus ring in view", () => {
     expect(scroll).not.toHaveBeenCalled();
     keepRingInView(b);
     expect(scroll).not.toHaveBeenCalled();
+  });
+});
+
+describe("a text that takes the focus whole as its window opens", () => {
+  it("scrolls nothing, and has the keyboard back from what takes it outside the window", async () => {
+    render(
+      <>
+        <button type="button">A menu on its way out</button>
+        <Dialog open title="Guide" onClose={() => undefined} initialFocus={() => document.querySelector("article")}>
+          <article {...readWhole}>What it is</article>
+        </Dialog>
+      </>,
+    );
+    const text = await screen.findByRole("article");
+    const matches = text.matches.bind(text);
+    vi.spyOn(text, "matches").mockImplementation((sel: string) => sel === ":focus-visible" || matches(sel));
+    const scroll = vi.fn();
+    text.scrollIntoView = scroll;
+    expect(document.activeElement).toBe(text);
+    keepRingInView(text);
+    for (const f of frames) f(0);
+    expect(scroll).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "A menu on its way out", hidden: true }).focus();
+    expect(document.activeElement).toBe(text);
   });
 });
 

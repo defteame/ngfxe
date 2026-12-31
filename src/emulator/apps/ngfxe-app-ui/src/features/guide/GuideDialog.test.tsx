@@ -97,6 +97,11 @@ describe("the quick guide", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(within(dialog).getByRole("document", { name: "Quick guide" }));
     });
+    // the menu, left by the mouse on its way out, takes the keyboard once more: back to the text
+    act(() => {
+      help.focus();
+    });
+    expect(document.activeElement).toBe(within(dialog).getByRole("document", { name: "Quick guide" }));
     // its ×
     const [x] = within(dialog).getAllByRole("button", { name: "Close" }).reverse();
     if (x === undefined) throw new Error("no Close");

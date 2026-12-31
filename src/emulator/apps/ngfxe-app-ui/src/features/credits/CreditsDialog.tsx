@@ -24,6 +24,7 @@ import { CopyIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
+import { readWhole } from "@ngfxe/ui-kit/focus-room";
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
@@ -232,16 +233,7 @@ export function CreditsDialog() {
       onCloseFocus={closeFocus}
     >
       {/* the dialog's body scrolls it: one scrollbar, inside the frame */}
-      <div
-        ref={text}
-        tabIndex={-1}
-        // its text focused as it opens draws no ring and scrolls nothing
-        onFocus={(e) => {
-          if (e.target === e.currentTarget) e.stopPropagation();
-        }}
-        className="flex flex-col gap-6 outline-none"
-        data-credits-text=""
-      >
+      <div ref={text} {...readWhole} className="flex flex-col gap-6 outline-none" data-credits-text="">
         {CONTRIBUTORS.length > 0 ? (
           <Part title="Contributors" credits="contributors">
             <ul className="flex flex-col gap-1 text-note text-muted-foreground">

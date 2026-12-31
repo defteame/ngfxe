@@ -13,10 +13,16 @@ import { useEffect, type FocusEvent } from "react";
  *  their scroll margin by it, and the visual checks' ring rule trusts it. */
 export const FOCUS_ROOM = "data-focus-room";
 
+/** A text that takes the focus whole as its window opens, to be read from its top (`<div {...readWhole}>`): it draws no
+ *  ring, so nothing is scrolled for one. Its focus is not to be stopped on its way up the page: a window gives the
+ *  keyboard back to what it heard had it last, and one that heard nothing loses it to a menu still closing. */
+export const readWhole = { tabIndex: -1, "data-read-whole": "" } as const;
+
 /** Scrolls `el`, focused by the keyboard, into its scrolling areas' view with its scroll margin, by the least; nothing
- *  for a click's focus, or one already gone. */
+ *  for a click's focus, one already gone, or a text's focused whole. */
 export function keepRingInView(el: Element): void {
   if (el.ownerDocument.activeElement !== el || !el.matches(":focus-visible")) return;
+  if (el.hasAttribute("data-read-whole")) return;
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 

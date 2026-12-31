@@ -17,6 +17,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { ChoiceRow } from "@ngfxe/ui-kit/components/choice-row";
 import { Callout } from "@ngfxe/ui-kit/components/form";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
+import { readWhole } from "@ngfxe/ui-kit/focus-room";
 import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
@@ -123,15 +124,7 @@ export function Failure() {
         </>
       }
     >
-      <div
-        ref={text}
-        tabIndex={-1}
-        // its text focused as it opens draws no ring and scrolls nothing
-        onFocus={(e) => {
-          if (e.target === e.currentTarget) e.stopPropagation();
-        }}
-        className="flex flex-col gap-4 outline-none"
-      >
+      <div ref={text} {...readWhole} className="flex flex-col gap-4 outline-none">
         <Callout variant={old === undefined ? "destructive" : "warning"} role="alert">
           <span className="whitespace-pre-line">{f.why}</span>
         </Callout>
