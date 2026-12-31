@@ -1896,56 +1896,96 @@ fn two_words_of_the_dma_keep_their_order_beside_an_mpu_that_brings_the_dsp_forwa
     );
 }
 
-/// The DSP clears its cache, looks at a word of the SDRAM, calls a function there, and looks at that word for longer. The
-/// MPU changes the word twice, which sends a DSP that is ahead back twice, and then the function's number. The DSP had
-/// called the function on the way it left, with no clear since: it takes in the number that stands there at the call.
-#[test]
-fn code_taken_in_on_a_way_left_is_taken_in_again() {
-    const END: Time = Time(9_000_000);
-    let start = || {
-        let mut program = vec![0x46, 0x52]; // BCLR C54CM
-        let top = program.len();
-        program.extend([0x46, 0xD7]); // BSET CACLR
-        for reads in [16, 32] {
-            for _ in 0..reads {
-                program.extend([
-                    0xA9, 0x31, 0x08, 0x08, 0x10, // MOV *(#080810h), AR1
-                    0x0C, 0x02, 0x57, // RPT #599
-                    0x20, // NOP
-                ]);
-            }
-            if reads == 16 {
-                program.extend([0x6C, 0x10, 0x00, 0x80]); // CALL #100080h
-            }
-        }
-        let [h, l] = (top as i16 - program.len() as i16 - 3).to_be_bytes();
-        program.extend([0x06, h, l]); // B to the BSET
-        let mut start = start_beside(Mpu::Counts, &program, 9);
-        // ADD #0, *(#002800h) and RET: with no conversion an instruction's 32 bits have the MPU's value
-        start
-            .pieces
-            .push((SDRAM_BASE + 0x80, bytes(&[0xF731_0000, 0x0028_0048, 0x0420_2020])));
-        let_go(support::node_of(start), true)
-    };
+/// A DSP that goes round and round through `turn`, its cache cleared at the top, beside [`Mpu::Counts`]. The function at
+/// the SDRAM's `0x80` adds its number, on which the MPU counts, to the DSP's word `0x2800`.
+fn calls_what_is_counted(turn: &[u8]) -> Omap1Node {
+    let mut program = vec![0x46, 0x52]; // BCLR C54CM
+    let top = program.len();
+    program.extend([0x46, 0xD7]); // BSET CACLR
+    program.extend(turn);
+    let [h, l] = (top as i16 - program.len() as i16 - 3).to_be_bytes();
+    program.extend([0x06, h, l]); // B to the BSET
+    assert!(program.len() <= 0x400);
+    let mut start = start_beside(Mpu::Counts, &program, 9);
+    // ADD #0, *(#002800h) and RET: with no conversion an instruction's 32 bits have the MPU's value
+    let function = bytes(&[0xF731_0000, 0x0028_0048, 0x0420_2020]);
+    start.pieces.push((SDRAM_BASE + 0x80, function));
+    let_go(support::node_of(start), true)
+}
+
+/// CALL #100080h.
+const CALLS_FAR: [u8; 4] = [0x6C, 0x10, 0x00, 0x80];
+
+/// Those of `ways` in which the node of `start` is another at `end` than with its DSP beside the machine.
+fn others_at(end: Time, start: impl Fn() -> Omap1Node, ways: &[&str]) -> Vec<String> {
     let mut plain = start();
-    run(&mut plain, END);
+    run(&mut plain, end);
     assert!(half(&plain, RAM + 0x5000) != 0, "the numbers' sum");
     let whole = saved(&mut plain);
     let mut wrong = Vec::new();
-    for words in [
+    for words in ways {
+        let mut n = ahead(&start, words);
+        run(&mut n, end);
+        if saved(&mut n) != whole {
+            wrong.push(format!("\"{words}\": {:?}", n.two_cores_lines()));
+        }
+    }
+    wrong
+}
+
+/// The DSP looks at a word of the SDRAM, calls a function there, and looks at that word for longer. The MPU changes the
+/// word twice, which sends a DSP that is ahead back twice, and then the function's number. The DSP had called the function
+/// on the way it left, with no clear since: it takes in the number that stands there at the call.
+#[test]
+fn code_taken_in_on_a_way_left_is_taken_in_again() {
+    let looks = [
+        0xA9, 0x31, 0x08, 0x08, 0x10, // MOV *(#080810h), AR1
+        0x0C, 0x02, 0x57, // RPT #599
+        0x20, // NOP
+    ];
+    let turn = [&looks.repeat(16)[..], &CALLS_FAR, &looks.repeat(32)].concat();
+    let ways = [
         "line:16384 made after.0 tries.0 lead.100",
         "line:16384 made after.0 tries.0 lead.100 home.3",
         "line:16384 made after.0 tries.0 lead.100 random.7",
         "shared:3 made after.0 tries.0 lead.100",
         "turns lead.100",
-    ] {
-        let mut n = ahead(start, words);
-        run(&mut n, END);
-        if saved(&mut n) != whole {
-            wrong.push(format!("\"{words}\": {:?}", n.two_cores_lines()));
-        }
+    ];
+    for on in [false, true] {
+        let start = || {
+            let mut n = calls_what_is_counted(&turn);
+            n.set_dsp_xlat(on).unwrap();
+            n
+        };
+        let wrong = others_at(Time(9_000_000), start, &ways);
+        assert!(wrong.is_empty(), "blocks {on}, {}:\n{}", wrong.len(), wrong.join("\n"));
     }
+}
+
+/// The DSP waits for two milliseconds and calls the function forty times. The second fabric's translator makes the
+/// function's block before the DSP comes, and nobody notes what it read: the DSP takes in the number that stands there at
+/// the call.
+#[test]
+fn the_code_of_a_block_made_ahead_is_taken_in_again() {
+    // RPT #4095, NOP
+    let turn = [[0x0C, 0x0F, 0xFF, 0x20].repeat(64), CALLS_FAR.repeat(40)].concat();
+    let start = || {
+        let mut n = calls_what_is_counted(&turn);
+        n.set_dsp_xlat(true).unwrap();
+        n
+    };
+    let ways = [
+        "line:16384 made after.9 tries.0 lead.100",
+        "line:16384 made after.9 tries.0 lead.1000",
+        "line:16384 made after.11 tries.0 lead.100",
+    ];
+    let wrong = others_at(ms(13), start, &ways);
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    // the function's block was among them
+    let mut n = ahead(start, ways[0]);
+    run(&mut n, ms(13));
+    let s = n.two_cores_stats().unwrap();
+    assert!(s.told.2 != 0 && s.outs != 0, "{s:?}");
 }
 
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.
