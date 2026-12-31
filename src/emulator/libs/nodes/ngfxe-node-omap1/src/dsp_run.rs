@@ -13,8 +13,11 @@
 //! a load, move nothing. A beat in which the core reached memory only has no phase of its own, and beside a sleeping MPU
 //! the node doesn't stop for it (`Fab::dsp_alone`).
 //!
-//! **Its own blocks** ([`crate::dsp::Side`]) go by the core's time, not the node's. While the core waits in `IDLE`
-//! they alone say when the DSP is next due; the line that moves then wakes it at that time.
+//! **Its own blocks** ([`crate::dsp::Side`]) go by the core's time, not the node's, and each does its work at its own:
+//! the bundle a due time falls into ends first, and the work has the due time all the same. So a block of the DMA's
+//! that waits for no event takes the clocks of its accesses, whatever the core runs beside it \[C:doc: SPRU890A
+//! §7.2.12: enabling the channel starts the whole block; §7.2.18: the DSP core's clock times every transfer\]. While
+//! the core waits in `IDLE` they alone say when the DSP is next due; the line that moves then wakes it at that time.
 //!
 //! The codec's words are late beside that run where nothing sees them (`crate::late_words`).
 //!
@@ -213,15 +216,12 @@ impl Fab {
                 }
                 return;
             }
-            if !waits && from >= to {
-                return;
-            }
-            let at = if waits { due.max(from) } else { from };
-            if due <= at {
-                self.dsp_starts(at.0);
+            // what fell due by now, at its own time
+            if waits || due <= from.min(to) {
+                self.dsp_starts(due.0);
                 self.words_first();
-                turns = if at > when { 1 } else { turns + 1 };
-                when = at;
+                turns = if due > when { 1 } else { turns + 1 };
+                when = due;
                 if turns == TURNS {
                     if self.halts() {
                         return;
@@ -232,16 +232,19 @@ impl Fab {
                     return;
                 }
                 self.dsp_moved = true;
-                self.notes_for(Some((waits.then_some(due), at)));
-                self.d.side.advance(at, &mut self.cx);
+                self.notes_for(Some((waits.then_some(due), due)));
+                self.d.side.advance(due, &mut self.cx);
                 self.drain();
-                self.dsp_dma(at);
+                self.dsp_dma(due);
                 self.notes_for(None);
                 self.dsp_sees_dma(core);
                 if waits {
-                    self.dsp_wakes(core, at);
+                    self.dsp_wakes(core, due);
                 }
                 continue;
+            }
+            if from >= to {
+                return;
             }
             self.dsp_bundles(core, to.min(due));
             self.dsp_woke += core.local().0.saturating_sub(from.0);

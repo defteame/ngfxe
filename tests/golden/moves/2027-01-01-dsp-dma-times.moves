@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2027-01-01): what the DSP's own blocks do on the 9500 and the 7710, the rows of its DMA first of all,
+# has the time it is due at. It is the OMAP1510 node's behaviour 4.
+#
+# It had the time the DSP's core next stood between two bundles, and the next row was counted from there: a block grew
+# longer with each row, by what the core happened to run. A channel that waits for no event starts its whole block when
+# it is enabled, and the DSP core's clock times every transfer [C:doc: SPRU890A, 7.2.12 and 7.2.18]. The core's bundle
+# still ends before the row is done.
+#
+# A phone kept under behaviour 2 or 3 and a snapshot of one go on: no section's form changes, and a row an older one has
+# yet to do is done at the time it was due.
+#
+# The two dies the factory makes are the same, byte for byte [C:run]. What moves is the state after the DSP has used
+# such a block: in a film played or recorded, not in a song.
+#
+# No golden runs on a build of this node: no line here.
