@@ -17,6 +17,7 @@ import {
 import { Button } from "./components/button";
 import { DialogTrigger, Dialog as DialogRoot, DialogContent, DialogTitle } from "./components/dialog";
 import { Sheet, SheetContent, SheetTitle } from "./components/sheet";
+import { BottomSheet, BottomSheetContent } from "./patterns/bottom-sheet";
 import { Dialog } from "./patterns/dialog";
 
 /** A question about `count` sounds, as a page writes one: null once it is answered, its words with it. */
@@ -193,6 +194,72 @@ describe.each([
     open();
     expect(there(name).contains(document.activeElement)).toBe(true);
     expect(document.activeElement?.textContent).toBe(first);
+  });
+});
+
+describe("a sheet from the page's foot that closes", () => {
+  const Foot = (p: Asks) => (
+    <BottomSheet open={p.count !== null} onOpenChange={() => undefined}>
+      <BottomSheetContent title="Sounds">
+        <p>{title(p.count)}</p>
+        <Button onClick={p.onDelete}>Delete</Button>
+        {p.count === null ? null : <Shows {...p} />}
+      </BottomSheetContent>
+    </BottomSheet>
+  );
+  // the motion out, which the sheet waits for: it lasts until `gone`
+  let gone: () => void = () => undefined;
+  beforeEach(() => {
+    const finished = new Promise<void>((done) => {
+      gone = done;
+    });
+    Element.prototype.getAnimations = () => [
+      { finished, pending: false, playState: "running" } as unknown as Animation,
+    ];
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "getAnimations");
+  });
+
+  it("keeps its rows until it is gone, nothing in it drawn anew, and takes no press", async () => {
+    const onDelete = vi.fn();
+    const { rerender } = render(<Foot count={3} onDelete={onDelete} />);
+    await settle();
+    const el = there("drawer");
+    const rows = there("drawer").textContent;
+    expect(rows).toContain("Delete the 3 sounds?");
+    const picture = screen.getByRole("img", { name: "Sound 3" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    rerender(<Foot count={null} onDelete={onDelete} />);
+    await settle();
+    expect(slot("drawer")).toBe(el);
+    expect(el.hasAttribute("data-closed")).toBe(true);
+    expect(el.textContent).toBe(rows);
+    expect(el.contains(picture)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete", hidden: true }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      gone();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(slot("drawer")).toBeNull();
+  });
+
+  it("shows the new words at once where it opens again meanwhile, and takes presses", async () => {
+    const onDelete = vi.fn();
+    const { rerender } = render(<Foot count={3} onDelete={onDelete} />);
+    await settle();
+    rerender(<Foot count={null} onDelete={onDelete} />);
+    await settle();
+    rerender(<Foot count={5} onDelete={onDelete} />);
+    expect(document.querySelectorAll('[data-slot="drawer"]')).toHaveLength(1);
+    expect(there("drawer").hasAttribute("data-open")).toBe(true);
+    expect(there("drawer").textContent).toContain("Delete the 5 sounds?");
+    expect(document.body.innerHTML).not.toContain("the 3 sounds");
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 });
 

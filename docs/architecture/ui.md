@@ -621,7 +621,7 @@ Every open dialog, sheet and drawer:
 - puts the overlays opened inside it (a row's action sheet in a sheet) in its own element. Their presses and focus are
   its own, never under its page-wide block, and a tap on an item never reaches what lies under it.
 - shows until it is gone what it last showed open, whatever its page still knows, and takes no press while it closes
-  (`closing.ts`; not a drawer). Opened again meanwhile, it is a new window.
+  (`closing.ts`). Opened again meanwhile, it is a new window; a drawer turns round where it is, with the new words.
 - stands its cards on its own fill. There `--card` is the popover's and `--selected-card` is `--selected-popover`; the
   cards are set apart by their line, as in the light.
 

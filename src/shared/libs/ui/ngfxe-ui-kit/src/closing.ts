@@ -6,7 +6,7 @@
 // anew. They take no press meanwhile, since a second one would answer the question twice.
 //
 // A window opened again while it still closes is a new one: the new words at once, the focus where an opening window
-// puts it, and nothing left of the one before.
+// puts it, and nothing left of the one before. A sheet from the page's foot turns round where it is, with the new words.
 //
 // Only a window its page opens and closes (`open`) does this. One with its own trigger keeps its words anyway.
 
@@ -22,7 +22,7 @@ import {
 } from "react";
 
 /** Whether the window around is open, as its page says; undefined where the page leaves that to the window. */
-const Open = createContext<boolean | undefined>(undefined);
+export const Open = createContext<boolean | undefined>(undefined);
 
 /** A window's root (Radix's `Root`) that also tells the window's content whether it is open. */
 export function tellsOpen<P extends { open?: boolean | undefined }>(Root: ComponentType<P>) {

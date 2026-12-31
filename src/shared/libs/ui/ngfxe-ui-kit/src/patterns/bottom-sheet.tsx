@@ -5,7 +5,8 @@
 // on the panels' spring, follows a drag, closes on a drag down or a flick and stops at `snapPoints`; one drawn already
 // open (the page around it was drawn anew) stands there at once. A press outside belongs to the sheet
 // (`../outsidePress.ts`) unless another overlay stands over it, or it is on a toast, which takes it. Named by `title`;
-// an action sheet draws its own title (`BottomSheetTitle`).
+// an action sheet draws its own title (`BottomSheetTitle`). On its way out it shows what it last showed open, as tall as
+// it was, and takes no press (`../closing.ts`).
 //
 // On a page on its side a sheet from the foot has all of the width and little of the height. There the caller may have it
 // at a `side` of the page: a panel as tall as the page and about as wide as a phone, which comes from that side, goes
@@ -25,6 +26,7 @@ import {
   type RefObject,
 } from "react";
 
+import { Open, useShown } from "../closing";
 import { useFrame } from "../frame";
 import { usePortalContainer } from "../layout";
 import { openOverlays, overlayRef } from "../overlay";
@@ -131,7 +133,9 @@ function SheetAt({ open, onOpenChange, snapPoints, side, children }: BottomSheet
           : { snapPoints: [...snapPoints], defaultSnapPoint: snapPoints[0] ?? null })}
       >
         <Side value={side}>
-          <DrawnOpen value={drawnOpen}>{children}</DrawnOpen>
+          <DrawnOpen value={drawnOpen}>
+            <Open value={open}>{children}</Open>
+          </DrawnOpen>
         </Side>
       </DrawerPrimitive.Root>
     </Surface>
@@ -217,6 +221,7 @@ function BottomSheetContent({
   const own = useContext(Surface);
   const drawnOpen = useContext(DrawnOpen);
   const side = useSheetSide();
+  const { shown, presses } = useShown(children);
   const panel = surface === "panel";
   // on a turned page and at a side the drag is the kit's own (`./sheetDrag.ts`)
   const turned = useFrame().turn !== 0;
@@ -242,6 +247,7 @@ function BottomSheetContent({
           ref={ref}
           data-slot={slots?.surface ?? "drawer"}
           {...data}
+          {...presses}
           {...(turned || side !== "bottom" ? { "data-base-ui-swipe-ignore": "" } : {})}
           {...(initialFocus === undefined ? {} : { initialFocus })}
           {...(finalFocus === undefined
@@ -301,7 +307,7 @@ function BottomSheetContent({
           <DrawerPrimitive.Content
             className={cn("flex min-h-0 flex-1 flex-col", panel ? !bleed && "pb-(--safe-bottom)" : "gap-2")}
           >
-            {children}
+            {shown}
           </DrawerPrimitive.Content>
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
