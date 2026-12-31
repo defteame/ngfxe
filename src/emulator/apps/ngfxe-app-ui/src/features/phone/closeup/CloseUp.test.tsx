@@ -78,10 +78,13 @@ function sent(h: Harness) {
     return said;
   };
 }
-/** A click of the mouse on a key. */
+/** A click of the mouse on a key, that takes no time however long the page draws between its two ends: a key held longer
+ *  than a tap is not kept (`../../../model/input/latch.ts`). */
 const click = (name: string) => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now());
   fireEvent.pointerDown(key(name), { button: 0, buttons: 1, pointerId: 1, pointerType: "mouse" });
   fireEvent.pointerUp(key(name), { button: 0, buttons: 0, pointerId: 1, pointerType: "mouse" });
+  clock.mockRestore();
 };
 
 /** A click on the display, between the words at its edge. */

@@ -45,9 +45,23 @@ const back = async (user: User) => {
 const add = () => within(region()).getByRole("button", { name: "Add files…" });
 const input = () => screen.getByLabelText<HTMLInputElement>("Files for the memory card");
 const KEPT = "To delete files in the phone's memory, use the phone's own menus.";
-/** How long the end of an export is waited for. With the drives it has some 570 files, each shown as it is saved: 7 to
- *  11 s in ordinary runs, some 30 s where a thread had a quarter of a core. One that never ends is red after it. */
-const EXPORTED = { timeout: 60_000 };
+/** The end of an export, by its words: waited for as long as it goes on. With the drives it has some 570 files, each
+ *  shown as it is saved: 7 to 11 s in ordinary runs, over a minute on a computer with much else to do. One that stands
+ *  still for a minute is red, long before a test's own 900 s. */
+const exported = async (dialog: Pick<typeof screen, "getByText" | "queryByText">, words: string | RegExp) => {
+  const far = () => document.querySelector("[data-files-saving]")?.textContent;
+  const ended = () => dialog.queryByText(words) !== null;
+  while (!ended()) {
+    const was = far();
+    await waitFor(
+      () => {
+        expect([ended(), far()]).not.toEqual([false, was]);
+      },
+      { timeout: 60_000 },
+    );
+  }
+  return dialog.getByText(words);
+};
 
 describe("Phone content of a phone whose files go on its memory card", () => {
   it("adds from anywhere, any file, and lists what its files hold", async () => {
@@ -283,9 +297,9 @@ describe("The file system of such a phone in an export", () => {
       const out = vi.spyOn(h.core, "exportFiles");
       await user.click(dialog.getByRole("button", { name: "Export" }));
       expect(out.mock.calls[0]?.[1]).toMatchObject({ prebuilt, drives: true });
-      expect(await dialog.findByText(`Exported ${String(said)}`, {}, EXPORTED)).toBeInTheDocument();
+      expect(await exported(dialog, `Exported ${String(said)}`)).toBeInTheDocument();
     },
-    90_000,
+    900_000,
   );
 
   it("is said to hold what no other row has, and left out once it is unticked", async () => {
@@ -331,8 +345,8 @@ describe("The file system of such a phone in an export", () => {
     await user.click(dialog.getByRole("checkbox", { name: SYSTEM }));
     await user.click(dialog.getByRole("button", { name: "Export" }));
     expect(dialog.queryByRole("alert")).toBeNull();
-    expect(await dialog.findByText(/^Exported \d+ files/, {}, EXPORTED)).toBeInTheDocument();
-  }, 90_000);
+    expect(await exported(dialog, /^Exported \d+ files/)).toBeInTheDocument();
+  }, 900_000);
 
   it("has the letters of the drives there are", async () => {
     const { row } = await exporting({ card: "none" });
@@ -470,7 +484,7 @@ describe("The lists such a phone keeps in its files", () => {
     await user.click(dialog.getByRole("checkbox", { name: /^File system/ }));
     await user.click(dialog.getByRole("button", { name: "Export" }));
     const noSim = /There is no SIM card in the phone, so what the card keeps/;
-    expect(await dialog.findByText(noSim, {}, EXPORTED)).toBeInTheDocument();
+    expect(await exported(dialog, noSim)).toBeInTheDocument();
     expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "out", lost: 2 });
     expect(out.mock.calls[0]?.[1].personal?.found.contacts).toHaveLength(11);
     expect(out.mock.calls[0]?.[1].personal?.found.calls).toHaveLength(6);
@@ -489,7 +503,7 @@ describe("The lists such a phone keeps in its files", () => {
     expect(dialog.getAllByText("Can't be read")).toHaveLength(4);
     await user.click(dialog.getByRole("checkbox", { name: /^File system/ }));
     await user.click(dialog.getByRole("button", { name: "Export" }));
-    expect(await dialog.findByText(/^Exported \d+ files/, {}, EXPORTED)).toBeInTheDocument();
+    expect(await exported(dialog, /^Exported \d+ files/)).toBeInTheDocument();
     for (const list of ["Contacts", "Text messages", "Calendar, to-do list and notes", "Calls"])
       expect(dialog.getByText(`${list} could not be read.`)).toBeInTheDocument();
     // the README names them too

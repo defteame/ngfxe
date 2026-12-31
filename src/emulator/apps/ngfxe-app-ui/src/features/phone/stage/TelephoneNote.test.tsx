@@ -27,12 +27,9 @@ async function off(pose: number): Promise<Harness> {
   act(() => {
     h.store.getState().pressPower();
   });
-  await waitFor(
-    () => {
-      expect(h.store.getState().phone?.status.telephone).toBe(false);
-    },
-    { timeout: 5000 },
-  );
+  await waitFor(() => {
+    expect(h.store.getState().phone?.status.telephone).toBe(false);
+  });
   act(() => {
     h.store.getState().setPose(pose);
   });
@@ -62,24 +59,20 @@ describe("a telephone being switched on", () => {
     expect(within(note() ?? document.body).getByRole("status")).toHaveTextContent(WORDS);
     // the lid stays the person's meanwhile
     expect(lid()).toBeEnabled();
-    await waitFor(
-      () => {
-        expect(status(h)?.telephone).toBe(true);
-      },
-      { timeout: 5000 },
-    );
-    expect(note()).toBeNull();
+    await waitFor(() => {
+      expect(status(h)?.telephone).toBe(true);
+      expect(note()).toBeNull();
+    });
   });
 
   it("is given up by the bar's lid, which opens the phone, and the words go", async () => {
     page(390, 844, true);
     const h = await off(1);
     ask(h);
-    // closed for its key
-    await waitFor(() => {
-      expect(status(h)?.pose).toBe(0);
-      expect(note()).not.toBeNull();
-    });
+    // closed for its key, at once; nothing is waited for before the lid is pressed: on a slow computer the telephone
+    // would be on by then, and the phone open again
+    expect(status(h)?.pose).toBe(0);
+    expect(note()).not.toBeNull();
     const cmd = vi.spyOn(h.core, "command");
     expect(lid()).toHaveAccessibleName("Open lid");
     fireEvent.click(lid());
@@ -87,8 +80,8 @@ describe("a telephone being switched on", () => {
     await waitFor(() => {
       expect(status(h)).toMatchObject({ pose: 1, telephone: false });
       expect(h.store.getState().phone?.telephoneTo).toBeNull();
+      expect(note()).toBeNull();
     });
-    expect(note()).toBeNull();
     expect(screen.queryByText(WORDS)).toBeNull();
     // and it stays so: the key was let go
     await act(async () => {
