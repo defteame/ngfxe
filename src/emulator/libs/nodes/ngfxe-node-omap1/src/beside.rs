@@ -144,12 +144,14 @@ const WHY: [&str; 12] = [
     "read", "event", "line", "order", "halt", "asked", "voice", "whole", "test", "sleep", "long", "cost",
 ];
 
-/// A group of notes: its kind and flags, its time, when what it tells was due, where its words are and how many.
+/// A group of notes: its kind and flags, its time, when what it tells was due and the core's last bundle before it
+/// started, where its words are and how many.
 #[derive(Copy, Clone, Debug)]
 struct Head {
     what: u32,
     t: Time,
     asked: Time,
+    last: Time,
     at: usize,
     len: usize,
 }
@@ -159,12 +161,15 @@ impl Head {
         self.what & 0xFF
     }
 
-    /// When the machine comes to it: the end of the beat its bundle starts in, or when it was due.
-    const fn due(self) -> Time {
-        if self.kind() == note::RUN {
-            Time((self.t.0 / BEAT + 1) * BEAT)
-        } else {
-            self.asked
+    /// When the machine comes to it, the core brought to its very time at `met` last: the end of the beat its bundle
+    /// starts in, or when it was due. One core comes to a beat at its end, so that what its own blocks do in the beat it
+    /// went to wait in is done there too, but not where it was met after that.
+    const fn due(self, met: Time) -> Time {
+        let end = Time((self.last.0 / BEAT + 1) * BEAT);
+        match self.kind() {
+            note::RUN => end,
+            note::OWN if self.last.0 >= met.0 && self.asked.0 < end.0 => end,
+            _ => self.asked,
         }
     }
 }
@@ -228,14 +233,16 @@ impl Notes {
             what,
             t,
             asked: t,
+            last: t,
             at: self.read + note::HEAD,
             len: len as usize,
         };
         (h.at + h.len <= self.words.len()).then(|| {
             self.read = h.at + h.len;
             if h.kind() == note::OWN {
-                h.asked = Time(t.0.saturating_sub(u64::from(self.words[h.at])));
-                (h.at, h.len) = (h.at + 1, h.len - 1);
+                let before = |n: usize| Time(t.0.saturating_sub(u64::from(self.words[h.at + n])));
+                (h.asked, h.last) = (before(0), before(1));
+                (h.at, h.len) = (h.at + 2, h.len - 2);
             }
             h
         })
@@ -484,6 +491,8 @@ pub(crate) struct Out {
     at: Place,
     /// The phase under way began with the DSP brought to its time.
     hard: bool,
+    /// Every bundle that starts before this ran as a phase or an access brought the DSP to its time, or at home.
+    met: Time,
     /// How far the notes go: the phases, and the bundles that start before.
     front: (Time, Time),
     /// ... how many of the voice bus' words have had their phase there, and since when the DSP sleeps.
@@ -542,6 +551,7 @@ impl Out {
             undo: Undo::default(),
             at: Place::default(),
             hard: false,
+            met: Time::ZERO,
             front: (Time::ZERO, Time::ZERO),
             heard: 0,
             asleep: None,
@@ -690,7 +700,7 @@ impl Out {
 
     /// The first thing the machine has to stop for.
     fn due(&self) -> Time {
-        let of = |q: &VecDeque<Head>| q.front().map_or(Time::NEVER, |h| h.due());
+        let of = |q: &VecDeque<Head>| q.front().map_or(Time::NEVER, |h| h.due(self.met));
         of(&self.notes.run).min(of(&self.notes.phases)).min(self.front.0)
     }
 
@@ -749,10 +759,14 @@ impl Out {
     fn owing(&self, at: Place) -> Place {
         let by = at.phase.map_or(at.done, |p| p.0).max(at.ran);
         let mut run = self.notes.run.iter().take_while(|h| h.asked <= by);
-        let Some(t) = run.find(|h| h.kind() == note::OWN).map(|h| h.t) else {
+        let Some(h) = run.find(|h| h.kind() == note::OWN) else {
             return at;
         };
-        let before = Time(t.0.max(1) - 1);
+        if h.last >= at.ran {
+            // the core has yet to go to wait there, and comes to it by itself
+            return at;
+        }
+        let (t, before) = (h.t, Time(h.t.0.max(1) - 1));
         Place {
             done: at.done.min(before).max(self.at.done),
             ran: at.ran.min(before),
@@ -1026,7 +1040,7 @@ impl Fab {
             None => return,
         }
         self.dsp_out = true;
-        (o.stays, o.tells, o.sees) = (true, 0, false);
+        (o.stays, o.tells, o.sees, o.met) = (true, 0, false, ran);
         self.out_window(kind::UNMAPPED);
         o.notes.clear();
         o.at = Place {
@@ -1423,7 +1437,8 @@ impl Fab {
         };
         while let Some(&h) = o.notes.run.front() {
             let own = h.kind() == note::OWN;
-            if if own { h.asked > last } else { h.t >= bound } {
+            let due = if hard { h.asked } else { h.due(o.met) };
+            if if own { due > last } else { h.t >= bound } {
                 break;
             }
             let (from, ran) = if own {
@@ -1444,6 +1459,9 @@ impl Fab {
             }
         }
         o.at.ran = o.at.ran.max(bound);
+        if hard && end.is_none() {
+            o.met = to;
+        }
         end.map_or(Ok(()), |why| Err((place(o, bound), why)))
     }
 
@@ -1662,7 +1680,8 @@ impl Fab {
             let (mut waits, mut back) = (false, false);
             while let Some(&g) = o.notes.run.front() {
                 let own = g.kind() == note::OWN;
-                if if own { g.asked >= to } else { g.t >= last } {
+                let due = g.due(o.met);
+                if if due == g.asked { due >= to } else { due > last } {
                     break;
                 }
                 if g.what & note::MOVED != 0 {
@@ -1675,11 +1694,11 @@ impl Fab {
                     (g.t, Time(g.t.0 + 1))
                 };
                 let other = match self.out_does(&mut o, g, 0) {
-                    Err(why) => Some((o.before(g.due(), from.max(o.at.ran)), why)),
+                    Err(why) => Some((o.before(due, from.max(o.at.ran)), why)),
                     Ok(same) => {
                         o.notes.run.pop_front();
                         o.at.ran = o.at.ran.max(ran);
-                        (!same).then(|| (o.before(g.due(), o.at.ran), Why::Line))
+                        (!same).then(|| (o.before(due, o.at.ran), Why::Line))
                     }
                 };
                 if let Some((at, why)) = other {

@@ -223,6 +223,8 @@ pub struct Side {
     pub clock: Option<ClockDomain>,
     /// The start of the bundle that runs: the time its accesses have.
     pub at: Time,
+    /// ... of the last one, where the fabric notes ([`crate::ahead`]).
+    pub(crate) began: Time,
     /// What the ports with no model were asked, for the report.
     pub ports: Ports,
     /// The addresses of the instructions it left out that the log has a line for, [`LEFT_NAMED`] at most: no state, so
@@ -281,6 +283,7 @@ impl Side {
             s: State::default(),
             clock: None,
             at: Time::ZERO,
+            began: Time::ZERO,
             ports: Ports::default(),
             left_named: alloc::vec::Vec::new(),
         }

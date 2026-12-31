@@ -295,6 +295,8 @@ enum Mpu {
     Waits,
     /// It asks a register of the mailboxes' again and again, some of its instructions apart, and answers nothing.
     Asks,
+    /// It reads the SDRAM's word at `0x2000` again and again and keeps a sum of all it saw.
+    Looks,
 }
 
 /// The same beside an MPU that waits as `mpu` says.
@@ -353,9 +355,21 @@ fn start_beside(mpu: Mpu, program: &[u8], counted: u8) -> Start {
         0xEAFF_FFFA, // B to the LDRH
         MAILBOX,
     ];
+    let looks = [
+        0xE59F_0018, // LDR r0, =SDRAM_BASE + 0x2000
+        0xE3A0_5000, // MOV r5, #0
+        0xEE11_1F10, // MRC p15, 0, r1, c1, c0, 0
+        0xE381_1A01, // ORR r1, r1, #0x1000: the instructions' cache on
+        0xEE01_1F10, // MCR p15, 0, r1, c1, c0, 0
+        0xE1D0_20B0, // LDRH r2, [r0]
+        0xE022_5DE5, // EOR r5, r2, r5, ROR #27
+        0xEAFF_FFFC, // B to the LDRH
+        SDRAM_BASE + 0x2000,
+    ];
     let (code, on_mail) = match mpu {
         Mpu::Polls => (bytes(&polls), ON_MAIL),
         Mpu::Asks => (bytes(&asks), ON_MAIL),
+        Mpu::Looks => (bytes(&looks), ON_MAIL),
         // STR r6, [r5, #4]
         Mpu::Sleeps => (bytes(&sleeps(0xE585_6004)), ON_MAIL_LATE),
         // MCR p15, 0, r0, c7, c0, 4
@@ -1610,14 +1624,21 @@ fn a_second_fabric_set_back_beside_its_dma_changes_nothing_to_an_mpu_that_sleeps
 /// The frames of [`one_after_another`].
 const FRAMES: u16 = 128;
 
-/// A node whose DSP starts at `at` and has its DMA fill the SDRAM from `0x2000` on, a frame of one element each three
-/// quarters of a microsecond; it sleeps, and lays a register of a channel that is off at each frame's interrupt.
-fn one_after_another(at: u64) -> Omap1Node {
-    let mut program = copies_from(2 << 9 | 1, 0x1_2000, 0x10_2000, (1, FRAMES), 0x4080);
+/// A program that has its DMA move `count` elements a frame and frames from `from` in its RAM to the SDRAM's `0x2000`, by
+/// `csdp` and `ccr`, and sleeps, woken at the end of each frame.
+fn moves(csdp: u16, from: u32, count: (u16, u16), ccr: u16) -> Vec<u8> {
+    let mut program = copies_from(csdp, from, 0x10_2000, count, ccr);
     // `DMA_CICR`: at a frame's end, not at the block's
     let on = [0xFB, 0x51, 0x00, 0x20, 0x0C, 0x22];
     let on = program.windows(6).position(|w| w == on).unwrap();
     program[on + 3] = 0x08;
+    program
+}
+
+/// A node whose DSP starts at `at` and has its DMA fill the SDRAM from `0x2000` on, a frame of one element each three
+/// quarters of a microsecond; it sleeps, and lays a register of a channel that is off at each frame's interrupt.
+fn one_after_another(at: u64) -> Omap1Node {
+    let mut program = moves(2 << 9 | 1, 0x1_2000, (1, FRAMES), 0x4080);
     program.truncate(program.len() - 3); // in place of the branch back to IDLE
     program.extend([
         0xFB, 0x51, 0x00, 0x05, 0x0C, 0x08, // MOV #5, port(#0C08h)
@@ -1670,6 +1691,139 @@ fn a_dma_beside_a_core_that_sleeps_loses_nothing_to_a_second_fabric_a_microsecon
 fn a_dma_beside_a_core_that_goes_to_sleep_loses_nothing_to_a_second_fabric() {
     no_frame_is_lost(&[2604, 4145], "lead.1", 1..=4);
     no_frame_is_lost(&[2604, 4145], "", 1..=4);
+}
+
+/// The core wakes for each frame, reaches the subsystem's RAM alone and goes to wait again, in one microsecond or over
+/// the end of one. With one core the MPU finds what the DMA moves meanwhile at that microsecond's end, or at once where
+/// the core waited before it: an MPU that reads the word again and again sees the same with two.
+#[test]
+fn a_word_of_the_dma_comes_with_a_second_fabric_when_it_comes_without() {
+    const END: Time = Time(950_000);
+    let mut wrong = Vec::new();
+    for (count, at) in [(1, 500), (2, 250), (3, 166), (5, 100)]
+        .into_iter()
+        .flat_map(|count| [4_440, 5_233, 6_111].map(|at| (count, at)))
+    {
+        let start = || {
+            // one word after another at one place
+            let mut start = start_beside(Mpu::Looks, &moves(2 << 9 | 1, 0x1_2000, count, 0x1080), 9);
+            let words = (1..=512u16).flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+            start.pieces.push((RAM + 0x1_2000, words.into()));
+            let mut n = support::node_of(start);
+            run(&mut n, Time(at));
+            let_go(n, true)
+        };
+        for on in [false, true] {
+            let mut plain = start();
+            plain.set_dsp_xlat(on).unwrap();
+            run(&mut plain, END);
+            assert_ne!(half(&plain, SDRAM_BASE + 0x2000), 0, "{count:?}: the last word");
+            let whole = saved(&mut plain);
+            for words in [
+                "turns",
+                "turns lead.1",
+                "turns lead.10 back.3",
+                "turns lead.10 random.7",
+                "line:16384 made after.0 tries.0",
+            ] {
+                let mut n = ahead(start, words);
+                n.set_dsp_xlat(on).unwrap();
+                run(&mut n, END);
+                if saved(&mut n) != whole {
+                    wrong.push(format!("{count:?} from {at}, \"{words}\", translated {on}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Two channels of the DMA lay one word of the SDRAM, channel 1 by itself and channel 3 at each event of a serial port,
+/// also at one time: an MPU that reads the word again and again sees with two cores the one that came last with one.
+#[test]
+fn two_words_of_the_dma_at_one_time_keep_their_order_with_a_second_fabric() {
+    const END: Time = Time(1_400_000);
+    let port = |of: u32| mcbsp::DSP_BASES[0] + of;
+    let mut wrong = Vec::new();
+    for (count, at) in [(1, 700), (2, 350)]
+        .into_iter()
+        .flat_map(|count| [4_440, 5_233, 6_111, 6_667].map(|at| (count, at)))
+    {
+        let start = || {
+            // channel 2: a word for McBSP1 at each of its events, block after block
+            let mut program = Vec::new();
+            for (port, v) in [
+                (0x0C40, 3 << 9 | 1),
+                (0x0C42, 0),
+                (0x0C44, 0x2000),
+                (0x0C45, 1),
+                (0x0C46, 0x1806),
+                (0x0C47, 1),
+                (0x0C48, 4),
+                (0x0C49, 1),
+                (0x0C41, 0x1388u16),
+                (0x0C60, 2 << 9 | 1),
+                (0x0C62, 0),
+                (0x0C64, 0x2800),
+                (0x0C65, 1),
+                (0x0C66, 0x2000),
+                (0x0C67, 0x0010),
+                (0x0C68, 500),
+                (0x0C69, 1),
+                (0x0C61, 0x1388),
+            ] {
+                let ([vh, vl], [ph, pl]) = (v.to_be_bytes(), u16::to_be_bytes(port));
+                program.extend([0xFB, 0x51, vh, vl, ph, pl]); // MOV #v, port(#port)
+            }
+            program.extend(moves(2 << 9 | 1, 0x1_2000, count, 0x1080));
+            let mut start = start_beside(Mpu::Looks, &program, 9);
+            let words = (1..=2048u16).flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+            start.pieces.push((RAM + 0x1_2000, words.into()));
+            let mut n = support::node_of(start);
+            run(&mut n, Time(at));
+            let mut n = let_go(n, true);
+            // the channel is on before the port's first event
+            run(&mut n, Time(60_000));
+            poke(&mut n, 0xE100_8008, 1 << 1);
+            settle(&mut n);
+            for (of, v) in [
+                (mcbsp::SRGR1, 1),
+                (mcbsp::PCR, mcbsp::CLKXM | mcbsp::FSXM),
+                (mcbsp::SPCR2, mcbsp::GRST),
+                (mcbsp::SPCR2, mcbsp::GRST | mcbsp::RST | 3 << 4),
+            ] {
+                poke(&mut n, port(of), v);
+            }
+            n
+        };
+        for on in [false, true] {
+            let mut plain = start();
+            plain.set_dsp_xlat(on).unwrap();
+            run(&mut plain, END);
+            let moved = plain.fab().d.side.dma.n_elements;
+            assert!(moved > 900, "{count:?}: {moved} words");
+            let whole = saved(&mut plain);
+            for words in [
+                "turns",
+                "turns lead.1",
+                "turns lead.10 back.3",
+                "turns lead.10 random.7",
+                "line:16384 made after.0 tries.0",
+            ] {
+                let mut n = ahead(start, words);
+                n.set_dsp_xlat(on).unwrap();
+                run(&mut n, END);
+                let of = n.fab().d.side.dma.n_elements;
+                if saved(&mut n) != whole {
+                    wrong.push(format!(
+                        "{count:?} from {at}, \"{words}\", translated {on}: {of} words for {moved}, {:?}",
+                        n.two_cores_lines()
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 /// Work that has to last five milliseconds first stays on the machine's fabric for three and goes out within eight.

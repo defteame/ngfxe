@@ -46,8 +46,8 @@ pub(crate) mod note {
     pub(crate) const HEAD: usize = 5;
     /// A group: the core's, from its time on.
     pub(crate) const RUN: u32 = 1;
-    /// ... the DSP's own blocks' while the core waits: how long before the group's time that was due, then its notes. The
-    /// bundle the core went to wait in may end after it.
+    /// ... the DSP's own blocks' while the core waits: how long before the group's time that was due and how long before it
+    /// the core's last bundle started, then its notes. The core may go to wait in a bundle that ends after such a time.
     pub(crate) const OWN: u32 = 2;
     /// ... the DMA's, for events of the chip's blocks: the start of the first bundle that ran after it, the events and
     /// those that came twice, then its notes.
@@ -162,8 +162,8 @@ pub(crate) struct Log {
     open: Option<(Key, usize)>,
     /// The group the notes belong to where that is not the bundle's that runs.
     fixed: Option<Key>,
-    /// ... and how long before its time what it tells was due.
-    since: u32,
+    /// ... and how long before its time what it tells was due, and the core's last bundle started.
+    since: [u32; 2],
     /// The head's place of the DMA's group under way in `phases`.
     moves: Option<usize>,
     /// The groups made.
@@ -202,7 +202,7 @@ impl Log {
             phases: Vec::new(),
             open: None,
             fixed: None,
-            since: 0,
+            since: [0; 2],
             moves: None,
             made: 0,
             muted: false,
@@ -260,7 +260,7 @@ impl Log {
                 self.close();
                 let at = Log::head(&mut self.run, key);
                 if key.kind == note::OWN {
-                    self.run.push(self.since);
+                    self.run.extend_from_slice(&self.since);
                 }
                 self.open = Some((key, at));
                 at
@@ -338,10 +338,14 @@ impl Fab {
     #[inline]
     pub(crate) fn notes_for(&mut self, of: Option<(Option<Time>, Time)>) {
         if let Some(l) = self.log.as_deref_mut() {
+            let began = &mut self.d.side.began;
             l.fixed = of.map(|(due, t)| {
-                let kind = if due.is_some() { note::OWN } else { note::RUN };
-                l.since = due.map_or(0, |due| (t.0 - due.0).min(u64::from(u32::MAX)) as u32);
-                Key { kind, t }
+                if let Some(due) = due {
+                    l.since = [due, *began].map(|from| (t.0 - from.0).min(u64::from(u32::MAX)) as u32);
+                    return Key { kind: note::OWN, t };
+                }
+                *began = t;
+                Key { kind: note::RUN, t }
             });
         }
     }
@@ -776,6 +780,8 @@ impl Ahead {
         blocks_come(&mut v, f);
         debug_assert!(v.remaining() == 0 && v.into_error().is_none(), "a DSP's bytes");
         f.stop = None;
+        // what it ran at home the machine knows
+        f.d.side.began = Time::ZERO;
         f.late.unwatched();
         f.places.forgets();
         f.dsp_dma_wrote.clear();
