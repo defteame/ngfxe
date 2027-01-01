@@ -17,9 +17,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -35,8 +35,10 @@ final class Documents implements Core.Files {
   /** The first request code of ours; a question's number is added to it. */
   private static final int CODE = 0x4000;
 
-  /** Room that is left free on the device beside what is copied, bytes. */
-  private static final long SPARE = 64L << 20;
+  /** The most a folder may hold, in files and in bytes: what is more is no phone's, but a device's whole storage picked
+   * by mistake. */
+  private static final int FILES_MAX = 5000;
+  private static final long BYTES_MAX = 2L << 30;
 
   /** One after the other, and never on the main thread. */
   private static final ExecutorService COPIER =
@@ -52,6 +54,9 @@ final class Documents implements Core.Files {
 
   /** The questions whose pickers are open, each with what it asks for; the main thread's. */
   private final Map<Integer, Question> open = new HashMap<>();
+
+  /** The copying that is under way, shown to the person. */
+  private volatile CopyingDialog copying;
 
   /** The last number of a question of the shell's own; the core's count up from 1. */
   private int own;
@@ -131,6 +136,8 @@ final class Documents implements Core.Files {
   /** The window is gone: whoever waits is told that nothing was picked. */
   void close() {
     for (int id : new ArrayList<>(open.keySet())) answer(id, null);
+    CopyingDialog dialog = copying;
+    if (dialog != null) dialog.close();
   }
 
   private void answer(int id, Intent data) {
@@ -149,6 +156,8 @@ final class Documents implements Core.Files {
           String paths = "";
           try {
             paths = taken(id, q, picked);
+          } catch (Copying.Stopped e) {
+            // by the person: as if nothing had been picked
           } catch (IOException | RuntimeException e) {
             String why = e.getMessage();
             say(why == null ? "Android did not give the file." : why);
@@ -178,44 +187,86 @@ final class Documents implements Core.Files {
       Places.put(window.getApplicationContext(), at.getPath(), picked.get(0));
       return at.getPath();
     }
-    if (q.what.equals("folder")) {
-      Uri tree = picked.get(0);
-      Uri top = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-      File at = new File(folder, FileNames.clean(name(top)));
-      takeFolder(tree, top, at);
-      return at.getPath();
+    CopyingDialog dialog = new CopyingDialog(window);
+    copying = dialog;
+    try {
+      Picked all = new Picked();
+      StringBuilder paths = new StringBuilder();
+      if (q.what.equals("folder")) {
+        Uri tree = picked.get(0);
+        Uri top = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        File at = new File(folder, FileNames.clean(name(top)));
+        look(tree, top, at, all, dialog);
+        paths.append(at.getPath());
+      } else {
+        for (Uri u : picked) {
+          File at = spot(folder, name(u));
+          all.add(u, at, size(u));
+          paths.append(at.getPath()).append('\n');
+        }
+      }
+      // a flash image or a card made of what is copied takes about as much again, and is no use half written
+      Copying.room(folder, 2 * all.bytes);
+      Copying job = new Copying(all.bytes, dialog);
+      dialog.stops(job);
+      for (Map.Entry<File, Uri> one : all.files.entrySet()) take(one.getValue(), one.getKey(), job);
+      return paths.toString();
+    } catch (IOException | RuntimeException e) {
+      Sounds.delete(folder);
+      throw e;
+    } finally {
+      copying = null;
+      dialog.close();
     }
-    StringBuilder paths = new StringBuilder();
-    for (Uri u : picked) {
-      File at = FileNames.free(folder, FileNames.clean(name(u)));
-      take(u, at);
-      paths.append(at.getPath()).append('\n');
-    }
-    return paths.toString();
   }
 
-  private void take(Uri from, File to) throws IOException {
-    long size = size(from);
-    if (size + SPARE > to.getParentFile().getUsableSpace()) {
-      throw new IOException("There is not enough room on this device for " + to.getName() + ".");
+  /** What there is to copy: where each file goes, and its document. */
+  private static final class Picked {
+    final Map<File, Uri> files = new LinkedHashMap<>();
+    long bytes;
+
+    /** One more; its size is 0 where nobody says. */
+    void add(Uri from, File to, long size) {
+      files.put(to, from);
+      bytes += size;
     }
+  }
+
+  /** A document of this name gets its place in `folder`: an empty file, so that the next one of the name gets another. */
+  private static File spot(File folder, String name) throws IOException {
+    File at = FileNames.free(folder, FileNames.clean(name));
+    if (!at.createNewFile()) throw new IOException(at.getName() + " cannot be copied.");
+    return at;
+  }
+
+  private void take(Uri from, File to, Copying job) throws IOException {
     try (InputStream i = files().openInputStream(from);
         FileOutputStream o = new FileOutputStream(to)) {
       if (i == null) throw new IOException(to.getName() + " does not open.");
-      copy(i, o);
+      job.copy(i, o);
     }
   }
 
-  private void takeFolder(Uri tree, Uri folder, File to) throws IOException {
+  /** What is in the document folder `from`, with the folders in it: each folder made under `to`, each file onto `all`. */
+  private void look(Uri tree, Uri from, File to, Picked all, CopyingDialog dialog) throws IOException {
     make(to);
-    Uri inside = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder));
-    String[] columns = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE};
+    Uri inside = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(from));
+    String[] columns = {
+      Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE
+    };
     try (Cursor c = files().query(inside, columns, null, null, null)) {
       while (c != null && c.moveToNext()) {
-        Uri one = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
-        File at = FileNames.free(to, FileNames.clean(c.getString(1)));
-        if (Document.MIME_TYPE_DIR.equals(c.getString(2))) takeFolder(tree, one, at);
-        else take(one, at);
+        if (dialog.cancelled()) throw new Copying.Stopped();
+        Uri it = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+        String name = c.getString(1) == null ? "file" : c.getString(1);
+        if (Document.MIME_TYPE_DIR.equals(c.getString(2))) {
+          look(tree, it, FileNames.free(to, FileNames.clean(name)), all, dialog);
+          continue;
+        }
+        all.add(it, spot(to, name), c.isNull(3) ? 0 : c.getLong(3));
+        if (all.files.size() > FILES_MAX || all.bytes > BYTES_MAX) {
+          throw new IOException("There is too much in that folder. Choose the one with the phone's files alone.");
+        }
       }
     }
   }
@@ -253,12 +304,6 @@ final class Documents implements Core.Files {
 
   private static void make(File folder) throws IOException {
     if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("There is no room on this device.");
-  }
-
-  private static void copy(InputStream from, OutputStream to) throws IOException {
-    byte[] buffer = new byte[1 << 20];
-    for (int n; (n = from.read(buffer)) > 0; ) to.write(buffer, 0, n);
-    to.flush();
   }
 
   private String name(Uri u) {

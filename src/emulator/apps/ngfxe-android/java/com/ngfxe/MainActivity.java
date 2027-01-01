@@ -98,6 +98,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     Core.files = documents;
     Rights.in(this);
     if (Core.devices == null) Core.devices = new Cameras(getApplicationContext());
+    if (Core.makes == null) Core.makes = Making.makes(getApplicationContext());
     if (NgfxeApp.broken == null) speaker = new Speaker(this);
     if (debuggable()) {
       WebView.setWebContentsDebuggingEnabled(true);
@@ -191,6 +192,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   public void onStart() {
     super.onStart();
     inSight = true;
+    Making.inSight(getApplicationContext(), true);
     if (NgfxeApp.broken == null) Core.back();
     if (speaker != null) speaker.start();
     if (page != null) {
@@ -206,6 +208,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   public void onStop() {
     super.onStop();
     inSight = false;
+    Making.inSight(getApplicationContext(), false);
     if (speaker != null) speaker.stop();
     if (page != null) page.web.onPause();
     if (NgfxeApp.broken == null && !Core.leave(LEAVE_MS)) {

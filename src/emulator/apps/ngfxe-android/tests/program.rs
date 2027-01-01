@@ -79,6 +79,12 @@ impl Shell for Hears {
     fn browse(&self, url: &str) -> Result<(), String> {
         panic!("{url}: nothing is opened");
     }
+    fn making(&self, image: &str, _stage: &str, _done: i32, _of: i32) {
+        panic!("{image}: nothing is made");
+    }
+    fn made(&self, image: &str, _how: Option<Result<(), &str>>) {
+        panic!("{image}: nothing was made");
+    }
 }
 
 /// A device with one camera, which is listed and never opened: no phone wants it here.

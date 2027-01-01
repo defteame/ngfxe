@@ -3,6 +3,11 @@
 //! The app's class `com.ngfxe.Core`: the methods of this library Java calls, and those of the class the core's threads
 //! call. Nothing else crosses: text, bytes, numbers and the page's number.
 
+#![allow(
+    clippy::large_stack_frames,
+    reason = "`bind_java_type` looks all of the class's methods up in one closure, once, as the library is loaded"
+)]
+
 use std::io::{PipeReader, PipeWriter};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -40,6 +45,8 @@ bind_java_type! {
         static fn on_help(number: jint, asks: jint, answers: jint),
         static fn on_help_over(number: jint),
         static fn on_dropped(path: JString),
+        static fn on_making(image: JString, stage: JString, done: jint, of: jint),
+        static fn on_made(image: JString, how: JString),
     },
     native_methods {
         /// Once, before all else, with the app's own context: the sound finds the device through it.
@@ -64,6 +71,7 @@ bind_java_type! {
         static extern fn serve(asks: jint, answers: jint),
         /// How far `Core.onWritten` is with a path: files there, their bytes. Whether it goes on.
         static extern fn given(path: JString, files: jint, bytes: jlong) -> jboolean,
+        static extern fn cancel_making(),
     },
 }
 
@@ -162,6 +170,25 @@ impl Shell for JavaShell {
         let _ = self.call(|env| {
             let path = JString::from_str(env, path.display().to_string())?;
             Core::on_dropped(env, &path)
+        });
+    }
+
+    fn making(&self, image: &str, stage: &str, done: i32, of: i32) {
+        let _ = self.call(|env| {
+            let (image, stage) = (JString::from_str(env, image)?, JString::from_str(env, stage)?);
+            Core::on_making(env, &image, &stage, done, of)
+        });
+    }
+
+    fn made(&self, image: &str, how: Option<std::result::Result<(), &str>>) {
+        let how = match how {
+            Some(Ok(())) => DONE.to_string(),
+            Some(Err(why)) => format!("{WHY}{why}"),
+            None => String::new(),
+        };
+        let _ = self.call(|env| {
+            let (image, how) = (JString::from_str(env, image)?, JString::from_str(env, how)?);
+            Core::on_made(env, &image, &how)
         });
     }
 }
@@ -438,6 +465,13 @@ impl CoreNativeInterface for CoreAPI {
         let at = path(env, &at)?;
         let (files, bytes) = (u32::try_from(files).unwrap_or(0), u64::try_from(bytes).unwrap_or(0));
         Ok(PROGRAM.get().is_none_or(|p| p.given(&at, files, bytes)))
+    }
+
+    fn cancel_making<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<()> {
+        if let Some(p) = PROGRAM.get() {
+            p.cancel_making();
+        }
+        Ok(())
     }
 }
 

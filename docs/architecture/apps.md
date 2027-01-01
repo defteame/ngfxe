@@ -538,13 +538,19 @@ memory, or because the web view itself is updated), and the core is in the app's
   headphones hush the phone (`NativeCore::hush`): it goes on, unheard. `SoundRules` holds the rules, tested on a
   computer.
 - The core's file dialogs are Android's own pickers. What a person picks there has no path, so the shell's `Documents`
-  copies a picked document into the app's cache for the core. What the core writes for the person goes there first and
-  then into the document or the folder they chose (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). The app
-  asks for no right to the device's files.
+  copies a picked document into the app's cache for the core, and shows how far it is, with a way to stop it, where that
+  takes a while. What the core writes for the person goes there first and then into the document or the folder they
+  chose (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). The app asks for no right to the device's files.
 - On the way there, a file that is not whole is taken away when its copy fails or is stopped, and an empty document when
   nothing comes of it. A note is kept of each file on its way (`CutShort`). If the app is ended in the middle, its next
   start takes the file away and says which one to save again. A document that is replaced stays as it is until the first
   byte goes there, and one that the new file has no room for isn't touched, where its place says how much room it has.
+- A flash image being built from a person's firmware files is the process's too (`Options`' `makings`): a page that
+  starts is told how it stands. A foreground service (`Making`) lets Android go on with it out of sight, and its notice
+  shows how far it is, with *Cancel*. The processor stays awake for no longer than ten minutes after the build last said
+  how far it is. A note in the app's folder names the image meanwhile, so that the next start can say that Android ended
+  the app before it was done. The copies of the picked files go once no page shows them and no build reads them
+  (`LetGoFirmware`).
 
 #### The page's port
 

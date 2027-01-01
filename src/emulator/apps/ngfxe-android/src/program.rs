@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use ngfxe_app_driver::native::devices::Devices;
 use ngfxe_app_driver::native::files_helper::Starter;
-use ngfxe_app_driver::native::{BLOB_TAG, Dialogs, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
+use ngfxe_app_driver::native::{
+    BLOB_TAG, BuildProgress, Dialogs, HostKind, ImageDefaults, Makings, NativeCore, Options, Outlet, Roots, Trust,
+};
 use ngfxe_update::net::Api;
 use ngfxe_update::{ByBrowser, Status, Timing, Updater, release_version};
 
@@ -67,6 +69,11 @@ pub trait Shell: Send + Sync + 'static {
     /// Nothing comes to where the person said, for the path the picker gave: what was made there for it is taken away. It
     /// never waits.
     fn dropped(&self, path: &Path);
+    /// A flash image is being made, which goes on when the page is gone: its name for people, and how it stands (what is
+    /// being done, `done` parts of `of`).
+    fn making(&self, image: &str, stage: &str, done: i32, of: i32);
+    /// It is over: it is there, or why not, in the person's words; `None`: it was stopped.
+    fn made(&self, image: &str, how: Option<Result<(), &str>>);
 }
 
 /// What a core starts with.
@@ -145,6 +152,8 @@ pub struct Program {
     helpers: Arc<Helpers>,
     /// The look for newer versions, from the first core on: it needs the app's folder and what HTTPS is trusted by.
     updates: OnceLock<Updater>,
+    /// The flash images being made, over every page's core; from the first one on, as it needs the app's folder.
+    makings: OnceLock<Makings>,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -176,6 +185,7 @@ impl Program {
             now: Mutex::new(Now::default()),
             trust: Mutex::new(Trust::System),
             updates: OnceLock::new(),
+            makings: OnceLock::new(),
         }
     }
 
@@ -217,6 +227,7 @@ impl Program {
             owns_picks: true,
             devices: Arc::clone(&self.cameras) as Arc<dyn Devices>,
             files: Some(Arc::clone(&self.helpers) as Arc<dyn Starter>),
+            makings: self.makings.get_or_init(|| self.makings(&start.files)).clone(),
             stretches_sound: true,
             ..Options::new(Roots::under(&start.files), start.sound)
         };
@@ -229,6 +240,29 @@ impl Program {
         }
         now.running = Some(Running { page, core, pictures });
         Ok(())
+    }
+
+    /// The flash images made from now on, each told to the shell, and noted in the app's folder while it is made: Android
+    /// ends a program without a word.
+    fn makings(&self, files: &Path) -> Makings {
+        let shell = Arc::clone(&self.shell);
+        let hears = move |image: &str, at: &BuildProgress| match at {
+            BuildProgress::Running { stage, done, of } => {
+                let parts = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+                shell.making(image, stage, parts(*done), parts(*of));
+            }
+            BuildProgress::Done { .. } => shell.made(image, Some(Ok(()))),
+            BuildProgress::Failed { why } => shell.made(image, Some(Err(why))),
+            BuildProgress::Cancelled => shell.made(image, None),
+        };
+        Makings::heard_by(hears, files.join("making.txt"))
+    }
+
+    /// Stops every flash image being made, as a person's *Cancel* on the page does.
+    pub fn cancel_making(&self) {
+        if let Some(m) = self.makings.get() {
+            m.cancel();
+        }
     }
 
     /// Looks for newer versions from now on. A page that asked before this is told.

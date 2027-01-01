@@ -29,6 +29,14 @@ manifest
   uses-feature
    name=android.hardware.microphone
    required=false
+  uses-permission
+   name=android.permission.FOREGROUND_SERVICE
+  uses-permission
+   name=android.permission.FOREGROUND_SERVICE_DATA_SYNC
+  uses-permission
+   name=android.permission.POST_NOTIFICATIONS
+  uses-permission
+   name=android.permission.WAKE_LOCK
   application
    theme=@0x7f050000
    label=@0x7f040000
@@ -68,3 +76,7 @@ manifest
      name=com.ngfxe.FilesService$C
      exported=false
      process=:files3
+    service
+     name=com.ngfxe.Making
+     exported=false
+     foregroundServiceType=0x1

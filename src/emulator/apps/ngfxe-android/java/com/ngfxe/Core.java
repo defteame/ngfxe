@@ -61,7 +61,18 @@ final class Core {
   /** The app's cameras. */
   static volatile Devices devices;
 
+  /** What the core says of the flash images it makes from the person's firmware files, from threads of its own. */
+  interface Makes {
+    /** How one stands, by its name: what is being done, `done` parts of `of`. */
+    void making(String image, String stage, int done, int of);
+
+    /** It is over: `+` it is there, `-` and why not, or empty: it was stopped. */
+    void made(String image, String how);
+  }
+
   static volatile Updates updates;
+
+  static volatile Makes makes;
 
   /** The app's pickers. */
   static volatile Files files;
@@ -132,6 +143,9 @@ final class Core {
   /** How far onWritten is with what the core wrote at `path`: the files that are where the person said, and their bytes.
    * Whether it goes on. */
   static native boolean given(String path, int files, long bytes);
+
+  /** Stops every flash image being made, as the page's Cancel does. */
+  static native void cancelMaking();
 
   // called by the library
 
@@ -230,5 +244,15 @@ final class Core {
   /** Nothing comes to the place the person chose for `path`. */
   private static void onDropped(String path) {
     new Thread(() -> Places.dropped(app, path), "ngfxe-dropped").start();
+  }
+
+  private static void onMaking(String image, String stage, int done, int of) {
+    Makes m = makes;
+    if (m != null) m.making(image, stage, done, of);
+  }
+
+  private static void onMade(String image, String how) {
+    Makes m = makes;
+    if (m != null) m.made(image, how);
   }
 }

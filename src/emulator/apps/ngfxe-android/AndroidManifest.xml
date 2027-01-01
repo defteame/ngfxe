@@ -13,6 +13,13 @@
   <uses-feature android:name="android.hardware.camera" android:required="false" />
   <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
   <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <!-- a flash image is made from the person's own firmware files, which can take many minutes: the work goes on with the
+       app out of sight and the screen off, and a notice shows how it stands, with a way to stop it (`Making`). Android
+       asks the person about notices as the first image is begun; after a no it is made all the same -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <application android:name=".NgfxeApp" android:label="@string/app_name" android:icon="@mipmap/icon"
       android:theme="@style/Dark" android:allowBackup="false" android:hasFragileUserData="true"
       android:usesCleartextTraffic="false" android:extractNativeLibs="false" android:enableOnBackInvokedCallback="true">
@@ -32,5 +39,6 @@
     <service android:name=".FilesService$A" android:exported="false" android:process=":files1" />
     <service android:name=".FilesService$B" android:exported="false" android:process=":files2" />
     <service android:name=".FilesService$C" android:exported="false" android:process=":files3" />
+    <service android:name=".Making" android:exported="false" android:foregroundServiceType="dataSync" />
   </application>
 </manifest>

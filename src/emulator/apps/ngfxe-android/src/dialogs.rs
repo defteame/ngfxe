@@ -148,6 +148,8 @@ mod tests {
         }
         fn help_over(&self, _: i32) {}
         fn dropped(&self, _: &Path) {}
+        fn making(&self, _: &str, _: &str, _: i32, _: i32) {}
+        fn made(&self, _: &str, _: Option<Result<(), &str>>) {}
     }
 
     fn over(answer: &'static str) -> (Arc<Script>, Arc<Pickers>) {
