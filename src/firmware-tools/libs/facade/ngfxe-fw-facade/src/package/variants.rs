@@ -16,6 +16,9 @@
 //!   (`VariantSelector::Letter`), with the content pack of the same letter. A file the letter's template names that
 //!   does not read as a language pack is none (`RM-37`'s main image `rm-3703.100` matches `rm-3703.10?` with `0`); a
 //!   type file that names its packs by the whole file name (`?`, `RM-37`'s 04.40) offers none by letter.
+//! - A package may hold another version's files beside those its product-type file names (the 1600's 28.10: 06.46 beside
+//!   06.41, whole \[C:fw\]). That file's names carry its version, so another main image under such a name is read by the
+//!   same file with its own version in each name ([`other_versions`]).
 //! - A package that names its main image per product code (`RM-37`'s 04.40) gives each entry its own main image and
 //!   version.
 //! - The files lie at the top of the installation set (with a `.dpc`'s members there) or, for files unpacked into a
@@ -370,10 +373,68 @@ fn is_whole(set: &FlashSet) -> bool {
 struct Table {
     /// The files it resolves against.
     files: Files,
-    /// Its product-type file.
+    /// Each version's rows: the product-type file's own first, then those of the other ones the package holds.
+    versions: Vec<VersionRows>,
+}
+
+/// The rows of one version of a product's table.
+struct VersionRows {
+    /// The product-type file, as it reads for the version.
     product_type: ProductTypeIni,
     /// Each product code of this product, ascending, with its file and what that lays.
     codes: Vec<(String, ProductCodeIni, FlashSet)>,
+}
+
+/// Where `name` carries a version as a flash file's name does (`06.41` in `rh64_06.410`): the offset of its five bytes.
+fn version_at(name: &str) -> Option<usize> {
+    name.as_bytes().windows(5).position(|w| {
+        let digit = |i: usize| w.get(i).is_some_and(u8::is_ascii_digit);
+        digit(0) && digit(1) && w.get(2) == Some(&b'.') && digit(3) && digit(4)
+    })
+}
+
+/// The product-type file `t` as it reads for each other version whose main image lies among `files`: under the name `t`
+/// gives its own, but for the version in it. That version, as the main image's name spells it or without its first zero
+/// (`rh640_nai6.41?`), is replaced in every name. Ascending; none for a file whose main image's name carries no version.
+fn other_versions(files: &Files, t: &ProductTypeIni) -> Vec<ProductTypeIni> {
+    let Some((image, at)) = t.image_file.as_deref().and_then(|i| Some((i, version_at(i)?))) else {
+        return Vec::new();
+    };
+    let split = |n: &str| {
+        let (start, rest) = n.split_at_checked(at)?;
+        let (version, end) = rest.split_at_checked(5)?;
+        (version_at(version) == Some(0))
+            .then(|| (start.to_ascii_lowercase(), version.to_owned(), end.to_ascii_lowercase()))
+    };
+    let Some((start, own, end)) = split(image) else {
+        return Vec::new();
+    };
+    let others: BTreeSet<String> = files
+        .all
+        .iter()
+        .filter_map(|(n, _, _)| split(n))
+        .filter(|(s, v, e)| *s == start && *e == end && *v != own)
+        .map(|(_, v, _)| v)
+        .collect();
+    let short = |v: &str| v.strip_prefix('0').unwrap_or(v).to_owned();
+    let renamed = |name: &Option<String>, v: &str| {
+        name.as_deref().map(|n| {
+            if n.contains(&own) {
+                n.replace(&own, v)
+            } else {
+                n.replace(&short(&own), &short(v))
+            }
+        })
+    };
+    let read_for = |v: String| ProductTypeIni {
+        image_file: renamed(&t.image_file, &v),
+        ppm_file: renamed(&t.ppm_file, &v),
+        content_file: renamed(&t.content_file, &v),
+        nai_file1: renamed(&t.nai_file1, &v),
+        image_file_version: Some(v),
+        ..t.clone()
+    };
+    others.into_iter().map(read_for).collect()
 }
 
 /// The table of `root`'s package for the product `designator`; where its installation set holds no product-type file
@@ -392,12 +453,19 @@ fn table(
         (None, Some(t)) if files.has_codes() => t,
         (None, _) => return Err(Error::NotFound),
     };
-    let codes = codes_of(s, &files, &product_type)?;
-    Ok(Table {
-        files,
+    let mut versions = vec![VersionRows {
+        codes: codes_of(s, &files, &product_type)?,
         product_type,
-        codes,
-    })
+    }];
+    let others = versions.first().map(|own| other_versions(&files, &own.product_type));
+    for product_type in others.unwrap_or_default() {
+        let codes = codes_of(s, &files, &product_type)?;
+        // an image without its packs is no version to choose
+        if codes.iter().any(|(_, _, set)| is_whole(set)) {
+            versions.push(VersionRows { product_type, codes });
+        }
+    }
+    Ok(Table { files, versions })
 }
 
 /// The product codes of the folder `files`, ascending, each with its file and what that lays by `product_type`; the
@@ -448,7 +516,8 @@ pub fn main_images_or(
     ctx: &OpCtx<'_>,
 ) -> Result<Vec<String>, Error> {
     let mut out: Vec<String> = Vec::new();
-    for (_, _, set) in table(s, root, designator, without, ctx)?.codes {
+    let versions = table(s, root, designator, without, ctx)?.versions;
+    for (_, _, set) in versions.into_iter().flat_map(|v| v.codes) {
         if let Some(name) = set.mcu.file.filter(|m| !out.contains(m)) {
             out.push(name);
         }
@@ -511,8 +580,7 @@ pub fn variants_beside(
     let codes = codes_of(s, &files, &product_type)?;
     let table = Table {
         files,
-        product_type,
-        codes,
+        versions: vec![VersionRows { product_type, codes }],
     };
     let mut entries = entries_of(s, table, ctx)?;
     entries.retain(|e| e.ppm.as_deref().is_some_and(|p| own.lookup(p).is_some()));
@@ -521,60 +589,63 @@ pub fn variants_beside(
 
 /// The entries of the table `t`: its rows that lay the same files, then the packs no code names ([`variants()`]).
 fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVariant>, Error> {
-    let Table {
-        files,
-        product_type: t,
-        codes,
-    } = t;
+    let Table { files, versions } = t;
     let folder = files.folder();
     let key = |set: &FlashSet| -> Key {
         let packs = (set.ppm.file.clone(), set.content.file.clone());
         (set.mcu.file.clone(), packs.0, packs.1, engine_of(set))
     };
 
-    // the rows: every product code of this product
     let mut entries: BTreeMap<Key, Building> = BTreeMap::new();
-    for (code, v, set) in codes {
-        let complete = is_whole(&set);
-        let e = entries.entry(key(&set)).or_insert_with(|| Building {
-            rows: Vec::new(),
-            version: v.image_file_version.clone().or_else(|| t.image_file_version.clone()),
-            complete,
-            nai: nai_of(&set),
-        });
-        e.complete &= complete;
-        e.rows.push(VariantRow {
-            code,
-            group: v.description,
-        });
-    }
-
-    // the language packs no code names: by letter, the content pack of the same letter with each
-    let named: BTreeSet<String> = entries
-        .keys()
-        .filter_map(|(_, ppm, _, _)| ppm.as_deref().map(str::to_ascii_lowercase))
-        .collect();
-    let letters = t
-        .pack_template()
-        .map(|tpl| template_ids(&tpl, files.all.iter().map(|(n, _, _)| n.as_str())))
-        .unwrap_or_default();
     let mut by_letter: Vec<(Key, Building)> = Vec::new();
-    for l in letters {
-        let set = resolve(&t, None, &VariantSelector::Letter(l), &folder);
-        let k = key(&set);
-        if k.1.as_deref().is_none_or(|p| named.contains(&p.to_ascii_lowercase())) || entries.contains_key(&k) {
-            continue;
-        }
-        let complete = is_whole(&set);
-        by_letter.push((
-            k,
-            Building {
+    for VersionRows { product_type: t, codes } in versions {
+        // the rows: every product code of this product; one that names its files whole lays the same for each version
+        let before: BTreeSet<Key> = entries.keys().cloned().collect();
+        for (code, v, set) in codes {
+            let k = key(&set);
+            if before.contains(&k) {
+                continue;
+            }
+            let complete = is_whole(&set);
+            let e = entries.entry(k).or_insert_with(|| Building {
                 rows: Vec::new(),
-                version: t.image_file_version.clone(),
+                version: v.image_file_version.clone().or_else(|| t.image_file_version.clone()),
                 complete,
                 nai: nai_of(&set),
-            },
-        ));
+            });
+            e.complete &= complete;
+            e.rows.push(VariantRow {
+                code,
+                group: v.description,
+            });
+        }
+
+        // the language packs no code names: by letter, the content pack of the same letter with each
+        let named: BTreeSet<String> = entries
+            .keys()
+            .filter_map(|(_, ppm, _, _)| ppm.as_deref().map(str::to_ascii_lowercase))
+            .collect();
+        let letters = t
+            .pack_template()
+            .map(|tpl| template_ids(&tpl, files.all.iter().map(|(n, _, _)| n.as_str())))
+            .unwrap_or_default();
+        for l in letters {
+            let set = resolve(&t, None, &VariantSelector::Letter(l), &folder);
+            let k = key(&set);
+            if k.1.as_deref().is_none_or(|p| named.contains(&p.to_ascii_lowercase())) || entries.contains_key(&k) {
+                continue;
+            }
+            let complete = is_whole(&set);
+            by_letter.push((
+                k,
+                Building {
+                    rows: Vec::new(),
+                    version: t.image_file_version.clone(),
+                    complete,
+                    nai: nai_of(&set),
+                },
+            ));
+        }
     }
 
     // each distinct pack read once, and each main image an enciphered pack needs

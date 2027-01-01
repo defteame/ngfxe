@@ -12,7 +12,7 @@
 use ngfxe_bytes::Memory;
 use ngfxe_fw_core::Error;
 use ngfxe_fw_core::ctx::DefaultCtx;
-use ngfxe_fw_facade::package::{PackageVariant, variants};
+use ngfxe_fw_facade::package::{PackageVariant, type_stated, variants};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
@@ -237,6 +237,53 @@ fn the_files_unpacked_into_an_archive_list_the_same_variants() {
 fn packs_of_the_other_byte_order_list_the_same_variants() {
     check(&listing(installer(Order::Little), "AB-12_DP.exe").unwrap());
     check(&listing(unpacked_zip(Order::Little), "unpacked.zip").unwrap());
+}
+
+/// A package says whose it is by its type file wherever that lies, with no product asked for.
+#[test]
+fn a_package_states_its_type_from_a_folder_of_its_own() {
+    let of = |bytes: Vec<u8>| {
+        let s = Session::new(Config::default(), HostServices::default()).unwrap();
+        let d = DefaultCtx::default();
+        let root = s.open_source(Memory::source(bytes), "x.zip", &d.ctx()).unwrap();
+        type_stated(&s, root, &d.ctx()).unwrap()
+    };
+    let stated = Some(("AB-12".to_owned(), Some("01.00".to_owned())));
+    assert_eq!(of(unpacked_zip(Order::Big)), stated);
+    assert_eq!(of(installer(Order::Big)), stated);
+    let none = zip::Entry {
+        name: "notes/settings.ini".to_owned(),
+        data: b"[Window]\r\nLeft=1\r\n".to_vec(),
+        method: zip::Method::Stored,
+    };
+    assert_eq!(of(zip::build(&[none], &[])), None);
+}
+
+/// Another version's files under the same names but for the version are its table too, by the same product codes; a main
+/// image of a version without its packs is none.
+#[test]
+fn another_version_s_files_beside_the_table_s_are_read_by_it() {
+    let mut all = files(Order::Big);
+    let another: Vec<(String, Vec<u8>)> = all
+        .iter()
+        .filter(|(n, _)| n.starts_with("ab12_01.00"))
+        .map(|(n, b)| (n.replace("01.00", "02.50"), b.clone()))
+        .collect();
+    all.extend(another);
+    all.push(("ab12_03.000".to_owned(), vec![0xA5; 64]));
+    let set = all.into_iter().map(|(n, b)| IsFile::new(&n, 0, b, true)).collect();
+    let v = listing(installer_b(&build(&IsSetSpec::new(&[""], set))).bytes, "x.exe").unwrap();
+    let (own, other): (Vec<PackageVariant>, Vec<PackageVariant>) =
+        v.into_iter().partition(|e| e.mcu.as_deref() == Some("ab12_01.000"));
+    check(&own);
+    assert!(
+        other
+            .iter()
+            .all(|e| (e.mcu.as_deref(), e.version.as_deref()) == (Some("ab12_02.500"), Some("02.50")))
+    );
+    let codes = |v: &[PackageVariant]| v.iter().map(|e| (e.code.clone(), e.complete)).collect::<Vec<_>>();
+    assert_eq!(codes(&other), codes(&own));
+    assert_eq!(other[0].ppm.as_deref(), Some("ab12_02.50a"));
 }
 
 /// A phone with an application engine: each product code names the engine's files whole and no pack. The codes that lay
