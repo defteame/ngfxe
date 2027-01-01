@@ -116,6 +116,7 @@ impl From<OptionsV6> for SessionOptions {
                 lcd: v.board.lcd,
                 fitted: Vec::new(),
                 usb_cable: false,
+                stereo_headset: false,
             },
             net: v.net.into(),
             sim: v.sim,

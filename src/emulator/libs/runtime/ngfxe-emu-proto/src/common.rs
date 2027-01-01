@@ -81,9 +81,9 @@ pub struct PlugAt {
 
 impl PlugAt {
     /// The plugs a replay log records, as (connector, accessory), each by its index: format 10's three, then format
-    /// 16's five identified accessories at the Pop-Port, then format 19's dedicated headset jack, then the USB cable,
-    /// of a log that names its option (`saved::named`).
-    pub const RECORDED: [(&'static str, &'static str); 10] = [
+    /// 16's five identified accessories at the Pop-Port, then format 19's dedicated headset jack, then the USB cable
+    /// and a stereo headset, each of a log that names its option (`saved::named`).
+    pub const RECORDED: [(&'static str, &'static str); 11] = [
         ("charger-jack", "charger"),
         ("pop-port", "headset"),
         ("sim", "sim-card"),
@@ -94,6 +94,7 @@ impl PlugAt {
         ("pop-port", "music-stand"),
         ("headset-jack", "headset"),
         ("pop-port", "usb-cable"),
+        ("pop-port", "stereo-headset"),
     ];
 
     /// The accessory `accessory` at the connector `connector`.
@@ -129,11 +130,12 @@ enum Recorded {
     MusicStand,
     HeadsetJack,
     UsbCable,
+    StereoHeadset,
 }
 
 impl Recorded {
     /// In [`PlugAt::RECORDED`]'s order.
-    const ALL: [Recorded; 10] = [
+    const ALL: [Recorded; 11] = [
         Recorded::Charger,
         Recorded::Headset,
         Recorded::SimCard,
@@ -144,6 +146,7 @@ impl Recorded {
         Recorded::MusicStand,
         Recorded::HeadsetJack,
         Recorded::UsbCable,
+        Recorded::StereoHeadset,
     ];
 }
 

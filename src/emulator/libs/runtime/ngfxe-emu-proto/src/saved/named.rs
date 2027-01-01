@@ -88,11 +88,21 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // a board that takes a USB cable: its session may hold the cable's `Command::Plug`
     Named {
         name: "board.usb-cable",
         get: |o| o.board.usb_cable.then(|| put(&true)).flatten(),
         set: |o, b| {
             o.board.usb_cable = take(b)?;
+            Some(())
+        },
+    },
+    // a board that takes the stereo headset, likewise
+    Named {
+        name: "board.stereo-headset",
+        get: |o| o.board.stereo_headset.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.board.stereo_headset = take(b)?;
             Some(())
         },
     },
@@ -238,17 +248,23 @@ mod tests {
         );
     }
 
+    /// The options of a build from before the option `name`.
+    fn before(name: &str) -> Vec<Named> {
+        let rows: Vec<Named> = NAMED
+            .iter()
+            .filter(|r| r.name != name)
+            .map(|r| Named { ..*r })
+            .collect();
+        assert_eq!(rows.len() + 1, NAMED.len());
+        rows
+    }
+
     /// A build from before the kept mailbox knows the mail service and not the record that puts a mailbox back: it
     /// refuses such a log at its header, by the option's name.
     #[test]
     fn a_build_before_the_kept_mailbox_refuses_its_log_by_name() {
         let name = "net.mailbox";
-        let before: Vec<Named> = NAMED
-            .iter()
-            .filter(|r| r.name != name)
-            .map(|r| Named { ..*r })
-            .collect();
-        assert_eq!(before.len() + 1, NAMED.len());
+        let before = before(name);
         let mut o = SessionOptions::default();
         o.net.cell.mail = true;
         let with_mail = entries(NAMED, &o);
@@ -258,6 +274,25 @@ mod tests {
         assert_eq!(kept, vec![entry("net.mail", &[1]), entry(name, &[1])]);
         assert_eq!(
             apply(&before, &mut SessionOptions::default(), &kept),
+            Err(ProtoError::UnknownOption(String::from(name)))
+        );
+    }
+
+    /// A build from before the stereo headset's record knows the USB cable's: it refuses the log of a board that takes
+    /// both by the headset's name, and reads on where a board takes the cable alone.
+    #[test]
+    fn a_build_before_the_stereo_headset_refuses_its_log_by_name() {
+        let name = "board.stereo-headset";
+        let before = before(name);
+        let mut o = SessionOptions::default();
+        o.board.usb_cable = true;
+        let cable = entries(NAMED, &o);
+        assert_eq!(apply(&before, &mut SessionOptions::default(), &cable), Ok(()));
+        o.board.stereo_headset = true;
+        let both = entries(NAMED, &o);
+        assert_eq!(both, vec![entry(name, &[1]), entry("board.usb-cable", &[1])]);
+        assert_eq!(
+            apply(&before, &mut SessionOptions::default(), &both),
             Err(ProtoError::UnknownOption(String::from(name)))
         );
     }

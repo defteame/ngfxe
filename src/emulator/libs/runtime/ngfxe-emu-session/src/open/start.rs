@@ -481,6 +481,9 @@ fn replay_header(
         .surface
         .connector("pop-port")
         .is_some_and(|c| c.plug("usb-cable").is_some());
+    // it names itself and has no plug key, so the board's own description tells it
+    options.board.stereo_headset = ngfxe_desc::connector::find(a.resolved.board.connectors, "pop-port")
+        .is_some_and(|c| c.option("stereo-headset").is_some());
     ReplayHeader {
         headset_jack: a.surface.connector("headset-jack").is_some(),
         options,

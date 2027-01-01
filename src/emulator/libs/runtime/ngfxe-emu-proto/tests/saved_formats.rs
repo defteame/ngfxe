@@ -1715,6 +1715,36 @@ fn a_usb_cable_is_recorded_in_a_log_that_names_it() {
     assert_eq!(decode_replay(&log).unwrap(), (header, vec![record]));
 }
 
+/// The stereo headset has the number after the cable's. The phone that takes it takes the cable too, and its log names
+/// both, in the names' order.
+#[test]
+fn a_stereo_headset_is_recorded_in_a_log_that_names_it() {
+    use ngfxe_emu_proto::{PlugAction, PlugAt};
+
+    let (mut header, _) = kept_log();
+    let records = [PlugAction::In, PlugAction::Out].map(|action| ReplayRecord {
+        epoch: 0,
+        step: 4_096,
+        entry: ReplayEntry::Command(Command::Plug {
+            what: PlugAt::new("pop-port", "stereo-headset"),
+            action,
+        }),
+    });
+    header.options.board.usb_cable = true;
+    header.options.board.stereo_headset = true;
+    let log = log_of(&header, &records);
+    assert_eq!(log[4..6], 23u16.to_le_bytes());
+    let named = b"\x02\x14board.stereo-headset\x01\x01\x0fboard.usb-cable\x01\x01";
+    assert!(
+        log.windows(named.len()).any(|w| w == named),
+        "a build that does not know the headset refuses the log by this name"
+    );
+    assert!(log.ends_with(&[
+        0x00, 0x80, 0x20, 0x00, 0x02, 0x0A, 0x01, 0x00, 0x80, 0x20, 0x00, 0x02, 0x0A, 0x02
+    ]));
+    assert_eq!(decode_replay(&log).unwrap(), (header, records.to_vec()));
+}
+
 /// A session whose phone restarts by its own reset says so in its log, so a replay of it does too; a log from before
 /// names nothing, and its replay halts where the session did.
 #[test]

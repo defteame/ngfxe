@@ -47,7 +47,8 @@ pub static CATALOGUE: Catalogue = Catalogue {
 };
 
 /// Products the hosted factory can build, including those offered only on dev.
-/// This catalogue is for reading image pins. Apps and the ordinary generators use [`CATALOGUE`].
+/// This catalogue is for reading image pins, and for a test that holds a fact in every family, whatever its own build
+/// enables. Apps and the ordinary generators use [`CATALOGUE`].
 #[cfg(feature = "hosted-images")]
 pub static IMAGE_CATALOGUE: Catalogue = Catalogue {
     families: &[

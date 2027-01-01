@@ -140,6 +140,9 @@ pub struct BoardOptions {
     /// then be put in or taken out while it runs, so its log holds this by name (`saved::named`).
     #[serde(skip)]
     pub usb_cable: bool,
+    /// The board takes the stereo headset that names itself on the Pop-Port's line: set and held likewise.
+    #[serde(skip)]
+    pub stereo_headset: bool,
 }
 
 /// An accessory with a model, fitted at a connector when the phone is made (`--fit CONNECTOR=ACCESSORY`;

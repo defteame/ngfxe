@@ -157,6 +157,8 @@ ngfxe-part-trace.workspace = true
 ngfxe-dsp-hle-mdi = { workspace = true, features = ["trial"] }
 ngfxe-phonet.workspace = true
 ngfxe-um.workspace = true
+# every family's boards, also those the build leaves out, whose accessories a replay log records (`copies`)
+ngfxe-catalogue = { workspace = true, features = ["hosted-images"] }
 # the image writer, checked against the laid dies' golden
 ngfxe-fw-write.workspace = true
 # step counts as `ngfxe run` reads them, and the scenario language's STEP checked against it

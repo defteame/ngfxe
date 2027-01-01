@@ -10,10 +10,11 @@
 use ngfxe_catalogue::corrections::digests_before;
 use ngfxe_emu_core::Node as _;
 use ngfxe_emu_core::surface::{PhoneIo, ReportAsk};
-use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry};
-use ngfxe_emu_proto::common::{HostPath, MediaSlot, PoseId, RtcState};
-use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
+use ngfxe_emu_proto::api::{BlobKind, Command, Event, ReplayEntry, ReplayRecord};
+use ngfxe_emu_proto::common::{HostPath, MediaSlot, PlugAction, PlugAt, PoseId, RtcState};
+use ngfxe_emu_proto::options::{DspChoice, Fitted, ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::Scene;
+use ngfxe_emu_proto::{decode_replay, encode_replay_header, encode_replay_record};
 use ngfxe_emu_session::dsp::{self, DspRequest};
 use ngfxe_emu_session::open::media::media_beside;
 use ngfxe_emu_session::open::program_asks;
@@ -24,11 +25,19 @@ use ngfxe_emu_testkit::synthetic;
 /// The identity block of the modem's image: its version, its date, its designator.
 const IDENTITY: &[u8] = b"V 4.55.01\n06-10-2005\nRA-2\n(c) Nokia.\0";
 
+/// The same of the 7710's.
+const IDENTITY_7710: &[u8] = b"V2.300\n08-06-05\nRM-12\n7710\n(c) Nokia.\0";
+
 /// The synthetic program with the 9500's identity block after it.
 fn image() -> Vec<u8> {
+    image_of(IDENTITY)
+}
+
+/// The synthetic program with `identity` after it.
+fn image_of(identity: &[u8]) -> Vec<u8> {
     let mut image = synthetic::synthetic_image();
     image.resize(image.len().next_multiple_of(4), 0xFF);
-    image.extend_from_slice(IDENTITY);
+    image.extend_from_slice(identity);
     image
 }
 
@@ -306,6 +315,58 @@ fn the_app_gives_a_new_phone_the_clock_its_first_start_left() {
         assert_eq!(s.rtc(), RtcState { har: 31, ..left });
         assert_eq!(s.replay_header().rtc, None);
     }
+}
+
+/// Both phones take a USB cable, and the 7710 alone a headset that names itself: each log names what its phone takes,
+/// and the 7710's holds the headset put in and pulled out.
+#[test]
+fn the_log_holds_a_stereo_headset_where_the_phone_takes_one() {
+    let board = open(None).replay_header().options.board;
+    assert_eq!((board.usb_cable, board.stereo_headset), (true, false));
+
+    let (mut o, mut inputs) = asked(None, SessionInputs::default());
+    inputs.image = Some(Ok(image_of(IDENTITY_7710)));
+    o.board.fitted = vec![Fitted::new("pop-port", "empty")];
+    let mut s = Session::open(o, inputs).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let header = s.replay_header();
+    let board = &header.options.board;
+    assert_eq!((board.usb_cable, board.stereo_headset), (true, true));
+
+    let headset = PlugAt::new("pop-port", "stereo-headset");
+    for (action, there) in [(PlugAction::In, Some("stereo-headset")), (PlugAction::Out, None)] {
+        s.command(Command::Plug {
+            what: headset.clone(),
+            action,
+        });
+        let _ = s.run(GuestDuration::Steps(50_000));
+        assert!(
+            s.attached().contains(&("pop-port", there)),
+            "{action:?}: {:?}",
+            s.attached()
+        );
+    }
+    let mut ev = Vec::new();
+    s.drain_events(&mut ev);
+    let records: Vec<ReplayRecord> = ev
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Replay(r) => Some(r),
+            _ => None,
+        })
+        .collect();
+    let moves: Vec<PlugAction> = records
+        .iter()
+        .filter_map(|r| match &r.entry {
+            ReplayEntry::Command(Command::Plug { what, action }) if *what == headset => Some(*action),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(moves, [PlugAction::In, PlugAction::Out]);
+    let mut log = encode_replay_header(&header).expect("the header");
+    for r in &records {
+        log.extend(encode_replay_record(r).expect("a record"));
+    }
+    assert_eq!(decode_replay(&log).expect("the log"), (header, records));
 }
 
 /// Both nodes' translators go from one session to the next as one value, and their records as one store; another

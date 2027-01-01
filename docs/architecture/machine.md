@@ -324,9 +324,10 @@ tells when and in which time zone each session ran. Format 22 adds, after the ti
 settings by itself (`CellOptions::settings`): so the apps start a phone that has had them. Format 23 adds a list of
 options by name after that, so an option added later needs a name and no new format. A log names an option only where it
 differs from what earlier logs ran with, and a build that does not know the name refuses the log by it. A log of a
-board that takes a USB cable names that, as it may hold the cable's plug. A log of the apps names that the network's
-clock may be set anew (`CellOptions::clock_again`): after the phone stood still it holds the computer's clock and time
-zone again, and once more where the phone is paged for them. The writer chooses the oldest format that holds the session.
+board that takes a USB cable names that, as it may hold the cable's plug, and a log of the 7710 names its stereo headset
+likewise. A log of the apps names that the network's clock may be set anew (`CellOptions::clock_again`): after the phone
+stood still it holds the computer's clock and time zone again, and once more where the phone is paged for them. The
+writer chooses the oldest format that holds the session.
 
 `ngfxe run --replay LOG` reproduces an interactive session exactly. Its RTC starts from the state the header pins: the
 `--rtc` file the options name, which a kept phone keeps on after the session, is neither read nor written, and `--rtc`
