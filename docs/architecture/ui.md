@@ -1048,6 +1048,7 @@ The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) a
    - Every toast has its close at its top end, in every window and under every pointer. It is the kit's ghost × named
      *Close*, in a room kept for it beside the words. It closes the toast at once, as a swipe does (a swipe a pointer
      cannot tell). The toast's own action stays beside the words.
+   - A screenshot that an app saved is said with its place, by a toast where the window has no hint line.
    - That the page started a phone again by itself is no toast. The bar says it for a moment, a phone's bar over its
      meters. Where the bar stands along the side it is said beside the phone, or not at all where there is no room.
      The phone neither moves nor changes its size for it (`stage/BackNote.tsx`).

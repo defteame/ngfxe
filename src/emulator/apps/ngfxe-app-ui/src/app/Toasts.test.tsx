@@ -372,6 +372,34 @@ describe("the toasts", () => {
     off();
   });
 
+  it("say a screenshot an app saved, and where, on a window without the hint line", async () => {
+    clearRecentNotices();
+    const taken = (h: Harness, place: string) => {
+      act(() => {
+        h.store.getState().showNotice({ text: `Screenshot: ${place}`, error: false });
+      });
+    };
+    // a computer's window says it on the hint line
+    const wide = await runningStore();
+    const { unmount } = renderIn(wide, <Toasts />);
+    taken(wide, "screenshots/screen-1.png");
+    expect(wide.store.getState().notice?.text).toBe("Screenshot: screenshots/screen-1.png");
+    await wait(50);
+    expect(screen.queryByText("Screenshot saved")).toBeNull();
+    unmount();
+    // a phone's has none
+    screenOf(390, true);
+    const h = await phone();
+    taken(h, "Pictures/ngfxe/screen-2.png");
+    const said = (await screen.findByText("Pictures/ngfxe/screen-2.png")).closest("[data-sonner-toast]");
+    expect(said).toHaveTextContent("Screenshot saved");
+    // the next one in its place
+    taken(h, "Pictures/ngfxe/screen-3.png");
+    expect(await screen.findByText("Pictures/ngfxe/screen-3.png")).toBeTruthy();
+    expect(screen.queryByText("Pictures/ngfxe/screen-2.png")).toBeNull();
+    expect(screen.getAllByText("Screenshot saved")).toHaveLength(1);
+  });
+
   it("say a snapshot the browser's storage refused in its file's place: one toast, the true one", async () => {
     clearRecentNotices();
     const h = await phone();

@@ -26,6 +26,11 @@ describe("a notice's subject", () => {
     expect(noticeSubject("+15550123 hears the busy tone: the phone is in a call")).toBeNull();
   });
 
+  it("is a screenshot an app saved, or could not put where it belongs", () => {
+    expect(noticeSubject("Screenshot: Pictures/ngfxe/screen-20270101-120000.png")).toBe("screenshot");
+    expect(noticeSubject("Screenshot: in the phone's folder alone (no room)")).toBe("screenshot");
+  });
+
   it("is the snapshot where the storage refused it, not where it was saved", () => {
     expect(noticeSubject("The snapshot went only to your downloads: this browser's storage is full")).toBe("snapshot");
     expect(noticeSubject("Snapshot saved")).toBeNull();

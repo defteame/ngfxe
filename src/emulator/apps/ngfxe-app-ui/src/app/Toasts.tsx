@@ -2,6 +2,7 @@
 // Toasts, for what would otherwise pass unseen:
 // - a file handed to the browser (a snapshot, a screenshot, an exported phone): *Sent to your downloads*, never *Saved*,
 //   since the browser says nothing of what became of it (it may ask where, or refuse);
+// - a screenshot an app saved, and where, on a window with no hint line to say it;
 // - an error the launcher's line or the phone's hint line says while the person looks elsewhere;
 // - the core's answer to a command just given (a text message, a call, a hang-up, the operator's settings), for as long
 //   as its words take to read, or the phone's own answer to one, which comes later (what its user said to a position
@@ -61,7 +62,7 @@ import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_SAID_MS, NO_OUTPUT, outputToast } from "../model/status/heldWords";
 import { LEFT_OUT, LEFT_OUT_WHY } from "../model/status/leftOutWords";
 import { ringsFor } from "../model/status/calls";
-import { noticeSubject } from "../model/status/noticeSubject";
+import { noticeSubject, SCREENSHOT_AT } from "../model/status/noticeSubject";
 import { STORAGE_UNSAVED } from "../model/status/storageWords";
 import { useShellLayout } from "../shared/layout/ShellProvider";
 
@@ -121,6 +122,9 @@ const SAME_STEP_MS = 250;
 
 /** A file handed to the browser: its toast's first line. */
 const SENT = "Sent to your downloads";
+
+/** A screenshot an app saved: its toast's first line, over its place. */
+const SCREENSHOT_SAVED = "Screenshot saved";
 
 /** A screenshot's file, as the core names it. */
 const SCREENSHOT = /^screen-.*\.png$/;
@@ -359,10 +363,18 @@ export function Toasts() {
           }, 0);
           errors.add(t);
         } else {
-          // its subject working again: the error that said it could not, gone
-          if (subject !== null) toast.dismiss(subjectToast(subject));
           const at = Date.now();
-          if (saved !== null && at - saved <= ONE_EVENT_MS) {
+          const sent = saved !== null && at - saved <= ONE_EVENT_MS;
+          // nothing else on a page without the hint line shows that a screenshot was taken
+          if (subject === "screenshot" && !sent && !hinted.current) {
+            toast.success(SCREENSHOT_SAVED, {
+              id: subjectToast(subject),
+              description: n.text.slice(SCREENSHOT_AT.length),
+            });
+          }
+          // its subject working again: the error that said it could not, gone
+          else if (subject !== null) toast.dismiss(subjectToast(subject));
+          if (sent) {
             store.getState().clearNotice(n.id);
             saved = null;
           } else said = { id: n.id, at };

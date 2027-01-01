@@ -6,14 +6,17 @@
 // the files of a running phone that its browser deleted: said once, with *Export phone instance…*, until the phone stops.
 // And entries that wait for the phone's next synchronisation: untrue once that is under way. And a snapshot that did not
 // load into the running phone: said until one loads, or that phone stops or starts again. And a call on its way to the
-// phone: said until it rings (`./calls.ts`).
+// phone: said until it rings (`./calls.ts`). And a screenshot, whose place a toast says where no bar does.
 
 import { FILES_DELETED } from "./storageWords";
 
 /** A notice's subject: the live camera, the live microphone, a snapshot that is in the downloads alone, the running
  *  phone's files its browser deleted, entries that wait for the phone's next synchronisation, a snapshot loaded into
- *  the running phone, or a call on its way to it. */
-export type NoticeSubject = "camera" | "microphone" | "snapshot" | "gone" | "sync" | "load" | "call";
+ *  the running phone, a call on its way to it, or a screenshot. */
+export type NoticeSubject = "camera" | "microphone" | "snapshot" | "gone" | "sync" | "load" | "call" | "screenshot";
+
+/** How the host's notice of a screenshot begins, before the place of its file or why it has none there. */
+export const SCREENSHOT_AT = "Screenshot: ";
 
 /** The subject a core notice's words name, if any. */
 export function noticeSubject(text: string): NoticeSubject | null {
@@ -22,6 +25,7 @@ export function noticeSubject(text: string): NoticeSubject | null {
   if (/^(Snapshot (not )?loaded\b|This snapshot can't be loaded\b)/.test(text)) return "load";
   if (text.startsWith("The snapshot went only to your downloads")) return "snapshot";
   if (text.startsWith("Call from ")) return "call";
+  if (text.startsWith(SCREENSHOT_AT)) return "screenshot";
   if (text.endsWith("when it next synchronises.")) return "sync";
   if (/\bcamera\b/i.test(text)) return "camera";
   if (/\bmicrophone\b/i.test(text)) return "microphone";
