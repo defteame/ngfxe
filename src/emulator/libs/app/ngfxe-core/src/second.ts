@@ -560,14 +560,10 @@ class Second implements Shows {
   }
 }
 
-/** The parts of a phone with several that may have a second worker, as the page asked for them: its modem's DSP. With
- *  its application engine's there too a page holds some hundred megabytes more: that one has a worker only where the
- *  page names it or wants three threads. */
-export const partsOf = (second: boolean | SecondPart, threads?: 2 | 3): number[] => {
-  if (second === "engine") return [1];
-  if (second === true && threads === 3) return [0, 1];
-  return second === false ? [] : [0];
-};
+/** The parts of a phone with several that may have a second worker, where the page wants any: its modem's DSP. Its
+ *  application engine's stays in the core's worker, also where the page names it or wants three threads: the phone's
+ *  session keeps it there (`ngfxe-emu-session`'s `open/start.rs`). */
+export const partsOf = (second: boolean | SecondPart): number[] => (second === false ? [] : [0]);
 
 /** How a family's phones have their second workers. */
 export interface SecondWays {

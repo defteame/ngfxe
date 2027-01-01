@@ -42,8 +42,8 @@ mod tests {
         }
     }
 
-    /// The modem's part of a phone of several nodes gets a thread by the count of processors, its engine's only where
-    /// the number is fixed; on Android neither does.
+    /// The modem's part of a phone of several nodes gets a thread by the count of processors, its engine's
+    /// none, whatever number is fixed; on Android neither does.
     #[test]
     fn a_phone_of_several_nodes_has_no_thread_more_on_android() {
         let here = Computer {
@@ -58,7 +58,7 @@ mod tests {
             "{here:?}"
         );
         let three = Computer { fixed: Some(3), ..here };
-        assert_eq!([engine, modem, one].map(|p| three.most(p)), [2, 1, 1]);
+        assert_eq!([engine, modem, one].map(|p| three.most(p)), [1, 1, 1]);
         assert!(three.any());
     }
 }

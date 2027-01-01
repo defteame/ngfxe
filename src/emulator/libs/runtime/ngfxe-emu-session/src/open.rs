@@ -41,7 +41,7 @@ use header::{header, refused};
 pub use late::handset;
 pub use late::program_asks;
 use late::{clock_left, cover_suite, dsp_setup, fit, late, session_asks, upp_options, world_options};
-pub(crate) use start::apply_speed;
+pub(crate) use start::{apply_speed, at_home};
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;

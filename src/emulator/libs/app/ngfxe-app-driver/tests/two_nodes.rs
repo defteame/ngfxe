@@ -447,6 +447,34 @@ fn it_runs_on_as_many_threads_as_the_computer_has_cores_for() {
     }
 }
 
+/// With three threads fixed and its switch given by name the engine's DSP stays on the main one, as with two, and the log
+/// says so.
+#[test]
+fn three_threads_are_two_for_the_engine_s_dsp_stays_on_the_main_one() {
+    let dir = TempDir::new("two-nodes-three").expect("a scratch directory");
+    for fixed in [2, 3] {
+        let mut h = Watching {
+            computer: Some(Computer {
+                cores: 8,
+                fixed: Some(fixed),
+                several: true,
+            }),
+            ..Watching::default()
+        };
+        let mut launch = launch(Path::new("final.nor"), synthetic_die(), None, &dir);
+        launch.inputs.speed = vec![(String::from("app-two-cores"), true)];
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(launch, &mut h).unwrap());
+        slice(&mut p, &mut h);
+        let set = |name| p.session().speed().iter().any(|(s, on)| s == name && *on);
+        assert_eq!(["two-cores", "app-two-cores"].map(set), [true, false], "{fixed}");
+        assert_eq!(
+            h.threads(),
+            ["threads   2 of 3: the engine's DSP runs on the main thread"],
+            "{fixed}"
+        );
+    }
+}
+
 /// The files of a phone whose drive is still to be made: one erased unit, handed over once.
 #[test]
 fn a_drive_not_made_yet_is_an_erased_unit() {

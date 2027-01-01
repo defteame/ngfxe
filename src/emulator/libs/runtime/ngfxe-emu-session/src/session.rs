@@ -794,8 +794,9 @@ impl Session {
     }
 
     /// Turns the speed switch `name` on or off on every node that has it, now and again after every load; false where
-    /// none has. The machine is the same either way.
+    /// none has. The machine is the same either way. An application engine's DSP stays on the main thread.
     pub fn set_speed(&mut self, name: &str, on: bool) -> bool {
+        let (name, on) = crate::open::at_home(name, on);
         let mut taken = false;
         for n in self.assembled.machine.nodes_mut() {
             taken |= PhoneIo::set_speed(n, name, on);

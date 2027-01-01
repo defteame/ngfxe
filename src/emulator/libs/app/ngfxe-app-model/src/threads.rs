@@ -14,7 +14,8 @@
 use core::fmt;
 
 /// The speed switches that put a part of a phone on a thread of its own, in the order the parts get one where there are
-/// fewer threads than parts: the modem's DSP or a phone's only one, then the application engine's.
+/// fewer threads than parts: the modem's DSP or a phone's only one, then the application engine's. The engine's stays on
+/// the main thread for now, whatever a person fixes (`ngfxe-emu-session`'s `open/start.rs` says why).
 pub const PARTS: [&str; 2] = ["two-cores", "app-two-cores"];
 
 /// The most threads a phone can use: the main one and one for each of [`PARTS`].
@@ -110,7 +111,7 @@ impl Lent {
 pub struct Computer {
     /// Its logical processors.
     pub cores: usize,
-    /// The number of threads a person fixed (1 to [`MOST`]): as many run then, whatever the computer's count.
+    /// The number of threads a person fixed (1 to [`MOST`]): as many run then, whatever the computer's count; 3 is as 2.
     pub fixed: Option<u8>,
     /// Whether phones of several nodes have been measured on this kind of system.
     pub several: bool,
@@ -130,7 +131,7 @@ impl Computer {
     #[must_use]
     pub fn most(self, Parts { count, joined }: Parts) -> u8 {
         if let Some(n) = self.fixed {
-            return n.saturating_sub(1).min(count);
+            return u8::from(n > 1).min(count);
         }
         let has = |wanted| u8::from(self.cores >= wanted).min(count);
         match (joined, self.several) {
@@ -218,6 +219,7 @@ impl fmt::Display for Threads {
             Some(Why::System) => ": not measured on this system",
             Some(Why::Lost) => ": a thread ended",
             Some(Why::Memory) => ": the page can't share memory",
+            Some(Why::Off) if self.run == 2 => ": the engine's DSP runs on the main thread",
             Some(Why::Off) => ": switched off",
             Some(Why::Waits) => ": not started yet",
         })
@@ -301,9 +303,9 @@ mod tests {
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
                 "1 of 3: the computer has too few processor cores",
-                "2 of 3: switched off",
-                "2 of 3: switched off",
-                "2 of 3: switched off",
+                "2 of 3: the engine's DSP runs on the main thread",
+                "2 of 3: the engine's DSP runs on the main thread",
+                "2 of 3: the engine's DSP runs on the main thread",
             ]
         );
         assert_eq!(
@@ -347,7 +349,11 @@ mod tests {
             };
             assert_eq!(
                 [1, 2, 3].map(|n| words(at(n), joined(2), 0)),
-                ["1 of 3: switched off", "2 of 3: switched off", "3 of 3"],
+                [
+                    "1 of 3: switched off",
+                    "2 of 3: the engine's DSP runs on the main thread",
+                    "2 of 3: the engine's DSP runs on the main thread"
+                ],
                 "{cores}"
             );
             for one in [alone(1), joined(1)] {
@@ -381,8 +387,7 @@ mod tests {
             fixed: Some(3),
             ..desktop(2)
         };
-        assert_eq!(words(three, joined(2), 1), "2 of 3: a thread ended");
-        assert_eq!(words(three, joined(2), 2), "1 of 3: a thread ended");
+        assert_eq!(words(three, joined(2), 1), "1 of 3: a thread ended");
     }
 
     #[test]
@@ -398,7 +403,10 @@ mod tests {
             fixed: Some(3),
             ..system
         };
-        assert_eq!(words(three, joined(2), 0), "3 of 3");
+        assert_eq!(
+            words(three, joined(2), 0),
+            "2 of 3: the engine's DSP runs on the main thread"
+        );
         assert_eq!(words(three, joined(1), 0), "2 of 2");
     }
 
@@ -414,7 +422,11 @@ mod tests {
         assert_eq!(page(1, "lost"), "2 of 3: a thread ended");
         assert_eq!(page(0, "memory"), "1 of 3: the page can't share memory");
         assert_eq!(page(0, "off"), "1 of 3: switched off");
-        assert_eq!(page(1, ""), "2 of 3: switched off", "one part of the two alone");
+        assert_eq!(
+            page(1, ""),
+            "2 of 3: the engine's DSP runs on the main thread",
+            "one part of the two alone"
+        );
         assert_eq!(page(1, "waits"), "2 of 3: not started yet");
         assert_eq!(page(9, "cores"), "3 of 3", "never more than the phone can use");
     }

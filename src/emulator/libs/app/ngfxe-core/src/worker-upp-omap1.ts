@@ -22,7 +22,7 @@ startMakers(
     }),
 );
 const { second, threads } = workerConfig((self as unknown as { name?: string }).name);
-const parts = partsOf(second, threads);
+const parts = partsOf(second);
 if (parts.length !== 0) {
   secondCore(
     () =>

@@ -19,6 +19,7 @@ import {
   watchSecond,
 } from "../src/second.ts";
 import { Cores, type Why } from "../src/second-cores.ts";
+import { workerConfig } from "../src/worker/config.ts";
 import { installLocks } from "./locks.ts";
 
 /** `x`, which is there. */
@@ -399,12 +400,10 @@ describe("the line", () => {
     expect([a.free(), b.free()]).toEqual([true, false]);
   });
 
-  it("starts them for the parts the page asked for", () => {
-    expect(partsOf(true)).toEqual([0]);
-    expect(partsOf("modem")).toEqual([0]);
-    expect(partsOf("engine")).toEqual([1]);
-    expect(partsOf(false)).toEqual([]);
-    expect([2, 3].map((n) => partsOf(true, n as 2 | 3))).toEqual([[0], [0, 1]]);
+  it("starts one for the modem's DSP alone, whatever the page asked for", () => {
+    const asked = ["", " second=modem", " second=engine", " threads=2", " threads=3", " second=engine threads=3"];
+    for (const words of asked) expect(partsOf(workerConfig(`ngfxe${words}`).second), words).toEqual([0]);
+    expect(partsOf(workerConfig("ngfxe nosecond").second)).toEqual([]);
   });
 
   it("starts none for a part it is not to, on too small a computer, or again for a minute where no core was free", () => {

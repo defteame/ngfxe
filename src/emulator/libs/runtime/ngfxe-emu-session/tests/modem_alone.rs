@@ -162,6 +162,39 @@ fn each_node_has_its_speed_switches() {
     assert!(said.contains("mcu-xlat") && said.contains("quiet-access"), "{said}");
 }
 
+/// The application engine's DSP stays on the main thread whoever asks for more: as the apps open the phone, by the
+/// switch's name or a word of its tests', as a person sets it while the phone runs, and where a kept phone goes on. The
+/// modem's DSP may leave it.
+#[test]
+fn the_engine_s_dsp_stays_on_the_main_thread() {
+    /// Whether the DSPs of the modem and of the engine may run on another, by the switches the nodes were given: each
+    /// by its name or with a word behind it.
+    fn may_leave(s: &Session) -> [bool; 2] {
+        ["two-cores", "app-two-cores"].map(|part| s.speed().iter().any(|(name, on)| *on && name.starts_with(part)))
+    }
+    let app = |restore, asked_for: &[&str]| {
+        let speed = asked_for.iter().map(|n| (String::from(*n), true)).collect();
+        let more = SessionInputs {
+            speed,
+            ..SessionInputs::default()
+        };
+        let (o, inputs) = asked(restore, more);
+        Session::open_app(o, inputs).unwrap_or_else(|e| panic!("{:?}", e.lines))
+    };
+    assert_eq!(may_leave(&app(None, &[])), [true, false], "as the apps open it");
+    for name in ["app-two-cores", "app-two-cores.turns"] {
+        let mut s = app(None, &[name]);
+        assert_eq!(may_leave(&s), [true, false], "{name}");
+        assert!(s.set_speed(name, true));
+        assert_eq!(may_leave(&s), [true, false], "{name} as it runs");
+        let _ = s.run(GuestDuration::Steps(4_000_000));
+        let kept = s.schema().expect("the snapshot and its schema").0;
+        s.command(Command::LoadSnapshot(kept.clone()));
+        assert_eq!(may_leave(&s), [true, false], "{name}, loaded");
+        assert_eq!(may_leave(&app(Some(kept), &[name])), [true, false], "{name}, kept");
+    }
+}
+
 /// The camera is the application engine's: whatever it is given to see, the phone opens, the engine's camera sees it, and
 /// the modem's node, which has none, refuses nothing. A phone kept with a picture goes on from where it stood.
 #[test]

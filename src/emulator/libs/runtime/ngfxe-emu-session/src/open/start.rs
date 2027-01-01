@@ -95,6 +95,22 @@ fn taken_with_scenario(inputs: &SessionInputs) -> bool {
 /// The speed switch that turns a node's DSP translators on and off, where a node has one (the TIKU node's).
 const DSP_XLAT: &str = "dsp-xlat";
 
+/// The switch that lets an application engine's DSP run ahead on a thread of its own
+/// (`ngfxe_node_omap1::levers::TWO_CORES`); with a word behind a point it says how.
+const ENGINE_AHEAD: &str = "app-two-cores";
+
+/// The speed switch `name` as a session sets it where it is asked for `on` or off. An application engine's DSP runs on
+/// the main thread, whoever asks for more: on a thread of its own it does not do the same yet since its DMA's transfers
+/// take their time. Work of its DMA or its ports that falls due at the end of a run, or within the bundle it goes to
+/// sleep with, can come at another time there than on the main thread. The node's own tests and measurements turn it on
+/// at the node.
+pub(crate) fn at_home(name: &str, on: bool) -> (&str, bool) {
+    match name.strip_prefix(ENGINE_AHEAD) {
+        Some(how) if how.is_empty() || how.starts_with('.') => (ENGINE_AHEAD, false),
+        _ => (name, on),
+    }
+}
+
 /// Sets the speed switches ([`SessionInputs::speed`]) in order on the machine's nodes, each on every node that has it,
 /// through `PhoneIo::set_speed`. The first name no node has gives the refusal.
 pub(crate) fn apply_speed(a: &mut Assembled, list: &[(String, bool)]) -> Result<(), String> {
@@ -158,6 +174,10 @@ impl Session {
                     inputs.speed.push((String::from(name), true));
                 }
             }
+        }
+        for (name, on) in &mut inputs.speed {
+            let (to, stays) = at_home(name, *on);
+            (*name, *on) = (String::from(to), stays);
         }
         // what a new card holds, before a kept one is laid on it (`header`)
         let sim_made = b.assembled.machine.nodes().iter().find_map(PhoneIo::sim_card);

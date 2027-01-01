@@ -398,9 +398,9 @@ pub const FLAGS: &[Flag] = &[
                       computer has processor cores to spare, in a computer's Chromium browser and Firefox, on \
                       Android and in Safari for some phones only, elsewhere and with fewer cores if given; off, \
                       every one in the core's worker. Of a phone with two such parts, the modem's DSP where a core \
-                      is free for it, as with modem; the application engine's alone with engine, both with 3. A \
-                      number fixes how many threads the phone runs on, whatever the computer has free: 1 as off, 2 \
-                      or 3.",
+                      is free for it, as with modem; the application engine's stays in the core's worker, also with \
+                      engine or 3. A number fixes how many threads the phone runs on, whatever the computer has \
+                      free: 1 as off, 2 or 3 as 2.",
         ..flag(
             "core.second",
             Kind::Diagnostic,
