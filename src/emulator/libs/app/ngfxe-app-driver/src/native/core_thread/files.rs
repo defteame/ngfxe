@@ -2004,7 +2004,7 @@ mod tests {
         let scratch = TempDir::new("native-files-full").unwrap();
         let p = scratch.path().join("ab12-x");
         std::fs::create_dir_all(p.join(folder::MEDIA_DIR)).unwrap();
-        std::fs::write(p.join(folder::MEDIA_DIR).join(folder::NOR_FILE), b"die").unwrap();
+        folders::write_atomic(&p.join(folder::MEDIA_DIR).join(folder::NOR_FILE), b"die").unwrap();
         // a file that is always full
         let r = zip_into(&p, Path::new("/dev/full"), false, &[]);
         assert_eq!(r, Err("the disk is full".to_owned()));

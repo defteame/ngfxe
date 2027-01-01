@@ -150,6 +150,7 @@ impl PlaceFile for Unpacked {
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_app_shell::native::folders::write_atomic;
     use ngfxe_testkit::scratch::TempDir;
 
     use super::*;
@@ -184,7 +185,7 @@ mod tests {
         drop((a, b));
         assert_eq!(names(&at), 0);
         // what has a name all the same goes at the next start
-        std::fs::write(at.join("1-0"), b"left").unwrap();
+        write_atomic(&at.join("1-0"), b"left").unwrap();
         clear(&at);
         assert!(!at.exists());
     }
@@ -201,7 +202,7 @@ mod tests {
         }
         assert_eq!(refused(&io::ErrorKind::StorageFull.into()), NO_ROOM);
         // a folder that can't be made: a file is in its place
-        std::fs::write(dir.path().join("file"), b"x").unwrap();
+        write_atomic(&dir.path().join("file"), b"x").unwrap();
         let why = Folder::new(dir.path().join("file").join("in")).file(1).err().unwrap();
         assert!(why.starts_with("the package was not unpacked: "), "{why}");
         // in memory where the host names no folder

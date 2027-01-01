@@ -1151,7 +1151,7 @@ mod tests {
             format!("{at}/nonsense: no such folder")
         );
         assert_eq!(words(&at), format!("{at}: no registry in this folder"));
-        std::fs::write(d.join("registry.json"), "<html>").unwrap();
+        write_atomic(&d.join("registry.json"), b"<html>").unwrap();
         assert_eq!(words(&at), format!("{at}: no registry at this address"));
         // a port nothing listens on any more
         let port = {
