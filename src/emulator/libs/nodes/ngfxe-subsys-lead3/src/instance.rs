@@ -331,6 +331,11 @@ pub struct Lead3Instance {
     /// The bus errors the core raised and went on from (`ngfxe_cpu_c55x::BusError`), by place: the packet's address and
     /// how many. Not state.
     pub bus_errors: Vec<(u32, u64)>,
+    /// Whether the core goes on at an instruction a later core's manual has another for, in the reserved bits
+    /// ([`Lead3Instance::later_form`]). Not state.
+    pub reads_on: bool,
+    /// Where it did: the addresses the log has. Not state.
+    pub read_on: Vec<u32>,
     /// The code the node owes the DSP's core.
     pub dsp_code: CodeWrites,
     /// The code the node owes the ARM (handed over after every step).

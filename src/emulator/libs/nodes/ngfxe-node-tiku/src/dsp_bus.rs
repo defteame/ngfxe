@@ -31,8 +31,8 @@
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
 use ngfxe_cpu_c55x::{
-    BusError, BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, LineFall, MmapHigh, MmrPages, Quiet, St2High,
-    VectorReturn, VectorSlot,
+    BusError, BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, LaterForm, LineFall, MmapHigh, MmrPages, Quiet,
+    St2High, VectorReturn, VectorSlot,
 };
 use ngfxe_emu_bus::{Bus, BusObserver, Region, Stores, words};
 use ngfxe_emu_core::trace::tag as trace_tag;
@@ -994,6 +994,20 @@ impl C55xBus for Fab {
         let k = self.dsp_index();
         self.dsps[k].bus_error(&mut self.cx.fx, crate::AGENTS[1 + k], e);
         Ok(())
+    }
+
+    /// A line of the machine's too, by the same way home; told nothing, the core stops there. In a vector's slot no run
+    /// can end before the instruction, so a first run apart says it itself.
+    fn reads_on(&mut self, f: &LaterForm) -> Result<bool, BusFault> {
+        if self.apart.on && !f.at_entry {
+            return Err(self.apart_meet(Meet::Read));
+        }
+        if self.second.is_some() {
+            self.second_home(crate::second::Why::Access, f.pc);
+            return Ok(true);
+        }
+        let k = self.dsp_index();
+        Ok(self.dsps[k].later_form(&mut self.cx.fx, crate::AGENTS[1 + k], f))
     }
 }
 

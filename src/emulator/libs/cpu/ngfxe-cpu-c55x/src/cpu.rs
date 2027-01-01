@@ -460,6 +460,18 @@ impl<B: C55xBus> Lead3<B> {
             if let Some(s) = crate::predecode::op_stop(&o, page) {
                 return Err((pc, s));
             }
+            // a reserved bit a later manual gives a meaning, as the gate asks of a bundle
+            if o.insn.later_bits() != 0 {
+                let f = crate::LaterForm {
+                    pc,
+                    row: o.row,
+                    instret: self.core.instret,
+                    at_entry: true,
+                };
+                if !matches!(bus.reads_on(&f), Ok(true)) {
+                    return Err((pc, Stop::Later(o.row)));
+                }
+            }
             let len = usize::from(o.insn.len.max(1));
             if i + len > v.len() {
                 return Err((

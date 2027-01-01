@@ -12,6 +12,7 @@ use std::cell::Cell;
 use support::mcu;
 use support::two::*;
 
+use ngfxe_emu_core::surface::Switch;
 use ngfxe_emu_core::{Node, PhoneIo};
 use ngfxe_ip_lead3::pcm;
 use ngfxe_ip_upp::ctsi::{self, dsp, iidr_off, tdma};
@@ -173,6 +174,7 @@ in_every_group! {
     its_mail_is_found_in_the_ring
     a_time_it_sets_is_met
     its_bus_errors_are_said_in_their_step
+    a_later_core_s_form_is_said_in_its_step
     its_ports_wait_as_the_bridge_is_set
     its_serial_port_goes_along
 }
@@ -320,6 +322,46 @@ fn its_core_may_go_at_any_time() {
         }
     }
     assert!(lost > 40 && held > 10, "{runs} runs, {lost} lost, {held} held");
+}
+
+/// An instruction a later core's manual has another for, which its core was told to go on at (`Switch::DspReadsOn`): the
+/// machine says so once, after its step, and the DSP comes home for it each turn. Told nothing, the core stops there.
+fn a_later_core_s_form_is_said_in_its_step(ways: &[&[&str]]) {
+    const UNTIL: u64 = 60_009;
+    let mut p = Vec::new();
+    work(&mut p, 90);
+    let at = later_form(&mut p);
+    turn(&mut p);
+    p.extend_from_slice(&far(CODE));
+    let build = || stacked(build(&mcu_meets(4_001, 30, Meets::Taken, false), &p), CODE);
+    let make = || {
+        let mut n = build();
+        assert!(n.set_switch(Switch::DspReadsOn(true)));
+        n
+    };
+    let told = |n: &mut Wd2Node| -> Vec<(u64, String)> {
+        let lines = said(n, UNTIL);
+        lines
+            .into_iter()
+            .filter(|(_, l)| l.contains("R2-LATER-FORMS"))
+            .collect()
+    };
+    let mut slow = make();
+    let want = told(&mut slow);
+    assert!(own(&slow, 0x3000) > 40, "{}", own(&slow, 0x3000));
+    let place = format!("lead3     dsp goes on at {at:06X}h after ");
+    assert!(matches!(&want[..], [(_, l)] if l.starts_with(&place)), "{want:?}");
+    let end = state(&mut slow);
+    for &way in ways {
+        let mut n = switched(make(), way);
+        assert_eq!(told(&mut n), want, "{way:?}");
+        assert!(state(&mut n) == end, "{way:?}");
+        let s = n.two_cores_stats();
+        assert!(s.outs > 0 && s.homes[4] > 1 && s.late == 0, "{way:?}: {s:?}");
+    }
+    let mut n = build();
+    let stop = run_to_stop(&mut n, UNTIL).expect("it stops");
+    assert!(own(&n, 0x3000) == 0 && stop.contains("R2-LATER-FORMS"), "{stop}");
 }
 
 /// Each bus error its core goes on from is counted once by the machine, the first eight a line after their step: where

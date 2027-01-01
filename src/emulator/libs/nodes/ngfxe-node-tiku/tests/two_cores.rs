@@ -21,7 +21,7 @@ use ngfxe_emu_bus::Bus;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::inspect::{Inspect, Inspection, names};
 use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine, Until};
-use ngfxe_emu_core::surface::PhoneIo;
+use ngfxe_emu_core::surface::{PhoneIo, Switch};
 use ngfxe_emu_core::{AccessCtx, AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Loader, Visitor, save};
 use ngfxe_ip_lead3::dspsio::{DRR, DXR, SPC};
@@ -148,6 +148,12 @@ fn bus_error(p: &mut Vec<u8>) {
     ins(p, "0011110E kkkkDDDD", &[(b'k', 3), (b'D', 10)], None);
     let load = |t| encode_bits("1010DDDD MMMMMMMM", &[(b'D', t)], false, None, &[]).unwrap();
     p.extend_from_slice(encode_memory(&load(4), &load(5), 2 << 3, 2 << 3).unwrap().bytes());
+}
+
+/// `AMOV AR1, AR3` with one of its reserved bits set, in which a later core's manual has another instruction
+/// (`ngfxe_cpu_c55x::LaterForm`).
+fn later_form(p: &mut Vec<u8>) {
+    p.extend_from_slice(&[0x14, 0x91, 0xB1]);
 }
 
 /// `n` `NOP`s.
@@ -292,6 +298,8 @@ struct Work {
     host: Vec<(u64, Say)>,
     /// The steps the ways are compared at.
     points: Vec<u64>,
+    /// The cores told to go on where a later core's manual has another instruction (`Switch::DspReadsOn`).
+    reads_on: bool,
 }
 
 /// What a host does between two steps.
@@ -351,6 +359,7 @@ impl Work {
             headset: false,
             host: Vec::new(),
             points: POINTS.to_vec(),
+            reads_on: false,
         }
     }
 
@@ -440,6 +449,7 @@ impl Work {
             };
             bus.write16(&ac, PUP + pup::PSR1, lines);
         }
+        assert!(n.set_switch(Switch::DspReadsOn(self.reads_on)));
         n
     }
 }
@@ -946,6 +956,35 @@ fn bus_errors_are_said_in_their_step(ways: &[usize]) {
     }
 }
 in_every_group!(bus_errors_are_said_in_their_step);
+
+/// An instruction a later core's manual has another for, which both cores were told to go on at: the machine says so once
+/// for each, in its step, and the A-DSP comes home for it each turn.
+fn a_later_core_s_form_is_said_in_its_step(ways: &[usize]) {
+    let turn = |n: u32| {
+        let mut p = Vec::new();
+        work(&mut p, n);
+        later_form(&mut p);
+        count(&mut p, 0x3000);
+        p.extend_from_slice(&far(CODE));
+        p
+    };
+    let mut w = Work::of(turn(25), turn(40));
+    w.reads_on = true;
+    let mut one = w.build();
+    let mut lines = Vec::new();
+    w.run(&mut one, POINTS[3], &mut lines);
+    let of = |who: &str| {
+        lines
+            .iter()
+            .filter(|l| l.contains(&format!("{who} goes on at ")))
+            .count()
+    };
+    assert_eq!([of("cdsp"), of("adsp")], [1, 1], "{lines:?}");
+    for (k, s) in same_of(&w, ways) {
+        assert!(s.homes[4] > 1, "{:?}: {s:?}", WAYS[k]);
+    }
+}
+in_every_group!(a_later_core_s_form_is_said_in_its_step);
 
 /// A host that lends lines and no thread: it is asked where the A-DSP may go out, again where it had none to lend yet,
 /// and not once there is one.

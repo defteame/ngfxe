@@ -50,6 +50,7 @@ fn stop_text(r: &StopReport) -> String {
     let what = match r.stop {
         Stop::Unknown(u) => format!("unknown-head-{:02X}", u.head()),
         Stop::Unimplemented(row) => format!("unimplemented-row-{row}"),
+        Stop::Later(row) => format!("later-row-{row}"),
         Stop::Operand(w) => format!("operand({w})"),
         Stop::NotInModel(row) => format!("not-in-model-row-{row}"),
         Stop::UnknownMmr { addr, write } => {

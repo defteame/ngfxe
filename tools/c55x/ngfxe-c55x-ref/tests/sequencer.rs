@@ -31,7 +31,7 @@ mod soft_dual;
 mod xcc;
 
 use ngfxe_c55x_ref::decode::delta_row;
-use ngfxe_c55x_ref::model::machine::{WRITTEN_TWICE, not_repeatable, uses_stack};
+use ngfxe_c55x_ref::model::machine::{WRITTEN_TWICE, not_repeatable, reserved_bits, uses_stack};
 use ngfxe_c55x_ref::model::sem::swap_code_defined;
 use ngfxe_c55x_ref::model::status::Flag;
 use ngfxe_c55x_ref::model::{Config, Reference};

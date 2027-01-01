@@ -31,7 +31,7 @@ the long tier the heavy `--ignored` runs.
 | the radare2 comparison | the decoder against a stock radare2 | `cargo xtask dsp r2-compare` | long |
 | the decode differential | the decode differential against the reference, on random rows and bytes and the firmware's code | `tests/tests/c55x_decode.rs` | fast, long; default over the firmware |
 | the worked examples | TI's worked examples as vectors, in the revision-2 page model | `tests/examples.rs`, `tests/worked/` | fast |
-| the row differential, the pair differential | every row against the N-version reference (`ngfxe-c55x-ref`) from random, edge-biased states; as a pair's second member | `tests/tests/c55x_rows.rs` | fast, long |
+| the row differential, the pair differential | every row against the N-version reference (`ngfxe-c55x-ref`) from random, edge-biased states; as a pair's second member; the reserved bits both stop at | `tests/tests/c55x_rows.rs` | fast, long |
 | the program differential | random short programs compared at every boundary | `tests/tests/c55x_sequences.rs` | fast, long |
 | the trace replay | the builds' LSD1 traces replayed on the reference | `tests/tests/c55x_replay.rs` | default, long |
 | the mode matrices | against the reference, and by hand from the manuals | `tests/tests/c55x_modes.rs`, `tests/addressing.rs`, `tests/a_unit.rs` | fast, long |

@@ -82,6 +82,7 @@ impl SynthBus {
             word_wait: 0,
             copr: None,
             bus_errors: Vec::new(),
+            went_on: None,
         }
     }
 
@@ -142,6 +143,10 @@ impl C55xBus for SynthBus {
     fn bus_error(&mut self, e: &ngfxe_cpu_c55x::BusError) -> Result<(), BusFault> {
         self.bus_errors.push(*e);
         Ok(())
+    }
+
+    fn reads_on(&mut self, f: &ngfxe_cpu_c55x::LaterForm) -> Result<bool, BusFault> {
+        Ok(self.went_on.as_mut().map(|told| told.push(*f)).is_some())
     }
 
     fn take_wait(&mut self) -> u64 {

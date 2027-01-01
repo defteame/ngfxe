@@ -22,7 +22,7 @@
 use ngfxe_emu_core::{IrqInputs, Origin, StepCrossing};
 
 use crate::facts::{CoreFacts, VectorReturn};
-use crate::stop::BusError;
+use crate::stop::{BusError, LaterForm};
 
 /// Why the bus refused an access.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -122,6 +122,19 @@ pub trait C55xBus: StepCrossing {
     fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
         let _ = e;
         Ok(())
+    }
+
+    /// The core is about to run the instruction `f`, a reserved bit of which a later manual gives a meaning
+    /// ([`ngfxe_isa_c55x::later`]): whether it goes on with the older manual's instruction, this bus's node having said
+    /// so in its log. `false` (the default): the core stops there ([`crate::Stop::Later`]). Asked each time the
+    /// instruction comes up, before the bundle's first access.
+    ///
+    /// # Errors
+    /// [`BusFault::Stall`] from a bus that has the bundle run again, which asks again; not where
+    /// [`LaterForm::at_entry`] is set.
+    fn reads_on(&mut self, f: &LaterForm) -> Result<bool, BusFault> {
+        let _ = f;
+        Ok(false)
     }
 
     /// The interrupt inputs at an instruction boundary, as the part's interrupt fabric drives them now. `None` (the

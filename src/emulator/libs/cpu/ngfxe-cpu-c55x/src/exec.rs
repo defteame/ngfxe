@@ -63,6 +63,7 @@ pub(crate) use pair::run_pair;
 use log::{as_fields, get, put, put_address_register};
 
 use ngfxe_emu_core::{AddrSpace, Origin};
+use ngfxe_isa_c55x::decode::RowId;
 
 use crate::bus::{BusFault, C55xBus};
 use crate::config::{Config, PageModel, StatusLayout, Unmapped};
@@ -73,7 +74,7 @@ use crate::regs::{
     DP_FIELD, FlowState, INTM_FLIP, IR0_MASK, IR1_MASK, PAGE_MASK, PDP_MASK, PROG_MASK, Reg, Regs, StackMode,
 };
 use crate::status::{self, Mode, Place};
-use crate::stop::{BusError, Stop};
+use crate::stop::{BusError, LaterForm, Stop};
 use crate::tripwire::{FETCHED_WINDOW, Trip, Tripwires};
 use crate::unit::ea::Ptr;
 

@@ -237,6 +237,11 @@ conformance suites.
   evidence and the test that decides it. The core's tests and the reference's are both checked against it.
 - Stop and report: the core stops on every unknown (an undecoded form, an undeclared memory-mapped register, an
   access nothing decodes) rather than guess.
+- Eleven rows stop too where a reserved bit of theirs is set (the register's `R2-LATER-FORMS`). TI's
+  [manual of revision 3](https://www.ti.com/lit/ug/swpu067e/swpu067e.pdf) has other instructions in those bits, and
+  which of the two these cores have is not known. The core stops when it is about to run one, not when it or the
+  translator reads over the bytes. In the apps the modem's DSP goes on with the older instruction and the log says so
+  (`Switch::DspReadsOn`).
 - Time: a cost model per instruction class [S], the bus's wait states, an instruction-cache model and an exact
   clock ratio (`Clock { num, den }`).
 - The die's facts (`CoreFacts`: how its vectors, `mmap()` operands and status bits behave) are a constant of the

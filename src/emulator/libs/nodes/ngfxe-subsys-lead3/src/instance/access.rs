@@ -2,11 +2,22 @@
 
 //! The instance's queries for the bus and the node.
 
-use ngfxe_emu_bus::{Region, Stores};
+use ngfxe_emu_bus::{Fidelity, Region, Rung, Stores};
 use ngfxe_emu_core::Stream;
 
 use super::*;
 use crate::fabric::ANNOUNCE;
+
+/// The known-limitations row of [`Lead3Instance::later_form`].
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // an instruction in whose reserved bits a later core's manual has another: stopped at, or read as the older has it
+    Fidelity {
+        device: "later-forms",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
 
 impl Lead3Instance {
     /// The memory view's region holding byte `b`, the last region found tried first while the view's generation stands
@@ -230,6 +241,20 @@ impl Lead3Instance {
             let more = if n == last { "; more here are only counted" } else { "" };
             fx.print(Stream::Stderr, format_args!("lead3     {who} {e}{more}"));
         }
+    }
+
+    /// Whether DSP `who`'s core goes on with the instruction `f`, a reserved bit of which a later core's manual gives a
+    /// meaning (`ngfxe_cpu_c55x::LaterForm`), as the older manual reads it. `false` unless the node was told to
+    /// (`Switch::DspReadsOn`): the core stops there. The first time at an address is a line and an event, which ends the
+    /// core's run in its step; such code may run over and over.
+    #[cold]
+    pub fn later_form(&mut self, fx: &mut ngfxe_emu_core::Effects, who: &str, f: &ngfxe_cpu_c55x::LaterForm) -> bool {
+        if self.reads_on && !self.read_on.contains(&f.pc) {
+            self.read_on.push(f.pc);
+            self.events += 1;
+            fx.print(Stream::Stderr, format_args!("lead3     {who} {f}"));
+        }
+        self.reads_on
     }
 
     /// Replaces the I/O view with `io` (a node's RHEA dual view, attached once) and forgets both views' remembered

@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, names};
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, FrameSource, HostPort, Input, Light, MediaView, Microphone, Panel, PhoneIo, PortKind,
-    ReportAsk, ReportSection, ReportValue, RtcBackup, SoundStream, SurfaceParts,
+    ReportAsk, ReportSection, ReportValue, RtcBackup, SoundStream, SurfaceParts, Switch,
 };
 use ngfxe_emu_instruments::probe::Probe;
 
@@ -282,6 +282,16 @@ impl PhoneIo for TikuNode {
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
         self.set_lever(name, on)
+    }
+
+    fn set_switch(&mut self, switch: Switch) -> bool {
+        let Switch::DspReadsOn(on) = switch else {
+            return false;
+        };
+        for d in self.fab.dsps.iter_mut() {
+            d.reads_on = on;
+        }
+        true
     }
 
     fn take_xlat_caches(&mut self) -> Option<ngfxe_emu_core::XlatCaches> {

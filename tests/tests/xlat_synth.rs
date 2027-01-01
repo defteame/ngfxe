@@ -32,6 +32,8 @@ mod copr;
 mod exact;
 #[path = "xlat_synth/far.rs"]
 mod far;
+#[path = "xlat_synth/later.rs"]
+mod later;
 #[path = "xlat_synth/links.rs"]
 mod links;
 #[path = "xlat_synth/loopend.rs"]
@@ -117,6 +119,8 @@ struct SynthBus {
     copr: Option<copr::Coproc>,
     /// The bus errors the core went on from, since last taken.
     bus_errors: Vec<ngfxe_cpu_c55x::BusError>,
+    /// Where the core was let go on at a later core's form (`C55xBus::reads_on`), in order; none: it stops there.
+    went_on: Option<Vec<ngfxe_cpu_c55x::LaterForm>>,
 }
 
 /// The master ticks a cache fill of `bytes` at `addr` keeps the core waiting: varies with the address and is not

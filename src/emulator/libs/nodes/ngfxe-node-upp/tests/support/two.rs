@@ -125,6 +125,12 @@ pub(crate) fn bus_error(p: &mut Vec<u8>) {
     p.extend_from_slice(encode_memory(&load(4), &load(5), 2 << 3, 2 << 3).unwrap().bytes());
 }
 
+/// `AMOV AR1, AR3` with one of its reserved bits set, in which a later core's manual has another instruction
+/// (`ngfxe_cpu_c55x::LaterForm`).
+pub(crate) fn later_form(p: &mut Vec<u8>) {
+    p.extend_from_slice(&[0x14, 0x91, 0xB1]);
+}
+
 /// `B` to program byte `to`.
 pub(crate) fn far(to: u32) -> [u8; 4] {
     [0x6A, (to >> 16) as u8, (to >> 8) as u8, to as u8]

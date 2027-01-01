@@ -8,7 +8,8 @@
 //! an accumulator, a register nibble or a data address; `S` a source, a shift or part of `SHIFTW`), so each field
 //! kind has one letter here (the alphabet is [`crate::field::ALPHABET`]). A pattern lists the opcode bytes most
 //! significant bit first, eight characters a byte, bytes separated by one space: `0`/`1` a fixed bit, `E` the
-//! parallel-enable bit, `x` a bit the decoder ignores (the manual's reserved `x` and `n`), a letter a field bit (the
+//! parallel-enable bit, `x` a bit the decoder ignores (the manual's reserved `x` and `n`; [`crate::later`] has the rows
+//! where a later manual prints something in them), a letter a field bit (the
 //! letters of one field concatenate, most significant first, even across bytes). The facts (which bits are fixed,
 //! which carry which operand) are SPRU374G's; the notation and the operand templates are ours.
 //!

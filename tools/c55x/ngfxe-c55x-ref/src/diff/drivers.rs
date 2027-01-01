@@ -12,8 +12,9 @@ use crate::decode::{Decoder, SoftForm};
 use crate::diff::rng::{Rng, case_seed};
 use crate::diff::synth::{self, put_code};
 use crate::diff::{Boundary, C55xUnderTest, Mismatch, RefUnderTest, Report, memory_diff, same_outcome, state_diff};
+use crate::encode;
 use crate::model::Config;
-use crate::model::machine::WRITTEN_TWICE;
+use crate::model::machine::{LATER_FORMS, WRITTEN_TWICE, reserved_bits};
 use crate::model::sem;
 use crate::model::status::{Flag, flag, place, set_flag};
 use crate::shared::{Lines, MachineState, Memory, Outcome, PageModel, RawDecode, Stop};
@@ -248,6 +249,50 @@ pub fn row_differential<U: C55xUnderTest + ?Sized>(ut: &mut U, cfgs: &[Config], 
                     |_, _| {},
                     |rng| synth::soft_dual(rng, &dec, form, &members, synth::RAW_DRAW),
                 );
+            }
+        }
+    }
+    rep
+}
+
+/// The reserved bits a later manual uses, which the other drivers' generators leave 0: for each configuration, each row
+/// of [`LATER_FORMS`] and each of its reserved bits `per_bit` cases with that bit set and the others drawn. The row
+/// stands alone, or, where it may, as a pair's second or as a soft-dual packet's MAR second, a third of the cases each.
+/// One boundary compared, as in [`row_differential`]; the reference runs none of them.
+pub fn later_differential<U: C55xUnderTest + ?Sized>(ut: &mut U, cfgs: &[Config], seed: u64, per_bit: u32) -> Report {
+    let mut rep = Report::default();
+    let mut reference = RefUnderTest::new();
+    for cfg in cfgs {
+        let dec = Decoder::with_knobs(cfg.model, cfg.decode);
+        let tag = model_tag(cfg.model);
+        for &row in LATER_FORMS {
+            let masks: Vec<(usize, u8)> = (1..usize::from(dec.layout(row).len))
+                .map(|i| (i, reserved_bits(row, i)))
+                .filter(|(_, m)| *m != 0)
+                .collect();
+            for &(at, mask) in &masks {
+                for bit in (0..8).map(|b| 1u8 << b).filter(|b| mask & b != 0) {
+                    for k in 0..per_bit {
+                        let path = [0x1A7E, tag, u64::from(row), u64::from(bit), u64::from(k)];
+                        let bytes = |rng: &mut Rng| {
+                            // the `mar()` rows alone have an enable bit, and are a MAR second's
+                            let mar = dec.layout(row).has_e();
+                            let e = u32::from(mar && k % 3 == 1);
+                            let mut b = synth::insn(rng, &dec, row, e);
+                            b[at] |= bit | (rng.bits(8) as u8 & mask);
+                            match k % 3 {
+                                1 if mar => [&[synth::NOP][..], &b].concat(),
+                                // `T0 = *AR1` before it
+                                2 if mar => encode::soft_dual(&[0xA4, 0x21], &b, None),
+                                _ => b,
+                            }
+                        };
+                        let case = ("later", row, case_seed(seed, &path));
+                        // no interrupt enabled: one taken at the boundary would come before the instruction
+                        let quiet = |_: &mut Rng, st: &mut MachineState| (st.ier, st.nmi_pending) = ([0; 2], false);
+                        drawn_case(ut, &mut reference, &mut rep, cfg, case, quiet, bytes);
+                    }
+                }
             }
         }
     }

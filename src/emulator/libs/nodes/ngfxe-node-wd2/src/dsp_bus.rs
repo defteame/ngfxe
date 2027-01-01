@@ -15,7 +15,7 @@
 //! memory between masters), the lines quiet once drained.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LineFall, Quiet};
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, CoreFacts, LaterForm, LineFall, Quiet};
 use ngfxe_emu_bus::{Bus, NoObserver, Stores, words};
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, StoreId, Stream, Time};
 use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
@@ -509,6 +509,16 @@ impl C55xBus for Fab {
             d.bus_error(&mut self.cx.fx, "dsp", e);
         }
         Ok(())
+    }
+
+    /// A line of the machine's too; told nothing, the core stops there.
+    fn reads_on(&mut self, f: &LaterForm) -> Result<bool, BusFault> {
+        if self.second.is_some() {
+            self.second_home(Why::Access, f.pc);
+            return Ok(true);
+        }
+        let fx = &mut self.cx.fx;
+        Ok(self.dsp.as_deref_mut().is_some_and(|d| d.later_form(fx, "dsp", f)))
     }
 
     /// Stopped before an access that waits for the MCU, the bundle's writes are put back first (`crate::lead`).

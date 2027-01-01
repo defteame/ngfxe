@@ -55,7 +55,7 @@ fn sources_are_unique_and_ti_documents_pinned() {
     let mut seen = BTreeSet::new();
     for s in SOURCES {
         assert!(seen.insert(s.id), "duplicate source {}", s.id);
-        if s.id.starts_with("SP") {
+        if s.id.starts_with("SP") || s.id.starts_with("SWPU") {
             assert_eq!(s.sha256.len(), 64, "{} is pinned by SHA-256", s.id);
             assert!(
                 s.sha256
@@ -785,6 +785,18 @@ fn the_hardware_extensions_encodings_are_inferred_from_the_a_dsps_code() {
     }
     assert!(!entry("L3-FREE-HEADS").unwrap().pattern.contains("1001 1011"));
     assert!(!entry("L3-5E-FREE").unwrap().pattern.contains("01xx xxxx"));
+}
+
+#[test]
+fn the_reserved_bits_a_later_manual_uses_are_a_stop() {
+    let e = entry("R2-LATER-FORMS").expect("R2-LATER-FORMS");
+    assert_eq!((e.kind, e.standing, e.tag), (Kind::Stop, Standing::Stop, Tag::U));
+    for id in ["SPRU374G", "SWPU067E"] {
+        assert!(
+            e.evidence.iter().any(|f| f.source == id && f.tag == Tag::C),
+            "R2-LATER-FORMS: no {id}"
+        );
+    }
 }
 
 #[test]

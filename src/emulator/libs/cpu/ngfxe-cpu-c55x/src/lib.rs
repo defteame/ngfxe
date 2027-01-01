@@ -104,7 +104,7 @@ pub use crate::save::C55xSave;
 pub use crate::spin::Spun;
 pub use crate::state::{LEAD3_SECTION, LEAD3_STATE_VERSION};
 pub use crate::status::{Mode, Place};
-pub use crate::stop::{BusError, Stop, StopReport};
+pub use crate::stop::{BusError, LaterForm, Stop, StopReport};
 pub use crate::tripwire::{Trip, Tripwires};
 pub use crate::unit::p::vector_address;
 

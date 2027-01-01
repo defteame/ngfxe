@@ -281,11 +281,11 @@ fn debug_idle(core: &Lead3<DspBus>, bus: &DspBus, build: &str, t: &Tally) {
 
 /// The MCU's start of the DSP and the DSP's boot to `main`'s first idle, through the devices (`lle_boot.rs`'s), with
 /// the CTSI as the node builds it.
-fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(Lead3<DspBus>, DspBus), Failed> {
+fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(Box<Lead3<DspBus>>, DspBus), Failed> {
     let nor = read_image(build)?;
     let mut bus = DspBus::die(build, &nor, asic);
     bus.rig.d.ctsi.set_clock(SYSCLK_HZ, 32_768).map_err(fail)?;
-    let mut core: Lead3<DspBus> = Lead3::new(Config::lead3());
+    let mut core: Box<Lead3<DspBus>> = Box::new(Lead3::new(Config::lead3()));
     for (off, v) in [
         (lead3mmi::CR, 0),
         (lead3mmi::ACR0, 2),

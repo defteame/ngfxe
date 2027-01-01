@@ -14,6 +14,7 @@
 //! | [`encode`] | bytes from a row and field values (round trips, synthetic fixtures) | — |
 //! | [`disasm`] | TI mnemonic syntax | SPRU374G |
 //! | [`soft_dual`] | the soft-dual packets: two instructions in one encoding under the heads `0x8A`–`0x8F`, decoded to their two members, and their encoder | SPRU374G §2.4; US 6,658,578 FIG. 47 \[R\]; the delta register's `L3-SD-*` |
+//! | [`later`] | the rows whose reserved bits a later manual gives a meaning, and whether an instruction has one set | SWPU067E pp. 6-3, 6-9 to 6-11; the delta register's `R2-LATER-FORMS` |
 //! | [`copr`] | TI's hardware extensions' instructions (`copr()`): the three encodings and how a bundle's instructions make one operation | SPRU098; EP 0 992 895 A1 \[R\]; the delta register's `L3-COPR-*` |
 //!
 //! Every Table 6-1 row is here with its length and fields. The operand templates follow the manual's syntax; where the
@@ -42,6 +43,7 @@ pub mod decode;
 pub mod disasm;
 pub mod encode;
 pub mod field;
+pub mod later;
 pub mod mmr;
 pub mod operand;
 pub mod soft_dual;

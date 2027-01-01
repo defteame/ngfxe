@@ -795,6 +795,12 @@ impl PhoneIo for UppNode {
                 let hz = self.fab.power.machine_hz;
                 self.fab.panic.restarts = if on { Restarts::at(hz) } else { Restarts::default() };
             }
+            Switch::DspReadsOn(on) => {
+                let Some(d) = self.fab.dsp.as_deref_mut() else {
+                    return false;
+                };
+                d.reads_on = on;
+            }
             Switch::DspLeavesOut(_) => return false,
         }
         true

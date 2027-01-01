@@ -27,7 +27,7 @@
 //! `tests/lle/bus_copy.rs` holds the two equal.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, Quiet, VectorReturn};
+use ngfxe_cpu_c55x::{BusError, BusFault, C55xBus, LaterForm, Quiet, VectorReturn};
 use ngfxe_emu_bus::{
     Bus, BusFault as PartFault, BusFaultKind, BusObserver, DevId, DeviceSet, Region, Stores, kind, words,
 };
@@ -729,6 +729,16 @@ impl C55xBus for Fab {
             d.bus_error(&mut self.cx.fx, "dsp", e);
         }
         Ok(())
+    }
+
+    /// A line of the machine's too; told nothing, the core stops there.
+    fn reads_on(&mut self, f: &LaterForm) -> Result<bool, BusFault> {
+        if self.second.is_some() {
+            self.second_home(Why::Access, f.pc);
+            return Ok(true);
+        }
+        let fx = &mut self.cx.fx;
+        Ok(self.dsp.as_deref_mut().is_some_and(|d| d.later_form(fx, "dsp", f)))
     }
 }
 

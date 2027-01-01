@@ -63,7 +63,7 @@
 //! |---|---|
 //! | `intr` | the boundary and its interrupts: a reset, the requests, IDLE, an interrupt taken, INTM's window, IFR/IER |
 //! | `flow` | the stacks: a stack word, a call's context save, the returns, the `reset` instruction |
-//! | `rules` | the packet's rules: the qualifiers, a soft-dual's MMR, SP's and SSP's writers, a decode's stop |
+//! | `rules` | the packet's rules: the qualifiers, a soft-dual's MMR, the reserved bits a later manual uses, SP's and SSP's writers, a decode's stop |
 //! | `stages` | the packet's address stage: a condition, the operands resolved, the pointers modified, the stacks moved |
 //! | `repeat` | the repeats: a local loop, the conditional repeat, a block repeat and its levels |
 //! | `writes` | a packet's writes: two to one word, one write a phase, the writes applied, their effects |
@@ -75,8 +75,10 @@ mod rules;
 mod stages;
 mod writes;
 
-use rules::{BERRINTF, decode_stop, field, member, qualifier, soft_mmr, soft_mmr_done, vec_of, writes_sp};
+use rules::{BERRINTF, decode_stop, field, later_form, member, qualifier, soft_mmr, soft_mmr_done, vec_of, writes_sp};
 use writes::{apply, conflicts, side_effects, stack_loads};
+
+pub use rules::reserved_bits;
 
 use alloc::vec::Vec;
 
@@ -187,6 +189,14 @@ const NOT_CONTROLLABLE: &[u16] = &[
 /// the page's pointer to it names no subset. This reference ran them; the core stopped.
 const LOCAL_FORBIDDEN: &[u16] = &[2, 5, 94, 95, 135, 137, 139, 168, 213, 214, 215, 216, 217];
 
+/// The rows in whose reserved bits (`x` in the pattern) the manual of revision 3 prints another instruction
+/// (SWPU067E Table 6-1 \[C\], the delta register's `R2-LATER-FORMS`): `mar(TAy + TAx)`, `mar(TAy = TAx)`, `mar(TAy -
+/// TAx)` in both their codes (p. 6-3: the same between two extended registers), `call ACx` (p. 6-9), `reset`, `intr(k5)`
+/// and `trap(k5)` (p. 6-10: two multiplies at once, two bytes longer) and the MAC with a `delay(Smem)` (p. 6-11: a
+/// multiply by an unsigned coefficient). Which of the two these cores run with such a bit set no source says, so a
+/// packet holding one stops \[U\], whichever of the bits it is; bits set in code the PC only passes over stop nothing.
+pub const LATER_FORMS: &[u16] = &[30, 31, 32, 36, 37, 38, 214, 215, 216, 217, 239];
+
 /// One member of a packet as the stages see it.
 #[derive(Clone, Copy)]
 struct Member {
@@ -259,7 +269,13 @@ impl Reference {
             return Err(undef("an instruction fetch from the MMR block (SPRU371F §3.1)"));
         }
         let bytes: Vec<u8> = (0..16).map(|i| self.prog(pc + i)).collect();
-        let (mut members, qual, join, len) = match self.dec.decode_packet(&bytes) {
+        let packet = self.dec.decode_packet(&bytes);
+        if later_form(&packet, &bytes) {
+            return Err(undef(
+                "a reserved bit set in which a later core's manual has another instruction (R2-LATER-FORMS)",
+            ));
+        }
+        let (mut members, qual, join, len) = match packet {
             Packet::One(a) => (vec_of(a, None), Qual::default(), None, usize::from(a.len)),
             Packet::Two(a, b, j) => {
                 if j == Join::Qualifier {

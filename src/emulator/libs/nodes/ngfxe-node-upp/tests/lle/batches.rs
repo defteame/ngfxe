@@ -2,6 +2,7 @@
 
 //! Batches with agent 1 running: each must leave every section where as many general steps leave it.
 
+use ngfxe_emu_core::surface::{PhoneIo as _, Switch};
 use ngfxe_node_upp::inspect::Insides as _;
 
 use super::*;
@@ -154,6 +155,70 @@ fn the_interleaved_batch_says_the_dsps_bus_errors() {
         "each ends a run-ahead run in its step"
     );
     assert!(sections_of(&mut a) == sections_of(&mut b));
+}
+
+/// The DSP meeting instructions a later core's manual has others for, in the reserved bits
+/// (`ngfxe_cpu_c55x::LaterForm`), at two places over and over: told to go on (`Switch::DspReadsOn`), a line and an event
+/// for each place, in the batch as in the general steps, and every section the same. Told nothing, it stops at the
+/// first, and the phone with it.
+#[test]
+fn the_dsp_goes_on_at_a_later_core_s_forms_where_it_is_told_to() {
+    const K: u64 = 3_000;
+    let bf = facts(BOARD);
+    let mut code = vec![0x6A, 0xFF, 0xFF, 0x04];
+    let from = code.len();
+    code.extend_from_slice(&[0x20; 16]);
+    // AMOV AR1, AR3, then AADD AR1, AR4, a reserved bit set in each
+    let at = [[0x14, 0x91, 0xB1], [0x14, 0x98, 0xC0]].map(|form| {
+        let at = 0x00FF_FF00 + code.len() as u32;
+        code.extend_from_slice(&form);
+        at
+    });
+    let back = (code.len() - from + 2) as u32;
+    ins(&mut code, "0100101E 0LLLLLLL", &[(b'L', 0x80 - back)], None);
+    let told = || {
+        let mut n = running_mcu(&bf, Some(&code));
+        assert!(n.set_switch(Switch::DspReadsOn(true)));
+        n
+    };
+    let (mut a, mut b) = (told(), told());
+    let (mut la, mut lb) = (Vec::new(), Vec::new());
+    let events = a.fab().dsp_fabric().expect("the one fabric").events;
+    let batched = interleaved_said(&mut a, K, &mut la);
+    gated_steps(&mut b, K);
+    b.take_diags(&mut lb);
+    assert!(batched > K / 2, "{batched} of {K} steps batched");
+    let [la, lb] = [la, lb].map(|lines| -> Vec<String> {
+        let lines = lines.iter().map(ToString::to_string);
+        lines.filter(|l| l.contains("R2-LATER-FORMS")).collect()
+    });
+    assert_eq!(la, lb);
+    let place = |at: u32| format!("lead3     dsp goes on at {at:06X}h after ");
+    assert!(
+        la.len() == 2 && la.iter().zip(at).all(|(l, at)| l.starts_with(&place(at))),
+        "{la:?}"
+    );
+    let dsp = a.fab().dsp_fabric().expect("the one fabric");
+    assert_eq!((&dsp.read_on[..], dsp.events - events), (&at[..], 2));
+    assert!(sections_of(&mut a) == sections_of(&mut b));
+    // told nothing
+    let mut c = running_mcu(&bf, Some(&code));
+    let to = c.clock().steps + K;
+    let halt = loop {
+        let p = c.run_plain(AgentId(0), to, &[]);
+        assert!(c.clock().steps < to, "{p:?}");
+        match p.halt {
+            Some(h) => break h,
+            None if p.steps == 0 => gated_steps(&mut c, 1),
+            None => {}
+        }
+    };
+    assert_eq!(halt, (AgentId(1), RunExit::Stop));
+    let stop = c.lle().unwrap().last_stop.clone().expect("what stopped it");
+    assert!(
+        stop.contains(&format!("stop at {:06X}h", at[0])) && stop.contains("R2-LATER-FORMS"),
+        "{stop}"
+    );
 }
 
 /// An MCU address in bank 7 (shared with the DSP, executed by the MCU in the PDRAM; bank 8's move never shows another

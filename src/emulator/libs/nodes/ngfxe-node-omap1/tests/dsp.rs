@@ -1113,6 +1113,29 @@ fn or_is_left_out_with_a_line_and_a_count() {
     }
 }
 
+/// A reserved bit a later core's manual gives a meaning (`ngfxe_cpu_c55x::Stop::Later`): which instruction it makes on
+/// this core is not known, which is an effect not known like any other. The modem's switch for it is not this DSP's.
+#[test]
+fn a_later_core_s_form_ends_the_run_or_is_left_out() {
+    let code: &[u8] = &[
+        0x14, 0x91, 0xB1, // AMOV AR1, AR3 with one of its reserved bits
+        0x4A, 0x7E, // B to itself
+    ];
+    let mut n = node_with(code, 8, true);
+    assert!(!n.set_switch(Switch::DspReadsOn(true)));
+    let why = ends(&mut n);
+    assert!(
+        why.contains("stop at 010000h") && why.contains("R2-LATER-FORMS"),
+        "{why}"
+    );
+    let mut n = node_with(code, 8, true);
+    assert!(n.set_switch(Switch::DspLeavesOut(true)));
+    run(&mut n, ms(1));
+    assert_eq!(n.left_out(), Some(1));
+    let lines = log(&mut n, "dsp       leaves out");
+    assert!(matches!(&lines[..], [l] if l.contains("R2-LATER-FORMS")), "{lines:?}");
+}
+
 #[test]
 fn bytes_that_are_no_instruction_end_the_run_all_the_same() {
     let mut n = node_with(&[0x0B, 0x00], 8, true);

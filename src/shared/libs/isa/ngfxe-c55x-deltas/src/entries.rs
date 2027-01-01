@@ -919,6 +919,43 @@ pub const ENTRIES: &[Entry] = &[
         knob: "",
     },
     Entry {
+        id: "R2-LATER-FORMS",
+        kind: Kind::Stop,
+        standing: Standing::Stop,
+        tag: Tag::U,
+        title: "eleven rows with a reserved bit set, in which the manual of revision 3 has other instructions",
+        pattern: "0001 010E FSSS xxxx FDDD 0000 (AADD, and 1000); 0001 010E FSSS xxxx FDDD 0001 (AMOV, and 1001); 0001 010E FSSS xxxx FDDD 0010 (ASUB, and 1010); 1001 0010 xxxx xxSS (CALL); 1001 0100 xxxx xxxx (RESET); 1001 0101 0xxk kkkk (INTR); 1001 0101 1xxk kkkk (TRAP); 1101 0000 AAAA AAAI URDD xxmm (MACM with a delay, R the rounding)", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "Table 6-1 prints x in these places, a reserved bit, and no page says what one that is set does",
+            ),
+            ev(
+                Tag::C,
+                "SWPU067E",
+                "Table 6-1 prints other instructions in them: AADD, AMOV and ASUB between two extended registers under \
+                0x14 (p. 6-3), two multiplies at once, two bytes longer, under 0x92, 0x94 and 0x95 (pp. 6-9, 6-10), a \
+                multiply by an unsigned coefficient under 0xD0 (p. 6-11). It keeps the older rows beside them; of its \
+                other lines none lies in a reserved bit of SPRU374G's",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "none runs in the scenes of the sixteen phones, played with the stop: every key and a call on \
+                nineteen builds, the two with an application engine in use, in their films and with songs; each \
+                scene's lines are those of the core without it",
+            ),
+        ],
+        hypothesis: "none: whether a core of revision 2 or the Lead3 ignores the bits or has the later instructions is \
+                     not known, so either reading may be wrong. All of a row's reserved bits count. The core stops when \
+                     it is about to run such an instruction, and not when it or the translator reads over the bytes; a \
+                     machine may have it go on as SPRU374G's row and say so",
+        test: "the isa's tests/later against both tables; the core's tests/later_forms.rs in both models; the reserved \
+               bits' differential against the N-version reference; the firmware's scenes, which run with the stop",
+        knob: "",
+    },
+    Entry {
         id: "L3-FREE-HEADS",
         kind: Kind::Stop,
         standing: Standing::Stop,

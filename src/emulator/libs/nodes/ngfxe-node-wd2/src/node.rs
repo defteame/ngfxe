@@ -1244,10 +1244,16 @@ impl PhoneIo for Wd2Node {
     }
 
     fn set_switch(&mut self, switch: Switch) -> bool {
-        let Switch::RewindTriggers(on) = switch else {
-            return false;
-        };
-        self.fab.rewind = on;
+        match switch {
+            Switch::RewindTriggers(on) => self.fab.rewind = on,
+            Switch::DspReadsOn(on) => {
+                let Some(d) = self.fab.dsp.as_deref_mut() else {
+                    return false;
+                };
+                d.reads_on = on;
+            }
+            _ => return false,
+        }
         true
     }
 

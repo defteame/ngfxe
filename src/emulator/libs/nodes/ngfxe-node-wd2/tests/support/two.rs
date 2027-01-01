@@ -126,6 +126,15 @@ pub(crate) fn bus_error(p: &mut Vec<u8>) -> u32 {
     at
 }
 
+/// `AMOV AR1, AR3` with one of its reserved bits set, in which a later core's manual has another instruction
+/// (`ngfxe_cpu_c55x::LaterForm`). Its
+/// place.
+pub(crate) fn later_form(p: &mut Vec<u8>) -> u32 {
+    let at = CODE + p.len() as u32;
+    p.extend_from_slice(&[0x14, 0x91, 0xB1]);
+    at
+}
+
 /// `MOV *(#from), AR1`, then AR1 to `*(#to)`.
 pub(crate) fn copy(p: &mut Vec<u8>, from: u32, to: u32) {
     ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', ABS23)], Some(from));

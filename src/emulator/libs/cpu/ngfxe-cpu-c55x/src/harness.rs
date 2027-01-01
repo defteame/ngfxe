@@ -24,7 +24,7 @@ use ngfxe_emu_core::Origin;
 
 use crate::bus::{BusFault, C55xBus};
 use crate::facts::VectorReturn;
-use crate::stop::BusError;
+use crate::stop::{BusError, LaterForm};
 
 pub mod periph;
 
@@ -101,6 +101,11 @@ pub struct BareBus {
     vector_return: Option<VectorReturn>,
     /// The bus errors the core went on from, in order.
     pub bus_errors: Vec<BusError>,
+    /// Whether the core goes on at an instruction whose reserved bits a later manual gives a meaning
+    /// ([`C55xBus::reads_on`]).
+    pub goes_on: bool,
+    /// Where it did, in order.
+    pub went_on: Vec<LaterForm>,
 }
 
 impl BareBus {
@@ -321,6 +326,13 @@ impl C55xBus for BareBus {
     fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
         self.bus_errors.push(*e);
         Ok(())
+    }
+
+    fn reads_on(&mut self, f: &LaterForm) -> Result<bool, BusFault> {
+        if self.goes_on {
+            self.went_on.push(*f);
+        }
+        Ok(self.goes_on)
     }
 }
 

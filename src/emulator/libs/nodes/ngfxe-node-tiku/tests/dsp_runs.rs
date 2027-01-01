@@ -12,7 +12,7 @@ use support::asm::Asm;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_bus::{Backing, Region, kind, widths};
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
-use ngfxe_emu_core::surface::PhoneIo;
+use ngfxe_emu_core::surface::{PhoneIo, Switch};
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_upp::ctsi;
@@ -2724,6 +2724,27 @@ fn two_dsps_apart_say_their_bus_errors_in_their_steps() {
             d.iter().all(|d| matches!(d.bus_errors[..], [(_, 50..)])),
             "both met them"
         );
+    }
+}
+
+/// Both DSPs meeting an instruction a later core's manual has another for, in the reserved bits
+/// (`ngfxe_cpu_c55x::LaterForm`), told to go on: a line in its step once for each, the C-DSP's first runs ended before it.
+#[test]
+fn two_dsps_apart_say_where_they_go_on_in_their_steps() {
+    let turn = |n: u32| {
+        let mut p = Vec::new();
+        work(&mut p, n);
+        p.extend_from_slice(&[0x14, 0x91, 0xB1]); // AMOV AR1, AR3, a reserved bit set
+        again(&mut p);
+        p
+    };
+    let nodes = apart_same([&turn(20), &turn(27)], &|n| {
+        assert!(n.set_switch(Switch::DspReadsOn(true)));
+    });
+    let s = census(&nodes, 1);
+    assert!(s.windows > 50 && s.first[4] > 0, "{s:?}");
+    for n in &nodes {
+        assert!(n.fab().dsps.iter().all(|d| d.read_on.len() == 1), "both met it");
     }
 }
 

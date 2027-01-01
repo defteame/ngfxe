@@ -11,12 +11,16 @@
 //! of its opcode family, with any) and runs each pair again from the state it left and from a state between, so its
 //! writes repeat values: the one-write rule counts writes, not changes (SPRU375G §2.2).
 //!
+//! A third one sets the reserved bits a later manual uses (the delta register's `R2-LATER-FORMS`), which the two leave
+//! 0: both machines must stop at each.
+//!
 //! Seeded: the same cases on every host. The heavy runs are the long tier's (`--ignored`, sized by
 //! [`ngfxe_c55x_kit::scale`]).
 
 use ngfxe_c55x_kit::smoke::{self, Suite};
-use ngfxe_c55x_kit::{CoreUnderTest, scale};
-use ngfxe_c55x_ref::diff::drivers::{both_models, pair_differential, row_differential};
+use ngfxe_c55x_kit::{CoreUnderTest, check, scale};
+use ngfxe_c55x_ref::diff::drivers::{both_models, later_differential, pair_differential, row_differential};
+use ngfxe_c55x_ref::model::machine::{LATER_FORMS, reserved_bits};
 
 #[test]
 fn rows_smoke() {
@@ -50,4 +54,16 @@ fn pairs_heavy() {
         4_096 * scale(),
     );
     Suite::Pairs.verdict("pairs heavy", &rep);
+}
+
+#[test]
+fn both_stop_at_a_reserved_bit_a_later_manual_uses() {
+    let per_bit = 24;
+    let rep = later_differential(&mut CoreUnderTest::new(), &both_models(), smoke::ROWS_SEED, per_bit);
+    check("reserved bits", &rep);
+    let bits: u32 = LATER_FORMS
+        .iter()
+        .flat_map(|r| (1..3).map(|i| reserved_bits(*r, i).count_ones()))
+        .sum();
+    assert_eq!((rep.cases, rep.ran), (u64::from(2 * bits * per_bit), 0));
 }

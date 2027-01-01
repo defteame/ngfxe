@@ -34,6 +34,8 @@ pub(crate) use intr::{reset_record, vector_record};
 pub(crate) use rpt::{local_body, stops_in_local};
 pub(crate) use xcc::overflow_clear as xcc_overflow_clear;
 
+use ngfxe_isa_c55x::decode::RowId;
+
 use crate::bus::C55xBus;
 use crate::cost::CostClass;
 use crate::exec::{Exec, Seen};
@@ -198,10 +200,32 @@ where
     for<'x> Exec<'x, B, P>: crate::exec::RunOp<B>,
 {
     // the rules found at decode ([`static_rule`])
+    if bundle.rule != 0 {
+        ruled(x, bundle)?;
+    }
+    begins(x, bundle)
+}
+
+/// A bundle one of [`static_rule`]'s rules is for: it stops, but for the last rule where the bus says to go on with the
+/// older manual's instruction ([`C55xBus::reads_on`]). That is asked whatever condition or repeat decides of the bundle:
+/// the later instruction may be of another length.
+#[cold]
+#[inline(never)]
+fn ruled<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, bundle: &Bundle<B>) -> Result<(), Stop> {
     if let Some(s) = static_stop(bundle.rule) {
         return Err(s);
     }
-    begins(x, bundle)
+    match later_form(bundle) {
+        Some(row) if !x.reads_on(bundle.a.pc, row)? => Err(Stop::Later(row)),
+        _ => Ok(()),
+    }
+}
+
+/// The row of the bundle's first instruction with a reserved bit set that a later manual gives a meaning
+/// ([`ngfxe_isa_c55x::later`]), if one has any.
+fn later_form<B: C55xBus>(bundle: &Bundle<B>) -> Option<RowId> {
+    let mut members = [Some(&bundle.a), bundle.b()].into_iter().flatten();
+    members.find(|o| o.insn.later_bits() != 0).map(|o| o.row)
 }
 
 /// [`gate`] without the rules a bundle's bytes break.
@@ -232,11 +256,19 @@ where
     xcc::gate(x, bundle, run)
 }
 
-/// The first rule a bundle's bytes break (each member's qualifiers, then the pair's partners, stack pointers and
-/// size) as a code for [`static_stop`], 0 for none. Found once at decode, not at every execution (~3 % of LLE mode's
-/// busy time).
+/// The first rule a bundle's bytes break, as a code for [`static_stop`], 0 for none; if they break none, whether an
+/// instruction of it has a reserved bit set that a later manual gives a meaning ([`RULE_LATER`]). Found once at decode,
+/// not at every execution (~3 % of LLE mode's busy time).
 #[must_use]
 pub(crate) fn static_rule<B: C55xBus>(bundle: &Bundle<B>) -> u8 {
+    match broken_rule(bundle) {
+        0 if later_form(bundle).is_some() => RULE_LATER,
+        r => r,
+    }
+}
+
+/// The first rule a bundle's bytes break: each member's qualifiers, then the pair's partners, stack pointers and size.
+fn broken_rule<B: C55xBus>(bundle: &Bundle<B>) -> u8 {
     for o in [Some(&bundle.a), bundle.b()].into_iter().flatten() {
         let r = qualifier_fits(o);
         if r != 0 {
@@ -269,8 +301,10 @@ const RULE_PORT: u8 = 3;
 const RULE_NO_PAIR: u8 = 4;
 const RULE_STACK_SP: u8 = 5;
 const RULE_PAIR_SIZE: u8 = 6;
+/// An instruction with a reserved bit set that a later manual gives a meaning: the gate asks the bus ([`ruled`]).
+const RULE_LATER: u8 = 7;
 
-/// The stop of [`static_rule`]'s code `rule`, `None` for 0.
+/// The stop of [`static_rule`]'s code `rule`, `None` for 0 and for [`RULE_LATER`].
 #[must_use]
 pub(crate) const fn static_stop(rule: u8) -> Option<Stop> {
     Some(match rule {

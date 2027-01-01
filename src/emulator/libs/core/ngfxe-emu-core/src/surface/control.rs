@@ -167,6 +167,10 @@ pub enum Switch {
     /// Where the application engine's DSP meets an instruction whose effect its core does not know: on, the DSP leaves
     /// it out and the log says so (the apps); off, as built, the run stops in words.
     DspLeavesOut(bool),
+    /// Where the modem's DSP is about to run an instruction in whose reserved bits a later core's manual has another (the
+    /// delta register's `R2-LATER-FORMS`): on, it goes on with the instruction its own manual has and the log says so
+    /// (the apps); off, as built, the run stops in words.
+    DspReadsOn(bool),
     /// Where the phone's software stops itself at a failed assertion the node intercepts: on, the phone goes on into the
     /// software's own reset and boots again, as a real one does, a few times in a row at most (the apps); off, as built,
     /// the run halts there.

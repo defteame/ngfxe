@@ -25,7 +25,7 @@ use crate::bus::{BusFault, C55xBus};
 use crate::cpu::{Lead3, Step};
 use crate::facts::{CoreFacts, VectorReturn};
 use crate::regs::Regs;
-use crate::stop::BusError;
+use crate::stop::{BusError, LaterForm};
 use crate::unit::p::vector_address;
 
 /// The file's magic.
@@ -601,6 +601,10 @@ impl<B: C55xBus> C55xBus for TraceBus<B> {
 
     fn bus_error(&mut self, e: &BusError) -> Result<(), BusFault> {
         self.inner.bus_error(e)
+    }
+
+    fn reads_on(&mut self, f: &LaterForm) -> Result<bool, BusFault> {
+        self.inner.reads_on(f)
     }
 
     fn irq_inputs(&mut self) -> Option<IrqInputs> {

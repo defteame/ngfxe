@@ -147,8 +147,9 @@ impl Session {
     /// Explicit [`SessionInputs::speed`] settings take precedence. A phone whose clock was not kept has the one its
     /// first start in the factory left (`ngfxe_desc::FirstStartRule::clock`) where its network gives the time, as the
     /// replay's header says. An instruction the application engine's DSP does not know the effect of is left out and
-    /// logged ([`Switch::DspLeavesOut`]); every other opening ends the run there. A snapshot carries none of these
-    /// settings, only how often one was left out.
+    /// logged ([`Switch::DspLeavesOut`]); one in whose reserved bits a later core's manual has another is logged on the
+    /// modem's DSP, which goes on ([`Switch::DspReadsOn`]). Every other opening ends the run at either. A snapshot carries
+    /// none of these settings, only how often one was left out.
     ///
     /// # Errors
     ///
@@ -165,6 +166,7 @@ impl Session {
         if app {
             for n in b.assembled.machine.nodes_mut() {
                 let _ = n.set_switch(Switch::DspLeavesOut(true));
+                let _ = n.set_switch(Switch::DspReadsOn(true));
             }
             // The same worker can run several kinds of phones. Only the assembled nodes supply their defaults.
             // Keep the list on the usual path through validation, initial restore and later snapshot loads.

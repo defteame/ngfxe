@@ -70,6 +70,25 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
             .map_err(|_| self.stalled(AddrSpace::Data, u32::from(mmr), false))
     }
 
+    /// Whether the bundle about to run at `pc`, which holds row `row` with a reserved bit a later manual gives a meaning,
+    /// goes on with the older manual's instruction, as the bus says ([`C55xBus::reads_on`]).
+    ///
+    /// # Errors
+    /// The stall of a bus that has the bundle run again.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn reads_on(&mut self, pc: u32, row: RowId) -> Result<bool, Stop> {
+        let f = LaterForm {
+            pc,
+            row,
+            instret: self.core.instret,
+            at_entry: false,
+        };
+        self.bus
+            .reads_on(&f)
+            .map_err(|_| self.stalled(AddrSpace::Program, pc, false))
+    }
+
     /// The stop a stalled access ends the bundle with: the stall itself, which the core undoes
     /// ([`crate::Lead3::bundle`]), or a plain stop when the bundle already wrote or reached a port
     /// ([`Exec::committed`]) and the bus did not put that back ([`C55xBus::undoes_writes`]).

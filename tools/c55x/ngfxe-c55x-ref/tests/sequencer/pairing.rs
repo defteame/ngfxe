@@ -93,6 +93,62 @@ fn an_extended_load_of_sp_does_not_pair_with_a_stack_instruction() {
     }
 }
 
+/// The delta register's `R2-LATER-FORMS` [U]: one of the eleven rows with a reserved bit set, in which SWPU067E's Table
+/// 6-1 has another instruction, stops and changes nothing, alone, as a pair's second and as a soft-dual packet's; with
+/// the bits 0 it runs.
+#[test]
+fn a_reserved_bit_a_later_manual_uses_stops() {
+    let stops = |o: &Outcome| matches!(o, Outcome::Stop(Stop::Unspecified { pc: CODE, what }) if what.contains("R2-LATER-FORMS"));
+    for model in [R, L3] {
+        for (row, fields, bits) in [
+            (30, vec![0, arr(1), arr(2)], 4),
+            (31, vec![0, arr(1), arr(2)], 4),
+            (32, vec![0, arr(1), arr(2)], 4),
+            (36, vec![0, arr(1), arr(2)], 4),
+            (37, vec![0, arr(1), arr(2)], 4),
+            (38, vec![0, arr(1), arr(2)], 4),
+            (214, vec![0], 6),
+            (215, vec![], 8),
+            (216, vec![3], 2),
+            (217, vec![3], 2),
+            (239, vec![ar(1), 0, 0, 0, 0], 2),
+        ] {
+            let plain = enc(model, row, &fields);
+            let set: Vec<(usize, u8)> = (0..plain.len())
+                .flat_map(|i| (0..8).map(move |b| (i, 1u8 << b)))
+                .filter(|(i, b)| reserved_bits(row, *i) & b != 0)
+                .collect();
+            assert_eq!(set.len(), bits, "row {row}");
+            let o = machine(model, state(model), mem(), &plain).step(&Lines::default());
+            assert!(!stops(&o), "row {row}: {o:?}");
+            for (i, b) in set {
+                let mut code = plain.clone();
+                code[i] |= b;
+                let mut m = machine(model, state(model), mem(), &code);
+                let before = m.st.clone();
+                let o = m.step(&Lines::default());
+                assert!(stops(&o), "row {row}, byte {i}, {b:02x}: {o:?}");
+                assert_eq!(m.st, before);
+            }
+        }
+        let mar = |e: u32, low: u8| {
+            let mut b = enc(model, 31, &[e, arr(1), arr(2)]);
+            b[1] |= low;
+            b
+        };
+        for low in [0u8, 1, 2, 4, 8] {
+            let pair = cat(&[vec![NOP], mar(1, low)]);
+            // `T0 = *AR1` before it
+            let packet = ngfxe_c55x_ref::encode::soft_dual(&enc(model, 229, &[tr(0), ar(1)]), &mar(0, low), None);
+            for code in [pair, packet] {
+                let o = machine(model, state(model), mem(), &code).step(&Lines::default());
+                assert_eq!(o == Outcome::Retired, low == 0, "{code:02x?}: {o:?}");
+                assert_eq!(stops(&o), low != 0, "{code:02x?}: {o:?}");
+            }
+        }
+    }
+}
+
 /// The delta register's `L3-PAIR-STATUS` [S]: a status bit both members of a pair write in one phase is undefined
 /// (SPRU374G §2.2) -- under the Lead3 the second member's value stands; revision 2 stops but for CARRY
 /// (`R2-PAIR-CARRY` [S]). Family B's packet path runs `SFTL AC0, #1 || SFTL AR1, #-1` (`50 00 51 91`; 03.10 0x84D64F):

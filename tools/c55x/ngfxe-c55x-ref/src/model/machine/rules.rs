@@ -2,10 +2,11 @@
 
 //! The packet's rules: the qualifier rules (`mmap()`, `readport()` and `writeport()`, `linear()` and
 //! `circular()`), an MMR through a soft-dual's operand (`L3-SD-UNDECIDED`, `L3-SD-XMEM-MMR`, `L3-SD-YMEM-MMR`), the
-//! writers of SP and SSP (§2.2's pairing rule), a decode's stop; a packet's members, a qualifier row's qualifier, a
-//! field.
+//! reserved bits a later manual uses (`R2-LATER-FORMS`), the writers of SP and SSP (§2.2's pairing rule), a decode's
+//! stop; a packet's members, a qualifier row's qualifier, a field.
 
 use super::*;
+use crate::table::ROWS;
 
 impl Reference {
     /// The qualifier rules (SPRU375G pp. 5-87, 5-175, 5-213, 5-328): `mmap()` qualifies an Smem or Lmem operand,
@@ -129,6 +130,28 @@ pub(super) fn qualifier(row: u16) -> Qual {
         _ => q.circular = true,
     }
     q
+}
+
+/// The reserved bits of `row`'s byte `i`: the `x` of its pattern.
+#[must_use]
+pub fn reserved_bits(row: u16, i: usize) -> u8 {
+    let pattern = ROWS[usize::from(row) - 1].pat.split(' ').nth(i).unwrap_or("");
+    pattern.bytes().fold(0, |m, c| m << 1 | u8::from(c == b'x'))
+}
+
+/// Does a packet, whose bytes are `bytes`, hold an instruction of [`LATER_FORMS`] with a reserved bit set? Of a
+/// soft-dual packet only the MAR row can be one (the MAC with a `delay(Smem)` is no member of either class): its byte 1
+/// is the packet's last byte, and its last byte has no reserved bit.
+pub(super) fn later_form(packet: &Packet, bytes: &[u8]) -> bool {
+    let set = |i: &RawInsn, b: &[u8]| {
+        LATER_FORMS.contains(&i.row.0) && b.iter().enumerate().any(|(n, b)| b & reserved_bits(i.row.0, n) != 0)
+    };
+    match packet {
+        Packet::One(a) => set(a, bytes),
+        Packet::Two(a, b, _) => set(a, bytes) || set(b, &bytes[usize::from(a.len)..]),
+        Packet::SoftDual(a, b, SoftClass::Mar) => set(b, &[0, bytes[usize::from(a.len) + 2]]),
+        Packet::SoftDual(..) | Packet::Stop(_) | Packet::Illegal(_) => false,
+    }
 }
 
 /// A field's value (0 when absent).

@@ -63,6 +63,10 @@ pub enum Stop {
     /// One of TI's hardware extensions' instructions (`copr()`, [`crate::copr`]) the core cannot run: no coprocessor on
     /// its bus (what is wrong).
     Copr(&'static str),
+    /// An instruction of this row with a reserved bit set that a later manual gives a meaning
+    /// ([`ngfxe_isa_c55x::later`], the delta register's `R2-LATER-FORMS`): which of the two instructions this core has
+    /// there is not known. A bus may have the core go on with the older one ([`crate::C55xBus::reads_on`]).
+    Later(RowId),
 }
 
 impl Stop {
@@ -90,7 +94,8 @@ impl Stop {
             | Stop::Condition(_)
             | Stop::Pair(_)
             | Stop::Invalid(_)
-            | Stop::Copr(_) => true,
+            | Stop::Copr(_)
+            | Stop::Later(_) => true,
             Stop::Unknown(_) | Stop::Unmapped { .. } | Stop::StackConfig => false,
         }
     }
@@ -149,6 +154,12 @@ impl fmt::Display for Stop {
             Stop::Pair(what) => write!(f, "parallel pair: {what}"),
             Stop::Invalid(what) => write!(f, "invalid operands: {what}"),
             Stop::Copr(what) => write!(f, "copr(): {what}"),
+            Stop::Later(r) => write!(
+                f,
+                "row {r} ({}) with a reserved bit set, in which a later core's manual has another instruction \
+                 (R2-LATER-FORMS)",
+                syntax(r)
+            ),
         }
     }
 }
@@ -173,6 +184,34 @@ impl fmt::Display for BusError {
             "bus error at {:06X}h after {} instructions: read of MMR {:02X}h through a soft-dual packet's Ymem, which \
              reaches no MMR; the read gives 0 (L3-SD-YMEM-MMR)",
             self.pc, self.instret, self.mmr
+        )
+    }
+}
+
+/// An instruction about to run with a reserved bit set that a later manual gives a meaning ([`Stop::Later`]): what the
+/// core asks its bus before it stops ([`crate::C55xBus::reads_on`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LaterForm {
+    /// The address of its bundle; of the instruction itself in a vector's slot.
+    pub pc: u32,
+    /// Its row, as SPRU374G has it.
+    pub row: RowId,
+    /// Instructions retired before it.
+    pub instret: u64,
+    /// It lies in an interrupt vector's slot, which runs at the boundary with the interrupt's entry: there is no bundle
+    /// to run again, so a bus that would stall one answers.
+    pub at_entry: bool,
+}
+
+impl fmt::Display for LaterForm {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "goes on at {:06X}h after {} instructions with an instruction whose reserved bits a later core's manual \
+             gives another meaning, read as the older manual has it: {} (R2-LATER-FORMS)",
+            self.pc,
+            self.instret,
+            syntax(self.row)
         )
     }
 }

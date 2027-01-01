@@ -266,6 +266,19 @@ fn the_run_does_not_depend_on_its_slices() {
     }
 }
 
+/// The board's machine whose modem's DSP runs its own code (LLE mode).
+#[cfg(feature = "dsp-lle")]
+fn with_the_modem_s_dsp() -> Machine<AnyNode> {
+    let mut modem = UppOptions {
+        dsp: ngfxe_node_upp::config::DspSetup::Lle,
+        ..UppOptions::default()
+    };
+    modem.memory = modem.dsp.memory_map(false);
+    machine_with(modem, vec![ape()], &[])
+        .unwrap_or_else(|e| panic!("{e}"))
+        .machine
+}
+
 /// The voice bus: while the modem's DSP has its serial port started, each frame is its word at the application engine's
 /// voice port and that one's back.
 #[cfg(feature = "dsp-lle")]
@@ -273,20 +286,12 @@ fn the_run_does_not_depend_on_its_slices() {
 fn the_voice_bus_carries_a_word_each_way() {
     use ngfxe_cpu_c55x::C55xBus as _;
     use ngfxe_emu_core::Origin;
-    use ngfxe_node_upp::config::DspSetup;
 
     /// The modem's serial port: the word received, the word to send, the control.
     const PORT: [u16; 3] = [0x3800, 0x3801, 0x3802];
     /// `RX_REG0`.
     const RX: u32 = 0x60;
-    let mut modem = UppOptions {
-        dsp: DspSetup::Lle,
-        ..UppOptions::default()
-    };
-    modem.memory = modem.dsp.memory_map(false);
-    let mut m = machine_with(modem, vec![ape()], &[])
-        .unwrap_or_else(|e| panic!("{e}"))
-        .machine;
+    let mut m = with_the_modem_s_dsp();
     let ape = |m: &Machine<AnyNode>| {
         let AnyNode::Omap1(n) = &m.nodes()[1] else {
             panic!("the application engine")
@@ -368,18 +373,30 @@ fn the_modem_s_radio_reaches_the_codec_s_line_inputs() {
 }
 
 /// The switch for a DSP that leaves an instruction out is the application engine's alone: the modem's DSP ends the run
-/// as it always has.
+/// as it always has. The switch for one that goes on over reserved bits a later manual uses is neither's here: the
+/// modem's stand-in runs no instruction.
 #[test]
 fn the_application_engine_s_dsp_alone_may_leave_an_instruction_out() {
     let mut m = built().machine;
+    let mut took = |s: Switch| -> Vec<bool> { m.nodes_mut().iter_mut().map(|n| n.set_switch(s)).collect() };
+    assert_eq!(took(Switch::DspLeavesOut(true)), [false, true]);
+    assert_eq!(took(Switch::DspReadsOn(true)), [false, false]);
+    let counts: Vec<Option<u64>> = m.nodes().iter().map(|n| n.left_out()).collect();
+    assert_eq!(counts, [None, Some(0)]);
+}
+
+/// The switch for a DSP that goes on over reserved bits a later manual uses is the modem's alone, where its DSP runs its
+/// own code.
+#[cfg(feature = "dsp-lle")]
+#[test]
+fn the_modem_s_dsp_alone_may_go_on_over_a_later_core_s_form() {
+    let mut m = with_the_modem_s_dsp();
     let took: Vec<bool> = m
         .nodes_mut()
         .iter_mut()
-        .map(|n| n.set_switch(Switch::DspLeavesOut(true)))
+        .map(|n| n.set_switch(Switch::DspReadsOn(true)))
         .collect();
-    assert_eq!(took, [false, true]);
-    let counts: Vec<Option<u64>> = m.nodes().iter().map(|n| n.left_out()).collect();
-    assert_eq!(counts, [None, Some(0)]);
+    assert_eq!(took, [true, false]);
 }
 
 /// What a request may lay beside the step node: each node the machine runs there, once.

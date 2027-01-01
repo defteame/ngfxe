@@ -12,6 +12,7 @@ use support::two::*;
 
 use ngfxe_emu_core::build::Accel;
 use ngfxe_emu_core::inspect::{Inspect as _, Inspection, names};
+use ngfxe_emu_core::surface::Switch;
 use ngfxe_emu_core::{Node, PhoneIo};
 use ngfxe_ip_upp::ctsi::{dsp, iidr_off, tdma};
 use ngfxe_ip_upp::{coder, mfi};
@@ -104,6 +105,7 @@ in_every_way! {
     a_bank_it_holds_brings_it_home
     the_flash_it_runs_from_brings_it_home
     its_bus_errors_are_said_in_their_step
+    a_later_core_s_form_is_said_in_its_step
 }
 
 /// The nodes `make` gives, one step by step and one with the switches `way`: the same at each of `points`, in every section
@@ -336,6 +338,25 @@ fn its_bus_errors_are_said_in_their_step(way: &[&str]) {
     let met = &n.fab().dsp_fabric().expect("the one fabric").bus_errors;
     assert!(met.len() == 1 && met[0].1 > 4, "{met:?}");
     assert!(s.homes[4] > 0, "{s:?}");
+}
+
+/// An instruction a later core's manual has another for, which its core was told to go on at (`Switch::DspReadsOn`): the
+/// machine says so once, in its step, and the DSP comes home for it each turn.
+fn a_later_core_s_form_is_said_in_its_step(way: &[&str]) {
+    let code = |m: &mut Asm, at: Places| mcu(m, at, 57, &meets);
+    let p = looped(&|p| {
+        work(p, 90);
+        later_form(p);
+        turn(p);
+    });
+    let make = || {
+        let mut n = build(&code, &p);
+        assert!(n.set_switch(Switch::DspReadsOn(true)));
+        n
+    };
+    let (n, s) = same(way, &make, &[60_009]);
+    assert_eq!(n.fab().dsp_fabric().expect("the one fabric").read_on.len(), 1);
+    assert!(s.homes[4] > 1, "{s:?}");
 }
 
 /// Its processor core goes, and all it held with it, after any number of its calls on the line: while it is made, before

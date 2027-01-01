@@ -64,6 +64,14 @@ pub const SOURCES: &[Source] = &[
                3b20f74451d7c486e4d8711ca5dd00a9eac2e8e8b38418366e55bdb4bd752a85)",
     },
     Source {
+        id: "SWPU067E",
+        title: "C55x v3.x CPU Mnemonic Instruction Set Reference Guide, revision E (June 2009)",
+        at: "https://www.ti.com/lit/ug/swpu067e/swpu067e.pdf",
+        sha256: "553ab2b3ec723cbaa4e1e383fcde81832088f8d70d5ae165d8795164eb57d524",
+        note: "the instructions of revision 3, a later core than any here: its Table 6-1 shows which bits SPRU374G \
+               reserves were given a meaning since; no row is read by it",
+    },
+    Source {
         id: "SPRS076O",
         title: "TMS320VC5510/5510A Fixed-Point Digital Signal Processors data manual, revision O (Sep 2007)", // not-a-model-name: a TI chip number
         at: "https://www.ti.com/lit/gpn/TMS320VC5510A", // not-a-model-name: a TI chip number

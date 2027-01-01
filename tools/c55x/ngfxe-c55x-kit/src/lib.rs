@@ -563,6 +563,10 @@ pub fn stop_of(rep: &StopReport, pc: u32, mem: &Memory) -> RefStop {
         Stop::Invalid(what) => RefStop::Unspecified { pc, what },
         // the hardware extensions (L3-COPR-*): the adapter's bus has no coprocessor, nor does the reference
         Stop::Copr(what) => RefStop::Unspecified { pc, what },
+        Stop::Later(_) => RefStop::Unspecified {
+            pc,
+            what: "a reserved bit set in which a later core's manual has another instruction",
+        },
         Stop::Condition(_) => RefStop::Unspecified {
             pc,
             what: "a reserved condition code",
