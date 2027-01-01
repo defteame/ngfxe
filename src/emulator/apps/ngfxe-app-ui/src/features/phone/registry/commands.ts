@@ -114,7 +114,7 @@ import { phonesKeys, shortcutOf, shortcutsShown } from "../../../model/input/sho
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
 import { powerActs, powerWaits } from "../../../model/skin/power";
 import { hasWays, isLarge, STANDS_ONLY, WAYS, waysOf, type WayNow } from "../../../model/skin/shownAs";
-import { fitTimes, isLeast, realNear, shownTimes, sizeWords, mostOf } from "../../../model/skin/size";
+import { fitTimes, isLeast, isMost, realNear, shownTimes, sizeWords, mostOf } from "../../../model/skin/size";
 import {
   MOVE_KEY,
   moveFirst,
@@ -977,7 +977,7 @@ const PHONE: readonly PhoneRegistration[] = [
         words: "Larger screen",
         icon: PlusIcon,
         shortcut: sc(ctx, "zoom-in"),
-        disabled: p.scale >= mostOf(p.measure),
+        disabled: isMost(p.size, p.scale, p.measure),
         run: run(ctx, "zoom-in"),
       },
       {
@@ -1058,7 +1058,7 @@ const PHONE: readonly PhoneRegistration[] = [
           id: "size-more",
           words: "Larger screen",
           step: 1 as const,
-          disabled: p.scale >= mostOf(p.measure),
+          disabled: isMost(p.size, p.scale, p.measure),
           at: ["view"] as const,
           run: run(ctx, "zoom-in"),
         },

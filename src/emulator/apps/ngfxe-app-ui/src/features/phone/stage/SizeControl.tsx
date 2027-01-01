@@ -45,6 +45,7 @@ import {
   exactTimes,
   fitTimes,
   isLeast,
+  isMost,
   mostOf,
   realNear,
   realStep,
@@ -295,7 +296,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
   const exact = useApp((s) => s.monitorDpi !== null);
   const times = shownTimes(phone.size, phone.scale, phone.measure);
   const least = isLeast(phone.size, phone.scale, phone.measure);
-  const most = mostOf(phone.measure);
+  const most = isMost(phone.size, phone.scale, phone.measure);
   const words = sizeWords(phone.size, times, real);
   const act = () => store.getState();
   const bar = useBarMenu();
@@ -352,7 +353,7 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             <>
               {/* folded: the steps here, first in the menu */}
               <MenuItem
-                disabled={phone.scale >= most}
+                disabled={most}
                 onSelect={() => {
                   act().runCommand("zoom-in");
                 }}
@@ -420,9 +421,9 @@ export function SizeControl({ phone, compact = false }: { phone: PhoneSession; c
             size="icon-bar"
             aria-label="Larger screen"
             data-size-step="1"
-            aria-disabled={phone.scale >= most}
+            aria-disabled={most}
             onClick={(e) => {
-              if (phone.scale < most) act().runCommand("zoom-in");
+              if (!most) act().runCommand("zoom-in");
               if (e.detail > 0) ui.focusStage();
             }}
           >

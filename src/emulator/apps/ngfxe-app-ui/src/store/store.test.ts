@@ -1515,6 +1515,28 @@ describe("the window's commands", () => {
     s().runCommand("zoom-fit");
     s().runCommand("zoom-out");
     expect(s().phone).toMatchObject({ scale: 1, size: { n: 1, above: false } });
+    // on the way past it the steps stop at Fit, from either side
+    s().runCommand("zoom-in");
+    expect(s().phone).toMatchObject({ scale: 2, size: "fit" });
+    s().runCommand("zoom-in");
+    s().runCommand("zoom-in");
+    s().runCommand("zoom-out");
+    expect(s().phone).toMatchObject({ scale: 2, size: { n: 2, above: true } });
+    s().runCommand("zoom-out");
+    expect(s().phone).toMatchObject({ scale: 2, size: "fit" });
+  });
+
+  it("the size drawn at the largest scale and shown smaller: a step larger is that scale whole, and the last", async () => {
+    const h = await phone();
+    const s = () => h.store.getState();
+    s().placeScale({ fit: 7, between: { n: 8, times: 7.1 }, real: null, tall: true }, true);
+    expect(s().phone).toMatchObject({ scale: 8, size: "fit" });
+    s().runCommand("zoom-in");
+    expect(s().phone).toMatchObject({ scale: 8, size: { n: 8, above: true } });
+    s().runCommand("zoom-in");
+    expect(s().phone).toMatchObject({ scale: 8, size: { n: 8, above: true } });
+    s().runCommand("zoom-out");
+    expect(s().phone?.size).toBe("fit");
   });
 
   it("the size: a ceiling at or below the fit, kept above it, the real size; kept per phone and orientation", async () => {

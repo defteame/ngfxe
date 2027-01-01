@@ -18,6 +18,8 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     // whole scale a step smaller than it, and a step larger
     const { drawn, times } = start;
     const [less, more] = [Math.ceil(times) - 1, Math.min(8, Math.floor(times) + 1)];
+    // between two scales Fit is a step of its own on the way
+    const between = Number.isInteger(times) ? 0 : 1;
     // the View sheet opened at the stage's foot: its size a stepper, a group named Screen size, inside the window and
     // the sheet, each part 44 px under a finger (its box and hit area)
     const size = '[data-view-sheet] [data-sheet-row="size"]';
@@ -65,7 +67,8 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     const larger = await sizedWhen(p, (z) => z.scale === more && z.size !== "fit", "a step larger");
     await tap(p, await part("size-less"));
     await tap(p, await part("size-less"));
-    const smaller = await sizedWhen(p, (z) => z.scale === more - 2, "two steps smaller");
+    const two = more - 2 + between;
+    const smaller = await sizedWhen(p, (z) => z.scale === two && z.size === String(two), "two steps smaller");
     // its choices: Fit, the real size (none for the drawn phone); 44 px
     const menu = await p.eval(`(() => {
       const items = [...document.querySelectorAll(${JSON.stringify(size + ' [role="group"] button')})].filter(
@@ -232,7 +235,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
           way(d.y + d.height / 2 - s.y - c.clientHeight / 2, c.scrollTop, c.scrollHeight - c.clientHeight),
         ];
       })()`);
-    const larger3 = Math.min(8, less + 3);
+    const larger3 = Math.min(8, less + 3 - between);
     await openSheet();
     for (let i = 0; i < 3; i++) {
       await tap(p, await part("size-more"));
@@ -257,7 +260,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         control.inside &&
         control.in_sheet &&
         larger.size === `${more}+` &&
-        smaller.size === String(more - 2) &&
+        smaller.size === String(two) &&
         menu.items.some((i) => i.startsWith("Fit")) &&
         menu.real_disabled &&
         menu.least >= 44 &&

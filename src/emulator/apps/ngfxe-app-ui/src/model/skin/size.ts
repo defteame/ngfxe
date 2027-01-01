@@ -143,11 +143,29 @@ export function isLeast(size: Size, scale: number, m: Pick<Measure, "between" | 
   return shownTimes(size, scale, m) <= (m?.least ?? 1);
 }
 
-/** The scale a step larger (`1`) or smaller (`-1`) than the size shown at `scale`: from between two, to either. */
-export function stepped(size: Size, scale: number, m: Pick<Measure, "between" | "real"> | null, dir: 1 | -1): number {
+/** Whether no size is larger than the one shown at `scale`. A fit drawn at the largest scale and shown smaller is not:
+ *  that scale whole is. */
+export function isMost(
+  size: Size,
+  scale: number,
+  m: Pick<Measure, "fit" | "between" | "most" | "real"> | null,
+): boolean {
+  return shownTimes(size, scale, m) >= mostOf(m);
+}
+
+/** The size a step larger (`1`) or smaller (`-1`) than the one shown at `scale`: the next scale, or Fit where that
+ *  stands between the two. */
+export function stepped(
+  size: Size,
+  scale: number,
+  m: Pick<Measure, "fit" | "between" | "real"> | null,
+  dir: 1 | -1,
+): number | "fit" {
   const times = shownTimes(size, scale, m);
   // 1 is no size above a fit below it: it shows the fit
-  return clampScale(dir > 0 ? Math.max(2, Math.floor(times) + 1) : Math.ceil(times) - 1);
+  const next = clampScale(dir > 0 ? Math.max(2, Math.floor(times) + 1) : Math.ceil(times) - 1);
+  const fit = m === null ? next : fitTimes(m);
+  return fit > Math.min(times, next) && fit < Math.max(times, next) ? "fit" : next;
 }
 
 /** The scale shown after a measure: the target at once where it is smaller (the phone never stands larger than its

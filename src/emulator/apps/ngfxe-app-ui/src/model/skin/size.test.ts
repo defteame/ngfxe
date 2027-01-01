@@ -9,6 +9,7 @@ import {
   fitsBetween,
   fitTimes,
   isLeast,
+  isMost,
   keptSize,
   keptText,
   nextScale,
@@ -101,7 +102,7 @@ describe("the phone's size", () => {
     expect(shownBetween("real", 2, { ...m, real: realStep(2, true) })).toBe(false);
     // the steps from it, and from the whole scale
     expect([stepped("fit", 2, m, 1), stepped("fit", 2, m, -1)]).toEqual([2, 1]);
-    expect([stepped(two, 2, m, 1), stepped(two, 2, m, -1)]).toEqual([3, 1]);
+    expect([stepped(two, 2, m, 1), stepped(two, 2, m, -1)]).toEqual([3, "fit"]);
     expect([stepped("fit", 3, null, 1), stepped("fit", 1, null, -1)]).toEqual([4, 1]);
   });
 
@@ -190,8 +191,9 @@ describe("the phone's size", () => {
       let size: Size = "fit";
       for (let at = shownScale(size, m); ; at = shownScale(size, m)) {
         all.push(shownTimes(size, at, m));
-        if (dir < 0 ? isLeast(size, at, m) : at >= mostOf(m)) return all;
-        size = chosen(stepped(size, at, m, dir), m.fit);
+        if (dir < 0 ? isLeast(size, at, m) : isMost(size, at, m)) return all;
+        const next = stepped(size, at, m, dir);
+        size = next === "fit" ? next : chosen(next, m.fit);
       }
     };
     expect([sizes(-1), sizes(1)]).toEqual([
@@ -205,11 +207,42 @@ describe("the phone's size", () => {
   });
 
   it("steps from a fit between two scales to the next one either way that looks another", () => {
-    const at = (n: number, times: number) => ({ between: { n, times }, real: null });
+    const at = (n: number, times: number) => ({ fit: Math.floor(times), between: { n, times }, real: null });
     expect([stepped("fit", 4, at(4, 3.2), 1), stepped("fit", 4, at(4, 3.2), -1)]).toEqual([4, 3]);
     // as good as 3x
     expect(stepped("fit", 4, at(4, 3), -1)).toBe(2);
     expect(stepped("fit", 1, at(1, 0.9), -1)).toBe(1);
+  });
+
+  it("stops at a fit between two scales on the way past it, as on either side of it", () => {
+    const m = { fit: 3, between: { n: 4, times: 3.7 }, real: null };
+    const walk = (from: Size, dir: 1 | -1, steps: number) => {
+      const seen: (string | number)[] = [];
+      let size = from;
+      for (let i = 0; i < steps; i++) {
+        const next = stepped(size, shownScale(size, m), m, dir);
+        size = next === "fit" ? next : chosen(next, m.fit);
+        seen.push(next);
+      }
+      return seen;
+    };
+    expect(walk(chosen(2, 3), 1, 4)).toEqual([3, "fit", 4, 5]);
+    expect(walk(chosen(5, 3), -1, 4)).toEqual([4, "fit", 3, 2]);
+    // the real size past it stops there too; a crisp fit is one of the scales
+    const real = { ...m, real: realStep(4, true) };
+    expect(stepped("real", 4, real, -1)).toBe("fit");
+    expect([
+      stepped(chosen(5, 4), 5, { fit: 4, real: null }, -1),
+      stepped(chosen(3, 4), 3, { fit: 4, real: null }, 1),
+    ]).toEqual([4, 4]);
+  });
+
+  it("has a larger size than a fit drawn at the largest scale and shown smaller: that scale whole", () => {
+    const m = { fit: 7, between: { n: 8, times: 7.1 }, real: null };
+    expect([isMost("fit", 8, m), stepped("fit", 8, m, 1)]).toEqual([false, 8]);
+    expect(isMost(chosen(8, 7), 8, m)).toBe(true);
+    expect([isMost("fit", 8, { fit: 8, real: null }), isMost("fit", 1, null)]).toEqual([true, false]);
+    expect(isMost("fit", 5, { fit: 5, most: 5, real: null })).toBe(true);
   });
 
   it("has the times two fingers go from and to as they are, not to a tenth", () => {
