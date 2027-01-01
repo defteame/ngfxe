@@ -1040,13 +1040,13 @@ fn android_key_apart(job: &Job<'_>, tags_alone: bool) -> Vec<String> {
 static SIGNING_XTASK: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r#"^\$RUNNER_TEMP/[^/"]+/xtask(?:\.exe)?$"#).expect("a pattern"));
 
-/// What a job holding a signing key ([`SIGNING_KEY`], [`ANDROID_KEY`]) runs: no program out of the runner's temporary folder but the
-/// tools job's xtask. A program fetched in the job (a build server's binary, a script out of an archive) shares the
-/// runner with the step that signs: its files, GITHUB_ENV and GITHUB_PATH, and any process it leaves running, so the
-/// key is within its reach whichever step's environment holds it. A program counts as run where a command starts with
-/// it, where `chmod` makes it executable, and where a shell is handed it (`bash`, `sh`, `source`, `.`, or `env`,
-/// `nohup`, `setsid`, `sudo` before it). The folder is read only as a quoted path (`"$RUNNER_TEMP/…"`) or in a
-/// downloaded file's check ([`CHECK_FORM`]); any other form of it in such a job is refused.
+/// What a job holding a signing key ([`SIGNING_KEY`], [`ANDROID_KEY`]) runs: no program out of the runner's temporary
+/// folder but the tools job's xtask. A program fetched in the job (a build server's binary, a script out of an archive)
+/// shares the runner with the step that signs: its files, GITHUB_ENV and GITHUB_PATH, and any process it leaves
+/// running, so the key is within its reach whichever step's environment holds it. A program counts as run where a
+/// command starts with it, where `chmod` makes it executable, and where a shell is handed it (`bash`, `sh`, `source`,
+/// `.`, or `env`, `nohup`, `setsid`, `sudo` before it). The folder is read only as a quoted path (`"$RUNNER_TEMP/…"`)
+/// or in a downloaded file's check ([`CHECK_FORM`]); any other form of it in such a job is refused.
 pub(crate) fn signing_programs(lines: &[&str]) -> Vec<String> {
     if !lines
         .iter()

@@ -15,13 +15,14 @@
 //!   nothing when `V` is the first.
 //! - `release notes --version V [--previous vP] [--built LIST] [--kept LIST]`: the GitHub Release's notes, written for
 //!   the person who downloads: what ngfxe is, the files attached and what each is ([`downloads`] and the Android app's,
-//!   which every release builds anew), whether the desktop programs are new in this release or the previous release's files attached again, and the changes since the
-//!   previous release (a compare link, where `GITHUB_REPOSITORY` names the repository). The hosted services (the site,
-//!   the app, the gateway) are deployed by the same run but are not the release's files, so the notes leave them out;
-//!   LIST names the deployables as the workflow's plan does, and only `desktop` changes the words.
-//! - `release downloads`: the desktop files a release attaches ([`downloads`]), a name a line — the release workflow's list of
-//!   what its desktop job uploads, what the release attaches, and what a release whose desktop programs are unchanged
-//!   attaches again from the previous one (or, where the previous one lacks a name, builds anew).
+//!   which every release builds anew), whether the desktop programs are new in this release or the previous release's
+//!   files attached again, and the changes since the previous release (a compare link, where `GITHUB_REPOSITORY` names
+//!   the repository). The hosted services (the site, the app, the gateway) are deployed by the same run but are not the
+//!   release's files, so the notes leave them out; LIST names the deployables as the workflow's plan does, and only
+//!   `desktop` changes the words.
+//! - `release downloads`: the desktop files a release attaches ([`downloads`]), a name a line — the release workflow's
+//!   list of what its desktop job uploads, what the release attaches, and what a release whose desktop programs are
+//!   unchanged attaches again from the previous one (or, where the previous one lacks a name, builds anew).
 //! - `release files`: every file a release has ([`files`]), a name a line: what the workflow looks for before it makes the
 //!   Release, and once more on GitHub before it publishes it (`deploy/release/complete.mjs`).
 //!

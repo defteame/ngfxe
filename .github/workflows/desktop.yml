@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MPL-2.0
-# desktop: the desktop programs, and the Android app once, built ahead of a release's tag. A maintainer starts it on main at the commit the tag
-# will point at (`gh workflow run desktop.yml --ref main`), any time after the push: it waits for dev's build of that
-# commit's app, then builds the programs at the workspace's version. The release of that tag takes them instead of
-# building them again (release.yml's `desktop-ahead`, deploy/release/desktop-ahead.mjs), and waits for a run that still
-# goes. A run of another commit, version or app build, or one that failed, is never taken: the release builds then.
-# The Android app is built here to see that GitHub's runner still can (its Android SDK changes with its image). Nobody takes
-# the file: a release builds the app again, and signs it.
+# desktop: the desktop programs, and the Android app once, built ahead of a release's tag. A maintainer starts it on
+# main at the commit the tag will point at (`gh workflow run desktop.yml --ref main`), any time after the push: it waits
+# for dev's build of that commit's app, then builds the programs at the workspace's version. The release of that tag
+# takes them instead of building them again (release.yml's `desktop-ahead`, deploy/release/desktop-ahead.mjs), and waits
+# for a run that still goes. A run of another commit, version or app build, or one that failed, is never taken: the
+# release builds then. The Android app is built here to see that GitHub's runner still can (its Android SDK changes with
+# its image). Nobody takes the file: a release builds the app again, and signs it.
 # The programs are built one way, here and in a release: .github/actions/desktop-programs, on the same runner, with the
 # xtask of the same `tools on windows` (`cargo xtask deploy check` holds both workflows to it). No job here names an
 # environment or holds a secret but the assets' read key; the two that read the runs of `dev` hold the job's own token,

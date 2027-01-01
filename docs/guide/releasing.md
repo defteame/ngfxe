@@ -100,17 +100,17 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
 
    This shows, before the tag, that GitHub's runner can still build the Android app: it takes Google's tools from the
    Android SDK in the runner's image, which GitHub renews. It also builds the desktop programs, which then need not be
-   built after the tag. GitHub takes the better part of an hour for them. Started on `main` once the commit the tag will point at is
-   pushed, that hour runs before the tag:
+   built after the tag. GitHub takes the better part of an hour for them. Started on `main` once the commit the tag will
+   point at is pushed, that hour runs before the tag:
 
    ```sh
    gh workflow run desktop.yml --ref main
    ```
 
    It waits for dev's build of the commit, then builds the programs at the version `Cargo.toml` names. It publishes
-   nothing. The release builds the Android app again and signs it. It takes the desktop files where they are of the tagged commit, at the tag's version and over the app build
-   it ships, each as that run made it, and waits for a run that still goes. Otherwise it builds them itself, and says why
-   (`deploy/release/desktop-ahead.mjs`).
+   nothing. The release builds the Android app again and signs it. It takes the desktop files where they are of the
+   tagged commit, at the tag's version and over the app build it ships, each as that run made it, and waits for a run
+   that still goes. Otherwise it builds them itself, and says why (`deploy/release/desktop-ahead.mjs`).
 
    - The run is kept a week. After a new commit, or a failure, start a new one: a re-run's files stand beside the first
      ones, and the release takes neither.
