@@ -73,6 +73,10 @@ export function StageNote({
       className="flex min-h-[calc(var(--spacing-control-sm)+0.25rem)] flex-wrap items-center justify-center gap-x-2 px-2 py-1 text-note"
       data-rank={rank}
       data-gives={room}
+      // nothing of it is the phone's: React hands its presses to the stage it is written in, past the strip it lies in
+      onPointerDown={(e) => {
+        e.stopPropagation();
+      }}
       {...props}
     >
       <span

@@ -3,7 +3,7 @@
 // the note is and whatever ended it, nor for one that goes by itself in a moment. The strip is 44 px high here with a
 // word in it (the tests' page lays nothing out).
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,10 +30,10 @@ const ON = { words: "Switch it on", act: () => undefined };
 
 describe("the strip's room", () => {
   type Note = Pick<ComponentProps<typeof StageNote>, "acts" | "rank" | "room">;
-  function Stage({ notes }: { notes: readonly Note[] }) {
+  function Stage({ notes, pressed }: { notes: readonly Note[]; pressed?: () => void }) {
     const { place, height, gives, strip } = useNoteStrip({ shown: true, quiet: false, full: false });
     return (
-      <main data-room={gives === "none" ? 0 : height} data-most={gives}>
+      <main data-room={gives === "none" ? 0 : height} data-most={gives} onPointerDown={pressed}>
         <NoteStripContext value={place}>
           {notes.map((note, i) => (
             <StageNote key={i} {...note}>
@@ -63,6 +63,23 @@ describe("the strip's room", () => {
     expect(await roomWith([])).toBe(0);
     expect(await roomWith(notes)).toBe(high);
     expect(await roomWith([])).toBe(0);
+  });
+
+  it("keeps a finger on a note's words or its button from the stage, whose keys may lie under them", async () => {
+    const pressed = vi.fn();
+    const act = vi.fn();
+    const stage = (notes: readonly Note[]) => <Stage notes={notes} pressed={pressed} />;
+    const { rerender } = render(stage([]));
+    rerender(stage([{ acts: [{ ...ON, act }] }]));
+    const button = await screen.findByRole("button", { name: ON.words });
+    for (const at of [screen.getByText("The phone is off"), button])
+      fireEvent.pointerDown(at, { pointerType: "touch" });
+    expect(pressed).not.toHaveBeenCalled();
+    // the button acts all the same
+    fireEvent.click(button, { detail: 1 });
+    expect(act).toHaveBeenCalledOnce();
+    fireEvent.pointerDown(screen.getByRole("main"), { pointerType: "touch" });
+    expect(pressed).toHaveBeenCalledOnce();
   });
 });
 
