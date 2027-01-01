@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.content.res.Resources;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Handler;
@@ -212,7 +213,9 @@ public final class Making extends Service {
   private static Notification.Builder plain(Context app, String title) {
     Intent open =
         new Intent(app, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-    int icon = app.getResources().getIdentifier("notice", "drawable", app.getPackageName());
+    // the resources keep their own package's name, whatever the built app's is
+    Resources all = app.getResources();
+    int icon = all.getIdentifier("notice", "drawable", all.getResourcePackageName(app.getApplicationInfo().icon));
     return new Notification.Builder(app, CHANNEL)
         .setSmallIcon(icon)
         .setContentTitle(title)
