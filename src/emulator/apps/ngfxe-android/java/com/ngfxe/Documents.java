@@ -127,6 +127,8 @@ final class Documents implements Core.Files {
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, q.what.equals("files"));
         if (q.media.length > 0) i.putExtra(Intent.EXTRA_MIME_TYPES, q.media);
     }
+    // Android 10's pickers list Downloads alone until a person finds "Show internal storage" in their menu: asked for here
+    i.putExtra("android.provider.extra.SHOW_ADVANCED", true);
     open.put(id, q);
     try {
       window.startActivityForResult(i, CODE + id);
