@@ -15,6 +15,10 @@ pub(crate) const AB_CACHE_GB: &str = "NGFXE_AB_CACHE_GB";
 pub(crate) const ALLOW_SKIPS: &str = "NGFXE_ALLOW_SKIPS";
 /// Where the Android app's tools are (`crate::ship::android::setup`).
 pub(crate) const ANDROID_HOME: &str = "NGFXE_ANDROID_HOME";
+/// The Android app's signing key, a PKCS #12 file in base64 (`crate::ship::android::sign`).
+pub(crate) const ANDROID_KEY: &str = "NGFXE_ANDROID_KEY";
+/// That key's password.
+pub(crate) const ANDROID_KEY_PASSWORD: &str = "NGFXE_ANDROID_KEY_PASSWORD";
 /// A buildx builder of one's own for the gateway's image and the local stack.
 pub(crate) const DOCKER_BUILDER: &str = "NGFXE_DOCKER_BUILDER";
 /// The fuzz smoke's seconds a target.
@@ -103,7 +107,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 63] = [
+pub(crate) const VARS: [Var; 65] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -123,6 +127,19 @@ pub(crate) const VARS: [Var; 63] = [
         "xtask: android",
         "`<target>/xtask-tools/android/`",
         "the folder the Android app's tools are unpacked in (`android setup`; about 4 GB)",
+    ),
+    v(
+        ANDROID_KEY,
+        "xtask: android sign",
+        "the command refuses and signs nothing",
+        "the Android app's signing key, a PKCS #12 file in base64: a secret of the release workflow's environment \
+         `android`, never a flag, never printed",
+    ),
+    v(
+        ANDROID_KEY_PASSWORD,
+        "xtask: android sign",
+        "the command refuses and signs nothing",
+        "that key's password, kept and handed over the same way",
     ),
     v(
         DOCKER_BUILDER,

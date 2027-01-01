@@ -8,7 +8,8 @@
 //! 3. the manifest and the resources (`aapt2`), with the app's id, its version and the Android versions set here;
 //! 4. the shell (`javac`, against the newest Android and once more against the oldest one the app runs on, so that a
 //!    call it does not have fails the build; what newer ones alone have is in a class named for them, `Since30`, called
-//!    behind a look at the version), then `d8`;
+//!    behind a look at the version), then `d8`. `--no-oldest` leaves that second look out, where the oldest Android is
+//!    not among the tools (`android setup --sdk`): the file is the same with and without it;
 //! 5. one zip of it all, its entries sorted and stamped 1980-01-01: the same tree makes the same bytes. The library and
 //!    the resource table are stored and aligned, as Android 11 and later ask, and the pages of 16 KB that some devices
 //!    have;
@@ -99,6 +100,8 @@ struct Ask {
     web: bool,
     debug: bool,
     processor: Processor,
+    /// The shell is compiled against the oldest Android too.
+    oldest: bool,
     /// The counts of a trial run (`llvm-profdata`'s file) the library is laid out by.
     profile: Option<PathBuf>,
 }
@@ -106,7 +109,7 @@ struct Ask {
 impl Ask {
     fn read(root: &Path, rest: &[String]) -> Result<Ask> {
         let (mut version, mut build, mut id) = (None, 1, None);
-        let (mut web, mut debug, mut x86_64, mut profile) = (true, false, false, None);
+        let (mut web, mut debug, mut x86_64, mut oldest, mut profile) = (true, false, false, true, None);
         let mut words = rest.iter();
         while let Some(w) = words.next() {
             let mut value = || {
@@ -118,6 +121,7 @@ impl Ask {
                 "--no-web" => web = false,
                 "--debug" => debug = true,
                 "--x86-64" => x86_64 = true,
+                "--no-oldest" => oldest = false,
                 "--version" => version = Some(value()?.clone()),
                 "--build" => build = value()?.parse().context("android build: --build N, a number")?,
                 "--id" => id = Some(value()?.clone()),
@@ -139,6 +143,7 @@ impl Ask {
             web,
             debug,
             processor: Processor::of(x86_64, debug)?,
+            oldest,
             profile,
         })
     }
@@ -171,7 +176,8 @@ struct Tools {
     java: PathBuf,
     ndk: PathBuf,
     platform: PathBuf,
-    oldest: PathBuf,
+    /// The oldest Android's; none where it is not to be looked at.
+    oldest: Option<PathBuf>,
     webkit: PathBuf,
 }
 
@@ -183,7 +189,7 @@ pub(super) fn java(root: &Path) -> Result<PathBuf> {
 }
 
 impl Tools {
-    fn here(root: &Path) -> Result<Tools> {
+    fn here(root: &Path, oldest: bool) -> Result<Tools> {
         let host = if cfg!(target_os = "macos") {
             "darwin-x86_64"
         } else {
@@ -197,7 +203,10 @@ impl Tools {
                 .join(host)
                 .join("bin"),
             platform: unpacked(root, "platform")?.join("android.jar"),
-            oldest: unpacked(root, "platform-oldest")?.join("android.jar"),
+            oldest: match oldest {
+                true => Some(unpacked(root, "platform-oldest")?.join("android.jar")),
+                false => None,
+            },
             webkit: unpacked(root, "webkit")?.join("classes.jar"),
         })
     }
@@ -227,7 +236,7 @@ fn run(c: &mut Command, what: &str) -> Result<String> {
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     let ask = Ask::read(root, rest)?;
     let code = ask.code()?;
-    let tools = Tools::here(root)?;
+    let tools = Tools::here(root, ask.oldest)?;
     if ask.web && !crate::ship::web::build::command(root, &["build".to_owned()])? {
         bail!("android build: the web build failed");
     }
@@ -315,7 +324,7 @@ fn cargo_for_android(tools: &Tools, target: &str) -> Command {
 /// clippy over the library and the crates in it as Android has them: no build for another system compiles what they
 /// hold for it alone.
 pub(crate) fn lint(root: &Path) -> Result<Command> {
-    let mut c = cargo_for_android(&Tools::here(root)?, TARGET);
+    let mut c = cargo_for_android(&Tools::here(root, true)?, TARGET);
     c.current_dir(root)
         .args(["clippy", "--locked", "-p", "ngfxe-android", "--lib", "--target", TARGET])
         .args(["--features", FAMILIES])
@@ -326,7 +335,7 @@ pub(crate) fn lint(root: &Path) -> Result<Command> {
 /// The app's file but for its library and its page, made in `work`: the resources and the shell's classes. What is
 /// wrong with its manifest.
 pub(super) fn shell(root: &Path, work: &Path) -> Result<Vec<String>> {
-    let (ask, tools) = (Ask::read(root, &[])?, Tools::here(root)?);
+    let (ask, tools) = (Ask::read(root, &[])?, Tools::here(root, true)?);
     let made = resources(root, &ask, ask.code()?, &tools, work)?;
     classes(root, &tools, work)?;
     let (_, manifest) = made
@@ -552,7 +561,10 @@ fn classes(root: &Path, tools: &Tools, work: &Path) -> Result<Vec<u8>> {
     compile(&tools.platform, &made, &sources, &made)?;
     // the oldest Android's own look: everything but the classes for newer ones, which are known by name alone
     sources.retain(|s| !for_newer(s));
-    compile(&tools.oldest, &work.join("classes-oldest"), &sources, &made)?;
+    match &tools.oldest {
+        Some(oldest) => compile(oldest, &work.join("classes-oldest"), &sources, &made)?,
+        None => println!("android build: calls that the oldest Android lacks are not looked for (--no-oldest)"),
+    }
     let mut classes: Vec<PathBuf> = crate::ship::desktop::app_files(&made)
         .into_iter()
         .map(|(rel, _)| made.join(rel))

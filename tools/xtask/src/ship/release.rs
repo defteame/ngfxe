@@ -14,12 +14,12 @@
 //! - `release previous --version V`: the release tag just below `V` (by SemVer), the one a release compares with;
 //!   nothing when `V` is the first.
 //! - `release notes --version V [--previous vP] [--built LIST] [--kept LIST]`: the GitHub Release's notes, written for
-//!   the person who downloads: what ngfxe is, the files attached and what each is ([`downloads`]), whether the desktop
-//!   programs are new in this release or the previous release's files attached again, and the changes since the
+//!   the person who downloads: what ngfxe is, the files attached and what each is ([`downloads`] and the Android app's,
+//!   which every release builds anew), whether the desktop programs are new in this release or the previous release's files attached again, and the changes since the
 //!   previous release (a compare link, where `GITHUB_REPOSITORY` names the repository). The hosted services (the site,
 //!   the app, the gateway) are deployed by the same run but are not the release's files, so the notes leave them out;
 //!   LIST names the deployables as the workflow's plan does, and only `desktop` changes the words.
-//! - `release downloads`: the files a release attaches ([`downloads`]), a name a line — the release workflow's list of
+//! - `release downloads`: the desktop files a release attaches ([`downloads`]), a name a line — the release workflow's list of
 //!   what its desktop job uploads, what the release attaches, and what a release whose desktop programs are unchanged
 //!   attaches again from the previous one (or, where the previous one lacks a name, builds anew).
 //!
@@ -86,6 +86,9 @@ pub(crate) fn android_code(version: &Version, build: u32) -> Option<u32> {
 /// [`android_code`]'s `build` for a release.
 pub(crate) const ANDROID_RELEASE: u32 = 90;
 
+/// The Android app's file in a release. The installed apps look for it by this name, so it never changes.
+pub(crate) const ANDROID_FILE: &str = "ngfxe-android.apk";
+
 /// The release tag `vX.Y.Z` as a version (`Version::of_tag`'s, with no build metadata and no pre-release); `None` for
 /// any other name.
 pub(crate) fn release_tag(tag: &str) -> Option<Version> {
@@ -147,7 +150,7 @@ pub(crate) fn version(root: &Path, tag: Option<&str>) -> Result<Version> {
     Ok(dev(releases.last(), count))
 }
 
-/// The files a release attaches, each with what it is, their names the same in every release: each desktop program's
+/// The desktop files a release attaches, each with what it is, their names the same in every release: each program's
 /// portable zip, and its installer where `installers` (the release's switch, `crate::ship::desktop::INSTALLERS`) says.
 pub(crate) fn downloads_of(installers: bool) -> Vec<(String, &'static str)> {
     use crate::ship::desktop::{APP, STUDIO};
@@ -174,12 +177,12 @@ pub(crate) fn downloads_of(installers: bool) -> Vec<(String, &'static str)> {
     v
 }
 
-/// The files this release attaches ([`downloads_of`] at the release's switch).
+/// The desktop files this release attaches ([`downloads_of`] at the release's switch).
 pub(crate) fn downloads() -> Vec<(String, &'static str)> {
     downloads_of(crate::ship::desktop::INSTALLERS)
 }
 
-/// The release's notes, its files [`downloads`]. `repository` is `owner/name`, for the compare link.
+/// The release's notes, its files [`downloads`] and the Android app's. `repository` is `owner/name`, for the compare link.
 pub(crate) fn notes(
     v: &Version,
     previous: Option<&str>,
@@ -190,7 +193,7 @@ pub(crate) fn notes(
     notes_of(v, previous, built, kept, repository, &downloads())
 }
 
-/// The release's notes over the files `files`.
+/// The release's notes over the desktop files `files`.
 fn notes_of(
     v: &Version,
     previous: Option<&str>,
@@ -202,10 +205,10 @@ fn notes_of(
     let mut out = format!("ngfxe {v}\n\n");
     out.push_str(
         "ngfxe is an open-source emulator of Nokia DCT-4 (and beyond) phones, Symbian included. It runs each phone's \
-         own firmware in your browser or on your desktop. The DSP is emulated in full (LLE): the phone's own DSP code \
+         own firmware in your browser, on your desktop or on your Android device. The DSP is emulated in full (LLE): the phone's own DSP code \
          runs on ngfxe's own emulation of the Lead3 DSP. Calls, text and multimedia messages, push-to-talk and the \
          internet go over an emulated radio link to an emulated operator network.\n\n\
-         Use it in your browser at [ngfxe.com](https://ngfxe.com), or download the desktop app below. No firmware is \
+         Use it in your browser at [ngfxe.com](https://ngfxe.com), or download the app for Windows or Android below. No firmware is \
          included in the repository. You provide your own: Nokia's Phoenix data package installers (.exe), opened \
          but never run or installed, or the unpacked firmware files.\n\n",
     );
@@ -213,8 +216,12 @@ fn notes_of(
     for (file, what) in files {
         out.push_str(&format!("| `{file}` | {what} |\n"));
     }
+    out.push_str(&format!(
+        "| `{ANDROID_FILE}` | the Android app, for Android 10 or later on 64-bit ARM: download it on the device and open \
+         it |\n"
+    ));
     out.push_str(
-        "\nThe programs are not signed, so Windows may warn before their first run. GitHub shows each file's \
+        "\nThe Windows programs are not signed, so Windows may warn before their first run. GitHub shows each file's \
          SHA-256 beside it.\n",
     );
     match (previous, kept.contains(&"desktop"), built.contains(&"desktop")) {
@@ -598,7 +605,12 @@ mod tests {
         for (file, _) in downloads() {
             assert!(n.contains(&format!("| `{file}` |")), "{file} listed");
         }
-        assert_eq!(n.matches("\n| `").count(), downloads().len(), "a row a file, no other");
+        assert!(n.contains("\n| `ngfxe-android.apk` | the Android app"), "{n}");
+        assert_eq!(
+            n.matches("\n| `").count(),
+            downloads().len() + 1,
+            "a row a file, no other"
+        );
         assert!(n.contains("unchanged since v0.2.1: the same files, attached again"));
         assert!(n.contains("https://github.com/owner/ngfxe/compare/v0.2.1...v0.3.0"));
         for hosted in ["gateway", "GHCR", "app.ngfxe.com", "Deployable", "relabelled"] {
@@ -649,8 +661,24 @@ mod tests {
             }
         }
         let four = notes_of(&v("0.3.0"), None, &["desktop"], &[], None, &downloads_of(true));
-        assert_eq!(four.matches("\n| `").count(), 4);
+        assert_eq!(four.matches("\n| `").count(), 4 + 1);
         assert!(four.contains("| `ngfxe-fw-studio-windows-x64-setup.exe` | the firmware studio"));
+    }
+
+    /// The Android app's file is the one the app looks for and the pages link to.
+    #[test]
+    fn the_android_file_has_one_name() {
+        let root = crate::util::tree::repo_root();
+        for (at, says) in [
+            ("src/emulator/apps/ngfxe-android/src/program.rs", "const FILE: &str = "),
+            (
+                "src/shared/libs/ui/ngfxe-brand/src/project.ts",
+                "export const ANDROID_APK = ",
+            ),
+        ] {
+            let text = std::fs::read_to_string(root.join(at)).unwrap();
+            assert!(text.contains(&format!("{says}\"{ANDROID_FILE}\";")), "{at}");
+        }
     }
 
     #[test]

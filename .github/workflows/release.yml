@@ -7,10 +7,13 @@
 # (`release downloads`).
 # The app is never rebuilt: prod gets dev's kept build of this commit, or the plan stops and says why
 # (deploy/release/dev-build.mjs). Once that build has expired, dispatch dev with `app: rebuild` to build main's head.
+# The Android app is built anew in every release, from the tag and dev's app build (./.github/actions/android-app), and
+# signed in a job that does nothing else. `android key` comes first: without the key no release begins.
 # The desktop programs are taken where they were built ahead of the tag, of this commit, at this version and over this
 # app build (desktop.yml, started by hand on main; deploy/release/desktop-ahead.mjs), and built here where they were not.
 # Secrets: package writes only in `gateway publish`, past deploy/publish/guard.mjs (a release only from this workflow's
-# run of its own tag); prod's Workers token only in `release` jobs. The GitHub Release comes last, after `gateway
+# run of its own tag); prod's Workers token only in `release` jobs; the Android app's signing key only in the two jobs of
+# the environment `android`. The GitHub Release comes last, after `gateway
 # landed` saw prod's Argo CD run this gateway (ten minutes at most; its token reads that one application), from a job
 # with `contents: write` that runs no build tool. The desktop programs keep fixed names (each portable zip, and an
 # installer where xtask's `desktop::INSTALLERS` says).
@@ -70,7 +73,10 @@ jobs:
           sum=$(sha256sum < "$RUNNER_TEMP/xtask/xtask" | cut -d' ' -f1)
           echo "xtask's SHA-256: $sum"
           echo "sha256=$sum" >> "$GITHUB_OUTPUT"
-      - name: the release's version, the release it compares with, and the files it attaches
+      - name: this runner's Android SDK has the tools the app is built with (deploy/android/tools.toml), or the release stops before anything of it is out
+        run: |
+          "$RUNNER_TEMP/xtask/xtask" android setup --sdk "$ANDROID_HOME"
+      - name: the release's version, the release it compares with, and the desktop files it attaches
         id: version
         run: |
           v=$("$RUNNER_TEMP/xtask/xtask" release version)
@@ -120,8 +126,31 @@ jobs:
           # a week: the desktop job can be run again for that long
           retention-days: 7
 
+  # Before anything is built or published: the environment `android` holds what signs the app. GitHub makes an environment
+  # that a job names and nobody made, an empty one, so a missing one is found here too.
+  android-key:
+    name: android key
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: android
+    steps:
+      - name: the Android app's signing key and its password are there, or the release stops here (looked for, never printed)
+        env:
+          NGFXE_ANDROID_KEY: ${{ secrets.NGFXE_ANDROID_KEY }}
+          NGFXE_ANDROID_KEY_PASSWORD: ${{ secrets.NGFXE_ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$NGFXE_ANDROID_KEY" ] || missing="$missing NGFXE_ANDROID_KEY"
+          [ -n "$NGFXE_ANDROID_KEY_PASSWORD" ] || missing="$missing NGFXE_ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::The environment android lacks:$missing. The Android app cannot be signed without, so nothing is released. File the key (docs/guide/releasing.md, Before tagging), then re-run the failed jobs."
+            exit 1
+          fi
+          echo "the environment android holds the app's signing key and its password"
+
   plan:
-    needs: tools
+    needs: [tools, android-key]
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -181,37 +210,33 @@ jobs:
         id: dev
         env:
           GH_TOKEN: ${{ github.token }}
-          NEEDED: ${{ steps.affected.outputs.app == 'true' || steps.desktop.outputs.desktop == 'true' }}
           XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
           echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           dir="$RUNNER_TEMP/dev-runs"
           mkdir -p "$dir"
-          if [ "$NEEDED" = true ]; then
-            # dev's newest runs on main: the walk's bound, one page of the API's
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dev.yml/runs?branch=main&per_page=100" > "$dir/runs.json"
-            # each run's commit: this one, or one it descends from with the app unchanged since (`same`; going back, the
-            # first change met makes it and every older one `changed`), or another (`other`)
-            changed=""
-            for sha in $(node deploy/release/dev-build.mjs shas --dir "$dir"); do
-              if [ "$sha" = "$GITHUB_SHA" ]; then v=same
-              elif ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then v=other
-              elif [ -n "$changed" ]; then v=changed
-              elif "$RUNNER_TEMP/xtask/xtask" affected --base "$sha" --outputs | grep -qx 'app=false'; then v=same
-              else v=changed; changed=1
-              fi
-              echo "$sha $v" >> "$dir/commits.txt"
-            done
-            # the runs of this commit's app: their jobs and their artifacts
-            for id in $(node deploy/release/dev-build.mjs candidates --dir "$dir"); do
-              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" > "$dir/jobs-$id.json"
-              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" > "$dir/artifacts-$id.json"
-            done
-          fi
-          node deploy/release/dev-build.mjs choose --dir "$dir" --sha "$GITHUB_SHA" --needed "$NEEDED" --output "$GITHUB_OUTPUT"
+          # dev's newest runs on main: the walk's bound, one page of the API's
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dev.yml/runs?branch=main&per_page=100" > "$dir/runs.json"
+          # each run's commit: this one, or one it descends from with the app unchanged since (`same`; going back, the
+          # first change met makes it and every older one `changed`), or another (`other`)
+          changed=""
+          for sha in $(node deploy/release/dev-build.mjs shas --dir "$dir"); do
+            if [ "$sha" = "$GITHUB_SHA" ]; then v=same
+            elif ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then v=other
+            elif [ -n "$changed" ]; then v=changed
+            elif "$RUNNER_TEMP/xtask/xtask" affected --base "$sha" --outputs | grep -qx 'app=false'; then v=same
+            else v=changed; changed=1
+            fi
+            echo "$sha $v" >> "$dir/commits.txt"
+          done
+          # the runs of this commit's app: their jobs and their artifacts
+          for id in $(node deploy/release/dev-build.mjs candidates --dir "$dir"); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" > "$dir/jobs-$id.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" > "$dir/artifacts-$id.json"
+          done
+          node deploy/release/dev-build.mjs choose --dir "$dir" --sha "$GITHUB_SHA" --output "$GITHUB_OUTPUT"
       - name: the SHA-256 of that build's files, as its app-build job gave it in its own log (an artifact names its run, not its job; any job of that run could have replaced it)
         id: app
-        if: steps.dev.outputs.run != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ steps.dev.outputs.run }}
@@ -371,7 +396,7 @@ jobs:
   app-from-dev:
     name: app from dev
     needs: plan
-    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && (needs.plan.outputs.app == 'true' || needs.plan.outputs.desktop == 'true') && needs.plan.outputs.app-run != ''
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -703,6 +728,119 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The Android app, built from the tag and dev's app build, unsigned: this job holds no secret but the assets' read key
+  android:
+    name: android app
+    needs: [tools, plan, app-from-dev]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      # the unsigned file's SHA-256 (.github/scripts/tree-sha256.sh): `android sign` holds its download to it first
+      sha256: ${{ steps.app.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: the app build the release ships, where the Android app takes its page from
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: target/web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: the app build and the xtask of `tools`, each held to its job's SHA-256
+        env:
+          APP_SHA256: ${{ needs.app-from-dev.outputs.app-build }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+        run: |
+          .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+      - name: the Android app at the release's version, built from the tag, unsigned
+        id: app
+        uses: ./.github/actions/android-app
+        with:
+          version: ${{ needs.tools.outputs.version }}
+          app-sha256: ${{ needs.app-from-dev.outputs.app-build }}
+          xtask-sha256: ${{ needs.tools.outputs.xtask }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/android-unsigned
+          if-no-files-found: error
+          retention-days: 7
+
+  # The app's signature, and nothing else: this job holds the signing key, compiles nothing and runs the xtask of `tools`
+  # alone, which starts Google's apksigner out of the runner's SDK and a pinned Java (each by its SHA-256)
+  android-sign:
+    name: android sign
+    needs: [tools, android]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: android
+    outputs:
+      # the signed file's SHA-256 (.github/scripts/tree-sha256.sh): the GitHub Release's job holds its download to it
+      sha256: ${{ steps.signed.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/android-unsigned
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: the unsigned file as `android app` made it, and the tools that sign (the runner's SDK's, a pinned Java)
+        env:
+          ANDROID_SHA256: ${{ needs.android.outputs.sha256 }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+          NGFXE_ANDROID_HOME: ${{ runner.temp }}/android-tools
+        run: |
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/android-unsigned" "$ANDROID_SHA256"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" android setup --signing --sdk "$ANDROID_HOME"
+      - name: signed with the project's key, and held to its certificate (deploy/android/release.pem)
+        env:
+          # the app's signing key and its password (never printed): this environment's secrets
+          NGFXE_ANDROID_KEY: ${{ secrets.NGFXE_ANDROID_KEY }}
+          NGFXE_ANDROID_KEY_PASSWORD: ${{ secrets.NGFXE_ANDROID_KEY_PASSWORD }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+          NGFXE_ANDROID_HOME: ${{ runner.temp }}/android-tools
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          mkdir -p "$RUNNER_TEMP/android-signed"
+          "$RUNNER_TEMP/xtask/xtask" android sign "$RUNNER_TEMP/android-unsigned/ngfxe-android-unsigned.apk" "$RUNNER_TEMP/android-signed/ngfxe-android.apk"
+      - name: the signed file checked as a release's, and its SHA-256, this job's output
+        id: signed
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+          NGFXE_ANDROID_HOME: ${{ runner.temp }}/android-tools
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          "$RUNNER_TEMP/xtask/xtask" android check "$RUNNER_TEMP/android-signed/ngfxe-android.apk" --signed
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/android-signed")
+          echo "the signed Android app: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-signed
+          path: ${{ runner.temp }}/android-signed
+          if-no-files-found: error
+          retention-days: 7
+
   update-manifest:
     name: desktop update manifest
     needs: [tools, plan, desktop]
@@ -768,8 +906,8 @@ jobs:
 
   # Runs only once every deployable the plan marks changed was built and deployed. Each build's job is among the needs
   # as well as its deploy's, so a failed build stops the Release instead of passing as a skipped deploy; a skip is
-  # allowed only where the plan marks the deployable unchanged. The gateway landed, the images offer and the update
-  # manifest are always needed.
+  # allowed only where the plan marks the deployable unchanged. The gateway landed, the images offer, the signed Android
+  # app and the update manifest are always needed.
   github-release:
     name: github release
     needs:
@@ -786,9 +924,10 @@ jobs:
         site-build,
         site,
         desktop,
+        android-sign,
         update-manifest,
       ]
-    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.gateway-landed.result == 'success' && needs.catalogue.result == 'success' && needs.update-manifest.result == 'success' && (needs.plan.outputs.gateway != 'true' || needs.gateway.result == 'success') && (needs.plan.outputs.app != 'true' || needs.app.result == 'success') && (needs.plan.outputs.site != 'true' || needs.site.result == 'success') && (needs.plan.outputs.desktop != 'true' || needs.desktop.result == 'success')
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.gateway-landed.result == 'success' && needs.catalogue.result == 'success' && needs.update-manifest.result == 'success' && needs.android-sign.result == 'success' && (needs.plan.outputs.gateway != 'true' || needs.gateway.result == 'success') && (needs.plan.outputs.app != 'true' || needs.app.result == 'success') && (needs.plan.outputs.site != 'true' || needs.site.result == 'success') && (needs.plan.outputs.desktop != 'true' || needs.desktop.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -812,7 +951,11 @@ jobs:
         with:
           name: update-manifest
           path: ${{ runner.temp }}/update-manifest
-      - name: the release (made, or the one its tag has edited), its notes, and the desktop programs (built, or the previous release's attached again), with their signed update manifest -- each download held first to its job's SHA-256
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-signed
+          path: ${{ runner.temp }}/android-signed
+      - name: the release (made, or the one its tag has edited), its notes, the desktop programs (built, or the previous release's attached again) with their signed update manifest, and the signed Android app -- each download held first to its job's SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -824,8 +967,10 @@ jobs:
           NOTES_SHA256: ${{ needs.plan.outputs.notes }}
           DESKTOP_SHA256: ${{ needs.desktop.outputs.sha256 }}
           MANIFEST_SHA256: ${{ needs.update-manifest.outputs.update-manifest }}
+          ANDROID_SHA256: ${{ needs.android-sign.outputs.sha256 }}
         run: |
           .github/scripts/tree-sha256.sh "$RUNNER_TEMP/notes" "$NOTES_SHA256"
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/android-signed" "$ANDROID_SHA256"
           if [ "$DESKTOP" = success ]; then
             .github/scripts/tree-sha256.sh "$RUNNER_TEMP/desktop" "$DESKTOP_SHA256"
           fi
@@ -860,4 +1005,5 @@ jobs:
             fi
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/desktop/*
           fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/android-signed/ngfxe-android.apk
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false

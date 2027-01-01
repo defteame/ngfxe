@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MPL-2.0
+# android-app: the Android app's file, unsigned, built on GitHub's Linux runner. The one way it is built: by a release
+# from its tag (release.yml's `android`), and ahead of the tag from main (desktop.yml's), which shows that the runner can
+# build it. `cargo xtask deploy check` holds the two workflows to it.
+#
+# Google's tools are the runner's own: its Android SDK is there, and each file used of it is held to
+# deploy/android/tools.toml. So nothing of Google's is fetched here, and no licence accepted.
+#
+# Before it, in the job: the checkout and its submodule (./.github/actions/satellites), the app build in `target/web` and
+# xtask in the runner's temporary folder. Both are held here again to the SHA-256 the job that made them gave. After it:
+# the file in `android-unsigned` of the runner's temporary folder, and that folder's SHA-256
+# (.github/scripts/tree-sha256.sh). It takes no secret.
+name: android-app
+description: the Android app's file, unsigned, built on Linux from an app build and an xtask made before
+inputs:
+  version:
+    description: the release's version, which the app knows itself by
+    required: true
+  app-sha256:
+    description: the app build's SHA-256, as the job that made it gave it
+    required: true
+  xtask-sha256:
+    description: xtask's SHA-256, as the job that built it gave it
+    required: true
+outputs:
+  sha256:
+    description: the file's folder's SHA-256 (.github/scripts/tree-sha256.sh)
+    value: ${{ steps.file.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+    - name: the web workspace's packages (their licences, for the app's notices)
+      shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools` starts (started directly, it inherits none)
+      shell: bash
+      run: |
+        cargo --version
+        echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+    - name: Google's tools out of this runner's own Android SDK, the JDK and webkit by their pins, each held to deploy/android/tools.toml, and the Rust target
+      env:
+        XTASK_SHA256: ${{ inputs.xtask-sha256 }}
+      shell: bash
+      run: |
+        echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+        chmod +x "$RUNNER_TEMP/xtask/xtask"
+        "$RUNNER_TEMP/xtask/xtask" android setup --sdk "$ANDROID_HOME"
+    - name: the app at the release's version, checked (the app build and xtask, each held first to its job's SHA-256)
+      env:
+        VERSION: ${{ inputs.version }}
+        APP_SHA256: ${{ inputs.app-sha256 }}
+        XTASK_SHA256: ${{ inputs.xtask-sha256 }}
+      shell: bash
+      run: |
+        .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
+        echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+        "$RUNNER_TEMP/xtask/xtask" android build --no-web --no-oldest --version "$VERSION" --build 90
+    - name: the unsigned file, and its folder's SHA-256
+      id: file
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/android-unsigned"
+        cp target/android-packages/ngfxe-android-unsigned.apk "$RUNNER_TEMP/android-unsigned/"
+        sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/android-unsigned")
+        echo "the unsigned Android app: SHA-256 $sum"
+        echo "sha256=$sum" >> "$GITHUB_OUTPUT"

@@ -6,6 +6,10 @@
 #
 # `licence`: what the person who sets the tools up accepts first (`--accept`). `top`: the archive's one folder, left out
 # where its files lie loose. `any`: one file for every machine.
+#
+# `sdk`: the same tool in an Android SDK that stands on a Linux machine, as on GitHub's runners (`--sdk DIR`): its folder
+# there, what of it is used, and the SHA-256 over those files. A version moved here moves there too: with the tools set up
+# the old way, `android setup --sdk` names the SHA-256 it finds.
 
 [tools.build-tools]
 version = "37.0.0"
@@ -14,6 +18,11 @@ top = "android-37.0"
 linux-x86_64 = { url = "https://dl.google.com/android/repository/build-tools_r37_linux.zip", size = 66135704, sha256 = "01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060" }
 macos-aarch64 = { url = "https://dl.google.com/android/repository/build-tools_r37_macosx.zip", size = 81933386, sha256 = "b5b1ac529028a49f11b596b89d9b34252e0f39388ee7dbd16ae3110f1c9c5722" }
 
+[tools.build-tools.sdk]
+path = "build-tools/37.0.0"
+parts = ["aapt2", "core-lambda-stubs.jar", "lib", "lib64", "zipalign"]
+sha256 = "a872f8f4487c0c3298217b30d50b6092175f134f254eed9727cfd57ada4623ea"
+
 # what the app is compiled against
 [tools.platform]
 version = "37.0"
@@ -21,7 +30,13 @@ licence = "android-sdk-license"
 top = "android-37.0"
 any = { url = "https://dl.google.com/android/repository/platform-37.0_r02.zip", size = 67281901, sha256 = "840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d" }
 
-# the oldest Android the app runs on: compiled against once more, so a call it does not have fails the build
+[tools.platform.sdk]
+path = "platforms/android-37.0"
+parts = ["android.jar"]
+sha256 = "5bd8b0c4eb49bb9b49060c15b92ccee5d8d33a1eb8d55aef9c6b7f2e82d76614"
+
+# the oldest Android the app runs on: compiled against once more, so a call it does not have fails the build. Nothing of
+# it is in the app, and GitHub's runners do not have it: a build there leaves that look out (`--no-oldest`)
 [tools.platform-oldest]
 version = "29"
 licence = "android-sdk-license"
@@ -34,6 +49,15 @@ licence = "android-sdk-license"
 top = "android-ndk-r30"
 linux-x86_64 = { url = "https://dl.google.com/android/repository/android-ndk-r30-linux.zip", size = 738633529, sha256 = "753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2" }
 macos-aarch64 = { url = "https://dl.google.com/android/repository/android-ndk-r30-darwin.zip", size = 974984488, sha256 = "d125634de97b26deb1e1bb1a562f9d839aa5803d1784a1e414485f5ccbe6739f" }
+
+[tools.ndk.sdk]
+path = "ndk/30.0.16248370"
+parts = [
+  "toolchains/llvm/prebuilt/linux-x86_64/bin",
+  "toolchains/llvm/prebuilt/linux-x86_64/lib",
+  "toolchains/llvm/prebuilt/linux-x86_64/sysroot",
+]
+sha256 = "b3083e45ddde7ded2266eb60020124dea8fd4981ad5d3e7574dc0b9af8f6ac39"
 
 # Eclipse Temurin (GPL-2.0 with the classpath exception): it runs here and none of it is in the app
 [tools.jdk]

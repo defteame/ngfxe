@@ -24,11 +24,11 @@
 // The workflow gathers what the walk reads into one folder with `gh api` (nothing here holds a token or uses the
 // network): `runs.json` (dev.yml's runs on main), `commits.txt` (each run's commit and verdict, a line each), and for
 // each run of this app `jobs-<id>.json` and `artifacts-<id>.json`. Plain Node, nothing installed. Exit 0 when the
-// app's build is found (or none is wanted), 1 with the stop, 2 for a usage error.
+// app's build is found, 1 with the stop, 2 for a usage error.
 //
 //   node deploy/release/dev-build.mjs shas --dir DIR                    the runs' commits, newest first, once each
 //   node deploy/release/dev-build.mjs candidates --dir DIR              the runs of this app (`same`), newest first
-//   node deploy/release/dev-build.mjs choose --dir DIR --sha SHA --needed true|false [--output FILE]
+//   node deploy/release/dev-build.mjs choose --dir DIR --sha SHA [--output FILE]
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -64,16 +64,11 @@ const state = (job) => (job === null ? "none" : job.status === "completed" ? job
 
 /**
  * The walk (the module's head): `runs` (dev's, as the API lists them), `verdicts` (commit → same|changed|other), `jobs`
- * and `artifacts` (run id → the API's lists), `sha` (this commit), `needed` (whether the release ships the app or the
- * desktop programs, which carry it). `{ run, stop, log }`: the run taken (or null), the stop's words (or null), the
- * walk's lines.
+ * and `artifacts` (run id → the API's lists), `sha` (this commit). `{ run, stop, log }`: the run taken (or null), the
+ * stop's words (or null), the walk's lines.
  */
-export function choose({ runs, verdicts, jobs, artifacts, sha, needed, limit = LIMIT }) {
+export function choose({ runs, verdicts, jobs, artifacts, sha, limit = LIMIT }) {
   const log = [];
-  if (!needed) {
-    log.push("the release ships neither the app nor the desktop programs: no build of dev's wanted");
-    return { run: null, stop: null, log };
-  }
   const list = walked(runs, limit);
   log.push(`dev's newest ${list.length} runs on main (at most ${limit}), newest first, for ${sha.slice(0, 9)}'s app:`);
   for (const r of list) {
@@ -158,14 +153,12 @@ export function main(argv) {
   const usage = [
     2,
     [],
-    [
-      "usage: node deploy/release/dev-build.mjs shas|candidates|choose --dir DIR [--sha SHA --needed true|false] [--output FILE]",
-    ],
+    ["usage: node deploy/release/dev-build.mjs shas|candidates|choose --dir DIR [--sha SHA] [--output FILE]"],
   ];
   const [what, ...rest] = argv;
   const opts = {};
   for (let i = 0; i < rest.length; i += 2) {
-    if (!["--dir", "--sha", "--needed", "--output"].includes(rest[i]) || rest[i + 1] === undefined) return usage;
+    if (!["--dir", "--sha", "--output"].includes(rest[i]) || rest[i + 1] === undefined) return usage;
     opts[rest[i]] = rest[i + 1];
   }
   const dir = opts["--dir"];
@@ -183,18 +176,11 @@ export function main(argv) {
       [],
     ];
   }
-  if (what !== "choose" || !opts["--sha"] || !["true", "false"].includes(opts["--needed"])) return usage;
-  const got = choose({ ...g, sha: opts["--sha"], needed: opts["--needed"] === "true" });
+  if (what !== "choose" || !opts["--sha"]) return usage;
+  const got = choose({ ...g, sha: opts["--sha"] });
   if (got.stop !== null) return [1, got.log, [`::error::${got.stop}`]];
-  if (opts["--output"]) appendFileSync(opts["--output"], `run=${got.run ?? ""}\n`);
-  return [
-    0,
-    [
-      ...got.log,
-      got.run === null ? "no build of dev's wanted" : `dev's run ${got.run}: its app-build is the release's`,
-    ],
-    [],
-  ];
+  if (opts["--output"]) appendFileSync(opts["--output"], `run=${got.run}\n`);
+  return [0, [...got.log, `dev's run ${got.run}: its app-build is the release's`], []];
 }
 
 if (process.argv[1]?.replaceAll("\\", "/").endsWith("/release/dev-build.mjs")) {

@@ -1281,18 +1281,19 @@ pub(crate) static COMMANDS: &[Command] = &[
         &[
             Entry::new(
                 Ship,
-                "android setup [--accept LICENCE]",
-                Column,
+                "android setup [--accept LICENCE | --sdk DIR] [--signing]",
+                Under,
                 &[
                     "the Android app's tools (deploy/android/tools.toml: Google's build tools, platforms and",
                     "NDK, a JDK, webkit), each by its address and SHA-256, unpacked into NGFXE_ANDROID_HOME,",
                     "and the Rust target; on a Mac or Linux; --accept android-sdk-license: Google's files are",
-                    "fetched only so",
+                    "fetched only so; --sdk: they are taken from the Android SDK in DIR instead, held to the same",
+                    "files' SHA-256; --signing: what `android sign` needs alone, no Rust target",
                 ],
             ),
             Entry::new(
                 Ship,
-                "android build [--no-web] [--debug [--x86-64]] [--version V] [--build N] [--id ID] [--profile FILE]",
+                "android build [--no-web] [--debug [--x86-64]] [--version V] [--build N] [--id ID] [--profile FILE] [--no-oldest]",
                 Under,
                 &[
                     "the Android app's file (`web build`, the library for 64-bit ARM, the shell) into",
@@ -1300,7 +1301,7 @@ pub(crate) static COMMANDS: &[Command] = &[
                     "the version code (1 to 49, 90 a release's); --debug: one a computer may look into over",
                     "the cable, signed with a key made here for that alone, with --x86-64 for the virtual devices of",
                     "a PC instead; --profile: the library laid out by the counts of a trial run (llvm-profdata's",
-                    "file)",
+                    "file); --no-oldest: no look for calls the oldest Android lacks, where its platform is not here",
                 ],
             ),
             Entry::new(
@@ -1311,6 +1312,16 @@ pub(crate) static COMMANDS: &[Command] = &[
                     "the app's file held to what it may hold: its entries, its library, its manifest",
                     "(deploy/android/manifest.txt), nothing of the machine it was built on, no flash image;",
                     "--signed: a release's file, which carries the certificate deploy/android/release.pem",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "android sign FILE OUT",
+                Column,
+                &[
+                    "a release's file signed as OUT with the project's key, which NGFXE_ANDROID_KEY and",
+                    "NGFXE_ANDROID_KEY_PASSWORD hold (the release workflow's secrets, never printed), and held to",
+                    "deploy/android/release.pem; any other key's signature is refused",
                 ],
             ),
             Entry::new(
@@ -1500,7 +1511,7 @@ pub(crate) static COMMANDS: &[Command] = &[
                 "release downloads",
                 Column,
                 &[
-                    "the files a release attaches, a name a line (the desktop programs' portable zips, and",
+                    "the desktop files a release attaches, a name a line (the programs' portable zips, and",
                     "their installers where the release's switch says)",
                 ],
             ),

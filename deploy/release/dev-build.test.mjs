@@ -29,7 +29,7 @@ const shaOf = (name) =>
     .map((l) => l.split(" "))
     .find(([, v]) => v === "same")?.[0] ?? "0".repeat(40);
 /** The guard over a case's folder, the release shipping the app. */
-const walk = (name, sha = shaOf(name)) => choose({ ...gathered(at(name)), sha, needed: true });
+const walk = (name, sha = shaOf(name)) => choose({ ...gathered(at(name)), sha });
 
 test("f8a9b0c1d (a run whose app-build failed, its jobs in a run's shape): the release stops", () => {
   const got = walk("f8a9b0c1d");
@@ -77,12 +77,9 @@ test("a build whose deploy was skipped, or is missing, stops alike", () => {
   const jobs = new Map([
     [50000000505, g.jobs.get(50000000505).map((j) => (j.name === "app deploy" ? { ...j, conclusion: "skipped" } : j))],
   ]);
-  assert.match(
-    choose({ ...g, jobs, sha: shaOf("deploy-failed"), needed: true }).stop,
-    /\(app deploy: skipped\) -- fix main/,
-  );
+  assert.match(choose({ ...g, jobs, sha: shaOf("deploy-failed") }).stop, /\(app deploy: skipped\) -- fix main/);
   const none = new Map([[50000000505, g.jobs.get(50000000505).filter((j) => j.name !== "app deploy")]]);
-  assert.match(choose({ ...g, jobs: none, sha: shaOf("deploy-failed"), needed: true }).stop, /\(app deploy: none\)/);
+  assert.match(choose({ ...g, jobs: none, sha: shaOf("deploy-failed") }).stop, /\(app deploy: none\)/);
 });
 
 test("an expired build stops with the re-run's way through, never a rebuild of the tag", () => {
@@ -113,7 +110,7 @@ test("a walk with no run of this app stops with the re-run's way through, and it
 
 test("the walk looks no further than its bound", () => {
   const g = gathered(at("gateway-only"));
-  const got = choose({ ...g, sha: shaOf("gateway-only"), needed: true, limit: 1 });
+  const got = choose({ ...g, sha: shaOf("gateway-only"), limit: 1 });
   assert.match(got.stop, /none of dev's newest 1 runs on main/);
 });
 
@@ -123,16 +120,11 @@ test("a run still building stops until it ends", () => {
   const jobs = new Map([
     [id, g.jobs.get(id).map((j) => (j.name === "app-build" ? { ...j, status: "in_progress", conclusion: null } : j))],
   ]);
-  const got = choose({ ...g, jobs, sha: shaOf("e7f8a9b0c"), needed: true });
+  const got = choose({ ...g, jobs, sha: shaOf("e7f8a9b0c") });
   assert.equal(
     got.stop,
     `dev is still building this app: ${url(id)} (app-build: in_progress) -- let it end, then run the release again`,
   );
-});
-
-test("a release that ships neither the app nor the desktop programs wants no build of dev's", () => {
-  const got = choose({ ...gathered(at("f8a9b0c1d")), sha: shaOf("f8a9b0c1d"), needed: false });
-  assert.deepEqual([got.run, got.stop], [null, null]);
 });
 
 test("the command line: the commits and the runs of this app it lists, its output, its stop and its exit", () => {
@@ -148,7 +140,7 @@ test("the command line: the commits and the runs of this app it lists, its outpu
     const script = join(HERE, "dev-build.mjs");
     const ok = spawnSync(
       process.execPath,
-      [script, "choose", "--dir", dir, "--sha", shaOf("rebuild-dispatch"), "--needed", "true", "--output", out],
+      [script, "choose", "--dir", dir, "--sha", shaOf("rebuild-dispatch"), "--output", out],
       { encoding: "utf8" },
     );
     assert.equal(ok.status, 0, ok.stderr);
@@ -156,7 +148,7 @@ test("the command line: the commits and the runs of this app it lists, its outpu
     assert.match(ok.stdout, /dev's run 50000000909: its app-build is the release's/);
     const stop = spawnSync(
       process.execPath,
-      [script, "choose", "--dir", at("f8a9b0c1d"), "--sha", shaOf("f8a9b0c1d"), "--needed", "true", "--output", out],
+      [script, "choose", "--dir", at("f8a9b0c1d"), "--sha", shaOf("f8a9b0c1d"), "--output", out],
       { encoding: "utf8" },
     );
     assert.equal(stop.status, 1);

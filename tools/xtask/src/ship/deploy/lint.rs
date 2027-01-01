@@ -18,15 +18,18 @@
 //! - What a job downloads it holds to the SHA-256 the job that made it gave as an output before anything uses it, and a
 //!   program out of it again in each step that runs it ([`unchecked_artifacts`]): any job of a run can replace an
 //!   artifact, none can change another job's outputs.
-//! - A job holding the signing key (`secrets.NGFXE_REGISTRY_KEY`) runs no program out of the runner's temporary folder
-//!   but the tools job's xtask ([`signing_programs`]): a program fetched in the job shares the runner with the step
-//!   that signs.
+//! - A job holding a signing key (`secrets.NGFXE_REGISTRY_KEY`, `secrets.NGFXE_ANDROID_KEY`) runs no program out of the
+//!   runner's temporary folder but the tools job's xtask ([`signing_programs`]): a program fetched in the job shares the
+//!   runner with the step that signs.
+//! - The Android app's signing key is in the environment `android` and nowhere else ([`android_key_apart`]): a workflow
+//!   of tags alone, a job that holds no other secret, writes nothing and uses GitHub's own file actions.
 //! - A GitHub Release is looked up first, then edited or made, a new one as a draft; uploads `--clobber`; the job's
 //!   last `gh release` command publishes it (`--draft=false`), when its files are there.
 //! - A run that publishes the gateway waits on its deployment (`deploy/argocd/wait.mjs`) before any GitHub Release;
 //!   that job holds its Argo CD and Access tokens alone, writes nothing, builds nothing and uses only checkout.
-//! - The desktop programs are built one way ([`desktop_builds_apart`]): by the release, and ahead of its tag by
-//!   `desktop.yml`, on the same runner, by the same action, with an xtask made by the same job.
+//! - The programs are built one way ([`builds_apart`]), by the release, and ahead of its tag by `desktop.yml`: the
+//!   desktop programs on the same runner, by the same action, with an xtask made by the same job; the Android app on the
+//!   same runner, by the same action.
 //! - The landing page is built and deployed one way ([`site_jobs_apart`]): by the release, and between two releases by
 //!   `site.yml`, whose jobs take the same steps. `site.yml` and the release are started by tags that can't be mistaken
 //!   for each other, and never deploy at once.
@@ -233,7 +236,7 @@ pub(crate) fn workflows(root: &Path, r: &mut Report) -> Result<usize> {
     }
     satellite_workflows(root, &pinned, r)?;
     let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
-    for why in desktop_builds_apart(&read("release.yml"), &read("desktop.yml")) {
+    for why in builds_apart(&read("release.yml"), &read("desktop.yml")) {
         r.fail(why);
     }
     for why in site_jobs_apart(&read("release.yml"), &read("site.yml")) {
@@ -253,8 +256,12 @@ pub(crate) fn workflows(root: &Path, r: &mut Report) -> Result<usize> {
     Ok(names.len())
 }
 
-/// The action that builds the desktop programs' downloads: the one way they are built.
-const DESKTOP_ACTION: &str = "uses: ./.github/actions/desktop-programs";
+/// The jobs that build what a release attaches, each with the action that does it, the one way it is built, and xtask's
+/// command there.
+const BUILDS: [(&str, &str, &str); 2] = [
+    ("desktop", "uses: ./.github/actions/desktop-programs", "desktop"),
+    ("android", "uses: ./.github/actions/android-app", "android build"),
+];
 
 /// A job's lines in a workflow's text, its name's line left out; empty where there is none.
 fn job_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
@@ -266,11 +273,11 @@ fn job_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// Where the two builds of the desktop programs differ, each in words: `release` (release.yml's, from the tag) and
-/// `ahead` (desktop.yml's, from main before the tag), whose files a release attaches as its own. Alike are the runner
-/// their `desktop` jobs name, the action they build with ([`DESKTOP_ACTION`]), the job that makes the xtask it runs
-/// (from its `runs-on` on) and the workflows' `env`.
-pub(crate) fn desktop_builds_apart(release: &str, ahead: &str) -> Vec<String> {
+/// Where the two builds of the programs differ, each in words: `release` (release.yml's, from the tag) and `ahead`
+/// (desktop.yml's, from main before the tag), whose desktop files a release attaches as its own, and whose Android app
+/// shows that the runner can build it. Alike are the runner each job of [`BUILDS`] names, the action it builds with, the
+/// job that makes the desktop one's xtask (from its `runs-on` on) and the workflows' `env`.
+pub(crate) fn builds_apart(release: &str, ahead: &str) -> Vec<String> {
     let mut why = Vec::new();
     let env = |text: &str| -> Vec<String> {
         text.lines()
@@ -281,7 +288,7 @@ pub(crate) fn desktop_builds_apart(release: &str, ahead: &str) -> Vec<String> {
             .collect()
     };
     if env(release).is_empty() || env(release) != env(ahead) {
-        why.push("release.yml and desktop.yml differ in their `env`: both build the desktop programs".to_owned());
+        why.push("release.yml and desktop.yml differ in their `env`: both build the programs".to_owned());
     }
     let tools = |text: &str| -> Vec<String> {
         job_lines(text, "tools-windows")
@@ -297,29 +304,30 @@ pub(crate) fn desktop_builds_apart(release: &str, ahead: &str) -> Vec<String> {
                 .to_owned(),
         );
     }
-    let runner = |text: &str| {
-        job_lines(text, "desktop")
-            .into_iter()
-            .find(|l| l.starts_with("    runs-on:"))
-            .map(str::to_owned)
-    };
-    if runner(release).is_none() || runner(release) != runner(ahead) {
-        why.push("release.yml's and desktop.yml's jobs `desktop` run on different runners".to_owned());
-    }
-    for (file, text) in [("release.yml", release), ("desktop.yml", ahead)] {
-        let job = job_lines(text, "desktop");
-        if job.iter().filter(|l| l.contains(DESKTOP_ACTION)).count() != 1 {
+    for (job, action, command) in BUILDS {
+        let runner = |text: &str| {
+            job_lines(text, job)
+                .into_iter()
+                .find(|l| l.starts_with("    runs-on:"))
+                .map(str::to_owned)
+        };
+        if runner(release).is_none() || runner(release) != runner(ahead) {
             why.push(format!(
-                ".github/workflows/{file}: its job `desktop` builds the programs by `{DESKTOP_ACTION}`, once"
+                "release.yml's and desktop.yml's jobs `{job}` run on different runners"
             ));
         }
-        if text
-            .lines()
-            .any(|l| artifact_xtask(l).is_some_and(|c| c.split(' ').next() == Some("desktop")))
-        {
-            why.push(format!(
-                ".github/workflows/{file}: builds the desktop programs beside `{DESKTOP_ACTION}`"
-            ));
+        for (file, text) in [("release.yml", release), ("desktop.yml", ahead)] {
+            if job_lines(text, job).iter().filter(|l| l.contains(action)).count() != 1 {
+                why.push(format!(
+                    ".github/workflows/{file}: its job `{job}` builds by `{action}`, once"
+                ));
+            }
+            let beside = |c: &String| c == command || c.split(' ').next() == Some(command);
+            if text.lines().filter_map(artifact_xtask).any(|c| beside(&c)) {
+                why.push(format!(
+                    ".github/workflows/{file}: runs xtask's `{command}` beside `{action}`"
+                ));
+            }
         }
     }
     why
@@ -506,7 +514,10 @@ fn unreadable_permissions(lines: &[&str]) -> Vec<String> {
 /// The commands of xtask a job holding a secret may run out of the tools job's build: they read the tree, the
 /// releases and the stores, and compile nothing. Any other (`web build`, `gateway image`, `app stage`, `desktop`, …)
 /// starts cargo, npm or a build of its own.
-pub(crate) const RUNS_NOTHING: [&str; 9] = [
+pub(crate) const RUNS_NOTHING: [&str; 12] = [
+    "android setup",
+    "android sign",
+    "android check",
     "release version",
     "release previous",
     "release downloads",
@@ -732,8 +743,11 @@ pub(crate) fn workflow(file: &str, text: &str, pinned: &regex::Regex, r: &mut Re
         for why in hidden_gh_failures(&job.lines) {
             r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
         }
+        for why in android_key_apart(job, tags_alone) {
+            r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
+        }
         if job.lines.iter().any(|l| l.contains("secrets.ARGOCD_")) {
-            if let Some(l) = job.lines.iter().find(|l| other_secret(l)) {
+            if let Some(l) = job.lines.iter().find(|l| secret_besides(l, &["secrets.ARGOCD_"])) {
                 r.fail(format!(
                     ".github/workflows/{file}: the job `{name}` holds its Argo CD tokens and another secret (`{}`)",
                     l.trim()
@@ -963,11 +977,69 @@ pub(crate) fn unchecked_artifacts(lines: &[&str]) -> Vec<String> {
 /// The secret that signs the registry's index and the update manifest.
 pub(crate) const SIGNING_KEY: &str = "secrets.NGFXE_REGISTRY_KEY";
 
+/// The Android app's signing key, and with more behind it its password.
+pub(crate) const ANDROID_KEY: &str = "secrets.NGFXE_ANDROID_KEY";
+
+/// The environment that holds [`ANDROID_KEY`].
+const ANDROID_ENVIRONMENT: &str = "android";
+
+/// What is wrong with a job that holds the Android app's signing key ([`ANDROID_KEY`]) or names its environment. Who has
+/// that key can make an update every installed app takes, so it is in reach of as little as can be: the job is in a
+/// workflow of tags alone, holds no other secret but the submodule's read key, writes nothing, and uses no action but
+/// GitHub's for the checkout and for artifacts, and ours for the submodule.
+fn android_key_apart(job: &Job<'_>, tags_alone: bool) -> Vec<String> {
+    const ACTIONS: [&str; 4] = [
+        "actions/checkout@",
+        "actions/download-artifact@",
+        "actions/upload-artifact@",
+        "./.github/actions/satellites",
+    ];
+    let named = job.environment.as_deref() == Some(ANDROID_ENVIRONMENT);
+    let holds = job.lines.iter().any(|l| l.contains(ANDROID_KEY));
+    let mut why = Vec::new();
+    if !named && !holds {
+        return why;
+    }
+    if !named || !holds {
+        why.push(format!(
+            "holds the Android app's signing key or names the environment `{ANDROID_ENVIRONMENT}`, and not both"
+        ));
+    }
+    if !tags_alone {
+        why.push("is of the Android app's signing key, in a workflow not of tags alone".to_owned());
+    }
+    let own = [ANDROID_KEY, READ_KEYS[0]];
+    if let Some(l) = job.lines.iter().find(|l| secret_besides(l, &own)) {
+        why.push(format!(
+            "holds the Android app's signing key and another secret (`{}`)",
+            l.trim()
+        ));
+    }
+    if !job.writes.is_empty() {
+        why.push(format!(
+            "holds the Android app's signing key and may write ({})",
+            job.writes.join(", ")
+        ));
+    }
+    for l in &job.lines {
+        let t = l.trim_start();
+        if let Some(u) = t.strip_prefix("- uses: ").or_else(|| t.strip_prefix("uses: "))
+            && !ACTIONS.iter().any(|a| u.starts_with(a))
+        {
+            why.push(format!(
+                "holds the Android app's signing key and uses `{u}`: GitHub's actions for the checkout and for \
+                 artifacts alone, and ./.github/actions/satellites"
+            ));
+        }
+    }
+    why
+}
+
 /// The one program a job holding [`SIGNING_KEY`] may run out of the runner's temporary folder: the tools job's xtask.
 static SIGNING_XTASK: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r#"^\$RUNNER_TEMP/[^/"]+/xtask(?:\.exe)?$"#).expect("a pattern"));
 
-/// What a job holding the signing key ([`SIGNING_KEY`]) runs: no program out of the runner's temporary folder but the
+/// What a job holding a signing key ([`SIGNING_KEY`], [`ANDROID_KEY`]) runs: no program out of the runner's temporary folder but the
 /// tools job's xtask. A program fetched in the job (a build server's binary, a script out of an archive) shares the
 /// runner with the step that signs: its files, GITHUB_ENV and GITHUB_PATH, and any process it leaves running, so the
 /// key is within its reach whichever step's environment holds it. A program counts as run where a command starts with
@@ -975,7 +1047,10 @@ static SIGNING_XTASK: std::sync::LazyLock<regex::Regex> =
 /// `nohup`, `setsid`, `sudo` before it). The folder is read only as a quoted path (`"$RUNNER_TEMP/…"`) or in a
 /// downloaded file's check ([`CHECK_FORM`]); any other form of it in such a job is refused.
 pub(crate) fn signing_programs(lines: &[&str]) -> Vec<String> {
-    if !lines.iter().any(|l| l.contains(SIGNING_KEY)) {
+    if !lines
+        .iter()
+        .any(|l| [SIGNING_KEY, ANDROID_KEY].iter().any(|k| l.contains(k)))
+    {
         return Vec::new();
     }
     let mut why = Vec::new();
@@ -1359,13 +1434,11 @@ fn needs<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     names(first)
 }
 
-/// Whether `l` holds a secret other than the Argo CD wait's own (`secrets.ARGOCD_*`): any other, or the job's token.
-fn other_secret(l: &str) -> bool {
-    if l.contains("github.token") || l.contains("secrets.GITHUB_TOKEN") {
-        return true;
-    }
-    l.match_indices("secrets.")
-        .any(|(at, _)| !l[at + "secrets.".len()..].starts_with("ARGOCD_"))
+/// Whether `l` holds a secret whose name begins as none of a job's `own` (`secrets.NAME`): any other, or the job's token.
+fn secret_besides(l: &str, own: &[&str]) -> bool {
+    l.contains("github.token")
+        || l.match_indices("secrets.")
+            .any(|(at, _)| !own.iter().any(|k| l[at..].starts_with(k)))
 }
 
 /// What a job that makes a GitHub Release does wrong: it makes one without editing the one its tag may
@@ -1427,14 +1500,14 @@ mod tests {
         assert_eq!(got, [("A", "one"), ("B", "two")]);
     }
 
-    /// The tree's own two builds of the desktop programs are alike, and each way apart is told.
+    /// The tree's own two builds of the programs are alike, and each way apart is told.
     #[test]
-    fn the_desktop_programs_are_built_one_way() {
+    fn the_programs_are_built_one_way() {
         let root = crate::util::tree::repo_root();
         let read = |p: &str| std::fs::read_to_string(root.join(".github/workflows").join(p)).unwrap();
         let (release, ahead) = (read("release.yml"), read("desktop.yml"));
-        assert_eq!(desktop_builds_apart(&release, &ahead), Vec::<String>::new());
-        let apart = |ahead: &str| desktop_builds_apart(&release, ahead).len();
+        assert_eq!(builds_apart(&release, &ahead), Vec::<String>::new());
+        let apart = |ahead: &str| builds_apart(&release, ahead).len();
         // another runner is another in both of its Windows jobs
         assert_eq!(apart(&ahead.replace("windows-2025", "windows-2022")), 2);
         assert_eq!(apart(&ahead.replace("--quiet -p xtask", "--release -p xtask")), 1);
@@ -1443,10 +1516,16 @@ mod tests {
             1
         );
         assert_eq!(apart(&ahead.replace("actions/desktop-programs", "actions/other")), 1);
-        let beside = "        run: |\n          \"$RUNNER_TEMP/xtask-windows/xtask.exe\" desktop --bundle\n";
-        assert_eq!(apart(&format!("{ahead}{beside}")), 1);
+        assert_eq!(apart(&ahead.replace("actions/android-app", "actions/other")), 1);
+        for beside in [
+            "xtask-windows/xtask.exe\" desktop --bundle",
+            "xtask/xtask\" android build --no-web",
+        ] {
+            let beside = format!("        run: |\n          \"$RUNNER_TEMP/{beside}\n");
+            assert_eq!(apart(&format!("{ahead}{beside}")), 1, "{beside}");
+        }
         // no such workflow, or none of its jobs
-        assert_eq!(apart(""), 4);
+        assert_eq!(apart(""), 6);
     }
 
     /// The tree's own two deploys of the landing page are alike, and each way apart is told.
@@ -1948,6 +2027,68 @@ mod tests {
         );
         let manifest = job(&[manifest]);
         assert!(check(&manifest).is_empty(), "{:?}", check(&manifest));
+    }
+
+    /// The Android app's signing key: in the tree's release, in its own environment, and each way out of its bounds told.
+    #[test]
+    fn the_android_key_is_in_a_job_of_its_own() {
+        let re = regex::Regex::new(r"^\s*(?:-\s+)?uses:\s*([^\s#]+)").unwrap();
+        let checkout = "actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955";
+        let good = format!(
+            "on:\n  push:\n    tags: [v*]\npermissions:\n  contents: read\njobs:\n  s:\n    if: vars.NGFXE_ACTIONS == 'on' \
+             && vars.NGFXE_PUBLISH == 'on'\n    environment: android\n    steps:\n      - uses: {checkout}\n      - uses: \
+             ./.github/actions/satellites\n        with:\n          assets-key: ${{{{ secrets.NGFXE_ASSETS_KEY }}}}\n      \
+             - env:\n          NGFXE_ANDROID_KEY: ${{{{ secrets.NGFXE_ANDROID_KEY }}}}\n          \
+             NGFXE_ANDROID_KEY_PASSWORD: ${{{{ secrets.NGFXE_ANDROID_KEY_PASSWORD }}}}\n        run: |\n          \
+             \"$RUNNER_TEMP/xtask/xtask\" android sign a b\n"
+        );
+        let check = |text: &str| {
+            let mut r = Report::new("t");
+            workflow("release.yml", text, &re, &mut r);
+            r.failures
+        };
+        assert!(check(&good).is_empty(), "{:?}", check(&good));
+        for (from, to, why) in [
+            ("    tags: [v*]\n", "    branches: [main]\n", "a push to main"),
+            ("environment: android", "environment: images", "another environment"),
+            (
+                "secrets.NGFXE_ANDROID_KEY",
+                "secrets.NGFXE_ASSETS_KEY",
+                "an environment without its key",
+            ),
+            (
+                "    steps:\n",
+                "    env:\n      T: ${{ secrets.NGFXE_REGISTRY_KEY }}\n    steps:\n",
+                "another secret",
+            ),
+            (
+                "    steps:\n",
+                "    env:\n      T: ${{ github.token }}\n    steps:\n",
+                "its token",
+            ),
+            (
+                "      - uses: ./.github/actions/satellites\n",
+                "      - uses: ./.github/actions/satellites\n      - uses: \
+                 actions/setup-java@08eba0b27e820071cde6df949e0beb9ba4906955\n",
+                "another action",
+            ),
+            ("android sign a b", "android build", "a build beside the key"),
+            (
+                "$RUNNER_TEMP/xtask/xtask",
+                "$RUNNER_TEMP/tools/apksigner",
+                "another program",
+            ),
+        ] {
+            let bad = good.replace(from, to);
+            assert_ne!(bad, good, "{why}");
+            assert!(!check(&bad).is_empty(), "{why}: not told");
+        }
+        let writes = good.replace("    steps:\n", "    permissions:\n      packages: write\n    steps:\n");
+        assert!(
+            check(&writes).iter().any(|w| w.contains("signing key and may write")),
+            "{:?}",
+            check(&writes)
+        );
     }
 
     /// A failure of gh's is never hidden: a log is fetched with --allow-escape-sequences (gh gives nothing for a response

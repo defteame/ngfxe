@@ -5,8 +5,15 @@
 //! The home is `NGFXE_ANDROID_HOME`, else `<target>/xtask-tools/android/`; about 4 GB. A file that is in `<home>/files/`
 //! already is taken from there where it is the pinned one.
 //!
+//! `--signing` takes the tools alone that sign a finished file ([`SIGNING`]), and no Rust target.
+//!
 //! A row may name a licence. Its file is fetched only where the person who runs this names it: `--accept LICENCE`. What
 //! is there already asks for nothing.
+//!
+//! `--sdk DIR` fetches none of those: it takes them from the Android SDK that stands in DIR, as GitHub's Linux runners
+//! have one. The row says where Google's installer puts the tool there and which of its files are used ([`InSdk`]). They
+//! are held to the row's SHA-256, so they are the archive's own files, and linked into the home. A tool whose row says
+//! nothing of an SDK is left out and named: `platform-oldest`, without which `android build` wants `--no-oldest`.
 //!
 //! The archives are unpacked by the machine's own `unzip` and `tar`, since Google's hold links and programs' marks. And
 //! the Rust target is added to the pinned toolchain, which other developers do not need (`rust-toolchain.toml` leaves it
@@ -24,6 +31,9 @@ use crate::util::process::{clean, merged};
 
 /// The pins, from the repository's root.
 pub(crate) const FILE: &str = "deploy/android/tools.toml";
+
+/// The tools that sign a finished file: Google's build tools, for their `apksigner`, and the Java it runs on.
+const SIGNING: [&str; 2] = ["build-tools", "jdk"];
 
 /// The Rust target the app's library is built for.
 pub(crate) const TARGET: &str = "aarch64-linux-android";
@@ -52,6 +62,103 @@ struct Tool {
     linux_x86_64: Option<Pinned>,
     #[serde(default, rename = "macos-aarch64")]
     macos_aarch64: Option<Pinned>,
+    #[serde(default)]
+    sdk: Option<InSdk>,
+}
+
+/// A tool in an SDK on Linux (x86-64).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InSdk {
+    /// Its folder there.
+    path: String,
+    /// The files and folders of it that are used: all that is linked into the home.
+    parts: Vec<String>,
+    /// Their SHA-256 ([`digest`]), the same in the archive's files.
+    sha256: String,
+}
+
+/// One SHA-256 for the files of `parts` below `dir`, links followed: a line for each in the order of their names, its
+/// own SHA-256, two spaces and its name, and the SHA-256 of those lines.
+fn digest(dir: &Path, parts: &[String]) -> Result<String> {
+    fn files(at: &Path, name: &str, out: &mut BTreeMap<String, PathBuf>) -> Result<()> {
+        if !at.is_dir() {
+            out.insert(name.to_owned(), at.to_path_buf());
+            return Ok(());
+        }
+        for e in std::fs::read_dir(at).with_context(|| format!("cannot read {}", at.display()))? {
+            let e = e?;
+            let of = format!("{name}/{}", e.file_name().to_string_lossy());
+            files(&e.path(), &of, out)?;
+        }
+        Ok(())
+    }
+    let mut all = BTreeMap::new();
+    for p in parts {
+        files(&dir.join(p), p, &mut all)?;
+    }
+    let mut lines = String::new();
+    for (name, at) in all {
+        let bytes = std::fs::read(&at).with_context(|| format!("cannot read {}", at.display()))?;
+        lines.push_str(&format!("{}  {name}\n", ngfxe_digest::sha256_hex(&bytes)));
+    }
+    Ok(ngfxe_digest::sha256_hex(lines.as_bytes()).to_string())
+}
+
+impl InSdk {
+    /// The tool's files in `sdk` as `dir`, with the mark `archive` has: a folder of links to them.
+    fn take(&self, sdk: &Path, dir: &Path, archive: &Pinned) -> Result<()> {
+        let from = sdk.join(&self.path);
+        if !from.is_dir() {
+            let beside = from.parent().and_then(|p| std::fs::read_dir(p).ok());
+            let mut there: Vec<String> = beside
+                .into_iter()
+                .flatten()
+                .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+                .collect();
+            there.sort();
+            bail!(
+                "the SDK in {} has no {}, which {FILE} pins: {}",
+                sdk.display(),
+                self.path,
+                if there.is_empty() {
+                    "nothing of that kind".to_owned()
+                } else {
+                    format!("it has {}", there.join(", "))
+                }
+            );
+        }
+        let got = digest(&from, &self.parts)?;
+        if got != self.sha256 {
+            bail!(
+                "the files of {} have SHA-256 {got}, not the {} that {FILE} pins",
+                from.display(),
+                self.sha256
+            );
+        }
+        let from = from
+            .canonicalize()
+            .with_context(|| format!("cannot read {}", from.display()))?;
+        if dir.exists() {
+            std::fs::remove_dir_all(dir).with_context(|| format!("cannot remove {}", dir.display()))?;
+        }
+        for p in &self.parts {
+            let to = dir.join(p);
+            std::fs::create_dir_all(to.parent().unwrap_or(dir))?;
+            link(&from.join(p), &to).with_context(|| format!("cannot link {}", to.display()))?;
+        }
+        std::fs::write(dir.join(MARKER), &archive.sha256).with_context(|| format!("cannot mark {}", dir.display()))
+    }
+}
+
+#[cfg(unix)]
+fn link(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(from, to)
+}
+
+#[cfg(not(unix))]
+fn link(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// A file by its address and its bytes.
@@ -120,7 +227,7 @@ pub(crate) fn home(root: &Path) -> Result<PathBuf> {
     }
 }
 
-/// The mark in a tool's folder: the digest of the file it was unpacked from.
+/// The mark in a tool's folder: the digest of the file it was unpacked from, or whose files an SDK had.
 const MARKER: &str = ".sha256";
 
 /// Whether `dir` holds what `file` unpacks to.
@@ -165,28 +272,53 @@ pub(crate) fn missing(root: &Path) -> Result<Option<String>> {
     Ok((!has_rust_target(root)?).then(|| format!("no Rust target {TARGET}: run `cargo xtask android setup`")))
 }
 
-/// `cargo xtask android setup [--accept LICENCE]`.
+/// `cargo xtask android setup [--accept LICENCE | --sdk DIR] [--signing]`.
 ///
 /// # Errors
 /// A machine no file is pinned for, a licence not accepted, a file that is not the pinned one, an archive that does not
-/// unpack.
+/// unpack, an SDK without a tool or with another's files.
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
-    let mut accepted = BTreeSet::new();
+    let (mut accepted, mut sdk, mut signing) = (BTreeSet::new(), None, false);
     let mut words = rest.iter();
     while let Some(w) = words.next() {
         match w.as_str() {
-            "--accept" => accepted.insert(words.next().context("android setup: --accept LICENCE")?.clone()),
+            "--accept" => {
+                accepted.insert(words.next().context("android setup: --accept LICENCE")?.clone());
+            }
+            "--sdk" => sdk = Some(PathBuf::from(words.next().context("android setup: --sdk DIR")?)),
+            "--signing" => signing = true,
             other => bail!("android setup: unknown option `{other}`"),
-        };
+        }
     }
     let (pins, home) = (pins(root)?, home(root)?);
     let mut missing = Vec::new();
     for (name, tool) in &pins.tools {
+        if signing && !SIGNING.contains(&name.as_str()) {
+            continue;
+        }
         let file = tool
             .here()
             .with_context(|| format!("{FILE} pins no {name} for this machine: a Mac (arm64) or Linux (x86-64)"))?;
-        if !is_there(&home.join(tool.dir(name)), file) {
-            missing.push((name, tool, file));
+        let dir = home.join(tool.dir(name));
+        if is_there(&dir, file) {
+            continue;
+        }
+        match (&sdk, &tool.licence, &tool.sdk) {
+            (Some(sdk), Some(_), Some(of)) => {
+                of.take(sdk, &dir, file)
+                    .with_context(|| format!("android setup: {name} {}", tool.version))?;
+                println!(
+                    "android setup: {name} {} ({}, the files of {})",
+                    tool.version,
+                    dir.display(),
+                    sdk.join(&of.path).display()
+                );
+            }
+            (Some(_), Some(licence), None) => println!(
+                "android setup: {name} {} left out: it comes under {licence}, and {FILE} names no place for it in an SDK",
+                tool.version
+            ),
+            _ => missing.push((name, tool, file)),
         }
     }
     let asked: BTreeSet<&str> = missing
@@ -219,7 +351,9 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         take(&home, &dir, tool, file).with_context(|| format!("android setup: {name} {}", tool.version))?;
         println!("android setup: {name} {} ({})", tool.version, dir.display());
     }
-    rust_target(root)?;
+    if !signing {
+        rust_target(root)?;
+    }
     println!("android setup: ok ({})", home.display());
     Ok(true)
 }
@@ -304,8 +438,50 @@ mod tests {
         pins(&crate::util::tree::repo_root()).unwrap()
     }
 
+    /// An SDK's files are linked where they are the pinned ones, and nothing else of it is; another's are refused.
+    #[cfg(unix)]
+    #[test]
+    fn a_tool_out_of_an_sdk_is_held_to_its_files() {
+        let scratch = ngfxe_testkit::scratch::TempDir::new("android-sdk").unwrap();
+        let (sdk, dir) = (scratch.path().join("sdk"), scratch.path().join("home/tool-1"));
+        let at = sdk.join("tools/1.0");
+        std::fs::create_dir_all(at.join("lib/deep")).unwrap();
+        for (name, text) in [("run", "a"), ("lib/deep/b", "b"), ("package.xml", "the installer's")] {
+            std::fs::write(at.join(name), text).unwrap();
+        }
+        std::os::unix::fs::symlink("deep/b", at.join("lib/c")).unwrap();
+        let parts = ["run", "lib"].map(str::to_owned).to_vec();
+        let lines = [("b", "lib/c"), ("b", "lib/deep/b"), ("a", "run")]
+            .map(|(text, name)| format!("{}  {name}\n", ngfxe_digest::sha256_hex(text.as_bytes())))
+            .concat();
+        let mut tool = InSdk {
+            path: "tools/1.0".into(),
+            parts,
+            sha256: ngfxe_digest::sha256_hex(lines.as_bytes()).to_string(),
+        };
+        let archive = Pinned {
+            url: "https://example.org/tool.zip".into(),
+            size: 1,
+            sha256: "the archive's".into(),
+        };
+        // twice: an older folder gives way
+        for _ in 0..2 {
+            tool.take(&sdk, &dir, &archive).unwrap();
+        }
+        assert!(is_there(&dir, &archive));
+        assert_eq!(std::fs::read(dir.join("lib/c")).unwrap(), b"b");
+        assert!(!dir.join("package.xml").exists());
+
+        std::fs::write(at.join("lib/deep/b"), "B").unwrap();
+        let why = format!("{:#}", tool.take(&sdk, &dir, &archive).unwrap_err());
+        assert!(why.contains("not the") && why.contains(&tool.sha256), "{why}");
+        tool.path = "tools/2.0".into();
+        let why = format!("{:#}", tool.take(&sdk, &dir, &archive).unwrap_err());
+        assert!(why.contains("has no tools/2.0") && why.contains("it has 1.0"), "{why}");
+    }
+
     /// Each row has a file for a Mac and for Linux, from an https address, with a digest and a size; Google's name the
-    /// licence.
+    /// licence. All of Google's but one are in an SDK too, by the very version, and only they are.
     #[test]
     fn every_tool_is_pinned_for_both_machines() {
         let pins = of_the_tree();
@@ -313,6 +489,18 @@ mod tests {
             pins.tools.keys().map(String::as_str).collect::<Vec<_>>(),
             ["build-tools", "jdk", "ndk", "platform", "platform-oldest", "webkit"]
         );
+        assert!(SIGNING.iter().all(|s| pins.tools.contains_key(*s)));
+        for (name, t) in &pins.tools {
+            assert_eq!(
+                t.sdk.is_some(),
+                t.licence.is_some() && name != "platform-oldest",
+                "{name}"
+            );
+            if let Some(s) = &t.sdk {
+                assert!(s.path.ends_with(&t.version), "{name}: {}", s.path);
+                assert!(!s.parts.is_empty() && s.sha256.len() == 64, "{name}");
+            }
+        }
         for (name, t) in &pins.tools {
             let files: Vec<&Pinned> = match &t.any {
                 Some(f) => vec![f],

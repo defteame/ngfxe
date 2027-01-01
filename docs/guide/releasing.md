@@ -21,17 +21,19 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    - that build is kept (90 days);
    - its run is among dev's newest 100 on `main` (the walk's bound).
 
-   Without one, a release that deploys the app or builds the desktop programs stops at its plan and says the way
+   Every release needs one, since it builds the Android app over it. Without one it stops at its plan and says the way
    through (`deploy/release/dev-build.mjs`).
 
    Such a release cannot be made from an older commit whose build has expired, or whose run is no longer among those.
    In that case, run dev by hand with `app: rebuild` (it builds and deploys `main`'s head), then tag `main`'s head.
 
-   A release that neither deploys the app nor builds the desktop programs needs no build of dev's.
-
 2. The gate's long tier passes on it: `cargo xtask validate --tier long` ([the gate](../../CONTRIBUTING.md#the-gate)).
 
    [Setup](../../CONTRIBUTING.md#setup) names the data folders the firmware tiers need, the long tier among them.
+
+   On Windows the gate leaves out the Android app's steps. Run them on a Mac or Linux, where
+   `cargo xtask android setup` has fetched the tools: `cargo xtask android test`. It alone finds a call in the app's Java
+   half that Android 10 does not have. GitHub's runner builds the app without that look.
 
    The [counts](../decisions.md#counts) that lay out the desktop app must still fit its source. Its row `counts-fit`
    fails on Windows where a busy function has lost its counts (one with 1 % of the counted work) or less than 95 % of the
@@ -73,15 +75,30 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    - It works in a scratch folder and starts no phone. The app runs on a desktop of its own, so no window shows.
    - It downloads every image twice from the public address, so the gate does not run it.
 
-5. The repository's switches:
+5. The environment `android` holds the key that signs the Android app, in two secrets:
+
+   - `NGFXE_ANDROID_KEY`: the key's file (PKCS #12) in base64;
+   - `NGFXE_ANDROID_KEY_PASSWORD`: its password.
+
+   `v*` tags alone may use that environment. The key's owner files the two once, by ngfxe's hosting. A release without
+   them stops in its first minutes, at `android key`, with nothing built or published.
+
+   The key's certificate is [`deploy/android/release.pem`](../../deploy/android/release.pem), and a file signed with any
+   other key is refused. Android takes an update only from the same key, so a lost key means that no installed app can be
+   updated. Its owner keeps a copy outside GitHub, which never gives a secret back. A fork signs with a key of its own and
+   puts that one's certificate there.
+
+6. The repository's switches:
 
    - the variables `NGFXE_ACTIONS` and `NGFXE_PUBLISH` both `on` (without them the workflow runs nothing);
    - release immutability off. The workflow makes the Release, or edits the one its tag has already, and then
      uploads its files. An immutable Release would refuse them once published.
 
-6. The desktop programs are built, if the release shall not wait for them.
+7. The programs build on GitHub.
 
-   GitHub takes the better part of an hour to build them. Started on `main` once the commit the tag will point at is
+   This shows, before the tag, that GitHub's runner can still build the Android app: it takes Google's tools from the
+   Android SDK in the runner's image, which GitHub renews. It also builds the desktop programs, which then need not be
+   built after the tag. GitHub takes the better part of an hour for them. Started on `main` once the commit the tag will point at is
    pushed, that hour runs before the tag:
 
    ```sh
@@ -89,7 +106,7 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    ```
 
    It waits for dev's build of the commit, then builds the programs at the version `Cargo.toml` names. It publishes
-   nothing. The release takes its files where they are of the tagged commit, at the tag's version and over the app build
+   nothing. The release builds the Android app again and signs it. It takes the desktop files where they are of the tagged commit, at the tag's version and over the app build
    it ships, each as that run made it, and waits for a run that still goes. Otherwise it builds them itself, and says why
    (`deploy/release/desktop-ahead.mjs`).
 
@@ -97,8 +114,10 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
      ones, and the release takes neither.
    - Tag once its job `plan` has begun. It refuses a version whose tag is there.
    - Its artifact `desktop` holds the very files the release will attach, so step 4 can be done on them.
+   - Where its `android app` says that the runner's SDK lacks a tool or has other files, GitHub's image has moved on. Move
+     the row in `deploy/android/tools.toml` to a version the image has, and set the tools up with it.
 
-7. The issues this release finishes are in the milestone *Next release*.
+8. The issues this release finishes are in the milestone *Next release*.
 
    An issue goes there once its work is on `main` and the public app will have it. A phone the public app hides (its
    family's flag, `models.early` or `models.next`, off in `deploy/env/prod.json`,
@@ -135,13 +154,17 @@ Its jobs, in the order they wait on each other:
 
    - the version (`cargo xtask release version`);
    - the release just below that version (`release previous`);
-   - the files the release attaches, each desktop program's portable zip (`release downloads`).
+   - the desktop files the release attaches, each program's portable zip (`release downloads`).
+
+   It stops the release where the runner's Android SDK cannot build the app (step 7 of
+   [Before tagging](#before-tagging)). `android key` stops it where the app's signing key is missing (step 5). Until
+   both are through, no job but `tools on windows` starts.
 
    `plan`, `app catalogue` and `desktop update manifest`, which hold a token or a key, run that build and compile
-   nothing. The build jobs that run xtask (`gateway`, `app site` and `desktop`), which hold only the assets' read key,
-   compile no xtask of their own. `gateway` and `app site` run the build of `tools`. `desktop` runs the build of
-   `tools on windows`, a job that builds xtask once for Windows. `desktop built ahead` holds a token too, and runs no
-   xtask.
+   nothing. The same goes for `android sign`. The build jobs that run xtask (`gateway`, `app site`, `android app` and
+   `desktop`), which hold only the assets' read key, compile no xtask of their own. `desktop` runs the build of
+   `tools on windows`, a job that builds xtask once for Windows, the others that of `tools`. `desktop built ahead` holds
+   a token too, and runs no xtask.
 
 2. `plan` works out what the change since that release touched (`cargo xtask affected`). For a first release, that is
    everything. It also finds dev's build of the app (step 1 of [Before tagging](#before-tagging)) and writes the
@@ -169,21 +192,28 @@ Its jobs, in the order they wait on each other:
 
 6. The desktop programs:
 
-   1. `desktop built ahead` looks for the ones built before the tag (step 6 of [Before tagging](#before-tagging)).
+   1. `desktop built ahead` looks for the ones built before the tag (step 7 of [Before tagging](#before-tagging)).
    2. `desktop` hands those on, or builds them on Windows from dev's app build (up to two hours).
    3. `desktop update manifest` makes their signed update manifest, what the programs check an update against.
 
    Where the change leaves them untouched and the release below has every file this one attaches, they are not built.
    That release's files are attached again, with an update manifest made for this version.
 
-7. `github release` runs last, once:
+7. The Android app, built anew in every release:
+
+   1. `android app` builds its file from the tag and dev's app build, unsigned.
+   2. `android sign` signs it with the project's key, holds it to the project's certificate and checks it as a release's
+      file (`cargo xtask android check --signed`). It does nothing else.
+
+8. `github release` runs last, once:
 
    - every deployable the plan says the change touched was built and deployed;
    - the gateway landed;
-   - the catalogue and the update manifest were made.
+   - the catalogue and the update manifest were made;
+   - the Android app was signed.
 
    It makes the Release *ngfxe X.Y.Z* (or edits the one its tag has), with its notes. Then it uploads the desktop
-   programs' zips and their signed update manifest.
+   programs' zips, their signed update manifest and the Android app.
 
 Notes:
 
@@ -240,8 +270,10 @@ own commit where the page changed since the release before it.
 ## Checking the release
 
 - Every job that ran succeeded. The ones skipped are those the plan found untouched.
-- The Release has its notes and its files: each portable zip, `ngfxe-update.json` and its `.sig`. GitHub shows each
-  file's SHA-256 beside it.
+- The Release has its notes and its files: each portable zip, `ngfxe-update.json` and its `.sig`, and
+  `ngfxe-android.apk`. GitHub shows each file's SHA-256 beside it.
+- An Android device that has the version before offers the new one (*Check now* in the *Settings* menu), and the file
+  installs over it.
 - From a browser that holds no cookie of the site:
   - [ngfxe.com](https://ngfxe.com) and the app open;
   - `app.ngfxe.com/try/6220` runs a phone;
