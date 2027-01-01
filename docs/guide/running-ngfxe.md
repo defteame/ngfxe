@@ -45,8 +45,10 @@ it needs and how to use it.
 
 ## The firmware you bring
 
-ngfxe knows the firmware builds of sixteen phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
-files, its factory builds the phone's flash image: the phone's whole flash memory in one file.
+ngfxe takes every version of the firmware Nokia made for its sixteen phones
+([what runs today](../../README.md#what-runs-today)), in any language and for any operator. From Nokia's own files, its
+factory builds the phone's flash image: the phone's whole flash memory in one file. One or two versions of each phone
+are tested. Any other is built by the same rules, and its image is marked *untested version*.
 
 | You bring | Taken |
 |---|---|
@@ -68,7 +70,8 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
   names the file that is missing.
 - A content pack is the one file whose name matters, so don't rename it: it ends in the letter of its language pack
   (`.ucp_e`), on the 3100 between `x` and `1` (`.ucp_xb1` goes with `b`). An operator's pack ends in another name
-  (`.ucp_ora_pl`), which doesn't say its language pack, so its variant isn't built from loose files.
+  (`.ucp_ora_pl`), which doesn't say its language pack. Add the package's product-code files (`.ini`) too: they say
+  which packs go together.
 - An installer is opened, never run.
 - For a known build the installer is enough: the phone sets itself up at its first start, as a new one does. The 6230,
   the 6600, the 7610, the 7710 and the 9500 make this first start while their flash image is built, so building one
@@ -77,8 +80,8 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
   package lacks, and ngfxe takes only that file from the 9300's. The version's card names the installer.
 - With your product file, a 6220, a 6610i, a 7250i or a 3100 with 06.31 starts with that phone's settings. The others
   are built from the installer alone.
-- The installer of a version ngfxe does not know is taken for the 6220, the 5140 and the 8310, but not the 8310's
-  04.04. The image is marked *untested version*. For the 6220 and the 5140 your product file is optional here too.
+- Another package of a tested version may have other languages, or other files under the same names. Its image is an
+  *untested variant* and has a name of its own; it never takes the tested image's place.
 
 ### In the apps
 
@@ -121,6 +124,7 @@ With `ngfxe`, [the command line](#the-command-line):
 ngfxe factory build --installer RH-20_DP_ver_14_0_mcusw_06_34.exe              # the installer, or an archive
 ngfxe factory build --installer RH-20_DP_ver_14_0_mcusw_06_34.exe --pm 6220.pm # with your product file
 ngfxe factory variants --installer RH-20_DP_ver_14_0_mcusw_06_34.exe           # its language variants
+ngfxe factory build --installer my-files                                       # a folder of the package's files
 ```
 
 For the 9500, name both installers, each after an `--installer` of its own.

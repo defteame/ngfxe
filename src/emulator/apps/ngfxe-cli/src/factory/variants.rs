@@ -17,13 +17,14 @@ use std::path::{Path, PathBuf};
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::ids::{read_die_id, variant_die_id, variant_slug};
 use ngfxe_emu_factory::personal::{self, Offered};
-use ngfxe_emu_factory::variant::{self, PackageVariant, Variant};
-use ngfxe_emu_factory::{BuildRecipe, Host, Library, Stamp, for_variant};
+use ngfxe_emu_factory::variant::{self, LanguageFacts, Named, PackageVariant, Variant};
+use ngfxe_emu_factory::{BuildRecipe, Host, Stamp, for_variant};
 use ngfxe_host::console::{Console, To};
 use ngfxe_host::files::under;
 use ngfxe_host::roots;
 use serde_json::{Value, json};
 
+use super::given::Given;
 use super::{Resolved, Roots, first_stage, resolve, short, stamp_json, this_computer};
 use crate::exit;
 
@@ -90,63 +91,25 @@ fn table_of(build: &str, installers: &[Installer]) -> Result<Offered, String> {
 /// # Errors
 /// In words: the package does not read, has no table, no entry is so named (or several are), or the entry lacks a pack.
 pub(crate) fn chosen(rec: &BuildRecipe, wanted: Wanted<'_>, firmwares: Option<&Path>) -> Result<BuildRecipe, String> {
-    chosen_in(rec, wanted, &package_of(rec, firmwares)?, this_computer())
-}
-
-/// [`chosen`] from the package `installers` (a person's own, `lib` no library), its files where `lib` keeps them.
-///
-/// # Errors
-/// As [`chosen`].
-pub(crate) fn chosen_in(
-    rec: &BuildRecipe,
-    wanted: Wanted<'_>,
-    installers: &[Installer],
-    lib: &dyn Library,
-) -> Result<BuildRecipe, String> {
+    let installers = &package_of(rec, firmwares)?;
     let d = read_die_id(&rec.build);
     let table = table_of(d.build, installers)?;
     let i = match wanted {
         Wanted::Named(w) => variant::pick(&table.entries, w)?,
         Wanted::Language(l) => variant::by_language(&table.entries, l)?,
     };
-    let Some((p, b)) = CATALOGUE.build(d.build) else {
-        // a version no build registers: its package's entry so named, by its product's package rule
-        let slug = table
-            .entries
-            .get(i)
-            .filter(|_| table.reference != Some(i))
-            .and_then(|e| variant_slug(e.code.as_deref(), e.letter.as_deref()));
-        let (name, bytes) = holding(d.build, installers)?;
-        let r = ngfxe_emu_factory::unlisted::from_installer(name, bytes, d.build, None, slug.as_deref())?;
-        return match d.source {
-            ngfxe_desc::PmSource::Bare => ngfxe_emu_factory::unlisted::bare(&r),
-            ngfxe_desc::PmSource::ProductFile => Ok(r),
-        };
-    };
+    let (p, b) = CATALOGUE
+        .build(d.build)
+        .ok_or_else(|| format!("{}: no build of that id", d.build))?;
     let v = table
         .entries
         .get(i)
         .and_then(Variant::of_entry)
         .ok_or_else(|| format!("{}: that variant lacks a pack in {}", d.build, names(installers)))?;
-    let r = for_variant(p, b, &v, d.source, lib).ok_or_else(|| format!("{}: no recipe of that variant", d.build))?;
+    let r = for_variant(p, b, &v, d.source, this_computer())
+        .ok_or_else(|| format!("{}: no recipe of that variant", d.build))?;
     // a variant the package with the main image holds is laid from that one alone
     Ok(if i < table.own { r.of_one_installer() } else { r })
-}
-
-/// The installer among `installers` that holds the build no product lists `build`.
-///
-/// # Errors
-/// None does.
-pub(super) fn holding<'i>(build: &str, installers: &'i [Installer]) -> Result<&'i Installer, String> {
-    installers
-        .iter()
-        .find(|(n, b)| {
-            ngfxe_emu_factory::unlisted::in_installer(n, b)
-                .iter()
-                .any(|u| u.id() == build)
-        })
-        .or_else(|| installers.first())
-        .ok_or_else(|| format!("{build}: no installer given"))
 }
 
 /// An entry's die id for `build` (the reference entry's, the build's own).
@@ -170,39 +133,70 @@ fn entry_json(build: &str, e: &PackageVariant, reference: bool) -> Value {
         "code": e.code, "codes": e.codes().collect::<Vec<_>>(),
         "groups": e.rows.iter().map(|r| json!({"code": r.code, "group": r.group})).collect::<Vec<_>>(),
         "group": e.group(), "letter": e.letter,
-        "languages": e.languages.iter().map(|l| json!({"name": l.name, "id": l.id, "tag": l.tag,
-                     "english": l.english, "own": l.own})).collect::<Vec<_>>(),
+        "languages": e.languages.iter().map(language_json).collect::<Vec<_>>(),
         "mcu": e.mcu, "version": e.version, "ppm": e.ppm, "content": e.content, "content_files": e.content_files,
         "complete": e.complete, "reference": reference, "die": entry_die(build, e, reference),
         "trial": entry_trial(build, e, reference),
     })
 }
 
-/// One entry's line: the mark, its code (or slug), its group, its letter, its languages in English, its codes' count,
-/// its image id, and whether it is tested.
-fn entry_line(build: &str, e: &PackageVariant, reference: bool) -> String {
-    let names: Vec<String> = e.languages.iter().map(|l| l.name.clone()).collect();
-    let id = e
-        .code
-        .clone()
-        .or_else(|| variant_slug(None, e.letter.as_deref()))
+/// One variant's line: the mark, its code (or slug), its group, its letter, its languages in English, its codes' count,
+/// its image id, and whether it is tested. `whole`: the files hold every file it lays.
+fn line_of<E: Named>(e: &E, die: &str, whole: bool, reference: bool) -> String {
+    let names: Vec<String> = e.languages().iter().map(|l| l.name.clone()).collect();
+    let first = e.rows().first();
+    let id = first
+        .map(|r| r.code.clone())
+        .or_else(|| variant_slug(None, e.letter()))
         .unwrap_or_else(|| String::from("-"));
     format!(
-        "  {} {:<8} {:<22} {:<3} {}  ({} code{}; {}{})",
+        "  {} {:<8} {:<22} {:<3} {}  ({} code{}; {die}{})",
         if reference { '*' } else { ' ' },
         id,
-        e.group().unwrap_or("(no product code)"),
-        e.letter.as_deref().unwrap_or("-"),
+        first.and_then(|r| r.group.as_deref()).unwrap_or("(no product code)"),
+        e.letter().unwrap_or("-"),
         variant::languages_in_english(&names).join(", "),
-        e.rows.len(),
-        if e.rows.len() == 1 { "" } else { "s" },
-        entry_die(build, e, reference),
-        if e.complete || reference {
-            format!(", {}", entry_trial(build, e, reference))
+        e.rows().len(),
+        if e.rows().len() == 1 { "" } else { "s" },
+        if whole || reference {
+            format!(", {}", variant::mark(die).unwrap_or("tested"))
         } else {
             String::from(", INCOMPLETE: a pack is not in the package")
         },
     )
+}
+
+/// The variants a package's files themselves make (a folder's, loose ones: no package's table), each as its line, or
+/// `json`'s row in `rows`.
+fn from_set(build: &str, files: &[Installer], json: bool, con: &mut Console) -> Option<Value> {
+    let offers = personal::offers(build, files).ok().filter(|o| !o.is_empty())?;
+    if !json {
+        con.line(
+            To::Out,
+            &format!("{build} {} variants, by the files given; * tested", offers.len()),
+        );
+        for o in &offers {
+            con.line(To::Out, &line_of(o, &o.die, o.complete, o.reference));
+        }
+    }
+    let entries: Vec<Value> = offers
+        .iter()
+        .map(|o| {
+            json!({
+                "code": o.code, "codes": o.rows.iter().map(|r| &r.code).collect::<Vec<_>>(),
+                "group": o.group(), "letter": o.letter,
+                "languages": o.languages.iter().map(language_json).collect::<Vec<_>>(),
+                "complete": o.complete, "reference": o.reference, "die": o.die,
+                "trial": variant::mark(&o.die).unwrap_or("tested"),
+            })
+        })
+        .collect();
+    Some(json!({"build": build, "package": names(files), "entries": entries}))
+}
+
+/// A language as `variants --json` writes it.
+fn language_json(l: &LanguageFacts) -> Value {
+    json!({"name": l.name, "id": l.id, "tag": l.tag, "english": l.english, "own": l.own})
 }
 
 /// `ngfxe factory variants [BUILD…] [--installer FILE]…`: each build's table of variants (module docs).
@@ -215,20 +209,11 @@ pub(crate) fn main(builds: &[String], installers: &[PathBuf], roots: &Roots, con
     // from the library
     let mut packages: Vec<(Option<String>, Vec<Installer>)> = Vec::new();
     if !installers.is_empty() {
-        match installers.iter().map(|p| read(p)).collect::<Result<Vec<_>, _>>() {
-            Ok(given) => {
-                let mut held: Vec<String> = Vec::new();
-                for b in given.iter().flat_map(|(n, b)| personal::identify(n, b).builds) {
-                    if !held.contains(&b) {
-                        held.push(b);
-                    }
-                }
-                if held.is_empty() {
-                    packages.push((None, given));
-                } else {
-                    packages.extend(held.into_iter().map(|b| (Some(b), given.clone())));
-                }
-            }
+        match Given::read(installers) {
+            Ok(given) => match given.builds() {
+                Ok(held) => packages.extend(held.into_iter().map(|b| (Some(b), given.files.clone()))),
+                Err(_) => packages.push((None, given.files)),
+            },
             Err(e) => return fail(con, &e, exit::REJECTED),
         }
     } else {
@@ -259,6 +244,13 @@ pub(crate) fn main(builds: &[String], installers: &[PathBuf], roots: &Roots, con
     for (build, package) in &packages {
         let name = names(package);
         let offered = build.as_deref().and_then(|b| personal::variants_of(b, package));
+        if offered.is_none()
+            && let Some(row) = build.as_deref().and_then(|b| from_set(b, package, roots.json, con))
+        {
+            any = true;
+            rows.push(row);
+            continue;
+        }
         if !roots.json {
             match &offered {
                 Some(Ok(_)) => {}
@@ -289,7 +281,11 @@ pub(crate) fn main(builds: &[String], installers: &[PathBuf], roots: &Roots, con
                     ),
                 );
                 for (i, e) in o.entries.iter().enumerate() {
-                    con.line(To::Out, &entry_line(&o.build, e, o.reference == Some(i)));
+                    let reference = o.reference == Some(i);
+                    con.line(
+                        To::Out,
+                        &line_of(e, &entry_die(&o.build, e, reference), e.complete, reference),
+                    );
                 }
             }
             rows.push(json!({

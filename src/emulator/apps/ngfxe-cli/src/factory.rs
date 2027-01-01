@@ -12,8 +12,9 @@
 //!   image is ready, 1 when a build failed, 77 when nothing could be built for want of an input. An image built without
 //!   a product file (`<build>-bare`) or from a variant ([`variants`](mod@variants): `<build>-<lowest product
 //!   code>[-bare]`, an untested variant) is held to its own recorded digest, and its id is taken wherever a BUILD is.
-//!   `--installer` builds from a person's own files: the installer is identified by its bytes (opened, never run),
-//!   also for a version no build registers (by its product's package rule; an untested version).
+//!   `--installer` builds from a person's own files: an installer, an archive, or a package's files themselves, in a
+//!   folder or one by one. Each is identified by its bytes (an installer opened, never run), also for a version no build
+//!   registers (by its product's package rule; an untested version).
 //! - verify: each cached image against the one its goldens were recorded on (their shard's `_dies`,
 //!   `tests/golden/scenarios/`), or for an image without a product file the digest its build pins. Exit 0 when all are
 //!   equal, 1 when one differs, 3 when one is missing.
@@ -28,7 +29,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 
-use ngfxe_emu_factory::personal::{self, Built};
 use ngfxe_emu_factory::{BuildRecipe, FactoryError, FileError, Host, Library, Ready, Stamp, Status};
 use ngfxe_host::console::{Console, To};
 use ngfxe_host::files::{self, under};
@@ -38,6 +38,7 @@ use serde_json::{Value, json};
 use crate::exit;
 use crate::scenario::dies::{DieSource, DieState};
 
+mod given;
 mod objects;
 mod publish;
 mod variants;
@@ -78,7 +79,7 @@ impl Roots {
 #[derive(clap::Subcommand, Debug)]
 pub(crate) enum Cmd {
     /// Build flash images (default: every build), reusing the cache when the key matches; or, with --installer, from
-    /// your own installer
+    /// your own files
     Build {
         /// The builds (`ngfxe factory list` names them; <build>-bare is the image without a product file)
         #[arg(value_name = "BUILD")]
@@ -87,10 +88,10 @@ pub(crate) enum Cmd {
         /// starts empty and the phone sets itself up, as a new one does
         #[arg(long, conflicts_with = "pm")]
         no_product_file: bool,
-        /// Your own data package installer to build from (identified by its bytes, never run); without --pm, no
-        /// product file is used. Given twice for a version whose languages are in a second installer, or whose flash
-        /// loader is in another phone's package
-        #[arg(long, value_name = "FILE", conflicts_with_all = ["builds", "rebuild", "jobs"])]
+        /// Your own files to build from: a data package installer (never run), an archive, or a package's files
+        /// themselves, in a folder or one by one; without --pm, no product file is used. Given again for each further
+        /// one, such as the second installer of a version, or another phone's package that has its flash loader
+        #[arg(long, value_name = "PATH", conflicts_with_all = ["builds", "rebuild", "jobs"])]
         installer: Vec<PathBuf>,
         /// Your own product file (.pm), the permanent memory's starting content; needs --installer
         #[arg(long, value_name = "FILE", requires = "installer")]
@@ -121,9 +122,8 @@ pub(crate) enum Cmd {
         /// The builds (default: every build); their packages from this computer's library
         #[arg(value_name = "BUILD", conflicts_with = "installer")]
         builds: Vec<String>,
-        /// Your own data package installer instead, identified by its bytes (never run); given twice for a version of
-        /// two installers
-        #[arg(long, value_name = "FILE")]
+        /// Your own files instead, as `build` takes them; given again for each further one
+        #[arg(long, value_name = "PATH")]
         installer: Vec<PathBuf>,
         #[command(flatten)]
         roots: Roots,
@@ -667,22 +667,24 @@ fn mark_word(build: &str) -> Option<String> {
 
 /// What an image's mark means, in the factory's words (`ngfxe_emu_factory::variant::not_trialled`, `not_tested`,
 /// `not_fully_tested`).
-fn mark_words(r: &BuildRecipe) -> Option<String> {
-    let m = ngfxe_emu_factory::variant::mark(&r.build)?;
-    let build = ngfxe_catalogue::ids::parse_die_id(&r.build).0;
+fn mark_words(die: &str) -> Option<String> {
+    let m = ngfxe_emu_factory::variant::mark(die)?;
+    let build = ngfxe_catalogue::ids::read_die_id(die).build;
+    // the model and the version as the unlisted version's words name them (`6020`, `03.52`)
+    let (model, firmware) = match ngfxe_emu_factory::unlisted::Unlisted::by_id(build) {
+        Some(u) => (String::from(u.model()), u.firmware()),
+        None => {
+            let (p, _) = ngfxe_catalogue::CATALOGUE.build(build)?;
+            let model = p.names.first().map_or(p.designator, |n| n.trim_start_matches("Nokia "));
+            (String::from(model), ngfxe_emu_factory::find(build)?.firmware)
+        }
+    };
     Some(if m == ngfxe_emu_factory::NOT_TESTED {
-        let model = ngfxe_emu_factory::unlisted::Unlisted::by_id(build)
-            .map_or_else(|| r.product.clone(), |u| String::from(u.model()));
-        ngfxe_emu_factory::variant::not_tested(&model, &r.firmware)
+        ngfxe_emu_factory::variant::not_tested(&model, &firmware)
     } else if m == ngfxe_emu_factory::NOT_FULLY_TESTED {
-        // the model as the unlisted version's words name it (`6020`)
-        let model = ngfxe_catalogue::CATALOGUE
-            .build(build)
-            .and_then(|(p, _)| p.names.first())
-            .map_or_else(|| r.product.clone(), |n| String::from(n.trim_start_matches("Nokia ")));
-        ngfxe_emu_factory::variant::not_fully_tested(&model, &r.firmware)
+        ngfxe_emu_factory::variant::not_fully_tested(&model, &firmware)
     } else {
-        ngfxe_emu_factory::variant::not_trialled(&r.firmware)
+        ngfxe_emu_factory::variant::not_trialled(&firmware)
     })
 }
 
@@ -703,222 +705,6 @@ fn ready_line(status: &str, build: &str, path: &Path, s: &Stamp) -> String {
             _ => String::from("DIFFERS"),
         },
     )
-}
-
-/// A person's files for a build: the installer (or a version's two) and, when they have one, the product file, each
-/// with its name.
-struct Given {
-    installers: Vec<variants::Installer>,
-    pm: Option<(String, Vec<u8>)>,
-}
-
-/// The recipe a person's files make of `build` (a name [`personal::identify`] gave): a registered build's, else a
-/// version no build registers (`ngfxe_emu_factory::unlisted::from_installer`, the reference variant's entry of its
-/// package's table); without a product file, its recipe without one where its product's rule lays one.
-fn recipe_from_files(build: &str, given: &Given) -> Result<BuildRecipe, FactoryError> {
-    let rec = match ngfxe_emu_factory::find(build) {
-        Some(rec) => rec,
-        None => variants::holding(build, &given.installers)
-            .and_then(|(name, bytes)| {
-                let pm = given.pm.as_ref().map(|(_, b)| b.as_slice());
-                ngfxe_emu_factory::unlisted::from_installer(name, bytes, build, pm, None)
-            })
-            .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e))?,
-    };
-    match &given.pm {
-        Some(_) => Ok(rec),
-        None => personal::without_product_file(&rec),
-    }
-}
-
-/// One build from a person's files into the dies' tree, the stages' lines to `say` as they come.
-fn build_one_from_files(
-    rec: &BuildRecipe,
-    given: &Given,
-    r: &Resolved,
-    say: &mut dyn FnMut(&str),
-) -> Result<Built, FactoryError> {
-    let (rec, packages) = personal::packages(rec, &given.installers)
-        .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e))?;
-    let (tx, rx) = mpsc::channel::<Msg>();
-    std::thread::scope(|s| {
-        let job = s.spawn(move || {
-            // the host lives as long as the build: its end closes the lines
-            let host = FsHost {
-                roots: r,
-                t0: Instant::now(),
-                tx: Some(tx),
-            };
-            personal::build_package(&rec, packages, given.pm.as_ref().map(|(_, b)| b.clone()), &host)
-        });
-        for m in rx {
-            if let Msg::Line(l) = m {
-                say(&l);
-            }
-        }
-        job.join().unwrap_or_else(|_| {
-            Err(FactoryError::failed(
-                ngfxe_emu_factory::Stage::Cache,
-                "the build stopped",
-            ))
-        })
-    })
-}
-
-/// `build --installer FILE… [--pm FILE] [--variant V | --language L]`: builds what a person's own installer (or a
-/// version's two) holds into the images' tree, as the variant `wanted` where one is named.
-fn build_from_files(
-    installers: &[PathBuf],
-    pm: Option<&Path>,
-    wanted: Option<variants::Wanted<'_>>,
-    roots: &Roots,
-    con: &mut Console,
-) -> u8 {
-    let fail = |con: &mut Console, why: &str, code: u8| {
-        con.line(To::Err, &format!("ngfxe factory: {why}"));
-        code
-    };
-    let r = match resolve(&roots.given(), true) {
-        Ok(r) => r,
-        Err(e) => return fail(con, &e, exit::REJECTED),
-    };
-    let read = |p: &Path| variants::read(p);
-    let all = installers.iter().map(|p| read(p)).collect::<Result<Vec<_>, _>>();
-    let given = match all.and_then(|i| Ok((i, pm.map(read).transpose()?))) {
-        Ok((installers, pm)) => Given { installers, pm },
-        Err(e) => return fail(con, &e, exit::REJECTED),
-    };
-    // each identified, and the builds they are installers of
-    let mut builds: Vec<String> = Vec::new();
-    let mut lines = Vec::new();
-    for (path, (name, bytes)) in installers.iter().zip(&given.installers) {
-        use ngfxe_emu_factory::support::FileRole;
-        let what = personal::identify(name, bytes);
-        lines.push(format!("installer {} -- {}", path.display(), what.what));
-        match what.role {
-            Some(FileRole::Installer | FileRole::VariantInstaller) => {}
-            // another phone's package goes beside the phone's own, which names the build
-            Some(FileRole::LoaderPackage) => continue,
-            _ => return fail(con, &format!("{}: {}", path.display(), what.what), exit::USAGE),
-        }
-        let new: Vec<String> = what.builds.into_iter().filter(|b| !builds.contains(b)).collect();
-        builds.extend(new);
-    }
-    if builds.is_empty() {
-        return fail(con, &lines.join("; "), exit::USAGE);
-    }
-    if !roots.json {
-        for l in &lines {
-            con.line(To::Out, l);
-        }
-        con.line(To::Out, &format!("dies      {}", r.dies.display()));
-        con.flush();
-    }
-    let reader = FsHost {
-        roots: &r,
-        t0: Instant::now(),
-        tx: None,
-    };
-    let t0 = Instant::now();
-    let (mut failed, mut rows) = (0usize, Vec::new());
-    for build in &builds {
-        let built = recipe_from_files(build, &given)
-            .and_then(|rec| match wanted {
-                None => Ok(rec),
-                Some(w) => variants::chosen_in(&rec, w, &given.installers, &ngfxe_emu_factory::NoLibrary)
-                    .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e)),
-            })
-            .and_then(|rec| {
-                let b = build_one_from_files(&rec, &given, &r, &mut |l| {
-                    if !roots.json {
-                        con.line(To::Out, l);
-                        con.flush();
-                    }
-                })?;
-                Ok((rec, b))
-            });
-        match built {
-            Ok((rec, b)) => {
-                let path = under(&r.dies, &b.die);
-                let status = if b.cached { "cached" } else { "built" };
-                let stamp = ngfxe_emu_factory::read_stamp(&reader, &rec.build);
-                if !roots.json {
-                    con.line(
-                        To::Out,
-                        &match &stamp {
-                            Some(s) => ready_line(status, &rec.build, &path, s),
-                            None => format!(
-                                "  {:<6} {:<10} {}  (die {})",
-                                status.to_uppercase(),
-                                rec.build,
-                                path.display(),
-                                short(&b.sha256)
-                            ),
-                        },
-                    );
-                    con.line(
-                        To::Out,
-                        &match (rec.die(), b.reference, mark_words(&rec)) {
-                            (Some(_), true, _) => format!("         byte for byte {}", die_of_record(&rec)),
-                            (Some(d), false, _) => format!("         NOT {} ({})", die_of_record(&rec), short(d)),
-                            // how far it is known: an untested variant or version
-                            (None, _, Some(words)) => format!("         {words}"),
-                            (None, _, None) => {
-                                String::from("         a build nobody verified: no digest of record to hold it to")
-                            }
-                        },
-                    );
-                    for n in limit_notes(&rec.build) {
-                        con.line(To::Out, &n);
-                    }
-                }
-                if rec.die().is_some() && !b.reference {
-                    failed += 1;
-                }
-                let mut v = stamp.as_ref().map_or_else(|| json!({}), |s| stamp_json(s, &path));
-                v["build"] = json!(rec.build);
-                v["status"] = json!(status);
-                v["sha256"] = json!(b.sha256);
-                v["of_record"] = json!(b.reference);
-                if let Some(m) = ngfxe_emu_factory::variant::mark(&rec.build) {
-                    v["trial"] = json!(m);
-                }
-                rows.push(v);
-            }
-            Err(e) => {
-                failed += 1;
-                if !roots.json {
-                    con.line(To::Out, &format!("  FAIL   {build:<10} {e}"));
-                }
-                rows.push(json!({"build": build, "status": "failed", "why": e.to_string()}));
-            }
-        }
-    }
-    let code = if failed > 0 { exit::FAILURE } else { exit::OK };
-    if roots.json {
-        crate::json::line(
-            con,
-            &json!({"schema": "ngfxe.factory/1", "command": "build", "installer": paths(installers),
-                    "millis": t0.elapsed().as_millis(), "builds": rows, "exit": code}),
-        );
-    } else {
-        con.line(
-            To::Out,
-            &format!(
-                "factory: {} ready, {failed} failed in {:.1} s (from {})",
-                builds.len().saturating_sub(failed),
-                t0.elapsed().as_secs_f64(),
-                variants::names(&given.installers)
-            ),
-        );
-    }
-    code
-}
-
-/// The paths `installers`, as one value.
-fn paths(installers: &[PathBuf]) -> String {
-    let all: Vec<String> = installers.iter().map(|p| p.display().to_string()).collect();
-    all.join("; ")
 }
 
 /// The image a recipe's recorded digest names: for a reference recipe, the image the goldens were recorded on; for a
@@ -1300,7 +1086,7 @@ pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
             if installer.is_empty() {
                 build(builds, *no_product_file, wanted, *rebuild, *jobs, *no_work, roots, con)
             } else {
-                build_from_files(installer, pm.as_deref(), wanted, roots, con)
+                given::build(installer, pm.as_deref(), wanted, roots, con)
             }
         }
         Cmd::Variants {

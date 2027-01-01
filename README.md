@@ -39,7 +39,8 @@ ngfxe runs sixteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 on
 Nokia 6600, two Symbian phones, on the WD2 chip, and the Nokia 9500 Communicator and the Nokia 7710, Symbian too, on the
 UPP chip with TI's OMAP1510 beside it. Each is tested on the firmware builds named below;
 [the phones' page](docs/reference/phones.md) says which features the tests run, how far, and what was only tried by
-hand. Other builds of these phones may run too, untested.
+hand. Nokia's other versions for these phones can be used too: ngfxe builds them from
+[Nokia's own files](docs/guide/running-ngfxe.md#the-firmware-you-bring) and marks them as untested.
 
 ![ngfxe's desktop app, its list of phones to start](docs/images/desktop-home.png)
 

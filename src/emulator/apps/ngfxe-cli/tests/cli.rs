@@ -12,6 +12,9 @@ use ngfxe_host::console::line_bytes;
 
 mod support;
 use ngfxe_testkit::scratch::TempDir;
+use ngfxe_testkit::synth::die::{PPM_AREAS, WINDOW_BASE, enciphered_main, ppm_of};
+use ngfxe_testkit::synth::phoenix::{container, records_from_image, typical_mcu_tokens};
+use ngfxe_testkit::synth::ppm::{FmanEntry, WindowSpec, window};
 // the streams as written: this file compares bytes
 use support::run as ngfxe;
 
@@ -382,6 +385,55 @@ fn the_factory_names_a_variant() {
     let (code, out, _) = ngfxe(&["factory", "variants", "--installer", &p(d, "setup.exe")]);
     assert_eq!(code, exit::REJECTED);
     assert!(out.text().contains("no table of variants"), "{}", out.text());
+}
+
+/// A package's files themselves, in a folder and of a version no build registers: the variants they make are named by
+/// the files, whole where a content goes with the pack; without the main image, no variant is.
+#[test]
+fn the_factory_reads_a_package_s_files_in_a_folder() {
+    let scratch = TempDir::new("cli-factory-folder").expect("a scratch directory");
+    let files = scratch.path().join("RH-19");
+    std::fs::create_dir_all(files.join("packs")).expect("a folder");
+    let write = |name: &str, bytes: &[u8]| std::fs::write(files.join(name), bytes).expect("a file");
+    let pack = |plain: &[u8]| {
+        let records = records_from_image(WINDOW_BASE, plain, 0x4000, &[]);
+        container(0xA2, &typical_mcu_tokens(&PPM_AREAS), &records)
+    };
+    let content = window(&WindowSpec::ucp(&[FmanEntry::file("/", "a.txt", 1, b"xb1")]));
+    write("rh19__09.980", &enciphered_main("9.98", "RH-19", 0x1D2C));
+    write("packs/rh19__09.98b", &pack(&ppm_of("9.98", "RH-19", "b")));
+    write("packs/rh19__09.98d", &pack(&ppm_of("9.98", "RH-19", "d")));
+    write("packs/rh19__09.98.ucp_xb1", &pack(&content));
+    write("notes.txt", b"no file of a package");
+    let folder = p(scratch.path(), "RH-19");
+    let (code, out, err) = ngfxe(&["factory", "variants", "--json", "--installer", &folder]);
+    assert_eq!(code, exit::OK, "{} {}", out.text(), err.text());
+    let doc: serde_json::Value = serde_json::from_str(out.text().trim()).expect("one document");
+    assert_eq!(doc["builds"][0]["build"], "rh19-v0998", "{doc}");
+    let entries = doc["builds"][0]["entries"].as_array().expect("its variants");
+    let told: Vec<_> = entries
+        .iter()
+        .map(|e| (&e["die"], &e["complete"], &e["trial"]))
+        .collect();
+    let untested = serde_json::json!(ngfxe_emu_factory::NOT_TESTED);
+    assert_eq!(
+        told,
+        [
+            (&"rh19-v0998-pack-b".into(), &true.into(), &untested),
+            (&"rh19-v0998-pack-d".into(), &false.into(), &untested),
+        ],
+        "{doc}"
+    );
+    std::fs::remove_file(files.join("rh19__09.980")).expect("removed");
+    let (code, _, err) = ngfxe(&[
+        "factory",
+        "build",
+        "--installer",
+        &folder,
+        "--dies",
+        &p(scratch.path(), "dies"),
+    ]);
+    assert_eq!(code, exit::USAGE, "{}", err.text());
 }
 
 /// A registry buffer (`ngfxe_emu_state::registry`'s framing): the count, then each section's name, version, length

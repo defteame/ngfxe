@@ -9,8 +9,8 @@ rather than repeat them.
 
 Tested means the gate runs a feature on the firmware builds named in the phone's section. The gate here is
 `cargo xtask validate`, in its default and long tiers. It runs a scripted user pressing the phone's keys
-(`tests/scenarios/scenarios.toml`) and the trials in `tests/tests/`. Other builds of these phones may run too,
-untested.
+(`tests/scenarios/scenarios.toml`) and the trials in `tests/tests/`. Nokia's other versions for these phones can be
+built and started too, as *untested versions*.
 
 Each feature is one of:
 
