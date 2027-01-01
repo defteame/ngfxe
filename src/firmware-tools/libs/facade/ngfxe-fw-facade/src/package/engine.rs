@@ -559,7 +559,8 @@ fn text_of(data: &[u8]) -> Option<&str> {
 /// The version an engine's flash file states in the head of its image, a core's system or a variant's language: `4.10.0`
 /// of `V4.10.0 0538 RM-12`, `05.22(07)` of `001C03110505.22(07)` (a number, what the image is, its date, its version)
 /// \[C:fw: every core and variant of both phones\]. The letter of a region's core (`Vc4.58.0`: China's) is no part of it:
-/// its product codes tell its editions apart. `None` for a file that holds neither.
+/// its product codes tell its editions apart. A last number left out is 0 (`3.26.0` of the core `V3.26 …`, whose variants
+/// state `3.26.0`). `None` for a file that holds neither.
 #[must_use]
 pub fn stated_version(file: &[u8]) -> Option<String> {
     match what_is(file) {
@@ -584,5 +585,7 @@ fn version_in(text: &str) -> Option<String> {
         version
     };
     let plain = |b: u8| b.is_ascii_digit() || b".()".contains(&b);
-    (version.contains('.') && version.bytes().all(plain)).then(|| version.to_owned())
+    let dots = version.matches('.').count();
+    let whole = dots > 1 || version.contains('(');
+    (dots > 0 && version.bytes().all(plain)).then(|| format!("{version}{}", if whole { "" } else { ".0" }))
 }

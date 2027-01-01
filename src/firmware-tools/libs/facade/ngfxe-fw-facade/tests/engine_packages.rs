@@ -212,6 +212,7 @@ fn a_flash_file_states_its_engines_version() {
     for (text, version) in [
         ("V4.10.0 0538 RM-12", Some("4.10.0")),
         ("Vc4.58.0 0633 RM-12", Some("4.58.0")),
+        ("V3.26 0519 RM-12", Some("3.26.0")),
         ("001C03110505.22(07)", Some("05.22(07)")),
         ("Tetra v7", None),
         ("StartUp Logo", None),
