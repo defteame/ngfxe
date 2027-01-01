@@ -9,10 +9,11 @@ nextest-version = { recommended = "0.9.91" }
 fail-fast = false
 slow-timeout = { period = "30s", terminate-after = 4 }
 
-# the application engine's boot ROM with no modem to answer, 1.6 s of the phone's time: 277 to 376 s loaded, once cut at
-# 600 s. Ahead of the next entry, whose ten minutes it would get by its binary's name: the first that fits counts.
+# the application engine's boot ROM with no modem to answer, 1.6 s of the phone's time in each: 277 to 376 s loaded,
+# once 900 s, two cut at 600 s. Ahead of the next entry, whose ten minutes they would get by their binary's name: the
+# first that fits counts.
 [[profile.default.overrides]]
-filter = "package(ngfxe-node-omap1) & binary(boot) & test(=without_a_boot_command_the_loader_starts_after_four_statuses)"
+filter = "package(ngfxe-node-omap1) & binary(boot) & (test(=without_a_boot_command_the_loader_starts_after_four_statuses) | test(=a_start_is_ready_to_receive_before_or_after_its_first_status))"
 slow-timeout = { period = "60s", terminate-after = 30 }
 
 # Binaries that walk a firmware corpus or boot the flash images (skipped without them): on a loaded host they can take
@@ -54,10 +55,10 @@ filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts))
 slow-timeout = { period = "60s", terminate-after = 24 }
 
 # the 7610's MCU ahead of the DSP, its writes that ring nothing and its DSP on a core of its own, with a Bluetooth
-# headset's voice too, beside the run by steps, by binary: up to 229 s loaded, eight cut at 120 s
+# headset's voice too, beside the run by steps, by binary: up to 229 s loaded, eight cut at 120 s, one at 420 s
 [[profile.default.overrides]]
 filter = "package(ngfxe-node-wd2) & (binary(mcu_lead) | binary(quiet_writes) | binary(two_cores) | (binary(bluetooth) & test(/_voice_with_the_dsp_/)))"
-slow-timeout = { period = "60s", terminate-after = 7 }
+slow-timeout = { period = "60s", terminate-after = 21 }
 
 # the 7610's CTSI beside a tick at every input edge, by steps: 117 s, up to 188 s loaded
 [[profile.default.overrides]]
