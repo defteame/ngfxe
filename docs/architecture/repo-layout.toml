@@ -81,7 +81,9 @@ trials' build table, which the A/B, the bench and the radare2 comparator share."
 ".gitattributes" = "line endings (LF) and binaries"
 ".github/" = """
 the workflows: check; dev (each build of main to dev); desktop (the desktop programs built ahead of a release's tag); \
-release (a `v*` tag to prod, with the GitHub Release); images (the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off \
+windows (what of the gate runs on Windows alone and needs no phone's image, started by hand); release (a `v*` tag to \
+prod, with the GitHub Release); site (a `site-v*` tag: the landing page alone); images (the registry's images); bump (a \
+submodule's push taken onto main); each action pinned by commit, every job off \
 unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and \
 scripts; `cargo xtask deploy check` holds them; the issue forms (`ISSUE_TEMPLATE/`: a problem report, a \
 rule-breaking post, and the takedown request for the hosted site's registry of firmware images); the pull request's \
@@ -248,8 +250,10 @@ the gateway's push (`gateway.sh`) and the pinned tools it runs (`tool.sh`, from 
 "release/" = """
 the release's app guard (`dev-build.mjs`): the run of dev's that built and deployed this commit's app, its build still \
 kept, or the release stops at its plan and says the way through; and its desktop programs built ahead of the tag \
-(`desktop-ahead.mjs`): the run that built them of this commit, or the release builds them; their tests over GitHub's \
-answers in the API's shape"""
+(`desktop-ahead.mjs`): the run that built them of this commit, or the release builds them; the release whole before it \
+is published (`complete.mjs`): every file there, its size and SHA-256 as GitHub says them; the check that the landing \
+page alone is deployed from a green commit of main (`main-green.mjs`); their tests over GitHub's answers in the API's \
+shape"""
 "workers/" = """
 the Cloudflare Workers that serve the app and the site: the pinned deploy tool (`wrangler`), each Worker's \
 configuration (`app/`, `site/`), the app's script (`app/worker.mjs`: the registry's images at `/images/`, for a page \
