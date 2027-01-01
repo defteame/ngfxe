@@ -118,6 +118,23 @@ describe("the drawn phone", () => {
     expect(cmd).toHaveBeenLastCalledWith({ cmd: "hold", key: k, ms: 150 });
   });
 
+  it("presses a key once for a finger's tap whose click counts no press, as an older Chromium sends it", async () => {
+    const h = await phone();
+    const press = vi.spyOn(h.core, "pressKey");
+    const cmd = vi.spyOn(h.core, "command");
+    const k = (h.store.getState().phone?.face.names ?? []).indexOf("5");
+    const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
+    const finger = { button: 0, pointerId: 2, pointerType: "touch" };
+    fireEvent.pointerDown(five, finger);
+    fireEvent.pointerUp(five, finger);
+    fireEvent(five, new PointerEvent("click", { ...finger, bubbles: true, detail: 0 }));
+    expect(press.mock.calls).toEqual([
+      [k, true],
+      [k, false],
+    ]);
+    expect(cmd).not.toHaveBeenCalledWith(expect.objectContaining({ cmd: "hold" }));
+  });
+
   it("holds a key a pointer: two pointers hold two keys, each let go by its own release, in any order", async () => {
     const h = await phone();
     const press = vi.spyOn(h.core, "pressKey");

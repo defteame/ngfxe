@@ -40,6 +40,13 @@ export function byFinger(e: { pointerType?: string | undefined }): boolean {
   return e.pointerType === "touch" || e.pointerType === "pen";
 }
 
+/** Whether a click is no pointer's: the keyboard's, or a screen reader's. Such a click counts no presses (`detail` 0).
+ *  Nor does a finger's in an older Chromium (124, the web view of many an Android device) where its down was captured,
+ *  but that one names its pointer. */
+export function byNoPointer(e: { detail: number; nativeEvent: Event }): boolean {
+  return e.detail === 0 && !(e.nativeEvent as Partial<PointerEvent>).pointerType;
+}
+
 interface Down {
   id: number;
   x: number;

@@ -35,7 +35,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent, type PointerEvent } from "react";
 
-import { byFinger, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
+import { byFinger, byNoPointer, FingerPress, HOLD_AFTER_MS } from "@ngfxe/ui-kit/tap";
 import { laidPointOf } from "@ngfxe/ui-kit/frame";
 import type { Hands } from "../../model/input/latch";
 import type { Moment } from "../../model/input/aim";
@@ -487,7 +487,7 @@ export function holdHandlers(core: Hands, ui: PhoneActs, key: number, plug: bool
     onClick(e: MouseEvent) {
       // a pointer's click was its pointerdown and pointerup; a click with no pointer is the keyboard's or a screen
       // reader's
-      if (e.detail === 0) core.command({ cmd: "hold", key, ms: plug ? 0 : TAP_MS });
+      if (byNoPointer(e)) core.command({ cmd: "hold", key, ms: plug ? 0 : TAP_MS });
     },
     onContextMenu(e: MouseEvent) {
       e.preventDefault();

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 
 import { reducedMotion } from "@ngfxe/ui-kit/env";
 import { boxOf } from "@ngfxe/ui-kit/frame";
+import { byNoPointer } from "@ngfxe/ui-kit/tap";
 
 import type { ItemView, ReceivedFile } from "../../../core/types";
 import { addedWords, cancelledWords, endedWords } from "../../../model/content/queue";
@@ -255,7 +256,7 @@ export function useKeptFocus(box: RefObject<HTMLElement | null>, now: unknown, b
   return useCallback(
     (e: MouseEvent) => {
       const target = e.target as Element;
-      const goes = e.detail === 0 ? GOING.find(([sel]) => target.closest(sel) !== null) : undefined;
+      const goes = byNoPointer(e) ? GOING.find(([sel]) => target.closest(sel) !== null) : undefined;
       if (goes === undefined) {
         pressed.current = null;
         return;

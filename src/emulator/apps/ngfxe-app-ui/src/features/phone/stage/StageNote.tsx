@@ -9,6 +9,7 @@ import { useContext, useRef, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { byNoPointer } from "@ngfxe/ui-kit/tap";
 
 import { NoteStripContext, type NoteRank } from "./NoteStrip";
 
@@ -31,7 +32,7 @@ function ActButton({ words, act }: NoteAct) {
       }}
       onClick={(e) => {
         // the keyboard's press is a click alone
-        const own = began.current || e.detail === 0;
+        const own = began.current || byNoPointer(e);
         began.current = false;
         if (own) act();
       }}

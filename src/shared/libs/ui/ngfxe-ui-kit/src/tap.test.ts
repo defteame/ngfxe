@@ -3,7 +3,16 @@
 
 import { describe, expect, it } from "vitest";
 
-import { byFinger, FingerPress, FingerTap, HOLD_AFTER_MS, SLOP_PX, type Clock, type PointerLike } from "./tap";
+import {
+  byFinger,
+  byNoPointer,
+  FingerPress,
+  FingerTap,
+  HOLD_AFTER_MS,
+  SLOP_PX,
+  type Clock,
+  type PointerLike,
+} from "./tap";
 
 const finger = (x: number, y: number, pointerId = 1): PointerLike => ({
   pointerId,
@@ -48,6 +57,21 @@ describe("byFinger", () => {
     expect(byFinger({ pointerType: "mouse" })).toBe(false);
     expect(byFinger({ pointerType: "" })).toBe(false);
     expect(byFinger({})).toBe(false);
+  });
+});
+
+describe("byNoPointer", () => {
+  const click = (detail: number, nativeEvent: Event) => ({ detail, nativeEvent });
+
+  it("is the keyboard's click and a screen reader's", () => {
+    expect(byNoPointer(click(0, new MouseEvent("click")))).toBe(true);
+    expect(byNoPointer(click(0, new PointerEvent("click", { pointerId: -1, pointerType: "" })))).toBe(true);
+  });
+
+  it("is no pointer's click, not one that an older Chromium counts as none", () => {
+    expect(byNoPointer(click(1, new MouseEvent("click", { detail: 1 })))).toBe(false);
+    expect(byNoPointer(click(1, new PointerEvent("click", { detail: 1, pointerType: "mouse" })))).toBe(false);
+    expect(byNoPointer(click(0, new PointerEvent("click", { detail: 0, pointerType: "touch" })))).toBe(false);
   });
 });
 
