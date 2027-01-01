@@ -27,9 +27,9 @@ use ngfxe_desc::companion::uem::{LightOutput, SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::light::{self, Light, LightKind, LightPin, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionSetup, Digest,
-    DspDefaults, DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
+    Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionSetup,
+    Digest, DspDefaults, DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion,
+    LcdView, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
     RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, ir, panels, power, rf, uem, upp};
@@ -497,26 +497,33 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: GPRS and EGPRS (EDGE)"),
     ),
-    abilities: shared::content::all_abilities(
-        "the product catalog, its folder dct4/6020-rm30, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
-        "the product catalog, its folder dct4/6020-rm30, spec.media: an XHTML browser [W]",
-        3,
-        Fact::c(
-            NetProgram::SentWith(
-                "If E-mail says it is invalid, set the phone's date to 2015, open it once, then set the date back.",
+    abilities: Abilities {
+        cache_menu: Fact::c(
+            None,
+            "survey:runs: a small WML page opened, the phone switched off and on, the same address opened again: its \
+             browser asks the network for it again [C:run]",
+        ),
+        ..shared::content::all_abilities(
+            "the product catalog, its folder dct4/6020-rm30, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
+            "the product catalog, its folder dct4/6020-rm30, spec.media: an XHTML browser [W]",
+            3,
+            Fact::c(
+                NetProgram::SentWith(
+                    "If E-mail says it is invalid, set the phone's date to 2015, open it once, then set the date back.",
+                ),
+                "survey:firmware: 03.52's and 05.22's preinstalled Java program E-mail 5.05, by POP3 and IMAP4, sending by \
+                 SMTP, signed, its maker's certificate ended on 2 January 2016 [C:fw]; with a later date its first opening \
+                 says \"Invalid application\" (05.22) or \"Invalid file\" (03.52), and opened once with an earlier one it \
+                 opens with a later one too; with the operator's settings saved it fetches a mail by IMAP4, shows it and \
+                 sends an answer by SMTP, on both versions [C:run]",
             ),
-            "survey:firmware: 03.52's and 05.22's preinstalled Java program E-mail 5.05, by POP3 and IMAP4, sending by \
-             SMTP, signed, its maker's certificate ended on 2 January 2016 [C:fw]; with a later date its first opening \
-             says \"Invalid application\" (05.22) or \"Invalid file\" (03.52), and opened once with an earlier one it \
-             opens with a later one too; with the operator's settings saved it fetches a mail by IMAP4, shows it and \
-             sends an answer by SMTP, on both versions [C:run]",
-        ),
-        Fact::c(
-            NetProgram::SentAlone,
-            "survey:runs: 05.22: Organiser, Synchronisation: the settings saved from the operator's message; contacts \
-             and calendar then the same as the service's, new ones in both directions, twice [C:run]; without a \
-             hardware version the phone starts again as a session begins, with one it goes through [C:run]",
-        ),
-    ),
+            Fact::c(
+                NetProgram::SentAlone,
+                "survey:runs: 05.22: Organiser, Synchronisation: the settings saved from the operator's message; contacts \
+                 and calendar then the same as the service's, new ones in both directions, twice [C:run]; without a \
+                 hardware version the phone starts again as a session begins, with one it goes through [C:run]",
+            ),
+        )
+    },
     legality: &[],
 };

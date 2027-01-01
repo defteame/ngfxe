@@ -32,10 +32,10 @@
 use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Legality, NetProgram, Node,
-    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey,
-    SwTypeRule, Variant, VariantBy,
+    Abilities, Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev,
+    Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Legality,
+    NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
+    RadioSystem, SetKey, SwTypeRule, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
@@ -557,20 +557,28 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs],
         folder!("identity.radio: EGSM 900 / GSM 1800 / GSM 1900 triple band; GPRS (Z/01-nhl4jx-genl p.3)"),
     ),
-    abilities: shared::content::all_abilities(
-        "the product catalog, its folder dct4/7250i-nhl4jx, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
-        "the product catalog, its folder dct4/7250i-nhl4jx, spec.media: a browser for WML and XHTML pages [W]",
-        3,
-        Fact::c(
-            NetProgram::No,
-            "survey:firmware: 05.41's image names no protocol of an e-mail program (SMTP, POP3, IMAP4) and no Java \
-             suite for e-mail [C:fw]",
+    abilities: Abilities {
+        cache_menu: Fact::c(
+            Some("Services › Clear the cache"),
+            "survey:runs: 05.41: a small WML page opened, the phone switched off and on, the same address opened \
+             again: its browser shows the page of before and asks the network for nothing; the last line of Services \
+             is Clear the cache [C:run]",
         ),
-        Fact::c(
-            NetProgram::Sent,
-            "survey:runs: 05.41: Extras, Synchronisation: the operator's settings in the OTA settings format saved; \
-             contacts and calendar then the same as the service's, new ones in both directions, twice [C:run]",
-        ),
-    ),
+        ..shared::content::all_abilities(
+            "the product catalog, its folder dct4/7250i-nhl4jx, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
+            "the product catalog, its folder dct4/7250i-nhl4jx, spec.media: a browser for WML and XHTML pages [W]",
+            3,
+            Fact::c(
+                NetProgram::No,
+                "survey:firmware: 05.41's image names no protocol of an e-mail program (SMTP, POP3, IMAP4) and no Java \
+                 suite for e-mail [C:fw]",
+            ),
+            Fact::c(
+                NetProgram::Sent,
+                "survey:runs: 05.41: Extras, Synchronisation: the operator's settings in the OTA settings format saved; \
+                 contacts and calendar then the same as the service's, new ones in both directions, twice [C:run]",
+            ),
+        )
+    },
     legality: &[],
 };

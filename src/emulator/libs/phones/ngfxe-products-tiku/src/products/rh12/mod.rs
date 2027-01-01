@@ -1201,6 +1201,11 @@ pub static PRODUCT: Product = Product {
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         pages_end_browser: Fact::Unknown("nobody has looked for such a page; no page of its runs ended it"),
         pages_slow: Fact::Unknown("not measured"),
+        cache_menu: Fact::c(
+            None,
+            "survey:runs: a small WML page opened, the phone switched off and on, the same address opened again: its \
+             browser asks the network for it again [C:run]",
+        ),
         long_start_s: Fact::Unknown("no start of a minute was seen"),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
         lists: Fact::c(

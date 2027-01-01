@@ -185,6 +185,31 @@ fn the_models_whose_articles_come_slowly() {
     }
 }
 
+/// Each model that keeps the pages its browser opened, with the way to clear them.
+const KEEP_PAGES: &[(&str, &str)] = &[
+    ("NHL-4JX", "Services › Clear the cache"),
+    ("NHM-7", "Services › Clear the cache"),
+    ("RH-19", "Services › Clear the cache"),
+    ("RM-37", "Services › Clear the cache"),
+];
+
+/// The models whose browser shows a page it has opened before without asking the network again, and the way their menus
+/// clear such pages. Those with no browser have none to clear.
+#[test]
+fn the_models_that_keep_pages() {
+    let mut with: Vec<(&str, &str)> = CATALOGUE
+        .products()
+        .filter_map(|p| Some((p.designator, p.abilities.cache_menu.value().flatten()?)))
+        .collect();
+    with.sort_unstable();
+    assert_eq!(with, KEEP_PAGES);
+    for p in CATALOGUE.products() {
+        if p.abilities.browser.value() == Some(false) {
+            assert_eq!(p.abilities.cache_menu.value(), None, "{}", p.designator);
+        }
+    }
+}
+
 /// The models whose idle screen takes a minute and longer to stand, which the apps start as fast as the computer can
 /// unless a person chose otherwise.
 #[test]

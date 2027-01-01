@@ -33,6 +33,11 @@ export const CONTENT = "Convert pages to be viewable on the phone";
  *  linked from the operator's About page), which the gateway converts or serves as is by the same choice. */
 export const CONTENT_SAMPLE_ONLY = "Without Enable internet, this applies to the operator's Sample of the web only.";
 
+/** Under it on a phone whose browser shows a page it has opened before without asking for it again (the face's
+ *  `cache_menu`, in the phone's own words). */
+export const keptPages = (menu: string) =>
+  `Pages opened before stay as they were until you clear them on the phone: ${menu}.`;
+
 /** Its two values (the core's `adapted` and `served`). */
 export const CONTENT_WORDS: Record<ContentChoice, string> = {
   adapted: "On",

@@ -130,6 +130,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   GPRS, and the browser and Java over the air on every build, and on multimedia messages on 04.40.
 - Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them.
 - The two apps: in the web app the stand-in is a second module, so switching to or from it restarts the phone.
+- The browser keeps the pages it has opened, also while the phone is off. After page conversion is switched on or off it
+  shows such a page as it was, until you clear them on the phone: *Services*, *Clear the cache*.
 - The phone has no voice recorder, voice tags or video recording.
 
 | Feature | On the 6610i | Notes |
@@ -254,6 +256,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 - Build tested: 05.41.
 - The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
 - Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them.
+- The browser keeps the pages it has opened, also while the phone is off. After page conversion is switched on or off it
+  shows such a page as it was, until you clear them on the phone: *Services*, *Clear the cache*.
 - The two apps: nothing of its own beyond what every phone has.
 
 | Feature | On the 7250i | Notes |
@@ -298,6 +302,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 - Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them. On 03.10 a Java app's Connect via starts at
   Default, which names no settings: set it to the operator's set (Options › Connect via › Application) before the
   app goes online, or its connections fail at once.
+- The browser keeps the pages it has opened, also while the phone is off. After page conversion is switched on or off it
+  shows such a page as it was, until you clear them on the phone: *Services*, *Clear the cache*.
 - The two apps: nothing of its own beyond what every phone has.
 
 | Feature | On the 3100 | Notes |
@@ -351,6 +357,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   many lines and links, comes in parts, each ending in a link to the next, and pictures come in black and white, no
   wider than the screen. With it off the phone answers most sites with *File format unknown* or *File too large to be
   loaded*, and a WAP page of about a hundred lines or links can stop it, as its memory is full then.
+- The browser keeps the pages it has opened, also while the phone is off. After page conversion is switched on or off it
+  shows such a page as it was, until you clear them on the phone: *Services*, *Clear the cache*.
 - The headset has a socket of its own beside the charger's.
 - The two apps leave out what it cannot do: multimedia messages, Java apps and the camera. *Install content…* takes
   business cards alone, over infrared.

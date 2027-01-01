@@ -97,6 +97,7 @@ fn resolved(
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         card_apps_numbered: r.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        cache_menu: r.product.and_then(|p| p.abilities.cache_menu.value()).flatten(),
         upload_menu: r.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: r.product.and_then(special_texts),

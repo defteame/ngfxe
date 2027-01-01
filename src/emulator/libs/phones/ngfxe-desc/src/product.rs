@@ -516,6 +516,10 @@ pub struct Abilities {
     /// An article of today's web, as its site sends it, shows no text for a minute and longer. An app starts a new phone
     /// of it with pages converted. `Unknown`: not measured.
     pub pages_slow: Fact<bool>,
+    /// Where its menus clear the pages its browser keeps, in the menus' words with ` › ` between them (`Services › Clear
+    /// the cache`), for a phone whose browser shows a page it has opened before without asking the network again, also
+    /// after the phone was off. `None`: its browser asks again. `Unknown`: not measured.
+    pub cache_menu: Fact<Option<&'static str>>,
     /// From switched on until its idle screen stands, seconds of its own time, where that is a minute and longer. An app
     /// starts such a phone as fast as the computer can, that long, unless its person chose otherwise. `Unknown`: no start
     /// of a minute was seen.
@@ -656,6 +660,7 @@ impl Abilities {
             html: Fact::Unknown(why),
             pages_end_browser: Fact::Unknown(why),
             pages_slow: Fact::Unknown(why),
+            cache_menu: Fact::Unknown(why),
             long_start_s: Fact::Unknown(why),
             files: Fact::Unknown(why),
             lists: Fact::Unknown(why),

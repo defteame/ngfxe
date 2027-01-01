@@ -32,10 +32,10 @@ use ngfxe_desc::companion::uem::{LightOutput, RadioRef, SoundOutput, UemSetup, U
 use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, MadeRecord, NetProgram, Node,
-    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant,
-    VariantBy,
+    Abilities, Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev,
+    Fact, FilePin, FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, MadeRecord, NetProgram,
+    Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey,
+    Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, sensor, uem, upp};
 
@@ -579,23 +579,30 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: HSCSD, GPRS class 10, EGPRS (EDGE) class 6 (the general chapter p.3, p.9, p.11-12)"),
     ),
-    abilities: shared::content::all_abilities(
-        "the product catalog, its folder dct4/5140-npl5, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
-        "the product catalog, its folder dct4/5140-npl5, spec.media: an XHTML browser [W]",
-        3,
-        Fact::c(
-            NetProgram::Sent,
-            "survey:firmware: 03.17's preinstalled Java program E-mail 5.01, by POP3 and IMAP4, sending by SMTP \
-             [C:fw]; with the operator's settings saved it fetches a mail by IMAP4, shows it and sends an answer by \
-             SMTP, at a date in 2026 too [C:run]",
+    abilities: Abilities {
+        cache_menu: Fact::c(
+            None,
+            "survey:runs: a small WML page opened, the phone switched off and on, the same address opened again: its \
+             browser asks the network for it again [C:run]",
         ),
-        Fact::c(
-            NetProgram::SENT_ALONE_BESIDE,
-            "survey:runs: 03.17: Organiser, Synchronisation: the settings saved from the operator's message; contacts \
-             and calendar then the same as the service's, new ones in both directions, twice [C:run]; without a \
-             hardware version the phone starts again as a session begins, with one it goes through; settings that \
-             come beside an earlier set are kept as a second one, and the first stays the active one [C:run]",
-        ),
-    ),
+        ..shared::content::all_abilities(
+            "the product catalog, its folder dct4/5140-npl5, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
+            "the product catalog, its folder dct4/5140-npl5, spec.media: an XHTML browser [W]",
+            3,
+            Fact::c(
+                NetProgram::Sent,
+                "survey:firmware: 03.17's preinstalled Java program E-mail 5.01, by POP3 and IMAP4, sending by SMTP \
+                 [C:fw]; with the operator's settings saved it fetches a mail by IMAP4, shows it and sends an answer by \
+                 SMTP, at a date in 2026 too [C:run]",
+            ),
+            Fact::c(
+                NetProgram::SENT_ALONE_BESIDE,
+                "survey:runs: 03.17: Organiser, Synchronisation: the settings saved from the operator's message; contacts \
+                 and calendar then the same as the service's, new ones in both directions, twice [C:run]; without a \
+                 hardware version the phone starts again as a session begins, with one it goes through; settings that \
+                 come beside an earlier set are kept as a second one, and the first stays the active one [C:run]",
+            ),
+        )
+    },
     legality: &[],
 };

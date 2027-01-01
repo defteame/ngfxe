@@ -2561,6 +2561,12 @@ card_apps_numbered?: boolean,
  */
 broadcast_menu?: string,
 /**
+ * Where the phone's menus clear the pages its browser keeps, in the menus' words (`Services › Clear the cache`, the
+ * catalogue's fact for the model): its browser shows a page it has opened before without asking the network again.
+ * Omitted where it asks again, or it is not known.
+ */
+cache_menu?: string,
+/**
  * The phone shows a broadcast only if that came on the air after its topic was turned on there (the catalogue's
  * fact for the model). Omitted where one on the air before is shown too, or it is not known.
  */

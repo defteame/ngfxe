@@ -91,6 +91,7 @@ import {
   RELAY,
   RELAY_NOTE,
   internetWords,
+  keptPages,
 } from "../../model/options/internet";
 import { ACCESS_ALLOW, ACCESS_DENY, CAMERA_CHOICES, MIC_CHOICES } from "../../model/options/mediaLive";
 import { LCD_STRENGTH, lcdStrengthOf } from "../../model/options/lcdStrength";
@@ -572,6 +573,8 @@ export function ConfigForm({
     : !o.internet_host || internetOff !== null
       ? CONTENT_SAMPLE_ONLY
       : null;
+  // a phone that has run may have pages of before the change, which its browser shows again: how they go
+  const cacheMenu = mode === "new" || !o.network ? undefined : face?.cache_menu;
   // the internet's words: through ngfxe's gateway in a browser, through this computer in the desktop app
   const viaServer = internetViaServer();
   const beyond = internetWords(viaServer);
@@ -977,7 +980,14 @@ export function ConfigForm({
                     size="field"
                     width="field"
                     aria-labelledby={f("content-l")}
-                    aria-describedby={contentNote === null ? undefined : f("content-note")}
+                    aria-describedby={
+                      [
+                        contentNote === null ? null : f("content-note"),
+                        cacheMenu === undefined ? null : f("content-kept"),
+                      ]
+                        .filter((x) => x !== null)
+                        .join(" ") || undefined
+                    }
                     data-option="internet_content"
                     value={o.internet_content}
                     disabled={!o.network}
@@ -995,6 +1005,11 @@ export function ConfigForm({
                       {...(o.network ? { "data-note": "internet_content" } : { "data-reason": "internet_content" })}
                     >
                       {contentNote}
+                    </p>
+                  )}
+                  {cacheMenu === undefined ? null : (
+                    <p id={f("content-kept")} className="text-note text-muted-foreground" data-note="kept_pages">
+                      {keptPages(cacheMenu)}
                     </p>
                   )}
                 </div>

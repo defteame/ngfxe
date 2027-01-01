@@ -204,6 +204,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         card_menu: res.product.and_then(|p| p.abilities.card_menu.value()),
         card_apps_numbered: res.product.and_then(|p| p.abilities.card_apps_numbered.value()) == Some(true),
         broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        cache_menu: res.product.and_then(|p| p.abilities.cache_menu.value()).flatten(),
         upload_menu: res.product.and_then(|p| p.abilities.upload_menu.value()),
         broadcast_topic_first: res.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: res.product.and_then(special_texts),

@@ -966,6 +966,11 @@ pub static PRODUCT: Product = Product {
              shows its first text after about 135 s, the front page of BBC News (401 KB) after 93 s; converted, each \
              after 9 s [C:run]",
         ),
+        cache_menu: Fact::c(
+            None,
+            "survey:runs: a small WML page opened, the phone switched off and on, the same address opened again: its \
+             browser asks the network for it again [C:run]",
+        ),
         long_start_s: Fact::c(
             104,
             "survey:runs: 2.30.0: from switched on, its desk stands after 101 to 104 s at its first start and after 94 s \

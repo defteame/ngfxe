@@ -61,6 +61,10 @@ const NO_HTML: &str = "the MCU image of 06.20: no XHTML type in it, and text/htm
                        alone [C:fw]; an HTML page as its site served it ends in the phone's \"File format \
                        unknown\" [C:run]; the product catalog, its folder dct4/8310-nhm7, spec.media: a WAP \
                        1.2.1 browser [W]";
+/// A page opened before is shown again from its own memory.
+const KEPT: &str = "survey:runs: 06.20: a small WML page opened, the phone switched off and on, the same address opened \
+                    again: its browser shows the page of before and asks the network for nothing, until Clear the \
+                    cache, the last line of Services [C:run]";
 
 const FM_BUS: &str = "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p.26 (FM radio digital interface)";
 
@@ -485,6 +489,7 @@ pub static PRODUCT: Product = Product {
         html: Fact::c(false, NO_HTML),
         pages_end_browser: Fact::c(false, NO_HTML),
         pages_slow: Fact::Unknown("not measured: its browser reads WML alone"),
+        cache_menu: Fact::c(Some("Services › Clear the cache"), KEPT),
         long_start_s: Fact::Unknown("no start of a minute was seen"),
         files: Fact::c(false, NO_FILES),
         lists: shared::content::ALL_LISTS,

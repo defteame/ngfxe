@@ -635,6 +635,45 @@ describe("the configuration form", () => {
     expect(rows()).not.toContain("camera");
   });
 
+  it("says under the page conversion how a phone that keeps pages lets them go", async () => {
+    const h = await runningStore();
+    const p = h.store.getState().phone;
+    if (!p) throw new Error("no phone");
+    const shown = (mode: ConfigMode, menu: string | undefined, patch: Partial<PhoneOptions> = {}) => {
+      cleanup();
+      renderIn(
+        h,
+        <TooltipProvider>
+          <ConfigForm
+            mode={mode}
+            value={{ ...defaultOptions(), ...patch }}
+            onChange={() => undefined}
+            dsp="lle"
+            onDsp={() => undefined}
+            face={menu === undefined ? p.face : { ...p.face, cache_menu: menu }}
+            status={p.status}
+            fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+          />
+        </TooltipProvider>,
+      );
+      return document.querySelector('[data-note="kept_pages"]');
+    };
+    const menu = "Services › Clear the cache";
+    for (const mode of ["stopped", "running"] as const) {
+      const line = shown(mode, menu);
+      expect(line).toHaveTextContent(
+        `Pages opened before stay as they were until you clear them on the phone: ${menu}.`,
+      );
+      const choice = document.querySelector('[data-option="internet_content"]');
+      expect(choice?.getAttribute("aria-describedby")?.split(" ")).toContain(line?.id);
+      // one whose browser asks again has nothing to say, nor a phone with no network
+      expect(shown(mode, undefined)).toBeNull();
+      expect(shown(mode, menu, { network: false })).toBeNull();
+    }
+    // a new phone has opened none
+    expect(shown("new", menu)).toBeNull();
+  });
+
   it("offers infrared only on a phone that has it, off as well as running, also on one still being brought up", async () => {
     const h = await runningStore("phone:extra-keys");
     const { phone: p, library } = h.store.getState();

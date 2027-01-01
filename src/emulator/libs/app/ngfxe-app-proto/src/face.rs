@@ -417,6 +417,12 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub broadcast_menu: Option<String>,
+    /// Where the phone's menus clear the pages its browser keeps, in the menus' words (`Services › Clear the cache`, the
+    /// catalogue's fact for the model): its browser shows a page it has opened before without asking the network again.
+    /// Omitted where it asks again, or it is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub cache_menu: Option<String>,
     /// The phone shows a broadcast only if that came on the air after its topic was turned on there (the catalogue's
     /// fact for the model). Omitted where one on the air before is shown too, or it is not known.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]

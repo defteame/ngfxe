@@ -38,8 +38,8 @@
 use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionSetup, Digest,
-    DspDefaults, DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole,
+    Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionSetup,
+    Digest, DspDefaults, DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole,
     ImageVersion, LcdView, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse,
     ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
@@ -493,19 +493,27 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs],
         folder!("identity.radio: E-GSM 900 / GSM 1800 / GSM 1900 triple band; GPRS (the general chapter p.5, p.7)"),
     ),
-    abilities: shared::content::all_abilities(
-        "the product catalog, its folder dct4/3100-rh19, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
-        "the product catalog, its folder dct4/3100-rh19, spec.media: an XHTML browser [W]",
-        3,
-        Fact::c(
-            NetProgram::No,
-            "survey:firmware: 03.10 and 06.31's images name no protocol of an e-mail program (SMTP, POP3, IMAP4) and \
-             no Java suite for e-mail [C:fw]",
+    abilities: Abilities {
+        cache_menu: Fact::c(
+            Some("Services › Clear the cache"),
+            "survey:runs: 06.31: a small WML page opened, the phone switched off and on, the same address opened \
+             again: its browser shows the page of before and asks the network for nothing; the last line of Services \
+             is Clear the cache [C:run]",
         ),
-        Fact::c(
-            NetProgram::No,
-            "survey:firmware: the texts of 06.31's menus: none of a Sync program, which the 6220's has [C:fw]",
-        ),
-    ),
+        ..shared::content::all_abilities(
+            "the product catalog, its folder dct4/3100-rh19, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
+            "the product catalog, its folder dct4/3100-rh19, spec.media: an XHTML browser [W]",
+            3,
+            Fact::c(
+                NetProgram::No,
+                "survey:firmware: 03.10 and 06.31's images name no protocol of an e-mail program (SMTP, POP3, IMAP4) and \
+                 no Java suite for e-mail [C:fw]",
+            ),
+            Fact::c(
+                NetProgram::No,
+                "survey:firmware: the texts of 06.31's menus: none of a Sync program, which the 6220's has [C:fw]",
+            ),
+        )
+    },
     legality: &[],
 };

@@ -902,6 +902,11 @@ pub static PRODUCT: Product = Product {
              BBC News (401 KB), as their sites send them, show their first text after 69 s each, converted after 6 to \
              9 s [C:run]",
         ),
+        cache_menu: Fact::c(
+            None,
+            "survey:runs: a small WML page opened, the phone switched off and on, the same address opened again: its \
+             browser asks the network for it again [C:run]",
+        ),
         long_start_s: Fact::c(
             73,
             "survey:runs: 4.55.01: from switched on, its cover's idle screen stands after 64 to 69 s and its desk after 71 \

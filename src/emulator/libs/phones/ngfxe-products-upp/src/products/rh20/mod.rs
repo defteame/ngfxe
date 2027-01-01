@@ -607,6 +607,11 @@ pub static PRODUCT: Product = Product {
              after it registers, and kept from 10.5 s on (06.34; 04.08 keeps one at 8.7 s). With this wait both keep \
              a card and a service message, and 06.34 takes a multimedia message at the first try [C:run]",
         ),
+        cache_menu: Fact::c(
+            None,
+            "survey:runs: a small WML page opened, the phone switched off and on, the same address opened again: its \
+             browser asks the network for it again [C:run]",
+        ),
         ..shared::content::all_abilities(
             "the product catalog, its folder dct4/6220-rh20, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
             "the product catalog, its folder dct4/6220-rh20, spec.media: an XHTML browser [W]",
