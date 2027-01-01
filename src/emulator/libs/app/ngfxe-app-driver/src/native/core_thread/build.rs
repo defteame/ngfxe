@@ -31,7 +31,7 @@ use ngfxe_host::files;
 use super::files::name_of;
 use super::{Core, In};
 use crate::native::Makings;
-use crate::native::makings::Made;
+use crate::native::makings::{Made, READING};
 
 /// A factory host over a die cache on disk: reports the stages a build reaches as `build` events and checks the cancel
 /// flag between stages. The die a build takes the place of is kept first for the phones whose snapshots need it
@@ -305,9 +305,11 @@ impl Core {
     /// taken into the list as a drop is.
     pub(super) fn offer(&self, paths: Vec<PathBuf>, archives: Vec<PathBuf>) {
         let me = self.me.clone();
+        let reading = self.makings.reading();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-firmware-files".to_owned())
             .spawn(move || {
+                let _reading = reading;
                 let mut files: Vec<FirmwareFile> = paths.iter().map(PathBuf::as_path).map(identify).collect();
                 let mut others = Vec::new();
                 for a in archives {
@@ -331,9 +333,11 @@ impl Core {
     pub(super) fn firmware_variants(&self, build: &str, paths: &[String]) {
         let me = self.me.clone();
         let (b, paths): (String, Vec<PathBuf>) = (build.to_owned(), paths.iter().map(PathBuf::from).collect());
+        let reading = self.makings.reading();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-firmware-variants".to_owned())
             .spawn(move || {
+                let _reading = reading;
                 let r = given(&paths).and_then(|files| personal::offers(&b, &files));
                 let _ = match r {
                     Ok(o) => me.send(In::Variants(
@@ -431,18 +435,28 @@ impl Core {
         }
     }
 
-    /// A page that begins is told how the builds begun for an earlier one stand, and which an earlier run of the program
-    /// did not finish.
+    /// A page that begins is told how the builds begun for an earlier one stand, and what an earlier run of the program
+    /// did not finish, in one notice: a narrow page shows one at a time.
     pub(super) fn builds_so_far(&self) {
         let (standing, cut_short) = self.makings.so_far();
         for (build, progress) in standing {
             self.post(&Event::Build { build, progress });
         }
-        for name in cut_short {
-            self.notice(Notice::error(format!(
-                "The flash image of the {name} was not finished: {} ended the {} while it was made. Build it again.",
-                self.host.device, self.host.app
-            )));
+        let (device, app) = (self.host.device, self.host.app);
+        let words: Vec<String> = cut_short
+            .iter()
+            .map(|what| match what.as_str() {
+                // a person may have closed it too: no service holds the program while it only reads
+                READING => format!(
+                    "The firmware files were not read to the end: the {app} was ended meanwhile. Choose them again."
+                ),
+                name => format!(
+                    "The flash image of the {name} was not finished: {device} ended the {app} while it was made. Build it again."
+                ),
+            })
+            .collect();
+        if !words.is_empty() {
+            self.notice(Notice::error(words.join(" ")));
         }
     }
 

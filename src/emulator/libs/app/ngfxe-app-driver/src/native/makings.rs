@@ -47,14 +47,30 @@ struct Inner {
 struct Now {
     /// The builds under way, by what they build.
     builds: BTreeMap<String, Build>,
+    /// How many times files given for a build are being read ([`Makings::reading`]).
+    readings: u32,
     /// The core of the page shown, and its keeper of the images a build takes the place of.
     core: Option<(Sender<In>, Arc<KeptImages>)>,
     /// The ends that came while no core ran, for the next one.
     unheard: Vec<(String, bool, Made)>,
     /// The copies made for the app, each with whether a page still shows it.
     copies: BTreeMap<PathBuf, bool>,
-    /// The images an earlier run of the program did not finish, until a page is told.
+    /// What an earlier run of the program did not finish, until a page is told: images by name, and [`READING`].
     cut_short: Vec<String>,
+}
+
+/// The line of the host's file that stands for files being read, beside the names of the images being made.
+pub(super) const READING: &str = "the firmware files";
+
+/// Files given for a build are being read for as long as this is kept.
+pub(super) struct Reading(Makings);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        let mut now = self.0.now();
+        now.readings -= 1;
+        self.0.note(&now);
+    }
 }
 
 /// A build under way.
@@ -71,8 +87,9 @@ struct Build {
 
 impl Makings {
     /// For a host that hears of each image being made (`hears`: the image's name and how it stands, its end last), and
-    /// whose system may end the program before it is done: the images under way are named in the file `note`, and a
-    /// later run that still finds them there tells its page that they were not finished.
+    /// whose system may end the program before it is done: the images under way are named in the file `note`, files
+    /// being read for one as well, and a later run that still finds them there tells its page that they were not
+    /// finished.
     #[must_use]
     pub fn heard_by(hears: impl Fn(&str, &BuildProgress) + Send + Sync + 'static, note: PathBuf) -> Makings {
         let cut_short = std::fs::read_to_string(&note)
@@ -107,14 +124,25 @@ impl Makings {
         }
     }
 
-    /// Names the images under way in the host's file.
+    /// Files given for a build are read from now on, until what this returns is dropped. They are large, and reading
+    /// them takes as much memory as the build does.
+    pub(super) fn reading(&self) -> Reading {
+        let mut now = self.now();
+        now.readings += 1;
+        self.note(&now);
+        drop(now);
+        Reading(self.clone())
+    }
+
+    /// Names the images under way in the host's file, and whether files are being read.
     fn note(&self, now: &Now) {
         let Some(note) = &self.0.note else { return };
-        if now.builds.is_empty() {
+        let images = now.builds.values().map(|b| b.name.as_str());
+        let lines: Vec<&str> = images.chain((now.readings > 0).then_some(READING)).collect();
+        if lines.is_empty() {
             let _ = std::fs::remove_file(note);
         } else {
-            let names: String = now.builds.values().map(|b| format!("{}\n", b.name)).collect();
-            let _ = folders::write_atomic(note, names.as_bytes());
+            let _ = folders::write_atomic(note, lines.join("\n").as_bytes());
         }
     }
 
@@ -439,6 +467,40 @@ mod tests {
         next.began("ab12-0200", "AB-12 02.00", running(0), Vec::new());
         assert!(note.exists());
         next.ended("ab12-0200", failed("no"));
+        assert!(!note.exists());
+    }
+
+    /// What [`Makings::heard_by`] of a later run finds in `note`.
+    fn found(note: &Path) -> Vec<String> {
+        let text = std::fs::read_to_string(note).unwrap_or_default();
+        text.lines().map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn files_being_read_are_noted_beside_the_images_being_made_and_neither_takes_the_other_s_place() {
+        let dir = TempDir::new("makings-reading").unwrap();
+        let note = dir.path().join("making.txt");
+        let makings = Makings::heard_by(|_, _| {}, note.clone());
+        let (first, second) = (makings.reading(), makings.reading());
+        assert_eq!(found(&note), [READING]);
+        drop(first);
+        assert_eq!(found(&note), [READING], "the second is read still");
+        makings.began("ab12-0100", "AB-12 01.00", running(0), Vec::new());
+        assert_eq!(found(&note), ["AB-12 01.00", READING]);
+        drop(second);
+        assert_eq!(found(&note), ["AB-12 01.00"]);
+        let third = makings.reading();
+        makings.ended("ab12-0100", failed("no"));
+        assert_eq!(found(&note), [READING]);
+        drop(third);
+        assert!(!note.exists());
+        // ended with both under way: the next run tells one page of both
+        let _reading = makings.reading();
+        makings.began("ab12-0100", "AB-12 01.00", running(0), Vec::new());
+        let next = Makings::heard_by(|_, _| {}, note.clone());
+        let both = vec!["AB-12 01.00".to_owned(), READING.to_owned()];
+        assert_eq!(next.so_far(), (Vec::new(), both));
+        assert_eq!(next.so_far(), (Vec::new(), Vec::new()));
         assert!(!note.exists());
     }
 }
