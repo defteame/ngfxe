@@ -238,6 +238,21 @@ describe("the drawn phone", () => {
     expect(press).toHaveBeenLastCalledWith(k2, false);
   });
 
+  it("scrolls the stage at a size larger than it alone, never under one that stands whole in it", async () => {
+    const h = await phone();
+    const ground = document.querySelector<HTMLElement>("[data-phone-scroll]");
+    expect(h.store.getState().phone?.size).toBe("fit");
+    expect(ground).toHaveClass("overflow-hidden");
+    act(() => {
+      for (let i = 0; i < 20; i++) h.store.getState().runCommand("zoom-in");
+    });
+    expect(ground).toHaveClass("overflow-auto");
+    act(() => {
+      h.store.getState().runCommand("zoom-fit");
+    });
+    expect(ground).toHaveClass("overflow-hidden");
+  });
+
   it("takes a finger at the phone's box: one press, a tick, the browser's menu kept off", async () => {
     const h = await phone(undefined, { tick: "vibrate", vibra: true });
     const press = vi.spyOn(h.core, "pressKey");

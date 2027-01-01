@@ -669,10 +669,11 @@ export function StageArea({
           <HeldBox turn={lies} room={free}>
             {/* two fingers on the stage step its size (`./SizeControl.tsx`), never the page's zoom */}
             <div
-              // a phone held sideways fills the stage to a part of a pixel: within it nothing is to scroll
+              // under a phone that stands whole nothing is to scroll: it may fill the stage to its edge, and scroll bars
+              // that came while the bar took its room would stay, each for the room that the other takes
               className={cn(
                 "absolute inset-0 touch-pan-x touch-pan-y bg-stage",
-                sideways && !larger ? "overflow-hidden" : "overflow-auto",
+                larger ? "overflow-auto" : "overflow-hidden",
               )}
               style={under ? { bottom: "calc(-1 * var(--safe-bottom))" } : undefined}
               data-phone-scroll=""
