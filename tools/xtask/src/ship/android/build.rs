@@ -26,6 +26,7 @@ use anyhow::{Context, Result, bail};
 use ngfxe_update::version::Version;
 
 use super::setup::{TARGET, unpacked};
+use crate::ship::desktop::FAMILIES;
 use crate::ship::release::{ANDROID_RELEASE, android_code, plain};
 use crate::util::process::{clean, merged};
 
@@ -272,6 +273,7 @@ pub(crate) fn lint(root: &Path) -> Result<Command> {
     let mut c = cargo_for_android(&Tools::here(root)?);
     c.current_dir(root)
         .args(["clippy", "--locked", "-p", "ngfxe-android", "--lib", "--target", TARGET])
+        .args(["--features", FAMILIES])
         .args(["--", "-D", "warnings"]);
     Ok(c)
 }
@@ -296,7 +298,8 @@ fn library(root: &Path, tools: &Tools, target: &Path, ask: &Ask) -> Result<PathB
     c.current_dir(root)
         .args(["rustc", "--locked", "-p", "ngfxe-android"])
         .args(["--lib", "--crate-type", "cdylib"])
-        .args(["--profile", "android", "--target", TARGET]);
+        .args(["--profile", "android", "--target", TARGET])
+        .args(["--features", FAMILIES]);
     match ask.release() {
         Some(v) => c.env("NGFXE_RELEASE", v),
         None => c.env_remove("NGFXE_RELEASE"),

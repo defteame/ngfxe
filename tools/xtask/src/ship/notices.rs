@@ -107,7 +107,11 @@ pub(crate) fn desktop() -> Vec<LinkTarget> {
 /// The Android app's library (what else the app carries is its page, with the page's own notices).
 pub(crate) fn android() -> Vec<LinkTarget> {
     use crate::ship::android::setup::TARGET;
-    vec![LinkTarget::new("ngfxe-android", TARGET, &[])]
+    vec![LinkTarget::new(
+        "ngfxe-android",
+        TARGET,
+        &["--features", crate::ship::desktop::FAMILIES],
+    )]
 }
 
 /// A set of programs whose notices ship together: the name `notices` takes, the heading its notices start with, its

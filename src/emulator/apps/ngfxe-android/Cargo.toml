@@ -18,6 +18,14 @@ crate-type = ["cdylib", "rlib"]
 [lints]
 workspace = true
 
+[features]
+# The phone families beside the default one, in no default bundle (`ngfxe-app-driver`'s features of the same names): the
+# Nokia 6230; the 6600 and the 7610; the 9500 and the 7710. `cargo xtask android build` builds with all three, as
+# `cargo xtask desktop` does.
+tiku = ["ngfxe-app-driver/tiku"]
+wd2 = ["ngfxe-app-driver/wd2"]
+upp-omap1 = ["ngfxe-app-driver/upp-omap1"]
+
 [dependencies]
 ngfxe-app-driver = { workspace = true, features = ["native"] }
 # a newer version told of
