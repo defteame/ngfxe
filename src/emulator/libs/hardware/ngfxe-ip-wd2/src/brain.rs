@@ -16,7 +16,7 @@
 //! |---|---|---|
 //! | 29 | `SCR` bit 0 is set | `SCR.SET` 1 → it waits for bit 29 set; `SCR.CLEAR` 1 → for it clear |
 //! | 28 | `SCR` bit 2 is set | `SCR.CLEAR` 4 → it waits for bit 28 clear; `SCR.SET` 4 → for it set |
-//! | 30 | `SCR` bits 3 and 10 are both set | both cleared, then both set (with `CCR` bits 23 and 26) → it waits for bit 30 set |
+//! | 30 | always: no switch of the clock is under way, and the model's takes no time | `SCR` bits 3 and 10 both cleared, then both set (with `CCR` bits 23 and 26) → it waits for bit 30 set. The phone's versions up to 04.44 wait for it at their start, before any code has set a bit of `SCR`, and then set bits 3 and 2 (04.28, its image at `0x594CEC`) |
 //!
 //! Every other status bit reads 0 \[U: no reached code waits on one\] ([`SSR1_UNREAD`], [`SSR2_UNREAD`]).
 //!
@@ -179,19 +179,16 @@ impl Brain {
         self.out[row as usize]
     }
 
-    /// `SSR1` as read: bits 28–30 follow `SCR` \[S\], the rest read 0.
+    /// `SSR1` as read: bits 28 and 29 follow `SCR`, bit 30 reads 1 \[S\], the rest read 0.
     #[must_use]
     const fn ssr1(&self) -> u32 {
         let scr = self.out[Row::Scr as usize];
-        let mut v = 0;
+        let mut v = 1 << 30;
         if scr & 1 != 0 {
             v |= 1 << 29;
         }
         if scr & (1 << 2) != 0 {
             v |= 1 << 28;
-        }
-        if scr & ((1 << 3) | (1 << 10)) == (1 << 3) | (1 << 10) {
-            v |= 1 << 30;
         }
         v
     }

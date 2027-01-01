@@ -97,12 +97,14 @@ fn each_row_outputs_sets_and_clears() {
 }
 
 /// The 6230's clock switch (05.50, the routine copied to on-chip RAM), step by step: each of its waits on `SSR1` ends
-/// (bit 29 with `SCR` bit 0, bit 28 with bit 2, bit 30 once bits 3 and 10 are set again).
+/// (bit 29 with `SCR` bit 0, bit 28 with bit 2), and bit 30 reads 1 whatever it holds: from the reset on, as the
+/// phone's first versions wait for it before they write a bit of `SCR`.
 #[test]
 fn the_status_follows_the_control_as_the_clock_switch_waits() {
     let mut b = Bench::new("brain-clock-switch").strict();
     let mut d = Brain::new();
     let ssr = |b: &mut Bench, d: &mut Brain| b.rd32(d, brain::SSR1);
+    assert_eq!(ssr(&mut b, &mut d), 1 << 30);
     // the start's own: SET 2, SET 1, then it waits for bit 29 set
     b.wr32(&mut d, SCR_SET, 2);
     b.wr32(&mut d, SCR_SET, 1);
@@ -121,7 +123,7 @@ fn the_status_follows_the_control_as_the_clock_switch_waits() {
     // bits 3 and 10 and CCR's 23 and 26 cleared, then set: wait for bit 30 set
     b.wr32(&mut d, SCR_CLEAR, 0x408);
     b.wr32(&mut d, CCR_CLEAR, 0x0480_0000);
-    assert_eq!(ssr(&mut b, &mut d) & (1 << 30), 0);
+    assert_ne!(ssr(&mut b, &mut d) & (1 << 30), 0);
     b.wr32(&mut d, SCR_SET, 0x408);
     b.wr32(&mut d, CCR_SET, 0x0480_0000);
     assert_ne!(ssr(&mut b, &mut d) & (1 << 30), 0);
@@ -134,7 +136,7 @@ fn the_status_follows_the_control_as_the_clock_switch_waits() {
     assert_ne!(ssr(&mut b, &mut d) & (1 << 29), 0);
     assert_eq!(b.rd32(&mut d, CCR) & 0x0480_0000, 0x0480_0000);
     assert_eq!(b.refused(), (0, 0, 0, 0, 0));
-    assert_eq!(d.n_status_reads, 8);
+    assert_eq!(d.n_status_reads, 9);
 }
 
 /// What no reached code waits on reads 0: `SSR1`'s other bits whatever `SCR` holds, and `SSR2`.
