@@ -259,6 +259,23 @@ pub fn placed(bytes: Vec<u8>, limits: &Limits, pack: Pack) -> Result<Window, Err
     })
 }
 
+/// The window of a package's pack `c`, of either byte order: [`placed`]'s where its container is a little-endian pack's,
+/// else [`window_of`]'s (`cipher` as there).
+///
+/// # Errors
+/// As the one that reads it.
+pub(crate) fn of_pack(
+    c: FlashFile,
+    limits: &Limits,
+    cipher: impl FnOnce() -> Option<DataCipher>,
+) -> Result<Window, Error> {
+    match c.model.role {
+        FlashContent::PpmLe => placed(c.bytes, limits, Pack::Language),
+        FlashContent::UcpLe => placed(c.bytes, limits, Pack::Content),
+        _ => window_of(c.bytes, limits, cipher),
+    }
+}
+
 /// What the window `w` says of itself as a pack: a language pack's letter, banner and languages (named through
 /// [`ngfxe_fw_kb::languages`]), or a content pack's count of files; `None` when `w` is no window.
 #[must_use]

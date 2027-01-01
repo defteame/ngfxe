@@ -13,7 +13,8 @@
 //!   content check then holds it file by file. A language pack its build keeps enciphered states nothing without that
 //!   build's main image; given alone it is matched by its name too ([`language_builds`]). A NAI file (a Series 30
 //!   package's, the 1600's) states its product, version and variant, and is matched as a language pack is
-//!   ([`nai_builds`] by its name).
+//!   ([`nai_builds`] by its name). A WD2 variant, the whole pack of a Symbian phone, goes with the core whose ROM's
+//!   digest its boot block repeats, whatever the files' names.
 //! - [`variants`]: each language pack with the content its letter names, named by its slug in a die id
 //!   ([`SetVariant::slug`]). Of a build whose package holds no content (`lays_content`), each language pack alone; of a
 //!   build that lays a NAI file, with the one of its letters.
@@ -28,11 +29,12 @@
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::version_text;
-use ngfxe_desc::{Build, ImageRole, PackageRule, Product, SwVersion};
+use ngfxe_desc::{Build, Fact, ImageRole, PackageRule, Product, SwVersion};
+use ngfxe_fw_facade::package::LanguageFacts;
 use ngfxe_fw_facade::set::{Member, Set, What};
 
 use crate::inputs::Package;
-use crate::recipe::{BuildRecipe, NoLibrary, content_role, recipes};
+use crate::recipe::{BuildRecipe, NoLibrary, content_role, of_or_by_name, recipes};
 use crate::unlisted::{Members, Unlisted, answers, same_type};
 
 /// A main image found in a set, matched to the catalogue, with what of the set goes with it ([`found`]).
@@ -47,7 +49,8 @@ pub struct Found {
     pub product: Option<String>,
     /// Its version as the factory spells it (`06.34`), where its image states one.
     pub firmware: Option<String>,
-    /// The language packs whose banner states its product and its version, by index.
+    /// The language packs whose banner states its product and its version, and the WD2 variants made for its ROM, by
+    /// index.
     pub languages: Vec<usize>,
     /// The content packages and content images matched to it, by index.
     pub contents: Vec<usize>,
@@ -64,7 +67,7 @@ pub struct Found {
 /// it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetVariant {
-    /// Its id: the language pack's letter (`E`).
+    /// Its id: the language pack's letter (`E`), a WD2 variant's own (`02`).
     pub id: String,
     /// Its slug in a die id (`ngfxe_catalogue::ids::variant_slug`): the lowest product code among the set's
     /// product-code files that lays its packs (`0510960`), else `pack-<letter>` (`pack-e`).
@@ -91,11 +94,29 @@ impl SetVariant {
     }
 
     /// The languages its language pack in `set` holds, in the pack's order.
-    pub(crate) fn languages<'s>(&self, set: &'s Set) -> &'s [String] {
+    pub(crate) fn languages(&self, set: &Set) -> Vec<LanguageFacts> {
+        let named = |n: &String| {
+            let row = ngfxe_fw_facade::window::pack_language(n);
+            LanguageFacts {
+                name: n.clone(),
+                id: row.map_or(0, |r| r.id),
+                tag: row.map(|r| String::from(r.tag)),
+                english: row.map(|r| String::from(r.english)),
+                own: row.map(|r| String::from(r.own)),
+            }
+        };
         match set.members.get(self.language).map(|m| &m.what) {
-            Some(What::LanguagePack(l)) => &l.languages,
-            _ => &[],
+            Some(What::LanguagePack(l)) => l.languages.iter().map(named).collect(),
+            Some(What::Wd2Variant(v)) => v.languages.clone(),
+            _ => Vec::new(),
         }
+    }
+
+    /// The letter it is named by: its language pack's, or the id of a WD2 variant that no product code names, as a
+    /// package's table gives them.
+    pub(crate) fn letter(&self, set: &Set) -> Option<String> {
+        let pack = set.members.get(self.language).map(|m| &m.what);
+        (self.code().is_none() || !matches!(pack, Some(What::Wd2Variant(_)))).then(|| self.id.clone())
     }
 
     /// It as a recipe names its variant, its packs laid under the names in `laid`.
@@ -103,8 +124,8 @@ impl SetVariant {
         crate::variant::Variant {
             code: self.code(),
             group: self.group.clone(),
-            letter: Some(self.id.clone()),
-            languages: self.languages(set).to_vec(),
+            letter: self.letter(set),
+            languages: self.languages(set).into_iter().map(|l| l.name).collect(),
             mcu: None,
             core: None,
             ppm: laid.ppm.clone(),
@@ -339,6 +360,7 @@ pub fn found(set: &Set) -> Vec<Found> {
         let languages = (0..set.members.len())
             .filter(|&j| match set.members.get(j).map(|m| &m.what) {
                 Some(What::LanguagePack(l)) => its_own(&l.product, &l.version),
+                Some(What::Wd2Variant(v)) => v.rom.is_some() && v.rom == img.rom,
                 _ => false,
             })
             .collect();
@@ -393,11 +415,11 @@ pub fn found(set: &Set) -> Vec<Found> {
     out
 }
 
-/// The reference variant's pack ids of `product` for the procedure of `build`'s recipe
+/// The reference variant's pack ids of `product` for the procedure `build` is laid by
 /// ([`crate::recipe::reference_packs`]): the language pack's letter and the content's id (`g`, `g`).
 fn reference_ids(product: &'static Product, build: &'static Build) -> Option<(&'static str, &'static str)> {
-    let procedure = crate::recipe::of(product, build, &NoLibrary)?.procedure;
-    crate::recipe::reference_packs(product, procedure)
+    let (_, rule) = product.package_of(build)?;
+    crate::recipe::reference_packs(product, rule.procedure)
 }
 
 /// The reference variant's pack ids of the main image `f`'s build: its registered build's, else (a build no product
@@ -407,6 +429,17 @@ fn reference_of(f: &Found) -> Option<(&'static str, &'static str)> {
         Some((p, b)) => reference_ids(p, b),
         None => f.unlisted.and_then(|u| u.reference_ids()),
     }
+}
+
+/// Whether the product code `code` is the product's reference variant's, for the main image `f`.
+fn is_reference_code(f: &Found, code: &str) -> bool {
+    let product = f
+        .builds
+        .first()
+        .map(|(p, _)| *p)
+        .or_else(|| f.unlisted.map(|u| u.product));
+    let of = product.and_then(|p| p.reference_variant);
+    of.and_then(|v| v.code.value()).is_some_and(|c| c == code)
 }
 
 /// Whether the build the main image `f` is is laid with a content, by its package rule's procedure
@@ -438,6 +471,17 @@ pub(crate) fn rule_of_build(build: &str) -> Option<&'static PackageRule> {
 pub(crate) fn content_pack<'a>(rule: Option<&PackageRule>, name: &'a str) -> Option<&'a str> {
     let id = content_id(name)?;
     rule.map_or(Some(id), |r| r.content_letters(id))
+}
+
+/// Whether the content file named `name` is the retail content of the language pack `letter`: its id ([`content_id`]) is
+/// the pack's letter in the shape the package rule `rule` gives ([`PackageRule::content_id`]: `xc1` with `c`; the letter
+/// itself where the rule gives none, or no rule is known). The letter may be two, or one and a digit (the 6020's `i2`).
+pub(crate) fn goes_with(rule: Option<&PackageRule>, name: &str, letter: &str) -> bool {
+    let shape = rule
+        .and_then(|r| r.content_id.as_ref())
+        .and_then(Fact::value)
+        .unwrap_or("?");
+    content_id(name).is_some_and(|id| id.eq_ignore_ascii_case(&shape.replace('?', letter)))
 }
 
 /// What the refusals call the packs a variant of `f` needs: `language pack C and its content`, or the language pack
@@ -557,9 +601,20 @@ fn nai_for(set: &Set, f: &Found, language: usize, letters: &str) -> Result<Optio
         .ok_or_else(|| no_nai(set, f, &variants(set, f), letters, &wanted))
 }
 
-/// The lowest product code among `set`'s product-code files that lays the language pack of letter `letter` and the
-/// content `content` for the product `product`, with its group.
-fn code_of(set: &Set, product: Option<&str>, letter: &str, content: ContentOf<'_>) -> Option<(String, Option<String>)> {
+/// The product codes among `set`'s product-code files that lay the language pack `language` of letter `letter` and the
+/// content `content` beside the main image `f`, each with its group, ascending. A product-code file names a pack by its
+/// id or, as its package's type file says, by its whole file name; and the main image too, where a package holds
+/// several.
+fn codes_of(set: &Set, f: &Found, language: usize, letter: &str, content: ContentOf) -> Vec<(String, Option<String>)> {
+    let name = |i: usize| set.members.get(i).map_or("", |m| m.name.as_str());
+    let names = |is: &Option<String>, id: &str, file: &str| {
+        let is = is.as_deref().unwrap_or_default();
+        !is.is_empty() && (is.eq_ignore_ascii_case(id) || is.eq_ignore_ascii_case(file))
+    };
+    let of_main = |image: &Option<String>| {
+        let named = image.as_deref().filter(|n| !n.is_empty() && !n.contains('?'));
+        named.is_none_or(|n| n.eq_ignore_ascii_case(name(f.main)))
+    };
     let mut rows: Vec<(String, Option<String>)> = set
         .members
         .iter()
@@ -570,15 +625,14 @@ fn code_of(set: &Set, product: Option<&str>, letter: &str, content: ContentOf<'_
         .filter(|(_, ini)| {
             ini.product_type
                 .as_deref()
-                .zip(product)
+                .zip(f.product.as_deref())
                 .is_none_or(|(a, b)| same_type(a, b))
-                && ini.ppm_id.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(letter))
+                && of_main(&ini.image_file)
+                && names(&ini.ppm_id, letter, name(language))
                 && match content {
                     ContentOf::None => true,
-                    ContentOf::Id(c) => c.is_some_and(|c| {
-                        ini.content_package_id
-                            .as_deref()
-                            .is_some_and(|x| x.eq_ignore_ascii_case(c))
+                    ContentOf::File(c) => c.is_some_and(|c| {
+                        content_id(name(c)).is_some_and(|id| names(&ini.content_package_id, id, name(c)))
                     }),
                 }
         })
@@ -590,25 +644,23 @@ fn code_of(set: &Set, product: Option<&str>, letter: &str, content: ContentOf<'_
         })
         .collect();
     rows.sort();
-    rows.into_iter().next()
+    rows
 }
 
-/// The content a variant lays, as [`code_of`] asks for it.
+/// The content a variant lays, as [`codes_of`] asks for it.
 #[derive(Clone, Copy)]
-enum ContentOf<'a> {
+enum ContentOf {
     /// The build is laid without one.
     None,
-    /// The content of this id, where the set holds one that says it.
-    Id(Option<&'a str>),
+    /// The member of this index, where the set holds one.
+    File(Option<usize>),
 }
 
-/// The contents of `f` the set's product-code files lay with the language pack of letter `letter` beside the one its
-/// name gives it, `own`: an operator's, whose name says no letter. Where no such file is here, an only content beside an
-/// only language pack is that one's.
-fn contents_by_code(set: &Set, f: &Found, letter: &str, own: Option<usize>) -> Vec<usize> {
-    let id = |c: usize| set.members.get(c).and_then(|m| content_id(&m.name));
-    let lays =
-        |c: usize| id(c).is_some_and(|c| code_of(set, f.product.as_deref(), letter, ContentOf::Id(Some(c))).is_some());
+/// The contents of `f` the set's product-code files lay with the language pack `language` of letter `letter` beside the
+/// one its name gives it, `own`: an operator's, whose name says no letter. Where no such file is here, an only content
+/// beside an only language pack is that one's.
+fn contents_by_code(set: &Set, f: &Found, language: usize, letter: &str, own: Option<usize>) -> Vec<usize> {
+    let lays = |c: usize| !codes_of(set, f, language, letter, ContentOf::File(Some(c))).is_empty();
     let coded: Vec<usize> = f
         .contents
         .iter()
@@ -654,17 +706,18 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
         .iter()
         .filter_map(|&i| match set.members.get(i).map(|m| &m.what) {
             Some(What::LanguagePack(l)) => Some((i, l.letter.clone())),
+            Some(What::Wd2Variant(v)) => Some((i, v.id.clone()?)),
             _ => None,
         })
         .flat_map(|(i, id)| {
-            let own = f.contents.iter().copied().filter(|_| with_content).find(|&c| {
-                set.members
-                    .get(c)
-                    .and_then(|m| content_pack(rule, &m.name))
-                    .is_some_and(|x| x.eq_ignore_ascii_case(&id))
-            });
+            let own = f
+                .contents
+                .iter()
+                .copied()
+                .filter(|_| with_content)
+                .find(|&c| set.members.get(c).is_some_and(|m| goes_with(rule, &m.name, &id)));
             let coded = if with_content {
-                contents_by_code(set, f, &id, own)
+                contents_by_code(set, f, i, &id, own)
             } else {
                 Vec::new()
             };
@@ -682,21 +735,30 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
                 .and_then(|c| set.members.get(c))
                 .and_then(|m| content_id(&m.name));
             let wanted = if with_content {
-                ContentOf::Id(content_name)
+                ContentOf::File(content)
             } else {
                 ContentOf::None
             };
-            let coded = code_of(set, f.product.as_deref(), &id, wanted);
+            let codes = codes_of(set, f, i, &id, wanted);
             let named = build.as_deref().and_then(|b| nai_file(b, &id));
             let nai = named.as_ref().and_then(|_| nai_of(set, f, i, &id));
-            SetVariant {
-                lacks: named.filter(|_| nai.is_none()),
-                nai,
-                reference: reference.is_some_and(|(ppm, ucp)| {
+            // a WD2 variant no build registers: by its codes, where any names it, as its package's table does
+            let whole = matches!(set.members.get(i).map(|m| &m.what), Some(What::Wd2Variant(_)));
+            let by_code = whole && f.unlisted.is_some() && !codes.is_empty();
+            let reference = if by_code {
+                codes.iter().any(|(c, _)| is_reference_code(f, c))
+            } else {
+                reference.is_some_and(|(ppm, ucp)| {
                     ppm.eq_ignore_ascii_case(&id)
                         && content_name.is_none_or(|x| x.eq_ignore_ascii_case(ucp))
                         && packs_are_tested(set, f, i, content, nai)
-                }),
+                })
+            };
+            let coded = codes.into_iter().next();
+            SetVariant {
+                lacks: named.filter(|_| nai.is_none()),
+                nai,
+                reference,
                 slug: ngfxe_catalogue::ids::variant_slug(coded.as_ref().map(|(c, _)| c.as_str()), Some(&id)),
                 group: coded.and_then(|(_, g)| g),
                 id,
@@ -745,6 +807,7 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
         .copied()
         .find(|&i| match set.members.get(i).map(|m| &m.what) {
             Some(What::LanguagePack(l)) => l.letter.eq_ignore_ascii_case(ppm_id),
+            Some(What::Wd2Variant(v)) => v.id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(ppm_id)),
             _ => false,
         });
     let of_role = |i: &usize| {
@@ -825,7 +888,7 @@ fn registered_base(build: &str, f: &Found) -> Result<(&'static Product, &'static
         format!("the phone's software here (V {firmware}) is not {build}")
     })?;
     let base =
-        crate::recipe::of(product, b, &NoLibrary).ok_or_else(|| format!("{build}: not a build this factory makes"))?;
+        of_or_by_name(product, b, &NoLibrary).ok_or_else(|| format!("{build}: not a build this factory makes"))?;
     Ok((product, b, base))
 }
 

@@ -734,6 +734,12 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
             };
             (MemberKind::LanguagePack, builds, Some(l.letter.clone()))
         }
+        // a Symbian phone's: its core's by the digest it repeats
+        What::Wd2Variant(v) => (
+            MemberKind::LanguagePack,
+            of_main(&|f| f.languages.contains(&i)),
+            v.id.clone(),
+        ),
         What::ContentPack | What::ContentImage => {
             let mut builds = of_main(&|f| f.contents.contains(&i));
             for b in crate::set::content_builds(m) {
@@ -855,8 +861,13 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
             MemberKind::LanguagePack => {
                 let langs = set.members.iter().find_map(|x| match &x.what {
                     What::LanguagePack(l) if x.name == m.name => Some(l.languages.len()),
+                    What::Wd2Variant(v) if x.name == m.name => Some(v.languages.len()),
                     _ => None,
                 });
+                let symbian = set
+                    .members
+                    .iter()
+                    .any(|x| x.name == m.name && matches!(x.what, What::Wd2Variant(_)));
                 // a pack of a phone no board models: what it states, and why
                 let stated = set.members.iter().find_map(|x| match &x.what {
                     What::LanguagePack(l) if x.name == m.name => {
@@ -871,6 +882,10 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                         untested(m.builds.first())
                     ),
                     (None, Some((d, v))) => format!(" of {}", crate::unlisted::why_not(d, v)),
+                    (None, None) if symbian => String::from(
+                        " of a Symbian phone: give it together with the phone's software it is for (the main flash \
+                         file)",
+                    ),
                     (None, None) => String::new(),
                 };
                 let pack = m.pack.as_deref().unwrap_or("?");

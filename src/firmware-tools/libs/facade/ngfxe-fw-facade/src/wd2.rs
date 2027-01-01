@@ -348,6 +348,17 @@ fn boot_of(cpu: &Source) -> Result<Vec<u8>, Error> {
     ngfxe_fw_core::read::read_upto(cpu, 0, BOOT)
 }
 
+/// The digest of its core's ROM that the boot block of the WD2 file `f` holds (entry [`CORE_ENTRY`]), lower-case hex: a
+/// core's own, and its variants', which write the block again and repeat it. So a variant is known to be one core's
+/// whatever the two files' names. `None` for no WD2 file, and for one without the entry.
+#[must_use]
+pub fn core_digest(f: &FlashFile) -> Option<String> {
+    let (base, cpu) = f.flash_cpu().ok().filter(|_| wd2_file(f))?;
+    let boot = boot_of(&cpu).ok().filter(|_| base == 0)?;
+    let entry = wd2::digests(&boot)?.into_iter().find(|d| d.entry == CORE_ENTRY)?;
+    Some(ngfxe_digest::Hex(&entry.md5).to_string())
+}
+
 /// Where the variant `v`'s extension ROM lies: digest entry 0 (its first virtual address) and its flash ranges under
 /// the boot memory map, inside `v`'s CPU space; `None` for no WD2 file, a core alone (entry 0 all ones) or an entry
 /// the map does not place.

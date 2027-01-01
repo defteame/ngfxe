@@ -3,7 +3,8 @@
 //! A version of two installers, one with the phone's software and one with the tested variant (`BuildPins`'
 //! `variant_package`): either alone is known for what it is and the other asked for by its name, and the two together
 //! offer the variants of both. On synthetic packages with the 6600's file names (its files are known by them) and
-//! variants that read as extension ROMs, as an offer that is complete needs; no firmware byte is in them.
+//! variants that read as extension ROMs, as an offer that is complete needs; no firmware byte is in them. Such a
+//! phone's files unpacked, whatever their version, offer what their package does.
 
 use ngfxe_emu_factory::NoLibrary;
 use ngfxe_emu_factory::personal::{self, FileKind, Packages};
@@ -231,4 +232,93 @@ fn another_main_image_of_the_version_is_a_build_of_its_own() {
             Some(ngfxe_emu_factory::variant::NOT_TESTED)
         );
     }
+}
+
+/// A package's files unpacked, in a folder or one by one, offer the variants its installer does, under the same ids: a
+/// variant goes with the core whose ROM's digest it repeats, so one of another core in the same folder is that core's.
+/// Under names that say nothing a variant is known by its own id.
+#[test]
+fn the_files_of_any_version_unpacked_offer_what_their_package_does() {
+    let version = |v: &str, seed: u64| syn::core_named(seed, &[v, "30-12-04", "NHL-10", "(c) NMP."]);
+    let (core, other) = (version("V 5.27.0", 0x2700), version("V 4.17.0", 0x1700));
+    let ini = |code: &str, group: &str, core: &str, variant: &str| {
+        let ini = format!(
+            "[ProductInfo]\r\nProductType=NHL-10\r\nPpmId={core}.{variant}\r\nDescription={group}\r\n\r\n\
+             [Flashing]\r\nImageFile={core}.C1\r\nImageFileVersion=\r\n"
+        );
+        (format!("{code}.ini"), ini.into_bytes())
+    };
+    let pack = |c: &syn::Core, stem: &str, id: &str, languages: &[u16]| {
+        let v = syn::variant(c, 0x40, id, languages);
+        (format!("{stem}.{id}"), v.file)
+    };
+    let type_ini = "[ProductInfo]\r\nProductType=NHL-10\r\n\r\n[Flashing]\r\nImageFile=\r\nPPMFile=?\r\n";
+    let files = vec![
+        ("nhl_10.ini".to_owned(), type_ini.as_bytes().to_vec()),
+        ini("0508522", "Euro-A", "NHL105270", "02"),
+        ini("0508523", "Euro-A SWAP", "NHL105270", "02"),
+        ini("0508528", "Euro-D", "NHL105270", "05"),
+        ini("0514186", "India", "NHL104170", "02"),
+        ("NHL105270.C1".to_owned(), core.file.clone()),
+        pack(&core, "NHL105270", "02", &[1, 2, 3]),
+        pack(&core, "NHL105270", "05", &[1, 13]),
+        ("NHL104170.C1".to_owned(), other.file.clone()),
+        pack(&other, "NHL104170", "02", &[1, 59]),
+    ];
+    let offers = |build: &str, files: &[Named]| {
+        let all = personal::offers(build, files).expect("its variants").into_iter();
+        let mut all: Vec<_> = all
+            .map(|o| {
+                let languages: Vec<String> = o.languages.into_iter().map(|l| l.name).collect();
+                (o.die, o.letter, languages, o.reference, o.complete)
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    let folder: Vec<Named> = files
+        .iter()
+        .map(|(n, b)| (format!("6600/flash/{n}"), b.clone()))
+        .collect();
+    let i = personal::identify_files("6600", folder.clone());
+    assert_eq!(i.role, Some(FileRole::FlashFile), "{}", i.what);
+    let package = installer("any.exe", files.clone());
+    for (build, dies) in [
+        ("nhl10-v5.27.0", &["nhl10-v5.27.0", "nhl10-v5.27.0-0508528"][..]),
+        ("nhl10-v4.17.0", &["nhl10-v4.17.0-0514186"]),
+    ] {
+        assert!(i.builds.iter().any(|b| b == build), "{:?}", i.builds);
+        let all = offers(build, std::slice::from_ref(&package));
+        assert_eq!(all.iter().map(|(die, ..)| die.as_str()).collect::<Vec<_>>(), dies);
+        assert!(all.iter().all(|(.., complete)| *complete), "{all:?}");
+        assert_eq!(offers(build, &folder), all, "{build}: a folder");
+        assert_eq!(offers(build, &files), all, "{build}: loose");
+    }
+    // names that say nothing, and no product code
+    let plain = |n: &str, from: &str| {
+        let (_, b) = files.iter().find(|(x, _)| x == from).expect("one of them");
+        (n.to_owned(), b.clone())
+    };
+    let bare = [
+        plain("a", "NHL105270.C1"),
+        plain("b", "NHL105270.05"),
+        plain("c", "NHL104170.02"),
+    ];
+    let names = |l: &[&str]| l.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        offers("nhl10-v5.27.0", &bare),
+        [(
+            "nhl10-v5.27.0-pack-05".to_owned(),
+            Some("05".to_owned()),
+            names(&["01", "13"]),
+            false,
+            true
+        )]
+    );
+    let alone = personal::identify("b", &bare[1].1);
+    assert_eq!(
+        alone.what,
+        "a language pack (pack 05, 2 languages) of a Symbian phone: give it together with the phone's software it is \
+         for (the main flash file)"
+    );
 }

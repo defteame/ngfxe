@@ -252,7 +252,7 @@ fn data_cipher(s: &Session, files: &Files, name: &str, limits: &Limits) -> Optio
 
 /// A language as a WD2 variant's resources name it: its `TLanguage` code, two digits at least (`01`, `157`), with the
 /// kb's names for it.
-fn symbian_language(code: u16) -> LanguageFacts {
+pub(crate) fn symbian_language(code: u16) -> LanguageFacts {
     let name = format!("{code:02}");
     let row = pack_language(&name);
     LanguageFacts {
@@ -264,7 +264,7 @@ fn symbian_language(code: u16) -> LanguageFacts {
     }
 }
 
-/// A pack's file read as a window (its Phoenix container flattened, [`window::window_of`]; `cipher` is its build's), or,
+/// A pack's file read as a window (its Phoenix container flattened, [`window::of_pack`]; `cipher` is its build's), or,
 /// a WD2 variant, as an extension ROM ([`wd2::variant_facts`]).
 fn read_pack(
     s: &Session,
@@ -280,8 +280,8 @@ fn read_pack(
         return PackRead::default();
     };
     // a WD2 variant is no window: its space runs from flash 0 to its extension ROM in chip select 1, read by its tree
-    let b = if window::is_window(&b) {
-        b
+    let w = if window::is_window(&b) {
+        window::window_of(b, limits, cipher)
     } else {
         match FlashFile::parse(b, limits) {
             Ok(f) if f.model.role == FlashContent::McuWd2 => {
@@ -301,11 +301,11 @@ fn read_pack(
                     ..PackRead::default()
                 };
             }
-            Ok(f) => f.bytes,
+            Ok(f) => window::of_pack(f, limits, cipher),
             Err(_) => return PackRead::default(),
         }
     };
-    let Ok(w) = window::window_of(b, limits, cipher) else {
+    let Ok(w) = w else {
         return PackRead::default();
     };
     let Ok(p) = Ppm::parse(&w.bytes) else {

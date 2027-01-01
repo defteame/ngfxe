@@ -7,8 +7,9 @@
 //! give by its package's usual name.
 //!
 //! The files of a package unpacked, loose, in a folder or in an archive, are a set ([`crate::set`]), each known by what
-//! it states. Those of a build made by name only ([`only_by_name`]) state too little for that, and are taken by the
-//! names its pins give them ([`unpacked`]); its lay holds them to their checksums.
+//! it states. The tested files of a build made by name only ([`only_by_name`]) are taken by the names its pins give them
+//! ([`unpacked`]), held to their digests ([`are_tested`]): the lay of a phone with an application engine reads files that
+//! state too little for a set. Other files of such a phone under those names, another package's, are a set as well.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::{Build, ImageRole, LoaderPin, Product};
@@ -206,6 +207,15 @@ fn unpacked(r: &BuildRecipe, files: &[Given]) -> Option<Vec<Given>> {
     whole.then_some(out)
 }
 
+/// Whether `files`, a package's under their names, are the tested ones of `build` ([`packs_tested`]): another package of
+/// the version may name its own as they are named, and its files are a set ([`crate::set`]).
+fn are_tested(build: &Build, files: &[Given]) -> bool {
+    packs_tested(build, |_, name| {
+        let named = files.iter().find(|(n, _)| n.eq_ignore_ascii_case(name));
+        named.map(|(_, b)| b.clone())
+    })
+}
+
 /// The registered builds whose main image the package `bytes` holds with its reference variant, or, for a build of two
 /// installers, without it ([`installer_holds`]).
 pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
@@ -398,7 +408,11 @@ pub fn installers_of<'f>(build: &str, files: &'f [Given]) -> Option<Installers<'
         main: main.map(|(f, _)| f),
         variant: variant.map(|(f, _)| f),
         loader,
-        files: main.map_or_else(by_name, |_| None).and_then(|r| unpacked(&r, files)),
+        files: main
+            .map_or_else(by_name, |_| None)
+            .and_then(|r| unpacked(&r, files))
+            // an application engine's files are read by their own rules, other ones than the tested too (`super::engine`)
+            .filter(|files| r.loader.is_some() || are_tested(registered, files)),
         others: main.is_some() && variant.or(main).is_some_and(|(_, tested)| !tested),
     };
     (i.main.is_some() || i.variant.is_some() || i.loader.is_some() || i.files.is_some()).then_some(i)
@@ -419,12 +433,8 @@ impl Installers<'_> {
     /// Whether every file of the build's tested variant is here but a flash loader of another phone's package, in its
     /// installer or unpacked, and each is the tested image's ([`packs_tested`]).
     pub(super) fn has_tested(&self) -> bool {
-        let unpacked = |files: &Vec<Given>| {
-            packs_tested(self.build, |_, name| {
-                files.iter().find(|(n, _)| n == name).map(|(_, b)| b.clone())
-            })
-        };
-        self.main.is_some() && !self.others || self.files.as_ref().is_some_and(unpacked)
+        let unpacked = self.files.as_ref().is_some_and(|files| are_tested(self.build, files));
+        self.main.is_some() && !self.others || unpacked
     }
 
     /// Whether the build's package is given unpacked, with no installer of it: its reference variant alone.

@@ -717,21 +717,13 @@ pub(crate) fn only_by_name(product: &'static Product, build: &'static Build) -> 
     by_name(product, build, &NoLibrary)
 }
 
-/// [`by_name`]'s recipe where the build's procedure lays no content ([`content_role`] `None`: its variant is the whole
-/// pack, the WD2 procedure's); `None` otherwise, so a procedure that lays content keeps its variants to its
-/// registered recipes.
-fn whole_pack(product: &'static Product, build: &'static Build, lib: &dyn Library) -> Option<BuildRecipe> {
-    let r = by_name(product, build, lib)?;
-    content_role(r.procedure).is_none().then_some(r)
-}
-
 /// The recipe of `build`'s die of the variant `v` laid from `source`, its files where `lib` keeps them: the build's own
-/// recipe of that source ([`of`], [`bare`]; for a procedure that lays no content, the recipe it makes by name, whose
-/// variant is the whole pack) with the variant's language pack and content, its die id `<build id>-<code>[-bare]`
-/// (`ngfxe_catalogue::ids::variant_die_id`), its title naming the variant, its trust [`Trust::Unverified`] and
-/// [`BuildRecipe::variant`] set. A `v` that lays the build's own packs gives the build's own recipe, field for field.
-/// `None` where the build has no recipe of the source, `v` has no slug, `v` names another main image (another build; on
-/// a phone with an application engine the modem's is the variant's own), or the build lays a NAI file and `v` has none.
+/// recipe of that source ([`of`], or the one its procedure makes by name; [`bare`]) with the variant's language pack and
+/// content, its die id `<build id>-<code>[-bare]` (`ngfxe_catalogue::ids::variant_die_id`), its title naming the
+/// variant, its trust [`Trust::Unverified`] and [`BuildRecipe::variant`] set. A `v` that lays the build's own packs gives
+/// the build's own recipe, field for field. `None` where the build has no recipe of the source, `v` has no slug, `v`
+/// names another main image (another build; on a phone with an application engine the modem's is the variant's own), or
+/// the build lays a NAI file and `v` has none.
 #[must_use]
 pub fn for_variant(
     product: &'static Product,
@@ -783,7 +775,7 @@ fn base_of(
     lib: &dyn Library,
 ) -> Option<BuildRecipe> {
     match source {
-        PmSource::ProductFile => of(product, build, lib).or_else(|| whole_pack(product, build, lib)),
+        PmSource::ProductFile => of_or_by_name(product, build, lib),
         PmSource::Bare => bare(product, build, lib),
     }
 }
@@ -1224,7 +1216,8 @@ mod tests {
     fn a_variant_s_recipe_is_its_build_s_with_its_packs() {
         let mut n = 0;
         for (p, b) in ngfxe_catalogue::CATALOGUE.builds() {
-            let Some(reference) = of(p, b, &NoLibrary) else {
+            // a phone with an application engine has variants of another kind (`of_engine`)
+            let Some(reference) = of_or_by_name(p, b, &NoLibrary).filter(|r| r.loader.is_none()) else {
                 continue;
             };
             n += 1;

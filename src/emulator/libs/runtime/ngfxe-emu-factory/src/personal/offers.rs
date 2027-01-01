@@ -8,7 +8,6 @@ use ngfxe_desc::{PackageRule, PmSource};
 use super::engine;
 use super::identify::{base, is_product_file};
 use super::installers::{installer_builds, installers_of, table_of};
-use crate::recipe::only_by_name;
 use crate::unlisted::Unlisted;
 use crate::variant::{LanguageFacts, Named, VariantRow};
 
@@ -157,10 +156,7 @@ fn kind_of(
 ) -> OfferKind {
     let retail = match content {
         Content::None => true,
-        Content::File(name) => name
-            .and_then(|n| crate::set::content_pack(rule, n))
-            .zip(letter)
-            .is_some_and(|(c, l)| c.eq_ignore_ascii_case(l)),
+        Content::File(name) => name.zip(letter).is_some_and(|(n, l)| crate::set::goes_with(rule, n, l)),
     };
     if !retail {
         return OfferKind::Operator;
@@ -249,8 +245,8 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
             })
             .collect());
     }
-    // a package taken by its files' names is its reference variant alone: nothing to choose
-    if crate::recipe::pinned(build).is_some_and(|(p, b)| only_by_name(p, b).is_some()) {
+    // a phone with an application engine has no other files than those asked for above
+    if engine::is_one(build) {
         return Ok(Vec::new());
     }
     let set = crate::unpack::set(rest).map_err(|e| format!("the files given: {e}"))?;
@@ -268,20 +264,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
     Ok(crate::set::variants(&set, f)
         .into_iter()
         .map(|v| {
-            let languages = v
-                .languages(&set)
-                .iter()
-                .map(|n| {
-                    let row = ngfxe_fw_facade::window::pack_language(n);
-                    LanguageFacts {
-                        name: n.clone(),
-                        id: row.map_or(0, |r| r.id),
-                        tag: row.map(|r| String::from(r.tag)),
-                        english: row.map(|r| String::from(r.english)),
-                        own: row.map(|r| String::from(r.own)),
-                    }
-                })
-                .collect();
+            let languages = v.languages(&set);
             let code = v.code();
             let name = v.content.and_then(|c| set.members.get(c)).map(|m| m.name.as_str());
             let content = if with_content {
@@ -310,8 +293,8 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                     })
                     .collect(),
                 code,
+                letter: v.letter(&set),
                 slug: v.slug,
-                letter: Some(v.id),
                 languages,
                 reference: v.reference,
                 complete: (v.content.is_some() || !with_content) && v.lacks.is_none(),
@@ -372,6 +355,11 @@ mod tests {
             kind_of(None, file("rh2040_06.34.ucp_i"), Some("I"), &[]),
             OfferKind::Standard,
             "a pack by its letter"
+        );
+        assert_eq!(
+            kind_of(None, file("main_01.00.image_i2"), Some("I2"), &[]),
+            OfferKind::Standard,
+            "a letter's second pack, by its own id"
         );
         assert_eq!(
             kind_of(None, Content::File(None), Some("I"), &[]),

@@ -306,7 +306,8 @@ fn build_variant_given(
             "{build_id}-{slug}: a variant of a build no product lists is the one its product file names"
         ))
     })?;
-    if let Some(given) = installers_of(build_id, &rest) {
+    // its files unpacked are a set, whose variants the packs themselves make
+    if let Some(given) = installers_of(build_id, &rest).filter(|i| !i.is_unpacked()) {
         let table = given.variants().map_err(fail)?;
         let i = crate::variant::pick(&table.entries, slug).map_err(fail)?;
         let e = table.entries.get(i);

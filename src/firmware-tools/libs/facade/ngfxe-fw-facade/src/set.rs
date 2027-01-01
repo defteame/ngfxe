@@ -13,7 +13,9 @@
 //!   key, and the identity it states is read ([`MainImage`]): a WD2 core's is its ROM's, past the window its key covers
 //!   ([`wd2::identity`]).
 //! - A language pack (a PPM container whose window carries a banner) states its product, version, letter and languages
-//!   ([`LanguagePack`]). A content package (a UCP container) and a content image state nothing of what they are for: a
+//!   ([`LanguagePack`]). A WD2 variant, the whole pack of a Symbian phone's language and region, states its id, its
+//!   languages and the ROM it is for, by the digest of it that its boot block repeats ([`Wd2Variant`]). A content package
+//!   (a UCP container) and a content image state nothing of what they are for: a
 //!   caller matches them by the name the package's templates give them. A pack its build keeps enciphered is read with
 //!   the main image of its build, where the set holds it ([`crate::decrypt::DataCipher`]); without that image it states
 //!   nothing either ([`What::DataFile`]). A Series 30 package's NAI file is read the same way, and states its product,
@@ -41,7 +43,7 @@ use ngfxe_fw_core::{Error, FormatId, Limits, NodeId};
 use ngfxe_fw_mcu::ident::FwIdent;
 
 use crate::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt_file};
-use crate::package::{last_segment, transport};
+use crate::package::{LanguageFacts, last_segment, symbian_language, transport};
 use crate::phoenix::FlashFile;
 use crate::{Config, HostServices, Session, wd2};
 
@@ -63,6 +65,8 @@ pub struct MainImage {
     pub version: Option<String>,
     /// The type designator its image states (`RH-20`).
     pub product: Option<String>,
+    /// The digest its boot block holds of its ROM: a WD2 core's ([`wd2::core_digest`]).
+    pub rom: Option<String>,
     /// Why there is no key.
     pub why: Option<String>,
 }
@@ -74,6 +78,7 @@ impl MainImage {
             key: Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(plain)).to_string()),
             version: identity.as_ref().and_then(|id| version_of(&id.version)),
             product: identity.map(|id| id.product),
+            rom: None,
             why: None,
         }
     }
@@ -84,6 +89,7 @@ impl MainImage {
             key: None,
             version: None,
             product: None,
+            rom: None,
             why: Some(refusal.map_or_else(
                 || "decrypted, but its checksum does not close".to_owned(),
                 |e| format!("it does not decrypt: {e}"),
@@ -103,6 +109,18 @@ pub struct LanguagePack {
     pub letter: String,
     /// Its languages, as the reader names them (`EN00`, `UKRA`).
     pub languages: Vec<String>,
+}
+
+/// A WD2 variant's facts (Phoenix's `PpmId` of a Symbian phone): its extension ROM's ([`wd2::variant_facts`]) and its boot
+/// block's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wd2Variant {
+    /// Its id, as its `lang.txt` states it (`02`).
+    pub id: Option<String>,
+    /// Its languages, named as a package's table names them.
+    pub languages: Vec<LanguageFacts>,
+    /// The digest of the ROM it goes with: its core's own ([`MainImage::rom`]), which its boot block repeats.
+    pub rom: Option<String>,
 }
 
 /// A NAI file's facts: a Series 30 package's third flash file, beside the main image and the language pack (the 1600's
@@ -125,6 +143,8 @@ pub enum What {
     MainImage(MainImage),
     /// A language pack.
     LanguagePack(LanguagePack),
+    /// A WD2 variant.
+    Wd2Variant(Wd2Variant),
     /// A content package (UCP): it states nothing of what it is for.
     ContentPack,
     /// A content image: likewise.
@@ -154,6 +174,7 @@ impl What {
             self,
             What::MainImage(_)
                 | What::LanguagePack(_)
+                | What::Wd2Variant(_)
                 | What::ContentPack
                 | What::ContentImage
                 | What::Nai(_)
@@ -240,6 +261,9 @@ fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
     let Ok(c) = FlashFile::parse(bytes, limits) else {
         return plain(other);
     };
+    if let Some(v) = wd2_variant(&c) {
+        return plain(What::Wd2Variant(v));
+    }
     match c.model.role {
         FlashContent::McuDct4 | FlashContent::McuTiku | FlashContent::McuWd2 => {
             let (image, cipher) = main_image(&c);
@@ -249,7 +273,7 @@ fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
             }
         }
         FlashContent::Ppm | FlashContent::PpmLe | FlashContent::UcpLe => {
-            plain(match crate::window::window(c.bytes, limits) {
+            plain(match crate::window::of_pack(c, limits, || None) {
                 Ok(w) => window(&w.bytes).unwrap_or(other),
                 Err(_) => other,
             })
@@ -290,11 +314,32 @@ fn wd2_core(c: &FlashFile) -> MainImage {
     match wd2::lay(c, None, &DecryptOpts::default()) {
         Ok(laid) if checksum_closes(&laid.report) => {
             let drive = wd2::drive(&*laid.flash).ok().flatten();
-            MainImage::of(&laid.plain, drive.and_then(|d| wd2::identity(&d).ok()))
+            MainImage {
+                rom: wd2::core_digest(c),
+                ..MainImage::of(&laid.plain, drive.and_then(|d| wd2::identity(&d).ok()))
+            }
         }
         Ok(_) => MainImage::unread(None),
         Err(e) => MainImage::unread(Some(&e)),
     }
+}
+
+/// The facts of the WD2 variant `c`; `None` for a core and for another file.
+fn wd2_variant(c: &FlashFile) -> Option<Wd2Variant> {
+    let facts = wd2::variant_facts(c).ok().flatten()?;
+    Some(Wd2Variant {
+        id: facts.id,
+        languages: facts.languages.into_iter().map(symbian_language).collect(),
+        rom: wd2::core_digest(c),
+    })
+}
+
+/// The type designator a banner's field spells: as it stands, or, where it is spelled as a TIKU phone's flash files are
+/// named (`RH12_28_-`), the first it names (`RH-12`), which its main image's identity gives too.
+fn product_of(field: &str) -> String {
+    let field = field.trim();
+    let named = ngfxe_fw_mcu::tiku::ident::designators(field);
+    named.into_iter().next().unwrap_or_else(|| field.to_owned())
 }
 
 /// What a PPM-area window is: a language pack with a banner, or a content package without one.
@@ -306,7 +351,7 @@ fn window(w: &[u8]) -> Option<What> {
     let fields = p.header.banner_fields();
     Some(What::LanguagePack(LanguagePack {
         version: fields.first().and_then(|f| version_of(f)),
-        product: fields.get(2).map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()),
+        product: fields.get(2).map(|p| product_of(p)).filter(|p| !p.is_empty()),
         letter: p.header.letter_text(),
         languages: p.languages(),
     }))
@@ -482,7 +527,7 @@ impl Set {
 mod tests {
     use ngfxe_testkit::synth::die::{MCU_AREAS, PPM_AREAS, WINDOW_BASE, mcu, ppm};
     use ngfxe_testkit::synth::phoenix::{container, records_from_image, typical_mcu_tokens};
-    use ngfxe_testkit::synth::ppm::{FmanEntry, WindowSpec, window as ucp_window};
+    use ngfxe_testkit::synth::ppm::{FmanEntry, WindowSpec, fman_chunk, window as ucp_window};
     use ngfxe_testkit::synth::wd2 as wd2_syn;
     use ngfxe_testkit::synth::{crypt, mcu::BASE, zip};
 
@@ -576,6 +621,42 @@ mod tests {
         );
     }
 
+    /// Packs of the other byte order, each in its container, state what the others do; a phone's type spelled as its
+    /// files are named is the one its main image states.
+    #[test]
+    fn packs_of_the_other_byte_order_are_told_by_their_content() {
+        let entry = [FmanEntry::file("/", "a.txt", 1, b"hi")];
+        let little = |w: WindowSpec| {
+            let w = WindowSpec { big_endian: false, ..w };
+            fls(WINDOW_BASE, &ucp_window(&w), &PPM_AREAS, false)
+        };
+        let set = Set::open(vec![
+            (
+                "one".to_owned(),
+                little(WindowSpec {
+                    banner: b"V 05.50\n07-07-05\nZZ12_28_-\n(c) Test".to_vec(),
+                    ..WindowSpec::ppm(Vec::new())
+                }),
+            ),
+            (
+                "two".to_owned(),
+                little(WindowSpec {
+                    chunks: vec![fman_chunk(&entry, false)],
+                    ..WindowSpec::ucp(&entry)
+                }),
+            ),
+        ])
+        .unwrap();
+        let What::LanguagePack(l) = &set.members[0].what else {
+            unreachable!("not a language pack: {:?}", set.members[0].what)
+        };
+        assert_eq!(
+            (l.version.as_deref(), l.product.as_deref(), l.letter.as_str()),
+            (Some("05.50"), Some("ZZ-12"), "t")
+        );
+        assert_eq!(set.members[1].what, What::ContentPack);
+    }
+
     /// A container among the files given: its members are the set's, each in the folder it lies in; the container
     /// itself is not a member. A main image that does not decrypt says why.
     #[test]
@@ -609,25 +690,23 @@ mod tests {
     }
 
     /// A WD2 core's key is its window's plaintext's, as decrypting gives it; its phone and its version are its ROM's
-    /// version file's, past that window: a China build's mark among them. A variant alone is no main image that
-    /// decrypts.
+    /// version file's, past that window: a China build's mark among them. Its variant states its id and its languages,
+    /// and the digest of the core's ROM that the core's boot block holds; another core's variant states another.
     #[test]
     fn a_wd2_core_is_named_by_its_rom_s_version_file() {
         let c = wd2_syn::core_named(0x7D03, &["V 1.0001.1ch", "01-02-09", "XW-01", "(c)NMP"]);
-        let v = wd2_syn::variant(&c, 0x26, "26", &[1]);
+        let other = wd2_syn::core_named(0x7D03, &["V 1.0002.0", "01-03-09", "XW-01", "(c)NMP"]);
+        let v = wd2_syn::variant(&c, 0x26, "26", &[1, 157]);
+        let w = wd2_syn::variant(&other, 0x26, "26", &[1]);
         let core = FlashFile::parse(c.file.clone(), &Limits::default()).unwrap();
         let plain = decrypt_file(&core, &DecryptOpts::default()).unwrap().plain;
-        let set = Set::open(vec![("core".to_owned(), c.file), ("variant".to_owned(), v.file)]).unwrap();
-        let mains: Vec<&MainImage> = set
-            .members
-            .iter()
-            .filter_map(|m| match &m.what {
-                What::MainImage(i) => Some(i),
-                _ => None,
-            })
-            .collect();
-        let [core, variant] = mains[..] else {
-            unreachable!("two WD2 flash files: {:?}", set.members)
+        let file = |name: &str, bytes: Vec<u8>| (name.to_owned(), bytes);
+        let set = Set::open(vec![file("one", c.file), file("two", v.file), file("three", w.file)]).unwrap();
+        let [one, two, three] = &set.members[..] else {
+            unreachable!("three flash files: {:?}", set.members)
+        };
+        let What::MainImage(core) = &one.what else {
+            unreachable!("a core: {one:?}")
         };
         assert_eq!(
             (core.version.as_deref(), core.product.as_deref(), core.why.as_deref()),
@@ -637,6 +716,13 @@ mod tests {
             core.key,
             Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(&plain)).to_string())
         );
-        assert!(variant.key.is_none() && variant.why.is_some(), "{variant:?}");
+        let (What::Wd2Variant(own), What::Wd2Variant(others)) = (&two.what, &three.what) else {
+            unreachable!("two variants: {two:?}, {three:?}")
+        };
+        let names: Vec<&str> = own.languages.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!((own.id.as_deref(), names), (Some("26"), vec!["01", "157"]));
+        assert!(core.rom.is_some() && own.rom == core.rom, "{own:?}");
+        assert!(others.rom.is_some() && others.rom != core.rom, "{others:?}");
+        assert!(two.what.is_flash());
     }
 }

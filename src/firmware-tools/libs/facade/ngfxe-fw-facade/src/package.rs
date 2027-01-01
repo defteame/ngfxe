@@ -39,6 +39,7 @@ pub use engine::{Edition, EngineFile, EnginePart, Pool, is_named_for, number_of,
 /// A language of a pack, as a variant's entry and `identify` name it (the tools' protocol's).
 pub use ngfxe_fw_proto::identify::LanguageFacts;
 use variants::Files;
+pub(crate) use variants::symbian_language;
 pub use variants::{PackageVariant, VariantRow, main_images, main_images_or, variants, variants_beside, variants_or};
 
 /// How deep [`find`] descends (format descents and directories).

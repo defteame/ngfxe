@@ -6,7 +6,8 @@
 //! another product); and packs read for what they say of themselves (a language pack's letter and languages named by
 //! the kb, a content pack's files). The same files as an installer and unpacked into an archive's folder give the same
 //! entries; a pack no product code names is an entry by its letter; a file the letter's template names that is no
-//! language pack (the main image here, as on a real package) is none.
+//! language pack (the main image here, as on a real package) is none. Packs of the other byte order (the 6230's), which
+//! lie in their Phoenix containers, list the same.
 
 use ngfxe_bytes::Memory;
 use ngfxe_fw_core::Error;
@@ -15,7 +16,8 @@ use ngfxe_fw_facade::package::{PackageVariant, variants};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
-use ngfxe_testkit::synth::ppm::{ChunkSpec, FmanEntry, SubSpec, WindowSpec, window};
+use ngfxe_testkit::synth::phoenix::{Token, container, records_from_image};
+use ngfxe_testkit::synth::ppm::{ChunkSpec, FmanEntry, SubSpec, WindowSpec, fman_chunk, window};
 use ngfxe_testkit::synth::zip;
 
 const TYPE_INI: &str = "[ProductInfo]\r\nProductType=AB-12\r\n[Flashing]\r\nImageFile=ab12_01.000\r\n\
@@ -28,8 +30,26 @@ fn code_ini(product: &str, group: &str, ppm: &str, content: &str) -> Vec<u8> {
     .into_bytes()
 }
 
+/// The byte order a package's packs are in.
+#[derive(Clone, Copy, PartialEq)]
+enum Order {
+    Big,
+    Little,
+}
+
+/// A pack's file: a big-endian window as it is, a little-endian one in its container, which says where it is laid.
+fn pack(w: &WindowSpec) -> Vec<u8> {
+    let b = window(w);
+    if w.big_endian {
+        return b;
+    }
+    let areas = Token::erase_areas(&[(0x0094_0000, 0x00B3_FFFF)]);
+    let records = records_from_image(0x0094_0000, &b, 0x400, &[]);
+    container(0xA2, &[Token::asciiz(0xC2, "TIKU BT2"), areas], &records)
+}
+
 /// A language pack of letter `letter` naming `langs` (`(name, id)`).
-fn language_pack(letter: &str, langs: &[(&[u8; 4], u32)]) -> Vec<u8> {
+fn language_pack(order: Order, letter: &str, langs: &[(&[u8; 4], u32)]) -> Vec<u8> {
     let mut subs: Vec<SubSpec> = langs
         .iter()
         .map(|(name, id)| SubSpec {
@@ -47,21 +67,27 @@ fn language_pack(letter: &str, langs: &[(&[u8; 4], u32)]) -> Vec<u8> {
     });
     let mut l = [0u8; 4];
     l[..letter.len()].copy_from_slice(letter.as_bytes());
-    window(&WindowSpec {
+    pack(&WindowSpec {
+        big_endian: order == Order::Big,
         letter: l,
         ..WindowSpec::ppm(vec![ChunkSpec::new(b"TEXT", b"ABC0101", subs)])
     })
 }
 
 /// A content pack of `files` files under one folder.
-fn content_pack(files: usize) -> Vec<u8> {
+fn content_pack(order: Order, files: usize) -> Vec<u8> {
     let mut e = vec![FmanEntry::folder("/", "Gallery")];
     e.extend((0..files).map(|i| FmanEntry::file("/Gallery/", &format!("f{i}.txt"), 1, b"x")));
-    window(&WindowSpec::ucp(&e))
+    let big = order == Order::Big;
+    pack(&WindowSpec {
+        big_endian: big,
+        chunks: vec![fman_chunk(&e, big)],
+        ..WindowSpec::ucp(&e)
+    })
 }
 
-/// The package's files: `(name, bytes)`.
-fn files() -> Vec<(String, Vec<u8>)> {
+/// The package's files, its packs in the byte order `o`: `(name, bytes)`.
+fn files(o: Order) -> Vec<(String, Vec<u8>)> {
     vec![
         ("ab_12.ini".into(), TYPE_INI.as_bytes().to_vec()),
         // the main image: its name is the language pack template's with `0` (ab12_01.00?), and it is no pack
@@ -74,33 +100,33 @@ fn files() -> Vec<(String, Vec<u8>)> {
         ("0510005.ini".into(), code_ini("ZZ-99", "Another product", "a", "a")),
         (
             "ab12_01.00a".into(),
-            language_pack("A", &[(b"EN00", 0x01), (b"UK00", 0x29), (b"ZZ99", 0x63)]),
+            language_pack(o, "A", &[(b"EN00", 0x01), (b"UK00", 0x29), (b"ZZ99", 0x63)]),
         ),
         (
             "ab12_01.00b".into(),
-            language_pack("B", &[(b"ENGL", 0x01), (b"RUSS", 0x0F)]),
+            language_pack(o, "B", &[(b"ENGL", 0x01), (b"RUSS", 0x0F)]),
         ),
         (
             "ab12_01.00c".into(),
-            language_pack("C", &[(b"EN00", 0x01), (b"ZH10", 0x17)]),
+            language_pack(o, "C", &[(b"EN00", 0x01), (b"ZH10", 0x17)]),
         ),
-        ("ab12_01.00.ucp_a".into(), content_pack(3)),
-        ("ab12_01.00.ucp_OPR".into(), content_pack(5)),
-        ("ab12_01.00.ucp_c".into(), content_pack(2)),
+        ("ab12_01.00.ucp_a".into(), content_pack(o, 3)),
+        ("ab12_01.00.ucp_OPR".into(), content_pack(o, 5)),
+        ("ab12_01.00.ucp_c".into(), content_pack(o, 2)),
         ("readme.txt".into(), b"a synthetic package\r\n".to_vec()),
     ]
 }
 
-fn installer() -> Vec<u8> {
+fn installer(o: Order) -> Vec<u8> {
     let set = build(&IsSetSpec::new(
         &[""],
-        files().into_iter().map(|(n, b)| IsFile::new(&n, 0, b, true)).collect(),
+        files(o).into_iter().map(|(n, b)| IsFile::new(&n, 0, b, true)).collect(),
     ));
     installer_b(&set).bytes
 }
 
-fn unpacked_zip() -> Vec<u8> {
-    let entries: Vec<zip::Entry> = files()
+fn unpacked_zip(o: Order) -> Vec<u8> {
+    let entries: Vec<zip::Entry> = files(o)
         .into_iter()
         .map(|(n, b)| zip::Entry {
             name: format!("Products/AB-12/{n}"),
@@ -199,12 +225,18 @@ fn check(v: &[PackageVariant]) {
 
 #[test]
 fn an_installer_s_variants_are_its_rows_kept_by_the_files_they_lay() {
-    check(&listing(installer(), "AB-12_DP.exe").unwrap());
+    check(&listing(installer(Order::Big), "AB-12_DP.exe").unwrap());
 }
 
 #[test]
 fn the_files_unpacked_into_an_archive_list_the_same_variants() {
-    check(&listing(unpacked_zip(), "unpacked.zip").unwrap());
+    check(&listing(unpacked_zip(Order::Big), "unpacked.zip").unwrap());
+}
+
+#[test]
+fn packs_of_the_other_byte_order_list_the_same_variants() {
+    check(&listing(installer(Order::Little), "AB-12_DP.exe").unwrap());
+    check(&listing(unpacked_zip(Order::Little), "unpacked.zip").unwrap());
 }
 
 /// A phone with an application engine: each product code names the engine's files whole and no pack. The codes that lay
@@ -259,7 +291,7 @@ fn a_package_without_the_product_s_type_file_has_none_to_list() {
     let d = DefaultCtx::default();
     let ctx = d.ctx();
     let root = s
-        .open_source(Memory::source(installer()), "AB-12_DP.exe", &ctx)
+        .open_source(Memory::source(installer(Order::Big)), "AB-12_DP.exe", &ctx)
         .unwrap();
     assert!(matches!(variants(&s, root, "CD-34", &ctx), Err(Error::NotFound)));
     let other = s

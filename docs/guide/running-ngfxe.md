@@ -60,14 +60,15 @@ are tested. Any other is built by the same rules, and its image is marked *untes
 | an update package (language or content packs only) | no: add the full package |
 | a flash image read from a phone | no: it runs as it is (*New from flash image*); one read off the chip, its MCU stored scrambled, runs once the firmware studio (its `@die`) or `ngfxe-fw die unscramble` makes its flash image |
 
-- Files are identified by their content, whatever their names. Only the unpacked files of the 6230, the 6600, the 7610,
-  the 7710 and the 9500 are known by their names, so don't rename them. These phones are built from the files of the
-  tested version alone, and need each of them: the version's card names those that are missing.
+- Files are identified by their content, whatever their names. Only the files of the 7710 and the 9500 have to keep the
+  names of the package: a name says which language the file is for.
 - Of a package's files you need one variant's: the phone's software, a language pack, and the content pack that goes
   with it. The 1100, the 1600, the 2300, the 6600, the 7610, the 7710 and the 8310 have no content pack, but the 1600
   also needs its NAI file, which holds the main menu. It has the letters of its language pack: `rh640_nai7.02ed` goes
   with `rh64_07.02ed`. The 9500's is its user disk (`.u01`), named like its language file (`.l01`). The version's card
   names the file that is missing.
+- A later package of the 6600, the 7710 or the 9500 may hold languages without the phone's software. Add the earlier
+  package of the same version too.
 - A content pack is the one file whose name matters, so don't rename it: it ends in the letter of its language pack
   (`.ucp_e`), on the 3100 between `x` and `1` (`.ucp_xb1` goes with `b`). An operator's pack ends in another name
   (`.ucp_ora_pl`), which doesn't say its language pack. Add the package's product-code files (`.ini`) too: they say
@@ -75,7 +76,7 @@ are tested. Any other is built by the same rules, and its image is marked *untes
 - An installer is opened, never run.
 - For a known build the installer is enough: the phone sets itself up at its first start, as a new one does. The 6230,
   the 6600, the 7610, the 7710 and the 9500 make this first start while their flash image is built, so building one
-  takes a few minutes.
+  takes a few minutes. Some versions then ask for the time and the date when you start them.
 - The 9500 also needs the installer of a Nokia 9300. The 9500's memory is written with a flash loader that its own
   package lacks, and ngfxe takes only that file from the 9300's. The version's card names the installer.
 - With your product file, a 6220, a 6610i, a 7250i or a 3100 with 06.31 starts with that phone's settings. The others
