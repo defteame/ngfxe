@@ -158,6 +158,26 @@ final class Core {
   /** Files another app gave for the page, copied into the app's own folders: their paths, a line each. */
   static native void shared(String paths);
 
+  /** A file put somewhere for the person. */
+  private interface Put {
+    String by() throws IOException;
+  }
+
+  private static Files window() throws IOException {
+    Files f = files;
+    if (f == null) throw new IOException("ngfxe has no window");
+    return f;
+  }
+
+  private static String put(Put one) {
+    try {
+      return "+" + one.by();
+    } catch (IOException | RuntimeException e) {
+      Log.w(NgfxeApp.TAG, "not written for the person: " + e.getClass().getSimpleName());
+      return "-" + (e.getMessage() == null ? "Android did not take the file" : e.getMessage());
+    }
+  }
+
   // called by the library
 
   private static void onEvent(int page, String envelope) {
@@ -244,26 +264,6 @@ final class Core {
   /** As onWritten's. */
   private static String onShot(String name, byte[] png) {
     return put(() -> window().shot(name, png));
-  }
-
-  /** A file put somewhere for the person. */
-  private interface Put {
-    String by() throws IOException;
-  }
-
-  private static Files window() throws IOException {
-    Files f = files;
-    if (f == null) throw new IOException("ngfxe has no window");
-    return f;
-  }
-
-  private static String put(Put one) {
-    try {
-      return "+" + one.by();
-    } catch (IOException | RuntimeException e) {
-      Log.w(NgfxeApp.TAG, "not written for the person: " + e.getClass().getSimpleName());
-      return "-" + (e.getMessage() == null ? "Android did not take the file" : e.getMessage());
-    }
   }
 
   /** A file of a built-in skin's, as the page has it ("/skins/..."): its bytes, or null. Nothing else of the app's is
