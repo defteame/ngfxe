@@ -1009,6 +1009,7 @@ pub static V4_0421_4: Build = Build {
     status: BuildStatus::Bringup {
         die: Some("39a63578539fad52a55ffcb7fe630a41a61bf5950e61b39c9b9aac636e06df23"),
         bare_die: None,
+        media: &[],
     },
     ev: Ev::c(folder!(
         "builds.yaml: the build 77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a3260d14e17b1 (4.0421.4, 22-05-04, \

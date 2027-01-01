@@ -166,6 +166,9 @@ mod tests {
                 b.id
             );
             assert_eq!(b.pins.is_some(), b.id == "rh12-v0550", "{}", b.id);
+            // the die's digest says nothing of the NAND: it has its own
+            let nand: Vec<&str> = b.reference_media().iter().map(|(slot, _)| *slot).collect();
+            assert_eq!(nand == ["tiku.nand"], b.reference_die().is_some(), "{}", b.id);
             assert_eq!(b.dsp_programs.len(), 2, "{}: a program per DSP", b.id);
         }
         // each board pinned once

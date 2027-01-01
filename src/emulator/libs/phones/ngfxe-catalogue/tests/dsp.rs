@@ -682,6 +682,7 @@ fn a_9500_build_with_the_ape_s_dsp_null() -> &'static Build {
         status: BuildStatus::Bringup {
             die: None,
             bare_die: None,
+            media: &[],
         },
         ev: Ev::c("ngfxe:synthetic"),
     })

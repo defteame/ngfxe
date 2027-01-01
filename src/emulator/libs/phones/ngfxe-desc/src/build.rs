@@ -223,6 +223,9 @@ pub enum BuildStatus {
         /// The SHA-256 of its die laid without a product file ([`PmSource::Bare`]), where the factory's trial pins one
         /// beside a reference die laid with one.
         bare_die: Option<&'static str>,
+        /// The SHA-256s of what `die`'s board has beside it, each with its slot (`ape.nand`): the die's own says nothing
+        /// of them. Empty for a phone of one memory, and where none is pinned.
+        media: &'static [(&'static str, &'static str)],
     },
     /// Resolvable and laid by the factory, never verified: a person's own package of a modelled product.
     Unverified,
@@ -858,6 +861,15 @@ impl Build {
             BuildStatus::Verified { die, .. } => Some(die),
             BuildStatus::Bringup { die, .. } => die,
             BuildStatus::Unverified => None,
+        }
+    }
+
+    /// The SHA-256s of its reference die's other memories, each with its slot, where pinned ([`BuildStatus::Bringup`]'s
+    /// `media`).
+    pub fn reference_media(&self) -> &'static [(&'static str, &'static str)] {
+        match self.status {
+            BuildStatus::Bringup { media, .. } => media,
+            BuildStatus::Verified { .. } | BuildStatus::Unverified => &[],
         }
     }
 

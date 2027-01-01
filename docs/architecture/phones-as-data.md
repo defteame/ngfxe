@@ -249,6 +249,10 @@ without a product file (`ngfxe_catalogue::ids`). Where a build's reference die i
 06.22, the 5140's 03.17, the 3100's 03.10, the 8310's 06.20, the 6020's 05.22 and 03.52, the 6230's 05.50), that die
 keeps the build's id, with no `-bare`.
 
+A phone with a second memory (the NAND of the 6230, the disk of the 9500 and the 7710) has it beside the die, in
+`final.nand`. The digest of the die says nothing of it, so the build pins it too (`Build::reference_media`), and the
+factory calls the image equal only where both are.
+
 ### The factory
 
 `ngfxe-emu-factory` makes a die from a person's own firmware package. It derives a recipe from the catalogue and

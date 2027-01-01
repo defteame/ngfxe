@@ -722,7 +722,7 @@ pub(crate) fn build(
     make::check_cancel(host, Stage::StageC)?;
     let c = run_stage_c(r, host, opts, &laid.die, &a, &mut say)?;
     let die_sha = sha256_hex(&c.die).to_string();
-    let golden = make::say_die(r, &die_sha, &mut say);
+    let golden = make::say_die(r, &die_sha, &c.others, &mut say);
     let mut stamp = make::stamp(
         r,
         &key,

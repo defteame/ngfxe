@@ -616,8 +616,8 @@ pub(crate) fn build(
     make::check_cancel(host, Stage::FirstBoot)?;
     let (start, die, other) = started(r, host, opts, die, chip, &mut say)?;
     let die_sha = sha256_hex(&die).to_string();
-    let golden = make::say_die(r, &die_sha, &mut say);
     let others = [other];
+    let golden = make::say_die(r, &die_sha, &others, &mut say);
     let mut stamp = make::stamp(
         r,
         &key,

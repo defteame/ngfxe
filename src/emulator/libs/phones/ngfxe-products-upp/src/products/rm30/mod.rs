@@ -455,6 +455,7 @@ pub static V0352: Build = Build {
     status: BuildStatus::Bringup {
         die: Some("7fb0534eb793c09b0b3e39eafd5d3b7523401c3b952d87e1db924eda6d72e6f1"),
         bare_die: None,
+        media: &[],
     },
     ev: Ev::c(folder!(
         "builds.yaml: the build 9e2a9aee1af8055a9f3f96dd884b8f0626cb812cc0a02642e7e470b34f89f00e (MCU 3.52)"

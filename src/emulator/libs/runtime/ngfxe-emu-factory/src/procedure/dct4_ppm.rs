@@ -156,7 +156,7 @@ pub(crate) fn build_with(
         make::write(host, &make::work(b, dct4::names::LAID), &laid_die)?;
     }
     let die_sha = sha256_hex(&c.die).to_string();
-    let golden = make::say_die(r, &die_sha, &mut say);
+    let golden = make::say_die(r, &die_sha, &[], &mut say);
     let stamp = make::stamp(
         r,
         &key,

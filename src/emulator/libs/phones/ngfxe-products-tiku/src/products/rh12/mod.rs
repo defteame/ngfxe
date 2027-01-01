@@ -933,6 +933,7 @@ macro_rules! bringup {
             status: BuildStatus::Bringup {
                 die: None,
                 bare_die: None,
+                media: &[],
             },
             ev: Ev::c($ev),
         }
@@ -962,6 +963,10 @@ pub static V0550: Build = Build {
     status: BuildStatus::Bringup {
         die: Some("09d5686c9dde52d69e416096fb6e3362c0524cc6489a47b6f48d51ab0d8819c4"),
         bare_die: None,
+        media: &[(
+            "tiku.nand",
+            "19a39c3a48e644cf2a5d95d3f638b890d21de1c6b5e9bd90d68c4222735d2702",
+        )],
     },
     ev: Ev::c(folder!(
         "builds.yaml: the build \

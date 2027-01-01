@@ -821,13 +821,33 @@ pub(crate) fn inputs(r: &BuildRecipe, files: Files, say: &mut Say<'_>) -> Result
     Ok(inp)
 }
 
-/// The die's line, comparing it with the recipe's reference die (an unverified build has none), and the stamp's word.
-pub(crate) fn say_die(r: &BuildRecipe, die_sha: &str, say: &mut Say<'_>) -> &'static str {
-    let golden = match r.die() {
-        Some(d) if d == die_sha => "equal",
-        Some(_) => "differs",
-        None => "unverified",
-    };
+/// The die's line, comparing it with the recipe's reference die (an unverified build has none), and the stamp's word. Of
+/// `others`, the board's other memories, each one the build pins ([`ngfxe_desc::Build::reference_media`]) has a line of
+/// its own before it, and the word is `equal` only where all are.
+pub(crate) fn say_die(r: &BuildRecipe, die_sha: &str, others: &[(String, Vec<u8>)], say: &mut Say<'_>) -> &'static str {
+    let pinned = crate::recipe::registered(r)
+        .filter(|_| r.die().is_some())
+        .map_or(&[][..], |(_, b)| b.reference_media());
+    let word = |same: bool| if same { "equal" } else { "differs" };
+    let mut beside = true;
+    for (slot, sha) in pinned {
+        let is = others
+            .iter()
+            .find(|(s, _)| s == slot)
+            .map(|(_, b)| fingerprint(b).sha256);
+        let same = is.as_deref() == Some(*sha);
+        say.line(format!(
+            "{slot}: {} ({})",
+            is.as_deref().unwrap_or("none made"),
+            if same {
+                "equal to its pinned digest"
+            } else {
+                "not its pinned digest"
+            }
+        ));
+        beside &= same;
+    }
+    let golden = r.die().map_or("unverified", |d| word(d == die_sha));
     say.line(match &r.pm {
         Some(_) => format!("die: {die_sha} ({golden} to the goldens' die)"),
         None if !crate::boots(r.procedure) => {
@@ -836,7 +856,7 @@ pub(crate) fn say_die(r: &BuildRecipe, die_sha: &str, say: &mut Say<'_>) -> &'st
         None => format!("die: {die_sha} (the image built without a product file: {golden} to its pinned digest)"),
     });
     say.progress(Progress::DieChecked);
-    golden
+    if beside { golden } else { word(false) }
 }
 
 /// The stages a procedure ran before stage C, as the stamp keeps them.
@@ -1026,6 +1046,44 @@ mod tests {
             };
             assert_eq!(lay(&host, &image).is_ok(), left == 3, "room for {room}");
             assert_eq!(host.files.lock().unwrap().len(), left, "room for {room}");
+        }
+    }
+
+    /// A die is `equal` only with the other memories its build pins: another file, or none, is said on a line of its own and
+    /// tells the image apart. A version with no pin stays `unverified`. Over every registered build that pins one.
+    #[test]
+    fn a_die_is_equal_only_with_its_other_memories() {
+        let host = Small {
+            room: 0,
+            files: Mutex::default(),
+        };
+        let builds = ngfxe_catalogue::CATALOGUE.families.iter().flat_map(|f| f.products);
+        for b in builds.flat_map(|p| p.builds) {
+            let pinned = b.reference_media();
+            if pinned.is_empty() {
+                continue;
+            }
+            let mut r = crate::recipe::find(b.id).expect("its recipe");
+            let die = r.die().expect("its pin").to_owned();
+            let another = pinned
+                .iter()
+                .map(|(slot, _)| ((*slot).to_owned(), vec![0u8; 4]))
+                .collect();
+            for others in [another, Vec::new()] {
+                let mut say = Say::new(&host, b.id);
+                assert_eq!(say_die(&r, &die, &others, &mut say), "differs", "{}", b.id);
+                let (last, beside) = say.lines.split_last().expect("its lines");
+                assert_eq!(beside.len(), pinned.len(), "{beside:?}");
+                for (line, (slot, _)) in beside.iter().zip(pinned) {
+                    assert!(line.starts_with(&format!("{slot}: ")), "{line}");
+                    assert!(line.ends_with("(not its pinned digest)"), "{line}");
+                }
+                assert!(last.contains("equal to its pinned digest"), "{last}");
+            }
+            r.trust = crate::recipe::Trust::Unverified;
+            let mut say = Say::new(&host, b.id);
+            assert_eq!(say_die(&r, &die, &[], &mut say), "unverified");
+            assert_eq!(say.lines.len(), 1, "{:?}", say.lines);
         }
     }
 }

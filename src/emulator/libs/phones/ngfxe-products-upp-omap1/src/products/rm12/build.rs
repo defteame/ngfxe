@@ -239,6 +239,10 @@ pub static V2_300: Build = Build {
     status: BuildStatus::Bringup {
         die: Some("47df76230024951483f5acafa5cc24c59e721263ded281fce2a12b19a9b2ddea"),
         bare_die: None,
+        media: &[(
+            "ape.nand",
+            "a10f1f8f192f85395e4e6a0167d384faae26ebaa30d5014c41b35972cb572d1e",
+        )],
     },
     ev: Ev::c(ROW),
 };

@@ -276,7 +276,7 @@ pub struct DieStamp {
     pub image: Fingerprint,
     /// How it compares with the recipe's reference die (the die the goldens were recorded on, their shards' `_dies`;
     /// for a die laid without a product file, the digest its build pins): `equal` or `differs`, or `unverified` for a
-    /// recipe with none.
+    /// recipe with none. `differs` too where another memory isn't the one its build pins.
     pub golden: String,
     /// Its other media (the 6230's NAND, `crate::procedure::dct4_tiku`'s), each in its file beside the die
     /// (`final.<slot>`, `crate::medium_path`); absent for a die of one medium. The cache reads and clears what a stamp

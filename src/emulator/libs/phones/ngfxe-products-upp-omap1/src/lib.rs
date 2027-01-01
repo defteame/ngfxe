@@ -150,6 +150,20 @@ mod tests {
         assert_eq!(rows, ["ra2-r1", "rm12-r1"]);
     }
 
+    /// The modem's digest says nothing of the engine's disk, so each reference die has the disk's beside its own.
+    #[test]
+    fn a_reference_die_has_its_disks_digest() {
+        for b in PRODUCTS.iter().flat_map(|p| p.builds) {
+            assert!(b.reference_die().is_some(), "{}", b.id);
+            let [(slot, sha)] = b.reference_media() else {
+                panic!("{}: one disk", b.id)
+            };
+            assert_eq!(*slot, "ape.nand", "{}", b.id);
+            let hex = |c: u8| c.is_ascii_digit() || (b'a'..=b'f').contains(&c);
+            assert!(sha.len() == 64 && sha.bytes().all(hex), "{}", b.id);
+        }
+    }
+
     /// Each pairing reads the modem's image, on the first board, every node of which runs; both DSPs run their own code.
     #[test]
     fn each_pairing_runs_the_whole_board() {

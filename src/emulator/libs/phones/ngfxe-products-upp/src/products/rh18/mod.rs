@@ -532,6 +532,7 @@ pub static V0811: Build = Build {
     status: BuildStatus::Bringup {
         die: Some("be760d01d51ee38e0ac3789fa97a149982986317494598ca130fbf778cda17ae"),
         bare_die: None,
+        media: &[],
     },
     ev: Ev::c(folder!(
         "builds.yaml: the build 1d154cbf1337e35e2e5d3ec5c842bcf1d9c3a99ee10c071be98b4e1f4c60b49e (MCU 8.11)"

@@ -148,6 +148,7 @@ pub static V5_53_0: Build = Build {
     status: BuildStatus::Bringup {
         die: Some("924f41880d3e894ea06fdd4e2d7dc37ed6ace2e32fd757365508094c5f2ef70d"),
         bare_die: None,
+        media: &[],
     },
     ev: Ev::c(BUILD),
 };
