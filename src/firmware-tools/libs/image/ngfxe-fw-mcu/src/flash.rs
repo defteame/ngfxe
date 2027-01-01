@@ -61,8 +61,19 @@ fn row((image, order): (&[u8], Order), at: usize) -> Option<(u16, u16, bool)> {
 }
 
 /// Whether the plain image `image` lists the flash part `maker`/`dev` in a table of parts.
+///
+/// Every start of a phone asks it of the whole flash: the pair's four bytes are looked for as they stand, and a table
+/// only around those found.
 #[must_use]
 pub fn lists(image: (&[u8], Order), maker: u16, dev: u16) -> bool {
+    if !can_be_listed(maker, dev) {
+        return false;
+    }
+    let ([a, b], [c, d]) = match image.1 {
+        Order::Big => (maker.to_be_bytes(), dev.to_be_bytes()),
+        Order::Little => (maker.to_le_bytes(), dev.to_le_bytes()),
+    };
+    let pair = [a, b, c, d];
     // the rows of the run through `at`, itself left out, each with any extended id where `any` asks for it
     let rows = |at: usize, stride: usize, any: bool| {
         let way = |up: bool| {
@@ -76,13 +87,15 @@ pub fn lists(image: (&[u8], Order), maker: u16, dev: u16) -> bool {
         };
         way(true).saturating_add(way(false)).saturating_add(1)
     };
-    (0..image.0.len()).step_by(4).any(|at| {
-        row(image, at).is_some_and(|(m, d, any)| {
-            (m, d) == (maker, dev)
-                && (16..=64)
+    let (words, _) = image.0.as_chunks::<4>();
+    words.iter().enumerate().any(|(n, word)| {
+        *word == pair
+            && n.checked_mul(4).is_some_and(|at| {
+                let any = row(image, at).is_some_and(|r| r.2);
+                (16..=64)
                     .step_by(4)
                     .any(|s| rows(at, s, false) >= MIN_ROWS || any && rows(at, s, true) >= MIN_ANY)
-        })
+            })
     })
 }
 
