@@ -16,8 +16,6 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{NodeRun as _, Time};
 use ngfxe_node_omap1::config::Start;
-/// The division of the chip a package's file states itself.
-pub use ngfxe_node_omap1::flash_host::division;
 use ngfxe_node_omap1::flash_host::{self, LoaderFault};
 use ngfxe_node_omap1::{Omap1Builder, Omap1Options, TIME_BASE};
 
@@ -64,6 +62,13 @@ impl core::fmt::Debug for LaidChip {
             .field("unmodelled", &self.unmodelled)
             .finish()
     }
+}
+
+/// The division of the chip that an engine's flash `file` states itself ([`ChipFiles::area`]); `None` for one that
+/// states none.
+#[must_use]
+pub fn division(file: &[u8]) -> Option<(u32, u32)> {
+    flash_host::division(file)
 }
 
 /// Lays the erased DiskOnChip of `board` with `what`. `each` hears a file's number and the bytes of it gone, after each
