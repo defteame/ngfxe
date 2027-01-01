@@ -16,7 +16,8 @@
 // - `moves`: nothing but the speed changes its place with the speed's figure;
 // - `press`: a press on an item's sign is that item's, one on the arrow the arrow's;
 // - `finger`: a phone's bar answers a finger on `FINGER` of its length for each item, a sign alone too; not for a sign
-//   right before another, nor on a page's side that is too short for the widest gap.
+//   right before another, nor on a page's side that is too short for the widest gap, nor beside a development build's
+//   mark, whose room a release has.
 //
 // Among the phones are three that are one phone with something to say: `live`, the browser's made-up camera and
 // microphone in its use, then let go; `unsaved`, its state not kept; `wrong`, that and a gateway that fails. Their signs
@@ -104,20 +105,22 @@ const MARKED = `(() => {
 /** The mark in the bar as it is now. The bar of another window may be another element, so each window asks anew. */
 const marked = (p) => until(() => p.eval(MARKED), 15000, "the diagnostics mark");
 
-/** The figure beside the speed's gauge, or none: the phone stands still and has none of its own. */
+/** The figure beside the speed's gauge, or none: the phone stands still and has none of its own. Without one the bar
+ *  has no place for it either, as in the app. */
 const says = (figure) => `(() => {
   const speed = document.querySelector("footer [data-speed]");
   if (speed === null) return false;
-  let at = speed.querySelector("[data-figure]");
+  let at = speed.querySelector("[data-figure], [data-no-figure]");
   if (at === null) {
     at = document.createElement("span");
     at.className = "font-medium whitespace-nowrap tabular-nums text-foreground";
-    at.dataset.figure = "";
     speed.append(at);
   }
   at.textContent = ${JSON.stringify(figure)};
   at.hidden = at.textContent === "";
   at.style.display = at.hidden ? "none" : "";
+  at.toggleAttribute("data-figure", !at.hidden);
+  at.toggleAttribute("data-no-figure", at.hidden);
   return true;
 })()`;
 
@@ -295,7 +298,8 @@ export function uneven({ line, rail, gap: wanted, bars, items, rules, arrow }) {
     if (!i.presses) bad.push({ press: i.name });
   }
   const alone = (i) => i?.status === true && i.sign !== null && !i.worded;
-  if (line && (rail === null || wanted >= SIDE_GAP))
+  const release = !all.some((i) => i.name.startsWith("Diagnostics"));
+  if (line && release && (rail === null || wanted >= SIDE_GAP))
     for (const [n, i] of all.entries())
       if (i.reach != null && i.reach < FINGER && !(alone(i) && alone(all[n + 1])))
         bad.push({ finger: `${i.name} ${said(i.reach)}` });
