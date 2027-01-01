@@ -37,7 +37,7 @@
 .bar :is([data-meters] > button:not(:has([data-figure])), [data-not-kept] > button)::after {
   --reach: calc(var(--gap) / -2 - 0.125rem);
   inset-inline: clamp(var(--reach), (100% - var(--spacing-target)) / 2, 0px);
-  z-index: 2;
+  z-index: calc(var(--z-base) + 2);
 }
 
 .bar:not(.rail) [data-meters] > button:first-child:not(:has([data-figure]))::after,
@@ -152,7 +152,7 @@
    there what the sign before it takes */
 .rail [data-meters] > button:last-child:has([data-figure])::after {
   --reach: calc(var(--gap) / -2);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
 }
 
 .rail[data-rail="left"] [data-meters] > button:last-child:has([data-figure])::after {
