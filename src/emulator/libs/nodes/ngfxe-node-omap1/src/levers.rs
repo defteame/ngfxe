@@ -12,6 +12,8 @@ pub const QUIET_ACCESS: &str = "quiet-access";
 /// The words of the codec's port wait beside a sleeping MPU until something could see them (`crate::late_words`). On as
 /// built.
 pub const LATE_WORDS: &str = "late-words";
+/// The rows of the DSP's DMA wait until something could see them (`crate::late_rows`). On as built.
+pub const LATE_ROWS: &str = "late-rows";
 /// The MPU's code runs translated ([`crate::mpu_xlat_setup`]), in a build with an executor. Off as built, so it is not
 /// among [`ALL`].
 pub const MPU_XLAT: &str = "mpu-xlat";
@@ -36,7 +38,7 @@ pub const TWO_CORES: &str = "app-two-cores";
 pub const XLAT_JUMPS: &str = "xlat-jumps";
 
 /// The switches that are on as built.
-pub const ALL: [&str; 2] = [QUIET_ACCESS, LATE_WORDS];
+pub const ALL: [&str; 3] = [QUIET_ACCESS, LATE_WORDS, LATE_ROWS];
 
 /// The switches the apps turn on besides ([`PhoneIo::app_speed_switches`](ngfxe_emu_core::PhoneIo::app_speed_switches)),
 /// in this order.
@@ -48,6 +50,10 @@ impl Omap1Node {
         match name {
             QUIET_ACCESS => self.fab.quiet = on,
             LATE_WORDS => self.fab.late.on = on,
+            LATE_ROWS => {
+                self.fab.rows_forget();
+                self.fab.late_rows.on = on;
+            }
             MPU_XLAT => self.switch_mpu_xlat(MpuXlatMode::On, on),
             MPU_XLAT_CHECK => self.switch_mpu_xlat(MpuXlatMode::Check, on),
             XLAT_JUMPS => self.xlat_jumps = on,

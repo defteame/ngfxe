@@ -19,7 +19,8 @@
 //! §7.2.12: enabling the channel starts the whole block; §7.2.18: the DSP core's clock times every transfer\]. While
 //! the core waits in `IDLE` they alone say when the DSP is next due; the line that moves then wakes it at that time.
 //!
-//! The codec's words are late beside that run where nothing sees them (`crate::late_words`).
+//! The codec's words are late beside that run where nothing sees them (`crate::late_words`), and so are the rows of its
+//! DMA's blocks (`crate::late_rows`).
 //!
 //! **Its DMA** works between the core's bundles: after one that reached a port, where one of its pieces ends, and in a
 //! device phase for the events of the chip's blocks (`Fab::dsp_dma`).
@@ -200,17 +201,22 @@ impl Fab {
 
     fn dsp_to(&mut self, core: &mut Core, mut to: Time) {
         let (mut turns, mut when) = (0, Time::ZERO);
+        self.late_rows.look();
         while self.stop.is_none() {
             if self.dsp_turn == Turn::Alone && self.dsp_moved {
                 // the node looks at the end of this beat
                 self.dsp_turn = Turn::Beat;
                 to = to.min(Time(self.cx.now));
             }
-            let side = &mut self.d.side;
+            let (side, from) = (&self.d.side, core.local());
             let waits = side.s.asleep || side.mmu.held();
-            let (from, due) = (core.local(), side.next_due());
+            let due = if waits {
+                side.next_due()
+            } else {
+                self.rows_due(core, from.min(to))
+            };
             if waits && (due > to || due.max(from) >= self.holds) {
-                if !side.s.asleep && from < to {
+                if !self.d.side.s.asleep && from < to {
                     // the pipeline stands until the MPU has seen to the fault
                     core.set_local(to);
                 }
@@ -218,6 +224,7 @@ impl Fab {
             }
             // what fell due by now, at its own time
             if waits || due <= from.min(to) {
+                self.late_rows.look();
                 self.dsp_starts(due.0);
                 self.words_first();
                 turns = if due > when { 1 } else { turns + 1 };
@@ -272,6 +279,12 @@ impl Fab {
 
     /// The DMA at `at`: the events that came and the pieces that are ready, each moved at once.
     pub(crate) fn dsp_dma(&mut self, at: Time) {
+        self.rows_begin();
+        self.dsp_dma_works(at);
+        self.rows_end();
+    }
+
+    fn dsp_dma_works(&mut self, at: Time) {
         let Some(clock) = self.d.side.clock else { return };
         loop {
             let side = &mut *self.d.side;

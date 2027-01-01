@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A block of the DSP's DMA that waits for no event goes row after row at the pace of its accesses, whatever the core
-//! runs beside it.
+//! runs beside it. Its rows may go late beside the core's run, and nobody can tell: not a program that asks the DMA how
+//! far it is, that reads or writes the words a row is about to, or that runs the code a row lays; nor one put together
+//! at random.
 
 #![expect(clippy::unwrap_used, reason = "test code")]
 
@@ -9,6 +11,7 @@ mod support;
 
 use ngfxe_cpu_arm::ArmBus as _;
 use ngfxe_emu_core::pins::i2c::I2cTarget as _;
+use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{Effects, FaultPolicy, Node as _, NodeRun, Origin, RunExit, Time};
 use ngfxe_emu_state::{Loader, Saver};
 use ngfxe_ip_omap::omap1::{clocks, latches, mcbsp};
@@ -46,7 +49,8 @@ const OTHERS: u32 = 0x1_B000;
 /// The words the programs count in and keep what they saw in, from the word `0x200` on.
 const SEEN: u32 = 0x200;
 
-/// An MPU that sleeps.
+/// An MPU that sleeps, and one that asks for the flag of the DSP's first mailbox again and again, which brings the DSP
+/// to each question.
 const SLEEPS: [u32; 6] = [
     0xE59F_5008, // LDR r5, =ARM_CKCTL
     0xE59F_6008, // LDR r6, =SETARM_IDLE
@@ -54,6 +58,12 @@ const SLEEPS: [u32; 6] = [
     0xEAFF_FFFD, // B to the STR
     0xFFFE_CE00,
     0x0800,
+];
+const ASKS: [u32; 4] = [
+    0xE59F_0004, // LDR r0, =the mailboxes
+    0xE1D0_21BC, // LDRH r2, [r0, #0x1C]
+    0xEAFF_FFFD, // B to the LDRH
+    0xFFFC_F000,
 ];
 
 /// `MOV #v, port(#p)`.
@@ -65,6 +75,14 @@ fn port(p: u16, v: u16) -> [u8; 6] {
 /// The instruction `op` on the word `at`, by its address of 23 bits.
 fn on(op: &[u8], at: u32) -> Vec<u8> {
     [op, &at.to_be_bytes()[1..]].concat()
+}
+
+/// `ADD AR1, AC1`: AC1 keeps what every load and every function gave, to the end.
+const KEEP: [u8; 2] = [0x24, 0x91];
+
+/// `MOV *(#at), AR1` and `MOV AR1, *(#to)`, kept.
+fn copy(at: u32, to: u32) -> Vec<u8> {
+    [on(&[0xA9, 0x31], at), on(&[0xC9, 0x31], to), KEEP.into()].concat()
 }
 
 /// `ADD #k, *(#at)`.
@@ -96,6 +114,11 @@ struct Block {
 
 /// Both ends post-incremented, no event, on.
 const ONCE: u16 = 0x5080;
+/// Both ends by their indexes.
+const INDEXED: u16 = 0xF080;
+/// One block after another without end.
+const EVER: u16 = 0x0300;
+
 /// A block of 40 rows of 16 words from the first of the places to the second.
 const BLOCK: Block = Block {
     channel: 4,
@@ -351,4 +374,338 @@ fn a_state_taken_in_a_block_goes_on() {
         run(&mut other, 90 * BEAT);
         assert!(saved(&mut other) == end, "taken at {at}");
     }
+}
+
+/// Runs the program with every row at its time and with rows late, `blocks` or not for the DSP's code, to the times
+/// `steps` apart: the two are the same at each, and go on so after the one is set back to what the other saved. How
+/// many rows went late.
+fn compare(what: &str, blocks: bool, start: impl Fn() -> Omap1Node, steps: impl Iterator<Item = u64>) -> u64 {
+    let (mut each, mut late) = (start(), start());
+    assert!(each.set_speed("late-rows", false));
+    each.set_dsp_xlat(blocks).unwrap();
+    late.set_dsp_xlat(blocks).unwrap();
+    let before = [&each, &late].map(|n| n.fab().rows_were_late());
+    let mut t = each.now().0;
+    for (k, step) in steps.enumerate() {
+        t += step;
+        run(&mut each, t);
+        run(&mut late, t);
+        let (a, b) = (saved(&mut each), saved(&mut late));
+        let differ: Vec<&String> = a.iter().zip(&b).filter(|(a, b)| a != b).map(|(a, _)| &a.0).collect();
+        assert!(differ.is_empty(), "{what}, blocks {blocks}, at {t}: {differ:?}");
+        if k % 5 == 3 {
+            set_back(&mut late, &a);
+        }
+    }
+    assert_eq!(each.fab().rows_were_late(), before[0]);
+    late.fab().rows_were_late() - before[1]
+}
+
+/// Cuts of a run, `n` of them, from a fraction of a microsecond to some hundred.
+fn cuts(n: u64) -> impl Iterator<Item = u64> {
+    (0..n).map(|k| 1 + (k * 7_919_777) % (240 * BEAT + 11))
+}
+
+#[test]
+fn a_row_moved_late_changes_nothing() {
+    let place = |k: usize| PLACES[k].1 >> 1;
+    let block = |from: usize, to: usize| Block {
+        from: PLACES[from],
+        to: PLACES[to],
+        ..BLOCK
+    };
+    // a word in each of four of the rows: they get other values in one of the places, or are read in another
+    let word = |of: usize, k: u32| place(of) + 0x10 * (7 + 9 * (k % 4)) + 1;
+    let others = |of: usize| -> Vec<u8> { (0..4).flat_map(|k| add(0x101, word(of, k))).collect() };
+    let reads = |of: usize| -> Vec<u8> { (0..90).flat_map(|k| copy(word(of, k), SEEN + 5)).collect() };
+    let regs = |n: u16, regs: &[u16]| -> Vec<u8> {
+        let one = |(k, r): (u32, &u16)| {
+            let [h, l] = (0x0C00 + 0x20 * n + r).to_be_bytes();
+            // MOV port(#r), AR1 and MOV AR1, *(#to)
+            [vec![0xA9, 0x51, h, l], on(&[0xC9, 0x31], SEEN + 1 + k)].concat()
+        };
+        (0..).zip(regs).flat_map(one).collect()
+    };
+    let programs: [(&str, Vec<u8>, bool); 12] = [
+        (
+            "works on its own",
+            [block(0, 1).laid(), add(1, SEEN + 9).repeat(150)].concat(),
+            true,
+        ),
+        (
+            "asks how far the DMA is",
+            [
+                block(0, 1).laid(),
+                [pause(60), regs(4, &[0xC, 0xD, 0x1])].concat().repeat(8),
+            ]
+            .concat(),
+            true,
+        ),
+        (
+            "asks whether the block has ended",
+            [block(2, 5).laid(), [pause(90), regs(4, &[0x3])].concat().repeat(9)].concat(),
+            true,
+        ),
+        (
+            "reads the words written",
+            [others(0), block(0, 3).laid(), reads(3)].concat(),
+            true,
+        ),
+        (
+            "reads them outside",
+            [others(0), block(0, 4).laid(), reads(4)].concat(),
+            true,
+        ),
+        (
+            "writes what is read",
+            [block(2, 1).laid(), add(0x101, place(2) + 0x1C2).repeat(120)].concat(),
+            true,
+        ),
+        (
+            "writes that outside",
+            [block(5, 1).laid(), add(0x101, place(5) + 0x1C2).repeat(120)].concat(),
+            true,
+        ),
+        (
+            "writes what is written",
+            [block(4, 0).laid(), add(0x101, place(0) + 0x121).repeat(120)].concat(),
+            true,
+        ),
+        (
+            "sleeps until the block's end",
+            [block(1, 0).laid(), pause(100), vec![0x7A, 0x00, 0x00, 0x0C]].concat(),
+            true,
+        ),
+        (
+            "hears of each row",
+            [
+                Block {
+                    told: 0x29,
+                    ..block(0, 1)
+                }
+                .laid(),
+                add(1, SEEN + 9).repeat(150),
+            ]
+            .concat(),
+            false,
+        ),
+        (
+            "turns the block off",
+            [
+                block(0, 1).laid(),
+                pause(300),
+                port(0x0C81, 0).to_vec(),
+                copy(place(1) + 0x90, SEEN + 5),
+            ]
+            .concat(),
+            true,
+        ),
+        (
+            "has blocks beside one another",
+            [
+                block(0, 1).laid(),
+                Block {
+                    channel: 5,
+                    kind: 0,
+                    count: (24, 60),
+                    ..block(1, 4)
+                }
+                .laid(),
+                Block {
+                    channel: 0,
+                    ccr: INDEXED | EVER,
+                    count: (8, 12),
+                    index: [33, 1, 3, -5],
+                    ..block(4, 2)
+                }
+                .laid(),
+                add(1, SEEN + 9).repeat(100),
+                pause(900),
+            ]
+            .concat(),
+            true,
+        ),
+    ];
+    for (what, body, some) in &programs {
+        for mpu in [&SLEEPS[..], &ASKS] {
+            for blocks in [false, true] {
+                let went = compare(what, blocks, || node(mpu, &[], body), cuts(12));
+                assert_eq!(went != 0, *some, "{went} rows late: {what}, blocks {blocks}");
+            }
+        }
+    }
+}
+
+/// A block lays functions over those the DSP calls beside it, one it called before or not: each call runs the function
+/// that is there by then.
+#[test]
+fn a_function_a_row_lays_runs_as_it_stands() {
+    let call = |k: u32| {
+        [
+            &[0x6C][..],
+            &(FUNCTIONS + 8 * k).to_be_bytes()[1..],
+            &on(&[0xC9, 0x31], SEEN + 16 + k),
+            &KEEP,
+        ]
+        .concat()
+    };
+    let lays = |from: u32| {
+        let block = Block {
+            from: (0, from),
+            to: (0, FUNCTIONS + 0x100),
+            count: (16, 40),
+            ..BLOCK
+        };
+        block.laid()
+    };
+    // one that is there when it is first called, and one called before it is and on until after
+    let first = [pause(600), call(40), [call(100), pause(7)].concat().repeat(70)].concat();
+    // functions late in the block, called while it is under way
+    let calls: Vec<u8> = (0..60)
+        .flat_map(|k| [call(20 + 5 * (k % 32)), pause(11)].concat())
+        .collect();
+    // laid back afterwards from what there was, which the first of the places keeps
+    let body = [
+        lays(OTHERS),
+        first.clone(),
+        pause(3000),
+        lays(OTHERS + 0x500),
+        first,
+        pause(3000),
+        lays(OTHERS),
+        calls.clone(),
+        pause(3000),
+        lays(OTHERS + 0x500),
+        calls,
+        pause(3000),
+    ]
+    .concat();
+    for mpu in [&SLEEPS[..], &ASKS] {
+        for blocks in [false, true] {
+            let start = || node(mpu, &[], &body);
+            let _ = compare("calls what is laid", blocks, start, cuts(14));
+        }
+    }
+}
+
+/// A sequence that looks random and is the same everywhere.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, n: u32) -> u32 {
+        self.0 = self
+            .0
+            .wrapping_mul(0x5851_F42D_4C95_7F2D)
+            .wrapping_add(0x1405_7B7E_F767_814F);
+        ((self.0 >> 33) as u32) % n
+    }
+
+    fn one_of<T: Copy>(&mut self, of: &[T]) -> T {
+        of[self.below(of.len() as u32) as usize]
+    }
+}
+
+/// A block put together at random. Its bytes stay within the 4 KB of its places.
+fn any_block(d: &mut Dice) -> Block {
+    let channel = d.one_of(&[0, 2, 3, 4, 5]);
+    let told = d.one_of(&[0x20, 0x21, 0x21, 0x21, 0x20, 0x28, 0x30, 0x24, 0]);
+    let more = d.one_of(&[0, 0, 0, 0, 0x40, EVER]);
+    if d.below(6) == 0 {
+        // functions, whole ones a row
+        let rows = 4 + d.below(20) as u16;
+        return Block {
+            channel,
+            from: (0, OTHERS + 8 * d.below(0x100)),
+            to: (0, FUNCTIONS + 8 * d.below(0x100)),
+            count: (4 * (1 + d.below(4) as u16), rows),
+            kind: 1,
+            told,
+            index: [1; 4],
+            ccr: ONCE | more,
+        };
+    }
+    let kind = d.one_of(&[0, 1, 1, 2]);
+    let size = 1u32 << kind;
+    let count = (2 + d.below(20) as u16, 1 + d.below(24) as u16);
+    let mut end = || {
+        let (port, at) = d.one_of(&PLACES);
+        (port, at + 0x400 + size * d.below(0x100))
+    };
+    let (from, to) = (end(), end());
+    let gap = |d: &mut Dice| (size * d.below(3) + 1) as i16;
+    let back = |d: &mut Dice| -((size * d.below(40)) as i16) + 1;
+    let (se, de) = (gap(d), gap(d));
+    let (sf, df) = if d.below(2) == 0 {
+        (gap(d), gap(d))
+    } else {
+        (back(d), back(d))
+    };
+    Block {
+        channel,
+        from,
+        to,
+        count,
+        kind,
+        told,
+        index: [sf, se, de, df],
+        ccr: d.one_of(&[ONCE, INDEXED, INDEXED, 0x9080]) | more,
+    }
+}
+
+/// A few instructions put together at random: a block, a pause, accesses to the words of the blocks one by one and many
+/// in a row, looks at the DMA, calls of the functions a block may lay, a sleep.
+fn any_step(d: &mut Dice) -> Vec<u8> {
+    let place = |d: &mut Dice| (d.one_of(&PLACES).1 + 0x400 + d.below(0x700)) >> 1;
+    let seen = |d: &mut Dice| SEEN + 1 + d.below(30);
+    let dma = |d: &mut Dice| {
+        let r = d.one_of(&[0x1, 0x3, 0x3, 0x9, 0xC, 0xD, 0xD]);
+        (0x0C00 + 0x20 * d.one_of(&[0u16, 2, 3, 4, 5]) + r).to_be_bytes()
+    };
+    match d.below(16) {
+        0..=2 => any_block(d).laid(),
+        3..=5 => pause(5 + d.below(400) as u16),
+        6 => copy(place(d), seen(d)).repeat(1 + d.below(6) as usize),
+        7 => add(d.below(0x1_0000) as u16, place(d)).repeat(1 + d.below(6) as usize),
+        // MOV dbl(*(#at)), AC0 and MOV AC0, dbl(*(#to))
+        8 => [
+            on(&[0xED, 0x31, 0x08], place(d) & !1),
+            on(&[0xEB, 0x31, 0x08], place(d) & !1),
+        ]
+        .concat(),
+        // AMAR *(#at), XAR1, RPT #n and ADD #1, *AR1+
+        9 | 10 => {
+            let n = d.below(60) as u8;
+            [on(&[0xEC, 0x31, 0x9E], place(d)), vec![0x0C, 0, n, 0xF7, 0x23, 0, 1]].concat()
+        }
+        11 | 12 => {
+            let [h, l] = dma(d);
+            [vec![0xA9, 0x51, h, l], on(&[0xC9, 0x31], seen(d))].concat()
+        }
+        13 | 14 => {
+            let at = FUNCTIONS + 8 * d.below(0x140);
+            [&[0x6C][..], &at.to_be_bytes()[1..], &on(&[0xC9, 0x31], seen(d)), &KEEP].concat()
+        }
+        _ if d.below(3) == 0 => vec![0x7A, 0x00, 0x00, 0x0C],
+        _ => add(3, seen(d)).repeat(20),
+    }
+}
+
+/// The programs of [`a_row_moved_late_changes_nothing_to_any_program`].
+const SEEDS: core::ops::Range<u64> = 0..24;
+
+/// Programs put together at random, each round and round: the same with rows late and without, at any end of a run and
+/// after any save.
+#[test]
+fn a_row_moved_late_changes_nothing_to_any_program() {
+    let mut went = [0; 2];
+    for seed in SEEDS {
+        let mut d = Dice(seed * 0x9E37 + 1);
+        let steps = 4 + d.below(14);
+        let body: Vec<u8> = (0..steps).flat_map(|_| any_step(&mut d)).collect();
+        let (mpu, blocks) = (if seed & 1 == 0 { &SLEEPS[..] } else { &ASKS }, seed & 6 != 0);
+        let mut cut = Dice(seed + 7);
+        let times = (0..10).map(move |_| 1 + u64::from(cut.below(200 * BEAT as u32)));
+        went[usize::from(blocks)] += compare(&format!("seed {seed}"), blocks, || node(mpu, &[], &body), times);
+    }
+    assert!(went.iter().all(|&n| n > 100), "{went:?} rows late");
 }

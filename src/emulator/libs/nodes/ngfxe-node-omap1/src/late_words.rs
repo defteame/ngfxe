@@ -24,8 +24,10 @@
 use core::ops::Range;
 
 use ngfxe_emu_core::{Time, Timed as _};
+use ngfxe_ip_omap::omap1::dsp::dma::CHANNELS;
 
 use crate::dsp_bus::holds;
+use crate::dsp_run::BEAT;
 use crate::fabric::Fab;
 use crate::wiring::dma::MCBSP1;
 use crate::wiring::{dsp, l2};
@@ -96,7 +98,7 @@ impl Fab {
             _ => {
                 if !self.late.from.iter().all(Range::is_empty) {
                     self.late.unwatched();
-                    let _ = self.dsp_xlat.as_deref_mut().is_some_and(|x| x.watch(&[]));
+                    let _ = self.watches();
                 }
                 self.devs_due
             }
@@ -127,13 +129,27 @@ impl Fab {
         let words = |bytes: [Range<u32>; 2]| bytes.map(|b| b.start >> 1..b.end.div_ceil(2));
         if !self.late.has(&words(untold.bytes)) {
             let more = words(side.dma.untold(LINE, 3 * MOST)?.bytes);
-            let named = more.each_ref().map(|w| (w.start, w.end - w.start));
-            if self.dsp_xlat.as_deref_mut().is_some_and(|x| !x.watch(&named)) {
+            self.late.from = more;
+            if !self.watches() {
+                self.late.unwatched();
                 return None;
             }
-            self.late.from = more;
         }
         Some(word.by)
+    }
+
+    /// The DSP's translator watches these words and those of its DMA's late rows ([`crate::late_rows`]), and no others.
+    /// Whether it does.
+    pub(crate) fn watches(&mut self) -> bool {
+        let Some(x) = self.dsp_xlat.as_deref_mut() else {
+            return true;
+        };
+        let sent = self.late.from.iter().map(|w| (w.start, w.end - w.start));
+        let mut words = [(0, 0); 2 + 2 * CHANNELS];
+        for (to, w) in words.iter_mut().zip(sent.chain(self.late_rows.words())) {
+            *to = w;
+        }
+        x.watch(&words)
     }
 
     /// Whether the transmitter's interrupt moves no handler's output.
@@ -179,6 +195,8 @@ impl Fab {
             if t >= end {
                 break;
             }
+            // the DMA's late rows due before its beat go before it
+            self.rows_to(Time((t.0 / BEAT * BEAT).saturating_sub(1)));
             self.d.mcbsps[0].advance(t, &mut self.cx);
             self.drain();
             self.codec_words();

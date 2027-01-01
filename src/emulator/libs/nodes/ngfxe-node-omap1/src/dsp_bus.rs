@@ -146,6 +146,7 @@ impl Fab {
                 ..Pages::default()
             };
             core.flush_code();
+            self.rows_forget();
         }
         self.dsp_sees_dma(core);
         let Some(map) = self.stores.dirty_mut(self.dsp_ram) else {
@@ -248,6 +249,15 @@ impl Fab {
         pages
     }
 
+    /// Where the DSP's byte `at` outside the subsystem lies, if its page is one memory's whole.
+    pub(crate) fn dsp_page(&mut self, at: u32, write: bool) -> Option<(StoreId, u32)> {
+        if self.dsp_rom(at) {
+            return None;
+        }
+        let place = self.dsp_outside(at, write).ok()?;
+        self.dsp_page_known(at, write).then_some(place)
+    }
+
     /// Whether the page of the DSP's byte `at` is one that [`Fab::dsp_outside`] found to lie whole behind one entry and
     /// in one memory.
     fn dsp_page_known(&self, at: u32, write: bool) -> bool {
@@ -260,7 +270,11 @@ impl Fab {
     #[cfg(mpu_xlat)]
     pub(crate) fn dsp_takes(&mut self, word: u32) -> bool {
         let b = word << 1;
-        b >= RAM && !self.dsp_rom(b) && self.dsp_outside(b, true).is_ok()
+        b >= RAM
+            && !self.dsp_rom(b)
+            && self
+                .dsp_outside(b, true)
+                .is_ok_and(|(store, at)| !self.rows_meet(store, at, true))
     }
 
     /// The DSP's word at `word` outside the subsystem's RAM where a read only answers: a memory's, or one of the boot
@@ -276,6 +290,9 @@ impl Fab {
             return self.rom.word(word);
         }
         let (store, at) = self.dsp_outside(b, false).ok()?;
+        if self.rows_meet(store, at, false) {
+            return None;
+        }
         if self.log.is_some() {
             self.note_read(store, at);
         }
@@ -317,7 +334,7 @@ impl Fab {
     }
 
     /// Whether the DSP's byte `b` is the boot ROM's.
-    const fn dsp_rom(&self, b: u32) -> bool {
+    pub(crate) const fn dsp_rom(&self, b: u32) -> bool {
         b >= ROM && self.dsp_has_rom
     }
 
@@ -347,6 +364,7 @@ impl Fab {
     pub(crate) fn dsp_rom_mode(&mut self, core: &mut Core) {
         let has = !core.mode(Mode::Mpnmc);
         if has != self.dsp_has_rom {
+            self.rows_forget();
             self.dsp_has_rom = has;
             core.invalidate(ROM, ROM + 2 * rom::WORDS);
         }
@@ -365,6 +383,7 @@ impl Fab {
     /// A word at `port`, read, or `value` written.
     pub(crate) fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> u16 {
         self.words_first();
+        self.rows_first();
         if self.log.is_some() && crate::ahead::shares(port) {
             return self.port_noted(port, value, pc);
         }
@@ -428,6 +447,7 @@ impl Fab {
                 let before = nothing(side, fx);
                 let v = at!(&mut side.dma, &near);
                 if !(self.quiet && before && nothing(side, fx)) {
+                    self.late_rows.look();
                     fx.touch();
                 }
                 return v;
@@ -634,6 +654,7 @@ impl C55xBus for Fab {
     };
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
+        self.rows_fetched(addr & 0xFF_FFFF, (addr & 0xFF_FFFF) + buf.len() as u32);
         let mut n = 0;
         while n < buf.len() {
             let b = addr.wrapping_add(n as u32) & 0xFF_FFFF;
@@ -682,6 +703,7 @@ impl C55xBus for Fab {
             Ok(place) => place,
             Err(fault) => return self.dsp_rom_word(word).ok_or(fault),
         };
+        self.rows_before(store, at, false);
         if self.log.is_some() {
             self.note_read(store, at);
         }
@@ -694,6 +716,7 @@ impl C55xBus for Fab {
             self.words_first();
         }
         let (store, at, x) = self.dsp_word(word << 1, true)?;
+        self.rows_before(store, at, true);
         let raw = if x == 0 {
             value.to_be_bytes()
         } else {
@@ -747,6 +770,8 @@ impl C55xBus for Fab {
     /// §12.3.2.2\].
     fn idle(&mut self) -> Option<bool> {
         self.words_first();
+        self.rows_first();
+        self.late_rows.look();
         let s = &mut self.d.side.s;
         s.istr = s.icr;
         let (whole, waits) = (s.istr == DOMAINS, s.istr & CPU_DOMAIN != 0);

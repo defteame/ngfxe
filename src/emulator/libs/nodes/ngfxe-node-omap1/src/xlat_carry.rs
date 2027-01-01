@@ -73,6 +73,8 @@ impl DspAhead {
 impl Omap1Node {
     /// [`PhoneIo::take_xlat_caches`](ngfxe_emu_core::PhoneIo::take_xlat_caches).
     pub(crate) fn xlat_give(&mut self) -> Option<XlatCaches> {
+        self.fab.late.unwatched();
+        self.fab.rows_forget();
         let (mpu, dsp) = (self.mpu_give(), self.fab.dsp_xlat.take());
         let dsp = dsp.or_else(|| self.dsp_ahead.carried());
         (mpu.is_some() || dsp.is_some()).then(|| Caches::of(mpu, dsp))
@@ -88,6 +90,8 @@ impl Omap1Node {
             if self.fab.dsp_xlat.is_some() {
                 x.rebind();
                 x.keep_records(self.dsp_ahead.recording);
+                self.fab.late.unwatched();
+                self.fab.rows_forget();
                 self.fab.dsp_xlat = Some(x);
             } else {
                 self.dsp_ahead.carried = Some(x);

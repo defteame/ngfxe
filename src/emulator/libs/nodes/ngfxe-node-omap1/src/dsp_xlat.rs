@@ -204,6 +204,7 @@ impl Omap1Node {
 
     fn dsp_xlat_turned(&mut self, on: bool) -> Result<(), String> {
         self.fab.late.unwatched();
+        self.fab.rows_forget();
         if !on {
             // its profile goes to the next one
             if let Some(x) = self.fab.dsp_xlat.take() {
@@ -242,6 +243,11 @@ impl Omap1Node {
 
 /// The subsystem's RAM lent to a block with the window it lies in; no block reaches past the RAM.
 impl Ram for Fab {
+    /// Not what the DMA's late rows have yet to lay (`crate::late_rows`).
+    fn fetch_quiet(&mut self, lo: u32, hi: u32) -> bool {
+        !self.rows_lay(lo, hi)
+    }
+
     fn with_parts(&mut self, f: &mut dyn FnMut(&mut [u8], &mut dyn Ports)) {
         let id = self.dsp_ram;
         let mut ram = self.stores.lend_arena(id);
@@ -271,7 +277,7 @@ impl FabPorts<'_> {
 
 impl Ports for FabPorts<'_> {
     fn read(&mut self, port: u16, at: u32) -> (u16, Access) {
-        if self.fab.words_wait() {
+        if self.fab.words_wait() || self.fab.rows_wait() {
             return (0, Access::Refused);
         }
         match C55xBus::io_read(self.fab, port, origin(at)) {
@@ -281,7 +287,7 @@ impl Ports for FabPorts<'_> {
     }
 
     fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
-        if self.fab.words_wait() {
+        if self.fab.words_wait() || self.fab.rows_wait() {
             return Access::Refused;
         }
         match C55xBus::io_write(self.fab, port, value, origin(at & !READ_BESIDE)) {

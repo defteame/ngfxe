@@ -157,7 +157,53 @@ pub struct Untold {
     pub clocks: u64,
 }
 
+/// The rows of a channel's block after the one under way, where none of them tells anybody anything before the block's
+/// end ([`DspDma::rest`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rest {
+    /// The port they read and the bytes there, with what lies between them; nothing after the last row.
+    pub from: (Port, Range<u32>),
+    /// The same of those they write.
+    pub to: (Port, Range<u32>),
+    /// When the block ends.
+    pub end: Time,
+}
+
+impl Rest {
+    /// Whether `rest` is what is left of the same block.
+    #[must_use]
+    pub fn holds(&self, rest: &Rest) -> bool {
+        let within = |a: &(Port, Range<u32>), b: &(Port, Range<u32>)| {
+            b.1.is_empty() || a.0 == b.0 && a.1.start <= b.1.start && b.1.end <= a.1.end
+        };
+        self.end == rest.end && within(&self.from, &rest.from) && within(&self.to, &rest.to)
+    }
+}
+
 impl Channel {
+    /// The bytes of `frames` whole frames from `at` on in mode `mode`, by the element's and the frame's index; `None`
+    /// where an address wraps.
+    fn frames(&self, at: u32, mode: u16, index: [u16; 2], frames: u16) -> Option<Range<u32>> {
+        if frames == 0 {
+            return Some(0..0);
+        }
+        let size = i64::from(self.width().bytes());
+        let by = |i: u16| size - 1 + i64::from(i as i16);
+        let (element, frame) = match mode {
+            0 => (0, 0),
+            1 => (size, size),
+            2 => (by(index[0]), by(index[0])),
+            _ => (by(index[0]), by(index[1])),
+        };
+        let across = element * (i64::from(self.en) - 1);
+        let down = (across + frame) * (i64::from(frames) - 1);
+        let ends = [0, across, down, across + down];
+        let (low, high) = ends.iter().fold((0, 0), |(l, h), e| (l.min(*e), h.max(*e)));
+        let at = i64::from(at);
+        let (low, high) = (u32::try_from(at + low).ok()?, u32::try_from(at + high + size).ok()?);
+        (high <= 1 << 24).then_some(low..high)
+    }
+
     /// The bytes the next `n` elements read, as [`Untold::bytes`] has them; `None` where they start inside a frame whose
     /// elements do not follow each other.
     fn reads(&self, n: u64) -> Option<[Range<u32>; 2]> {
@@ -630,6 +676,50 @@ impl DspDma {
             bytes: c.reads(events * piece)?,
             clocks: piece * (from.clocks(c.width()) + to.clocks(c.width())),
         })
+    }
+
+    /// The rows left of channel `n`'s block behind the one under way, `fewest` of them at least: `None` where the channel
+    /// waits for events, has a peripheral at an end, or a row of them brings an interrupt. `clock` is the DSP's.
+    #[must_use]
+    pub fn rest(&self, n: usize, fewest: u16, clock: ClockDomain) -> Option<Rest> {
+        let c = &self.ch[n];
+        let plain = |p: Port| matches!(p, Port::Saram | Port::Daram | Port::Emif);
+        let (from, to) = c.ports();
+        let told = c.r[reg::CICR] & (event::HALF | event::FRAME | event::LAST) != 0;
+        let whole = c.busy && c.enabled() && !c.synchronized() && c.left == c.en;
+        if !whole || told || c.frames < fewest || !plain(from) || !plain(to) {
+            return None;
+        }
+        let (mode, [se, sf, de, df]) = (c.control(), c.index);
+        let row = u64::from(c.en) * (from.clocks(c.width()) + to.clocks(c.width()));
+        let each = clock.edge_time(Time::ZERO, row).0;
+        Some(Rest {
+            from: (from, c.frames(c.src, mode >> 12 & 3, [se, sf], c.frames)?),
+            to: (to, c.frames(c.dst, mode >> 14 & 3, [de, df], c.frames)?),
+            end: Time(c.end.checked_add(each.checked_mul(u64::from(c.frames))?)?),
+        })
+    }
+
+    /// Whether a channel that waits for no event has a piece under way.
+    #[must_use]
+    pub fn runs_on(&self) -> bool {
+        self.marks.busy().any(|n| !self.ch[n].synchronized())
+    }
+
+    /// When channel `n`'s piece under way ends.
+    #[must_use]
+    pub const fn piece_ends(&self, n: usize) -> Option<Time> {
+        let c = &self.ch[n];
+        if c.busy { Some(Time(c.end)) } else { None }
+    }
+
+    /// The earliest time a channel changes by itself, a channel `instead` names at the time it says.
+    pub fn due_with(&self, instead: impl Fn(usize) -> Option<Time>) -> Time {
+        let ends = self
+            .marks
+            .busy()
+            .map(|n| instead(n).map_or_else(|| self.ch[n].shows(), |t| t.0));
+        Time(ends.fold(Time::NEVER.0, u64::min))
     }
 
     /// `b` was moved at `t`, whole, or up to an access the bus `failed`, which stops the channel. `clock` is the DSP's.

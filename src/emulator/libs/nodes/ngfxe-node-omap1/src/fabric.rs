@@ -45,6 +45,7 @@ use crate::dsp_xlat::DspXlat;
 use crate::images;
 use crate::infrared;
 use crate::keys::pulled_down;
+use crate::late_rows::LateRows;
 use crate::late_words::Late;
 use crate::links::{self, Links};
 use crate::map::{CONFIG, DSP_CLKM, MPUI, TRAFFIC};
@@ -129,6 +130,8 @@ pub struct Fab {
     pub(crate) needs: Needs,
     /// The port's words that may be late ([`crate::late_words`]).
     pub(crate) late: Late,
+    /// The rows of the DSP's DMA that may be late ([`crate::late_rows`]).
+    pub(crate) late_rows: LateRows,
     /// The DSP did more than run its core on its memories since a phase last asked.
     pub(crate) dsp_moved: bool,
     /// The time the DSP's core ran here, awake, in ticks: never state.
@@ -220,6 +223,7 @@ impl Fab {
             far_due: Time::ZERO,
             needs: Needs::Nothing,
             late: Late::default(),
+            late_rows: LateRows::default(),
             dsp_moved: false,
             dsp_woke: 0,
             dsp_turn: Turn::None,
@@ -460,6 +464,7 @@ impl Fab {
                 let _ = self.view.region_mut(i);
             }
         }
+        self.rows_forget();
         let id = core::mem::replace(&mut self.fetch.id, u32::MAX);
         if let Some((store, offset)) = self.fetch_backing(id) {
             self.fetch = FetchCache { id, store, offset };
@@ -1049,6 +1054,7 @@ impl Fab {
         self.needs = Needs::Nothing;
         self.d.stirred = true;
         self.late.unwatched();
+        self.rows_forget();
         self.fetch.id = u32::MAX;
         if let Some(o) = self.out.as_deref_mut() {
             o.loaded();

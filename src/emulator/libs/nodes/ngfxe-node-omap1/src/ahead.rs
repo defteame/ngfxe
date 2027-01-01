@@ -791,6 +791,7 @@ impl Ahead {
         // what it ran at home the machine knows
         f.d.side.began = Time::ZERO;
         f.late.unwatched();
+        f.rows_forget();
         f.places.forgets();
         f.dsp_dma_wrote.clear();
         f.cx.drain(&mut Nothing);
@@ -1095,6 +1096,7 @@ impl Ahead {
         f.dsp_missed = None;
         f.stop = None;
         f.late.unwatched();
+        f.rows_forget();
         (f.cx.now, f.cx.steps) = (p.now.0, p.now.0 / crate::TIME_BASE.ticks_per_step());
         (self.heard, self.upto) = (p.voices, p.ran);
         f.ahead_dues();

@@ -1173,6 +1173,7 @@ impl Fab {
         self.out_window(kind::RAM);
         ahead::takes(self, &mut o.blank, &mut o.agreed, &o.bytes);
         self.late.unwatched();
+        self.rows_forget();
         o.flushes = self.dsp.as_deref().map_or(0, |c| c.code_epoch().flushes);
         o.notes.clear();
         o.at.phase = None;

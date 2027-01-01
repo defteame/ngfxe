@@ -433,6 +433,10 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         }
         self.exec.report(out)
     }
+
+    fn hold(&mut self, was: &[(u32, u32)], now: &[(u32, u32)]) -> bool {
+        Dispatcher::hold(self, was, now)
+    }
 }
 
 impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {

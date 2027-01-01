@@ -348,6 +348,14 @@ impl Side {
             .fold(self.watchdog.next_due().min(self.dma.next_due()), Time::min)
     }
 
+    /// The same with the DMA's channels as [`DspDma::due_with`] has them.
+    pub(crate) fn due_with(&self, instead: impl Fn(usize) -> Option<Time>) -> Time {
+        self.timers
+            .iter()
+            .map(Timed::next_due)
+            .fold(self.watchdog.next_due().min(self.dma.due_with(instead)), Time::min)
+    }
+
     /// The blocks brought to `t`.
     pub(crate) fn advance(&mut self, t: Time, cx: &mut Ctx) {
         for m in &mut self.timers {

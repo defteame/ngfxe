@@ -779,6 +779,27 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             .all(|&(lo, n)| n == 0 || lo.saturating_add(n) <= R::WINDOW_WORDS)
     }
 
+    /// **Keeps data words from the blocks** ([`ngfxe_cpu_c55x::xlat::Blocks::hold`]): the granules of `now` are
+    /// [`SLOW`], those of `was` no longer. No block is made otherwise for it: the loads of a RAM with slow pages ask
+    /// ([`front::FrontOptions::slow_pages`]), and where they don't no word is kept.
+    pub fn hold(&mut self, was: &[(u32, u32)], now: &[(u32, u32)]) -> bool {
+        let can = self.opts.front.slow_pages && now.iter().all(|&(lo, n)| lo.saturating_add(n) <= R::RAM_WORDS);
+        let attr = self.frame.guest.attr.cells_mut();
+        let mut mark = |words: &[(u32, u32)], bit: u8| {
+            for &(lo, n) in words.iter().filter(|w| w.1 != 0) {
+                let granules = (lo / GRANULE_WORDS) as usize..(lo + n).div_ceil(GRANULE_WORDS) as usize;
+                for a in attr.get_mut(granules).into_iter().flatten() {
+                    *a = *a & !SLOW | bit;
+                }
+            }
+        };
+        mark(was, 0);
+        if can {
+            mark(now, SLOW);
+        }
+        can
+    }
+
     /// Holds [`CODE`] on the granules watched.
     fn mark_watched(&mut self) {
         for g in self.watched.iter().cloned().flatten() {

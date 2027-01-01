@@ -245,6 +245,16 @@ pub trait Blocks<B: C55xBus> {
         let _ = filter;
         self.run_blocks(core, bus, limit, edge)
     }
+
+    /// **Keeps data words from the blocks**: any access to one of the ranges `now`, `(first, count)`, is the
+    /// interpreter's, as a store to a watched one is ([`Blocks::watch`]); those of `was`, kept so before, are the
+    /// blocks' again. For a machine that lets a run go on past another master's writes to the core's memory. `false`,
+    /// with none of `now` kept, where the blocks' loads ask nothing of their words or a word lies outside the core's own
+    /// memory; so by default.
+    fn hold(&mut self, was: &[(u32, u32)], now: &[(u32, u32)]) -> bool {
+        let _ = (was, now);
+        false
+    }
 }
 
 /// The offers' cold filter, its state and rule the translator's. It refuses an offer before the translator's frame when
