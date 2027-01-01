@@ -15,6 +15,7 @@ import android.webkit.JsResult;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -22,6 +23,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.io.BufferedReader;
@@ -72,6 +74,12 @@ final class PageHost implements Core.Updates {
 
     /** The page has a phone running, for which the screen stays on, or none. */
     void screen(boolean on);
+
+    /** The page made a file for the person ({@link Documents#save}). */
+    void save(byte[] file);
+
+    /** A field of the page's asks for files ({@link Documents#choose}). */
+    void choose(ValueCallback<Uri[]> field, boolean many, String[] accepts);
   }
 
   final WebView web;
@@ -117,7 +125,12 @@ final class PageHost implements Core.Updates {
     s.setBlockNetworkLoads(true);
     WebViewCompat.addWebMessageListener(
         web, SHELL, OURS, (view, message, origin, mainFrame, proxy) -> {
-          String word = mainFrame ? message.getData() : null;
+          if (!mainFrame) return;
+          if (message.getType() == WebMessageCompat.TYPE_ARRAY_BUFFER) {
+            owner.save(message.getArrayBuffer());
+            return;
+          }
+          String word = message.getData();
           if (word == null) return;
           shell = proxy;
           if (word.startsWith(UPDATE)) {
@@ -240,7 +253,13 @@ final class PageHost implements Core.Updates {
     }
   }
 
-  private static final class Chrome extends WebChromeClient {
+  private final class Chrome extends WebChromeClient {
+    @Override
+    public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> field, FileChooserParams asked) {
+      owner.choose(field, asked.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE, asked.getAcceptTypes());
+      return true;
+    }
+
     /**
      * The page asks before it is left while a Nokia runs. Here it is never left: a link out opens in the browser, and
      * the page goes on. So the question is answered for the person, who would be asked at every link.

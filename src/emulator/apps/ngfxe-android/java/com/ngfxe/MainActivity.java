@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Insets;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -20,6 +21,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -266,6 +268,16 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   public void onUserInteraction() {
     super.onUserInteraction();
     if (screenOn) screen(true);
+  }
+
+  @Override
+  public void save(byte[] file) {
+    documents.save(file);
+  }
+
+  @Override
+  public void choose(ValueCallback<Uri[]> field, boolean many, String[] accepts) {
+    documents.choose(field, many, accepts);
   }
 
   @Override

@@ -12,11 +12,14 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
+import android.webkit.ValueCallback;
 import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -68,6 +71,10 @@ final class Documents implements Core.Files {
     /** Who waits for the place, where the shell itself asked. */
     final CompletableFuture<Uri> place;
 
+    /** The page's own field that waits for files, and what it takes ({@link FileNames#media}). */
+    ValueCallback<Uri[]> field;
+    String[] media = {};
+
     Question(String what, String name, CompletableFuture<Uri> place) {
       this.what = what;
       this.name = name;
@@ -115,6 +122,7 @@ final class Documents implements Core.Files {
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, q.what.equals("files"));
+        if (q.media.length > 0) i.putExtra(Intent.EXTRA_MIME_TYPES, q.media);
     }
     open.put(id, q);
     try {
@@ -145,6 +153,11 @@ final class Documents implements Core.Files {
     List<Uri> picked = data == null ? new ArrayList<>() : picked(data);
     if (q.place != null) {
       q.place.complete(picked.isEmpty() ? null : picked.get(0));
+      return;
+    }
+    if (q.field != null) {
+      // told even of nothing: a field that got no answer never opens again
+      q.field.onReceiveValue(picked.isEmpty() ? null : picked.toArray(new Uri[0]));
       return;
     }
     if (picked.isEmpty()) {
@@ -284,6 +297,39 @@ final class Documents implements Core.Files {
       Places.put(window.getApplicationContext(), path, to);
     }
     return Places.give(window.getApplicationContext(), from);
+  }
+
+  /** Files for a field of the page's (a picture for a message, a skin's outlines), which reads them itself. On the main
+   * thread. */
+  void choose(ValueCallback<Uri[]> field, boolean many, String[] accepts) {
+    Question q = new Question(many ? "files" : "file", "", null);
+    q.field = field;
+    q.media = FileNames.media(accepts);
+    show(--own, q);
+  }
+
+  /** A file the page made, for a place the person chooses: its name's length in four bytes, its name (UTF-8), what it
+   * holds (`@ngfxe/host-web`'s transport.ts, `shellSaves`). */
+  void save(byte[] file) {
+    COPIER.execute(
+        () -> {
+          try {
+            ByteBuffer b = ByteBuffer.wrap(file);
+            byte[] name = new byte[b.getInt()];
+            b.get(name);
+            File folder = new File(out, "page");
+            Sounds.delete(folder);
+            make(folder);
+            File at = new File(folder, FileNames.clean(new String(name, StandardCharsets.UTF_8)));
+            try (FileOutputStream o = new FileOutputStream(at)) {
+              o.write(file, b.position(), b.remaining());
+            }
+            say("Saved: " + written(at.getPath()));
+          } catch (IOException | RuntimeException e) {
+            String why = e.getMessage();
+            say(why == null ? "Android did not take the file." : why);
+          }
+        });
   }
 
   /** Where a file of this name goes, asked by the shell itself; null where the person says nowhere. Not on the main

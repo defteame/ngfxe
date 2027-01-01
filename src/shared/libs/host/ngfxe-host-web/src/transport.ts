@@ -90,7 +90,7 @@ export type ShellWord =
 
 /** The Android shell's own port, as the page has it. */
 interface ShellPort {
-  postMessage(word: ShellWord): void;
+  postMessage(message: ShellWord | ArrayBuffer): void;
   onmessage: ((ev: { data: unknown }) => void) | null;
 }
 
@@ -101,6 +101,15 @@ function shellPort(): ShellPort | null {
 /** Says `word` to the Android app's shell; to nobody elsewhere. */
 export function tellShell(word: ShellWord): void {
   shellPort()?.postMessage(word);
+}
+
+/** Gives the Android app's shell a file for a place the person chooses in Android's own picker: the name's length in
+ *  four bytes, the highest first, the name (UTF-8), what the file holds. */
+export async function shellSaves(name: string, file: Blob): Promise<void> {
+  const called = new TextEncoder().encode(name);
+  const length = new DataView(new ArrayBuffer(4));
+  length.setUint32(0, called.length);
+  shellPort()?.postMessage(await new Blob([length, called, file]).arrayBuffer());
 }
 
 /** Who hears a shell's words: its port has one listener. */

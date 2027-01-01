@@ -2,6 +2,8 @@
 package com.ngfxe;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 /** The names other apps give their documents, as names of files of ours. */
 final class FileNames {
@@ -29,5 +31,19 @@ final class FileNames {
       name = name.substring(0, MAX - end.length()) + end;
     }
     return name.isEmpty() ? "file" : name;
+  }
+
+  /**
+   * The types a picker shows alone, from what a field of the page's takes (an `accept`'s parts): pictures, sounds and
+   * films, which Android knows. None, and so every file, for anything else: it would be greyed out.
+   */
+  static String[] media(String[] accepts) {
+    List<String> types = new ArrayList<>();
+    for (String a : accepts) {
+      if (a.matches("(image|audio|video)/.+")) types.add(a);
+      // an end beside them is one of theirs (".png,image/png"); another type isn't
+      else if (!a.startsWith(".")) return new String[0];
+    }
+    return types.toArray(new String[0]);
   }
 }

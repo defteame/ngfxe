@@ -260,6 +260,15 @@ public final class ShellTest {
     same(true, longest.endsWith("n.nor"), "its end stays");
   }
 
+  static void testOnlyPicturesSoundsAndFilmsAreShownAlone() {
+    String[][] fields = {
+      {"image/*", "image/*"}, {".webp,.png,image/webp,image/png", "image/webp,image/png"}, {"audio/*,video/*,.amr", "audio/*,video/*"},
+      {"", ""}, {"*/*", ""}, {".jad,text/vnd.sun.j2me.app-descriptor", ""}, {".vcf,text/vcard", ""}, {".rtttl,.txt", ""},
+      {"image/png,application/zip", ""}
+    };
+    for (String[] f : fields) same(f[1], String.join(",", FileNames.media(f[0].split(","))), f[0]);
+  }
+
   static void testTwoFilesOfOneNameLieSideBySide() throws IOException {
     File folder = Files.createTempDirectory("ngfxe-names").toFile();
     try {
