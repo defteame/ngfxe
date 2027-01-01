@@ -183,6 +183,8 @@ describe("Start on an image of the registry not here", () => {
         "Couldn't download: the server answered 503",
       );
     });
+    // it may name an address, which breaks where the card ends
+    expect(row("V 01.10").querySelector("[data-failed]")).toHaveClass("wrap-anywhere");
     expect(row("V 01.10").querySelector("button[data-start-new]")).toBeEnabled();
     expect(row("V 01.10").querySelector("button[data-start-new]")).toHaveAccessibleName(
       /^Download and start a new phone instance from V 01\.10/,

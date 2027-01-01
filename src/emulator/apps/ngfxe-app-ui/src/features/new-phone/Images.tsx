@@ -217,7 +217,7 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
         </span>
       ) : null}
       {failed !== null ? (
-        <span className="text-note text-destructive/90" role="alert" data-failed="">
+        <span className="text-note wrap-anywhere text-destructive/90" role="alert" data-failed="">
           Couldn&apos;t download: {failed}
         </span>
       ) : null}
