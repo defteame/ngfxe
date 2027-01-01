@@ -285,15 +285,32 @@ pub fn write_atomic(path: &Path, tmp: &Path, bytes: &[u8]) -> Result<(), AtomicE
     r
 }
 
+/// What is said of a write that found no room. The page goes by these words (`storageWords.ts`) to say what helps.
+pub const NO_ROOM: &str = if cfg!(target_os = "android") {
+    "there is no room left on this device"
+} else {
+    "the disk is full"
+};
+
 /// Why the host refused a write, in a person's words.
 #[must_use]
 pub fn refusal(e: &io::Error) -> &'static str {
     match e.kind() {
-        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "the disk is full",
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => NO_ROOM,
         io::ErrorKind::ReadOnlyFilesystem => "the disk can't be written to",
         io::ErrorKind::PermissionDenied => "its folder can't be written to",
         io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => "its folder is gone",
         _ => "the disk refused it",
+    }
+}
+
+/// Why a file the person asked for was not written: [`NO_ROOM`] alone where there was none, else what `or` says of the
+/// file and the host's error.
+#[must_use]
+pub fn refused(e: &io::Error, or: impl FnOnce() -> String) -> String {
+    match refusal(e) {
+        NO_ROOM => NO_ROOM.to_owned(),
+        _ => or(),
     }
 }
 

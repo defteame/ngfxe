@@ -139,6 +139,9 @@ fn not_kept(why: &str, closing: bool) -> Notice {
     let why = said(why);
     Notice::error(if closing {
         format!("The phone's last changes could not be kept ({why}). It starts again as it was kept before them.")
+    } else if why == ngfxe_host::files::NO_ROOM {
+        // a snapshot finds no room either; the state is tried again by itself
+        format!("The phone's state could not be kept ({why}). Free some space, and it is kept again.")
     } else {
         format!("The phone's state could not be kept ({why}). Save a snapshot to keep this moment.")
     })
@@ -591,6 +594,15 @@ impl<E: Opens> Phone<E> {
     #[must_use]
     pub fn unkept_since(&self) -> Option<i64> {
         self.kept.unkept.as_ref().and_then(|u| u.since_unix)
+    }
+
+    /// Whether the last write was refused because the disk is full.
+    #[must_use]
+    pub fn finds_no_room(&self) -> bool {
+        self.kept
+            .unkept
+            .as_ref()
+            .is_some_and(|u| u.why == ngfxe_host::files::NO_ROOM)
     }
 
     /// What is small and kept with the die, as the session holds it now: the SIM card's contents, the clock at the time
@@ -1138,8 +1150,8 @@ mod tests {
     #[test]
     fn a_write_not_kept_is_said_once_tried_again_ever_later_and_its_end_said() {
         let mut u = None;
-        // the first refusal: one notice, which says how to keep the moment
-        let full = "the disk is full";
+        // the first refusal: one notice, which says what helps: room, where there is none, as a snapshot needs it too
+        let full = ngfxe_host::files::NO_ROOM;
         assert!(
             refused(&mut u, 1_000, Some(1_700_000_000), full, false),
             "the episode begins"
@@ -1149,7 +1161,12 @@ mod tests {
         assert!(n.error);
         assert_eq!(
             n.text,
-            "The phone's state could not be kept (the disk is full). Save a snapshot to keep this moment."
+            "The phone's state could not be kept (the disk is full). Free some space, and it is kept again."
+        );
+        // a browser's snapshot goes to the person's downloads, out of its full storage
+        assert_eq!(
+            not_kept(crate::refusals::browser("QuotaExceededError"), false).text,
+            "The phone's state could not be kept (this browser's storage is full). Save a snapshot to keep this moment."
         );
         assert_eq!(u.as_ref().and_then(|u| u.since_unix), Some(1_700_000_000));
         // the periodic writes wait, each wait twice the last up to the longest; the others go at once

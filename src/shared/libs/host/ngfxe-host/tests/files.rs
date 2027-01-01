@@ -152,6 +152,10 @@ fn a_refused_write_is_said_in_plain_words() {
     ] {
         assert_eq!(files::refusal(&Error::from(kind)), words);
     }
+    // of a file somebody asked for its name and the host's words are said too, but for want of room: that says all
+    let said = |kind| files::refused(&Error::from(kind), || "C:/a.zip: held by another program".to_owned());
+    assert_eq!(said(ErrorKind::StorageFull), "the disk is full");
+    assert_eq!(said(ErrorKind::Other), "C:/a.zip: held by another program");
 }
 
 #[test]

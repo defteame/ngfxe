@@ -34,10 +34,11 @@ use crate::verify::{self, VerifyError};
 /// # Errors
 /// The host's, naming the file.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    files::write_atomic(path, &files::process_tmp(path), bytes).map_err(|AtomicError { step, at, error: e }| match step
-    {
-        AtomicStep::Dir => format!("cannot create {}: {e}", at.display()),
-        AtomicStep::Write | AtomicStep::Rename => format!("cannot write {}: {e}", at.display()),
+    files::write_atomic(path, &files::process_tmp(path), bytes).map_err(|AtomicError { step, at, error: e }| {
+        files::refused(&e, || match step {
+            AtomicStep::Dir => format!("cannot create {}: {e}", at.display()),
+            AtomicStep::Write | AtomicStep::Rename => format!("cannot write {}: {e}", at.display()),
+        })
     })
 }
 

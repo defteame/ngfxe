@@ -175,13 +175,15 @@ impl Roots {
 /// skip, and its words).
 ///
 /// # Errors
-/// The host's; the message names the file.
+/// The host's; the message names the file, but for want of room ([`files::NO_ROOM`]).
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = files::sibling(path, ".tmp");
-    files::write_atomic(path, &tmp, bytes).map_err(|AtomicError { step, at, error: e }| match step {
-        AtomicStep::Dir => format!("cannot create {}: {e}", at.display()),
-        AtomicStep::Write => format!("cannot write {}: {e}", tmp.display()),
-        AtomicStep::Rename => format!("cannot rename {} to {}: {e}", tmp.display(), path.display()),
+    files::write_atomic(path, &tmp, bytes).map_err(|AtomicError { step, at, error: e }| {
+        files::refused(&e, || match step {
+            AtomicStep::Dir => format!("cannot create {}: {e}", at.display()),
+            AtomicStep::Write => format!("cannot write {}: {e}", tmp.display()),
+            AtomicStep::Rename => format!("cannot rename {} to {}: {e}", tmp.display(), path.display()),
+        })
     })
 }
 
@@ -205,19 +207,19 @@ pub fn keep_together(dir: &Path, files: &[(String, Vec<u8>)], adds: &[files::Add
 /// written whatever `from` allows, which stays as it is.
 ///
 /// # Errors
-/// The host's; the message names the file.
+/// The host's; the message names the file, but for want of room ([`files::NO_ROOM`]).
 pub fn copy_atomic(from: &Path, to: &Path) -> Result<(), String> {
     let tmp = files::sibling(to, ".tmp");
     let r = to
         .parent()
         .map_or(Ok(()), std::fs::create_dir_all)
-        .map_err(|e| format!("cannot create the folder of {}: {e}", to.display()))
+        .map_err(|e| files::refused(&e, || format!("cannot create the folder of {}: {e}", to.display())))
         .and_then(|()| {
             std::fs::copy(from, &tmp)
                 .and_then(|_| make_writable(&tmp))
                 // synced through a handle that may write (Windows flushes no file opened to read)
                 .and_then(|()| std::fs::OpenOptions::new().write(true).open(&tmp).and_then(|f| f.sync_all()))
-                .map_err(|e| format!("cannot copy {} to {}: {e}", from.display(), tmp.display()))
+                .map_err(|e| files::refused(&e, || format!("cannot copy {} to {}: {e}", from.display(), tmp.display())))
         })
         .and_then(|()| {
             std::fs::rename(&tmp, to).map_err(|e| format!("cannot rename {} to {}: {e}", tmp.display(), to.display()))

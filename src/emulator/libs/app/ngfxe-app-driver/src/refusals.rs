@@ -46,12 +46,13 @@ pub(crate) fn after_colon(why: &str) -> String {
 }
 
 /// What *Export phone instance* says of a running phone whose last changes were refused: the zip holds it as it was kept
-/// `ago` seconds ago.
+/// `ago` seconds ago. Where the disk is full (`full`) a snapshot finds no room either.
 #[must_use]
-pub(crate) fn exported_older(ago: i64) -> String {
+pub(crate) fn exported_older(ago: i64, full: bool) -> String {
     format!(
-        "Export holds this phone as last kept, {} s ago: what it did since could not be kept. Save a snapshot to keep it.",
-        ago.max(0)
+        "Export holds this phone as last kept, {} s ago: what it did since could not be kept. {} to keep it.",
+        ago.max(0),
+        if full { "Free some space" } else { "Save a snapshot" }
     )
 }
 
@@ -147,6 +148,13 @@ impl Refusals {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_export_as_last_kept_says_what_keeps_the_rest() {
+        let said = |full| exported_older(12, full);
+        assert!(said(false).ends_with("12 s ago: what it did since could not be kept. Save a snapshot to keep it."));
+        assert!(said(true).ends_with("could not be kept. Free some space to keep it."));
+    }
 
     #[test]
     fn a_browser_s_refusal_is_said_in_plain_words() {

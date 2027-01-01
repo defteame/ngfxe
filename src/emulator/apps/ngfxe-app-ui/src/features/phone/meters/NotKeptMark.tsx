@@ -10,7 +10,7 @@ import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 
 import type { SteadyStatus } from "../../../model/status/pulse";
-import { unsavedOf, unsavedWords } from "../../../model/status/storageWords";
+import { noRoom, unsavedOf, unsavedWords } from "../../../model/status/storageWords";
 import { hostCan } from "../../../store/can";
 import { useApp, useAppStore } from "../../../store/context";
 
@@ -22,9 +22,12 @@ export function NotKeptMark({ status, words: worded = true }: { status: SteadySt
   const downloads = useApp((s) => hostCan(s, "downloads"));
   const unsaved = unsavedOf(status, false);
   if (unsaved === null) return null;
-  // what keeps a moment meanwhile: a snapshot, which a browser downloads too; nothing does once the files are gone
-  const words =
-    unsavedWords(unsaved) + (unsaved.gone ? "" : ` Save a snapshot to ${downloads ? "download" : "keep"} this moment.`);
+  // what keeps a moment meanwhile: a snapshot, which a browser downloads too; room, where a snapshot finds none either;
+  // nothing does once the files are gone
+  const help = noRoom(unsaved)
+    ? " Free some space, and it is saved again."
+    : ` Save a snapshot to ${downloads ? "download" : "keep"} this moment.`;
+  const words = unsavedWords(unsaved) + (unsaved.gone ? "" : help);
   return (
     <Badge variant="warning" size="note" bare className="shrink-0" role="status" title={words} data-not-kept="">
       <button

@@ -414,7 +414,8 @@ fn walk(dir: &Path) -> Vec<(String, PathBuf)> {
 /// app closed mid-way leaves no truncated file, a phone's memory included). A linked folder inside is not followed; a
 /// link to a file is copied as its file.
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|e| format!("cannot create {}: {e}", to.display()))?;
+    std::fs::create_dir_all(to)
+        .map_err(|e| ngfxe_host::files::refused(&e, || format!("cannot create {}: {e}", to.display())))?;
     let entries = std::fs::read_dir(from).map_err(|e| format!("cannot read {}: {e}", from.display()))?;
     for e in entries.flatten() {
         let (src, dst) = (e.path(), to.join(e.file_name()));
@@ -473,7 +474,7 @@ fn zip_folder(dir: &Path, to: &Path, history: bool, first: &[(String, Vec<u8>)])
 
 /// [`zip_folder`]'s archive written into the new file `at`.
 fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -> Result<(), String> {
-    let refused = |e: std::io::Error| format!("{}: {e}", at.display());
+    let refused = |e: std::io::Error| ngfxe_host::files::refused(&e, || format!("{}: {e}", at.display()));
     if let Some(parent) = at.parent() {
         std::fs::create_dir_all(parent).map_err(refused)?;
     }
@@ -1708,10 +1709,10 @@ impl Core {
             .phone
             .as_ref()
             .filter(|p| super::slash(&dir) == p.dir())
-            .and_then(|p| p.unkept_since());
-        if let Some(since) = since {
+            .and_then(|p| Some((p.unkept_since()?, p.finds_no_room())));
+        if let Some((since, full)) = since {
             let now = i64::try_from(folders::unix_now()).unwrap_or(0);
-            self.notice(Notice::error(crate::refusals::exported_older(now - since)));
+            self.notice(Notice::error(crate::refusals::exported_older(now - since, full)));
         }
         let (me, req) = (self.me.clone(), self.serving);
         let dialogs = std::sync::Arc::clone(&self.dialogs);
@@ -1974,5 +1975,18 @@ mod tests {
         assert_eq!(zip_folder(&p, &to, true, &[]).unwrap_err(), NO_MEMORY);
         assert_eq!(std::fs::read(&to).unwrap(), was);
         assert_eq!(std::fs::read_dir(d.join("out")).unwrap().count(), 1);
+    }
+
+    /// No room for an export: said in words, without a path of the app's own or the system's number.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_export_that_finds_no_room_says_just_that() {
+        let scratch = TempDir::new("native-files-full").unwrap();
+        let p = scratch.path().join("ab12-x");
+        std::fs::create_dir_all(p.join(folder::MEDIA_DIR)).unwrap();
+        std::fs::write(p.join(folder::MEDIA_DIR).join(folder::NOR_FILE), b"die").unwrap();
+        // a file that is always full
+        let r = zip_into(&p, Path::new("/dev/full"), false, &[]);
+        assert_eq!(r, Err("the disk is full".to_owned()));
     }
 }

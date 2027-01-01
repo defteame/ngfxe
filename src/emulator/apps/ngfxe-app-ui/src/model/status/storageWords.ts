@@ -25,6 +25,13 @@ export interface Unsaved {
   gone: boolean;
 }
 
+/** Why, where there is no room: the core's words (`ngfxe-host`'s `NO_ROOM`), of a computer's disk and of a device. Not a
+ *  browser's: a snapshot leaves its storage as a download. */
+const NO_ROOM: readonly string[] = ["the disk is full", "there is no room left on this device"];
+
+/** Whether a snapshot would find no room either. */
+export const noRoom = (u: Unsaved): boolean => !u.gone && NO_ROOM.includes(u.why);
+
 /** Whether a running phone isn't being saved now: by what its status says, or the storage's silence (`silent`); null
  *  while it is saved. */
 export function unsavedOf(status: { not_kept?: string; files_gone?: boolean }, silent: boolean): Unsaved | null {

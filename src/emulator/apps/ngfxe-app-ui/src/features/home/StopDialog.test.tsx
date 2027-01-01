@@ -471,6 +471,25 @@ describe("Stop's dialog", () => {
     expect(h.store.getState().phone).toBeNull();
   });
 
+  // a computer's words, and a device's
+  it.each(["the disk is full", "there is no room left on this device"])(
+    "says to free some space where %s: a snapshot finds no room there either",
+    async (why) => {
+      const t = refusing({ tickMs: 20, desktop: true }, false);
+      t.refusal.why = why;
+      await phone("phone:everyday", { tickMs: 20, desktop: true }, t.core);
+      await waitFor(() => {
+        expect(document.querySelector("[data-not-kept]")).toHaveAttribute(
+          "title",
+          `This phone isn't being saved (${why}). Free some space, and it is saved again.`,
+        );
+      });
+      expect(within(await asked(person())).getByRole("alert")).toHaveTextContent(
+        `This phone isn't being saved (${why}). Free some space first to keep it.`,
+      );
+    },
+  );
+
   it("offers the export first for a phone whose files the browser deleted, then stopping without it", async () => {
     const t = refusing({ tickMs: 20 }, true);
     t.refusal.gone = true;

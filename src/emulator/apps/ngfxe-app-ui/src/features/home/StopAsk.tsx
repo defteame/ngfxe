@@ -21,7 +21,7 @@ import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import { focusRoom } from "@ngfxe/ui-kit/focus-room";
 import { pointerLast } from "@ngfxe/ui-kit/open-focus";
 import { hasPowerKey } from "../../model/skin/keys";
-import { unsavedOf, unsavedWords, type Unsaved } from "../../model/status/storageWords";
+import { noRoom, unsavedOf, unsavedWords, type Unsaved } from "../../model/status/storageWords";
 import { hostCan } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
@@ -230,6 +230,7 @@ function StopDialog({ focusBack }: StopAskProps) {
         ) : unsaved !== null ? (
           <Callout variant="warning" role="alert" className="shrink-0" data-stop-unsaved="">
             {unsavedWords(unsaved)}
+            {noRoom(unsaved) ? " Free some space first to keep it." : null}
           </Callout>
         ) : null}
         {switching ? (

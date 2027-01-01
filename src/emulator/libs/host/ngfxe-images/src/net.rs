@@ -21,6 +21,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use ngfxe_host::files;
 pub use ngfxe_http::Trust;
 
 const CONNECT: Duration = Duration::from_secs(15);
@@ -251,7 +252,7 @@ impl Client {
         progress: &mut dyn FnMut(Progress),
         cancel: &AtomicBool,
     ) -> Result<(), NetError> {
-        let io = |e: std::io::Error| NetError::Io(format!("{}: {e}", part.display()));
+        let io = |e: std::io::Error| NetError::Io(files::refused(&e, || format!("{}: {e}", part.display())));
         if let Some(dir) = part.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
         }

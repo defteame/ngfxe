@@ -865,7 +865,7 @@ async fn zipped(w: &Shared, key: &str, history: bool) -> Result<(), String> {
         zip.given(w).await?;
         if let Some(since) = unkept_since {
             let ago = now_unix().saturating_sub(since);
-            notice(w, Notice::error(crate::refusals::exported_older(ago)));
+            notice(w, Notice::error(crate::refusals::exported_older(ago, false)));
         }
         return Ok(());
     }

@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use ngfxe_app_model::store::layout::SKIN_DRAFT_FILE;
 use ngfxe_app_proto::protocol::{SkinDraft, SkinDraftDoc};
+use ngfxe_host::files;
 use ngfxe_skin::v5::{Folder, MANIFEST};
 
 use super::folders;
@@ -113,7 +114,9 @@ fn swap(
         if replaced {
             let _ = rename(&old, &target);
         }
-        return Err(format!("cannot write into {}: {e}", target.display()));
+        return Err(files::refused(&e, || {
+            format!("cannot write into {}: {e}", target.display())
+        }));
     }
     if replaced {
         let _ = std::fs::remove_dir_all(&old);
@@ -123,15 +126,18 @@ fn swap(
 
 /// Writes each file of `contents` under the new folder `to`, synced.
 fn write_folder(to: &Path, contents: &[(&str, &[u8])]) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|e| format!("cannot create {}: {e}", to.display()))?;
+    let create = |at: &Path| {
+        std::fs::create_dir_all(at).map_err(|e| files::refused(&e, || format!("cannot create {}: {e}", at.display())))
+    };
+    create(to)?;
     for (n, bytes) in contents {
         let path = to.join(n);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+            create(parent)?;
         }
         std::fs::File::create(&path)
             .and_then(|mut f| f.write_all(bytes).and_then(|()| f.sync_all()))
-            .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+            .map_err(|e| files::refused(&e, || format!("cannot write {}: {e}", path.display())))?;
     }
     Ok(())
 }
