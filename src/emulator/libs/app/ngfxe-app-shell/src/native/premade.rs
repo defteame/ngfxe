@@ -102,14 +102,28 @@ pub struct Settings<'a> {
     pub change: Option<&'a RegistryChange>,
 }
 
-/// Why a fetch failed: the network's own message (it names the address), this computer's alone (another die of its
-/// build kept: no registry's doing), else with the registry's.
+/// Why a fetch failed, for the person: the server or the folder, and what is wrong in words, never the system's error;
+/// this computer's alone (another die of its build kept: no registry's doing) without the registry's name.
 fn why(e: &FetchError, source: &Source) -> String {
-    match e {
-        FetchError::Net(n) => n.to_string(),
-        FetchError::AnotherDie { .. } => e.to_string(),
-        other => format!("{source}: {other}"),
-    }
+    let said = match e {
+        FetchError::AnotherDie { .. } | FetchError::Net(NetError::Io(_) | NetError::Cancelled) => return e.to_string(),
+        FetchError::Net(NetError::Unreachable { .. }) => "the server doesn't answer".to_owned(),
+        FetchError::Net(NetError::Status { status: 404, .. }) => "nothing at this address (404)".to_owned(),
+        FetchError::Net(NetError::Status { status, .. }) => format!("the server answered {status}"),
+        FetchError::Net(NetError::TooLarge { limit, .. }) => format!("more than {limit} bytes"),
+        // a certificate refused is not the connection's doing
+        FetchError::Net(NetError::Transport { why, .. }) if why.contains("certificate") => why.clone(),
+        FetchError::Net(NetError::Transport { .. }) => "no connection to the server".to_owned(),
+        FetchError::Listing(why) if why.contains("is not JSON") => "no registry at this address".to_owned(),
+        FetchError::Io(_) => match source {
+            Source::Dir(p) if p.parent().is_some_and(|d| !d.is_dir()) => "no such folder".to_owned(),
+            Source::Dir(p) if !p.exists() => "no registry in this folder".to_owned(),
+            Source::Dir(_) => "its files can't be read".to_owned(),
+            Source::Http(_) => return e.to_string(),
+        },
+        other => other.to_string(),
+    };
+    format!("{}: {said}", host_of(source))
 }
 
 /// One registry as it is asked.
@@ -1115,6 +1129,62 @@ impl Premade {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ngfxe_testkit::scratch::TempDir;
+
+    /// A registry that cannot be read says so in words: the server's name or the folder, no address whole, no system's
+    /// number.
+    #[test]
+    fn a_registry_not_read_is_said_in_words() {
+        let client = Client::new();
+        let words = |address: &str| {
+            let source = Source::parse(address).unwrap();
+            why(
+                &store::fetch_listing(&client, &source, Reads::ONE).expect_err("nothing there"),
+                &source,
+            )
+        };
+        let scratch = TempDir::new("premade-words").unwrap();
+        let d = scratch.path();
+        let at = d.display().to_string();
+        assert_eq!(
+            words(&format!("{at}/nonsense")),
+            format!("{at}/nonsense: no such folder")
+        );
+        assert_eq!(words(&at), format!("{at}: no registry in this folder"));
+        std::fs::write(d.join("registry.json"), "<html>").unwrap();
+        assert_eq!(words(&at), format!("{at}: no registry at this address"));
+        // a port nothing listens on any more
+        let port = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        assert_eq!(
+            words(&format!("http://127.0.0.1:{port}/images/")),
+            format!("127.0.0.1:{port}: the server doesn't answer")
+        );
+        let url = || "https://r.example/images/registry.json".to_owned();
+        let source = Source::parse(&url()).unwrap();
+        let net = |e| why(&FetchError::Net(e), &source);
+        let broken = |why: &str| NetError::Transport {
+            url: url(),
+            why: why.to_owned(),
+        };
+        assert_eq!(
+            net(broken("io: Connection reset by peer (os error 104)")),
+            "r.example: no connection to the server"
+        );
+        assert_eq!(
+            net(broken("io: invalid peer certificate: Expired")),
+            "r.example: io: invalid peer certificate: Expired"
+        );
+        assert_eq!(
+            net(NetError::Status {
+                url: url(),
+                status: 404
+            }),
+            "r.example: nothing at this address (404)"
+        );
+    }
 
     /// The kept list's `manifest` never holds an image of a lay of its own: an app from before them reads the same file,
     /// and would judge it by its one pair, or take one of two media for one of one medium and install its NOR alone.
@@ -1149,7 +1219,7 @@ mod tests {
             at: Source::parse("https://files.example/registry.json").unwrap(),
             sequence: None,
         };
-        let scratch = ngfxe_testkit::scratch::TempDir::new("premade-kept").expect("a scratch directory");
+        let scratch = TempDir::new("premade-kept").expect("a scratch directory");
         let (dir, url) = (Some(scratch.path()), "https://files.example/registry.json");
         write_kept(dir, url, &loaded);
         let bytes = std::fs::read(kept_path(scratch.path(), url)).unwrap();

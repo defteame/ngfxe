@@ -168,6 +168,19 @@ impl Registries {
         self.ngfxe_mut().enabled = Some(on);
     }
 
+    /// Whether `url` can be a registry's address here. A phone or tablet (`device`) has no folder a person would type: an
+    /// address without `https://` is a slip there.
+    ///
+    /// # Errors
+    /// Why not.
+    fn addressed(url: &str, device: bool) -> Result<(), String> {
+        let secure = url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"));
+        if device && !secure {
+            return Err("A registry's address begins with https://".to_owned());
+        }
+        Source::parse(url).map(|_| ())
+    }
+
     /// A registry added last, on: its address, and the key its index must be signed by (hex; empty: the key it is first
     /// signed by is pinned). `ngfxe`: ngfxe's own address, which is not added again.
     ///
@@ -175,7 +188,7 @@ impl Registries {
     /// An address that reads as none, one already listed, or a key that is not one.
     pub fn add(&mut self, url: &str, key: &str, ngfxe: &str) -> Result<(), String> {
         let url = url.trim();
-        Source::parse(url)?;
+        Self::addressed(url, cfg!(target_os = "android"))?;
         if url == ngfxe || self.find(url).is_some() {
             return Err(format!("{url} is listed already"));
         }
@@ -276,6 +289,30 @@ impl Registries {
 mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
+
+    #[test]
+    fn a_device_takes_no_address_without_https() {
+        let ok = |url, device| Registries::addressed(url, device).is_ok();
+        for url in [
+            "nonsense",
+            "r.example",
+            "/sdcard/images",
+            "file:///sdcard/images",
+            "http://r.example/",
+        ] {
+            assert!(!ok(url, true), "{url}");
+            assert!(
+                ok(url, false),
+                "{url}: a computer's folder, or its own network's server"
+            );
+        }
+        assert!(ok("https://r.example/", true) && ok("HTTPS://r.example/", true));
+        assert!(!ok("https:///images", true), "no host");
+        assert_eq!(
+            Registries::addressed("nonsense", true).unwrap_err(),
+            "A registry's address begins with https://"
+        );
+    }
 
     #[test]
     fn ngfxe_is_listed_once_off_until_chosen_and_the_others_are_added_moved_and_removed() {
