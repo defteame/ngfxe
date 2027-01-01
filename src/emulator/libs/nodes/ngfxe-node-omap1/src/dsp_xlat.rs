@@ -18,7 +18,9 @@
 //!
 //! **Code** the MPU loads reaches the blocks as it reaches the core's decoded bundles: by the words of the subsystem's RAM
 //! it wrote, by the unit's changed entries, by the program's own clear of the cache (`Fab::dsp_sees`). What the DSP's own
-//! DMA lays in that RAM reaches them after each of its moves (`Fab::dsp_sees_dma`).
+//! DMA lays in that RAM reaches them after each of its moves (`Fab::dsp_sees_dma`). Code outside that RAM the MPU may write
+//! until the DSP gets there, so no block takes it in ahead, over a branch, a call or a return
+//! ([`C55xBus::UNTOLD_CODE`]).
 
 use alloc::boxed::Box;
 use alloc::string::String;

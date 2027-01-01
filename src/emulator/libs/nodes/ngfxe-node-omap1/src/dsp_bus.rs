@@ -653,6 +653,11 @@ impl C55xBus for Fab {
         ..CoreFacts::REFERENCE
     };
 
+    /// Everything outside the subsystem: the MPU writes there past the core, and the program clears its cache
+    /// \[C:doc: SPRU890A §4.6.2\]. What is written into the subsystem's RAM the core is told (`Fab::dsp_sees`,
+    /// `Fab::dsp_sees_dma`).
+    const UNTOLD_CODE: Option<u32> = Some(RAM);
+
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         self.rows_fetched(addr & 0xFF_FFFF, (addr & 0xFF_FFFF) + buf.len() as u32);
         let mut n = 0;

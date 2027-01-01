@@ -13,8 +13,10 @@
 //! - **Blocks** run until a bundle they cannot translate (the block ends before it), a flow change they cannot follow
 //!   (an exit with the new pc), or [`FrontOptions::max_bundles`]. An unconditional branch or call to a static target
 //!   outside the block is followed (a superblock), and so is the return from a followed call, the two words it saved
-//!   checked. **Loops run inside the block**: a single repeat over its bundle, a block repeat over its body; a block
-//!   entered inside a loop exits at the loop's end to its start.
+//!   checked; not one to code that changes untold ([`C55xBus::UNTOLD_CODE`]), which the core would first look at when it
+//!   gets there: it has a block of its own, compared with the memory then. **Loops run inside the block**: a single
+//!   repeat over its bundle, a block repeat over its body; a block entered inside a loop exits at the loop's end to its
+//!   start.
 //! - **Pairs** are decided at translation: each member's writes are held, the second reads the registers before the
 //!   pair plus the first's address-phase writes, and a register or status bit both write is the interpreter's.
 //!   **Soft-dual packets** (`L3-SD-FAMILY`) form both addresses from the registers before the packet. **A paired
@@ -320,7 +322,8 @@ pub fn translate<B: C55xBus>(
             }
             Ok(Next::Goto(target)) => {
                 // an unconditional static branch or call: the block goes on at its target, unless the target is
-                // already in the block (a loop by branches, which the dispatcher runs) or a single repeat waits
+                // already in the block (a loop by branches, which the dispatcher runs), its code may change untold or a
+                // single repeat waits
                 ranges.push((bd.a.pc, bd.end));
                 if let Some(c) = t.bundle.call_push.take() {
                     t.rets.push(c);
@@ -329,7 +332,8 @@ pub fn translate<B: C55xBus>(
                     t.rets.pop();
                 }
                 let back = target == lo || ranges.iter().any(|&(a, _)| a == target);
-                if back || t.b.known(Field::LOOP_CTX).is_none_or(|c| c & i64::from(SINGLE) != 0) {
+                let untold = B::UNTOLD_CODE.is_some_and(|from| target >= from);
+                if back || untold || t.b.known(Field::LOOP_CTX).is_none_or(|c| c & i64::from(SINGLE) != 0) {
                     t.bundle.fetch.fill_cycles = None;
                     t.b.exit_with(ExitKind::End, Val::C(i64::from(target)), |_| {});
                     end = if back {

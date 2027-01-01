@@ -173,8 +173,10 @@ Staying exact:
   state the interpreter would leave.
 - Blocks keep every count that is state: the bus's reads and writes, the cycles, the instruction cache.
 - A block that may meet an event is capped at the step's edge, so its accesses fall in the interpreter's step.
-- A write to code drops the blocks over it. The time at which a block arrives from a compiler thread never changes
-  the state.
+- A write to code drops the blocks over it. The DSP of an application engine isn't told of writes to its code outside
+  its own RAM. It sees them after its program clears its cache, as the code stands when it first runs again. So no
+  block goes on into such code over a branch, a call or a return (`C55xBus::UNTOLD_CODE`). The time at which a block
+  arrives from a compiler thread never changes the state.
 - A bundle calls the coprocessor once, after every guard and before any write. A side exit cannot repeat the call.
   The node owns the coprocessor state.
 - Blocks kept across a load or power-on must pass new checks on first entry. The translator hashes the bytes again

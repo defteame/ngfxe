@@ -660,6 +660,46 @@ fn a_cache_clear_shows_the_dsp_the_code_the_mpu_loaded() {
     }
 }
 
+/// A program that clears its cache, waits for a word of the MPU's in the SDRAM and only then calls the function at the byte
+/// address `0x100080`, whose AR1 it stores at [`TICKS`]; once the word is 0 again it begins anew.
+const WAITS_TO_CALL: &[u8] = &[
+    0x46, 0x52, // BCLR C54CM
+    0x46, 0xD7, // BSET CACLR
+    0xA9, 0x31, 0x08, 0x00, 0x10, // MOV *(#080010h), AR1
+    0x04, 0x09, 0xF8, // BCC to the MOV, AR1 == #0
+    0x6C, 0x10, 0x00, 0x80, // CALL #100080h
+    0xC9, 0x31, 0x00, 0x02, 0x00, // MOV AR1, *(#000200h)
+    0xA9, 0x31, 0x08, 0x00, 0x10, // MOV *(#080010h), AR1
+    0x04, 0x19, 0xF8, // BCC to the MOV, AR1 != #0
+    0x06, 0xFF, 0xE2, // B to the BSET
+];
+
+/// The MPU writes a function while the DSP, its cache cleared, still waits for the word that it is there. The DSP gets to
+/// the function after the write and runs what the MPU wrote, with its blocks as without: none of them takes the
+/// function in when the wait begins. Ten functions one after another, each written over the one before.
+#[test]
+fn code_written_while_the_dsp_waits_for_it_runs_as_it_stands() {
+    for on in [false, true] {
+        let mut n = node_with(WAITS_TO_CALL, 8, true);
+        n.set_dsp_xlat(on).unwrap();
+        // MOV #1, AR1 and RET: with no conversion an instruction's 32 bits have the MPU's value
+        poke(&mut n, SDRAM_BASE + 0x80, 0x4804);
+        poke(&mut n, SDRAM_BASE + 0x82, 0x3C19);
+        for k in 2..12 {
+            // the wait's blocks are made, and run
+            let t = n.now().0;
+            run(&mut n, Time(t + ms(1).0));
+            // MOV #k, AR1 in the last one's place, then the word
+            poke(&mut n, SDRAM_BASE + 0x82, 0x3C09 | k << 4);
+            poke(&mut n, COUNT, 1);
+            run(&mut n, Time(t + 2 * ms(1).0));
+            assert_eq!(half(&n, TICKS).swap_bytes(), k, "function {k}, blocks {on}");
+            poke(&mut n, COUNT, 0);
+        }
+        assert!(!on || blocks_entered(&n) > 1_000, "{:?}", n.dsp_xlat_report());
+    }
+}
+
 /// A function in the subsystem's RAM that the DSP has called often, its block made: the DSP's DMA lays another over it,
 /// and the next call runs that.
 #[test]

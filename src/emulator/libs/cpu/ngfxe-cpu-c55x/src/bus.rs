@@ -63,6 +63,13 @@ pub trait C55xBus: StepCrossing {
     /// the instruction cache is the interpreter's.
     const PLAIN_FETCH: Option<(u32, u32, u32)> = None;
 
+    /// **Where code changes untold**: from this program byte address on, another master may write code without the core
+    /// being told ([`ngfxe_emu_core::Processor::invalidate_code`]), and the program's own clear of its cache (CACLR)
+    /// shows it the new code. The core decodes such code when it first runs it after the clear. So a translator's block
+    /// may not take it in ahead, over a branch, a call or a return: what the block waits for before it gets there may
+    /// be that very write. `None` by default: every write of code reaches the core.
+    const UNTOLD_CODE: Option<u32> = None;
+
     /// Whether [`C55xBus::CORE`]'s MMRs are in every main data page ([`crate::facts::MmrPages::Every`]). The core
     /// branches on this constant before forming a data address (`crate::exec`'s `data_ea!`), so with the reference's
     /// fact it uses [`crate::exec::Ea::data_in`] with no branch.
