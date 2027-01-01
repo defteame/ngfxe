@@ -229,7 +229,7 @@ const listeners = new Set<() => void>();
 /** The window's size as the page is laid out in it: the root's client box (never the visual viewport's: a pinch-zoom,
  *  the on-screen keyboard and the browser's own bars leave it as it is), the window's own only where the page has no
  *  layout, as in a test's document. */
-function windowSize(win: Window): { width: number; height: number } {
+export function windowSize(win: Window): { width: number; height: number } {
   const root = win.document.documentElement;
   return {
     width: root.clientWidth > 0 ? root.clientWidth : win.innerWidth,

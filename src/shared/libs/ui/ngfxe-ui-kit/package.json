@@ -22,6 +22,7 @@
     "./HueSwatch": "./src/HueSwatch.tsx",
     "./ThemeProvider": "./src/ThemeProvider.tsx",
     "./tokens": "./src/tokens.ts",
+    "./moved-press": "./src/moved-press.ts",
     "./tap": "./src/tap.ts",
     "./snug-scroll": "./src/snug-scroll.ts",
     "./focus-room": "./src/focus-room.ts",

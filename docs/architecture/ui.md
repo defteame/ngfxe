@@ -919,6 +919,10 @@ phone's window the card is as tall in every state, so the phone above it keeps i
 The phone never moves under a finger or a pressed mouse button. What would move it waits until its keys have been let
 alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`).
 
+A press counts for the button that it went down on, also where the device's keyboard comes or goes meanwhile and the page
+is laid out anew (the kit's `moved-press.ts`). A finger or a mouse that slides off its button still gives the press up, and
+the phone's keys and a list that scrolls are as they were.
+
 What the page says of the phone has one place, the same for every phone: a strip at the stage's foot, over the bar on a
 phone's window and over the status bar on a larger one (`stage/NoteStrip.tsx`). It never lies over the bar. One message
 is seen at a time: the phone's state (off, its battery empty, its card being changed, its files not coming), then what it

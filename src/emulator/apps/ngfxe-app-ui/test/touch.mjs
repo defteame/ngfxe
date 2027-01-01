@@ -564,6 +564,56 @@ export async function touchApp({ page, url, devices: ids, shots }) {
           keyMap,
         },
       );
+      // a press on Save while the device's keyboard comes or goes, as Android lays the page out in the room that is
+      // left: Save stands elsewhere as the finger (the mouse) lifts, and it counts all the same, once; a finger that
+      // slid off it gives it up
+      const nameField = `${sheetMenu} input[name="snapshot_name"]`;
+      const save = `${sheetMenu} [data-section-body="snapshots"] button[type="submit"]`;
+      const room = (left) =>
+        p.send("Emulation.setDeviceMetricsOverride", { ...dev.viewport, height: dev.viewport.height - left });
+      const KEYBOARD = 310;
+      const saves = async (name, { from, to, by, slid = 0 }) => {
+        await room(from);
+        await sleep(500);
+        await openMenu();
+        await tab("snapshots");
+        const counted = () => p.eval(`Object.values(window.__ngfxe.state().snapshotsOf).flat().length`);
+        await p.eval(`(() => { const f = document.querySelector('${nameField}'); f.focus(); f.select(); })()`);
+        await p.send("Input.insertText", { text: name });
+        const at = await touchTarget(p, save);
+        await sleep(300);
+        const was = await counted();
+        const mouse = (type, y) =>
+          p.send("Input.dispatchMouseEvent", { type, x: at.x, y, button: "left", clickCount: 1 });
+        const finger = (type, y) =>
+          p.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [fingerAt(at.x, y)] });
+        if (by === "mouse") await mouse("mousePressed", at.y);
+        else await finger("touchStart", at.y);
+        await room(to);
+        await sleep(300);
+        if (slid !== 0) await finger("touchMove", at.y + slid);
+        if (by === "mouse") await mouse("mouseReleased", at.y);
+        else await finger("touchEnd");
+        await sleep(700);
+        const now = await p.eval(`(() => {
+          const r = document.querySelector('${save}')?.getBoundingClientRect();
+          return r ? { top: r.top, bottom: r.bottom, left: document.querySelector('${nameField}').value } : null;
+        })()`);
+        const away = now !== null && (at.y < now.top || at.y > now.bottom);
+        const n = (await counted()) - was;
+        row(`Snapshots: ${name}`, away && (slid === 0 ? n === 1 && now.left === "" : n === 0), {
+          away,
+          saved: n,
+          now,
+          at,
+        });
+      };
+      await saves("Save as the keyboard comes", { from: 0, to: KEYBOARD, by: "finger" });
+      await saves("Save as the keyboard goes", { from: KEYBOARD, to: 0, by: "finger" });
+      await saves("Save by the mouse as the keyboard goes", { from: KEYBOARD, to: 0, by: "mouse" });
+      await saves("slid off Save as the keyboard goes", { from: KEYBOARD, to: 0, by: "finger", slid: 40 });
+      await room(0);
+      await sleep(800);
       // back to Actions once the sheet has risen again (a tap on a moving tab may miss it)
       await openMenu();
       await sleep(600);

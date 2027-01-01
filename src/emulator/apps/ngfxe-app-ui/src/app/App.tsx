@@ -11,6 +11,7 @@ import { Suspense, useEffect, useState } from "react";
 
 import { MODAL } from "@ngfxe/ui-kit/components/surface";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+import { keepPresses } from "@ngfxe/ui-kit/moved-press";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { host, inDesktop } from "../core/env";
 import { flagOn, pageEnv, pageFlags } from "../core/flags";
@@ -208,6 +209,8 @@ function AppBody() {
     window.scrollTo(0, 0);
   }, [running]);
   useEffect(() => installKeys(store, core), [store, core]);
+  // the phone's keys act as a finger comes down, and an iPhone's tick is the stage's own (`TapArea`)
+  useEffect(() => keepPresses("[data-key], [data-tap-tick]"), []);
   // the app's opt-in counts: watched where the page's environment names ngfxe's gateway, sent while turned on
   useEffect(() => {
     const url = countsUrl(pageEnv()?.internet?.relay);
