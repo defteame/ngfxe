@@ -15,7 +15,7 @@
 //! | `+0x8C`, `+0x90` | unencrypted range 1: the PPM window base on plaintext-PPM builds (six values over 30 images) |
 //! | `+0x94`, `+0x98` | unencrypted range 2 |
 //! | `+0x9C` | `FFFFFFFF` |
-//! | `+0xFC` | the inclusive last MCU byte ([`crate::span`]); `0x0299C6B2` or `FFFFFFFF` on 17/100 builds |
+//! | `+0xFC` | the inclusive last MCU byte ([`crate::span`]); `0x0299C6B2` or `FFFFFFFF` on 17/100 builds, zero on the Series 30 builds before 5.60 |
 //! | `+0x100` | the entry `B` ([`crate::entry`]) |
 
 use ngfxe_bytes::endian::{be_u16, be_u32, bytes_at};

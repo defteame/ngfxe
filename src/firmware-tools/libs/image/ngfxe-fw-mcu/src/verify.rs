@@ -6,7 +6,7 @@
 //!
 //! | oracle | verdict |
 //! |---|---|
-//! | end pointer | `Pass` when `BE32(+0xFC)` addresses the image's last byte (83/100 builds); `NotApplicable` for the two absent forms, the constant `0x0299C6B2` (13/100) and `FFFFFFFF` (4/100); `Fail` for any other value (the field lies above the crypt start, so a wrong key scrambles it) |
+//! | end pointer | `Pass` when `BE32(+0xFC)` addresses the image's last byte (83/100 builds); `NotApplicable` for the three absent forms, the constant `0x0299C6B2` (13/100), `FFFFFFFF` (4/100) and zero (the Series 30 builds before 5.60); `Fail` for any other value (the field lies above the crypt start, so a wrong key scrambles it) |
 //! | MCU checksum | the closed-interval sum ([`crate::checksum`]): `Pass` on a match; `NotApplicable` for a stored `FFFF` (never programmed, two 2002 builds); `Fail` on a mismatch or an image whose entry word is not a branch |
 //! | banner | the identity block ([`crate::ident`]) over the MCU span: `Pass` when one is found; `Unverifiable` otherwise (a grammar that does not know a build's banner proves nothing either way) |
 //! | ROM digest | a WD2 core's digest table ([`crate::wd2`]) over the core as the CPU reads it, the deciphered window and the plaintext above it: `Fail` when an entry the core holds matches under no map that places it (a wrong key scrambles the window the core entry covers); `Pass` when none fails and one that matches covers deciphered bytes; `NotApplicable` with no table or no map, for an entry no map places within the core, when no matching entry covers the window (a digest over plaintext alone proves nothing of the key), and for an image with no window or a base other than 0; `Unverifiable` when the core cannot be read |
@@ -20,8 +20,8 @@ use crate::ident::identify;
 use crate::span::mcu_span;
 use crate::wd2::{self, Reading};
 
-/// The two values `+0xFC` holds on builds without an end pointer.
-pub const END_POINTER_ABSENT: [u32; 2] = [0x0299_C6B2, 0xFFFF_FFFF];
+/// The three values `+0xFC` holds on builds without an end pointer.
+pub const END_POINTER_ABSENT: [u32; 3] = [0x0299_C6B2, 0xFFFF_FFFF, 0];
 
 /// The end-pointer verdict of the decrypted image `image` whose offset 0 lies at `base`.
 #[must_use]
@@ -144,6 +144,7 @@ mod tests {
         assert_eq!(end_pointer(&image(BASE + 0x1FF, 0), BASE), Verdict::Pass);
         assert_eq!(end_pointer(&image(0x0299_C6B2, 0), BASE), Verdict::NotApplicable);
         assert_eq!(end_pointer(&image(0xFFFF_FFFF, 0), BASE), Verdict::NotApplicable);
+        assert_eq!(end_pointer(&image(0, 0), BASE), Verdict::NotApplicable);
         assert_eq!(end_pointer(&image(0x1234_5678, 0), BASE), Verdict::Fail);
         assert_eq!(end_pointer(&[0u8; 16], BASE), Verdict::Fail);
     }
