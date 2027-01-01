@@ -167,8 +167,9 @@ impl Unlisted {
         found.into_iter().find(|u| same_type(u.product.designator, designator))
     }
 
-    /// The build no product lists that the build id `id` (`rh20-v0515`) names; `None` for a registered build's id, or
-    /// an id of no modelled product's.
+    /// The build no product lists that the build id `id` (`rh20-v0515`) names, or one registered by its name alone,
+    /// which is made the same way (the 3220's 04.94); `None` for the id of a build registered with its files
+    /// ([`crate::recipe::pinned`]), or an id of no modelled product's.
     #[must_use]
     pub fn by_id(id: &str) -> Option<Unlisted> {
         let (slug, ids::BuildIdTail::Version { fragment, digest }) = ids::parse_build_id(id)? else {
@@ -181,7 +182,7 @@ impl Unlisted {
         };
         CATALOGUE
             .products()
-            .filter(|p| ids::slug(p.designator) == slug && CATALOGUE.build(id).is_none())
+            .filter(|p| ids::slug(p.designator) == slug && crate::recipe::pinned(id).is_none())
             .find_map(|p| named(p).filter(|u| u.id() == id))
     }
 
@@ -1042,6 +1043,11 @@ mod tests {
             for b in p.builds {
                 let Some(v) = b.mcu_version() else { continue };
                 assert_eq!(Unlisted::new(p, u.pairing, v).is_none(), b.pins.is_some(), "{}", b.id);
+                // and is read back from its id, as a person's choice names it
+                if ids::build_id(p.designator, v) == b.id {
+                    let by = Unlisted::by_id(b.id).map(|u| u.version);
+                    assert_eq!(by, b.pins.is_none().then_some(v), "{}: by its id", b.id);
+                }
             }
         }
         assert!(n >= 2, "the products a version no build registers is built of: {n}");
