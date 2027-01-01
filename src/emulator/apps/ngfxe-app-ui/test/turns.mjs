@@ -47,8 +47,8 @@ const STEP = 0.003;
 /** A glass, its page upright and on its side, CSS pixels, and the safe areas as its browser gives them: at the page's
  *  foot, and at both sides of a page the system turned (`ends`: the notch's and the other). The iPhones' of 430 px are
  *  read on one, the others are their makers' figures. `beside`: the least that a display with its keys at both sides keeps
- *  there in place of `KEPT`. `steps`: what the browser gives on the way to each side and back, the page's size and its
- *  safe areas (top, right, foot, left). */
+ *  there in place of `KEPT`, in the two windows whose width those keys use up; every other one keeps `KEPT`. `steps`:
+ *  what the browser gives on the way to each side and back, the page's size and its safe areas (top, right, foot, left). */
 const WINDOWS = {
   "safari-430": { glass: [430, 932], up: [430, 752, 0], side: [932, 366, 21], ends: [59, 59] },
   // the browser keeps 59 px of the glass free by itself. It gives them as a safe area as well, which the page's frame
@@ -58,7 +58,7 @@ const WINDOWS = {
     up: [430, 751, 0],
     side: [805, 368, 20],
     ends: [0, 0],
-    // the one window with less: 673 of 703, all that its 805 px leave between keys a finger finds
+    // 673 of 703: of its 805 px the keys take 80 and 44, a finger's width each, and the gaps 8
     beside: 0.957,
     steps: {
       side: [
@@ -79,7 +79,15 @@ const WINDOWS = {
       ],
     },
   },
-  "home-430": { glass: [430, 932], up: [430, 932, 34, 59], side: [932, 430, 21], ends: [59, 59] },
+  "home-430": {
+    glass: [430, 932],
+    up: [430, 932, 34, 59],
+    side: [932, 430, 21],
+    ends: [59, 59],
+    // 729 of 756: 861 px are left between the notch and the 12 kept at the other side, of which the keys take 80 and 44,
+    // a finger's width each, and the gaps 8
+    beside: 0.964,
+  },
   "safari-393": { glass: [393, 852], up: [393, 672, 0], side: [852, 329, 21], ends: [59, 59] },
   "safari-375": { glass: [375, 667], up: [375, 553, 0], side: [667, 331, 0], ends: [0, 0] },
   "android-412": { glass: [412, 915], up: [412, 785, 0], side: [863, 360, 0], ends: [0, 0] },
