@@ -207,6 +207,7 @@ const READ = `(() => {
     const name = (e.getAttribute("aria-label") ?? e.innerText).replace(/:.*$/, "").replace(/\\s+/g, " ").slice(0, 24);
     return {
       name: e.matches("[data-not-kept]") ? "Not saved" : name,
+      mark: e.id === "ngfxe-diag-mark",
       ...drawn,
       empty: parts.length === 0,
       status: e.closest("[data-meters]") !== null,
@@ -298,7 +299,8 @@ export function uneven({ line, rail, gap: wanted, bars, items, rules, arrow }) {
     if (!i.presses) bad.push({ press: i.name });
   }
   const alone = (i) => i?.status === true && i.sign !== null && !i.worded;
-  const release = !all.some((i) => i.name.startsWith("Diagnostics"));
+  // by what it is: where its sign stands alone its words aren't drawn, and one put in by this scene says them nowhere else
+  const release = !all.some((i) => i.mark === true);
   if (line && release && (rail === null || wanted >= SIDE_GAP))
     for (const [n, i] of all.entries())
       if (i.reach != null && i.reach < FINGER && !(alone(i) && alone(all[n + 1])))
