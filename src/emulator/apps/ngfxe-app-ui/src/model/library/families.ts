@@ -103,12 +103,6 @@ export function isEarly(product: string): boolean {
   return familyOfProduct(product) !== null;
 }
 
-/** How many of the page's models (`models`, its table's) the Android app runs: all but the families', whose modules it
- *  doesn't carry. */
-export function inAndroid(models: readonly { readonly product: string }[]): number {
-  return models.filter((m) => !isEarly(m.product)).length;
-}
-
 /** What the second flash memory of the model `product` holds, in a file of its own: the Gallery (the 6230's), or the
  *  phone's software and its person's files (the 9500's); null for a model of one. */
 export function secondMemory(product: string): Nand | null {

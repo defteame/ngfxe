@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 
 import { FAMILIES, familiesOffered, withFamilies } from "@ngfxe/core";
-import { MockCore } from "@ngfxe/core/mock";
 
 import { offeredFamilies } from "../../core/family";
 import { resolveFlags } from "../../core/flags";
@@ -20,7 +19,6 @@ import {
   familyOfPhone,
   familyOfferedFor,
   isEarly,
-  inAndroid,
   readBy,
   unjudged,
   whyNot,
@@ -49,15 +47,6 @@ describe("the families of models still being brought up", () => {
     expect(familyOfferedFor(null, [FAMILY])).toBeNull();
     expect(isEarly(PRODUCT)).toBe(true);
     expect(isEarly("RH-20")).toBe(false);
-  });
-
-  it("are left out of the count of the phones the Android app runs, which carries the factory's own table alone", async () => {
-    const { models } = await new MockCore({ macos: false }).firmware();
-    expect(models.length).toBeGreaterThan(0);
-    expect(inAndroid(models)).toBe(models.length);
-    const all = [...models, ...FAMILIES.flatMap((f) => f.table.models)];
-    expect(all.length).toBeGreaterThan(models.length);
-    expect(inAndroid(all)).toBe(models.length);
   });
 
   it("have why they do not run from their own module alone", () => {

@@ -117,7 +117,6 @@ beforeEach(() => {
     android: null,
     settled: false,
     dismissed: false,
-    refused: false,
     ran: false,
     updateReady: false,
   });
@@ -250,7 +249,7 @@ describe("the installable page", () => {
     const old = host({ ua: CHROME });
     old.storage.set(DISMISSED_KEY, "1");
     startInstall(old.h, START);
-    expect(installStore.getState()).toMatchObject({ dismissed: false, refused: true });
+    expect(installStore.getState().dismissed).toBe(false);
     dismissOffer(true);
     expect(installStore.getState().dismissed).toBe(true);
     expect(old.storage.get(ANDROID_DISMISSED_KEY)).toBe("1");
@@ -259,25 +258,13 @@ describe("the installable page", () => {
     expect(installStore.getState().dismissed).toBe(true);
   });
 
-  it("keeps a no to the Home Screen alone from the card with the app", () => {
-    const h = host({ ua: CHROME });
-    startInstall(h.h, START);
-    dismissOffer(false);
-    expect(installStore.getState()).toMatchObject({ dismissed: false, refused: true });
-    expect([h.storage.get(DISMISSED_KEY), h.storage.get(ANDROID_DISMISSED_KEY)]).toEqual(["1", undefined]);
-  });
-
   it("lets the card stay with the app when the browser's question is declined, and not come again", async () => {
     const h = host({ ua: CHROME });
     startInstall(h.h, START);
     h.fire("beforeinstallprompt", asks("dismissed"));
     await askToInstall(true);
-    expect(installStore.getState()).toMatchObject({ question: null, dismissed: false, refused: false });
+    expect(installStore.getState()).toMatchObject({ question: null, dismissed: false });
     expect(h.storage.get(ANDROID_DISMISSED_KEY)).toBe("1");
-    // beside no app the offer goes, as elsewhere
-    h.fire("beforeinstallprompt", asks("dismissed"));
-    await askToInstall(false);
-    expect(installStore.getState().refused).toBe(true);
   });
 
   it("doesn't bring the card again once the app was downloaded, and lets it stand till then", () => {

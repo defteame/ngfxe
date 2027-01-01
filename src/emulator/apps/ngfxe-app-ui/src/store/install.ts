@@ -56,8 +56,6 @@ interface InstallState {
   settled: boolean;
   /** The offer was dismissed in this browser. */
   dismissed: boolean;
-  /** The page on the Home Screen alone was (`Situation.refused`). */
-  refused: boolean;
   /** A phone has run in this browser. */
   ran: boolean;
   /** A build newer than the page's is ready: the page offers to reload. */
@@ -73,7 +71,6 @@ export const installStore = createStore<InstallState>(() => ({
   android: null,
   settled: false,
   dismissed: false,
-  refused: false,
   ran: false,
   updateReady: false,
 }));
@@ -126,15 +123,11 @@ export function offerUsed(): void {
   if (actions.host) keep(actions.host, ANDROID_DISMISSED_KEY);
 }
 
-/** The offer dismissed, and kept so; `app`: Android's card with the app in it, else the page on the Home Screen. */
+/** The offer dismissed, and kept so; `app`: Android's card, else the page on the Home Screen alone. */
 export function dismissOffer(app = false): void {
-  if (app) {
-    installStore.setState({ dismissed: true });
-    offerUsed();
-    return;
-  }
-  installStore.setState((s) => ({ refused: true, dismissed: s.android === null || s.dismissed }));
-  if (actions.host) keep(actions.host, DISMISSED_KEY);
+  installStore.setState({ dismissed: true });
+  if (app) offerUsed();
+  else if (actions.host) keep(actions.host, DISMISSED_KEY);
 }
 
 /** A phone has run in this browser (the offer waits for one). */
@@ -280,7 +273,6 @@ export function startInstall(host: InstallHost, start: InstallStart): void {
     ios: iosShare(host.navigator.userAgent, host.navigator.maxTouchPoints),
     android,
     dismissed: stored(host, dismissedKey(android)),
-    refused: stored(host, DISMISSED_KEY),
     ran: stored(host, RAN_KEY),
   });
   if (android !== null)

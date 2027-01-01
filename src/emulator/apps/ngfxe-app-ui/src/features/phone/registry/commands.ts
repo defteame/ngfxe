@@ -78,7 +78,6 @@ import { queueWords } from "../../../model/content/came";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
 import { PRIVACY_TITLE } from "../../../model/privacy/notice";
 import { ANDROID_DOWNLOAD, PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
-import { isEarly } from "../../../model/library/families";
 import { ANDROID_WORDS } from "../../../model/pwa/offer";
 import { EMULATORS_WORDS } from "../../../model/emulators/words";
 import { CREDITS_TITLE } from "../../../model/credits/words";
@@ -139,7 +138,6 @@ import {
   takesContent,
 } from "../../../store/can";
 import { canDo, canPick } from "../../../store/context";
-import { cardOf } from "../../../store/phones";
 import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
 import { WINDOW_COMMANDS } from "../../../store/windowCommands";
 import { appearanceIn } from "../../theme";
@@ -1514,8 +1512,7 @@ const PHONE: readonly PhoneRegistration[] = [
       // a hosted app's own website (the desktop app has none: it has no tab to leave for one)
       const site = ctx.links?.site ?? null;
       return [
-        // (not over a phone it doesn't run)
-        ...(ctx.links?.android === true && !isEarly(cardOf(ctx.s, ctx.s.phone?.key ?? null)?.product ?? "")
+        ...(ctx.links?.android === true
           ? [
               {
                 id: "android",

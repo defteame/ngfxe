@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 import {
   ANDROID_DISMISSED_KEY,
   androidKind,
-  appSays,
   DISMISSED_KEY,
   dismissedKey,
   homeWay,
@@ -30,8 +29,6 @@ const PHONE: Situation = {
   prompt: true,
   settled: false,
   dismissed: false,
-  refused: false,
-  apart: false,
   ran: true,
 };
 /** The same phone in Android's Chrome, its question given. */
@@ -86,19 +83,6 @@ describe("the offer to install", () => {
     expect(dismissedKey(null)).toBe(DISMISSED_KEY);
     for (const kind of ["chromium", "firefox", "other"] as const)
       expect(dismissedKey(kind)).toBe(ANDROID_DISMISSED_KEY);
-    expect(offerOf({ ...ANDROID, refused: true })).toBe("android");
-    expect(offerOf({ ...ANDROID, refused: true, dismissed: true })).toBeNull();
-  });
-
-  it("leaves the app out on the page of a model the app doesn't run: the Home Screen alone, else nothing", () => {
-    const apart: Situation = { ...ANDROID, apart: true };
-    expect(offerOf(apart)).toBe("android");
-    expect(offerOf({ ...apart, prompt: false, settled: true })).toBeNull();
-    expect(offerOf({ ...apart, prompt: false, android: "firefox" })).toBe("android");
-    expect(offerOf({ ...apart, prompt: false, android: "other" })).toBeNull();
-    // who said no to the page on the Home Screen, or to both, is not asked there again
-    expect(offerOf({ ...apart, refused: true })).toBeNull();
-    expect(offerOf({ ...apart, dismissed: true })).toBeNull();
   });
 
   it.each([
@@ -112,12 +96,6 @@ describe("the offer to install", () => {
   ])("tells %s on Android", (_, ua, kind) => {
     expect(androidKind(ua, true)).toBe(kind);
     expect(androidKind(ua, false)).toBeNull();
-  });
-
-  it("says how many of the page's phones the Android app runs, once the page knows, where it runs not all", () => {
-    expect(appSays({ runs: 3, all: 5 })).toBe("Early version, 3\u00a0of\u00a05\u00a0phones");
-    expect(appSays({ runs: 5, all: 5 })).toBe("Early version");
-    expect(appSays(null)).toBe("Early version");
   });
 
   it("says of the app that it is an early version, and nothing of its speed", () => {

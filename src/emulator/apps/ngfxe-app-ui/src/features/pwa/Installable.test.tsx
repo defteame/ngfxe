@@ -28,7 +28,6 @@ beforeEach(() => {
     android: null,
     settled: false,
     dismissed: false,
-    refused: false,
     ran: true,
     updateReady: false,
   });
@@ -60,13 +59,6 @@ describe("the offer on screen", () => {
 
   it("is on Android one card with two ways, the app first; Not now dismisses both for good", async () => {
     const h = await started();
-    await act(() => h.store.getState().loadSupport());
-    const table = h.store.getState().support;
-    if (table === null) throw new Error("no table of the models");
-    const models = [...table.models, ...FAMILIES.flatMap((f) => f.table.models)];
-    act(() => {
-      h.store.setState({ support: { ...table, models } });
-    });
     installStore.setState({ android: "chromium", question: question("accepted") });
     renderIn(h, <InstallOffer />);
     expect(card().dataset.installOffer).toBe("android");
@@ -74,8 +66,7 @@ describe("the offer on screen", () => {
     const [app, home] = ways() as [HTMLElement, HTMLElement];
     const get = within(app).getByRole("link", { name: OFFER_WORDS.appGet });
     expect(get).toHaveAttribute("href", ANDROID_DOWNLOAD);
-    // how many of the page's phones it runs, by the page's table
-    expect(app).toHaveTextContent(`${table.models.length} of ${models.length} phones`);
+    expect(app).toHaveTextContent(OFFER_WORDS.appWhy);
     expect(home).toHaveTextContent(read(OFFER_WORDS.homeWhy));
     expect(within(home).getByRole("button", { name: OFFER_WORDS.install })).toBeInTheDocument();
     // the browser's question used: the app's way stays
@@ -103,25 +94,18 @@ describe("the offer on screen", () => {
     expect(within(home).queryByRole("button")).toBeNull();
   });
 
-  it("stands on a model's page on Android alone, without the app where the app doesn't run the model", async () => {
+  it("stands on a model's page on Android alone, the same card on every model's", async () => {
     const h = await started();
-    const theirs = FAMILIES[0]?.table.models[0]?.product ?? "";
+    const family = FAMILIES[0]?.table.models[0]?.product ?? "";
+    expect(family).not.toBe("");
     installStore.setState({ android: "chromium", question: question("dismissed") });
-    const page = renderIn(h, <InstallOffer product="AB-12" />);
-    expect(ways().map((w) => w.dataset.installWay)).toEqual(["app", "home"]);
-    page.unmount();
-    renderIn(h, <InstallOffer product={theirs} />);
-    expect(ways().map((w) => w.dataset.installWay)).toEqual(["home"]);
-    expect(card()).not.toHaveTextContent(read(OFFER_WORDS.app));
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: OFFER_WORDS.dismiss }));
-    });
-    expect(screen.queryByRole("complementary")).toBeNull();
-    // a no to the Home Screen alone: elsewhere the card still comes with the app
-    expect(installStore.getState()).toMatchObject({ dismissed: false, refused: true });
-    act(() => {
-      installStore.setState({ android: null, ios: "bar", refused: false });
-    });
+    for (const product of ["AB-12", family]) {
+      const page = renderIn(h, <InstallOffer product={product} />);
+      expect(ways().map((w) => w.dataset.installWay)).toEqual(["app", "home"]);
+      page.unmount();
+    }
+    installStore.setState({ android: null, ios: "bar" });
+    renderIn(h, <InstallOffer product={family} />);
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 

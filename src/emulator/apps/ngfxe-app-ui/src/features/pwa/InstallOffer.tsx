@@ -12,16 +12,13 @@ import { useStore } from "zustand";
 import { Button } from "@ngfxe/ui-kit/components/button";
 
 import { askToInstall, dismissOffer, installStore } from "../../store/install";
-import { isEarly } from "../../model/library/families";
 import { OFFER_WORDS, offerOf } from "../../model/pwa/offer";
 import { host } from "../../core/env";
 import { AndroidWays } from "./AndroidWays";
 
-/** The offer on Home; `product`: on that model's page, where it is Android's card alone, without the app where the app
- *  doesn't run the model. */
+/** The offer on Home; `product`: on that model's page, where it is Android's card alone. */
 export function InstallOffer({ product }: { product?: string }) {
   const state = useStore(installStore);
-  const apart = product !== undefined && isEarly(product);
   const offer = offerOf({
     app: host() !== "browser",
     installed: state.installed,
@@ -31,14 +28,11 @@ export function InstallOffer({ product }: { product?: string }) {
     prompt: state.question !== null,
     settled: state.settled,
     dismissed: state.dismissed,
-    refused: state.refused,
-    apart,
     ran: state.ran,
   });
   if (offer === null || (product !== undefined && offer !== "android")) return null;
-  const app = offer === "android" && !apart;
   const dismiss = () => {
-    dismissOffer(app);
+    dismissOffer(offer === "android");
   };
   const title = offer === "ios" ? OFFER_WORDS.iosTitle : OFFER_WORDS.title;
   return (
@@ -63,7 +57,7 @@ export function InstallOffer({ product }: { product?: string }) {
           </span>
         </div>
         {offer === "android" ? (
-          <AndroidWays app={app} />
+          <AndroidWays />
         ) : (
           <div className="flex flex-col gap-1 text-muted-foreground">
             <p>{OFFER_WORDS.why}</p>

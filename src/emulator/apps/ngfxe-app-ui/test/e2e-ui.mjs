@@ -1975,9 +1975,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
 
   /** `offer-android`: what a browser on Android is offered, in Chrome by its user agent (390 × 844, a finger; a phone
    *  run here before; every model the page can offer, `models.early`):
-   *  - Home's card has the Android app first, with how many of the page's phones it runs, then the Home Screen;
-   *  - every model's page has the same card at its foot, and on the pages of the others the Home Screen's way alone;
-   *  - the Settings menu has the app's download, but on the pages of the others;
+   *  - Home's card has the Android app first, an early version with no count of phones, then the Home Screen;
+   *  - every model's page has the same card at its foot, and its Settings menu the app's download, as Home's has;
    *  - the card's × closes it on both pages for good, a reload included, and the menu keeps the download.
    *  The download's address is read, never asked for. */
   async function offerAndroid() {
@@ -2042,26 +2041,22 @@ export function uiScenes({ page, opt, url, withQuery }) {
         return { href: w.querySelector("a").href, says: w.querySelector("p").textContent };
       })()`);
       if (!APK.test(app.href)) why.push(`the download's address: ${app.href}`);
+      is("the app's words", app.says, "Early version");
       is("Home's Settings menu has the download", await inMenu(), true);
-      // each model's page: as many with the app's way as the card says it runs
-      const [, runs, all] = /(\d+)\sof\s(\d+)\sphones/.exec(app.says) ?? [];
       const products = await p.eval(
         `[...document.querySelectorAll("button[data-product]")].map((e) => e.dataset.product)`,
       );
       for (const product of products) {
         const name = await toModel(product);
         const shown = await ways();
-        models.push({ name, ways: shown });
-        const apart = shown === "home";
-        if (!apart) is(`the card of ${name}`, shown, "app,home");
-        // the menu, once for each kind
-        if (models.filter((m) => m.ways === shown).length === 1)
-          is(`the menu of ${name} has the download`, await inMenu(), !apart);
+        const menu = await inMenu();
+        models.push({ name, ways: shown, menu });
+        is(`the card of ${name}`, shown, "app,home");
+        is(`the menu of ${name} has the download`, menu, true);
         await toHome();
       }
-      is("the phones the card counts", all, String(models.length));
-      is("those it says the app runs", runs, String(models.filter((m) => m.ways === "app,home").length));
-      if (runs === all) why.push("no phone without the app: its page isn't seen");
+      // the families' models among them: a page that lists the factory's own alone would prove too little
+      if (!products.includes("RA-2") || !products.includes("RM-12")) why.push(`not every model: ${products.join()}`);
       // the ×, then both pages, and both again after a reload with the browser's question given once more
       await press(p, true, '[data-install-offer] button[aria-label="Not now"]');
       const gone = async (when) => {

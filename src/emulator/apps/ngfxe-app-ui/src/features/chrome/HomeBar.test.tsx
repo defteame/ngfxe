@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 describe("Home's bar with a way back", () => {
-  it("has the Android app's download in its Settings menu on Android, not for a model it doesn't run", async () => {
+  it("has the Android app's download in its Settings menu on Android, on every model's page", async () => {
     installStore.setState({ android: "chromium" });
     try {
       const { h } = await modelPage();
@@ -91,7 +91,7 @@ describe("Home's bar with a way back", () => {
         const { flow } = h.store.getState();
         h.store.setState({ flow: { ...flow, product: FAMILIES[0]?.table.models[0]?.product ?? "" } });
       });
-      expect(await opened()).toBeNull();
+      expect(await opened()).not.toBeNull();
     } finally {
       installStore.setState({ android: null });
     }

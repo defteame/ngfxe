@@ -17,8 +17,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useTouch } from "../../shared/layout/touch";
-import { isEarly } from "../../model/library/families";
-import { useApp, useAppStore } from "../../store/context";
+import { useAppStore } from "../../store/context";
 import { installStore } from "../../store/install";
 import { inDesktop, siteOf } from "../../core/env";
 import { pageEnv } from "../../core/flags";
@@ -72,11 +71,10 @@ export function HomeBar({
   const words = away >= 1 ? "hidden" : "";
   const shown = { emulators: away < 2, source: away < 3, site: away < 4, credits: away < 7, guide: away < 8 };
   // the links away from the bar, in the Settings menu (the desktop app's bar has neither the website nor the source);
-  // the Android app's download on Android is always there but on the page of a model the app doesn't run
+  // the Android app's download on Android is always there
   const browser = !inDesktop();
   const site = siteOf(pageEnv());
-  const apart = useApp((s) => s.route === "model" && isEarly(s.flow.product ?? ""));
-  const android = useStore(installStore, (s) => s.android !== null) && !apart;
+  const android = useStore(installStore, (s) => s.android !== null);
   const links: AwayLinks = {
     android,
     guide: !shown.guide,

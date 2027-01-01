@@ -6,8 +6,7 @@
 // Home Screen*, in the browsers whose share sheet has it. Elsewhere a quiet banner where the browser gives the
 // question. Each says what one gets. Shown on Home, Android's card also at the foot of a model's page (a link leads
 // straight there), once a phone has run in this browser, never once dismissed, never inside the installed app or an app
-// of its own (the desktop's, Android's). On the page of a model the Android app doesn't run it offers the Home Screen
-// alone.
+// of its own (the desktop's, Android's).
 
 import { THEME_COLOURS } from "@ngfxe/theme-default/meta";
 import { iosBrowser } from "../options/mediaWhere";
@@ -38,11 +37,7 @@ export interface Situation {
   settled: boolean;
   /** This offer was dismissed here (`dismissedKey`). */
   dismissed: boolean;
-  /** The page on the Home Screen alone was dismissed here: the offer elsewhere, and Android's card where it leaves the
-   *  app out (`apart`). */
-  refused: boolean;
-  /** It is asked for the page of a model the Android app doesn't run. */
-  apart: boolean;
+  /** A phone has run in this browser. */
   ran: boolean;
 }
 
@@ -54,11 +49,8 @@ export function offerOf(s: Situation): Offer {
   // Android's whatever it is held with: a phone with a pen or a tablet with a mouse installs the app all the same
   if (!s.touch && s.android === null) return null;
   if (s.ios !== null) return "ios";
-  if (s.android !== null) {
-    if (s.apart) return homeWay(s) !== null && !s.refused ? "android" : null;
-    // whole from the first: a card that grew a way as Chrome's question came would move the page under a finger
-    return s.prompt || s.settled || s.android !== "chromium" ? "android" : null;
-  }
+  // whole from the first: a card that grew a way as Chrome's question came would move the page under a finger
+  if (s.android !== null) return s.prompt || s.settled || s.android !== "chromium" ? "android" : null;
   return s.prompt ? "banner" : null;
 }
 
@@ -94,7 +86,7 @@ export function iosShare(ua: string, maxTouchPoints: number): IosShare | null {
   return b.name === "Chrome" || b.name === "Firefox" ? "address" : null;
 }
 
-/** The storage keys: the offer dismissed, Android's card with the app in it dismissed, a phone run. */
+/** The storage keys: the offer dismissed, Android's card dismissed, a phone run. */
 export const DISMISSED_KEY = "ngfxe.install.dismissed";
 export const ANDROID_DISMISSED_KEY = "ngfxe.install.dismissed.android";
 export const RAN_KEY = "ngfxe.install.ran";
@@ -128,13 +120,6 @@ export const OFFER_WORDS = {
   firefox: "In Firefox's menu: More, then Add\u00a0app\u00a0to\u00a0Home\u00a0screen.",
   dismiss: "Not now",
 } as const;
-
-/** What one gets with the Android app: `appWhy`, and how many of the page's phones it runs (`runs` of `all`), unknown
- *  (null) until the page has its table. */
-export function appSays(count: { runs: number; all: number } | null): string {
-  if (count === null || count.runs === count.all) return OFFER_WORDS.appWhy;
-  return `${OFFER_WORDS.appWhy}, ${count.runs}\u00a0of\u00a0${count.all}\u00a0phones`;
-}
 
 /** The download's words where a menu offers it. */
 export const ANDROID_WORDS = "Download the Android app";
