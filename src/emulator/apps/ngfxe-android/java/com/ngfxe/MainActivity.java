@@ -152,6 +152,9 @@ public final class MainActivity extends Activity implements PageHost.Owner {
           | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
           | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
       getWindow().getDecorView().setSystemUiVisibility(barsAway ? under | away : under);
+      // the theme's, for the first picture alone: a window with it is told nothing of the keyboard, which then lies over
+      // the page, and has no status bar again
+      getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
     }
     root.requestApplyInsets();
   }
