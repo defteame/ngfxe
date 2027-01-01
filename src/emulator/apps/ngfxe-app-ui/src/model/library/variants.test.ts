@@ -171,7 +171,9 @@ describe("a package's variants as a person chooses them", () => {
   it("say what phone software never tested is, beside it: every variant of it untested", () => {
     expect(trialWords("not_tested")).toBe(NOT_TESTED);
     expect(NOT_TESTED).toBe("untested version");
-    expect(NOT_TESTED_WORDS).toBe("Untested version: ngfxe's tests do not run this version.");
+    expect(NOT_TESTED_WORDS).toBe(
+      "Untested version: ngfxe's tests do not run this version. Its display, calls or sound may not work.",
+    );
     const reference = ALL.find((e) => e.reference);
     const other = ALL.find((e) => !e.reference);
     if (!reference || !other) throw new Error("the made-up list has both");

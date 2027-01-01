@@ -650,7 +650,7 @@ describe("New from firmware files: what it takes, and a build's files in their s
     expect(build).toHaveTextContent("ngfxe's tests do not run this version");
     expect(build).not.toHaveTextContent("known to run");
     expect(build.querySelector("[data-not-tested]")).toHaveTextContent(
-      /^Untested version: ngfxe's tests do not run this version\.$/,
+      /^Untested version: ngfxe's tests do not run this version\. Its display, calls or sound may not work\.$/,
     );
     // the list of what builds here is the table's, the version no build registers is not in it
     expect(part.querySelector('[data-supported="ab12-v0120"]')).toBeNull();

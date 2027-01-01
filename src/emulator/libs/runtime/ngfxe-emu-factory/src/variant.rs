@@ -43,7 +43,9 @@ pub const NOT_TESTED: &str = "untested version";
 /// `ngfxe factory`'s words (the app's twin is `model/library/variants.ts`).
 #[must_use]
 pub fn not_tested(model: &str, firmware: &str) -> String {
-    format!("Untested version: ngfxe's tests do not run the {model}'s V {firmware}.")
+    format!(
+        "Untested version: ngfxe's tests do not run the {model}'s V {firmware}. Its display, calls or sound may not work."
+    )
 }
 
 /// The mark of a build being brought up, whatever its variant: the second line of its name wherever it shows.
@@ -538,7 +540,7 @@ mod tests {
         );
         assert_eq!(
             not_tested("Demo", "01.20"),
-            "Untested version: ngfxe's tests do not run the Demo's V 01.20."
+            "Untested version: ngfxe's tests do not run the Demo's V 01.20. Its display, calls or sound may not work."
         );
         assert_eq!(
             not_fully_tested("Demo", "01.10"),

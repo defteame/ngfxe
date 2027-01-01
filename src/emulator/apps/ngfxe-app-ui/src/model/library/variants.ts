@@ -18,7 +18,8 @@ export const TRIALLED = "tested";
 export const NOT_TESTED = "untested version";
 
 /** [`NOT_TESTED`] explained under a build's version (the factory's words, `ngfxe_emu_factory::variant::not_tested`). */
-export const NOT_TESTED_WORDS = "Untested version: ngfxe's tests do not run this version.";
+export const NOT_TESTED_WORDS =
+  "Untested version: ngfxe's tests do not run this version. Its display, calls or sound may not work.";
 
 /** The mark of a build being brought up, whatever its variant, as a second line or a badge. */
 export const NOT_FULLY_TESTED = "not fully tested";
