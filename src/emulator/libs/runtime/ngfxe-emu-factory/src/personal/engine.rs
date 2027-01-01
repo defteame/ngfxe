@@ -19,8 +19,8 @@
 use ngfxe_catalogue::{CATALOGUE, engine, ids};
 use ngfxe_desc::{Build, FirmwarePairing, ImageRole, LoaderPin, PmSource, Product};
 use ngfxe_fw_core::ctx::DefaultCtx;
+use ngfxe_fw_facade::Session;
 use ngfxe_fw_facade::package::{Edition, EngineFile, EnginePart, PackageVariant, Pool, number_of};
-use ngfxe_fw_facade::{Config, HostServices, Session};
 
 use super::identify::{FileKind, Identified, MemberKind, SetMember, base, firmware_of};
 use super::installers::{Given, Holds, Packages, installers_of};
@@ -255,7 +255,7 @@ pub(super) struct Engines {
 
 /// The builds of these phones in `files`; `None` where there is none.
 pub(super) fn read<B: AsRef<[u8]>>(files: &[(String, B)]) -> Option<Engines> {
-    let s = Session::new(Config::default(), HostServices::default()).ok()?;
+    let s = crate::unpack::session().ok()?;
     let d = DefaultCtx::default();
     let given: Vec<_> = files
         .iter()
