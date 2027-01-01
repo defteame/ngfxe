@@ -639,8 +639,8 @@ impl Core {
 
     /// What the helper wrote for `out` is brought to where the person said, on a thread of its own: the phone runs on.
     fn bring_files(&mut self, key: &str, id: u32, (out, req): (Out, Option<u32>), saved: Box<FilesSaved>) {
-        // stopped before anything was there, or nothing to bring
-        if saved.cancelled || (saved.files == 0 && out.one) {
+        // stopped before anything was there, or nothing to bring; an export's zip has its README where it has no file
+        if saved.cancelled || (out.one && !out.at.is_file()) {
             self.dialogs.dropped(&out.at);
             let none = FilesSaved {
                 files: 0,

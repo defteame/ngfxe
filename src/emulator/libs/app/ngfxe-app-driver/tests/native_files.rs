@@ -850,6 +850,16 @@ fn a_save_is_done_once_it_is_where_the_person_said() {
         assert!(lengths(&own).is_empty());
     }
 
+    // of a phone that has nothing of it the zip is there all the same, its README in it
+    clean();
+    let (s, _) =
+        app.ask(json!({ "type": "export_files", "key": key, "groups": ["sounds"], "prebuilt": true, "zip": true }));
+    let there = lengths(&theirs);
+    assert_eq!((&s["type"], &s["files"]), (&json!("files_saved"), &json!(0)), "{s}");
+    assert_eq!(there.len(), 1, "{there:?}");
+    assert_eq!(s["path"], json!(format!("theirs/{}", there[0].0)));
+    assert!(there[0].1 > 0 && lengths(&own).is_empty());
+
     // stopped on the way: what is there is whole, and counted
     clean();
     shell.waits.store(true, Relaxed);
