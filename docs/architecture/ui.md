@@ -791,7 +791,9 @@ changes its length: so nothing moves with it. `METERS` (`registry/meters.tsx`) i
 that stands still. A phone's bar begins as far from the glass's end as the arrow's sign is from the other. On a larger
 window the network has its name beside its sign too, as long as the hint does not need the room (`BAR_FIT` in
 `shared/layout/shell.ts`). A development build's diagnostics mark is an item like the others, its sign alone where there
-is no room for its words. `test/bar-even.mjs` measures all of it.
+is no room for its words. In a phone's bar each item answers a finger on 44 px of the bar's length, a sign alone too: the
+widest gap gives it that, and where the gap is smaller the first sign reaches into the empty part of the next item.
+`test/bar-even.mjs` measures all of it.
 
 What the phone's bar holds comes from one table of lengths (`shared/layout/line.ts`), and so does its gap: 28 px upright
 and 30 px on its side where there is the room, never less than 10 px and 8 px. Upright from 320 px and on its side from

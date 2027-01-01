@@ -14,7 +14,9 @@
 // - `empty`: every item draws something;
 // - `past`: nothing is drawn outside the bar, or where the arrow stands;
 // - `moves`: nothing but the speed changes its place with the speed's figure;
-// - `press`: a press on an item's sign is that item's, one on the arrow the arrow's.
+// - `press`: a press on an item's sign is that item's, one on the arrow the arrow's;
+// - `finger`: a phone's bar answers a finger on `FINGER` of its length for each item, a sign alone too; not for a sign
+//   right before another, nor on a page's side that is too short for the widest gap.
 //
 // Among the phones are three that are one phone with something to say: `live`, the browser's made-up camera and
 // microphone in its use, then let go; `unsaved`, its state not kept; `wrong`, that and a gateway that fails. Their signs
@@ -56,6 +58,10 @@ const SAYS = {
 
 /** The least gap between what two items draw, px: what the smallest of the phones' windows still has. */
 const LEAST = 7;
+/** The least of the bar's length that answers a finger as one item, px: 44 as the steps below find it. */
+const FINGER = 43;
+/** The gap of a page's side with the room for `FINGER`, px: the widest (`src/shared/layout/line.ts`). */
+const SIDE_GAP = 30;
 /** How far a gap may be from another, px. */
 const EVEN = 2;
 /** How far a middle may be from its line, px. */
@@ -178,6 +184,15 @@ const READ = `(() => {
     );
   };
   const pressed = (b) => document.elementFromPoint(b.x + b.w / 2, b.y + b.h / 2);
+  /** How much of the bar's length round the middle of what an item draws is that item's, in steps of half a pixel. */
+  const reachOf = (e, b) => {
+    const side = bars[0].dataset.rail !== undefined;
+    const own = (d) => e.contains(document.elementFromPoint(b.x + b.w / 2 + (side ? 0 : d), b.y + b.h / 2 + (side ? d : 0)));
+    let [from, to] = [0, 0];
+    while (own(from - 0.5)) from -= 0.5;
+    while (own(to + 0.5)) to += 0.5;
+    return to - from;
+  };
   const item = (e) => {
     const signs = all(SIGN, e).filter((x) => x.parentElement.closest("[data-net-sign]") === null).map(ink);
     // one with a ground of its own is as large as that
@@ -196,6 +211,7 @@ const READ = `(() => {
       // two signs of one item lie across the bar, their middle on its line
       sign: signs.length > 0 ? round(signs) : null,
       presses: e.contains(pressed(signs[0] ?? drawn)),
+      reach: bars[0].matches("[data-status-line]") ? reachOf(e, drawn) : null,
     };
   };
   const bars = all("[data-status-line], [data-status-bar], [data-status-bar-end]");
@@ -210,6 +226,7 @@ const READ = `(() => {
   return {
     line: bars[0]?.matches("[data-status-line]") ?? false,
     rail: bars[0]?.dataset.rail ?? null,
+    gap: Number.parseFloat(bars[0]?.style.getPropertyValue("--gap") || "0"),
     bars: bars.map((b) => of(b.getBoundingClientRect())),
     items: items.map(item),
     rules,
@@ -227,7 +244,7 @@ function stepsOf({ rail, items }) {
 }
 
 /** What is uneven in a bar as it was read, by the check's name. */
-export function uneven({ line, rail, bars, items, rules, arrow }) {
+export function uneven({ line, rail, gap: wanted, bars, items, rules, arrow }) {
   const bad = [];
   if (items.length === 0) return [{ bar: "none" }];
   // along the bar and across it; a rail at the right begins at the page's foot
@@ -277,6 +294,11 @@ export function uneven({ line, rail, bars, items, rules, arrow }) {
     if (i.empty === true) bad.push({ empty: i.name });
     if (!i.presses) bad.push({ press: i.name });
   }
+  const alone = (i) => i?.status === true && i.sign !== null && !i.worded;
+  if (line && (rail === null || wanted >= SIDE_GAP))
+    for (const [n, i] of all.entries())
+      if (i.reach != null && i.reach < FINGER && !(alone(i) && alone(all[n + 1])))
+        bad.push({ finger: `${i.name} ${said(i.reach)}` });
   return bad;
 }
 

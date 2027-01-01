@@ -23,13 +23,33 @@
 .bar :is([data-meters], [data-phone-controls], [data-diag-slot], [data-not-kept]) > button {
   flex: none;
   justify-content: center;
-  min-width: 0;
+  /* a sign alone is as long as the table of lengths has it, which the widest gap makes a finger's 44 px */
+  min-width: calc(1rem + var(--gap));
   padding-inline: calc(var(--gap) / 2);
 }
 
 .bar:not(.rail) [data-meters] > button:first-child,
 .bar:not(.rail) [data-meters] > [data-not-kept]:first-child > button {
   padding-inline-start: var(--start);
+}
+
+/* where the gap is smaller the first sign, which nothing stands before, still answers 44 px long: over the empty part of
+   the next item, never more than its edge, and not where that is a sign alone too */
+.bar:not(.rail) [data-meters] > button:first-child:not(:has(+ [data-not-kept] svg))::after,
+.bar:not(.rail) [data-meters] > [data-not-kept]:first-child > button::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0 auto;
+  width: max(100%, min(var(--spacing-target), 100% + var(--gap) / 2 + 0.125rem));
+}
+
+.bar [data-not-kept] > button {
+  position: relative;
+}
+
+.bar [data-not-kept] > button::after {
+  inset-block: 0;
 }
 
 /* nothing in the bar has a ground or an edge of its own: what is wrong says so by its colour */
@@ -76,11 +96,16 @@
   flex-flow: column;
   gap: 0.375rem;
   width: calc(100% - 0.5rem);
+  min-width: 0;
   height: auto;
   padding: calc(var(--gap) / 2) 0;
   /* a word's own height, from its line to the top of its capitals: the room under it is all the gap's */
   line-height: 0.625rem;
   text-align: center;
+}
+
+.rail :is([data-meters] > button:has([data-place-signs]), [data-not-kept] > button, [data-diag-slot] > button) {
+  min-height: calc(0.875rem + var(--gap));
 }
 
 /* on a rail a pixel more: its last item ends at a sign, drawn up to its room's edge, not at a letter */
