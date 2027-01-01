@@ -718,7 +718,7 @@ harness = false     # the translators carried from one session into a second one
 
 [[test]]
 name = "board_flash"
-harness = false     # every registered image runs on its own board's flash chip
+harness = false      # every registered image runs on its own board's flash chip
 
 [[test]]
 name = "held_banks"
