@@ -5,21 +5,36 @@
 
 #![allow(clippy::disallowed_methods, reason = "a trial: its files")]
 
-use std::path::Path;
+use std::io::{PipeReader, PipeWriter};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ngfxe_android::{Program, Sensors, Shell, Start};
+use ngfxe_app_driver::native::Roots;
 use ngfxe_app_driver::native::devices::LiveDevice;
+use ngfxe_app_driver::native::files_helper::serve_over;
 use ngfxe_app_proto::protocol::PROTOCOL;
 use ngfxe_testkit::scratch::TempDir;
+use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, phone};
 use serde_json::Value;
 
 /// What the shell was told: the page, the message, whether as bytes.
 type Told = (i32, Value, bool);
 
-struct Hears(Mutex<Sender<Told>>);
+struct Hears(Mutex<Sender<Told>>, Mutex<Sender<Asked>>);
+
+/// What else the shell was asked for.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// A place for a file, by the question's number, with the name proposed.
+    Place(i32, String),
+    /// What the core wrote at this path brought to the person's place.
+    Written(PathBuf),
+    /// The process of the files helper of this number ended.
+    HelpOver(i32),
+}
 
 impl Hears {
     fn tell(&self, page: i32, message: &[u8], bytes: bool) {
@@ -38,11 +53,24 @@ impl Shell for Hears {
     fn picture(&self, _page: i32) {
         panic!("no phone, no picture");
     }
-    fn ask(&self, _id: i32, _what: &str, _name: &str) {
-        panic!("nothing asks for a file");
+    fn ask(&self, id: i32, what: &str, name: &str) {
+        assert_eq!(what, "save");
+        let _ = self.1.lock().unwrap().send(Asked::Place(id, name.to_owned()));
     }
-    fn written(&self, _path: &Path) -> Result<String, String> {
-        panic!("nothing is written for the person");
+    fn written(&self, path: &Path) -> Result<String, String> {
+        let _ = self.1.lock().unwrap().send(Asked::Written(path.to_owned()));
+        Ok(format!("Download/{}", path.file_name().unwrap().display()))
+    }
+    /// A thread in the place of a process.
+    fn help(&self, _number: i32, asks: PipeReader, answers: PipeWriter) -> Result<(), String> {
+        std::thread::spawn(move || serve_over(asks, answers));
+        Ok(())
+    }
+    fn help_over(&self, number: i32) {
+        let _ = self.1.lock().unwrap().send(Asked::HelpOver(number));
+    }
+    fn dropped(&self, path: &Path) {
+        panic!("{}: every place is used", path.display());
     }
     fn update(&self, status: &str) {
         // a build for no release asks nobody
@@ -78,8 +106,17 @@ impl Sensors for Unused {
 }
 
 fn program() -> (Program, Receiver<Told>) {
-    let (tx, rx) = channel();
-    (Program::new(Arc::new(Hears(Mutex::new(tx))), Arc::new(Unused)), rx)
+    let (p, rx, _) = asking();
+    (p, rx)
+}
+
+fn asking() -> (Program, Receiver<Told>, Receiver<Asked>) {
+    let ((tx, rx), (ask, asked)) = (channel(), channel());
+    (
+        Program::new(Arc::new(Hears(Mutex::new(tx), Mutex::new(ask))), Arc::new(Unused)),
+        rx,
+        asked,
+    )
 }
 
 fn start(folder: &Path) -> Start {
@@ -200,6 +237,62 @@ fn a_core_that_starts_out_of_sight_waits_until_the_app_is_back() {
         format!(r#"{{"protocol":{PROTOCOL},"command":{{"type":"refresh"}}}}"#),
     );
     heard(&rx, "library");
+    p.stop();
+}
+
+/// A phone's files read by a helper that the shell gives a process to, one of them saved where the person said, and the
+/// helper's process ended with its need.
+#[test]
+fn a_phones_files_are_read_in_a_process_the_shell_gives_and_saved_where_the_person_says() {
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B";
+    let scratch = TempDir::new("android-files").expect("a scratch directory");
+    let media = Roots::under(scratch.path()).phones().join("desk/media");
+    std::fs::create_dir_all(&media).unwrap();
+    let spec = PhoneSpec {
+        files: vec![FileSpec::new("Gallery/Graphics/a.gif", 0x2_0005, GIF)],
+        ..PhoneSpec::default()
+    };
+    std::fs::write(media.join("upp.nor"), phone(&spec).die).unwrap();
+    let (p, rx, asked) = asking();
+    p.start(1, &start(scratch.path())).expect("a core");
+    let post = |command: Value| {
+        p.post(
+            1,
+            serde_json::json!({ "protocol": PROTOCOL, "command": command }).to_string(),
+        )
+    };
+    p.post(1, hello());
+    while heard(&rx, "library").1["busy"] != false {}
+
+    post(serde_json::json!({ "type": "open_files", "key": "phone:desk" }));
+    let listed = loop {
+        let v = heard(&rx, "files").1;
+        if v["state"] == "ready" {
+            break v;
+        }
+        assert_eq!(v["state"], "reading", "{v}");
+    };
+    let id = &listed["files"][0]["id"];
+    post(serde_json::json!({ "type": "save_files", "key": "phone:desk", "ids": [id] }));
+    let next = || asked.recv_timeout(Duration::from_secs(60)).expect("a word");
+    let Asked::Place(question, name) = next() else {
+        panic!("the person is asked first")
+    };
+    assert_eq!(name, "a.gif");
+    let at = scratch.path().join("out").join(&name);
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    p.answered(question, &at.display().to_string());
+    let saved = heard(&rx, "files_saved").1;
+    assert_eq!(
+        (&saved["files"], &saved["path"]),
+        (&1.into(), &"Download/a.gif".into()),
+        "{saved}"
+    );
+    assert_eq!(next(), Asked::Written(at.clone()));
+    assert_eq!(std::fs::read(&at).unwrap(), GIF);
+
+    post(serde_json::json!({ "type": "close_files", "key": "phone:desk" }));
+    assert_eq!(next(), Asked::HelpOver(1));
     p.stop();
 }
 

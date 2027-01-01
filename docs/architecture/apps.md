@@ -538,8 +538,13 @@ memory, or because the web view itself is updated), and the core is in the app's
   headphones hush the phone (`NativeCore::hush`): it goes on, unheard. `SoundRules` holds the rules, tested on a
   computer.
 - The core's file dialogs are Android's own pickers. What a person picks there has no path, so the shell's `Documents`
-  copies a picked document into the app's cache for the core. A file the core writes for the person goes there first and
-  then into the document they chose (`Dialogs::written`). The app asks for no right to the device's files.
+  copies a picked document into the app's cache for the core. What the core writes for the person goes there first and
+  then into the document or the folder they chose (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). The app
+  asks for no right to the device's files.
+- On the way there, a file that is not whole is taken away when its copy fails or is stopped, and an empty document when
+  nothing comes of it. A note is kept of each file on its way (`CutShort`). If the app is ended in the middle, its next
+  start takes the file away and says which one to save again. A document that is replaced stays as it is until the first
+  byte goes there, and one that the new file has no room for isn't touched, where its place says how much room it has.
 
 #### The page's port
 
@@ -984,6 +989,7 @@ phone out of its lists, and an export has its own switch.
 | the running phone's flash | `ngfxe-app-driver`, `driver/files.rs` | handed over whole, then the blocks each write of the kept state changed, with the phone's own time each was last seen to change at; a phone that keeps nothing is compared with what was handed over last |
 | the browser | `ngfxe-web-files`, `@ngfxe/core`'s `src/phone-files/` | a worker for each phone whose files are open, ended when they are closed, when it reads too long or when it fails; the core's worker hands it the flash over a port of their own, and the page its module: what reads a stranger's flash image may reach no network (`ngfxe_site_policy`'s `ALONE_CSP`) |
 | the desktop | `ngfxe-app-driver`, `native/files_helper.rs` and `native/core_thread/phone_files.rs`; `ngfxe-app-files`, `native` | a process for each phone whose files are open: the app's own program started as its files helper, bound in memory, ended with the app, when it reads too long or when its phone's files are closed; it reads the flash and writes what is saved, where the app's dialog said |
+| Android | the desktop's; `ngfxe-android`, `helper.rs`, the shell's `Helpers` and `FilesService` | an app starts no programs, but the system gives it processes: one of three that do nothing else gets the ends of two pipes and serves there as the desktop's helper does, bound in memory by itself, and is ended when the desktop's would be. What it saves it writes into the app's cache, a thread of the core brings each file on to where the person said, and *Cancel* stops either. The page counts a file once it is there. Android may end the process while the app is out of sight: the files are then read again when it is back |
 
 ### Reading and saving
 
@@ -1031,6 +1037,7 @@ phone out of its lists, and an export has its own switch.
   and takes its name once it is whole. What a save that was cut off left there is deleted by the next save into that
   folder, if its name is exactly such a one and nothing wrote to it for ten minutes. A zip that loses a write ends
   there: no zip, and why.
+- Android gives a file the date it is written. A zip has the phone's dates.
 - A browser holds a file or a zip in memory until it is whole. It takes it in pieces of 8 MB, each before the next is
   gathered, so that it is held about once. Where there is no room for it, the page says so and what helps. The files'
   worker is then ended with all it held, and another lists the files again.

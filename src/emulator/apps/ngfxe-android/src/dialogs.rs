@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use ngfxe_app_driver::native::{Ask, Dialogs, Pick};
+use ngfxe_app_driver::native::{Ask, Brought, Dialogs, Pick};
 
 use crate::Shell;
 
@@ -17,6 +17,8 @@ use crate::Shell;
 pub struct Pickers {
     shell: Arc<dyn Shell>,
     asked: Mutex<Asked>,
+    /// What is being brought to where the person said, by its path, and who hears how far it is.
+    bringing: Mutex<BTreeMap<PathBuf, Brought>>,
 }
 
 #[derive(Default)]
@@ -43,7 +45,18 @@ impl Pickers {
         Pickers {
             shell,
             asked: Mutex::default(),
+            bringing: Mutex::default(),
         }
+    }
+
+    fn bringing(&self) -> std::sync::MutexGuard<'_, BTreeMap<PathBuf, Brought>> {
+        self.bringing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The shell's word on `path` ([`crate::Program::given`]); nobody stops what nobody hears of.
+    pub fn given(&self, path: &Path, files: u32, bytes: u64) -> bool {
+        let hears = self.bringing().get(path).cloned();
+        hears.is_none_or(|b| b(files, bytes))
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Asked> {
@@ -79,6 +92,17 @@ impl Dialogs for Pickers {
         self.shell.written(path)
     }
 
+    fn bring(&self, path: &Path, brought: Brought) -> Result<String, String> {
+        self.bringing().insert(path.to_owned(), brought);
+        let r = self.shell.written(path);
+        self.bringing().remove(path);
+        r
+    }
+
+    fn dropped(&self, path: &Path) {
+        self.shell.dropped(path);
+    }
+
     /// No folder of the app's can be looked at here.
     fn open_folder(&self, _: &Path) {}
 }
@@ -86,6 +110,7 @@ impl Dialogs for Pickers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{PipeReader, PipeWriter};
     use std::sync::OnceLock;
 
     /// A shell that answers each question at once.
@@ -108,12 +133,21 @@ mod tests {
             pickers.answered(id, self.answer);
         }
         fn written(&self, path: &Path) -> Result<String, String> {
+            let pickers = self.pickers.get().and_then(std::sync::Weak::upgrade).unwrap();
+            if !pickers.given(path, 1, 20) {
+                return Err(String::new());
+            }
             Ok(format!("Download/{}", path.file_name().unwrap().to_string_lossy()))
         }
         fn update(&self, _: &str) {}
         fn browse(&self, _: &str) -> Result<(), String> {
             Ok(())
         }
+        fn help(&self, _: i32, _: PipeReader, _: PipeWriter) -> Result<(), String> {
+            Ok(())
+        }
+        fn help_over(&self, _: i32) {}
+        fn dropped(&self, _: &Path) {}
     }
 
     fn over(answer: &'static str) -> (Arc<Script>, Arc<Pickers>) {
@@ -143,6 +177,24 @@ mod tests {
             pickers.written(Path::new("/out/2/p.zip")),
             Ok("Download/p.zip".to_owned())
         );
+    }
+
+    #[test]
+    fn a_save_on_its_way_is_heard_of_and_stopped() {
+        let (_script, pickers) = over("/out/3");
+        let (heard, at) = (Arc::new(Mutex::new(Vec::new())), Path::new("/out/3"));
+        for goes_on in [true, false] {
+            let h = Arc::clone(&heard);
+            let brought = move |files, bytes| {
+                h.lock().unwrap().push((files, bytes));
+                goes_on
+            };
+            let r = pickers.bring(at, Arc::new(brought));
+            assert_eq!(r.is_ok(), goes_on);
+        }
+        assert_eq!(*heard.lock().unwrap(), [(1, 20), (1, 20)]);
+        // over: nobody hears of it, and nobody stops it
+        assert!(pickers.given(at, 2, 40) && pickers.bringing().is_empty());
     }
 
     #[test]

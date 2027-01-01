@@ -11,6 +11,7 @@
 //! - [`Pickers`]: the core's file dialogs, as questions to the shell.
 //! - [`Cameras`]: the device's cameras, their pictures set upright, and the app's right to them and to the microphone.
 //! - [`Pictures`]: the one place for a picture on its way to the page.
+//! - `helper`: what reads a phone's files, in a process of its own that the shell starts.
 //! - `java`: the shell's class `com.ngfxe.Core`, the methods Java calls and those this library calls.
 //!
 //! The core belongs to the process, neither to the page nor to the window: Android ends pages and windows on their own.
@@ -19,6 +20,7 @@
 
 mod cameras;
 mod dialogs;
+mod helper;
 mod java;
 mod pictures;
 mod program;

@@ -12,10 +12,8 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
-import android.webkit.MimeTypeMap;
 import android.widget.Toast;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,10 +21,8 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -42,8 +38,6 @@ final class Documents implements Core.Files {
   /** Room that is left free on the device beside what is copied, bytes. */
   private static final long SPARE = 64L << 20;
 
-  private static final String ANY = "application/octet-stream";
-
   /** One after the other, and never on the main thread. */
   private static final ExecutorService COPIER =
       Executors.newSingleThreadExecutor(r -> new Thread(r, "ngfxe-files"));
@@ -58,9 +52,6 @@ final class Documents implements Core.Files {
 
   /** The questions whose pickers are open, each with what it asks for; the main thread's. */
   private final Map<Integer, Question> open = new HashMap<>();
-
-  /** Where what the core writes at a path goes: a document, or a folder of them. */
-  private final Map<String, Uri> places = new ConcurrentHashMap<>();
 
   /** The last number of a question of the shell's own; the core's count up from 1. */
   private int own;
@@ -84,7 +75,14 @@ final class Documents implements Core.Files {
     File all = new File(window.getCacheDir(), "documents");
     in = new File(all, "in");
     out = new File(all, "out");
-    if (!cleared) Sounds.delete(all);
+    if (!cleared) {
+      Sounds.delete(all);
+      COPIER.execute(
+          () -> {
+            String left = Places.left(window.getApplicationContext());
+            if (left != null) say(left);
+          });
+    }
     cleared = true;
   }
 
@@ -99,7 +97,7 @@ final class Documents implements Core.Files {
       case "save":
         i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType(type(q.name))
+            .setType(Places.type(q.name))
             .putExtra(Intent.EXTRA_TITLE, q.name);
         break;
       case "folder":
@@ -177,7 +175,7 @@ final class Documents implements Core.Files {
     make(folder);
     if (writes) {
       File at = q.what.equals("save") ? new File(folder, FileNames.clean(q.name)) : folder;
-      places.put(at.getPath(), picked.get(0));
+      Places.put(window.getApplicationContext(), at.getPath(), picked.get(0));
       return at.getPath();
     }
     if (q.what.equals("folder")) {
@@ -222,23 +220,19 @@ final class Documents implements Core.Files {
     }
   }
 
+  /** One more file beside the one that was asked for: a document stands alone, so its place is asked for too. */
   @Override
   public String written(String path) throws IOException {
     File from = new File(path);
-    Uri to = places.remove(path);
-    // one more file beside the one that was asked for: a document stands alone, so its place is asked for too
-    if (to == null) to = place(from.getName());
-    if (to == null) throw new IOException(from.getName() + " was not saved.");
-    try {
-      if (from.isDirectory()) {
-        giveFolder(from, DocumentsContract.buildDocumentUriUsingTree(to, DocumentsContract.getTreeDocumentId(to)));
-        return where(DocumentsContract.buildDocumentUriUsingTree(to, DocumentsContract.getTreeDocumentId(to)));
+    if (!Places.has(path)) {
+      Uri to = place(from.getName());
+      if (to == null) {
+        Sounds.delete(from);
+        throw new IOException(from.getName() + " was not saved.");
       }
-      give(from, to);
-      return where(to);
-    } finally {
-      Sounds.delete(from);
+      Places.put(window.getApplicationContext(), path, to);
     }
+    return Places.give(window.getApplicationContext(), from);
   }
 
   /** Where a file of this name goes, asked by the shell itself; null where the person says nowhere. Not on the main
@@ -247,34 +241,6 @@ final class Documents implements Core.Files {
     CompletableFuture<Uri> place = new CompletableFuture<>();
     main.post(() -> show(--own, new Question("save", name, place)));
     return place.join();
-  }
-
-  /** The file whole in the document, or no document. */
-  private void give(File from, Uri to) throws IOException {
-    try (InputStream i = new FileInputStream(from);
-        OutputStream o = files().openOutputStream(to)) {
-      if (o == null) throw new IOException(from.getName() + " cannot be written there.");
-      copy(i, o);
-    } catch (IOException | RuntimeException e) {
-      try {
-        DocumentsContract.deleteDocument(files(), to);
-      } catch (IOException | RuntimeException left) {
-        // the place keeps what it has; the failure is said all the same
-      }
-      throw e;
-    }
-  }
-
-  private void giveFolder(File from, Uri to) throws IOException {
-    File[] all = from.listFiles();
-    if (all == null) throw new IOException(from.getName() + " cannot be read.");
-    for (File one : all) {
-      String type = one.isDirectory() ? Document.MIME_TYPE_DIR : type(one.getName());
-      Uri at = DocumentsContract.createDocument(files(), to, type, one.getName());
-      if (at == null) throw new IOException(one.getName() + " cannot be written there.");
-      if (one.isDirectory()) giveFolder(one, at);
-      else give(one, at);
-    }
   }
 
   private ContentResolver files() {
@@ -295,16 +261,6 @@ final class Documents implements Core.Files {
     to.flush();
   }
 
-  /** The document's place in the person's words: its path in the device's storage where it has one, else its name. */
-  private String where(Uri u) {
-    if ("com.android.externalstorage.documents".equals(u.getAuthority())) {
-      String id = DocumentsContract.getDocumentId(u);
-      String path = id.substring(id.indexOf(':') + 1);
-      if (!path.isEmpty()) return path;
-    }
-    return name(u);
-  }
-
   private String name(Uri u) {
     try (Cursor c = files().query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
       if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
@@ -317,11 +273,5 @@ final class Documents implements Core.Files {
     try (Cursor c = files().query(u, new String[] {OpenableColumns.SIZE}, null, null, null)) {
       return c != null && c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : 0;
     }
-  }
-
-  private static String type(String name) {
-    String its = MimeTypeMap.getSingleton()
-        .getMimeTypeFromExtension(name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
-    return its == null ? ANY : its;
   }
 }

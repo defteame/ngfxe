@@ -125,6 +125,13 @@ pub fn serve_over(asks: impl Read + Send + 'static, answers: impl Write) {
     helper::run(asks, answers);
 }
 
+/// [`serve_over`] for a process that nothing bounds from outside, as where the system starts it and not the app: it first
+/// bounds itself ([`ngfxe_host::local::bound_self`]). Nothing else may run in it.
+pub fn serve_bound(asks: impl Read + Send + 'static, answers: impl Write) {
+    ngfxe_host::local::bound_self(MEMORY);
+    serve_over(asks, answers);
+}
+
 /// The way to a helper: what it is asked, and the bytes beside it.
 pub(super) type Way = Sender<(Ask, Vec<u8>)>;
 

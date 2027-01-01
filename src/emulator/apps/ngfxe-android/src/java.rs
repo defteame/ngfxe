@@ -3,6 +3,7 @@
 //! The app's class `com.ngfxe.Core`: the methods of this library Java calls, and those of the class the core's threads
 //! call. Nothing else crosses: text, bytes, numbers and the page's number.
 
+use std::io::{PipeReader, PipeWriter};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -11,11 +12,12 @@ use jni::errors::Result;
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::refs::LoaderContext;
 use jni::strings::JNIString;
-use jni::sys::{jboolean, jint};
+use jni::sys::{jboolean, jint, jlong};
 use jni::vm::{AttachConfig, JavaVM};
 use jni::{DEFAULT_LOCAL_FRAME_CAPACITY, Env, bind_java_type};
 
 use ngfxe_app_driver::native::devices::LiveDevice;
+use ngfxe_app_driver::native::files_helper::serve_bound;
 
 use crate::{Program, Sensors, Shell, Start, Yuv};
 
@@ -35,6 +37,9 @@ bind_java_type! {
         static fn on_camera_close(camera: jint),
         static fn on_allowed(device: JString) -> jboolean,
         static fn on_ask_right(device: JString) -> jboolean,
+        static fn on_help(number: jint, asks: jint, answers: jint),
+        static fn on_help_over(number: jint),
+        static fn on_dropped(path: JString),
     },
     native_methods {
         /// Once, before all else, with the app's own context: the sound finds the device through it.
@@ -55,6 +60,10 @@ bind_java_type! {
         static extern fn stop(),
         static extern fn camera_picture(camera: jint, width: jint, height: jint, quarters: jint, planes: jbyte[]),
         static extern fn camera_failed(camera: jint, why: JString),
+        /// The whole work of a files helper's process, over the two pipes' ends that are its own now.
+        static extern fn serve(asks: jint, answers: jint),
+        /// How far `Core.onWritten` is with a path: files there, their bytes. Whether it goes on.
+        static extern fn given(path: JString, files: jint, bytes: jlong) -> jboolean,
     },
 }
 
@@ -138,6 +147,51 @@ impl Shell for JavaShell {
             _ => Err("No browser opened on this device".to_owned()),
         }
     }
+
+    fn help(&self, number: i32, asks: PipeReader, answers: PipeWriter) -> std::result::Result<(), String> {
+        let (asks, answers) = (fd(asks)?, fd(answers)?);
+        self.call(|env| Core::on_help(env, number, asks, answers))
+            .map_err(|e| e.to_string())
+    }
+
+    fn help_over(&self, number: i32) {
+        let _ = self.call(|env| Core::on_help_over(env, number));
+    }
+
+    fn dropped(&self, path: &Path) {
+        let _ = self.call(|env| {
+            let path = JString::from_str(env, path.display().to_string())?;
+            Core::on_dropped(env, &path)
+        });
+    }
+}
+
+/// A pipe's end for Java, whose it is then.
+#[cfg(unix)]
+#[allow(clippy::unnecessary_wraps, reason = "another system has none to give")]
+fn fd(end: impl std::os::fd::IntoRawFd) -> std::result::Result<jint, String> {
+    Ok(end.into_raw_fd())
+}
+
+#[cfg(not(unix))]
+fn fd<T>(_: T) -> std::result::Result<jint, String> {
+    Err("No process for a files helper here".to_owned())
+}
+
+/// Serves over the ends of two pipes that are this process's ([`serve_bound`]).
+#[cfg(unix)]
+#[allow(unsafe_code, reason = "what Java gives of a pipe is its number")]
+fn serve_over(asks: jint, answers: jint) {
+    use std::os::fd::FromRawFd as _;
+    // SAFETY: `Core.serve`'s caller has detached both ends from what owned them, for this call: they are open, and nothing
+    // else closes them.
+    let (asks, answers) = unsafe { (PipeReader::from_raw_fd(asks), PipeWriter::from_raw_fd(answers)) };
+    serve_bound(asks, answers);
+}
+
+#[cfg(not(unix))]
+fn serve_over(_: jint, _: jint) {
+    let _: fn(PipeReader, PipeWriter) = serve_bound;
 }
 
 /// What came of it, or why not, from an answer of the class's in words.
@@ -367,6 +421,23 @@ impl CoreNativeInterface for CoreAPI {
             p.camera_failed(camera, &why);
         }
         Ok(())
+    }
+
+    fn serve<'local>(_: &mut Env<'local>, _: JClass<'local>, asks: jint, answers: jint) -> Result<()> {
+        serve_over(asks, answers);
+        Ok(())
+    }
+
+    fn given<'local>(
+        env: &mut Env<'local>,
+        _: JClass<'local>,
+        at: JString<'local>,
+        files: jint,
+        bytes: jlong,
+    ) -> Result<jboolean> {
+        let at = path(env, &at)?;
+        let (files, bytes) = (u32::try_from(files).unwrap_or(0), u64::try_from(bytes).unwrap_or(0));
+        Ok(PROGRAM.get().is_none_or(|p| p.given(&at, files, bytes)))
     }
 }
 

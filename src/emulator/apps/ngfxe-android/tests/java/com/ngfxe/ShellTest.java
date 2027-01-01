@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 package com.ngfxe;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -63,6 +70,87 @@ public final class ShellTest {
     java.nio.ByteBuffer wide = java.nio.ByteBuffer.wrap(new byte[] {5, 0, 6, 0, 7, 0, 8});
     same(7, Turning.plane(wide, 4, 2, 2, 2, to, 3), "two rows, a gap behind each pixel, none behind the last");
     same("[9, 1, 2, 5, 6, 7, 8]", java.util.Arrays.toString(to), "the planes");
+  }
+
+  /** A copy says how far it is, and stops when it is told to, having nothing to say of itself. */
+  static void testACopyIsWholeOrStopped() throws IOException {
+    byte[] given = new byte[5 << 20];
+    for (int i = 0; i < given.length; i++) given[i] = (byte) (i * 31 >> 8);
+    ByteArrayOutputStream whole = new ByteArrayOutputStream();
+    new Copying(given.length, (done, all) -> {}).copy(new ByteArrayInputStream(given), whole);
+    same(true, Arrays.equals(given, whole.toByteArray()), "every byte");
+
+    Copying[] job = new Copying[1];
+    long[] said = new long[2];
+    job[0] =
+        new Copying(
+            given.length,
+            (done, all) -> {
+              said[0] = done;
+              said[1] = all;
+              job[0].cancel();
+            });
+    // a slow place: the first portion is said, and it is stopped there
+    OutputStream slow =
+        new OutputStream() {
+          @Override
+          public void write(int b) {}
+
+          @Override
+          public void write(byte[] b, int from, int length) {
+            sleep(250);
+          }
+        };
+    try {
+      job[0].copy(new ByteArrayInputStream(given), slow);
+      throw new AssertionError("it went on");
+    } catch (Copying.Stopped e) {
+      same("", e.getMessage(), "nothing to say");
+    }
+    same(1L << 20, said[0], "what was copied");
+    same((long) given.length, said[1], "of how much");
+  }
+
+  private static void sleep(long ms) {
+    try {
+      Thread.sleep(ms);
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** An app that was ended while it saved: its next start takes away what is not whole, once, and names it. */
+  static void testAFileCutShortIsTakenAwayAtTheNextStart() throws IOException {
+    File folder = new File(Files.createTempDirectory("ngfxe-cut").toFile(), "saving");
+    CutShort cut = new CutShort(folder);
+    same(null, cut.left(address -> true), "nothing was being saved");
+    File whole = cut.begin("content://a/1", "whole.gif");
+    File first = cut.begin("content://a/2", "a b.gif");
+    cut.begin("content://a/3", "c.zip");
+    CutShort.end(whole);
+    same(true, first.isFile(), "each has its own note");
+    List<String> gone = new ArrayList<>();
+    String said = new CutShort(folder).left(address -> gone.add(address));
+    Collections.sort(gone);
+    same(Arrays.asList("content://a/2", "content://a/3"), gone, "only what is not whole");
+    same(true, said.contains("a b.gif") && said.contains("c.zip") && said.endsWith(" Save it again."), said);
+    same(null, cut.left(address -> true), "once");
+
+    cut.begin("content://a/4", "d.gif");
+    said = cut.left(address -> false);
+    same("ngfxe was ended while it saved d.gif. What is there is not complete. Save it again.", said, "it stays");
+  }
+
+  static void testWhyAFileWasNotSavedSaysWhatIsLeft() {
+    same("a.gif was not saved: no room.", CutShort.words("a.gif", "no room", false, true), "nothing is left");
+    same(
+        "a.gif was not saved: no room. The older file of that name is gone.",
+        CutShort.words("a.gif", "no room", true, true),
+        "the person's own");
+    same(
+        "a.gif was not saved: no room. What is there of it is not complete.",
+        CutShort.words("a.gif", "no room", true, false),
+        "a part");
   }
 
   /** The device's sound, as {@link SoundRules} has it. */

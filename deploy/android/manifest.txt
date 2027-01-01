@@ -56,3 +56,15 @@ manifest
          name=android.intent.action.MAIN
         category
          name=android.intent.category.LAUNCHER
+    service
+     name=com.ngfxe.FilesService$A
+     exported=false
+     process=:files1
+    service
+     name=com.ngfxe.FilesService$B
+     exported=false
+     process=:files2
+    service
+     name=com.ngfxe.FilesService$C
+     exported=false
+     process=:files3

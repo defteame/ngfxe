@@ -31,6 +31,7 @@ fn of_java(line: &str) -> String {
 fn java_type(rust: &str) -> &str {
     match rust {
         "jint" => "int",
+        "jlong" => "long",
         "jboolean" => "boolean",
         "jbyte[]" => "byte[]",
         "JString" => "String",

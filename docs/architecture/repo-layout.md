@@ -519,7 +519,7 @@ The emulator's programs: the command line (`ngfxe`), the desktop app, the browse
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-android`](../../src/emulator/apps/ngfxe-android/) | `apps` · app | 592 | The Android app's library: the core compiled natively, in the process of the app, for the page the app shows | app-driver, update; (dev) app-proto, testkit | — |
+| [`ngfxe-android`](../../src/emulator/apps/ngfxe-android/) | `apps` · app | 1.6k | The Android app's library: the core compiled natively, in the process of the app, for the page the app shows | app-driver, update; (dev) app-proto, testkit | — |
 | [`ngfxe-cli`](../../src/emulator/apps/ngfxe-cli/) | `apps` · app | 11.9k | The ngfxe command line: run, identify, files, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge | app-files, app-model, app-proto, app-shell, args, bytes, catalogue, desc, digest, emu-factory, emu-instruments, emu-proto, emu-session, fw-write, host, host-fetch, hostlink, images, images-publish, media, pc-tcp, scenarios, signing, site-policy, skin; (dev) testkit | `run` 4.5k, `factory` 3.0k |
 | [`ngfxe-desktop`](../../src/emulator/apps/ngfxe-desktop/) | `apps` · app | 2.0k | The desktop app: the web app's React UI in the system's web view (Tauri 2) over the core compiled natively | app-driver, bytes, digest, update; (dev) app-proto, testkit; (build) skin | — |
 | [`ngfxe-web-factory`](../../src/emulator/apps/ngfxe-web-factory/) | `apps` · app | 282 | The browser's factory: a person's firmware files identified and built into a flash image, in a separate wasm module | app-factory, emu-factory, emu-session; (dev) testkit | — |
@@ -810,7 +810,7 @@ Host services for both tracks (layer `host-services`), the WebSocket protocol, t
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-host`](../../src/shared/libs/host/ngfxe-host/) | `host-services` · host | 7.0k | Host services: files, roots, the portable home, clocks and pacing, thread placement, media codecs, sounds and the camera | bytes, digest, sounds (opt.) | `placement` 1.5k, `image` 886, `capture` 846 |
+| [`ngfxe-host`](../../src/shared/libs/host/ngfxe-host/) | `host-services` · host | 9.4k | Host services: files, roots, the portable home, clocks and pacing, thread placement, media codecs, sounds and the camera | bytes, digest, sounds (opt.) | `placement` 1.9k, `capture` 1.1k, `image` 989 |
 | [`ngfxe-http`](../../src/shared/libs/host/ngfxe-http/) | `host-services` · host | 175 | The HTTPS clients' common setup: the platform's roots, rustls on ring, an agent of the caller's settings and a retry | — | — |
 | [`ngfxe-site-policy`](../../src/shared/libs/host/ngfxe-site-policy/) | `host-services` · std-h | 177 | The site's header policy as strings (CSP, cross-origin isolation, per-path headers) for every server, and the local ports | (dev) testkit | — |
 | [`ngfxe-update`](../../src/shared/libs/host/ngfxe-update/) | `host-services` · host | 3.5k | The desktop programs' own updates: a signed GitHub release downloaded, checked and swapped in at a restart | digest, host, http, signing; (dev) testkit, zip | — |

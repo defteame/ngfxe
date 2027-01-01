@@ -28,5 +28,9 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!-- a phone's files are read apart from the app, each phone's in a process of its own (`FilesService`) -->
+    <service android:name=".FilesService$A" android:exported="false" android:process=":files1" />
+    <service android:name=".FilesService$B" android:exported="false" android:process=":files2" />
+    <service android:name=".FilesService$C" android:exported="false" android:process=":files3" />
   </application>
 </manifest>

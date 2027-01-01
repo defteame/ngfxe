@@ -786,7 +786,7 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "tools/testkits/ngfxe-testkit/src/cpu.rs",                     # process and thread CPU clocks for the speed reports (GetProcessTimes, GetThreadTimes, QueryThreadCycleTime)
   "tools/fuzz/ngfxe-fuzz/tests/smoke/recorder.rs",               # the fuzz smoke's allocation recorder: a GlobalAlloc forwarding to System
   "src/shared/libs/host/ngfxe-host/src/capture/dshow.rs",        # the live camera's DirectShow: COM calls and the media types they allocate
-  "src/shared/libs/host/ngfxe-host/src/local.rs",                # the local time (GetLocalTime, TzSpecificLocalTimeToSystemTime; localtime_r, mktime) and a helper process's job object (its memory, its end with its starter)
+  "src/shared/libs/host/ngfxe-host/src/local.rs",                # the local time (GetLocalTime, TzSpecificLocalTimeToSystemTime; localtime_r, mktime) and a helper process's job object (its memory, its end with its starter) or its own bounds (setrlimit, signal)
   "src/shared/libs/host/ngfxe-host/src/placement/os.rs",         # thread placement: CPU sets, affinity, ideal processor, priority or QoS class, of this thread or another by its duplicated handle
   "src/emulator/libs/host/ngfxe-hostlink/src/bind.rs",           # the PC tools' ports asked for exclusively (setsockopt SO_EXCLUSIVEADDRUSE)
   "src/emulator/apps/ngfxe-android/src/java.rs",                 # the app's Java class: the methods exported to it and registered with the machine (JNI, by `jni`'s macro), the app's context kept for cpal

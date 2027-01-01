@@ -3,6 +3,7 @@ package com.ngfxe;
 
 import android.content.Context;
 import android.util.Log;
+import java.io.File;
 import java.io.IOException;
 
 /** The library's methods, and those the library calls. src/java.rs is their other side: each is changed in both. */
@@ -68,10 +69,13 @@ final class Core {
   /** The page shown now; what comes for an earlier one is dropped by its number. */
   static volatile Page shown;
 
+  private static Context app;
+
   private Core() {}
 
   /** Loads the library, once for the process, before all else here. Throws a LinkageError where the device cannot. */
   static void load(Context app) {
+    Core.app = app;
     System.loadLibrary("ngfxe_android");
     init(app);
   }
@@ -120,6 +124,14 @@ final class Core {
 
   /** A camera does not open, or stopped: why, for the person. */
   static native void cameraFailed(int camera, String why);
+
+  /** The whole work of a files helper's process (FilesService), over two pipes' ends that are the library's from here on:
+   * it is back once the app asks no more. */
+  static native void serve(int asks, int answers);
+
+  /** How far onWritten is with what the core wrote at `path`: the files that are where the person said, and their bytes.
+   * Whether it goes on. */
+  static native boolean given(String path, int files, long bytes);
 
   // called by the library
 
@@ -195,12 +207,28 @@ final class Core {
   /** `+` and where the file is now, or `-` and why it is not there. */
   private static String onWritten(String path) {
     Files f = files;
-    if (f == null) return "-ngfxe has no window";
     try {
+      // the person has said where: that needs no window
+      if (Places.has(path)) return "+" + Places.give(app, new File(path));
+      if (f == null) return "-ngfxe has no window";
       return "+" + f.written(path);
     } catch (IOException | RuntimeException e) {
       Log.w(NgfxeApp.TAG, "not written for the person: " + e.getClass().getSimpleName());
       return "-" + (e.getMessage() == null ? "Android did not take the file" : e.getMessage());
     }
+  }
+
+  /** A files helper for the core: the pipes' ends are its own. */
+  private static void onHelp(int number, int asks, int answers) {
+    Helpers.start(app, number, asks, answers);
+  }
+
+  private static void onHelpOver(int number) {
+    Helpers.over(number);
+  }
+
+  /** Nothing comes to the place the person chose for `path`. */
+  private static void onDropped(String path) {
+    new Thread(() -> Places.dropped(app, path), "ngfxe-dropped").start();
   }
 }

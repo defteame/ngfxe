@@ -2,7 +2,7 @@
 
 //! The system's calls behind two small services no standard library call gives: the person's own clock, in their time
 //! zone ([`now`], [`today`], [`instant`], [`civil`], [`zone`]), and a helper process's bounds ([`Bounds`]: how much memory it may take, and its end with
-//! the program that started it).
+//! the program that started it; [`bound_self`]: the helper's own).
 //!
 //! An `unsafe` module (repo-policy.toml `[unsafe]`): foreign calls with plain values and buffers this module owns.
 
@@ -89,6 +89,16 @@ impl Bounds {
             _job: imp::Job::around(child, memory),
         }
     }
+}
+
+/// Bounds this process itself, a helper whose starter has no hold on it (an app's process that Android made): it may take
+/// `memory` bytes more than it has, and a fault ends it there and then, with no report of the system's. On a system without
+/// such calls nothing changes.
+pub fn bound_self(memory: usize) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    imp::bound_self(memory);
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let _ = memory;
 }
 
 #[cfg(windows)]
@@ -257,6 +267,42 @@ mod imp {
         ))
     }
 
+    /// The bytes of data this process has, by its own account (`VmData`).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub(super) fn data() -> Option<u64> {
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let kib = status.lines().find_map(|l| l.strip_prefix("VmData:"))?;
+        kib.trim()
+            .strip_suffix("kB")?
+            .trim()
+            .parse::<u64>()
+            .ok()?
+            .checked_mul(1024)
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub(super) fn bound_self(memory: usize) {
+        if let Some(most) = data().and_then(|d| libc::rlim_t::try_from(d.checked_add(memory as u64)?).ok()) {
+            let l = libc::rlimit {
+                rlim_cur: most,
+                rlim_max: most,
+            };
+            // SAFETY: the call reads the structure, this function's own.
+            let _ = unsafe { libc::setrlimit(libc::RLIMIT_DATA, &raw const l) };
+        }
+        for fault in [
+            libc::SIGABRT,
+            libc::SIGBUS,
+            libc::SIGFPE,
+            libc::SIGILL,
+            libc::SIGSEGV,
+            libc::SIGTRAP,
+        ] {
+            // SAFETY: the system's own way with the signal, which ends the process; no handler of this program's.
+            let _ = unsafe { libc::signal(fault, libc::SIG_DFL) };
+        }
+    }
+
     pub(super) fn instant((y, mo, d, h, mi, s): Civil) -> Option<SystemTime> {
         // SAFETY: `mktime` reads and normalises the structure, this function's own; an all-zero `tm` is one.
         let at = unsafe {
@@ -286,6 +332,13 @@ mod tests {
         let (off, dst) = zone();
         assert!((-12 * 60..=14 * 60).contains(&off), "{off}");
         assert!((0..=120).contains(&dst), "{dst}");
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn a_process_knows_how_much_data_it_has() {
+        let has = imp::data().expect("the system says");
+        assert!(has > 0 && has.is_multiple_of(1024), "{has}");
     }
 
     #[test]

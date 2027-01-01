@@ -2,15 +2,18 @@
 
 //! The process's core: one at a time, for the page that asked for it.
 
+use std::io::{PipeReader, PipeWriter};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use ngfxe_app_driver::native::devices::Devices;
+use ngfxe_app_driver::native::files_helper::Starter;
 use ngfxe_app_driver::native::{BLOB_TAG, Dialogs, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
 use ngfxe_update::net::Api;
 use ngfxe_update::{ByBrowser, Status, Timing, Updater, release_version};
 
+use crate::helper::Helpers;
 use crate::{Cameras, Pickers, Pictures, Sensors, Yuv};
 
 /// The app's file in a release.
@@ -53,6 +56,17 @@ pub trait Shell: Send + Sync + 'static {
     /// # Errors
     /// Why not, in the person's words.
     fn browse(&self, url: &str) -> Result<(), String>;
+    /// Starts the files helper `number`, in a process that does nothing else: it reads what it is asked from `asks` and
+    /// answers into `answers`. It never waits for it.
+    ///
+    /// # Errors
+    /// Why there is none, in the person's words.
+    fn help(&self, number: i32, asks: PipeReader, answers: PipeWriter) -> Result<(), String>;
+    /// The helper `number` is needed no more: its process is ended, whatever it does.
+    fn help_over(&self, number: i32);
+    /// Nothing comes to where the person said, for the path the picker gave: what was made there for it is taken away. It
+    /// never waits.
+    fn dropped(&self, path: &Path);
 }
 
 /// What a core starts with.
@@ -127,6 +141,8 @@ pub struct Program {
     trust: Mutex<Trust>,
     pickers: Arc<Pickers>,
     cameras: Arc<Cameras>,
+    /// What reads the phones' files.
+    helpers: Arc<Helpers>,
     /// The look for newer versions, from the first core on: it needs the app's folder and what HTTPS is trusted by.
     updates: OnceLock<Updater>,
 }
@@ -154,6 +170,7 @@ impl Program {
         Program {
             pickers: Arc::new(Pickers::new(Arc::clone(&shell))),
             cameras: Arc::new(Cameras::new(sensors)),
+            helpers: Arc::new(Helpers::new(Arc::clone(&shell))),
             shell,
             starting: Mutex::new(()),
             now: Mutex::new(Now::default()),
@@ -199,6 +216,7 @@ impl Program {
             dialogs: Arc::clone(&self.pickers) as Arc<dyn Dialogs>,
             owns_picks: true,
             devices: Arc::clone(&self.cameras) as Arc<dyn Devices>,
+            files: Some(Arc::clone(&self.helpers) as Arc<dyn Starter>),
             stretches_sound: true,
             ..Options::new(Roots::under(&start.files), start.sound)
         };
@@ -293,6 +311,12 @@ impl Program {
     /// The device's camera `id` does not open, or stopped: why, in the person's words.
     pub fn camera_failed(&self, id: i32, why: &str) {
         self.cameras.failed(id, why);
+    }
+
+    /// How far [`Shell::written`] is with `path`, while it is at it: the files that are where the person said, and their
+    /// bytes. Whether it goes on.
+    pub fn given(&self, path: &Path, files: u32, bytes: u64) -> bool {
+        self.pickers.given(path, files, bytes)
     }
 
     /// Whether the phone made a sound just now, heard or hushed.
