@@ -53,7 +53,9 @@ pub enum FetchError {
     Manifest(ManifestError),
     /// The registry index (or the manifest) was refused: why.
     Listing(String),
-    /// A local file: why.
+    /// A file of a registry that is a folder could not be read: why.
+    Folder(String),
+    /// A file of this computer's own (the die cache's, a download's) could not be read or written: why.
     Io(String),
     /// Refused before anything was fetched: why.
     Refused(String),
@@ -73,7 +75,9 @@ impl fmt::Display for FetchError {
             FetchError::Net(e) => write!(f, "{e}"),
             FetchError::Verify(e) => write!(f, "{e} (nothing was installed)"),
             FetchError::Manifest(e) => write!(f, "{e}"),
-            FetchError::Io(why) | FetchError::Refused(why) | FetchError::Listing(why) => f.write_str(why),
+            FetchError::Folder(why) | FetchError::Io(why) | FetchError::Refused(why) | FetchError::Listing(why) => {
+                f.write_str(why)
+            }
             FetchError::AnotherDie { build, .. } => {
                 write!(
                     f,
@@ -297,14 +301,14 @@ impl DieCache {
     }
 }
 
-/// A local file read with `progress` and `cancel`, stopped one byte past `limit` (the size check then refuses it).
+/// A file of a folder's registry read with `progress` and `cancel`, stopped one byte past `limit` (the size check then refuses it).
 fn read_local(
     path: &Path,
     limit: u64,
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<Vec<u8>, FetchError> {
-    let io = |e: std::io::Error| FetchError::Io(format!("{}: {e}", path.display()));
+    let io = |e: std::io::Error| FetchError::Folder(format!("{}: {e}", path.display()));
     let f = std::fs::File::open(path).map_err(io)?;
     let total = f.metadata().map_err(io)?.len();
     let mut r = f.take(limit + 1);
@@ -333,7 +337,7 @@ fn get_small(client: &Client, loc: &Location, max: u64) -> Result<Vec<u8>, Fetch
     match loc {
         Location::Url(u) => client.get(u, max).map_err(FetchError::Net),
         Location::Path(p) => {
-            let b = std::fs::read(p).map_err(|e| FetchError::Io(format!("{}: {e}", p.display())))?;
+            let b = std::fs::read(p).map_err(|e| FetchError::Folder(format!("{}: {e}", p.display())))?;
             if b.len() as u64 > max {
                 return Err(FetchError::Refused(format!("{}: more than {max} bytes", p.display())));
             }
@@ -357,7 +361,7 @@ pub struct Got {
 fn not_found(e: &FetchError, loc: &Location) -> bool {
     match (e, loc) {
         (FetchError::Net(NetError::Status { status: 404, .. }), _) => true,
-        (FetchError::Io(_), Location::Path(p)) => !p.exists(),
+        (FetchError::Folder(_), Location::Path(p)) => !p.exists(),
         _ => false,
     }
 }

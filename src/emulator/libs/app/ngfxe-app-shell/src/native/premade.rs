@@ -103,10 +103,13 @@ pub struct Settings<'a> {
 }
 
 /// Why a fetch failed, for the person: the server or the folder, and what is wrong in words, never the system's error;
-/// this computer's alone (another die of its build kept: no registry's doing) without the registry's name.
+/// this computer's alone (another die of its build kept, a die that could not give way, a full disk: no registry's
+/// doing) as it is, without the registry's name.
 fn why(e: &FetchError, source: &Source) -> String {
     let said = match e {
-        FetchError::AnotherDie { .. } | FetchError::Net(NetError::Io(_) | NetError::Cancelled) => return e.to_string(),
+        FetchError::AnotherDie { .. } | FetchError::Io(_) | FetchError::Net(NetError::Io(_) | NetError::Cancelled) => {
+            return e.to_string();
+        }
         FetchError::Net(NetError::Unreachable { .. }) => "the server doesn't answer".to_owned(),
         FetchError::Net(NetError::Status { status: 404, .. }) => "nothing at this address (404)".to_owned(),
         FetchError::Net(NetError::Status { status, .. }) => format!("the server answered {status}"),
@@ -115,7 +118,7 @@ fn why(e: &FetchError, source: &Source) -> String {
         FetchError::Net(NetError::Transport { why, .. }) if why.contains("certificate") => why.clone(),
         FetchError::Net(NetError::Transport { .. }) => "no connection to the server".to_owned(),
         FetchError::Listing(why) if why.contains("is not JSON") => "no registry at this address".to_owned(),
-        FetchError::Io(_) => match source {
+        FetchError::Folder(_) => match source {
             Source::Dir(p) if p.parent().is_some_and(|d| !d.is_dir()) => "no such folder".to_owned(),
             Source::Dir(p) if !p.exists() => "no registry in this folder".to_owned(),
             Source::Dir(_) => "its files can't be read".to_owned(),
@@ -1185,6 +1188,65 @@ mod tests {
             }),
             "r.example: nothing at this address (404)"
         );
+    }
+
+    /// An image of a folder's registry that this computer does not take in says this computer's reason, whole; the
+    /// folder's words are for a file of the folder that cannot be read.
+    #[test]
+    fn an_image_that_cannot_give_way_says_why_with_a_folder_as_registry() {
+        /// What an app says for a phone whose image it could not keep.
+        struct Stays;
+        impl GivesWay for Stays {
+            fn give_way(&self, _: &Path, _: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
+                Err(crate::startdie::image_not_kept("Alone", "the disk is full"))
+            }
+        }
+        let scratch = TempDir::new("premade-stays").unwrap();
+        let served = scratch.path().join("served");
+        // one image of the example registry, its die a synthetic one
+        let example = include_str!("../../../../../../../schemas/examples/registry.json");
+        let mut index: serde_json::Value = serde_json::from_str(example).unwrap();
+        index.as_object_mut().unwrap().remove("signing");
+        let die = vec![0xA5u8; 20_000];
+        let gz = ngfxe_images::gzip::gzip(&die);
+        let mut entry = index["entries"][0].clone();
+        let mut file = entry["files"][0].clone();
+        file["size"] = gz.len().into();
+        file["sha256"] = ngfxe_digest::sha256_hex(&gz).to_string().into();
+        file["unpacked"]["size"] = die.len().into();
+        file["unpacked"]["sha256"] = ngfxe_digest::sha256_hex(&die).to_string().into();
+        let member = served.join(file["path"].as_str().unwrap());
+        entry["files"] = vec![file].into();
+        let id = entry["id"].as_str().unwrap().to_owned();
+        index["entries"] = vec![entry].into();
+        write_atomic(&member, &gz).unwrap();
+        write_atomic(&served.join("registry.json"), index.to_string().as_bytes()).unwrap();
+
+        let this = This {
+            factory: 3,
+            machine_behaviour: 20,
+        };
+        let at = served.display().to_string();
+        let roots = Roots::under(&scratch.path().join("home"));
+        let mut p = Premade::with(&roots, this, Some(at.clone()), None);
+        p.set_guard(Arc::new(Stays));
+        p.reload();
+        p.wait();
+        let mut failed = || {
+            p.download(&id, true);
+            p.wait();
+            match p.transfers().remove(&id) {
+                Some(Transfer::Failed { why }) => why,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            failed(),
+            "Alone needs the flash image that is here now, and a copy of it could not be kept: the disk is full. Free \
+             some space, or delete Alone's snapshots, then try again"
+        );
+        std::fs::remove_file(&member).unwrap();
+        assert_eq!(failed(), format!("{at}: its files can't be read"));
     }
 
     /// A new app has no registry on: a change refused there says why too, until the next change.
