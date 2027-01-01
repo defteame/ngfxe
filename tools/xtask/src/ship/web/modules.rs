@@ -397,10 +397,11 @@ const LLE_BUDGET_BR: u64 = 3_070_000;
 /// The factory module's budget: 1,609,962 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
 /// is made by, a package's NAI file read by its content, and the network's mailbox and Sync service.
 const FACTORY_BUDGET_BR: u64 = 1_771_000;
-/// The factory's LLE module's budget: 1,894,052 B brotli after `wasm-opt -O3` (133), with the shared DSP changes, a
-/// Series 30 product with its factory procedure and the later DSP head it unpacks, and the accessories and the battery
-/// every phone has.
-const FACTORY_LLE_BUDGET_BR: u64 = 2_084_000;
+/// The factory's LLE module's budget: 2,086,452 B brotli after `wasm-opt -O3` (133), with the shared DSP changes, a
+/// Series 30 product with its factory procedure and the later DSP head it unpacks, the accessories and the battery
+/// every phone has, and for an image made from firmware files the steps it tells, the speed switches and the reading
+/// within bounds.
+const FACTORY_LLE_BUDGET_BR: u64 = 2_296_000;
 /// The firmware studio's core module's budget: 176,693 B brotli after `wasm-opt -Oz` (133), with a phone's files and
 /// records, and two images compared.
 const STUDIO_BUDGET_BR: u64 = 195_000;
@@ -420,9 +421,10 @@ const FACTORY_TIKU_BUDGET_BR: u64 = 2_563_000;
 /// infrared, Bluetooth, battery, chargers and sound levels, the 7610's USB, and the network's mail and Sync services,
 /// the special text messages, cell broadcasts, position requests, second calls and the SIM card's phone book.
 const WD2_BUDGET_BR: u64 = 3_777_000;
-/// The WD2 factory module's budget: 2,129,017 B brotli after `wasm-opt -O3` (133), with the 7610's and the 6600's lay
-/// from their installers, the boots for their factory state and first boot, and the image's translator profile.
-const FACTORY_WD2_BUDGET_BR: u64 = 2_342_000;
+/// The WD2 factory module's budget: 2,374,595 B brotli after `wasm-opt -O3` (133), with the 7610's and the 6600's lay
+/// from their installers, the boots for their factory state and first boot, which tell their steps and can be stopped,
+/// the speed switches, the firmware files' reading within bounds, and the image's translator profile.
+const FACTORY_WD2_BUDGET_BR: u64 = 2_613_000;
 /// The UPP-OMAP1 machine module's budget: 3,361,128 B brotli after `wasm-opt -O3` (133), with the 9500's and the 7710's
 /// two processors and their signal processors' own code, the 9500's two displays, keyboard and lid, the 7710's touch
 /// screen, their cameras and DiskOnChip, and the modem's signal processor on a core of its own.
