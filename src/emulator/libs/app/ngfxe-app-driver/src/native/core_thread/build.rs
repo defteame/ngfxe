@@ -132,17 +132,13 @@ impl Host for CacheHost {
 }
 
 /// The files under a folder given for a build, each by its path under the folder's name (`RH-20/rh_20.ini`), read: at
-/// most [`FOLDER_MAX`] files and [`FOLDER_BYTES`] bytes (an installed package holds a few hundred files, a few hundred
-/// MB at most).
-fn folder_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+/// most [`FOLDER_MAX`] files, and within `most` bytes.
+fn folder_files(dir: &Path, most: u64) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut out = Vec::new();
     let mut total = 0u64;
     for (rel, p) in ngfxe_app_shell::native::folders::walk(dir, &name_of(dir), FOLDER_MAX) {
-        let b = std::fs::read(&p).map_err(|e| format!("{rel}: {e}"))?;
+        let b = read(&p, total, most).map_err(|e| format!("{rel}: {e}"))?;
         total += b.len() as u64;
-        if total > FOLDER_BYTES {
-            return Err(format!("{} holds more than {} MB", dir.display(), FOLDER_BYTES >> 20));
-        }
         out.push((rel, b));
     }
     Ok(out)
@@ -150,8 +146,22 @@ fn folder_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 
 /// The most files of a folder given for a build that are read.
 const FOLDER_MAX: usize = 5_000;
-/// The most bytes of a folder given for a build that are read.
-const FOLDER_BYTES: u64 = 2 << 30;
+/// The most bytes given for a build that are read, a file's or a folder's: an installer or an installed package holds a
+/// few hundred MB at most. They are read into memory, and Android ends an app that takes more than the device spares.
+const GIVEN_BYTES: u64 = if cfg!(target_os = "android") {
+    512 << 20
+} else {
+    2 << 30
+};
+
+/// A file given for a build, whole; refused before it is read where it would make the `had` bytes more than `most`.
+fn read(p: &Path, had: u64, most: u64) -> Result<Vec<u8>, String> {
+    let size = std::fs::metadata(p).map_err(|e| e.to_string())?.len();
+    if had.saturating_add(size) > most {
+        return Err(format!("more than {} MB, larger than a firmware package", most >> 20));
+    }
+    std::fs::read(p).map_err(|e| e.to_string())
+}
 
 /// The files a build is given (files, and folders read whole), each by its name; a folder's by their paths under the
 /// folder's name.
@@ -159,12 +169,11 @@ fn given(paths: &[PathBuf]) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut out = Vec::new();
     for p in paths {
         if p.is_dir() {
-            out.extend(folder_files(p)?);
+            out.extend(folder_files(p, GIVEN_BYTES)?);
         } else {
-            out.push((
-                name_of(p),
-                std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?,
-            ));
+            let name = name_of(p);
+            let b = read(p, 0, GIVEN_BYTES).map_err(|e| format!("{name}: {e}"))?;
+            out.push((name, b));
         }
     }
     Ok(out)
@@ -174,19 +183,12 @@ fn given(paths: &[PathBuf]) -> Result<Vec<(String, Vec<u8>)>, String> {
 fn identify(p: &Path) -> FirmwareFile {
     let name = name_of(p);
     let read = if p.is_dir() {
-        folder_files(p).map(|files| {
+        folder_files(p, GIVEN_BYTES).map(|files| {
             let size = files.iter().map(|(_, b)| b.len() as u64).sum();
             (size, personal::identify_files(&name, files))
         })
     } else {
-        std::fs::read(p)
-            .map(|b| {
-                (
-                    u64::try_from(b.len()).unwrap_or(u64::MAX),
-                    personal::identify(&name, &b),
-                )
-            })
-            .map_err(|e| e.to_string())
+        read(p, 0, GIVEN_BYTES).map(|b| (b.len() as u64, personal::identify(&name, &b)))
     };
     let (size, x) = match read {
         Ok(x) => x,
@@ -466,8 +468,10 @@ impl Core {
 
 #[cfg(test)]
 mod tests {
-    use super::missing_files;
+    use super::{folder_files, missing_files, read};
+    use ngfxe_app_shell::native::folders;
     use ngfxe_emu_factory::support::FileRole;
+    use ngfxe_testkit::scratch::TempDir;
 
     /// The desktop lists the table's models and those of the families this build has beside them, each once, by name.
     #[test]
@@ -505,5 +509,18 @@ mod tests {
             );
         }
         assert_eq!(missing_files("nosuch", false, false), None);
+    }
+
+    /// What is given for a build is read within a bound, a folder's files counted together.
+    #[test]
+    fn more_than_a_package_is_not_read() {
+        let dir = TempDir::new("given").expect("a folder");
+        let (a, b) = (dir.path().join("a.bin"), dir.path().join("b.bin"));
+        folders::write_atomic(&a, &[1; 6]).expect("a file");
+        folders::write_atomic(&b, &[2; 5]).expect("a file");
+        assert_eq!(read(&a, 0, 6).map(|x| x.len()), Ok(6));
+        assert!(read(&a, 1, 6).is_err_and(|e| e.contains("larger than a firmware package")));
+        assert_eq!(folder_files(dir.path(), 11).map(|x| x.len()), Ok(2));
+        assert!(folder_files(dir.path(), 10).is_err());
     }
 }
