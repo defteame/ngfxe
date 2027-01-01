@@ -352,11 +352,10 @@ export async function rockScene({ page, url, devices: ids, shots }) {
         r,
       );
 
-      // as small as it gets
+      // as small as it gets; a step that stops at Fit on its way keeps the scale Fit is drawn at, and `sizeStep` has seen
+      // either come
       while ((await state(p)).phone.scale > 1) {
-        const was = (await state(p)).phone.scale;
         await sizeStep(p, "Smaller");
-        await until(async () => ((await state(p)).phone.scale < was ? true : null), 5000, "a smaller phone");
         await sleep(300);
       }
       const tiny = await eachDirection(p, by, { shots, name: `rock-${dev.id}-smallest` });
