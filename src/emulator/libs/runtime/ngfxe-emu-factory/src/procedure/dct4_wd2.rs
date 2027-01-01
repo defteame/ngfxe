@@ -625,7 +625,7 @@ fn run_first_boot(
         "first boot: the phone started from its factory state, its C: drive left to its own code, the power-off at step \
          {F2_OFF_AT}"
     ));
-    let run = stages::run(
+    let run = stages::run_at_speed(
         Stage::FirstBoot,
         make::with_dsp(first_boot(), r),
         SessionInputs {
@@ -687,7 +687,7 @@ fn run_first_start(
          {} keys",
         r.first_start.len()
     ));
-    let run = stages::run(
+    let run = stages::run_at_speed(
         Stage::FirstBoot,
         make::with_dsp(first_start(r.first_start), r),
         SessionInputs {
@@ -1121,7 +1121,7 @@ fn run_factory_state(
         made_words(r.made)
     ));
     say.progress(Progress::FactorySet);
-    let run = stages::run(
+    let run = stages::run_at_speed(
         Stage::StageC,
         make::with_dsp(factory_state(r.made), r),
         SessionInputs {
@@ -1766,5 +1766,49 @@ mod tests {
                 assert!(r.made.len() <= F1_MADE_MAX, "{}: {} records", r.build, r.made.len());
             }
         }
+    }
+
+    /// A stage run at speed has every switch on that the phone's nodes name for the apps, and any other has none, on a
+    /// synthetic core and its variant.
+    #[test]
+    fn a_stage_run_at_speed_has_the_apps_switches_on_and_any_other_none() {
+        use ngfxe_emu_session::Session;
+        use ngfxe_testkit::synth::wd2 as syn;
+
+        let file = |b: &[u8]| FlashFile::parse(b.to_vec(), &Limits::default()).expect("a flash file");
+        let core = syn::core(0x7D16);
+        let variant = syn::variant(&core, 0x7D17, "26", &[1, 2]);
+        let laid = opener::lay_pair(&file(&core.file), Some(&file(&variant.file))).expect("laid");
+        let (_, build) = ngfxe_catalogue::CATALOGUE
+            .builds()
+            .find(|(p, b)| p.package_of(b).is_some_and(|(_, rule)| rule.procedure == PROCEDURE))
+            .expect("a build of the procedure");
+        let board = build.pins.expect("its pins").board;
+        let die = slot(&*laid.flash, &opener::banks(board).expect("its dies")).expect("the boot slot");
+        let run = |begin: fn(&mut Session)| {
+            let mut o = SessionOptions::default();
+            o.media.image = Some(ImageSource::Flash(HostPath::from("laid.nor")));
+            o.board.id = Some(String::from(board.id));
+            o.run.steps = 1_000;
+            let inputs = SessionInputs {
+                image: Some(Ok(die.to_vec())),
+                ..SessionInputs::default()
+            };
+            let mut seen = None;
+            stages::run_from(Stage::StageC, o, inputs, begin, &[], &mut |s| {
+                seen = Some((s.app_speed(), s.speed().to_vec()));
+                true
+            })
+            .expect("a run");
+            seen.expect("a slice")
+        };
+        assert_eq!(run(|_| {}).1, [], "no switch of its own");
+        let (named, set) = run(stages::at_speed);
+        assert!(!named.is_empty(), "a phone of this family has some");
+        assert!(
+            named.iter().all(|n| set.contains(&(String::from(*n), true))),
+            "{named:?}: {set:?}"
+        );
+        assert_eq!(named.len(), set.len());
     }
 }

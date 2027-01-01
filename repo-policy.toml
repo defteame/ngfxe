@@ -1199,8 +1199,8 @@ allow = [
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 11, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 9, until = "the image platforms as plug-ins" },
   # (the WD2 procedure's factory set: the TIKU procedure's message and answer, one import; its row's reading of a
-  # package with no product-type file, the WD2 packages' rules)
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
+  # package with no product-type file, the WD2 packages' rules; its tests' synthetic core)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_wd2.rs", hits = 6, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 1, until = "the image platforms as plug-ins" },
   # (the factory's test of a version in two installers, on the build that has them: built with its family alone)
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/tests/two_installers.rs", hits = 1, until = "the image platforms as plug-ins" },

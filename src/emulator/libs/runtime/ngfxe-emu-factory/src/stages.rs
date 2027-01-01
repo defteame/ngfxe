@@ -157,6 +157,22 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
     run_seen(stage, opts, inputs, &[], &mut |_| true)
 }
 
+/// [`run`] with the speed switches on that the phone's nodes ask the apps to turn on ([`Session::app_speed`]), those
+/// alone of what an app's opening does ([`Session::open_app`]). The machine does the same with and without them, so the
+/// die is the same; they take memory, so a procedure chooses them where its phone gains more than that.
+///
+/// # Errors
+/// [`run`]'s.
+pub fn run_at_speed(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
+    run_from(stage, opts, inputs, at_speed, &[], &mut |_| true)
+}
+
+pub(crate) fn at_speed(s: &mut Session) {
+    for name in s.app_speed() {
+        let _ = s.set_speed(name, true);
+    }
+}
+
 /// [`run`], each of `touches` given at its step, in their order, and the session shown to `look` after each slice (some
 /// 160 ms of the phone's at most), whose `false` ends the run there: for a stage that ends when the phone has come to
 /// rest. A look changes nothing in the machine.
@@ -170,9 +186,22 @@ pub fn run_seen(
     touches: &[(u64, Command)],
     look: &mut dyn FnMut(&Session) -> bool,
 ) -> Result<Run, FactoryError> {
+    run_from(stage, opts, inputs, |_| {}, touches, look)
+}
+
+/// [`run_seen`], the session given to `begin` once it is open, before its first step.
+pub(crate) fn run_from(
+    stage: Stage,
+    opts: SessionOptions,
+    inputs: SessionInputs,
+    begin: impl FnOnce(&mut Session),
+    touches: &[(u64, Command)],
+    look: &mut dyn FnMut(&Session) -> bool,
+) -> Result<Run, FactoryError> {
     let budget = opts.run.steps;
     let mut s = Session::open(held_for_a_second(opts), inputs)
         .map_err(|e| FactoryError::failed(stage, format!("the session refused: {e}")))?;
+    begin(&mut s);
     let hz = s.machine_hz();
     if hz != MACHINE_HZ {
         return Err(FactoryError::failed(
