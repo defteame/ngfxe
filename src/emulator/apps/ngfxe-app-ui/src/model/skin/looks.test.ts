@@ -91,6 +91,24 @@ describe("a look's name", () => {
     ]);
   });
 
+  it("tells a copy of a built-in skin from it, and two copies from each other", () => {
+    const pink: Named = { ...photo, id: "pink", title: "Pink" };
+    const copy = (p: string): Named[] => [photo, pink].map((s) => ({ ...s, package: p, installed: true }));
+    const names = (skins: Named[]): string[] => skins.map((s) => lookName(s, skins));
+    expect(names([photo, pink, ...copy("rh-20-copy")])).toEqual([
+      "Phone photo — Dark grey",
+      "Phone photo — Pink",
+      "Phone photo — Dark grey, installed",
+      "Phone photo — Pink, installed",
+    ]);
+    expect(names([photo, pink, ...copy("one"), ...copy("two")]).slice(2)).toEqual([
+      "Phone photo — Dark grey, one",
+      "Phone photo — Pink, one",
+      "Phone photo — Dark grey, two",
+      "Phone photo — Pink, two",
+    ]);
+  });
+
   it("is a look and a skin's reference as one value, read back", () => {
     expect(lookValue(photo)).toBe("photo:rh-20/grey");
     expect(lookValue(drawn)).toBe("drawn:generic");

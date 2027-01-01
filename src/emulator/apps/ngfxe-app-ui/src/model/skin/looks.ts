@@ -56,7 +56,8 @@ function kindName(skin: Named): string {
  * A skin's name in a menu or a select: its kind's — *Phone photo* (*Phone drawing*), *Generic* —, not the picture's title. Where the
  * phone has more than one skin of the kind (`among`: its skins), only what tells this one apart follows: *installed*
  * for the one the person installed beside a built-in one, else the skin's own short title where it has one no other
- * has, else its package's id; the only one of its kind is never suffixed, nor the built-in Generic phone, which has no
+ * has (with *installed* where a built-in one has the same), else its package's id, after the title where the package
+ * has several; the only one of its kind is never suffixed, nor the built-in Generic phone, which has no
  * package.
  */
 export function lookName(skin: Named, among: readonly Named[]): string {
@@ -66,7 +67,11 @@ export function lookName(skin: Named, among: readonly Named[]): string {
   const alike = kind.filter((s) => s.installed === skin.installed);
   if (alike.length > 1) {
     const own = skin.title !== "" && alike.filter((s) => s.title === skin.title).length === 1;
-    return `${name} — ${own ? skin.title : skin.package}`;
+    const looks = alike.filter((s) => s.package === skin.package).length;
+    const words = own ? skin.title : skin.title !== "" && looks > 1 ? `${skin.title}, ${skin.package}` : skin.package;
+    // a copy of the built-in one has its looks' titles too
+    const copy = skin.installed && kind.some((s) => !s.installed && s.title === words);
+    return `${name} — ${words}${copy ? ", installed" : ""}`;
   }
   return skin.installed ? `${name} — installed` : name;
 }
