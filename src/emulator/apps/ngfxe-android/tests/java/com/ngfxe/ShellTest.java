@@ -4,6 +4,7 @@ package com.ngfxe;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -267,6 +268,59 @@ public final class ShellTest {
       {"image/png,application/zip", ""}
     };
     for (String[] f : fields) same(f[1], String.join(",", FileNames.media(f[0].split(","))), f[0]);
+  }
+
+  /** The Files app and who takes a file from it name them by what the app gave them, or by anything they like. */
+  static void testNoNameLeadsOutOfThePhonesFolders() throws IOException {
+    File files = Files.createTempDirectory("ngfxe-inside").toFile();
+    try {
+      File top = new File(files, "data/phones");
+      File shot = new File(top, "nokia-6220/screenshots/1.png");
+      File secret = new File(files, "config/registries.json");
+      for (File f : new File[] {shot, secret, new File(files, "data/phones-old/2.png")}) {
+        same(true, f.getParentFile().mkdirs() && f.createNewFile(), f.getPath());
+      }
+      same("nokia-6220/screenshots/1.png", Inside.id(top, shot), "a file's name");
+      for (File f : new File[] {top, shot.getParentFile(), shot}) same(f, Inside.file(top, Inside.id(top, f)), f.getPath());
+      String[] out = {
+        "", "..", "../..", "../../config/registries.json", "nokia-6220/../../../config/registries.json", "../phones-old/2.png",
+        "nokia-6220/..", "nokia-6220/../nokia-6220", "./nokia-6220", "nokia-6220/", "/nokia-6220", "nokia-6220//screenshots",
+        secret.getPath(), "nokia-6220/none"
+      };
+      for (String id : out) same(null, found(top, id), id);
+      try {
+        Files.createSymbolicLink(new File(top, "link").toPath(), secret.getParentFile().toPath());
+        Files.createSymbolicLink(new File(top, "link.json").toPath(), secret.toPath());
+      } catch (IOException e) {
+        // a computer where only an administrator makes links: the others try this
+        return;
+      }
+      for (String id : new String[] {"link", "link.json", "link/registries.json"}) same(null, found(top, id), id);
+    } finally {
+      delete(files);
+    }
+  }
+
+  private static File found(File top, String id) {
+    try {
+      return Inside.file(top, id);
+    } catch (FileNotFoundException e) {
+      return null;
+    }
+  }
+
+  private static void delete(File f) throws IOException {
+    File[] in = Files.isSymbolicLink(f.toPath()) ? null : f.listFiles();
+    if (in != null) for (File one : in) delete(one);
+    Files.delete(f.toPath());
+  }
+
+  static void testAFolderHoldsWhatIsInItAndNotWhatBeginsLikeIt() {
+    Object[][] of = {
+      {Inside.TOP, "a", true}, {Inside.TOP, Inside.TOP, false}, {"a", "a/b/c", true}, {"a", "a", false}, {"a", "ab/c", false}
+    };
+    for (Object[] o : of) same(o[2], Inside.holds((String) o[0], (String) o[1]), o[0] + " " + o[1]);
+    same(false, Inside.under(new File("/x/phones"), new File("/x/phones-old")), "another folder");
   }
 
   static void testTwoFilesOfOneNameLieSideBySide() throws IOException {

@@ -34,11 +34,47 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- a file shared to ngfxe goes where a dropped one goes on a computer: to the running phone, or to the list -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/*" />
+        <data android:mimeType="audio/*" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+        <data android:mimeType="text/vcard" />
+        <data android:mimeType="text/x-vcard" />
+        <data android:mimeType="text/calendar" />
+        <data android:mimeType="text/x-vcalendar" />
+        <data android:mimeType="text/vnd.sun.j2me.app-descriptor" />
+      </intent-filter>
+      <!-- and opened with it: what Android has no better app for. Most of a phone's files have no type of their own -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="application/octet-stream" />
+        <data android:mimeType="application/zip" />
+        <data android:mimeType="application/java-archive" />
+        <data android:mimeType="application/vnd.symbian.install" />
+        <data android:mimeType="text/vnd.sun.j2me.app-descriptor" />
+        <data android:mimeType="audio/midi" />
+        <data android:mimeType="audio/x-midi" />
+      </intent-filter>
     </activity>
     <!-- a phone's files are read apart from the app, each phone's in a process of its own (`FilesService`) -->
     <service android:name=".FilesService$A" android:exported="false" android:process=":files1" />
     <service android:name=".FilesService$B" android:exported="false" android:process=":files2" />
     <service android:name=".FilesService$C" android:exported="false" android:process=":files3" />
     <service android:name=".Making" android:exported="false" android:foregroundServiceType="dataSync" />
+    <!-- the phones' folders in the device's own Files app, to look at; the system alone may ask for them. The id before
+         `.folders` is `cargo xtask android build`'s to set -->
+    <provider android:name=".Folders" android:authorities="com.ngfxe.folders" android:exported="true"
+        android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+      <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+      </intent-filter>
+    </provider>
   </application>
 </manifest>

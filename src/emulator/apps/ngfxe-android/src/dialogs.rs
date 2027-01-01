@@ -103,8 +103,13 @@ impl Dialogs for Pickers {
         self.shell.dropped(path);
     }
 
-    /// No folder of the app's can be looked at here.
-    fn open_folder(&self, _: &Path) {}
+    fn open_folder(&self, dir: &Path) {
+        self.shell.open(dir);
+    }
+
+    fn picture(&self, name: &str, png: &[u8]) -> Result<String, String> {
+        self.shell.shot(name, png)
+    }
 }
 
 #[cfg(test)]
@@ -153,6 +158,10 @@ mod tests {
         fn dropped(&self, _: &Path) {}
         fn making(&self, _: &str, _: &str, _: i32, _: i32) {}
         fn made(&self, _: &str, _: Option<Result<(), &str>>) {}
+        fn open(&self, _: &Path) {}
+        fn shot(&self, name: &str, _: &[u8]) -> Result<String, String> {
+            Ok(format!("Pictures/ngfxe/{name}"))
+        }
     }
 
     fn over(answer: &'static str) -> (Arc<Script>, Arc<Pickers>) {
@@ -182,6 +191,7 @@ mod tests {
             pickers.written(Path::new("/out/2/p.zip")),
             Ok("Download/p.zip".to_owned())
         );
+        assert_eq!(pickers.picture("a.png", b"png"), Ok("Pictures/ngfxe/a.png".to_owned()));
     }
 
     #[test]

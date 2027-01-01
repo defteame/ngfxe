@@ -442,6 +442,16 @@ fn apart(so: &[u8]) -> BTreeSet<String> {
         .collect()
 }
 
+/// The app's manifest with the name other apps reach its folders by, which no two apps on a device may share: it goes
+/// by the app's id.
+fn manifest_for(source: &str, id: &str) -> Result<String> {
+    const FOLDERS: &str = "android:authorities=\"com.ngfxe.folders\"";
+    if source.matches("android:authorities=").count() != 1 || !source.contains(FOLDERS) {
+        bail!("android build: the manifest names its folders otherwise than {FOLDERS}");
+    }
+    Ok(source.replace(FOLDERS, &format!("android:authorities=\"{id}.folders\"")))
+}
+
 /// The manifest and the resources, as the file holds them.
 fn resources(root: &Path, ask: &Ask, code: u32, tools: &Tools, work: &Path) -> Result<Vec<(String, Vec<u8>)>> {
     let res = work.join("res");
@@ -459,10 +469,15 @@ fn resources(root: &Path, ask: &Ask, code: u32, tools: &Tools, work: &Path) -> R
             .arg(&compiled),
         "aapt2 compile",
     )?;
+    let source = root.join(APP).join("AndroidManifest.xml");
+    let text = std::fs::read_to_string(&source).with_context(|| format!("cannot read {}", source.display()))?;
+    let manifest = work.join("AndroidManifest.xml");
+    std::fs::write(&manifest, manifest_for(&text, &ask.id)?)
+        .with_context(|| format!("cannot write {}", manifest.display()))?;
     let linked = work.join("resources.apk");
     let mut c = clean(&aapt2);
     c.arg("link").arg("-o").arg(&linked);
-    c.arg("--manifest").arg(root.join(APP).join("AndroidManifest.xml"));
+    c.arg("--manifest").arg(&manifest);
     c.arg("-I").arg(&tools.platform);
     c.args([
         "--min-sdk-version",
@@ -673,6 +688,22 @@ mod tests {
         assert_eq!(of(&["--version", "0.5.0", "--build", "90"])?, ARM);
         assert!(of(&["--x86-64"]).is_err());
         assert!(of(&["--x86-64", "--version", "0.5.0", "--build", "90"]).is_err());
+        Ok(())
+    }
+
+    /// Two apps of one name there, and Android installs only the first: a debug build must stand beside the app.
+    #[test]
+    fn the_folders_go_by_the_apps_id() -> Result<()> {
+        let source = std::fs::read_to_string(crate::util::tree::repo_root().join(APP).join("AndroidManifest.xml"))?;
+        for id in [ID, DEBUG_ID] {
+            let made = manifest_for(&source, id)?;
+            assert!(
+                made.contains(&format!("android:authorities=\"{id}.folders\"")),
+                "{made}"
+            );
+            assert!(!made.contains("com.ngfxe.folders"), "{made}");
+        }
+        assert!(manifest_for("<provider android:authorities=\"a.b\" />", ID).is_err());
         Ok(())
     }
 

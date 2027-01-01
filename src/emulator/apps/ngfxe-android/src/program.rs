@@ -76,6 +76,13 @@ pub trait Shell: Send + Sync + 'static {
     fn making(&self, image: &str, stage: &str, done: i32, of: i32);
     /// It is over: it is there, or why not, in the person's words; `None`: it was stopped.
     fn made(&self, image: &str, how: Option<Result<(), &str>>);
+    /// Shows a phone's folder in the device's own Files app.
+    fn open(&self, folder: &Path);
+    /// Puts a screenshot among the device's pictures: where it is, in the person's words.
+    ///
+    /// # Errors
+    /// Why it is not there, in the person's words.
+    fn shot(&self, name: &str, png: &[u8]) -> Result<String, String>;
 }
 
 /// What a core starts with.
@@ -121,6 +128,8 @@ struct Running {
     page: i32,
     core: NativeCore,
     pictures: Arc<Mutex<Pictures>>,
+    /// The page has said its first word.
+    heard: bool,
 }
 
 impl Running {
@@ -138,6 +147,19 @@ struct Now {
     away: bool,
     /// The phone is not heard ([`Program::hush`]).
     hushed: bool,
+    /// Files another app gave, until a page is there to be told of them ([`Program::shared`]).
+    shared: Vec<PathBuf>,
+}
+
+impl Now {
+    /// Those files go to the core of the page that has spoken.
+    fn hand_over(&mut self) {
+        if let Some(r) = self.running.as_ref().filter(|r| r.heard)
+            && !self.shared.is_empty()
+        {
+            r.core.dropped(&std::mem::take(&mut self.shared));
+        }
+    }
 }
 
 /// The program: its core, and whether the app is in sight.
@@ -242,7 +264,12 @@ impl Program {
             // the app went out of sight meanwhile
             let _ = core.leave(LEAVE);
         }
-        now.running = Some(Running { page, core, pictures });
+        now.running = Some(Running {
+            page,
+            core,
+            pictures,
+            heard: false,
+        });
         Ok(())
     }
 
@@ -319,7 +346,20 @@ impl Program {
 
     /// An envelope of `page`'s, to its core. One of an earlier page is dropped.
     pub fn post(&self, page: i32, envelope: String) {
-        self.of(page, |r| r.core.post(envelope));
+        let mut now = held(&self.now);
+        if let Some(r) = now.running.as_mut().filter(|r| r.page == page) {
+            r.core.post(envelope);
+            r.heard = true;
+            now.hand_over();
+        }
+    }
+
+    /// Files that another app opens with this one or shares to it, by their paths in the app's own folders, a line each:
+    /// taken as what is dropped on the desktop app's window is, once the page is there.
+    pub fn shared(&self, paths: &str) {
+        let mut now = held(&self.now);
+        now.shared.extend(paths.lines().map(PathBuf::from));
+        now.hand_over();
     }
 
     /// The newest picture for `page`, where the one before is drawn.

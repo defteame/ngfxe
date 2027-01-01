@@ -106,6 +106,14 @@ public final class MainActivity extends Activity implements PageHost.Owner {
       WebView.setWebContentsDebuggingEnabled(true);
       asked();
     }
+    // a window made again, or opened from the list of the last apps, has the intent of its first start once more
+    boolean again = state != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+    if (!again) shared(getIntent());
+  }
+
+  /** What another app opens with this one or shares to it. */
+  private void shared(Intent intent) {
+    if (NgfxeApp.broken == null) documents.shared(intent);
   }
 
   /**
@@ -417,5 +425,6 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     super.onNewIntent(intent);
     setIntent(intent);
     if (debuggable()) askedOfWindow();
+    shared(intent);
   }
 }

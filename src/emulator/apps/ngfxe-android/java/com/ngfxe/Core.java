@@ -27,6 +27,12 @@ final class Core {
 
     /** Takes what the core wrote to where the person said: where that is, in their words. */
     String written(String path) throws IOException;
+
+    /** Shows a phone's folder in the device's Files app. */
+    void open(String folder);
+
+    /** Puts a screenshot among the device's pictures: where it is, in the person's words. */
+    String shot(String name, byte[] png) throws IOException;
   }
 
   /** What the library says of newer versions, from any thread. */
@@ -149,6 +155,9 @@ final class Core {
   /** Stops every flash image being made, as the page's Cancel does. */
   static native void cancelMaking();
 
+  /** Files another app gave for the page, copied into the app's own folders: their paths, a line each. */
+  static native void shared(String paths);
+
   // called by the library
 
   private static void onEvent(int page, String envelope) {
@@ -222,12 +231,35 @@ final class Core {
 
   /** `+` and where the file is now, or `-` and why it is not there. */
   private static String onWritten(String path) {
+    // the person has said where: that needs no window
+    if (Places.has(path)) return put(() -> Places.give(app, new File(path)));
+    return put(() -> window().written(path));
+  }
+
+  private static void onOpen(String folder) {
     Files f = files;
+    if (f != null) f.open(folder);
+  }
+
+  /** As onWritten's. */
+  private static String onShot(String name, byte[] png) {
+    return put(() -> window().shot(name, png));
+  }
+
+  /** A file put somewhere for the person. */
+  private interface Put {
+    String by() throws IOException;
+  }
+
+  private static Files window() throws IOException {
+    Files f = files;
+    if (f == null) throw new IOException("ngfxe has no window");
+    return f;
+  }
+
+  private static String put(Put one) {
     try {
-      // the person has said where: that needs no window
-      if (Places.has(path)) return "+" + Places.give(app, new File(path));
-      if (f == null) return "-ngfxe has no window";
-      return "+" + f.written(path);
+      return "+" + one.by();
     } catch (IOException | RuntimeException e) {
       Log.w(NgfxeApp.TAG, "not written for the person: " + e.getClass().getSimpleName());
       return "-" + (e.getMessage() == null ? "Android did not take the file" : e.getMessage());

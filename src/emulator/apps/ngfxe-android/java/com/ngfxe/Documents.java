@@ -299,6 +299,55 @@ final class Documents implements Core.Files {
     return Places.give(window.getApplicationContext(), from);
   }
 
+  @Override
+  public void open(String folder) {
+    Folders.open(window, folder);
+  }
+
+  @Override
+  public String shot(String name, byte[] png) throws IOException {
+    return Shots.keep(window, name, png);
+  }
+
+  /** Files that another app opens with this one or shares to it, copied as picked ones are. An intent that brings none is
+   * no matter of ours. */
+  void shared(Intent from) {
+    List<Uri> files = new ArrayList<>();
+    try {
+      String does = from.getAction();
+      if (Intent.ACTION_VIEW.equals(does)) {
+        files.add(from.getData());
+      } else if (Intent.ACTION_SEND.equals(does)) {
+        files.add(from.getParcelableExtra(Intent.EXTRA_STREAM));
+      } else if (Intent.ACTION_SEND_MULTIPLE.equals(does)) {
+        files.addAll(from.getParcelableArrayListExtra(Intent.EXTRA_STREAM));
+      } else {
+        return;
+      }
+    } catch (RuntimeException e) {
+      // any app may send anything
+      files.clear();
+    }
+    // a path would be read with this app's rights, not with those of who gave it
+    files.removeIf(f -> f == null || !ContentResolver.SCHEME_CONTENT.equals(f.getScheme()));
+    if (files.isEmpty()) {
+      say("There is no file in what was shared.");
+      return;
+    }
+    int id = --own;
+    COPIER.execute(
+        () -> {
+          try {
+            Core.shared(taken(id, new Question("files", "", null), files));
+          } catch (Copying.Stopped e) {
+            // the person's own word: nothing to say
+          } catch (IOException | RuntimeException e) {
+            String why = e.getMessage();
+            say(why == null ? "Android did not give the file." : why);
+          }
+        });
+  }
+
   /** Files for a field of the page's (a picture for a message, a skin's outlines), which reads them itself. On the main
    * thread. */
   void choose(ValueCallback<Uri[]> field, boolean many, String[] accepts) {

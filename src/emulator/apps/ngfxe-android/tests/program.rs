@@ -89,6 +89,12 @@ impl Shell for Hears {
     fn made(&self, image: &str, _how: Option<Result<(), &str>>) {
         panic!("{image}: nothing was made");
     }
+    fn open(&self, folder: &Path) {
+        panic!("{}: no folder is looked at", folder.display());
+    }
+    fn shot(&self, name: &str, _png: &[u8]) -> Result<String, String> {
+        panic!("{name}: no phone, no screenshot");
+    }
 }
 
 /// A device with one camera, which is listed and never opened: no phone wants it here.

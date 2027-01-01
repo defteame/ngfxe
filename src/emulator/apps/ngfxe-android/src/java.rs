@@ -48,6 +48,8 @@ bind_java_type! {
         static fn on_dropped(path: JString),
         static fn on_making(image: JString, stage: JString, done: jint, of: jint),
         static fn on_made(image: JString, how: JString),
+        static fn on_open(folder: JString),
+        static fn on_shot(name: JString, png: jbyte[]) -> JString,
     },
     native_methods {
         /// Once, before all else, with the app's own context: the sound finds the device through it.
@@ -73,6 +75,7 @@ bind_java_type! {
         /// How far `Core.onWritten` is with a path: files there, their bytes. Whether it goes on.
         static extern fn given(path: JString, files: jint, bytes: jlong) -> jboolean,
         static extern fn cancel_making(),
+        static extern fn shared(paths: JString),
     },
 }
 
@@ -203,6 +206,21 @@ impl Shell for JavaShell {
             let (image, how) = (JString::from_str(env, image)?, JString::from_str(env, how)?);
             Core::on_made(env, &image, &how)
         });
+    }
+
+    fn open(&self, folder: &Path) {
+        let _ = self.call(|env| {
+            let folder = JString::from_str(env, folder.display().to_string())?;
+            Core::on_open(env, &folder)
+        });
+    }
+
+    fn shot(&self, name: &str, png: &[u8]) -> std::result::Result<String, String> {
+        let said = self.call(|env| {
+            let (name, png) = (JString::from_str(env, name)?, env.byte_array_from_slice(png)?);
+            Core::on_shot(env, &name, &png)?.try_to_string(env)
+        });
+        answer(&said.map_err(|e| e.to_string())?)
     }
 }
 
@@ -483,6 +501,14 @@ impl CoreNativeInterface for CoreAPI {
     fn cancel_making<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<()> {
         if let Some(p) = PROGRAM.get() {
             p.cancel_making();
+        }
+        Ok(())
+    }
+
+    fn shared<'local>(env: &mut Env<'local>, _: JClass<'local>, paths: JString<'local>) -> Result<()> {
+        let paths = paths.try_to_string(env)?;
+        if let Some(p) = PROGRAM.get() {
+            p.shared(&paths);
         }
         Ok(())
     }

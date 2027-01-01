@@ -64,6 +64,52 @@ manifest
          name=android.intent.action.MAIN
         category
          name=android.intent.category.LAUNCHER
+      intent-filter
+        action
+         name=android.intent.action.SEND
+        action
+         name=android.intent.action.SEND_MULTIPLE
+        category
+         name=android.intent.category.DEFAULT
+        data
+         mimeType=application/*
+        data
+         mimeType=audio/*
+        data
+         mimeType=image/*
+        data
+         mimeType=video/*
+        data
+         mimeType=text/vcard
+        data
+         mimeType=text/x-vcard
+        data
+         mimeType=text/calendar
+        data
+         mimeType=text/x-vcalendar
+        data
+         mimeType=text/vnd.sun.j2me.app-descriptor
+      intent-filter
+        action
+         name=android.intent.action.VIEW
+        category
+         name=android.intent.category.DEFAULT
+        data
+         scheme=content
+        data
+         mimeType=application/octet-stream
+        data
+         mimeType=application/zip
+        data
+         mimeType=application/java-archive
+        data
+         mimeType=application/vnd.symbian.install
+        data
+         mimeType=text/vnd.sun.j2me.app-descriptor
+        data
+         mimeType=audio/midi
+        data
+         mimeType=audio/x-midi
     service
      name=com.ngfxe.FilesService$A
      exported=false
@@ -80,3 +126,12 @@ manifest
      name=com.ngfxe.Making
      exported=false
      foregroundServiceType=0x1
+    provider
+     name=com.ngfxe.Folders
+     permission=android.permission.MANAGE_DOCUMENTS
+     exported=true
+     authorities={id}.folders
+     grantUriPermissions=true
+      intent-filter
+        action
+         name=android.content.action.DOCUMENTS_PROVIDER
