@@ -217,8 +217,9 @@ fn the_camera_opens_once_the_person_allows_it_and_closes_with_the_phone_and_out_
     );
     app.say(&json!({ "type": "live_camera", "name": "Back camera" }));
     app.right("asked");
-    // named once more while the question stands: it is not asked twice
+    // named once more while the question stands: it is not asked twice, and the page hears that it stands
     app.say(&json!({ "type": "live_camera", "name": "Back camera" }));
+    app.right("asked");
     app.settled();
     assert_eq!(app.told(1), ["asked"]);
     app.person.send(true).unwrap();

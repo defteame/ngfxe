@@ -297,6 +297,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("camera_preview", (e) => {
           emit({ width: e.width, height: e.height, rgb: e.rgb });
         });
+      case "liveRight":
+        return ng.on("live_right", (e) => {
+          emit({ device: e.device, right: e.right });
+        });
       case "imported":
         return ng.on("imported", (e) => {
           if (e.purpose !== "probe") emit({ purpose: e.purpose, path: e.path });

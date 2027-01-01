@@ -240,6 +240,7 @@ import type {
   KeyVerdict,
   Library,
   LiveAttached,
+  LiveRight,
   MailSent,
   PcSync,
   MmsSent,
@@ -1643,6 +1644,8 @@ export type DemoCore = Core & {
   previewing(): boolean;
   /** A preview of what the demo camera sees, as a core sends one. */
   emitPreview(p: CameraPreview): void;
+  /** What came of the system's question about the host's camera or microphone, as a core says it. */
+  emitRight(device: "camera" | "mic", right: LiveRight): void;
   /** The loudest the demo phone heard since its last status (0 to 32,768), reported in the next. */
   hear(level: number): void;
 };
@@ -2798,6 +2801,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     previewing: () => previewing,
     emitPreview(p) {
       ev.emit("cameraPreview", p);
+    },
+    emitRight(device, right) {
+      ev.emit("liveRight", { device, right });
     },
     hear(level) {
       if (!phone) return;

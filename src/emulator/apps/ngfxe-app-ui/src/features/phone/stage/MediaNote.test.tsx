@@ -11,6 +11,7 @@ import { askRefusal } from "../../../store/live";
 import { runningPhone } from "../../../test/app";
 import { renderIn, started, type Harness } from "../../../test/harness";
 import { page } from "../../../test/page";
+import { systemWhere } from "../../../model/options/mediaWhere";
 import { askWords } from "../panels/askWords";
 import { ASK_SAID_MS, MediaNote } from "./MediaNote";
 import { NoteStripContext } from "./NoteStrip";
@@ -72,6 +73,7 @@ describe("the words for the camera and the microphone requested on demand", () =
     const host = askWords("mic", side({ state: "denied", reason: "blocked" }), true);
     expect(host?.title).toBe("Microphone access is blocked");
     expect(host?.body).toBe("Allow it in Windows Settings › Privacy & security › Microphone, then Ask again.");
+    expect(systemWhere("Camera", true)).toBe("Android's Settings › Apps › ngfxe › Permissions › Camera");
     // kept to the phone's own
     expect(askWords("camera", side({ state: "declined" }), false)).toEqual({
       title: "The phone sees a test card",

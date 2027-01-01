@@ -4,6 +4,8 @@
 // Settings and the site in the app. With either off such an app refuses at once without asking; that refusal
 // (`markUnasked`) is said as such, so Ask again never looks dead.
 
+import { host } from "../../core/env";
+
 /** The browser on iOS or iPadOS: Safari, or another app (named where its user agent says). */
 export type IosBrowser = { kind: "safari" } | { kind: "app"; name: string | null };
 
@@ -37,6 +39,14 @@ export function allowWhere(label: string, browser: IosBrowser | null): string {
   if (n === null) return `allow ${label} for this app in iOS Settings, and for this site in the app's settings`;
   const site = n === "Chrome" ? "in Chrome (ⓘ by the address › Permissions)" : `in ${n}'s settings`;
   return `allow ${label} for ${n} in iOS Settings › ${n}, and for this site ${site}`;
+}
+
+/** Where the system of the app's own host lets it use a kind (`label`): Android's settings for the Android app, else
+ *  Windows'. */
+export function systemWhere(label: string, android: boolean = host() === "android"): string {
+  return android
+    ? `Android's Settings › Apps › ngfxe › Permissions › ${label}`
+    : `Windows Settings › Privacy & security › ${label}`;
 }
 
 /** The blocked bar's words: where to allow it, then Ask again; a refusal without asking (`unasked`: how many in a row)

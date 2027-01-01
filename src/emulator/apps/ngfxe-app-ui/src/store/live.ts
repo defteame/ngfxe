@@ -13,7 +13,8 @@
 // A host with cameras and microphones of its own (`host_capture`: the desktop's DirectShow and cpal) lists them itself,
 // with no prompt. The page names the chosen one to the core (`hostCamera`, `hostMic`), which opens it while a phone
 // runs, and the running phone's camera and microphone can be switched (`switchLive`: *Emulator › Camera*,
-// *Microphone*).
+// *Microphone*). Where the system asks the person itself (`host_asks`: Android), the core says so and what they answered
+// (`rightSaid`); the page then asks no question of its own and keeps no answer.
 //
 // **Asked for when the phone uses them** (`camera: "ask"`, `mic_file: "ask"`, a new phone's default): nothing at Power
 // on. The core's status says when the phone starts using its camera (viewfinder, a still) or microphone (a call, the
@@ -33,9 +34,11 @@
 // use is watched while one is (`watchUses`), and the camera's view is previewed while Status shows it (`wantPreview`,
 // `preview`).
 
+import { host as hostOf } from "../core/env";
 import type { Core, LiveAttached, PhoneOptions } from "../core/types";
+import { thisMachine } from "../model/library/words";
 import { ACCESS_ALLOW, ACCESS_DENY } from "../model/options/mediaLive";
-import { wasUnasked } from "../model/options/mediaWhere";
+import { systemWhere, wasUnasked } from "../model/options/mediaWhere";
 import { errorText } from "../shared/lib/text";
 import { hostCan } from "./can";
 import type {
@@ -73,6 +76,10 @@ export const CARDS = {
   blocked: ["CAMERA BLOCKED", "ALLOW IT IN", "SITE SETTINGS"],
   /** Refused by the system (the desktop's camera did not start). */
   blockedHost: ["CAMERA BLOCKED", "ALLOW IT IN", "WINDOWS SETTINGS"],
+  /** The same, by Android. */
+  blockedAndroid: ["CAMERA BLOCKED", "ALLOW IT IN", "ANDROID SETTINGS"],
+  /** Allowed, and it did not start. */
+  failed: ["CAMERA", "DID NOT START"],
   /** No camera. */
   missing: ["NO CAMERA"],
   /** Another program has it. */
@@ -107,7 +114,7 @@ function listed(kind: LiveKind, devices: readonly LiveDevice[], host = false): L
   const many = `${devices.length} ${devices.length === 1 ? n.one : n.many}`;
   return devices.length === 0
     ? { text: `No ${n.one} is connected`, error: true }
-    : { text: host ? `Found: ${many} on this computer` : `Allowed: ${many}`, error: false };
+    : { text: host ? `Found: ${many} on ${thisMachine()}` : `Allowed: ${many}`, error: false };
 }
 
 /** The browser's refusal in words: what it means here, what to do. */
@@ -177,6 +184,10 @@ export function liveSlice(
 ): LiveState {
   /** The host's own devices serve (`host_capture`). */
   const hostOwn = () => hostCan(get(), "host_capture") && core.devices !== undefined;
+  /** The system asks the person for the host's devices, so the page does not. */
+  const systemAsks = () => hostOwn() && hostCan(get(), "host_asks");
+  /** The card's words where the system keeps the camera from the app. */
+  const blockedCard = () => (hostOf() === "android" ? CARDS.blockedAndroid : CARDS.blockedHost);
   /** The host's device of a kind named to the core (null: taken back). */
   const hostUse = (kind: LiveKind, name: string | null) => {
     if (kind === "camera") core.hostCamera?.(name);
@@ -375,7 +386,8 @@ export function liveSlice(
       askPatch(kind, { unasked: wasUnasked(e) ? get().asks[kind].unasked + 1 : 0 });
     }
   };
-  /** The host's own device opened for the phone (`host_capture`, the person having allowed it in the app). */
+  /** The host's own device opened for the phone (`host_capture`, the person having allowed it in the app, or the system
+   *  asking them now). */
   const openHost = async (kind: LiveKind) => {
     const turn = ++turns[kind];
     if (get().live[kind].devices.length === 0) await get().listLive(kind);
@@ -389,6 +401,11 @@ export function liveSlice(
     hostUse(kind, id);
     hosted.add(kind);
     patch(kind, { attached: { name: id, description: "" } });
+    hostRuns(kind);
+  };
+  /** The host's device opens for the phone: live, and looked after until it runs. */
+  const hostRuns = (kind: LiveKind) => {
+    const turn = ++turns[kind];
     askPatch(kind, { state: "live", prompt: false, reason: null, refusal: null });
     card(kind, []);
     if (!get().asks[kind].inUse) later(kind);
@@ -410,14 +427,17 @@ export function liveSlice(
       if (without < HOST_START_MS) return;
       clearInterval(look);
       letGo(kind);
-      // the system keeps it from apps, or another program has it
-      refuse(kind, { reason: "blocked", refusal: null }, CARDS.blockedHost);
+      // the system allowed it where it asks, so it is the device; else the system keeps it from apps, or another program
+      // has it
+      if (systemAsks()) refuse(kind, { reason: "failed", refusal: null }, CARDS.failed);
+      else refuse(kind, { reason: "blocked", refusal: null }, blockedCard());
     }, HOST_LOOK_MS);
   };
   /** The phone started using a kind it asks for: the person asked, or a grant kept opens it at once. */
   const begin = async (kind: LiveKind) => {
     if (hostOwn()) {
-      const access = accessOf(kind);
+      // the system's question, if it has one, comes of the opening
+      const access = systemAsks() ? ACCESS_ALLOW : accessOf(kind);
       if (access === ACCESS_DENY) {
         // the person's kept answer: the phone's own, no question and no bar
         askPatch(kind, { state: "declined", prompt: false, reason: null, refusal: null, answered: true });
@@ -535,6 +555,35 @@ export function liveSlice(
       letGo(kind);
       askPatch(kind, { state: "declined", prompt: false, reason: null, refusal: null, answered: true });
       card(kind, []);
+    },
+
+    rightSaid(kind, right) {
+      // let go of since (the phone closed, the person chose its own): the answer changes nothing here
+      if (!hosted.has(kind)) return;
+      const demanded = asksFor(kind);
+      switch (right) {
+        case "asked":
+          question();
+          if (!demanded) return;
+          askPatch(kind, { state: "asking", prompt: false });
+          card(kind, CARDS.asking);
+          return;
+        case "given":
+          if (demanded) hostRuns(kind);
+          return;
+        case "refused": {
+          ++turns[kind];
+          letGo(kind);
+          if (demanded) {
+            refuse(kind, { reason: "blocked", refusal: null }, blockedCard());
+            return;
+          }
+          const label = NAMES[kind].label;
+          const text = `${label} access is blocked. Allow it in ${systemWhere(label)}.`;
+          patch(kind, { outcome: { text, error: true } });
+          get().say(text, true);
+        }
+      }
     },
 
     mediaChanged(before, after) {

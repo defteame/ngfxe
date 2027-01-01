@@ -771,6 +771,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       core.on("cameraPreview", (preview) => {
         if (get().phone) set({ preview });
       });
+      core.on("liveRight", ({ device, right }) => {
+        get().rightSaid(device, right);
+      });
       let startedAgain = false;
       core.on("dead", (why) => {
         const { closing, phone: p, storageSilent } = get();

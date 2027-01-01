@@ -22,6 +22,7 @@ import { Level } from "@ngfxe/ui-kit/components/level";
 import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 import type { CameraPreview, PhoneStatus } from "../../../core/types";
 import { ACCESS_ALLOW, ACCESS_DENY, CAMERA_CHOICES, MIC_CHOICES } from "../../../model/options/mediaLive";
+import { whoseDevices } from "../../../model/status/whoseWords";
 import { hostCan } from "../../../store/can";
 import { useApp, useAppStore } from "../../../store/context";
 import type { AskSide, LiveKind } from "../../../store/state";
@@ -183,8 +184,8 @@ function Access({ kind, value }: { kind: LiveKind; value: string }) {
   );
 }
 
-/** A host's own device switched while the phone runs (`host_capture`): the options' own source, or one of this
- *  computer's devices. */
+/** A host's own device switched while the phone runs (`host_capture`): the options' own source, or one of its
+ *  devices. */
 function HostSource({ kind, now, own }: { kind: LiveKind; now: string | null; own: string }) {
   const store = useAppStore();
   const side = useApp((s) => s.live[kind]);
@@ -192,7 +193,7 @@ function HostSource({ kind, now, own }: { kind: LiveKind; now: string | null; ow
   return (
     <NativeSelect
       name={`live-${kind}`}
-      aria-label={kind === "camera" ? "Which of this computer's cameras" : "Which of this computer's microphones"}
+      aria-label={`Which of ${whoseDevices(true)} ${kind === "camera" ? "cameras" : "microphones"}`}
       width="full"
       value={value}
       onFocus={() => {
@@ -265,7 +266,9 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
   const act = store.getState;
   const listening = useListening(s);
   // this device's on a page (phone, tablet or computer), this computer's in the desktop app
-  const whose = host ? "this computer's" : "this device's";
+  const whose = whoseDevices(host);
+  // the app's own question, and its kept answer: none where the system asks (`host_asks`)
+  const asksItself = useApp((s) => host && !hostCan(s, "host_asks"));
   const micWaits = pending.mic_file !== undefined;
   const mic = micValue(pending.mic_file ?? o.mic_file);
   const cameraLine =
@@ -324,7 +327,7 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
           </div>
           {host && (o.camera === "ask" || o.camera === "live") ? (
             <>
-              {o.camera === "ask" ? <Access kind="camera" value={o.camera_access} /> : null}
+              {o.camera === "ask" && asksItself ? <Access kind="camera" value={o.camera_access} /> : null}
               <HostSource kind="camera" now={s.live_camera} own="Not live" />
             </>
           ) : null}
@@ -372,7 +375,7 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
         {micWaits ? <RestartBar /> : null}
         {host && (o.mic_file === "ask" || o.mic_file === "live") ? (
           <>
-            {o.mic_file === "ask" ? <Access kind="mic" value={o.mic_access} /> : null}
+            {o.mic_file === "ask" && asksItself ? <Access kind="mic" value={o.mic_access} /> : null}
             <HostSource kind="mic" now={s.live_mic} own="Not live" />
           </>
         ) : null}

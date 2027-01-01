@@ -111,12 +111,17 @@ impl Core {
     }
 
     /// Whether the system lets the app use `device` now. Where it does not, it asks the person, on a thread: the device
-    /// opens once they said yes ([`Core::may_use`]).
+    /// opens once they said yes ([`Core::may_use`]). While a question stands there is no second one, and the page is told
+    /// that it stands.
     fn may_now(&mut self, device: LiveDevice) -> bool {
         if self.devices.allowed(device) {
             return true;
         }
         if self.services.live.asked.contains(&device) {
+            self.post(&Event::LiveRight {
+                device,
+                right: LiveRight::Asked,
+            });
             return false;
         }
         let (me, host) = (self.me.clone(), std::sync::Arc::clone(&self.devices));

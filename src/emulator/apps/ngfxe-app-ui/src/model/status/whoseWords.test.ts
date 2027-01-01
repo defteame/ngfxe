@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Whose the camera, the microphone and the speakers are (`./whoseWords.ts`): this device's in the browser, this
-// computer's in the desktop app.
+// computer's in the desktop app, this device's in the Android app.
 
 import { describe, expect, it } from "vitest";
 
@@ -13,5 +13,7 @@ describe("whose the camera, the microphone and the speakers are", () => {
     expect(whoseDevices(false, true)).toBe("This device's");
     expect(whoseDevices(true)).toBe("this computer's");
     expect(whoseDevices(true, true)).toBe("This computer's");
+    expect(whoseDevices(true, false, true)).toBe("this device's");
+    expect(whoseDevices(true, true, true)).toBe("This device's");
   });
 });

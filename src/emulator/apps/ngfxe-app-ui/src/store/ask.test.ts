@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // This device's camera and microphone asked for when the phone uses them (a new phone's `ask`, `./live.ts`), and the
 // desktop's own question (`host_capture`): its answer kept with the phone, Allow naming the host's device, Don't allow
-// keeping the phone's own.
+// keeping the phone's own; and a system that asks itself (`host_asks`, Android), which the page leaves the question to.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -373,6 +373,106 @@ describe("this computer's camera and microphone asked for when the phone uses th
     expect(st.getState().asks.camera).toMatchObject({ state: "denied", reason: "blocked" });
     expect(cards.mock.calls.at(-1)?.[0]).toEqual(CARDS.blockedHost);
     expect(hostCamera).toHaveBeenLastCalledWith(null);
+  });
+
+  /** A phone on a host whose system asks the person itself, its cameras and microphone named to the core. */
+  async function androids() {
+    const core = createMockCore({ tickMs: 20 });
+    const named: string[] = [];
+    const name = (kind: LiveKind) => (device: string | null) => {
+      named.push(`${kind} ${device ?? "-"}`);
+    };
+    const host: Core = {
+      ...core,
+      ready: async (): Promise<CoreInfo> => {
+        const info = await core.ready();
+        return { ...info, capabilities: [...info.capabilities, "host_capture", "host_asks"] };
+      },
+      devices: () =>
+        Promise.resolve({ cameras: ["Back camera", "Front camera"], mics: ["Default microphone"], error: null }),
+      hostCamera: name("camera"),
+      hostMic: name("mic"),
+    };
+    const focusLost = vi.spyOn(host, "focusLost");
+    return { ...(await phone(browser(), core, host)), named, focusLost };
+  }
+
+  it("a system that asks itself: its question alone, then the camera; no answer kept with the phone", async () => {
+    const { st, core, cards, named, focusLost } = await androids();
+    expect(named).toEqual([]);
+    const let0 = focusLost.mock.calls.length;
+    core.useMedia("camera", true);
+    await vi.waitFor(() => {
+      expect(named).toEqual(["camera Back camera"]);
+    });
+    // never the page's own question beside the system's
+    expect(st.getState().asks.camera.prompt).toBe(false);
+    core.emitRight("camera", "asked");
+    expect(st.getState().asks.camera).toMatchObject({ state: "asking", prompt: false });
+    expect(cards.mock.calls.at(-1)?.[0]).toEqual(CARDS.asking);
+    // a key held as the question comes is let go of
+    expect(focusLost.mock.calls.length).toBe(let0 + 1);
+    vi.useFakeTimers();
+    // however long the person reads it, the camera does not count as failed
+    for (let i = 0; i < (2 * HOST_START_MS) / HOST_LOOK_MS; i++) {
+      core.hear(0);
+      vi.advanceTimersByTime(HOST_LOOK_MS);
+    }
+    expect(st.getState().asks.camera.state).toBe("asking");
+    core.emitRight("camera", "given");
+    expect(st.getState().asks.camera.state).toBe("live");
+    expect(cards.mock.calls.at(-1)?.[0]).toEqual([]);
+    expect(st.getState().phone?.options.camera_access).toBe("");
+    // allowed, and it gives no picture: the device's fault, not the permission's
+    for (let i = 0; i < HOST_START_MS / HOST_LOOK_MS; i++) {
+      core.hear(0);
+      vi.advanceTimersByTime(HOST_LOOK_MS);
+    }
+    expect(st.getState().asks.camera).toMatchObject({ state: "denied", reason: "failed" });
+    expect(cards.mock.calls.at(-1)?.[0]).toEqual(CARDS.failed);
+    expect(named.at(-1)).toBe("camera -");
+  });
+
+  it("a system that asks itself, refused: blocked, not asked again by itself, asked once more by the person", async () => {
+    const { st, core, cards, named } = await androids();
+    core.useMedia("camera", true);
+    await vi.waitFor(() => {
+      expect(named).toEqual(["camera Back camera"]);
+    });
+    core.emitRight("camera", "asked");
+    core.emitRight("camera", "refused");
+    expect(st.getState().asks.camera).toMatchObject({ state: "denied", reason: "blocked" });
+    expect(cards.mock.calls.at(-1)?.[0]).toEqual(CARDS.blockedHost);
+    expect(named).toEqual(["camera Back camera", "camera -"]);
+    core.useMedia("camera", false);
+    core.useMedia("camera", true);
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(named.length).toBe(2);
+    st.getState().allowAsked("camera");
+    await vi.waitFor(() => {
+      expect(named.at(-1)).toBe("camera Back camera");
+    });
+    // the test card chosen while the system still asks: a late yes opens nothing
+    core.emitRight("camera", "asked");
+    st.getState().declineAsked("camera");
+    core.emitRight("camera", "given");
+    expect(st.getState().asks.camera.state).toBe("declined");
+    expect(st.getState().live.camera.attached).toBeNull();
+  });
+
+  it("a system that asks itself, for a microphone the person switched on: a no is said, and the phone's own stays", async () => {
+    const { st, core, named } = await androids();
+    st.getState().changeRunning({ mic_file: "" });
+    st.getState().switchLive("mic", "Default microphone");
+    core.emitRight("mic", "asked");
+    expect(st.getState().asks.mic.state).toBe("idle");
+    core.emitRight("mic", "refused");
+    expect(named.at(-1)).toBe("mic -");
+    expect(st.getState().live.mic.attached).toBeNull();
+    expect(st.getState().message).toMatchObject({
+      text: "Microphone access is blocked. Allow it in Windows Settings › Privacy & security › Microphone.",
+      error: true,
+    });
   });
 
   it("the desktop's own question, Don't allow: kept with the phone, the test sound, no bar and the LIVE sign off", async () => {

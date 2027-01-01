@@ -38,6 +38,7 @@ import type {
   FilesSaved,
   FilesView,
   FirmwareFile,
+  LiveRight,
   GatewayView,
   ImageTransfer,
   ImagesSettings,
@@ -713,6 +714,9 @@ export interface LiveState {
    *  now on, *Don't allow* keeps the test card (the test sound). Kept with the phone (`camera_access`, `mic_access`;
    *  changed in Status and in the configuration). */
   answerAccess(kind: LiveKind, allow: boolean): void;
+  /** The system's own question about the host's camera or microphone (`host_asks`): the person is asked, or their
+   *  answer. */
+  rightSaid(kind: LiveKind, right: LiveRight): void;
   /** The running phone's camera or microphone changed and taken at once (`../model/options/mediaLive.ts`): the
    *  camera's own source given to the core, a kind no longer asked for on demand let go, the phone's use watched
    *  while one is. */

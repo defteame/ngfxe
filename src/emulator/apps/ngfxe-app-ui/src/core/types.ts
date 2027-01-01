@@ -22,6 +22,7 @@ import type {
   HeadsetView,
   ImageTransfer,
   KeyInput as CoreKeyInput,
+  LiveRight,
   Model,
   NgfxeCore,
   PersonalData,
@@ -55,6 +56,7 @@ export type {
   Calendar,
   CalendarEvent,
   Call,
+  LiveRight,
   Contact,
   ContactNumberKind,
   MessagePicture,
@@ -469,6 +471,9 @@ export interface CoreEvents {
   /** What is in front of the running phone's camera, small, while previews are wanted (`previewCamera`): `width ×
    *  height` pixels, RGB888 in base64. */
   cameraPreview: CameraPreview;
+  /** The system asks the person whether the app may use the host's camera or microphone, or has their answer
+   *  (`host_asks`). */
+  liveRight: { device: "camera" | "mic"; right: LiveRight };
   /** A picker's file taken into storage (a camera picture, a WAV): what for, and where it is now. */
   imported: { purpose: ImportFor; path: string };
   /** The key map in use changed (read again, saved, refused). */

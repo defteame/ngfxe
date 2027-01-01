@@ -528,6 +528,8 @@ export function ConfigForm({
   // no phone runs: the Look row leads to the Skins page
   const home = useApp((s) => s.phone === null);
   const hostDevices = useApp((s) => hostCan(s, "host_capture"));
+  // the app's own question, and its kept answer: none where the system asks (`host_asks`)
+  const asksItself = useApp((s) => hostCan(s, "host_capture") && !hostCan(s, "host_asks"));
   // the Look row's *Delete skin…*: the skin asked about, asked as the Skins page asks (its export offered, by the host's
   // picker where it asks where)
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
@@ -1408,7 +1410,7 @@ export function ConfigForm({
           </Row>
         ) : null}
         {/* the desktop app's own answers for this computer's camera or microphone */}
-        {camera && hostDevices && o.camera === "ask" ? (
+        {camera && asksItself && o.camera === "ask" ? (
           <Row id="camera_access" label="Camera access" htmlFor={f("camera-access")}>
             {(row) => (
               <AccessSelect
@@ -1423,7 +1425,7 @@ export function ConfigForm({
             )}
           </Row>
         ) : null}
-        {hostDevices && o.mic_file === "ask" ? (
+        {asksItself && o.mic_file === "ask" ? (
           <Row id="mic_access" label="Microphone access" htmlFor={f("mic-access")}>
             {(row) => (
               <AccessSelect
