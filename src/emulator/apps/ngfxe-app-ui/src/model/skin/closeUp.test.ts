@@ -193,11 +193,6 @@ function asksOf(facts: CloseUpFacts): CloseUpAsk[] {
 const why = (a: CloseUpAsk) =>
   `${String(a.w)}x${String(a.h)}@${String(a.dpr)} ${a.arrangement}${a.letters ? " letters" : ""}${a.programs ? " programs" : ""}${a.ends[0] > 0 ? " ends" : ""}${a.corner === null ? "" : ` tab at ${String(a.corner.x)}`}${a.open === null ? "" : ` barred on ${String(a.open.w)}`}${a.mouse ? " mouse" : ""}${a.bare ? " bare" : ""} ${a.keysAt ?? ""}`;
 
-/** Whether a key is in the column right of a display with keys at both its sides, in a phone's window: drawn 41 points
- *  wide at the least, a finger has 44 there. */
-const inRight = (l: CloseUpLayout, a: CloseUpAsk, b: Box) =>
-  l.keysAt === "beside" && !a.mouse && b.x >= l.display.x + l.display.w;
-
 /** The part of two boxes they share, wide and high. */
 const shared = (a: Box, b: Box): [number, number] => [
   Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x),
@@ -480,16 +475,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         if (k.look !== "cap" && k.look !== "centre") continue;
         const b = shapeBox(k.shape);
         const { w: across, h: high } = b;
-        const right = k.look === "cap" && inRight(l, a, b);
-        const least = right ? 41 : k.look === "cap" ? 44 : 34;
-        if (right) {
-          let own = 0;
-          for (let x = l.display.x + l.display.w + 0.125; x < w; x += 0.25) {
-            const hit = touchHit(scene, x, b.y + high / 2, reachOf(6.04));
-            if (hit !== null && "key" in hit && hit.key === k.key) own += 0.25;
-          }
-          expect(own, `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(43.75);
-        }
+        const least = k.look === "cap" ? 44 : 34;
         expect(Math.min(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(least - 0.01);
         expect(Math.max(across, high), `${where} ${String(face.names[k.key])}`).toBeGreaterThanOrEqual(44 - 0.01);
       }
@@ -590,8 +576,7 @@ describe.each(PHONES)("the close up of %s", (_, face) => {
         // the letters' five rows are as low as a thumb can bear; without them a finger has every key of a phone held
         // sideways
         const typed = l.keys.some((o) => face.names[o.key] === "kb-q");
-        const held = inRight(l, a, b) ? [41, 44] : [44, 44];
-        const [across = 0, high = 0] = a.arrangement === "upright" ? [row ? 19 : 23, 24] : typed ? [23, 29] : held;
+        const [across = 0, high = 0] = a.arrangement === "upright" ? [row ? 19 : 23, 24] : typed ? [23, 29] : [44, 44];
         const least = a.mouse ? [18, 22] : [across, high];
         expect(
           [b.w >= (least[0] ?? 0), b.h >= (least[1] ?? 0)],
@@ -797,6 +782,23 @@ describe("a close up's display", () => {
     expect(seen).toBeGreaterThan(100);
   });
 
+  it("of a phone without one has no key at the glass's own edge, and the layout's own a finger's size", () => {
+    const facts = factsOf(wide);
+    let seen = 0;
+    for (const [w, h, more] of LYING)
+      for (const keysAt of ["beside", "below"] as const) {
+        const a = held(w, h, { ...more, keysAt });
+        const l = closeUpLayout(wide, facts, a);
+        if (l.swap === null) continue;
+        seen++;
+        const boxes = [...caps(l).map((k) => shapeBox(k.shape)), ...l.pads, l.swap];
+        const ends = [Math.min(...boxes.map((b) => b.x)), w - Math.max(...boxes.map((b) => b.x + b.w))];
+        for (const free of ends) expect(free, why(a)).toBeGreaterThan(1.5);
+        expect(Math.min(l.swap.w, l.swap.h), why(a)).toBeGreaterThan(43.5);
+      }
+    expect(seen).toBeGreaterThan(LYING.length);
+  });
+
   /** The names of a layout's keys left and right of its display, from the top; the five-way key as `*`. */
   const columns = (l: CloseUpLayout) => {
     const all = [
@@ -812,11 +814,11 @@ describe("a close up's display", () => {
   };
 
   it.each([
-    ["a browser's page", 806, 369, 679, 679],
-    ["one with a line of tabs", 793, 336, 640, 640],
-    ["another's, on the whole width of the glass", 814, 366, 687, 687],
-    ["a smaller glass's", 734, 343, 607, 583],
-    ["one with a button at its foot", 667, 331, 540, 516],
+    ["a browser's page", 806, 369, 674, 674],
+    ["one with a line of tabs", 793, 336, 640, 637],
+    ["another's, on the whole width of the glass", 814, 366, 682, 682],
+    ["a smaller glass's", 734, 343, 602, 578],
+    ["one with a button at its foot", 667, 331, 535, 511],
   ] as const)(
     "of a phone without one is between its keys on a low stage, each at its side and in its order: %s",
     (_, w, h, size, beside) => {

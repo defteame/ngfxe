@@ -960,7 +960,7 @@ describe("the arrow of the hidden bar beside a phone held sideways", () => {
       const across = () => shownScene()?.scene.items[0]?.screens[0]?.box.w ?? 0;
       expect(corner.hasAttribute("data-lies")).toBe(lies);
       expect(corner.hasAttribute("data-wide")).toBe(angle === 90);
-      expect(Math.floor(across())).toBe(angle === 270 && !lies ? 583 : 607);
+      expect(Math.floor(across())).toBe(angle === 270 && !lies ? 578 : 602);
       if (!lies) return;
       // the bar and its arrow at the page's side, and what the phone's keys had there is the arrow's a while longer
       act(() => {

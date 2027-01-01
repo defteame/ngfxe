@@ -6,8 +6,7 @@
 //
 // - `gaps`: one gap between any two keys, across and down, and no hole among them;
 // - `lines`: two edges of keys are in line, within half a pixel, or clearly apart;
-// - `sizes`: a key is at least 44 px either way, a letter's at least 29, a five-way key's middle 44 long and 34 wide; in
-//   the column at the right of a display with keys at both its sides, 41 px wide and 44 with what is free beside it;
+// - `sizes`: a key is at least 44 px either way, a letter's at least 29, a five-way key's middle 44 long and 34 wide;
 // - `glass`: no key and no part of the display is under the camera, no key over the home indicator or past the window;
 // - `still`: the letters leave the display where it is on a page that stands, and so do the programs on every page (on a
 //   low one the letters have a part of the display's height), and the bar on a page that stands; no touch moves a key, nor
@@ -69,8 +68,8 @@ const BESIDE_PAD = 0.97;
 /** The one gap, CSS pixels. */
 const GAP = 4;
 /** The one between the display and the keys at both its sides, of a phone that has them there or under it (closeUp.ts:
- *  BESIDE), and the least width of a key in the column at its right: a finger has 44 with what is free beside it. */
-const BESIDE = { gap: 2, right: 41 };
+ *  BESIDE). */
+const BESIDE_GAP = 2;
 /** Half a pixel, and what a sum of them leaves. */
 const HALF = 0.51;
 /** The display's own pixels a tap is from its corner, and the next round's from the last. */
@@ -98,7 +97,6 @@ const READ = `(() => {
   return {
     way: stage.dataset.closeUp,
     quarters,
-    across: quarters === 0 ? own.width : own.height,
     display: { ...boxOf(lcd), glass: glassOf(lcd) },
     keys: keys.map((e) => ({
       name: e.dataset.key ?? e.dataset.swap ?? (e.dataset.keysAt === undefined ? "pad" : "place"),
@@ -140,23 +138,11 @@ const atSides = ({ keys, display }) => keys.every((k) => k.x + k.w <= display.x 
 /** The key that puts the keys at the display's sides or under it: only a phone with that choice has it. */
 const places = (k) => k.name === "place";
 
-/** How wide the place is that a finger has for a key: with all that is free between it and the display or the stage's
- *  end, and half of what is free between it and another key. */
-function forFinger(k, { keys, display, across }) {
-  let [left, right] = [k.x, across - k.x - k.w];
-  for (const [o, part] of [[display, 1], ...keys.filter((o) => o !== k).map((o) => [o, 0.5])]) {
-    if (o.y >= k.y + k.h || o.y + o.h <= k.y) continue;
-    if (o.x < k.x) left = Math.min(left, part * (k.x - o.x - o.w));
-    else right = Math.min(right, part * (o.x - k.x - k.w));
-  }
-  return k.w + left + right;
-}
-
 /** What is wrong with the gaps and the lines of the keys, and of their distance from the display. */
 function gapsWrong({ way, keys, display }) {
   const wrong = [];
   const beside = atSides({ keys, display });
-  const free = beside && keys.some(places) ? BESIDE.gap : GAP;
+  const free = beside && keys.some(places) ? BESIDE_GAP : GAP;
   const blocks = blocksOf(keys);
   if (blocks.length !== (beside ? 2 : 1)) wrong.push(`${String(blocks.length)} blocks of keys`);
   for (const block of blocks) {
@@ -220,13 +206,8 @@ const looksWrong = ({ keys }) =>
 
 /** What is wrong with the keys' sizes and where they and the display lie on the glass. */
 function placesWrong(now, held, letters) {
-  const { way, keys, middles, display } = now;
+  const { keys, middles, display } = now;
   const { angle, safe } = HELD[held];
-  const chosen = atSides(now) && keys.some(places);
-  /** The keys that may be narrower than 44: those of the column at the display's right, and in a window that stands, with
-   *  the phone on its side in it, the one key at the end of the row under the display that puts the keys at its sides:
-   *  it is as wide there as in that column. */
-  const narrow = (k) => (chosen ? k.x >= display.x + display.w : held === "upright" && way !== "upright" && places(k));
   const wrong = [];
   // the camera is at the phone's top, on the left where it is held to the left
   const camera = angle === 90 ? { left: safe.left } : angle === 270 ? { right: safe.right } : {};
@@ -237,10 +218,7 @@ function placesWrong(now, held, letters) {
     if (k.glass.foot < safe.bottom - HALF) wrong.push(`${k.name} is over the home indicator`);
     if (Math.min(...Object.values(k.glass)) < 0) wrong.push(`${k.name} is past the window`);
     const least = letters ? 29 : 44;
-    if (k.w < (narrow(k) ? BESIDE.right : least) - HALF || k.h < least - HALF)
-      wrong.push(`${k.name} is ${k.w.toFixed(1)} by ${k.h.toFixed(1)}`);
-    if (narrow(k) && forFinger(k, now) < 44 - HALF)
-      wrong.push(`${k.name} has ${forFinger(k, now).toFixed(1)} across for a finger`);
+    if (Math.min(k.w, k.h) < least - HALF) wrong.push(`${k.name} is ${k.w.toFixed(1)} by ${k.h.toFixed(1)}`);
   }
   for (const m of letters ? [] : middles)
     if (Math.min(m.w, m.h) < 34 - HALF || Math.max(m.w, m.h) < 44 - HALF)

@@ -212,8 +212,8 @@ export const arrangementOn = (stage: { readonly w: number; readonly h: number })
 const G = 4;
 const EDGE = G / 2;
 /** In a phone's window a display with keys at both sides is as wide as these leave it: half as much is free there between
- *  it and them, and at the page's sides. A finger has all of that with the key beside it (`./touch.ts`). */
-const BESIDE = { gap: G / 2, edge: EDGE / 2 } as const;
+ *  it and them. A finger has all of that with the key beside it (`./touch.ts`). */
+const BESIDE = { gap: G / 2, edge: EDGE } as const;
 /** How much of what the glass keeps for itself at the foot is that of its line: an iPhone's is 5 points high, 8 over the
  *  end of the 21. */
 const LINE_OF_GLASS = 2 / 3;
@@ -265,8 +265,8 @@ const SIDE_LEAST = 44;
 const SIDE_MOST = 88;
 const SIDED_FOR = 0.98;
 /** The least of both in a phone's window. The five-way key's left and right are as sure to a finger there as in one of 78
- *  with a whole gap at both its sides; the other column has a finger's 44 with what is free beside it. */
-const BESIDE_LEAST = { left: 80, right: SIDE_LEAST - BESIDE.gap - BESIDE.edge } as const;
+ *  with a whole gap at both its sides; the other column's keys are a finger's 44 themselves. */
+const BESIDE_LEAST = { left: 80, right: SIDE_LEAST } as const;
 /** The five-way key there is as high as two rows of the keys over it, or as what they leave where they are as low as a
  *  finger bears: at the least a narrow middle and what an arm keeps over and under it. */
 const PAD_ROWS = 2;
@@ -1212,10 +1212,8 @@ function layBelow(
   let from = room.row.x;
   let to = from + room.row.w;
   if (columns !== null) {
-    // the columns stand nearer to the stage's ends than a row does
-    const ends = [from > EDGE ? from : BESIDE.edge, ask.w - to > EDGE + 0.01 ? to : ask.w - BESIDE.edge] as const;
-    if ((sides?.aside ?? 0) === 0) from = Math.max(ends[0], columns.left);
-    to = Math.min(ends[1], columns.right + columns.rw);
+    if ((sides?.aside ?? 0) === 0) from = Math.max(from, columns.left);
+    to = Math.min(to, columns.right + columns.rw);
   }
   const cols = Math.ceil((keys.length + (columns === null ? 0 : 1)) / rows);
   if (columns === null) {

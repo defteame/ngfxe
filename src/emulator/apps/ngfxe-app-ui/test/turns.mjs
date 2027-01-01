@@ -58,8 +58,8 @@ const WINDOWS = {
     up: [430, 751, 0],
     side: [805, 368, 20],
     ends: [0, 0],
-    // the one window with less: 678 of 703, all that its 805 px leave between keys a finger finds
-    beside: 0.964,
+    // the one window with less: 673 of 703, all that its 805 px leave between keys a finger finds
+    beside: 0.957,
     steps: {
       side: [
         [805, 260, [53, 0, 0, 0]],
@@ -258,7 +258,7 @@ export async function turns({ page, url, opt }) {
         const { display } = now;
         const past = Math.max(k[at] - display[at] - display[long], display[at] - k[at] - k[long]);
         const end = Math.max(0, Math.min(k[at], all - k[at] - k[long]));
-        return k[long] + (now.large && past >= 0 ? Math.min(past, 2) + Math.min(end, 1) : 0);
+        return k[long] + (now.large && past >= 0 ? Math.min(past, 2) + Math.min(end, 2) : 0);
       };
       const least = Math.min(
         ...caps.map((k) => Math.min(breadth(k, "x", "w", now.page[0]), breadth(k, "y", "h", now.page[1]))),

@@ -850,9 +850,9 @@ every stage, each at its side as on the phone's case. On a low one the five-way 
 then the display its margin.
 
 Turning the device makes no display smaller by more than 3 in 100, in any browser and either way (the scene `turns`);
-one window is named there with 3.6, that of Chrome on an iPhone 430 px wide. Beside a display that has keys at both its
-sides there is half a gap between them for that, and the column at its right is 41 px wide at the least: a finger has 44
-with what is free beside it. The five-way key is wider than any other key.
+one window is named there with 4.3, that of Chrome on an iPhone 430 px wide. Beside a display that has keys at both its
+sides there is half a gap between them for that. The column at its right is a finger's 44 px wide at the least, and no key
+touches the page's edge. The five-way key is wider than any other key.
 
 A camera or a microphone of this device that the phone has in use stays in sight with the bar hidden: a red mark with
 its sign stands in the arrow's place, and the arrow's name says it (*Show bar, camera in use*). A press brings the bar
