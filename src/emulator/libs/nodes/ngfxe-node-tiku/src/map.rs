@@ -131,6 +131,8 @@ const W: u8 = widths::ALL;
 
 /// The number of latch blocks; [`Answer::Latches`] indexes them in their section's order.
 pub const LATCHES: usize = 3;
+/// The A-DSP's trace interface among them.
+pub(crate) const STI_ADSP: u8 = 0;
 
 /// The blocks by base: the image table's rows with a driver or a place, plus the C-DSP's window onto the 2G body, which
 /// the table leaves out and the reset stub's first store goes through. Both DSPs' RHEA windows show the same body and
@@ -157,7 +159,7 @@ pub const BLOCKS: &[Block] = &[
         Answer::Ctsi,
     ),
     row(0x0C34_2000, 0x0E, "LEAD3MMI.ADSP", H, Answer::Mmi(1)),
-    row(0x0C34_5400, 0x12, "STI.ADSP", H, Answer::Latches(0)),
+    row(0x0C34_5400, 0x12, "STI.ADSP", H, Answer::Latches(STI_ADSP)),
     row(0x0C34_5500, 0x08, "DSPMIF.ADSP", H, Answer::DspMif(1)),
     // the A-DSP's ports 0x2B80 to 0x2B82 [C:fw: its program's use; the tool's place]
     row(0x0C34_5700, dspsio::SIZE, "DSPSIO.ADSP", H, Answer::Pcm),

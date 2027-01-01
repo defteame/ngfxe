@@ -840,8 +840,9 @@ fn models(
     ];
     let mut latches = Vec::new();
     for b in BLOCKS {
-        if let Answer::Latches(_) = b.answer {
-            latches.push(Latches::new(b.name, b.size));
+        if let Answer::Latches(k) = b.answer {
+            let status = (k == map::STI_ADSP).then_some(crate::latches::STI_ADSP);
+            latches.push(Latches::new(b.name, b.size, status));
         }
     }
     debug_assert_eq!(latches.len(), map::LATCHES);
