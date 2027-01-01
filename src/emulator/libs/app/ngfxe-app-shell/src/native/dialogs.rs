@@ -237,6 +237,15 @@ pub trait Dialogs: Send + Sync + 'static {
     fn open_folder(&self, dir: &Path) {
         crate::native::folders::open_path(&dir.display().to_string());
     }
+
+    /// Puts a screenshot among the device's pictures, for a host where a person looks for it there: where it is, in the
+    /// person's words. Called on a thread of its own; it may take as long as the copy does.
+    ///
+    /// # Errors
+    /// Why it is not there, in the person's words.
+    fn picture(&self, _name: &str, _png: &[u8]) -> Result<String, String> {
+        Err("this device has no place for pictures".to_owned())
+    }
 }
 
 /// What `write` puts at `path`, which `dialogs` answered with, brought to where the person wants it

@@ -288,6 +288,7 @@ pub(super) fn run(
     };
     let mut services = Services::new(Arc::clone(&outlet), keeper, sounds, options.host.device);
     services.moments = moments;
+    services.pictures = options.host.pictures.then(|| Arc::clone(&options.dialogs));
     services.trust = options.trust.clone();
     let recent = std::fs::read_to_string(options.roots.gui_toml())
         .map(|t| Recent::from_toml(&t))

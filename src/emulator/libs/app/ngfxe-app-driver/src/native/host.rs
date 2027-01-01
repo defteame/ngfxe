@@ -15,11 +15,13 @@ use std::time::{Duration, Instant};
 use crate::native::audio::AudioSink;
 use crate::native::mic::Microphone;
 use crate::native::output::Output;
+use ngfxe_app_model::command::Notice;
 use ngfxe_app_model::content::Via;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::threads::{Lent, Parts};
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::protocol::envelope::event_json;
+use ngfxe_app_shell::native::dialogs::Dialogs;
 use ngfxe_emu_session::Spawner;
 use ngfxe_host::sounds::{BESIDE, MANIFEST, Sounds};
 use ngfxe_hostlink::TcpEndpoint;
@@ -90,6 +92,8 @@ pub(super) struct Services {
     device: &'static str,
     /// The page.
     pub(super) outlet: Arc<dyn Outlet>,
+    /// The shell, where it puts screenshots among the device's pictures too ([`super::HostKind::pictures`]).
+    pub(super) pictures: Option<Arc<dyn Dialogs>>,
     /// The displays the page has a canvas for, by their index in the face's.
     pub(super) displays: BTreeMap<u8, Display>,
     /// The phone's power and display light, as its last status said: a canvas attached anew is dimmed as it was.
@@ -136,6 +140,7 @@ impl Services {
             t0: Instant::now(),
             device,
             outlet,
+            pictures: None,
             displays: BTreeMap::new(),
             light: (false, 0),
             audio: None,
@@ -374,6 +379,25 @@ impl Host for Services {
         }
     }
 
+    fn screenshot(&mut self, path: &str, png: Vec<u8>) -> bool {
+        let Some(shell) = self.pictures.clone() else {
+            return false;
+        };
+        let name = ngfxe_app_model::store::layout::name_of(path).to_owned();
+        let outlet = Arc::clone(&self.outlet);
+        // the device takes its time over a picture, and the phone does not wait for it
+        std::thread::Builder::new()
+            .name("ngfxe-picture".to_owned())
+            .spawn(move || {
+                let n = match shell.picture(&name, &png) {
+                    Ok(at) => Notice::info(format!("Screenshot: {at}")),
+                    Err(e) => Notice::error(format!("Screenshot: in the phone's folder alone ({e})")),
+                };
+                outlet.event(event_json(&Event::Notice(n), None));
+            })
+            .is_ok()
+    }
+
     fn storage_waits(&self) -> bool {
         false
     }
@@ -540,6 +564,61 @@ mod tests {
         );
         assert_eq!(bytes, [1, 2, 3, 4]);
         assert!(page.events.lock().unwrap().is_empty(), "no other word to the page");
+    }
+
+    /// The device's pictures: what they were given, and whether they take it.
+    struct Album(Mutex<Vec<(String, Vec<u8>)>>, Result<&'static str, &'static str>);
+
+    impl Dialogs for Album {
+        fn ask(&self, _: &ngfxe_app_shell::native::dialogs::Ask) -> Vec<PathBuf> {
+            panic!("a screenshot asks nobody")
+        }
+        fn picture(&self, name: &str, png: &[u8]) -> Result<String, String> {
+            self.0.lock().unwrap().push((name.to_owned(), png.to_vec()));
+            self.1.map(|at| format!("{at}/{name}")).map_err(str::to_owned)
+        }
+    }
+
+    #[test]
+    fn a_screenshot_goes_among_the_devices_pictures_where_the_host_has_them_and_says_where() {
+        const PATH: &str = "screenshots/screen-20270101-120000.png";
+        let page = Arc::new(Page::default());
+        let keeper = Keeper::start(page.clone(), || {}).unwrap();
+        let mut s = Services::new(page.clone(), keeper, sounds_folder(None).unwrap(), "this device");
+        assert!(
+            !s.screenshot(PATH, vec![9; 8]),
+            "a computer's: the driver names its path"
+        );
+        for (takes, said) in [
+            (
+                Ok("Pictures/ngfxe"),
+                json!({ "text": "Screenshot: Pictures/ngfxe/screen-20270101-120000.png", "error": false }),
+            ),
+            (
+                Err("no room"),
+                json!({ "text": "Screenshot: in the phone's folder alone (no room)", "error": true }),
+            ),
+        ] {
+            let album = Arc::new(Album(Mutex::default(), takes));
+            s.pictures = Some(album.clone());
+            assert!(s.screenshot(PATH, vec![9; 8]));
+            let t0 = Instant::now();
+            let told = loop {
+                if let Some(e) = page.events.lock().unwrap().pop() {
+                    break serde_json::from_str::<Value>(&e).unwrap();
+                }
+                assert!(t0.elapsed().as_secs() < 60, "nothing said");
+                std::thread::yield_now();
+            };
+            for (k, v) in said.as_object().unwrap() {
+                assert_eq!(&told["event"][k], v, "{told}");
+            }
+            assert_eq!(
+                *album.0.lock().unwrap(),
+                [("screen-20270101-120000.png".to_owned(), vec![9; 8])]
+            );
+        }
+        assert!(page.blobs.lock().unwrap().is_empty());
     }
 
     /// A slow internet: it says which request it has begun with, and answers it when told to.

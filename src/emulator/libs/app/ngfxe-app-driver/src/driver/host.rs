@@ -131,6 +131,12 @@ pub trait Host {
     /// ([`Host::job`]), which a phone at full speed keeps busy. The browser hands it to the page; natively the file is
     /// in the phone's folder, and only a sound kept whole goes to the page too, which lists it to play and save.
     fn download(&mut self, name: &str, bytes: Vec<u8>);
+    /// A screenshot for the person, its file on the way to `path` in the phone's folder ([`Host::job`]). `true`: the host
+    /// takes it to a place of its own and says where; else the driver says its path.
+    fn screenshot(&mut self, path: &str, png: Vec<u8>) -> bool {
+        self.download(ngfxe_app_model::store::layout::name_of(path), png);
+        false
+    }
     /// The PC's module, once a slice while it has work: the cables' news in, its bytes, wants and lines out; the page's
     /// content layer's in the browser, the desktop core's own natively. `None`: there is none (nothing installed on
     /// this phone, a page with no hook), and the cables stay the tools'.

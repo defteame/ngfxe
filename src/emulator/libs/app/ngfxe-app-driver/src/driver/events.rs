@@ -246,8 +246,9 @@ impl<E: Opens> Phone<E> {
                                 path: path.clone(),
                                 bytes: png.clone(),
                             });
-                            h.download(ngfxe_app_model::store::layout::name_of(&path), png);
-                            Self::notice(h, Notice::info(format!("Screenshot: {path}")));
+                            if !h.screenshot(&path, png) {
+                                Self::notice(h, Notice::info(format!("Screenshot: {path}")));
+                            }
                         }
                         None => Self::notice(h, Notice::error("Screenshot not saved")),
                     }

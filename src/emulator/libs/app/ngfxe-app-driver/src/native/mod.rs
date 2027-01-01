@@ -132,6 +132,8 @@ pub struct HostKind {
     pub app: &'static str,
     /// The machine it runs on.
     pub device: &'static str,
+    /// Its screenshots go among the device's pictures too ([`Dialogs::picture`]).
+    pub pictures: bool,
 }
 
 impl HostKind {
@@ -140,6 +142,7 @@ impl HostKind {
         capabilities: Capability::DESKTOP,
         app: "desktop app",
         device: ngfxe_app_model::internet::THROUGH_HOST,
+        pictures: false,
     };
 
     /// The Android app.
@@ -147,6 +150,7 @@ impl HostKind {
         capabilities: Capability::ANDROID,
         app: "Android app",
         device: "this device",
+        pictures: true,
     };
 }
 
