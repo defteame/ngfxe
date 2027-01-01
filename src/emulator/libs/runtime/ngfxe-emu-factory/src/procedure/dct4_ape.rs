@@ -547,7 +547,7 @@ pub(crate) fn build(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    files: &Files,
+    files: Files,
     key: Key,
 ) -> Result<Box<Stamp>, FactoryError> {
     let t0 = host.now_ms();
@@ -559,7 +559,8 @@ pub(crate) fn build(
     let nor = make::nor(r)?;
     say.line(format!("inputs: {} (no product file)", r.installers_text()));
     say.progress(Progress::Inputs);
-    let (inp, engine) = gather(r, files, nor.base)?;
+    let (inp, engine) = gather(r, &files, nor.base)?;
+    drop(files);
     if opts.keep_work {
         make::keep_mcu(host, b, &inp)?;
     }

@@ -32,8 +32,8 @@ pub mod dct4_tiku;
 pub mod dct4_wd2;
 
 /// How a procedure makes a recipe's die from its files under its key, writing the die, work files and stamp to the
-/// cache.
-pub(crate) type Make = fn(&BuildRecipe, &dyn Host, &Options, &Files, Key) -> Result<Box<Stamp>, FactoryError>;
+/// cache. The files are the procedure's own: it lets them go once its inputs are read, before the phone runs.
+pub(crate) type Make = fn(&BuildRecipe, &dyn Host, &Options, Files, Key) -> Result<Box<Stamp>, FactoryError>;
 
 /// A registered build's recipe, its files where the library keeps them, for a procedure whose dies are made by name
 /// only.

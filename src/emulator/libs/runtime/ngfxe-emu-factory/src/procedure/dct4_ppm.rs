@@ -84,7 +84,7 @@ pub(crate) fn build(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    files: &Files,
+    files: Files,
     key: Key,
 ) -> Result<Box<Stamp>, FactoryError> {
     build_with(r, host, opts, files, key, (PROCEDURE, REVISION), |laid, store, say| {
@@ -100,7 +100,7 @@ pub(crate) fn build_with(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    files: &Files,
+    files: Files,
     key: Key,
     (id, revision): (ProcedureId, u32),
     stage_c: impl FnOnce(&[u8], make::Store, &mut Say<'_>) -> Result<make::C, FactoryError>,

@@ -358,7 +358,7 @@ pub fn ensure(r: &BuildRecipe, host: &dyn Host, opts: &Options) -> Result<Ready,
             format!("{}: this factory has no lay procedure {}", r.build, r.procedure.0),
         ));
     };
-    let stamp = (procedure.make)(r, host, opts, &files, key)?;
+    let stamp = (procedure.make)(r, host, opts, files, key)?;
     Ok(Ready {
         status: Status::Built,
         stamp,
@@ -774,8 +774,9 @@ pub(crate) fn check_cancel(host: &dyn Host, next: Stage) -> Result<(), FactoryEr
     }
 }
 
-/// The inputs line, the inputs, and for a recipe without a product file the store's line.
-pub(crate) fn inputs(r: &BuildRecipe, files: &Files, say: &mut Say<'_>) -> Result<Inputs, FactoryError> {
+/// The inputs line, the inputs, and for a recipe without a product file the store's line. The files go: a package is a
+/// hundred megabytes and more, and the phone's runs need none of it.
+pub(crate) fn inputs(r: &BuildRecipe, files: Files, say: &mut Say<'_>) -> Result<Inputs, FactoryError> {
     say.line(match &r.pm {
         Some(pm) => format!("inputs: {} (+ {pm})", r.installers_text()),
         None if r.made.is_empty() => format!(
@@ -788,7 +789,8 @@ pub(crate) fn inputs(r: &BuildRecipe, files: &Files, say: &mut Say<'_>) -> Resul
         ),
     });
     say.progress(Progress::Inputs);
-    let inp = gather(r, files)?;
+    let inp = gather(r, &files)?;
+    drop(files);
     if r.pm.is_none() {
         // the records the factory makes and what the package rule derives from the image, at their writer's base; or
         // nothing

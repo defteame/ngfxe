@@ -3,6 +3,8 @@
 //! The factory's host over a person's files and a host's die cache, and the recipe a person's build runs: its MCU
 //! image decrypted from the installer, laid without a product file where none is given.
 
+use std::sync::{Mutex, PoisonError};
+
 use ngfxe_desc::PmSource;
 
 use super::installers::Packages;
@@ -61,12 +63,32 @@ pub fn without_product_file(r: &BuildRecipe) -> Result<BuildRecipe, FactoryError
     })
 }
 
-/// The factory's host over a person's files and a host's die cache.
+/// The factory's host over a person's files and a host's die cache. It gives each file a recipe names once, and
+/// keeps no copy: a build reads its files once, and a device's memory may hold little more than one package beside the
+/// phone that runs.
 pub struct PersonalHost<'h> {
     recipe: BuildRecipe,
-    packages: Packages,
+    /// The packages not given yet.
+    packages: Mutex<Kept>,
     pm: Option<Vec<u8>>,
     cache: &'h dyn Host,
+}
+
+/// The packages ([`Packages`]) a host has not given yet.
+struct Kept {
+    package: Option<Package>,
+    variant: Option<Package>,
+    loader: Option<Package>,
+}
+
+impl From<Packages> for Kept {
+    fn from(p: Packages) -> Kept {
+        Kept {
+            package: Some(p.package),
+            variant: p.variant,
+            loader: p.loader,
+        }
+    }
 }
 
 impl<'h> PersonalHost<'h> {
@@ -85,9 +107,14 @@ impl<'h> PersonalHost<'h> {
         pm: Option<Vec<u8>>,
         cache: &'h dyn Host,
     ) -> PersonalHost<'h> {
+        let recipe = personal(r);
+        let mut packages = package.into();
+        if packages.loader.is_none() && recipe.loader_within().is_some() {
+            packages.loader = Some(packages.package.clone());
+        }
         PersonalHost {
-            recipe: personal(r),
-            packages: package.into(),
+            recipe,
+            packages: Mutex::new(packages.into()),
             pm,
             cache,
         }
@@ -103,18 +130,24 @@ impl Host for PersonalHost<'_> {
     }
 
     fn package(&self, rel: &str) -> Result<Package, FileError> {
-        let given = if rel == self.recipe.installer.as_str() {
-            Some(&self.packages.package)
-        } else if self.recipe.variant_installer.as_deref() == Some(rel) {
-            self.packages.variant.as_ref()
-        } else if self.recipe.loader.as_ref().is_some_and(|l| l.installer == rel) {
-            self.packages.loader.as_ref()
-        } else {
-            None
-        };
-        given
-            .cloned()
-            .ok_or_else(|| FileError::Absent(format!("{rel}: not a file given")))
+        let mut kept = self.packages.lock().unwrap_or_else(PoisonError::into_inner);
+        let Kept {
+            package,
+            variant,
+            loader,
+        } = &mut *kept;
+        let r = &self.recipe;
+        // one package may be asked for twice: a loader of the phone's own is in it
+        let named = [
+            (Some(r.installer.as_str()), package),
+            (r.variant_installer.as_deref(), variant),
+            (r.loader.as_ref().map(|l| l.installer.as_str()), loader),
+        ];
+        let given = named
+            .into_iter()
+            .filter(|(name, _)| *name == Some(rel))
+            .find_map(|(_, kept)| kept.take());
+        given.ok_or_else(|| FileError::Absent(format!("{rel}: not a file given")))
     }
 
     fn corpus(&self, rel: &str) -> Result<Vec<u8>, FileError> {
@@ -165,6 +198,7 @@ impl Host for PersonalHost<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::inputs::Files;
     use crate::recipe::recipes;
 
     #[test]
@@ -179,8 +213,58 @@ mod tests {
         }
     }
 
+    /// Every package a recipe names is given, once, the one that holds its own flash loader for that too.
+    #[test]
+    fn a_recipe_s_packages_are_each_given_once() {
+        struct Empty;
+        impl Host for Empty {
+            fn firmware(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+                Err(FileError::Absent(rel.to_owned()))
+            }
+            fn corpus(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+                Err(FileError::Absent(rel.to_owned()))
+            }
+            fn read(&self, _: &str) -> Option<Vec<u8>> {
+                None
+            }
+            fn write(&self, _: &str, _: &[u8]) -> Result<(), String> {
+                Ok(())
+            }
+            fn remove(&self, _: &str) {}
+        }
+        for r in &recipes(&NoLibrary) {
+            let one = |is: bool, b: u8| is.then(|| Package::One(vec![b]));
+            let packages = Packages {
+                package: Package::One(vec![1]),
+                variant: one(r.variant_installer.is_some(), 2),
+                loader: one(r.loader_apart().is_some(), 3),
+            };
+            let host = PersonalHost::with_package(r, packages, Some(vec![4]), &Empty);
+            let files = Files::read(&host.recipe, &host).unwrap_or_else(|e| panic!("{}: {e:?}", r.build));
+            assert!(matches!(files.package, Package::One(b) if b == [1]), "{}", r.build);
+            assert_eq!(
+                files.variant_package.is_some(),
+                r.variant_installer.is_some(),
+                "{}",
+                r.build
+            );
+            let loader = files.loader_package.map(|p| matches!(p, Package::One(b) if b == [3]));
+            assert_eq!(
+                loader,
+                r.loader.as_ref().map(|_| r.loader_apart().is_some()),
+                "{}",
+                r.build
+            );
+            assert!(
+                host.package(&r.installer).is_err(),
+                "{}: kept after it was read",
+                r.build
+            );
+        }
+    }
+
     /// A person's build is told by its host's teller, through the host over their files (the first boot of
-    /// the `tiku` and the `upp-omap1` families, `crate::watch`).
+    /// the `tiku`, `wd2` and `upp-omap1` families, `crate::watch`).
     #[cfg(feature = "watch")]
     #[test]
     fn the_host_s_teller_reaches_the_build() {

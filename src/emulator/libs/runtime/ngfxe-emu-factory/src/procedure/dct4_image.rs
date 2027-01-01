@@ -90,7 +90,7 @@ pub(crate) fn build(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    files: &Files,
+    files: Files,
     key: Key,
 ) -> Result<Box<Stamp>, FactoryError> {
     let t0 = host.now_ms();

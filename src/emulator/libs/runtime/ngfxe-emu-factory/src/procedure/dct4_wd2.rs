@@ -1017,7 +1017,7 @@ fn lay_slot(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    files: &Files,
+    files: Files,
     say: &mut Say<'_>,
 ) -> Result<Lay, FactoryError> {
     let b = r.build.as_str();
@@ -1029,7 +1029,8 @@ fn lay_slot(
         r.ppm
     ));
     say.progress(Progress::Inputs);
-    let (inp, laid) = gather(r, files)?;
+    let (inp, laid) = gather(r, &files)?;
+    drop(files);
     make::check_cancel(host, Stage::Lay)?;
     let slot_banks = banks(r)?;
     let die = slot(&*laid.flash, &slot_banks).map_err(|why| FactoryError::failed(Stage::Lay, why))?;
@@ -1083,7 +1084,7 @@ fn lay_slot(
 /// give, a digest that does not match over the die.
 pub fn lay(r: &BuildRecipe, host: &dyn Host, files: &Files) -> Result<Vec<u8>, FactoryError> {
     let mut say = Say::new(host, &r.build);
-    Ok(lay_slot(r, host, &Options::default(), files, &mut say)?.die)
+    Ok(lay_slot(r, host, &Options::default(), files.clone(), &mut say)?.die)
 }
 
 /// The records `made` in the factory state's line, the record and sub-record of each; nothing where there are none.
@@ -1145,7 +1146,7 @@ pub(crate) fn build(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    files: &Files,
+    files: Files,
     key: Key,
 ) -> Result<Box<Stamp>, FactoryError> {
     let t0 = host.now_ms();

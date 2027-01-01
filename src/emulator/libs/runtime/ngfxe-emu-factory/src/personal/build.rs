@@ -146,6 +146,7 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
         && let Some(given) = installers_of(wanted, &rest)
     {
         let (r, packages) = given.laid(r).map_err(fail)?;
+        drop(rest);
         return build_package(&r, packages, pm.map(|(_, b)| b), cache);
     }
     // else the set of the rest
@@ -219,7 +220,7 @@ fn build_from_set(
 fn build_unlisted_given(
     wanted: &str,
     pm: Option<Vec<u8>>,
-    rest: Vec<(String, Vec<u8>)>,
+    mut rest: Vec<(String, Vec<u8>)>,
     cache: &dyn Host,
 ) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
@@ -228,15 +229,16 @@ fn build_unlisted_given(
     if d.source == PmSource::Bare && pm.is_some() {
         return Err(fail(format!("{wanted} is laid without a product file: one was given")));
     }
-    for (name, bytes) in &rest {
-        if !crate::unlisted::in_installer(base(name), bytes)
-            .iter()
-            .any(|x| x.id() == d.build)
-        {
-            continue;
-        }
-        let r = crate::unlisted::from_installer(base(name), bytes, d.build, pm.as_deref(), d.variant).map_err(fail)?;
-        return build(&r, bytes.clone(), pm, cache);
+    let holds = |(name, bytes): &(String, Vec<u8>)| {
+        let all = crate::unlisted::in_installer(base(name), bytes);
+        all.iter().any(|x| x.id() == d.build)
+    };
+    if let Some(at) = rest.iter().position(holds) {
+        let (name, bytes) = rest.swap_remove(at);
+        drop(rest);
+        let r =
+            crate::unlisted::from_installer(base(&name), &bytes, d.build, pm.as_deref(), d.variant).map_err(fail)?;
+        return build(&r, bytes, pm, cache);
     }
     let choice = d.variant.map_or(crate::set::Choice::Reference, |s| {
         crate::set::Choice::Variant(s.to_owned())
@@ -291,6 +293,7 @@ fn build_variant_given(
         // a variant the package with the main image holds is laid from that one alone
         let r = if i < table.own { r.of_one_installer() } else { r };
         let (r, packages) = given.laid(r).map_err(fail)?;
+        drop(rest);
         return build_package(&r, packages, pm, cache);
     }
     build_from_set(
