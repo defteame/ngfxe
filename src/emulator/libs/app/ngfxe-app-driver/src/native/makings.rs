@@ -304,6 +304,7 @@ fn end(cancelled: bool, made: &Made) -> BuildProgress {
             key: die.display().to_string(),
             reference: built.reference,
             kept: built.cached,
+            asks: built.asks,
         },
         Err(_) if cancelled => BuildProgress::Cancelled,
         Err(why) => BuildProgress::Failed { why: why.clone() },

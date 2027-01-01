@@ -490,6 +490,7 @@ impl Core {
                     key,
                     reference: built.reference,
                     kept: built.cached,
+                    asks: built.asks,
                 }
             }
         };

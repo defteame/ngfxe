@@ -175,6 +175,28 @@ pub struct BuildSupport {
     pub trial: Option<crate::library::Trial>,
 }
 
+/// The files a phone with an application engine is laid from ([`BuildSupport::engine`]), each as a card asks for it
+/// while it is not there: a registered build's by its name, another version's by what it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct EngineFiles {
+    /// The modem's image ([`MemberKind::MainImage`]).
+    pub modem: String,
+    /// The engine's core, the phone's software itself ([`MemberKind::EngineCore`]).
+    pub core: String,
+    /// The tested variant's file ([`MemberKind::LanguagePack`]); any other variant's does as well.
+    pub variant: String,
+    /// The user disk that goes with the variant, by its number ([`MemberKind::ContentPack`]); omitted for a phone whose
+    /// variants hold it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub user_disk: Option<String>,
+    /// The flash loader, by its name, where the phone's own packages hold it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub loader: Option<String>,
+}
+
 /// An image a build makes ([`BuildSupport::dies`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -450,6 +472,11 @@ pub enum BuildProgress {
         #[serde(default, skip_serializing_if = "core::ops::Not::not")]
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
         kept: bool,
+        /// The phone asks its person the questions of its first start (omitted otherwise), which the tested image's
+        /// answered while it was built: this image's phone asked others.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        asks: bool,
     },
     /// Failed, and why (naming a missing file).
     Failed {

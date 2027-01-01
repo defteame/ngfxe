@@ -30,8 +30,9 @@ export function acceptAny(forms: readonly PackageForm[]): string {
 
 /** What a build's end says of its image: identical to the tested image (the build's reference image, or the one it pins
  *  for the installer alone); built (another package's); another variant (`variant`, untested); the build's own mark, an
- *  untested version or not fully tested (`trial`, [`buildMark`]); and a product file's permanent memory (`from`: nothing
- *  said of the factory's own). With nothing made, since the image here is already the one these files make (`kept`): that
+ *  untested version or not fully tested (`trial`, [`buildMark`]); and under it a product file's permanent memory (`from`:
+ *  nothing said of the factory's own), or that the phone's first start is left to its person (`asks`), which the tested
+ *  image has behind it. With nothing made, since the image here is already the one these files make (`kept`): that
  *  alone. */
 export function keptWords(
   w: Where,
@@ -40,8 +41,10 @@ export function keptWords(
   variant?: string,
   trial?: Trial,
   kept = false,
+  asks = false,
 ): [string, string | null] {
-  if (kept) return ["Already up to date.", null];
+  const first = asks ? FIRST_START : null;
+  if (kept) return ["Already up to date.", first];
   const own = buildMark(trial);
   const what =
     own !== null
@@ -51,8 +54,13 @@ export function keptWords(
         : reference
           ? "Built: identical to the tested image."
           : `Built ${w.onHere}.`;
-  return [what, from === "product_file" ? "Its permanent memory is your product file's." : null];
+  return [what, from === "product_file" ? "Its permanent memory is your product file's." : first];
 }
+
+/** What a build's end says of an image whose phone asks the questions of its first start. */
+export const FIRST_START =
+  "At its first start the phone asks you its own questions, such as the time. That start takes longer than with the " +
+  "tested image.";
 
 /** The kinds of file a model's builds take beside the package, each with whether a build waits for it (`needOf`; where
  *  versions differ, needed while any needs it). */

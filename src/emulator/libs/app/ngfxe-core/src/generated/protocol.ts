@@ -374,7 +374,12 @@ reference: boolean,
 /**
  * Nothing was made (omitted otherwise): the image kept here is already the one these files make.
  */
-kept?: boolean, } | { "kind": "failed",
+kept?: boolean,
+/**
+ * The phone asks its person the questions of its first start (omitted otherwise), which the tested image's
+ * answered while it was built: this image's phone asked others.
+ */
+asks?: boolean, } | { "kind": "failed",
 /**
  * Why.
  */
@@ -1940,6 +1945,33 @@ taken: number,
  * The rewind ring's capture a failure left (not the person's).
  */
 rewind: boolean, };
+
+/**
+ * The files a phone with an application engine is laid from ([`BuildSupport::engine`]), each as a card asks for it
+ * while it is not there: a registered build's by its name, another version's by what it is.
+ */
+export type EngineFiles = {
+/**
+ * The modem's image ([`MemberKind::MainImage`]).
+ */
+modem: string,
+/**
+ * The engine's core, the phone's software itself ([`MemberKind::EngineCore`]).
+ */
+core: string,
+/**
+ * The tested variant's file ([`MemberKind::LanguagePack`]); any other variant's does as well.
+ */
+variant: string,
+/**
+ * The user disk that goes with the variant, by its number ([`MemberKind::ContentPack`]); omitted for a phone whose
+ * variants hold it.
+ */
+user_disk?: string,
+/**
+ * The flash loader, by its name, where the phone's own packages hold it.
+ */
+loader?: string, };
 
 /**
  * `env.json`.

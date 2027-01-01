@@ -265,7 +265,7 @@ export class PageBuilds implements Builds {
       tell({ kind: "failed", why });
       throw new Error(why);
     }
-    tell({ kind: "done", key, reference: built.reference });
+    tell({ kind: "done", key, reference: built.reference, ...(built.asks === true ? { asks: true } : {}) });
     return key;
   }
 

@@ -28,6 +28,9 @@ pub struct Built {
     pub reference: bool,
     /// It was in the cache already, the die these files make: nothing built.
     pub cached: bool,
+    /// Its phone asks its person the questions of its first start, whose answers its rule knows for the reference
+    /// image: this die's phone showed other pages, and was left as it was laid (`Stamp::first_start`).
+    pub asks: bool,
 }
 
 /// The die of `r` from a person's `installer` and, when they have one, `pm`, into `cache`: the cache's own when it
@@ -80,6 +83,7 @@ pub fn build_package(
             sha256: reference.to_owned(),
             reference: true,
             cached: true,
+            asks: false,
         });
     }
     let host = PersonalHost::with_package(r, packages, pm, cache);
@@ -98,6 +102,7 @@ pub fn build_package(
         reference: r.die() == Some(sha256.as_str()),
         sha256,
         cached: ready.status == make::Status::Cached,
+        asks: !r.first_start.is_empty() && ready.stamp.first_start.is_none(),
     })
 }
 

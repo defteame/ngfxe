@@ -44,6 +44,8 @@ export interface Built {
   stamp: Uint8Array;
   sha256: string;
   reference: boolean;
+  /** Its phone asks its person the questions of its first start; absent from a family's module whose phones never do. */
+  asks?: boolean;
   media?: Medium[];
 }
 
