@@ -946,10 +946,86 @@ pub(crate) fn finish(
     if let Some(p) = profile {
         write(host, &profile_path(b), p)?;
     }
-    for (slot, bytes) in others {
-        write(host, &medium_path(b, slot), bytes)?;
-    }
-    write(host, &die_path(b), die)?;
-    write(host, &stamp_path(b), stamp.to_json().as_bytes())?;
+    let json = stamp.to_json();
+    let media = others
+        .iter()
+        .map(|(slot, bytes)| (medium_path(b, slot), bytes.as_slice()));
+    let image: Vec<_> = media
+        .chain([(die_path(b), die), (stamp_path(b), json.as_bytes())])
+        .collect();
+    lay(host, &image)?;
     Ok(stamp)
+}
+
+/// Writes an image's files, all of them or none: a host with no room for the last one is not left with the first, which
+/// are of no use without it.
+fn lay(host: &dyn Host, files: &[(String, &[u8])]) -> Result<(), FactoryError> {
+    for (i, (rel, bytes)) in files.iter().enumerate() {
+        if let Err(e) = write(host, rel, bytes) {
+            if i > 0 {
+                files.iter().for_each(|(rel, _)| host.remove(rel));
+            }
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::FileError;
+
+    /// A die cache with room for so many bytes.
+    struct Small {
+        room: usize,
+        files: Mutex<BTreeMap<String, Vec<u8>>>,
+    }
+
+    impl Host for Small {
+        fn firmware(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+            Err(FileError::Absent(rel.to_owned()))
+        }
+
+        fn corpus(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+            Err(FileError::Absent(rel.to_owned()))
+        }
+
+        fn read(&self, rel: &str) -> Option<Vec<u8>> {
+            self.files.lock().unwrap().get(rel).cloned()
+        }
+
+        fn write(&self, rel: &str, bytes: &[u8]) -> Result<(), String> {
+            let mut files = self.files.lock().unwrap();
+            if files.values().map(Vec::len).sum::<usize>() + bytes.len() > self.room {
+                return Err("the disk is full".to_owned());
+            }
+            files.insert(rel.to_owned(), bytes.to_vec());
+            Ok(())
+        }
+
+        fn remove(&self, rel: &str) {
+            self.files.lock().unwrap().remove(rel);
+        }
+    }
+
+    #[test]
+    fn an_image_that_does_not_fit_leaves_none_of_its_files() {
+        let image = [
+            ("final.nand".to_owned(), [1; 40].as_slice()),
+            ("final.nor".to_owned(), [2; 20].as_slice()),
+            ("stamp.json".to_owned(), [3; 2].as_slice()),
+        ];
+        for (room, left) in [(62, 3), (61, 0), (50, 0), (30, 0)] {
+            let host = Small {
+                room,
+                files: Mutex::default(),
+            };
+            assert_eq!(lay(&host, &image).is_ok(), left == 3, "room for {room}");
+            assert_eq!(host.files.lock().unwrap().len(), left, "room for {room}");
+        }
+    }
 }
