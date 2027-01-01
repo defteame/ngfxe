@@ -206,6 +206,29 @@ describe("a file on its way to the phone", () => {
     });
   });
 
+  it.each([
+    ["infrared", "Turn on infrared: Menu › Settings › Connectivity › Infrared"],
+    ["bluetooth", "Turn on Bluetooth: Menu › Settings › Connectivity › Bluetooth › Bluetooth: On"],
+  ] as const)("says what to switch on where the phone didn't answer over %s, not that it is starting", (via, step) => {
+    const over = (before: string[]): ItemView => ({
+      ...PICTURE,
+      routes: [{ via, words: "", before, after: [] }],
+      route: 0,
+    });
+    const words = "no device answered the discovery";
+    expect(no("no_answer", words, false, "link", over([step]))).toEqual({
+      tone: "bad",
+      line: "The phone didn't answer",
+      note: `${step.replaceAll(" › ", "\u00a0› ")}. Then send it again.`,
+    });
+    // a step that is two sentences ends as it does
+    expect(no("no_answer", words, false, "link", over([`${step}. It goes off after a minute.`])).note).toMatch(
+      /It goes off after a minute\. Then send it again\.$/,
+    );
+    // one with nothing to switch on, by the cable, is waited for
+    expect(no("no_answer", "", false, "link", over([])).note).toBe("Wait until it has started, then send it again.");
+  });
+
   it("says after a send that broke off what helps, and that the phone has some of it only where that is known", () => {
     const LEFT = "What was sent is still on the phone. Delete it in Phone content, then send it again.";
     const cut = "writing Harbour.jpg: the phone left the USB cable";

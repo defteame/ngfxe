@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the install queue says of a file on its way to the phone: one line of what happens now, the person's step on the
 // phone set apart, a quieter line of what comes next or what helps. The person sees the phone, not how a file gets
-// there, so no way to the phone is named. The page doesn't see the phone's questions either: what the phone may be
-// asking is said with an *if*, and a program is installed only once the phone's own list has it.
+// there, so no way to the phone is named, but by what the phone has to switch on for it. The page doesn't see the
+// phone's questions either: what the phone may be asking is said with an *if*, and a program is installed only once the
+// phone's own list has it.
 
 import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
 
@@ -79,8 +80,12 @@ function refusedSays(i: ItemView, s: Refused): Says {
   switch (s.why) {
     case "phone_off":
       return bad("The phone is off", "Switch it on, then send it again.");
-    case "no_answer":
-      return bad("The phone didn't answer", "Wait until it has started, then send it again.");
+    case "no_answer": {
+      // what this way needs switched on, which the phone may have off however long it has run
+      const before = (i.routes[i.route ?? 0]?.before ?? []).map(ownWords);
+      const first = before.length > 0 ? `${before.join(" ")} Then` : "Wait until it has started, then";
+      return bad("The phone didn't answer", `${first} send it again.`);
+    }
     case "unnoticed":
       // looked for longer than a phone takes to start
       return bad(
