@@ -130,7 +130,7 @@ On Windows (64-bit): download `ngfxe-windows-x64-portable.zip` from
 - There are no macOS or Linux builds yet; they will come later.
 
 On Android 10 or later (64-bit ARM): download `ngfxe-android.apk` from
-[its release](https://github.com/defteame/ngfxe/releases/tag/android-v0.5.0) and open it. It has what the Windows and
+[its release](https://github.com/defteame/ngfxe/releases/tag/android-v0.5.1) and open it. It has what the Windows and
 web apps have, except PC tools. Phones may run more slowly than the real ones, most of all while they ring or are in a
 call. [How to install it and how fast each phone is](docs/guide/running-ngfxe.md#the-android-app).
 

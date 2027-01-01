@@ -4,6 +4,26 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.5.1 — 2027-01-01
+
+An update of the Android app alone. The web app and the Windows programs stay at 0.5.0.
+
+- The Android app now has what the Windows and web apps have, except PC tools. Use the Windows or web app for them.
+- The device's camera can be the phone's.
+- The device's microphone can be the phone's.
+- *Phone content* shows and saves the phone's files, contacts, messages and calendar.
+- The app builds flash images from Nokia's firmware files.
+- Pictures and sounds can be added to a multimedia message, and files to an e-mail. Java games can be offered over the
+  air, and contacts and calendar files added for synchronising. Before, the buttons for that did nothing.
+- The log, a message the phone sent, and the synchronised contacts and calendar can be saved.
+- Screenshots go to *Pictures/ngfxe*, where the device's gallery shows them.
+- *Open folder* shows a phone's folder in Android's Files app, to look at and to copy from.
+- A file shared to ngfxe from another app, or opened with it, goes to the running phone.
+- Saves go where you say, and one that Android cut off is named at the next start, to be made again.
+- A built-in skin can be duplicated and exported, and Back in the skin editor leads to the list of skins.
+- *Fit* takes all of a phone's screen: a 6600 in full screen is about a fifth larger.
+- A tap on a phone's key counts once. On devices with an older Android web view it counted twice, and the next key was lost.
+
 ## 0.5.0 — 2027-01-01
 
 Two more phones, the Nokia 9500 Communicator and the Nokia 7710, in the web app, the desktop app and on the command

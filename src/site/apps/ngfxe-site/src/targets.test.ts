@@ -37,7 +37,7 @@ describe("the landing page's links", () => {
           // releases of its own, named by their tag
           {
             id: "android",
-            href: "https://github.com/defteame/ngfxe/releases/download/android-v0.5.0/ngfxe-android.apk",
+            href: "https://github.com/defteame/ngfxe/releases/download/android-v0.5.1/ngfxe-android.apk",
             on: "android",
           },
         ],

@@ -61,7 +61,7 @@ export const ANDROID_APK = "ngfxe-android.apk";
 
 /** The Android app's download. It has releases of its own beside the desktop's, which `releases/latest` never names, so
  *  its tag stands here and is raised with each of them. */
-export const ANDROID_DOWNLOAD = `${REPOSITORY}/releases/download/android-v0.5.0/${ANDROID_APK}`;
+export const ANDROID_DOWNLOAD = `${REPOSITORY}/releases/download/android-v0.5.1/${ANDROID_APK}`;
 
 /** The newest release's page: every file it carries (the landing's *All downloads on GitHub*). */
 export const RELEASES = `${REPOSITORY}/releases/latest`;
