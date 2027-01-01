@@ -107,7 +107,7 @@ impl SetVariant {
         };
         match set.members.get(self.language).map(|m| &m.what) {
             Some(What::LanguagePack(l)) => l.languages.iter().map(named).collect(),
-            Some(What::Wd2Variant(v)) => v.languages.clone(),
+            Some(What::SymbianVariant(v)) => v.languages.clone(),
             _ => Vec::new(),
         }
     }
@@ -116,7 +116,7 @@ impl SetVariant {
     /// package's table gives them.
     pub(crate) fn letter(&self, set: &Set) -> Option<String> {
         let pack = set.members.get(self.language).map(|m| &m.what);
-        (self.code().is_none() || !matches!(pack, Some(What::Wd2Variant(_)))).then(|| self.id.clone())
+        (self.code().is_none() || !matches!(pack, Some(What::SymbianVariant(_)))).then(|| self.id.clone())
     }
 
     /// It as a recipe names its variant, its packs laid under the names in `laid`.
@@ -360,7 +360,7 @@ pub fn found(set: &Set) -> Vec<Found> {
         let languages = (0..set.members.len())
             .filter(|&j| match set.members.get(j).map(|m| &m.what) {
                 Some(What::LanguagePack(l)) => its_own(&l.product, &l.version),
-                Some(What::Wd2Variant(v)) => v.rom.is_some() && v.rom == img.rom,
+                Some(What::SymbianVariant(v)) => v.rom.is_some() && v.rom == img.rom,
                 _ => false,
             })
             .collect();
@@ -736,7 +736,7 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
         .iter()
         .filter_map(|&i| match set.members.get(i).map(|m| &m.what) {
             Some(What::LanguagePack(l)) => Some((i, l.letter.clone())),
-            Some(What::Wd2Variant(v)) => Some((i, v.id.clone()?)),
+            Some(What::SymbianVariant(v)) => Some((i, v.id.clone()?)),
             _ => None,
         })
         .flat_map(|(i, id)| {
@@ -773,7 +773,7 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
             let named = build.as_deref().and_then(|b| nai_file(b, &id));
             let nai = named.as_ref().and_then(|_| nai_of(set, f, i, &id));
             // a WD2 variant no build registers: by its codes, where any names it, as its package's table does
-            let whole = matches!(set.members.get(i).map(|m| &m.what), Some(What::Wd2Variant(_)));
+            let whole = matches!(set.members.get(i).map(|m| &m.what), Some(What::SymbianVariant(_)));
             let by_code = whole && f.unlisted.is_some() && !codes.is_empty();
             let reference = if by_code {
                 codes.iter().any(|(c, _)| is_reference_code(f, c))
@@ -837,7 +837,7 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
         .copied()
         .find(|&i| match set.members.get(i).map(|m| &m.what) {
             Some(What::LanguagePack(l)) => l.letter.eq_ignore_ascii_case(ppm_id),
-            Some(What::Wd2Variant(v)) => v.id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(ppm_id)),
+            Some(What::SymbianVariant(v)) => v.id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(ppm_id)),
             _ => false,
         });
     let of_role = |i: &usize| {

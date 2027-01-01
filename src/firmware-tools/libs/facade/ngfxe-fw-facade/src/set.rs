@@ -14,7 +14,7 @@
 //!   ([`wd2::identity`]).
 //! - A language pack (a PPM container whose window carries a banner) states its product, version, letter and languages
 //!   ([`LanguagePack`]). A WD2 variant, the whole pack of a Symbian phone's language and region, states its id, its
-//!   languages and the ROM it is for, by the digest of it that its boot block repeats ([`Wd2Variant`]). A content package
+//!   languages and the ROM it is for, by the digest of it that its boot block repeats ([`SymbianVariant`]). A content package
 //!   (a UCP container) and a content image state nothing of what they are for: a
 //!   caller matches them by the name the package's templates give them. A pack its build keeps enciphered is read with
 //!   the main image of its build, where the set holds it ([`crate::decrypt::DataCipher`]); without that image it states
@@ -114,7 +114,7 @@ pub struct LanguagePack {
 /// A WD2 variant's facts (Phoenix's `PpmId` of a Symbian phone): its extension ROM's ([`wd2::variant_facts`]) and its boot
 /// block's.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Wd2Variant {
+pub struct SymbianVariant {
     /// Its id, as its `lang.txt` states it (`02`).
     pub id: Option<String>,
     /// Its languages, named as a package's table names them.
@@ -144,7 +144,7 @@ pub enum What {
     /// A language pack.
     LanguagePack(LanguagePack),
     /// A WD2 variant.
-    Wd2Variant(Wd2Variant),
+    SymbianVariant(SymbianVariant),
     /// A content package (UCP): it states nothing of what it is for.
     ContentPack,
     /// A content image: likewise.
@@ -174,7 +174,7 @@ impl What {
             self,
             What::MainImage(_)
                 | What::LanguagePack(_)
-                | What::Wd2Variant(_)
+                | What::SymbianVariant(_)
                 | What::ContentPack
                 | What::ContentImage
                 | What::Nai(_)
@@ -262,7 +262,7 @@ fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
         return plain(other);
     };
     if let Some(v) = wd2_variant(&c) {
-        return plain(What::Wd2Variant(v));
+        return plain(What::SymbianVariant(v));
     }
     match c.model.role {
         FlashContent::McuDct4 | FlashContent::McuTiku | FlashContent::McuWd2 => {
@@ -325,9 +325,9 @@ fn wd2_core(c: &FlashFile) -> MainImage {
 }
 
 /// The facts of the WD2 variant `c`; `None` for a core and for another file.
-fn wd2_variant(c: &FlashFile) -> Option<Wd2Variant> {
+fn wd2_variant(c: &FlashFile) -> Option<SymbianVariant> {
     let facts = wd2::variant_facts(c).ok().flatten()?;
-    Some(Wd2Variant {
+    Some(SymbianVariant {
         id: facts.id,
         languages: facts.languages.into_iter().map(symbian_language).collect(),
         rom: wd2::core_digest(c),
@@ -716,7 +716,7 @@ mod tests {
             core.key,
             Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(&plain)).to_string())
         );
-        let (What::Wd2Variant(own), What::Wd2Variant(others)) = (&two.what, &three.what) else {
+        let (What::SymbianVariant(own), What::SymbianVariant(others)) = (&two.what, &three.what) else {
             unreachable!("two variants: {two:?}, {three:?}")
         };
         let names: Vec<&str> = own.languages.iter().map(|l| l.name.as_str()).collect();

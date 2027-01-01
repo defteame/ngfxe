@@ -331,7 +331,7 @@ pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), Factor
 
 /// [`factory_set_check`] for a stage C that sends the factory set at step `set_at` and the power-off at `off_at`, its
 /// answer named `set`, and `asked` between the two, in the order of their steps. A phone whose software resets it in the
-/// set ([`reset_in_the_set`]) has answered with that.
+/// set has answered with that.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] naming the first answer missing or wrong.

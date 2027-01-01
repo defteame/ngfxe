@@ -9,7 +9,7 @@
 //! time, so a phone's first versions can lack a part that later units were fitted with.
 //!
 //! The rule: the pair asked for stands in a run of at least [`MIN_ROWS`] rows at one stride of 16 to 64 bytes, each row
-//! begun by a maker of [`MAKERS`] and a device id of the era's families ([`device`]). Two rows are enough where each
+//! begun by one of six makers' ids and a device id of the era's families. Two rows are enough where each
 //! takes any extended id, `0xFFFF` in its third halfword (the 2300's 3.42 lists two parts \[C:fw\]).
 
 use ngfxe_bytes::endian::{be_u16, le_u16};
@@ -27,9 +27,9 @@ const MAX_ROWS: usize = 32;
 /// The byte order of an image's halfwords.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
-    /// The DCT-4 UPP's and TIKU's.
+    /// The ARM7 cores' (UPP).
     Big,
-    /// The WD2 cores'.
+    /// The ARM9 cores' (TIKU, WD2).
     Little,
 }
 

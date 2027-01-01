@@ -781,7 +781,7 @@ items:
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor64"
     status: "modelled"
-    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), the 8310's NOR_4341207, the 7610's NOR_4347113, its die NOR_WD2_64M, and the 6600's NOR_4347287, one die a chip select"
+    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), the 8310's NOR_4341207, the 7610's NOR_4347113, its die NOR_WD2_64M, and the 6600's NOR_4347287, one die a chip select, with NOR_4341607 of its earlier boards"
     lands_in: null
     code:
       - "ngfxe-parts::nor::NOR_COMBO_4341531"
@@ -790,6 +790,7 @@ items:
       - "ngfxe-parts::nor::NOR_4347113"
       - "ngfxe-parts::nor::NOR_WD2_64M"
       - "ngfxe-parts::nor::NOR_4347287"
+      - "ngfxe-parts::nor::NOR_4341607"
       - "ngfxe-parts::nor::GEOM_WD2_64M"
       - "ngfxe-part-mem::nor::die::Nor"
     note: "the 8310's die uses the measured boot reply and provisional erase geometry"

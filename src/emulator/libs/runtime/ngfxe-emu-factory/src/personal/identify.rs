@@ -748,7 +748,7 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
             (MemberKind::LanguagePack, builds, Some(l.letter.clone()))
         }
         // a Symbian phone's: its core's by the digest it repeats
-        What::Wd2Variant(v) => (
+        What::SymbianVariant(v) => (
             MemberKind::LanguagePack,
             of_main(&|f| f.languages.contains(&i)),
             v.id.clone(),
@@ -874,13 +874,13 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
             MemberKind::LanguagePack => {
                 let langs = set.members.iter().find_map(|x| match &x.what {
                     What::LanguagePack(l) if x.name == m.name => Some(l.languages.len()),
-                    What::Wd2Variant(v) if x.name == m.name => Some(v.languages.len()),
+                    What::SymbianVariant(v) if x.name == m.name => Some(v.languages.len()),
                     _ => None,
                 });
                 let symbian = set
                     .members
                     .iter()
-                    .any(|x| x.name == m.name && matches!(x.what, What::Wd2Variant(_)));
+                    .any(|x| x.name == m.name && matches!(x.what, What::SymbianVariant(_)));
                 // a pack of a phone no board models: what it states, and why
                 let stated = set.members.iter().find_map(|x| match &x.what {
                     What::LanguagePack(l) if x.name == m.name => {

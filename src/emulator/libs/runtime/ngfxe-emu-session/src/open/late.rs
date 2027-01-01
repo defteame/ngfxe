@@ -346,9 +346,10 @@ pub(super) fn session_asks(o: &SessionOptions, r: &Resolved, die: Option<&[u8]>)
 pub(super) fn listed_flash(node: &ngfxe_desc::Node, die: &[u8]) -> Option<JedecId> {
     use ngfxe_desc::{Fact, JedecId as Id, PartRef};
     use ngfxe_fw_mcu::flash::{Order, lists};
-    let order = match node.silicon.soc {
-        ngfxe_desc::SocKind::Wd2 => Order::Little,
-        _ => Order::Big,
+    // the table is read by the main core, in its byte order
+    let order = match node.silicon.cores.first()?.endian.value()? {
+        ngfxe_desc::Endian::Be32 => Order::Big,
+        ngfxe_desc::Endian::Le => Order::Little,
     };
     let ids = |p: PartRef| -> Option<(Id, Vec<Id>)> {
         let PartRef::Mem(package) = p else { return None };
