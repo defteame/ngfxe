@@ -7,7 +7,8 @@
 //! `a4.08` is not `4.08`), field 1 the build date, field 2 the type designator as the image spells it (`RH-30/31` for a
 //! shared build), everything after it opaque. Measured: exactly one block in each of the 32 decrypted corpus images,
 //! none in the two ciphertext controls \[C\]. The modem image of a two-node DCT-4 phone (a UPP modem beside an OMAP1
-//! application engine) writes three numbers and the year in full: `V 4.55.01\n06-10-2005\nRA-2\n` \[C\]. Those of the
+//! application engine) writes three numbers, the third of one digit or two, and in the later builds the year in full:
+//! `V 3.39.0\n30-11-04\nRA-2\n`, `V 4.55.01\n06-10-2005\nRA-2\n` \[C: all eight builds of the 9500 found\]. Those of the
 //! 7710 leave the space after the `V` out and write a second number of three digits: `V2.300\n08-06-05\nRM-12\n` \[C:
 //! all eight of its builds found, `Vp2.200` to `V2.310`\]; one of the 9300 has the first of the two (`V3.06`) \[C\].
 //!
@@ -84,24 +85,28 @@ fn run(p: &[u8], mut i: usize, max: usize, f: impl Fn(u8) -> bool) -> (usize, us
     (i, k)
 }
 
-/// `.` and two digits at `i`; the offset past them.
-fn dot_two(p: &[u8], i: usize) -> Option<usize> {
+/// `.` and `least` to two digits at `i`; the offset past them.
+fn dot_digits(p: &[u8], i: usize, least: usize) -> Option<usize> {
     let (j, k) = run(p, i.checked_add(1)?, 2, is_digit);
-    (at(p, i) == Some(b'.') && k == 2).then_some(j)
+    (at(p, i) == Some(b'.') && k >= least).then_some(j)
 }
 
 /// Field 0 after its `V` and the space: up to three letters, 1–2 digits, `.`, 2 digits, then in a two-node phone's modem
-/// image a third number of the same shape or a third digit of the second, optional space padding (RH-12 pads inside the
-/// field), then `\n`. The offset of the `\n`.
+/// image a third number of one digit or two or a third digit of the second, optional space padding (RH-12 pads inside
+/// the field), then `\n`. The offset of the `\n`.
 fn parse_version(p: &[u8], i: usize) -> Option<usize> {
     let (i, _) = run(p, i, 3, is_alpha);
     let (i, k) = run(p, i, 2, is_digit);
     if k == 0 {
         return None;
     }
-    let i = dot_two(p, i)?;
+    let i = dot_digits(p, i, 2)?;
     let (third, k) = run(p, i, 1, is_digit);
-    let i = if k == 1 { third } else { dot_two(p, i).unwrap_or(i) };
+    let i = if k == 1 {
+        third
+    } else {
+        dot_digits(p, i, 1).unwrap_or(i)
+    };
     let (i, _) = run(p, i, usize::MAX, |c| c == b' ');
     (at(p, i) == Some(b'\n')).then_some(i)
 }
@@ -166,8 +171,8 @@ fn take(p: &[u8], a: usize, b: usize) -> String {
 /// Which grammar an identity block follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Rule {
-    /// DCT-4's: up to three letters, 1–2 digits, `.`, 2 digits, then in a two-node phone's modem image `.` and 2 digits
-    /// more, or a third digit; `DD-MM-YY` or `DD-MM-YYYY`. The space after the `V` may be missing.
+    /// DCT-4's: up to three letters, 1–2 digits, `.`, 2 digits, then in a two-node phone's modem image `.` and 1–2
+    /// digits more, or a third digit; `DD-MM-YY` or `DD-MM-YYYY`. The space after the `V` may be missing.
     Dct4,
     /// BB5's: a version of letters, digits and dots, at most 24, with a digit and a dot and a digit or letter first
     /// (`06.21`, `05wk07v48.6`, `30.0.011`); `DD-MM-YY` or `DD-MM-YYYY`, or with dots for both dashes (`DD.MM.YY`). The

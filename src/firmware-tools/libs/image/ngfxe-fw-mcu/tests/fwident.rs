@@ -48,6 +48,12 @@ fn shapes() {
         (id.version.as_str(), id.date.as_str(), id.product.as_str()),
         ("4.55.01", "06-10-2005", "RA-2")
     );
+    // the 9500's earlier ones: a third number of one digit, the year in two (3.39.0, 0x01240784)
+    let id = ident_at("V 3.39.0\n30-11-04\nRA-2\n(c) Nokia.", 0x784).unwrap();
+    assert_eq!(
+        (id.version.as_str(), id.date.as_str(), id.product.as_str()),
+        ("3.39.0", "30-11-04", "RA-2")
+    );
 
     // the 7710's modem images: no space after the V, a second number of three digits (4.10.0's, 0x01243AD8), the
     // earliest with a letter
@@ -74,8 +80,8 @@ fn near_misses() {
         let text = format!("V 4.55.01\n{date}\nRA-2\n");
         assert_eq!(ident_at(&text, 0x10), Err(IdentError::NotFound), "{date}");
     }
-    // a third number of one digit, of three, or missing, and a fourth number
-    for version in ["4.55.1", "4.55.011", "4.55.", "4.55.01.02"] {
+    // a third number of three digits, or missing, and a fourth number
+    for version in ["4.55.011", "4.55.", "4.55.01.02"] {
         let text = format!("V {version}\n06-10-2005\nRA-2\n");
         assert_eq!(ident_at(&text, 0x10), Err(IdentError::NotFound), "{version}");
     }
