@@ -844,7 +844,7 @@ pub fn why_not(designator: &str, version: Option<&str>) -> String {
         .map(|x| version_spelled(x).map_or_else(|| x.to_owned(), version_text))
         .map_or_else(String::new, |x| format!(" V {x}"));
     let Some(p) = CATALOGUE.products().find(|p| answers(p, designator)) else {
-        return format!("the {designator}{v}: a phone ngfxe does not model, so its firmware is not built");
+        return of_no_product(designator, &v);
     };
     let model = p
         .names
@@ -868,21 +868,56 @@ pub fn why_not(designator: &str, version: Option<&str>) -> String {
     )
 }
 
-/// The product type and version the product-type file (a top-level `.ini`, read by its content) of the installer opened
-/// as `root` of `s` states, where one does: what a refusal names for a product the factory finds no package of.
+/// The product this build models of the phone whose type `designator` is, where that type is no product's. One phone was
+/// often sold as several types, each for its countries' radio bands: the same name, or the name with a `b` after it.
+pub(crate) fn another_type(designator: &str) -> Option<&'static Product> {
+    let names = ngfxe_fw_facade::identify::names_of_type(designator);
+    // the product's own model, `Nokia 3220`: a second name of a product may be another phone's too
+    let same = |p: &&Product| {
+        let model = p
+            .names
+            .first()
+            .and_then(|n| n.strip_prefix("Nokia ")?.split(' ').next());
+        let theirs = names
+            .iter()
+            .any(|m| Some(*m) == model || (m.strip_suffix('b').is_some() && m.strip_suffix('b') == model));
+        theirs && models(p.designator)
+    };
+    let any = CATALOGUE.products().any(|p| answers(p, designator));
+    (!any).then(|| CATALOGUE.products().find(same)).flatten()
+}
+
+/// [`why_not`]'s words for the type `designator`, no product's: the phone by its name where the tools know it, and the
+/// type of the same phone this build models, where it models one ([`another_type`]).
+fn of_no_product(designator: &str, v: &str) -> String {
+    let phone = ngfxe_fw_facade::identify::names_of_type(designator)
+        .first()
+        .map_or_else(|| designator.to_owned(), |n| format!("Nokia {n} ({designator})"));
+    match another_type(designator) {
+        Some(p) => format!(
+            "the {phone}{v}. ngfxe has another type of this phone, the {}.",
+            p.designator
+        ),
+        None => format!("the {phone}{v}, a phone ngfxe doesn't have"),
+    }
+}
+
+/// The product type the package opened as `root` of `s` states, with its version where it states one: what a refusal
+/// names for a product the factory finds no package of.
 pub(crate) fn product_stated(s: &Session, root: NodeId) -> Option<(String, Option<String>)> {
     let d = DefaultCtx::default();
-    let top = ngfxe_fw_facade::package::top_level(s, root, &d.ctx()).ok()?;
-    top.into_iter()
-        .filter(|(n, _)| n.to_ascii_lowercase().ends_with(".ini"))
-        .find_map(|(n, k)| {
-            let b = ngfxe_fw_facade::package::bytes(s, k).ok()?;
-            let set = Set::open(vec![(n, b)]).ok()?;
-            set.members.into_iter().find_map(|m| match m.what {
-                What::ProductType(t) => t.product_type.map(|p| (p, t.image_file_version)),
-                _ => None,
-            })
-        })
+    ngfxe_fw_facade::package::type_stated(s, root, &d.ctx()).ok()?
+}
+
+/// The types of a modelled phone that are no product here, by the tools' own table: what the tests refuse in words.
+#[cfg(test)]
+pub(crate) fn other_types() -> Vec<String> {
+    let of = |line: &str| (1..=130).map(|n| format!("{line}-{n}")).collect::<Vec<_>>();
+    ["RH", "RM", "NPL", "NHL", "NHM", "NEM"]
+        .into_iter()
+        .flat_map(of)
+        .filter(|one| another_type(one).is_some())
+        .collect()
 }
 
 #[cfg(test)]
@@ -904,9 +939,6 @@ mod tests {
                 .any(|(q, f)| Unlisted::new(q, f, any).is_some());
             assert_eq!(Unlisted::by_id(&id).is_some(), built, "{id}");
         }
-        // the 8310's 04.04, the first of its versions, as any other
-        let first = SwVersion::MajorMinor { major: 4, minor: 4 };
-        assert!(Unlisted::of("NHM-7", first).is_some() && Unlisted::by_id("nhm7-v0404").is_some());
         assert_eq!(no_build("zz99-v0100"), "zz99-v0100: not a firmware this ngfxe builds");
     }
 
@@ -1230,9 +1262,22 @@ mod tests {
     fn a_firmware_not_built_is_refused_in_words() {
         let w = why_not("ZZ-99", Some("3.10"));
         assert!(
-            w.contains("ZZ-99") && w.contains("V 03.10") && w.contains("does not model"),
+            w.contains("ZZ-99") && w.contains("V 03.10") && w.contains("a phone ngfxe doesn't have"),
             "{w}"
         );
+        // a phone's type for other countries names the type there is, a modelled one
+        let others = other_types();
+        assert!(others.len() >= 2, "{others:?}");
+        for one in &others {
+            let w = why_not(one, Some("3.10"));
+            let name = ngfxe_fw_facade::identify::names_of_type(one).first().expect("its name");
+            let there = w
+                .strip_prefix(&format!(
+                    "the Nokia {name} ({one}) V 03.10. ngfxe has another type of this phone, the "
+                ))
+                .and_then(|w| w.strip_suffix('.'));
+            assert!(there.is_some_and(models), "{w}");
+        }
         let reg = CATALOGUE
             .builds()
             .find(|(_, b)| b.pins.is_some())

@@ -36,6 +36,14 @@ pub fn hex32(v: u32) -> String {
     format!("0x{v:08X}")
 }
 
+/// The model names the phone of the type designator `designator` was sold under, the model first, as the product catalog
+/// spells them (a type of a phone for other countries often by a letter after the name: `3100b`); none for a type it
+/// does not hold or names by none.
+#[must_use]
+pub fn names_of_type(designator: &str) -> &'static [&'static str] {
+    ngfxe_fw_kb::products::resolve(designator).map_or(&[], |p| if p.names == ["unknown"] { &[] } else { p.names })
+}
+
 /// An outcome as the CLI prints it: its name, then its public details, as the studio's page says them (`Partial:
 /// DecryptOracle`, `Encrypted: cipher tiku.mcu, key required, 1 range`). Never an `Unknown`'s magic, which is the
 /// input's own first bytes (firmware, private).

@@ -211,6 +211,34 @@ pub fn product_folder_or(
     Ok(Some(folder))
 }
 
+/// The product type the package under `root` states, with its software's version where it states one: the first
+/// product-type file's in [`find`]'s order, or a product code's file's that comes before it. It says whose a package is
+/// that holds none of the products asked for: they may lie in a folder of the product's own. `None` where no file states
+/// a type.
+///
+/// # Errors
+/// What walking the package fails with.
+pub fn type_stated(s: &Session, root: NodeId, ctx: &OpCtx<'_>) -> Result<Option<(String, Option<String>)>, Error> {
+    let stated = |name: &str, n: NodeId| {
+        if !name.to_ascii_lowercase().ends_with(".ini") {
+            return None;
+        }
+        let ini = Ini::parse(&bytes(s, n).ok()?);
+        let by_type = ProductTypeIni::from_ini(&ini).and_then(|t| Some((t.product_type?, t.image_file_version)));
+        by_type.or_else(|| {
+            let code = is_code_file_name(name)
+                .then(|| ProductCodeIni::from_ini(&ini))
+                .flatten()?;
+            Some((code.product_type?, code.image_file_version))
+        })
+    };
+    match find_by(s, root, &|name, n| stated(name, n).is_some(), ctx) {
+        Ok(n) => Ok(stated(last_segment(s.path_of(n)?.as_str()), n)),
+        Err(Error::NotFound) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// The files of [`product_folder_or`]'s folder, none where there is none.
 fn in_product_folder(
     s: &Session,

@@ -208,11 +208,16 @@ pub(crate) fn main(builds: &[String], installers: &[PathBuf], roots: &Roots, con
     // the packages to read, each a build's: a person's installers', or each named build's (every registered build's)
     // from the library
     let mut packages: Vec<(Option<String>, Vec<Installer>)> = Vec::new();
+    // why the files given are no build's
+    let mut none = None;
     if !installers.is_empty() {
         match Given::read(installers) {
             Ok(given) => match given.builds() {
                 Ok(held) => packages.extend(held.into_iter().map(|b| (Some(b), given.files.clone()))),
-                Err(_) => packages.push((None, given.files)),
+                Err(why) => {
+                    none = Some(why);
+                    packages.push((None, given.files));
+                }
             },
             Err(e) => return fail(con, &e, exit::REJECTED),
         }
@@ -255,10 +260,13 @@ pub(crate) fn main(builds: &[String], installers: &[PathBuf], roots: &Roots, con
             match &offered {
                 Some(Ok(_)) => {}
                 Some(Err(why)) => con.line(To::Out, why),
-                None => con.line(
-                    To::Out,
-                    &format!("{name}: no table of variants of a registered build in it"),
-                ),
+                None => {
+                    let what = format!("{name}: no table of variants of a registered build in it");
+                    con.line(To::Out, &what);
+                    if let Some(why) = &none {
+                        con.line(To::Out, why);
+                    }
+                }
             }
         }
         for o in offered.into_iter().flatten() {

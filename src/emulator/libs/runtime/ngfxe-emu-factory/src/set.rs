@@ -31,7 +31,7 @@ use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::version_text;
 use ngfxe_desc::{Build, Fact, ImageRole, PackageRule, Product, SwVersion};
 use ngfxe_fw_facade::package::LanguageFacts;
-use ngfxe_fw_facade::set::{Member, Set, What};
+use ngfxe_fw_facade::set::{MainImage, Member, Set, What};
 
 use crate::inputs::Package;
 use crate::recipe::{BuildRecipe, NoLibrary, content_role, of_or_by_name, recipes};
@@ -413,6 +413,36 @@ pub fn found(set: &Set) -> Vec<Found> {
         });
     }
     out
+}
+
+/// Whose package the files of `set` are, where its product-type files say that it is of another type of the phone each of
+/// its main images states ([`crate::unlisted::why_not`]'s words). The types of one phone can share a main image, and
+/// their packs lay another phone than the product's; a set with no such file, or with the product's own, says nothing.
+#[must_use]
+pub fn of_another_type(set: &Set) -> Option<String> {
+    let stated = || {
+        set.members.iter().filter_map(|m| match &m.what {
+            What::ProductType(t) => t.product_type.as_deref(),
+            _ => None,
+        })
+    };
+    let type_of = |img: &MainImage| {
+        let its = img.product.as_deref()?;
+        if stated().any(|t| same_type(t, its)) {
+            return None;
+        }
+        let other = |t: &&str| crate::unlisted::another_type(t).is_some_and(|p| answers(p, its));
+        Some(crate::unlisted::why_not(stated().find(other)?, img.version.as_deref()))
+    };
+    let of: Option<Vec<String>> = set
+        .members
+        .iter()
+        .filter_map(|m| match &m.what {
+            What::MainImage(img) => Some(type_of(img)),
+            _ => None,
+        })
+        .collect();
+    of?.into_iter().next()
 }
 
 /// The reference variant's pack ids of `product` for the procedure `build` is laid by

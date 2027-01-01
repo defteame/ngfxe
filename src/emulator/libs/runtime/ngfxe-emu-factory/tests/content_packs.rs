@@ -155,3 +155,28 @@ fn an_operator_s_content_goes_with_the_language_pack_its_code_says() {
     );
     assert_eq!(laid(files(&["b"], &["ora_pl"]), pack("b")), want("ora_pl"));
 }
+
+/// The files of a package of another type of the phone, with the main image both types share, are that type's: refused
+/// in the words its installer is. The product's own type file beside them says nothing against them.
+#[test]
+fn the_files_of_another_type_s_package_are_not_the_product_s() {
+    let type_file = |t: &str| {
+        let ini = format!("[ProductInfo]\r\nProductType={t}\r\n[Flashing]\r\nImageFile=rh19__09.980\r\n");
+        (format!("{t}.ini"), ini.into_bytes())
+    };
+    let with = |types: &[&str]| {
+        let mut given = files(&["c"], &["xc1"]);
+        given.extend(types.iter().map(|t| type_file(t)));
+        given
+    };
+    let words = "the Nokia 3100b (RH-50) V 09.98. ngfxe has another type of this phone, the RH-19.";
+    let i = personal::identify_files("a folder", with(&["RH-50"]));
+    assert_eq!(
+        (i.role, i.builds.len(), i.what),
+        (None, 0, format!("the files of a data package of {words}"))
+    );
+    for types in [&[RH19][..], &["RH-50", RH19], &["ZZ-99"]] {
+        let i = personal::identify_files("a folder", with(types));
+        assert_eq!(i.builds, [BUILD], "{types:?}: {}", i.what);
+    }
+}

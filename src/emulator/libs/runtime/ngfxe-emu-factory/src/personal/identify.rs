@@ -589,6 +589,19 @@ pub fn looks_like_package(head: &[u8]) -> bool {
 /// file that says nothing of itself, under a name no build's has, has no role and says what it needs.
 fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
     let set = crate::unpack::set(files).ok()?;
+    if let Some(whose) = crate::set::of_another_type(&set) {
+        return Some(Identified {
+            role: None,
+            builds: Vec::new(),
+            what: format!("the files of a data package of {whose}"),
+            members: Vec::new(),
+            without_variant: Vec::new(),
+            loader_of: Vec::new(),
+            modem_of: Vec::new(),
+            without_software: Vec::new(),
+            kind: FileKind::Unknown,
+        });
+    }
     let found = crate::set::found(&set);
     let named = files_by_name();
     // the flash files of a phone with an application engine, which the set knows by their form alone
@@ -851,7 +864,7 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                             img.and_then(|i| {
                                 i.product
                                     .as_deref()
-                                    .map(|d| crate::unlisted::why_not(d, i.version.as_deref()))
+                                    .map(|d| format!("of {}", crate::unlisted::why_not(d, i.version.as_deref())))
                             })
                         })
                         .unwrap_or_else(|| "of no product this ngfxe models".to_owned());
@@ -1004,6 +1017,33 @@ mod tests {
         let y = identify("C:\\Downloads\\setup.exe", b"MZ not an installer");
         assert_eq!(y.role, None);
         assert_eq!(y.what, "not a data package installer of a firmware this ngfxe builds");
+    }
+
+    /// A package of a phone ngfxe has none of says which phone it is for, and which type of that phone there is.
+    #[test]
+    fn a_package_of_another_phone_names_it() {
+        use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
+        let of = |type_: &str| {
+            let ini = format!("[ProductInfo]\r\nProductType={type_}\r\n[Flashing]\r\nImageFile=shared_03.600\r\n");
+            let file = IsFile::new("the_type.ini", 1, ini.into_bytes(), true);
+            let set = build(&IsSetSpec::new(&["", type_], vec![file]));
+            identify("x.exe", &ngfxe_testkit::synth::launcher::installer_b(&set).bytes)
+        };
+        let x = of("ZZ-99");
+        assert_eq!((x.role, x.builds.len()), (None, 0));
+        assert_eq!(
+            x.what,
+            "a data package installer of the ZZ-99, a phone ngfxe doesn't have"
+        );
+        // a type of a modelled phone that no build is of, in the words of every other refusal
+        for one in crate::unlisted::other_types() {
+            let x = of(&one);
+            assert_eq!((x.role, x.builds.len()), (None, 0), "{one}");
+            assert_eq!(
+                x.what,
+                format!("a data package installer of {}", crate::unlisted::why_not(&one, None))
+            );
+        }
     }
 
     /// A package that holds other variants' files alone serves no build: what it is, and the package to use.
