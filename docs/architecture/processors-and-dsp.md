@@ -37,8 +37,9 @@ Every core implements two traits of `ngfxe-emu-core`:
 Each instruction set has its bus trait (`ArmBus`, `C55xBus`), which the node's fabric implements. The pair
 (core variant, bus) is monomorphic, so no call is virtual.
 
-The DSP's core and the architecture core (the TIKU node's MCU) run a run at a time. The UPP node drives the mGBA core
-step by step instead. It does its own work between the core's two pieces of [the step](machine.md#the-step):
+The DSP's core and the architecture core (the main processor of the TIKU, WD2 and OMAP1 nodes) run a run at a time. The
+UPP node drives the mGBA core step by step instead. It does its own work between the core's two pieces of
+[the step](machine.md#the-step):
 
 - item 14, the instruction with its trace record (`Arm7tdmi::traced_step`);
 - item 16, the interrupt delivery (`Arm7tdmi::deliver`).
@@ -64,19 +65,21 @@ A core's section is named by its instruction set under its agent (`mcu.arm`, `ds
   cycles (ARM's table, a load's interlock with the instructions after it, a multiply's early termination) and, from a
   memory behind the caches, a fold that stands for the caches' misses; its count is eighths of a cycle. One table in
   `ngfxe-isa-arm` times the interpreter and the translator's blocks alike. A variant may carry its caches instead of the
-  fold (`CoreVariant::Caches`): the lines they hold, for their time alone, never what is in them. The phones run two
+  fold (`CoreVariant::Caches`): the lines they hold, for their time alone, never what is in them. The phones run three
   variants of it:
 
   - `Ti925tLe`, TIKU's TI925T (the 6230): little-endian, a section MMU with ROM protection, TI's CP15.
-  - `Ti915tLe`, the 7610's TI915T (UPP_WD2 v3.2E): little-endian, the same CP15 with the die's own main id and cache
-    type, as read on a phone, and ARMv4's page MMU of two levels, whose TLB keeps an entry until the software
+  - `Ti915tLe`, WD2's TI915T (the 7610, UPP_WD2 v3.2E, and the 6600): little-endian, the same CP15 with the main id and
+    cache type read on a 7610, and ARMv4's page MMU of two levels, whose TLB keeps an entry until the software
     invalidates it.
+  - `Ti925tPagesLe`, the OMAP1510's TI925T (the application engine of the 9500 and the 7710): `Ti925tLe` with that page
+    MMU, and with its caches and write buffer line by line in place of the fold.
 
   A variant may state a regime lag (`CoreVariant::REGIME_LAG`), the one place this core shows a pipeline: how many
   instructions after a write that moves the fetch's translation, as turning the MMU on does, still run as fetched
   before the write. An ARM9TDMI has fetched two by then, and a taken branch or an exception drops them. `Ti915tLe`
-  states 2. `Ti925tLe` states 0: TIKU's software maps each megabyte onto itself, so it fetches the same words either
-  way.
+  and `Ti925tPagesLe` state 2. `Ti925tLe` states 0: TIKU's software maps each megabyte onto itself, so it fetches the
+  same words either way.
 
 Beside them:
 
@@ -97,14 +100,15 @@ wherever the core is in the state the block assumes. The interpreter stays the r
 | the desktop executor: [Cranelift](https://cranelift.dev), compiling on compiler threads | `ngfxe-xlat-native` |
 | the browser executor: WebAssembly modules generated and compiled on a second worker | `ngfxe-xlat-wasm` |
 | the DSP's front end: blocks from the core's decoded bundles, cached by their bytes' hash | `ngfxe-xlat-c55x` |
-| the MCU's front ends, the UPP's ARM7TDMI, TIKU's TI925T and WD2's TI915T: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
+| the MCU's front ends, the UPP's ARM7TDMI, TIKU's and the OMAP1510's TI925T and WD2's TI915T: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
 
 The run loop's block lookup and the soft TLB follow [QEMU](https://www.qemu.org)'s design. Generating WebAssembly at
 run time over the core's own memory follows [v86](https://github.com/copy/v86).
 
 The IR's guest services (page attributes, the instruction cache, the ports, a far read) are optional. The DSP's front
 end uses them all. The MCU's uses none but WD2's a far read, for the few device words whose read moves nothing. All
-its other I/O leaves the block through the soft TLB's slow path.
+its other I/O leaves the block through the soft TLB's slow path. The OMAP1510's asks its node for what the caches leave
+to wait for, and for a device's register.
 
 The core never names a translator. It offers its next bundles through its own trait (`Blocks<B>` in
 `ngfxe-cpu-c55x`). `ngfxe-node-upp` binds both translators (`src/lle/crates/xlat.rs`, `src/mcu_xlat.rs`), its cargo
@@ -141,6 +145,9 @@ The node binds one for its DSP on desktop and in the browser (`src/dsp_xlat.rs`,
 runs the switches `dsp-batch` and `mcu-lead` take across the machine's steps. A block reaches the DSP's internal RAM
 directly. The rest of its memory and the phone's SDRAM it reads through the bus's own calls, and of these it writes
 only the memory no one else sees.
+
+`ngfxe-node-omap1` binds one for its main processor (`src/mpu_xlat.rs`, the switch `mpu-xlat`) and one for its DSP
+(`src/dsp_xlat.rs`, the switch `app-dsp-xlat`). Both are off as built and on in the apps.
 
 The apps keep a profile of the DSPs' translators beside each phone (`dsp-xlat.xlp`): the addresses of the blocks made
 and the state each was made for, no code. In the phone's next session these blocks are made at their first meeting,
@@ -272,8 +279,9 @@ LLE and HLE on the UPP boards:
 | translator, run-ahead | yes | no |
 | snapshots | D4SN version 3 | D4SN version 2 |
 
-On the 6230, whose node holds two media (NOR and NAND), the snapshots are D4SN version 4, and there is no translator
-and no run-ahead.
+The other nodes run the DSP's own code alone, and all have translators. TIKU's and WD2's have run-ahead too. A machine
+with more than one medium or node writes D4SN version 4: the 6230 (NOR and NAND), the 9500 and the 7710 always, the
+7610 and the 6600 with a memory card in the slot. Without a card these two write version 3.
 
 ### The stand-in
 
