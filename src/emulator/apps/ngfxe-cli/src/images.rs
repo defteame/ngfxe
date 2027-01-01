@@ -520,7 +520,18 @@ mod tests {
         let text = std::fs::read(ngfxe_testkit::corpus::repo_root().join(at)).unwrap();
         let page: Vec<Lay> = serde_json::from_slice(&text).unwrap();
         assert!(!page.is_empty() && page.iter().all(|l| l.by != THIS), "{page:?}");
-        // a build without the families has none
-        assert!(ours.lays.is_empty() || ours.lays == page, "{ours:?}, {page:?}");
+        // of the page's, in its order, those of the families in this build: all of them, some or none
+        let here = [
+            (cfg!(feature = "tiku"), "dct4-tiku"),
+            (cfg!(feature = "wd2"), "dct4-wd2"),
+            (cfg!(feature = "upp-omap1"), "dct4-ape"),
+        ];
+        assert!(
+            page.iter().all(|l| here.iter().any(|(_, p)| *p == l.procedure)),
+            "{page:?}"
+        );
+        let built = |l: &Lay| here.iter().any(|(built, p)| *built && *p == l.procedure);
+        let due: Vec<Lay> = page.into_iter().filter(built).collect();
+        assert_eq!(ours.lays, due);
     }
 }
