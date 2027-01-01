@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! How far a build has gone inside its long stages, told while they run: the first boot of the `tiku` and the
+//! How far a build has gone inside its long stages, told while they run: the first boot of the `tiku`, `wd2` and
 //! `upp-omap1` families runs minutes of a live phone, so a person's build is told by the phone's own steps, not only at
 //! its stages' ends ([`Progress`]). The procedure names the parts of the stage about to run, each with its words and its
 //! span of the build in thousandths ([`Part`], `parts`); the stage runner tells the steps after each slice

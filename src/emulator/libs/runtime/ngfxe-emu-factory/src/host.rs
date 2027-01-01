@@ -112,9 +112,9 @@ pub trait Host: Sync {
     fn cancelled(&self) -> bool {
         false
     }
-    /// The build's teller, where its long stages are told by the phone's own steps (the first boot of the `tiku` and
-    /// the `upp-omap1` families, `crate::watch`): asked once, as such a build begins; its `false` stops the stage under
-    /// way. None, by default.
+    /// The build's teller, where its long stages are told by the phone's own steps (the first boot of the `tiku`,
+    /// `wd2` and `upp-omap1` families, `crate::watch`): asked once, as such a build begins; its `false` stops the stage
+    /// under way. None, by default.
     #[cfg(feature = "watch")]
     fn teller(&self) -> Option<crate::watch::Teller> {
         None

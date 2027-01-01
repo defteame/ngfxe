@@ -34,7 +34,7 @@ tiku = ["ngfxe-emu-session/tiku", "ngfxe-emu-factory/tiku", "watch"]
 # The `wd2` family, in bring-up, in no default bundle: its products in the catalogue, so a WD2 package is identified and
 # its bring-up die made, the phone booted on the DSP's own code (so with `dsp-lle` alone). No web module is built with
 # it yet.
-wd2 = ["ngfxe-emu-session/wd2", "ngfxe-emu-factory/wd2"]
+wd2 = ["ngfxe-emu-session/wd2", "ngfxe-emu-factory/wd2", "watch"]
 # The `upp-omap1` family, in no default bundle: its products in the catalogue, so its packages are
 # identified and its die laid, the modem's image and the application engine's disk (returned beside the image). `cargo
 # xtask web` builds the UPP-OMAP1 factory module (`ngfxe_web_factory_upp_omap1`) with it and `dsp-lle`.

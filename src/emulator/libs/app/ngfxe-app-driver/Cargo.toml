@@ -62,7 +62,7 @@ tiku = ["ngfxe-emu-session/tiku", "ngfxe-app-shell/tiku", "ngfxe-emu-factory?/ti
 # models offered beside the table's (the desktop's table, the shell's intake). `cargo xtask web` builds the WD2 machine
 # module (`ngfxe_web_machine_wd2`) with it and `dsp-lle`; `ngfxe-desktop`'s `wd2` turns it on. Selects
 # crates and code, never what a UPP phone does.
-wd2 = ["ngfxe-emu-session/wd2", "ngfxe-app-shell/wd2", "ngfxe-emu-factory?/wd2", "second-core"]
+wd2 = ["ngfxe-emu-session/wd2", "ngfxe-app-shell/wd2", "ngfxe-emu-factory?/wd2", "second-core", "watch"]
 # The `upp-omap1` family, in no default bundle: a phone of two nodes through the session, its modem's image identified by
 # the shell, its models offered beside the table's (the desktop's table, the shell's intake) and its application engine's
 # DiskOnChip read beside the modem's NOR; the native layer builds both from Nokia's package. `ngfxe-desktop`'s

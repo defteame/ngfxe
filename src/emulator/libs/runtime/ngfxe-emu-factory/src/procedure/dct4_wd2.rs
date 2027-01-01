@@ -625,6 +625,7 @@ fn run_first_boot(
         "first boot: the phone started from its factory state, its C: drive left to its own code, the power-off at step \
          {F2_OFF_AT}"
     ));
+    crate::watch::parts(&told::FIRST_BOOT);
     let run = stages::run_at_speed(
         Stage::FirstBoot,
         make::with_dsp(first_boot(), r),
@@ -687,6 +688,7 @@ fn run_first_start(
          {} keys",
         r.first_start.len()
     ));
+    crate::watch::parts(&told::first_start(r.first_start));
     let run = stages::run_at_speed(
         Stage::FirstBoot,
         make::with_dsp(first_start(r.first_start), r),
@@ -696,6 +698,8 @@ fn run_first_start(
             ..SessionInputs::default()
         },
     )?;
+    // a run cut short by a cancel is no first start left out: no die
+    make::check_cancel(host, Stage::FirstBoot)?;
     if opts.keep_work {
         make::write(host, &make::work(&r.build, "firstStart.log"), run.log().as_bytes())?;
     }
@@ -1122,6 +1126,7 @@ fn run_factory_state(
         made_words(r.made)
     ));
     say.progress(Progress::FactorySet);
+    crate::watch::parts(&[told::FACTORY_STATE]);
     let run = stages::run_at_speed(
         Stage::StageC,
         make::with_dsp(factory_state(r.made), r),
@@ -1152,6 +1157,8 @@ pub(crate) fn build(
     let t0 = host.now_ms();
     let b = r.build.as_str();
     let mut say = Say::new(host, b);
+    // a person's build told by the phone's steps while it lasts (`crate::watch`)
+    let _watched = crate::watch::watch(host, told::LOADING);
     let lay = lay_slot(r, host, opts, files, &mut say)?;
     if opts.keep_work {
         make::write(host, &make::work(b, names::LAID), &lay.die)?;
@@ -1192,6 +1199,73 @@ pub(crate) fn build(
     stamp.first_boot = Some(Box::new(first));
     stamp.first_start = start;
     make::finish(host, b, &say, &die, &[], None, stamp)
+}
+
+/// The build's parts as a person is told them (`crate::watch`): its words for each, and its share of the build by the
+/// time it takes, between the 7610's and the 6600's (178 and 157 s on a server, one processor \[C:run\]). Inside a part it
+/// goes by the phone's steps.
+mod told {
+    use ngfxe_desc::FirstKey;
+
+    use super::{F1_OFF_AT, F2_OFF_AT, F3_OFF_AFTER};
+    use crate::stages;
+    use crate::watch::{MILLE, Part};
+
+    /// Where F1 ends: the phone is off 254 M steps after its power-off is asked.
+    const F1_END: u64 = F1_OFF_AT + 254_000_000;
+    /// Where the C: drive is formatted in the first boot, about ([`super::F2_READ_AT`]).
+    const FORMATTED: u64 = 2_470_000_000;
+
+    /// The build's thousandths done when the package is read and laid.
+    const LOADED: u32 = 12;
+    /// The thousandths done when the factory settings are set and the phone is off.
+    const SET: u32 = 117;
+    /// The thousandths done when the phone has formatted its C: drive.
+    const DRIVE: u32 = 320;
+    /// The thousandths done when its first boot has ended.
+    const BOOTED: u32 = 630;
+    /// The thousandths done when S60 asks its first question.
+    const ASKS: u32 = 785;
+    /// The thousandths done when the last key is pressed.
+    const ANSWERED: u32 = 893;
+
+    /// A part: its words, its span of the build's thousandths and its steps in its run.
+    const fn part(words: &'static str, (from, to): (u32, u32), (start, end): (u64, u64)) -> Part {
+        Part {
+            words,
+            from,
+            to,
+            start,
+            end,
+        }
+    }
+
+    /// The package read, its core deciphered and its variant laid over it.
+    pub(super) const LOADING: Part = part("loading your package", (0, LOADED), (0, 0));
+
+    /// F1: the phone started for its factory settings and switched off.
+    pub(super) const FACTORY_STATE: Part = part("factory settings", (LOADED, SET), (0, F1_END));
+
+    /// F2: the phone started, its C: drive formatted, then filled by its own programs.
+    pub(super) const FIRST_BOOT: [Part; 2] = [
+        part("formatting the phone's memory", (SET, DRIVE), (0, FORMATTED)),
+        part("setting up the phone", (DRIVE, BOOTED), (FORMATTED, F2_OFF_AT)),
+    ];
+
+    /// F3: the phone started, its questions answered with `keys`, then left until it is switched off. One word for all
+    /// three: a person sees one start.
+    pub(super) fn first_start(keys: &[FirstKey]) -> [Part; 3] {
+        let steps = stages::steps_of(keys);
+        let [asks, last] = [steps.first(), steps.last()].map(|s| s.copied().unwrap_or_default());
+        [
+            part("first start", (BOOTED, ASKS), (0, asks)),
+            part("first start", (ASKS, ANSWERED), (asks, last)),
+            part("first start", (ANSWERED, MILLE), (last, last + F3_OFF_AFTER)),
+        ]
+    }
+
+    // the format comes inside the first boot
+    const _: () = assert!(FORMATTED < F2_OFF_AT);
 }
 
 #[cfg(test)]
@@ -1655,6 +1729,45 @@ mod tests {
             [(LAST + F3_OFF_AFTER, dct4::PN_MTC, dct4::MTC_POWER_OFF.to_vec())]
         );
         assert!(f.until.is_none() && f.walk.is_none());
+    }
+
+    /// A person's build is told its parts in order, each beginning where the last ends, from its package read to the
+    /// phone switched off, short of the build's end; each climbs with the phone's steps, and the phone's three starts
+    /// are nearly all of it.
+    #[test]
+    fn a_build_s_parts_climb_through_the_phone_s_three_starts() {
+        let [drive, filled] = told::FIRST_BOOT;
+        let [starting, asked, resting] = told::first_start(&KEYS);
+        let all = [
+            told::LOADING,
+            told::FACTORY_STATE,
+            drive,
+            filled,
+            starting,
+            asked,
+            resting,
+        ];
+        assert_eq!(
+            all.map(|p| p.words),
+            [
+                "loading your package",
+                "factory settings",
+                "formatting the phone's memory",
+                "setting up the phone",
+                "first start",
+                "first start",
+                "first start"
+            ]
+        );
+        assert!(all.windows(2).all(|w| w[0].to == w[1].from), "{all:?}");
+        assert_eq!((all[0].from, all[6].to), (0, crate::watch::MILLE));
+        assert_eq!((drive.end, asked.start, asked.end), (filled.start, 780_000_000, LAST));
+        assert_eq!(resting.end, LAST + F3_OFF_AFTER);
+        for p in &all[1..] {
+            let told = [p.start, p.start.midpoint(p.end), p.end, u64::MAX].map(|s| p.at(s));
+            assert!(told.is_sorted() && told[1] > told[0] && told[2] > told[1], "{told:?}");
+            assert!(told[3] < p.to, "a part's end is the next one's, or the host's, to tell");
+        }
     }
 
     /// A first start's run: restarted on its last key, the power-off answered, the phone off.
