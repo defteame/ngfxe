@@ -394,9 +394,9 @@ const FILES_BUDGET_BR: u64 = 450_000;
 const PREVIEW_BUDGET_BR: u64 = 13_000;
 /// The LLE module's budget: 2,790,818 B brotli after `wasm-opt` (133), with the same.
 const LLE_BUDGET_BR: u64 = 3_070_000;
-/// The factory module's budget: 1,609,962 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
-/// is made by, a package's NAI file read by its content, and the network's mailbox and Sync service.
-const FACTORY_BUDGET_BR: u64 = 1_771_000;
+/// The factory module's budget: 1,773,861 B brotli after `wasm-opt -O3` (133), with any version of a phone built by its
+/// phone's rules, loose files and the other forms of Nokia's packages read, and a flash chip its software knows.
+const FACTORY_BUDGET_BR: u64 = 1_952_000;
 /// The factory's LLE module's budget: 2,086,452 B brotli after `wasm-opt -O3` (133), with the shared DSP changes, a
 /// Series 30 product with its factory procedure and the later DSP head it unpacks, the accessories and the battery
 /// every phone has, and for an image made from firmware files the steps it tells, the speed switches and the reading
