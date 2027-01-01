@@ -13,6 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
+use ngfxe_host::url::{Authority, is_loopback_host};
 use ngfxe_images::source::Source;
 use ngfxe_signing::PublicKey;
 use serde::{Deserialize, Serialize};
@@ -169,13 +170,15 @@ impl Registries {
     }
 
     /// Whether `url` can be a registry's address here. A phone or tablet (`device`) has no folder a person would type: an
-    /// address without `https://` is a slip there.
+    /// address without `https://` is a slip there, but for `http://` to a server on the device itself.
     ///
     /// # Errors
     /// Why not.
     fn addressed(url: &str, device: bool) -> Result<(), String> {
-        let secure = url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"));
-        if device && !secure {
+        let at = Authority::of(url);
+        let host = at.host_port.split_once(':').map_or(at.host_port, |(h, _)| h);
+        let own = |scheme: &str| scheme.eq_ignore_ascii_case("http") && is_loopback_host(host);
+        if device && !at.scheme.is_some_and(|s| s.eq_ignore_ascii_case("https") || own(s)) {
             return Err("A registry's address begins with https://".to_owned());
         }
         Source::parse(url).map(|_| ())
@@ -307,6 +310,10 @@ mod tests {
             );
         }
         assert!(ok("https://r.example/", true) && ok("HTTPS://r.example/", true));
+        assert!(
+            ok("http://127.0.0.1:8080/registry.json", true) && ok("http://localhost/", true),
+            "a server on the device itself"
+        );
         assert!(!ok("https:///images", true), "no host");
         assert_eq!(
             Registries::addressed("nonsense", true).unwrap_err(),
