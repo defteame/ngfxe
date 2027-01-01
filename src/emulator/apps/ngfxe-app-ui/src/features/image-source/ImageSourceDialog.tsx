@@ -172,7 +172,7 @@ export function ImageSourceDialog() {
       setSaid({ text: SOURCE_WORDS.failed(store.getState().images.error ?? "the app did not answer"), bad: true });
       return false;
     }
-    if (c.off !== true && c.error !== null) {
+    if (c.error !== null) {
       setSaid({ text: SOURCE_WORDS.failed(c.error), bad: true });
       return false;
     }

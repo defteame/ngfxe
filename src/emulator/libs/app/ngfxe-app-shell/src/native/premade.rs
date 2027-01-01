@@ -827,10 +827,11 @@ impl Premade {
                 s.local.get(&img.id).cloned().unwrap_or(Local::Absent)
             })
         });
-        let error = if !enabled {
-            None
-        } else if let Some(e) = &s.said {
+        let error = if let Some(e) = &s.said {
+            // a change refused, also while no registry is on
             Some(e.clone())
+        } else if !enabled {
+            None
         } else if !asked.iter().any(|a| a.enabled && !a.url.is_empty()) {
             Some("No registry is on: add one in Settings › Registries…".to_owned())
         } else if s.loading() {
@@ -1184,6 +1185,32 @@ mod tests {
             }),
             "r.example: nothing at this address (404)"
         );
+    }
+
+    /// A new app has no registry on: a change refused there says why too, until the next change.
+    #[test]
+    fn a_change_refused_is_said_while_every_registry_is_off() {
+        let scratch = TempDir::new("premade-refused").unwrap();
+        let this = This {
+            factory: 1,
+            machine_behaviour: 1,
+        };
+        let mut p = Premade::with(&Roots::under(scratch.path()), this, None, None);
+        let refused = RegistryChange::Add {
+            url: "https://r.example/".to_owned(),
+            key: "not a key".to_owned(),
+        };
+        let mut after = |change: Option<&RegistryChange>| {
+            p.settle(Settings {
+                change,
+                ..Settings::default()
+            });
+            let o = p.protocol_offer(&|_| None);
+            assert!(o.off, "no registry is on");
+            o.error
+        };
+        assert!(after(Some(&refused)).is_some());
+        assert_eq!(after(None), None);
     }
 
     /// The kept list's `manifest` never holds an image of a lay of its own: an app from before them reads the same file,

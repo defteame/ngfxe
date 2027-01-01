@@ -361,6 +361,25 @@ describe("the desktop's registry: off until turned on, its banner, its settings"
     expect(asked).toEqual([{ enabled: true }, { enabled: false }]);
   });
 
+  it("the dialog, every registry off: an address refused says why, and stays in its field", async () => {
+    const { core } = desktopCore();
+    const why = "A registry's address begins with https://";
+    const list = core.catalog?.bind(core) ?? (() => Promise.reject(new Error("no catalogue")));
+    core.imageSource = async () => ({ ...(await list()), error: why });
+    const h = await started(undefined, core);
+    await h.store.getState().listImages();
+    expect(h.store.getState().images.catalog).toMatchObject({ off: true });
+    renderIn(h, <App />);
+    act(() => {
+      h.store.getState().openDialog("image-source");
+    });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Registry address"), "nonsense");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText(new RegExp(why))).toBeInTheDocument();
+    expect(screen.getByLabelText("Registry address")).toHaveValue("nonsense");
+  });
+
   it("the dialog: ngfxe's off as kept, its words; a registry added, moved and removed; the code never shown", async () => {
     const { core, asked } = desktopCore();
     const h = await started(undefined, core);
