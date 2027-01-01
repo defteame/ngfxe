@@ -406,8 +406,9 @@ fn cuts(n: u64) -> impl Iterator<Item = u64> {
     (0..n).map(|k| 1 + (k * 7_919_777) % (240 * BEAT + 11))
 }
 
-#[test]
-fn a_row_moved_late_changes_nothing() {
+/// Twelve programs of the DSP beside the MPU's `mpu`, `blocks` or not for the DSP's code: each is the same with rows late
+/// and without.
+fn a_row_moved_late_changes_nothing(mpu: &[u32], blocks: bool) {
     let place = |k: usize| PLACES[k].1 >> 1;
     let block = |from: usize, to: usize| Block {
         from: PLACES[from],
@@ -527,12 +528,34 @@ fn a_row_moved_late_changes_nothing() {
         ),
     ];
     for (what, body, some) in &programs {
-        for mpu in [&SLEEPS[..], &ASKS] {
-            for blocks in [false, true] {
-                let went = compare(what, blocks, || node(mpu, &[], body), cuts(12));
-                assert_eq!(went != 0, *some, "{went} rows late: {what}, blocks {blocks}");
-            }
-        }
+        let went = compare(what, blocks, || node(mpu, &[], body), cuts(12));
+        assert_eq!(went != 0, *some, "{went} rows late: {what}, blocks {blocks}");
+    }
+}
+
+/// Each of the MPU's programs, with the DSP's blocks and without: a test for each, as the four take long one after
+/// another.
+mod a_row_moved_late_changes_nothing {
+    use super::{ASKS, SLEEPS, a_row_moved_late_changes_nothing};
+
+    #[test]
+    fn beside_an_mpu_that_sleeps() {
+        a_row_moved_late_changes_nothing(&SLEEPS, false);
+    }
+
+    #[test]
+    fn beside_an_mpu_that_sleeps_with_blocks() {
+        a_row_moved_late_changes_nothing(&SLEEPS, true);
+    }
+
+    #[test]
+    fn beside_an_mpu_that_asks() {
+        a_row_moved_late_changes_nothing(&ASKS, false);
+    }
+
+    #[test]
+    fn beside_an_mpu_that_asks_with_blocks() {
+        a_row_moved_late_changes_nothing(&ASKS, true);
     }
 }
 
