@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The variants that ask how the page lies (`styles.css`: landscape, portrait, phone-upright, sm, md and their max-), as
-// Tailwind compiles them: on an unturned page each is Tailwind's own and weighs the same; on a turned page the window's
+// The variants that ask how the page lies (`styles.css`: landscape, portrait, phone-upright, low, sm, md and their max-),
+// as Tailwind compiles them: on an unturned page each is Tailwind's own and weighs the same; on a turned page the window's
 // sides are swapped.
 
 import { readFileSync } from "node:fs";
@@ -58,6 +58,12 @@ describe("the variants by the page", () => {
     expect(await under("landscape", TURNED)).toEqual([{ media: "", page: TURNED }]);
     for (const name of ["portrait", "phone-upright"])
       expect((await rules(name, own)).map((r) => r.page)).toEqual([UNTURNED]);
+  });
+
+  it("take a window for a low one by its height, never where the page is turned in it", async () => {
+    expect(await rules("low", block("@custom-variant low"))).toEqual([
+      { media: "(max-height: 299.98px)", page: UNTURNED },
+    ]);
   });
 
   it("weigh what Tailwind's weigh: a condition on the page stands in a :where() alone", async () => {

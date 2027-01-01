@@ -3,7 +3,8 @@
 // assistive technology. Clear of the safe areas; on a phone-shaped window a sheet at the foot with the page's gutter.
 // The close button sits on the title's line (the title keeps clear of it), its hit area a 44 px square under a finger.
 // Outside a sheet its width is its `size`'s; `grows` keeps the top fixed while the body grows (on a phone, full height
-// from the start). The frame never scrolls (`overflow-clip`); the body does.
+// from the start). The frame never scrolls (`overflow-clip`); the body does. In a window too low for that (`low:`) the
+// frame scrolls as one.
 //
 // The frame (`layout="sections"`): a head, a scrolling body (`DialogBody`) and a foot (a secondary action at its
 // start, the dismiss and the primary at its end; on a phone stacked with the primary on top, or a `pair` side by side),
@@ -78,6 +79,11 @@ function DialogOverlay({ className, ...props }: ComponentProps<typeof DialogPrim
 const LANDSCAPE_DOCK =
   "phone:landscape:top-2 phone:landscape:bottom-2 phone:landscape:mx-auto phone:landscape:mt-auto phone:landscape:rounded-b-xl phone:landscape:border-x phone:landscape:border-b phone:landscape:max-h-[calc(var(--view-h)-1rem)]";
 const LANDSCAPE_FOOT = "phone:landscape:flex-row phone:landscape:[&>*]:w-auto phone:landscape:[&>*]:flex-1";
+
+/** In a low window (a phone on its side with its keyboard up) the head and the foot would leave the body no room: the
+ *  frame scrolls as one there, its body at its whole height. */
+const LOW_FRAME = "low:overflow-y-auto low:overscroll-contain";
+const LOW_BODY = "low:flex-none low:overflow-visible low:mask-none";
 
 /** Whether a foot stands stacked: on an upright phone-shaped window (`phone:flex-col`), unless it stays a row
  *  (`stacks` false: a `pair`). */
@@ -185,6 +191,7 @@ function DialogContent({
   // overlays opened inside it (a menu's action sheet) are put in it: its presses and its focus are theirs
   const [boxRef, box] = useBoxRef(ref);
   const own = useOverlayRef("dialog", boxRef);
+  useFocusKept(box);
   const { shown, opening, presses } = useShown(children);
   return (
     <DialogPortal key={opening} container={container}>
@@ -202,6 +209,7 @@ function DialogContent({
           "phone:inset-x-0 phone:top-auto phone:bottom-0 phone:m-0 phone:max-h-[calc(var(--view-h)-var(--safe-top)-0.5rem)] phone:max-w-none phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:px-pad phone:pt-5 phone:pb-[max(var(--safe-bottom),1.25rem)] phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:slide-in-from-bottom",
           LANDSCAPE_DOCK,
           LANDSCAPE_SIZES[size],
+          LOW_FRAME,
           dialogLayout({ layout, beside, grows }),
           className,
         )}
@@ -276,6 +284,7 @@ function DialogBody({ className, ref, ...props }: ComponentProps<"div">) {
       className={cn(
         "min-h-0 flex-1 scroll-fade overflow-auto overscroll-contain px-6 pt-4 pb-6 phone:px-pad",
         "group-has-[[data-slot=dialog-footer]:not([data-phone-only])]/dialog:pb-[max(0.25rem,var(--spacing-hit-text),var(--spacing-hit))] phone:group-has-[[data-slot=dialog-footer]]/dialog:pb-[max(0.25rem,var(--spacing-hit-text),var(--spacing-hit))]",
+        LOW_BODY,
         className,
       )}
       {...props}
@@ -377,5 +386,7 @@ export {
   footOrder,
   LANDSCAPE_DOCK,
   LANDSCAPE_FOOT,
+  LOW_BODY,
+  LOW_FRAME,
   useFootStacked,
 };

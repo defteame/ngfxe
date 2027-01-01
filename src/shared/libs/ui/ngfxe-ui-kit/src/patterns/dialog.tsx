@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-// The dialog as a page asks for one: open or not, its title and a line under it, its body, its buttons at the foot,
-// in the kit's frame (`../components/dialog.tsx`: focus kept inside, Escape closes, the rest of the page inert; a sheet
-// at the bottom on a phone-shaped window; only the body scrolls). A dialog never holds what runs behind it. Options:
-// its width (`size`); an action at the foot's start (`footerStart`); a top that stays where it opened while the body
-// grows (`grows`); a choice it insists on (`blocking`: no close button, Escape or click outside); where the focus goes
-// on close (`onCloseFocus`) and on open (`initialFocus`); the page left visible beside it (`beside`: nothing dimmed,
-// the dialog at the window's left, for one whose work shows on the page). With no buttons it is an info dialog,
-// closed by its × (on a phone, a full-width Close at its foot, beside an action of its own at the start). With no
-// body it is its head and foot alone.
+// The dialog as a page asks for one: open or not, its title and a line under it, its body, its buttons at the foot, in
+// the kit's frame (`../components/dialog.tsx`: focus kept inside, Escape closes, the rest of the page inert; a sheet at
+// the bottom on a phone-shaped window; only the body scrolls, or all of it in a low window). A dialog never holds what
+// runs behind it. Options: its width (`size`); an action at the foot's start (`footerStart`); a top that stays where it
+// opened while the body grows (`grows`); a choice it insists on (`blocking`: no close button, Escape or click outside);
+// where the focus goes on close (`onCloseFocus`) and on open (`initialFocus`); the page left visible beside it
+// (`beside`: nothing dimmed, the dialog at the window's left, for one whose work shows on the page). With no buttons it
+// is an info dialog, closed by its × (on a phone, a full-width Close at its foot, beside an action of its own at the
+// start). With no body it is its head and foot alone.
 
 import { Children, type ComponentProps, type ReactNode } from "react";
 

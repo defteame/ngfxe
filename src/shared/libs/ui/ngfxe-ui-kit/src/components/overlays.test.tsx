@@ -231,6 +231,30 @@ describe("the one frame", () => {
   });
 });
 
+describe("a low window", () => {
+  it("scrolls a dialog and a sheet as one: the frame, and the body at its whole height", () => {
+    const low = (el: Element | null) => classes(el).filter((c) => c.startsWith("low:"));
+    const frame = ["low:overflow-y-auto", "low:overscroll-contain"];
+    const body = ["low:flex-none", "low:overflow-visible", "low:mask-none"];
+    render(
+      <PatternDialog open onClose={() => undefined} title="Rename" footer={<Button>Rename</Button>}>
+        <p>Name</p>
+      </PatternDialog>,
+    );
+    expect([low(slot("dialog-content")), low(slot("dialog-body"))]).toEqual([frame, body]);
+    cleanup();
+    render(
+      <Sheet open>
+        <SheetContent aria-describedby={undefined}>
+          <SheetTitle>Configure</SheetTitle>
+          <SheetBody>Name</SheetBody>
+        </SheetContent>
+      </Sheet>,
+    );
+    expect([low(slot("sheet-content")), low(slot("sheet-body"))]).toEqual([frame, body]);
+  });
+});
+
 describe("a dialog whose top stays where it opened", () => {
   it("is full height on a phone from the start; a short form's as high as the form, else its foot stands apart", () => {
     const opened = (grows: boolean | "form") => {

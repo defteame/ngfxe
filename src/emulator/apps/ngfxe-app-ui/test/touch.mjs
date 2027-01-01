@@ -193,9 +193,11 @@ const SIGN_ROOM = 26;
  *  on a control (a Start, a menu title, a checkbox, a connector, a button, the View button or its sheet's controls)
  *  scrolls and changes nothing; a tap acts once; a finger held on a key's row holds it until it lifts; every control of
  *  Actions and Configuration is 44 × 44 px; sheets close as drawn (a tap on the scrim, or ✕ at full width); a dialog
- *  closes by a tap outside; a finger on the phone presses its key once, on a sheet over it none; two fingers have the phone
- *  follow them and lay it out once, as they lift, at a whole step, eased, the display's centre still, no key pressed; no control's words are
- *  selectable; a double tap never zooms; turned on its side, the open section still scrolls. */
+ *  closes by a tap outside, and in a low window all of it is reached; a press on a button that the keyboard's coming or
+ *  going moves counts for that button; a finger on the phone presses its key once, on a sheet over it none; two fingers
+ *  have the phone follow them and lay it out once, as they lift, at a whole step, eased, the display's centre still, no
+ *  key pressed; no control's words are selectable; a double tap never zooms; turned on its side, the open section still
+ *  scrolls. */
 export async function touchApp({ page, url, devices: ids, shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
   const at = new URL(url);
@@ -334,7 +336,41 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         );
         if (g1.dialogs > 0) await escape();
       };
+      /** The dialog or sheet shown on a phone turned on its side with its keyboard up, a window this low: each field
+       *  and button brought into view stands there whole and takes the finger. */
+      const LOW = { ...dev.viewport, width: dev.viewport.height, height: 160 };
+      const reachedLow = async (name) => {
+        await p.send("Emulation.setDeviceMetricsOverride", LOW);
+        await sleep(600);
+        const lost = await p.eval(`(() => {
+          const d = [...document.querySelectorAll('[role=dialog]')].at(-1);
+          const all = [...d.querySelectorAll('button, input, select, textarea')].filter((e) => e.getClientRects().length > 0);
+          return { of: all.length, lost: all.filter((e) => {
+            e.scrollIntoView({ block: 'center' });
+            const r = e.getBoundingClientRect();
+            const at = (y) => { const f = document.elementFromPoint(r.left + r.width / 2, y); return f !== null && (e.contains(f) || f.contains(e) && f !== d && !f.matches('[data-slot$=body]')); };
+            return !(r.top >= 0 && r.bottom <= innerHeight && at(r.top + 3) && at(r.bottom - 3));
+          }).map((e) => (e.getAttribute('aria-label') || e.name || e.textContent).slice(0, 30)) };
+        })()`);
+        await keep(`low-${name.toLowerCase()}`);
+        row(
+          `${name}: sideways with the keyboard up, all of it is reached`,
+          lost.of > 1 && lost.lost.length === 0,
+          lost,
+        );
+        await p.send("Emulation.setDeviceMetricsOverride", dev.viewport);
+        await sleep(600);
+      };
+      await reachedLow("Configure");
       await wayOut("Configure");
+      // a dialog's form, its field and its foot's buttons
+      await fingerPress(p, await touchTarget(p, "button[aria-label^='Actions for']"));
+      await sleep(600);
+      await fingerPress(p, await touchTarget(p, "[role=menu] [role=menuitem]", "Rename"));
+      await sleep(800);
+      await reachedLow("Rename");
+      await escape();
+      await sleep(400);
       // where a scrim shows, a tablet's window (from 640 px) under the same finger: the sheet beside it, closed by a tap
       // on it; then the phone's window again
       await p.send("Emulation.setDeviceMetricsOverride", {

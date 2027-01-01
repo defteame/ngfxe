@@ -4,10 +4,11 @@
 // 44 px square under a finger. Every side the one modal surface (the popover's fill, the floating edge on its inner
 // side, the overlay's shadow; from the foot, round top corners); from the right (a phone's configuration, its
 // snapshots) the whole width of a phone's window. Its parts are the dialog's frame (`./dialog.tsx`): `SheetHeader`,
-// `SheetBody` (it alone scrolls) and `SheetFooter`, with hairlines under the head and over the foot only while the body
-// scrolls. Toasts keep clear of it while open (`../overlay.ts`), and it keeps its words until it is gone
-// (`../closing.ts`). A sheet from the left may stand in from the window's edges (`inset`: below a bar left in sight,
-// beside a rail) and carry its close in its own head (`close={false}`, a `SheetClose` there).
+// `SheetBody` (it alone scrolls; in a window too low for that the sheet scrolls as one) and `SheetFooter`, with
+// hairlines under the head and over the foot only while the body scrolls. Toasts keep clear of it while open
+// (`../overlay.ts`), and it keeps its words until it is gone (`../closing.ts`). A sheet from the left may stand in from
+// the window's edges (`inset`: below a bar left in sight, beside a rail) and carry its close in its own head
+// (`close={false}`, a `SheetClose` there).
 //
 // shadcn/ui's notice, as its licence asks:
 //
@@ -38,12 +39,13 @@ import { XIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 
 import { tellsOpen, useShown } from "../closing";
+import { useFocusKept } from "../focus-room";
 import { PortalInto, useBoxRef, usePortalContainer } from "../layout";
 import { openFocus } from "../open-focus";
 import { closeFocus, useOverlayRef } from "../overlay";
 import { useSnugScroll } from "../snug-scroll";
 import { cn } from "../utils";
-import { footOrder, LANDSCAPE_FOOT, useFootStacked } from "./dialog";
+import { footOrder, LANDSCAPE_FOOT, LOW_BODY, LOW_FRAME, useFootStacked } from "./dialog";
 import { interactive } from "./interactive";
 
 const Sheet = tellsOpen(SheetPrimitive.Root);
@@ -76,6 +78,7 @@ function SheetContent({
   // overlays opened inside it (a row's action sheet) are put in it: its presses and its focus are theirs
   const [boxRef, box] = useBoxRef(ref);
   const own = useOverlayRef("dialog", boxRef);
+  useFocusKept(box);
   const { shown, opening, presses } = useShown(children);
   const top = side === "bottom" ? undefined : inset?.top;
   const start = side === "bottom" ? undefined : inset?.start;
@@ -101,6 +104,7 @@ function SheetContent({
           side === "left" && start === undefined && "pl-(--safe-left)",
           side === "bottom" &&
             "inset-x-0 bottom-0 max-h-[calc(var(--view-h)*0.85)] rounded-t-xl border-x border-t pt-0 pr-(--safe-right) pl-(--safe-left) data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+          LOW_FRAME,
           className,
         )}
         {...props}
@@ -175,6 +179,7 @@ function SheetBody({ className, ref, ...props }: ComponentProps<"div">) {
       className={cn(
         "min-h-0 flex-1 scroll-fade overflow-auto overscroll-contain px-6 pt-4 pb-6 phone:px-pad",
         "group-has-[[data-slot=sheet-footer]]/sheet:pb-[max(0.25rem,var(--spacing-hit-text),var(--spacing-hit))]",
+        LOW_BODY,
         className,
       )}
       {...props}

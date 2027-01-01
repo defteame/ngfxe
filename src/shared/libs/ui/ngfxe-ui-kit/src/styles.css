@@ -61,6 +61,15 @@
     }
   }
 }
+/* a window too low for a dialog's head and foot to stand still over a body that scrolls (a phone on its side with its
+   keyboard up): the dialog scrolls as one. A page turned in an upright window is as tall as that window is wide */
+@custom-variant low {
+  @media (max-height: 299.98px) {
+    &:where(:root:not([data-turned]) *) {
+      @slot;
+    }
+  }
+}
 /* an upright phone-shaped window: the phone variant less a phone turned on its side, whose window is wide (a toast
    there keeps a larger window's width) and less a turned page, as wide */
 @custom-variant phone-upright {
