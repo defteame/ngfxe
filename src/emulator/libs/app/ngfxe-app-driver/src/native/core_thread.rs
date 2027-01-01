@@ -35,8 +35,8 @@ use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::Model;
 use ngfxe_app_proto::protocol::envelope::{self, event_json};
 use ngfxe_app_proto::protocol::{
-    Capability, Command, DspMode, Event, ImportFor, ImportReport, LeftOut, PROTOCOL, PhoneCommand, ProbeResult,
-    SkinDraftOp,
+    Capability, Command, DspMode, Event, ImportFor, ImportReport, LeftOut, LiveDevice, PROTOCOL, PhoneCommand,
+    ProbeResult, SkinDraftOp,
 };
 use ngfxe_app_shell::native::folders::{PhoneDir, Roots, write_atomic};
 use ngfxe_app_shell::native::library::{self, Found};
@@ -80,6 +80,8 @@ pub(super) enum In {
     CardSaved(String, Result<String, String>, Option<u32>),
     /// The host's cameras and microphones, listed on a thread (or why not).
     Devices(Vec<String>, Vec<String>, Option<String>),
+    /// The person's answer to the system's question whether the app may use a device of the host's own.
+    MayUse(LiveDevice, bool),
     /// The pre-built images' state changed (an offer loaded, a download's progress or end).
     Premade,
     /// Files dragged over the shell's window: their paths, or none once they left or were dropped.
@@ -185,6 +187,8 @@ struct Core {
     moments_every: Option<u64>,
     // the host's own services
     dialogs: Arc<dyn Dialogs>,
+    /// The host's cameras and microphones ([`super::Options::devices`]).
+    devices: Arc<dyn super::devices::Devices>,
     /// What they answer with is the app's own to keep and delete ([`super::Options::owns_picks`]).
     owns_picks: bool,
     /// The shell's window: closed when the page answers a close it asked.
@@ -304,6 +308,7 @@ pub(super) fn run(
         beside: Arc::clone(&shared.beside),
         floor_ms: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
         dialogs: Arc::clone(&options.dialogs),
+        devices: Arc::clone(&options.devices),
         owns_picks: options.owns_picks,
         window: Arc::clone(&options.window),
         host: options.host,
@@ -724,6 +729,7 @@ impl Core {
                 self.serving = None;
             }
             In::Devices(cameras, mics, error) => self.post(&Event::Devices { cameras, mics, error }),
+            In::MayUse(device, may) => self.may_use(device, may),
             In::Premade => self.premade_changed(),
             In::Drag(paths) => self.dragging(paths.as_deref()),
             In::CloseAsked => self.close_asked(),

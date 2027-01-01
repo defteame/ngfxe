@@ -28,6 +28,10 @@ pub struct MicInfo {
     pub default: bool,
 }
 
+/// The name of the microphone that the system chooses, whichever that is, and goes on choosing as one is put in or taken
+/// out: what a host offers whose system shows a person no list of them ([`super::devices::Devices::microphones`]).
+pub const DEFAULT: &str = "Default microphone";
+
 /// The name of a device.
 pub(super) fn name_of(d: &cpal::Device) -> String {
     d.description()
@@ -200,7 +204,7 @@ type Built = (cpal::Stream, rtrb::Consumer<i16>, u32, u8, String);
 fn build(name: Option<&str>, shared: &Arc<Shared>) -> Result<Built, String> {
     let host = cpal::default_host();
     let device = match name {
-        None => host
+        None | Some(DEFAULT) => host
             .default_input_device()
             .ok_or_else(|| "the host has no default microphone".to_owned())?,
         Some(n) => host

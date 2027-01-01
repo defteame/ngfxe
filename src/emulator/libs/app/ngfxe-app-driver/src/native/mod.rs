@@ -30,7 +30,8 @@
 //!   once a slice;
 //! - a phone's own files, read and saved by a process of their own ([`files_helper`]), where the program names one
 //!   ([`Options::files`]);
-//! - the host's cameras and microphones (DirectShow, `cpal`), chosen by name at start or while the phone runs;
+//! - the host's cameras and microphones (DirectShow, `cpal`; [`devices`]), chosen by name at start or while the phone
+//!   runs;
 //! - its window: a close asked while a phone runs, or while the page holds it (`hold_close`: a skin draft still to be
 //!   kept), is the page's to answer ([`NativeCore::close_asked`], `Event::CloseAsked`); the page's `close_window`
 //!   closes it ([`Window`]);
@@ -49,6 +50,7 @@
 
 mod audio;
 mod core_thread;
+pub mod devices;
 pub mod files_helper;
 mod host;
 mod inputs;
@@ -173,6 +175,8 @@ pub struct Options {
     pub sound_to: SoundTo,
     /// The shell's own file dialogs ([`NoDialogs`]: none).
     pub dialogs: Arc<dyn Dialogs>,
+    /// The host's cameras, and its system's word on them and on the microphones ([`devices::Computer`]: this computer's).
+    pub devices: Arc<dyn devices::Devices>,
     /// The shell's window, closed when the page answers a close it asked ([`NoWindow`]: none).
     pub window: Arc<dyn Window>,
     /// Another key map file than the configuration folder's `keymap.ini` (the command line's `--keymap FILE`).
@@ -216,6 +220,7 @@ impl Options {
             stretches_sound: false,
             sound_to: SoundTo::Default,
             dialogs: Arc::new(NoDialogs),
+            devices: Arc::new(devices::Computer),
             window: Arc::new(NoWindow),
             keymap: None,
             image: None,

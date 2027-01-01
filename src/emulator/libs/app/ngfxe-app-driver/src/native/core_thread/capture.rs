@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The host's own camera and microphone (`Capability::HostCapture`; the live sources): listed by the host
-//! (`ngfxe_host::capture`'s DirectShow cameras, `cpal`'s microphones), chosen by name (`live_camera`, `live_mic`)
-//! before start or while the phone runs, and fed to the phone as the web core's driver takes the page's: a camera frame
-//! whenever the phone's camera asks for the next (`need_frame`, answered here), the microphone's sound queued for the
-//! session at the top of each slice (`Host::mic`). The choice outlives a phone (the next one started sees and hears
-//! it); the devices are open while a phone runs and released at its close, so the camera's light goes out.
+//! ([`crate::native::devices`]), chosen by name (`live_camera`, `live_mic`) before start or while the phone runs, and
+//! fed to the phone as the web core's driver takes the page's: a camera frame whenever the phone's camera asks for the
+//! next (`need_frame`, answered here), the microphone's sound queued for the session at the top of each slice
+//! (`Host::mic`). The choice outlives a phone (the next one started sees and hears it); the devices are open while a
+//! phone runs and released at its close, and while the app is out of sight, so the camera's light goes out.
+//!
+//! Where the system asks the person first, it does so when a device is to be opened and at no other time; the phone runs
+//! on meanwhile with its own scene and sound, and for good where the answer is no.
 
-use crate::native::mic::{self, Microphone};
+use crate::native::devices::Camera;
+use crate::native::mic::Microphone;
 use ngfxe_app_model::command::Notice;
-use ngfxe_app_proto::protocol::Event;
+use ngfxe_app_proto::protocol::{Event, LiveDevice, LiveRight};
 use ngfxe_emu_proto::payload::FrameFormat;
-use ngfxe_host::capture::{self, Camera};
 
 use super::{Core, In};
 use crate::driver::Live;
@@ -19,7 +22,7 @@ use crate::driver::Live;
 /// The host's camera in use: the device, whether the phone's camera wants a frame (and it was asked of the device), its
 /// failure reported once.
 struct Cam {
-    cam: Camera,
+    cam: Box<dyn Camera>,
     wanted: bool,
     requested: bool,
     failed: bool,
@@ -33,6 +36,8 @@ pub(in crate::native) struct HostDevices {
     cam: Option<Cam>,
     mic: Option<Microphone>,
     mic_failed: bool,
+    /// The system's questions the person has not answered yet.
+    asked: Vec<LiveDevice>,
 }
 
 impl HostDevices {
@@ -51,26 +56,19 @@ impl HostDevices {
 impl Core {
     /// The host's cameras and microphones listed on a thread (`Command::Devices`): `Event::Devices` answers.
     pub(super) fn devices(&mut self) {
-        let me = self.me.clone();
+        let (me, host) = (self.me.clone(), std::sync::Arc::clone(&self.devices));
         let spawned = std::thread::Builder::new()
             .name("ngfxe-devices".to_owned())
             .spawn(move || {
                 let mut errors = Vec::new();
-                let cameras = capture::cameras().map_or_else(
-                    |e| {
-                        errors.push(format!("the cameras: {e}"));
-                        Vec::new()
-                    },
-                    |v| v.into_iter().map(|c| c.name).collect(),
-                );
-                // the host's default microphone first, as `mic::microphones` lists them
-                let mics = mic::microphones().map_or_else(
-                    |e| {
-                        errors.push(format!("the microphones: {e}"));
-                        Vec::new()
-                    },
-                    |v| v.into_iter().map(|m| m.name).collect(),
-                );
+                let cameras = host.cameras().unwrap_or_else(|e| {
+                    errors.push(format!("the cameras: {e}"));
+                    Vec::new()
+                });
+                let mics = host.microphones().unwrap_or_else(|e| {
+                    errors.push(format!("the microphones: {e}"));
+                    Vec::new()
+                });
                 let error = (!errors.is_empty()).then(|| errors.join("; "));
                 let _ = me.send(In::Devices(cameras, mics, error));
             });
@@ -112,6 +110,55 @@ impl Core {
         }
     }
 
+    /// Whether the system lets the app use `device` now. Where it does not, it asks the person, on a thread: the device
+    /// opens once they said yes ([`Core::may_use`]).
+    fn may_now(&mut self, device: LiveDevice) -> bool {
+        if self.devices.allowed(device) {
+            return true;
+        }
+        if self.services.live.asked.contains(&device) {
+            return false;
+        }
+        let (me, host) = (self.me.clone(), std::sync::Arc::clone(&self.devices));
+        let spawned = std::thread::Builder::new()
+            .name("ngfxe-may-use".to_owned())
+            .spawn(move || {
+                let _ = me.send(In::MayUse(device, host.ask(device)));
+            });
+        self.services.live.asked.push(device);
+        self.post(&Event::LiveRight {
+            device,
+            right: LiveRight::Asked,
+        });
+        if spawned.is_err() {
+            self.may_use(device, false);
+        }
+        false
+    }
+
+    /// The person's answer: the device opens now where a phone still wants it, or the phone keeps its own.
+    pub(super) fn may_use(&mut self, device: LiveDevice, may: bool) {
+        let live = &mut self.services.live;
+        live.asked.retain(|d| *d != device);
+        if !may {
+            match device {
+                LiveDevice::Camera => live.camera = None,
+                LiveDevice::Mic => live.mic_name = None,
+            }
+        }
+        let right = if may { LiveRight::Given } else { LiveRight::Refused };
+        self.post(&Event::LiveRight { device, right });
+        // out of sight nothing opens: coming back does it (`live_open`)
+        if may && self.phone.is_some() && self.away.is_none() {
+            let live = &self.services.live;
+            match device {
+                LiveDevice::Camera if live.camera.is_some() && live.cam.is_none() => self.open_camera(),
+                LiveDevice::Mic if live.mic_name.is_some() && live.mic.is_none() => self.open_mic(),
+                LiveDevice::Camera | LiveDevice::Mic => {}
+            }
+        }
+    }
+
     /// The chosen devices opened for the phone just opened.
     pub(super) fn live_open(&mut self) {
         if self.services.live.camera.is_some() {
@@ -134,7 +181,10 @@ impl Core {
             self.notice(Notice::error("This phone has no camera"));
             return;
         };
-        match Camera::open(&name, (u32::from(w), u32::from(h))) {
+        if !self.may_now(LiveDevice::Camera) {
+            return;
+        }
+        match self.devices.open(&name, (u32::from(w), u32::from(h))) {
             Ok(cam) => {
                 cam.request();
                 self.services.live.cam = Some(Cam {
@@ -158,6 +208,9 @@ impl Core {
             let _ = self.with_phone(|p, host| p.live(Live::Mic(None), host));
             return;
         };
+        if !self.may_now(LiveDevice::Mic) {
+            return;
+        }
         match Microphone::open(Some(&name)) {
             Ok(m) => {
                 self.services.live.mic = Some(m);

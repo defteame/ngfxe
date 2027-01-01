@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::caps::{Capability, Unavailable};
-use super::choices::DspMode;
+use super::choices::{DspMode, LiveDevice, LiveRight};
 use super::files::{DragGuess, ImportFor, ImportReport};
 use super::keys::KeyBindings;
 use super::phone_files::{FilesSaved, FilesSaving, FilesView};
@@ -319,6 +319,14 @@ pub enum Event {
         /// Why a list could not be had.
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         error: Option<String>,
+    },
+    /// The system asks the person whether the app may use a device of the host's own, or has their answer
+    /// ([`Capability::HostAsks`]): after [`Command::LiveCamera`] or [`Command::LiveMic`] where it was not allowed yet.
+    LiveRight {
+        /// The device.
+        device: LiveDevice,
+        /// What came of it.
+        right: LiveRight,
     },
     /// A memory card was made, put in or taken out ([`Command::MakeCard`], [`Command::InsertCard`], [`Command::TakeOutCard`]),
     /// files were picked for one ([`Command::PickCardFiles`]), or put on one or deleted from it ([`Command::CardAdd`],

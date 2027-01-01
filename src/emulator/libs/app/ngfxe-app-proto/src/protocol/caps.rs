@@ -75,6 +75,9 @@ pub enum Capability {
     /// [`Command::ExportFiles`]), for the phones whose files it can read ([`crate::face::Face::files`],
     /// [`crate::library::PhoneCard::files`]). In a browser the page adds it where it has its files worker.
     PhoneFiles,
+    /// The system itself asks the person before the app first uses the host's camera or microphone
+    /// ([`Capability::HostCapture`], [`Event::LiveRight`]): the page asks no question of its own before that.
+    HostAsks,
 }
 
 /// A capability the host lacks, and why, for people (the page shows the option disabled with the reason).

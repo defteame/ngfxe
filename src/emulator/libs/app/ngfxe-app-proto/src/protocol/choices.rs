@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A page's choices of the host: where the core keeps the phones ([`StoreChoice`]) and what sits behind a phone's DSP
-//! mailbox ([`DspMode`]).
+//! A page's choices of the host: where the core keeps the phones ([`StoreChoice`]), what sits behind a phone's DSP
+//! mailbox ([`DspMode`]), and which of its own devices a phone is given ([`LiveDevice`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +19,30 @@ pub enum StoreChoice {
     Idb,
     /// Memory: nothing outlives the core (Node, tests).
     Memory,
+}
+
+/// A device of the host's own that a phone may be given live.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum LiveDevice {
+    /// The camera.
+    Camera,
+    /// The microphone.
+    Mic,
+}
+
+/// What came of the system's own question to the person about a [`LiveDevice`].
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum LiveRight {
+    /// The person is being asked.
+    Asked,
+    /// The app may use it: it opens now, where a phone still wants it.
+    Given,
+    /// The app may not.
+    Refused,
 }
 
 /// What sits behind a phone's DSP mailbox: the launcher's choice on either host (the browser's per browser, the

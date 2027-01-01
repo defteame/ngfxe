@@ -2211,6 +2211,14 @@ fn events_write_the_json_a_page_reads() {
             mics: Vec::new(),
             error: Some("no audio host".into()),
         },
+        Event::LiveRight {
+            device: LiveDevice::Camera,
+            right: LiveRight::Asked,
+        },
+        Event::LiveRight {
+            device: LiveDevice::Mic,
+            right: LiveRight::Refused,
+        },
         Event::Saved {
             name: "ab12-0100-x.zip".into(),
             path: Some(r"C:\Users\a b\ab12-0100-x.zip".into()),

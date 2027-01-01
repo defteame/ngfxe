@@ -636,7 +636,7 @@ export type CameraChoice = "ask" | "pattern" | "none" | "file" | "live";
  * runs on (`host()`) only for the shell's look, its words and links, and whether its core is the host's own
  * (`nativeCore()`) for the core's wiring and two defaults.
  */
-export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images" | "phone_files";
+export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images" | "phone_files" | "host_asks";
 
 /**
  * Where a memory card comes from that goes into a phone's slot.
@@ -2255,7 +2255,15 @@ mics: Array<string>,
 /**
  * Why a list could not be had.
  */
-error?: string | null, } | { "type": "memory_card",
+error?: string | null, } | { "type": "live_right",
+/**
+ * The device.
+ */
+device: LiveDevice,
+/**
+ * What came of it.
+ */
+right: LiveRight, } | { "type": "memory_card",
 /**
  * The phone's key; empty for one made.
  */
@@ -4390,6 +4398,16 @@ fbus: LinkView,
  * Infrared.
  */
 ir: LinkView, };
+
+/**
+ * A device of the host's own that a phone may be given live.
+ */
+export type LiveDevice = "camera" | "mic";
+
+/**
+ * What came of the system's own question to the person about a [`LiveDevice`].
+ */
+export type LiveRight = "asked" | "given" | "refused";
 
 /**
  * How the window shows the phone (`docs/architecture/apps.md#phone-skins`).
