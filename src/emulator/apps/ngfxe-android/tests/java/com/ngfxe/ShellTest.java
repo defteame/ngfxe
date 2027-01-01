@@ -73,6 +73,15 @@ public final class ShellTest {
     same("[9, 1, 2, 5, 6, 7, 8]", java.util.Arrays.toString(to), "the planes");
   }
 
+  /** Below Android 11 the navigation bar, told though it is away, is no keyboard; a keyboard is told from the glass's foot
+   * up, the bar's place with it. */
+  static void testTheKeyboardIsToldFromTheNavigationBar() {
+    same(0, Keyboard.of(120, 120), "the bar alone");
+    same(890, Keyboard.of(890, 120), "a keyboard over the bar's place");
+    same(0, Keyboard.of(0, 0), "a device without a bar");
+    same(770, Keyboard.of(770, 0), "a keyboard there, or the bar at the side");
+  }
+
   /** A copy says how far it is, and stops when it is told to, having nothing to say of itself. */
   static void testACopyIsWholeOrStopped() throws IOException {
     byte[] given = new byte[5 << 20];

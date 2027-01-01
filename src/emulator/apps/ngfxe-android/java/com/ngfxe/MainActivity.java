@@ -128,7 +128,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     if (barsAway) {
       int keyboard = byKind
           ? Since30.keyboard(insets)
-          : Math.max(0, insets.getSystemWindowInsetBottom() - insets.getStableInsetBottom());
+          : Keyboard.of(insets.getSystemWindowInsetBottom(), navigation());
       root.setPadding(0, 0, 0, keyboard);
       return insets.inset(0, 0, 0, keyboard);
     }
@@ -137,6 +137,16 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     // what is left, never "consumed": Android then tells the views inside nothing, and the web view would go on keeping
     // the page clear of a hole that lies outside it now
     return insets.inset(taken.left, taken.top, taken.right, taken.bottom);
+  }
+
+  /**
+   * Below Android 11: the navigation bar's height, there or away. Asked of the window: the insets handed down to a view
+   * say nothing of it.
+   */
+  @SuppressWarnings("deprecation")
+  private int navigation() {
+    WindowInsets all = root.getRootWindowInsets();
+    return all == null ? 0 : all.getStableInsetBottom();
   }
 
   /** Android's status and navigation bars away (a swipe from the edge brings them back for a moment), or there. */
