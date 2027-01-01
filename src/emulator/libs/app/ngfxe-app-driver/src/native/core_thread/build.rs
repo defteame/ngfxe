@@ -211,6 +211,7 @@ fn identify(p: &Path, unpack_in: Option<&Path>) -> FirmwareFile {
                 what: format!("does not read: {e}"),
                 members: Vec::new(),
                 without_variant: Vec::new(),
+                without_software: Vec::new(),
                 loader_of: Vec::new(),
                 kind: personal::FileKind::Unknown,
             },

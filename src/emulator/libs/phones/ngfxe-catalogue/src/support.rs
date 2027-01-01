@@ -351,6 +351,17 @@ pub fn firmware_text(b: &Build) -> Option<String> {
     engine.or_else(|| b.mcu_version().map(version_text))
 }
 
+/// The version for people of a build of `product` that no product lists, read by `rule`: the application engine's as the
+/// phone writes it (`crate::engine`), else the main image's ([`version_text`]).
+#[must_use]
+pub fn unlisted_text(product: &Product, rule: &PackageRule, version: SwVersion) -> String {
+    if crate::engine::is_by_engine(rule) {
+        crate::engine::text_of(product, version)
+    } else {
+        version_text(version)
+    }
+}
+
 /// A revision for people: its HWID (`HWID 0901`) or its range with an en dash (`HWID 0901–0903`); nothing where no
 /// document gives one (such a model has one revision here, and the apps name none: its id means nothing to a person).
 #[must_use]
@@ -378,7 +389,8 @@ fn installer_file(name: &str, dpc: bool) -> PackageFile {
 }
 
 /// The installer `name` of a variant's own package as a row names it.
-fn variant_installer_file(name: &str) -> PackageFile {
+#[must_use]
+pub fn variant_installer_file(name: &str) -> PackageFile {
     PackageFile {
         role: FileRole::VariantInstaller,
         what: "second installer".to_owned(),
@@ -393,6 +405,14 @@ fn loader_file(pin: LoaderPin) -> Option<PackageFile> {
         what: format!("package of the {}", pin.of),
         ..installer_file(p.name, false)
     })
+}
+
+/// The flash loader a version of `product` that no product lists, read by `rule`, takes from another phone's package, as
+/// its registered builds do (`PackageRule::loader_apart`); `None` where they take it from their own, or need none.
+#[must_use]
+pub fn loader_apart(product: &Product, rule: &PackageRule) -> Option<LoaderPin> {
+    let pins = product.shared_builds().find_map(|b| b.pins)?;
+    rule.loader_apart(pins)
 }
 
 /// The product file `name` as a row names it, `optional` where a die is laid without one too.
@@ -646,9 +666,9 @@ fn runs_on(p: &Product, revisions: &[RevisionSupport]) -> Vec<String> {
 
 /// The package rule by which `product`'s version `version`, which **no build registers with its files**
 /// (`Build::pins`), is read through `pairing`: where no build `product` shares ([`Product::shared_builds`]) has pins of
-/// that version, the pairing reads a package and accepts an MCU image, `catalogue` models a board of `product`, and no
-/// flash loader writes the phone's memory (`PackageRule::loader`: its pin says how the chip is divided for the
-/// registered builds' images, which another version's need not be). The factory builds such a package by this rule
+/// that version, the pairing reads a package and accepts an MCU image, and `catalogue` models a board of `product`. Of a
+/// phone with an application engine the version is its engine's (`crate::engine`): no registered build's engine has it,
+/// and no registered build the id it gives. The factory builds such a package by this rule
 /// (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
 #[must_use]
 pub fn unlisted_rule(
@@ -657,21 +677,33 @@ pub fn unlisted_rule(
     pairing: &FirmwarePairing,
     version: SwVersion,
 ) -> Option<&'static PackageRule> {
-    let registered = product
-        .shared_builds()
-        .any(|b| b.pins.is_some() && b.mcu_version() == Some(version));
-    (!registered).then(|| another_rule(catalogue, product, pairing))?
+    let rule = rule_of(catalogue, product, pairing)?;
+    let registered = if crate::engine::is_by_engine(rule) {
+        let id = crate::ids::build_id(product.designator, version);
+        crate::engine::registered(product, version).is_some() || product.shared_builds().any(|b| b.id == id)
+    } else {
+        product
+            .shared_builds()
+            .any(|b| b.pins.is_some() && b.mcu_version() == Some(version))
+    };
+    (!registered).then_some(rule)
 }
 
 /// [`unlisted_rule`] for a main image that is no registered build's, whatever its version: one version may have
-/// several (the 6600's 5.53.0 has four, one for each region's letters \[C:fw\]).
+/// several (the 6600's 5.53.0 has four, one for each region's letters \[C:fw\]). None for a phone with an application
+/// engine, whose builds are told by that engine's version and not by their modem's image (`crate::engine`).
 #[must_use]
 pub fn another_rule(
     catalogue: &Catalogue,
     product: &Product,
     pairing: &FirmwarePairing,
 ) -> Option<&'static PackageRule> {
-    let rule = pairing.package.filter(|r| r.loader.is_none())?;
+    rule_of(catalogue, product, pairing).filter(|r| !crate::engine::is_by_engine(r))
+}
+
+/// The package rule of `pairing`, where it accepts an MCU image and `catalogue` models a board of `product`.
+fn rule_of(catalogue: &Catalogue, product: &Product, pairing: &FirmwarePairing) -> Option<&'static PackageRule> {
+    let rule = pairing.package?;
     pairing.designator(ImageRole::Mcu)?;
     product
         .boards
@@ -724,8 +756,9 @@ fn nai_version(v: SwVersion) -> Option<String> {
 /// model with that build alone, so a host that found it among a person's files (`ngfxe_emu_factory::unlisted`) shows a
 /// card as for a registered build. The row has its id (`rh20-v0515`, [`crate::ids::build_id`]; with the start of its
 /// main image's `digest`, for another image of a version one has, [`crate::ids::another_build_id`]), its firmware, the
-/// boards the product's pairings run its builds on, its files (`package` in the installer's place, and a product file
-/// named as [`pinned_product_file`] says, optional where the rule lays a die without one), no pinned die, its images by
+/// boards the product's pairings run its builds on, its files (`package` in the installer's place, another phone's
+/// package where the product's builds take their flash loader from one, and a product file named as
+/// [`pinned_product_file`] says, optional where the rule lays a die without one), no pinned die, its images by
 /// die id, the DSP offer of an image no registered build names (its own code alone) and [`Trial::NotTested`]. `None`
 /// where it is no such build, or no board of the product's pairings is modelled.
 #[must_use]
@@ -750,15 +783,16 @@ pub fn unlisted_model(
     let revisions = revisions_of(catalogue, product);
     let runs_on = runs_on(product, &revisions);
     let board = runs_on.first().and_then(|b| catalogue.board(b))?;
-    let firmware = version_text(version);
+    let firmware = unlisted_text(product, rule, version);
     let designator = product.designator;
     let pm_name =
         pinned_product_file(product).map_or_else(|| format!("the {designator} product file (.pm)"), str::to_owned);
     // a package no build pins: whether its payload sits in a `.dpc` is unknown, so it is named as an overlay's
-    let files = vec![
-        installer_file(package, false),
-        product_file(&pm_name, rule.lays_from(PmSource::Bare)),
-    ];
+    let loader = loader_apart(product, rule).and_then(loader_file);
+    let files = core::iter::once(installer_file(package, false))
+        .chain(loader)
+        .chain([product_file(&pm_name, rule.lays_from(PmSource::Bare))])
+        .collect();
     let dies = [PmSource::ProductFile, PmSource::Bare]
         .into_iter()
         .filter(|&source| rule.lays_from(source))

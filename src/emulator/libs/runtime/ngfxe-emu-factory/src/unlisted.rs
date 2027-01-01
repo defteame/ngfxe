@@ -21,13 +21,14 @@
 //!   packs (`crate::set`), the product's reference variant by default. The product file does not choose it: it fills
 //!   the permanent memory only.
 //! - [`why_not`]: the refusal for a firmware of a product no board models.
-//! - A phone whose memory a flash loader writes (the 9500, the 7710: the loader's pin divides the chip for the
-//!   registered builds' images) has no such build: its files are named for what they are, with the words a person reads
-//!   in place of its build (`not_built`).
+//! - A phone with an application engine (the 9500, the 7710) has its version from that engine
+//!   (`ngfxe_catalogue::engine`), which its modem's image does not tell: its builds are found in its packages
+//!   (`crate::personal`'s engine part), never by a main image ([`Unlisted::of`]).
 
 use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::{
-    FileRole, ModelSupport, another_rule, pinned_product_file, unlisted_model, unlisted_rule, version_text,
+    FileRole, ModelSupport, another_rule, pinned_product_file, unlisted_model, unlisted_rule, unlisted_text,
+    version_text,
 };
 use ngfxe_catalogue::{CATALOGUE, FirmwareIdentity, ids};
 use ngfxe_desc::{
@@ -41,7 +42,7 @@ use ngfxe_fw_facade::package::{FlashFiles, WithoutTypeFile};
 use ngfxe_fw_facade::set::{Set, What};
 
 use crate::inputs::open_package;
-use crate::recipe::{BuildRecipe, Trust, factory_dsp};
+use crate::recipe::{BuildRecipe, Loader, Trust, factory_dsp};
 use crate::variant::{PackageVariant, Variant, default_entry};
 
 /// A build no product lists, of a modelled product.
@@ -122,9 +123,16 @@ impl Unlisted {
 
     /// The build no product lists of `version` that an image or a pack stating the type designator `designator`
     /// (`RH-20`) is of: the only product whose pairing names it, else (a twin's pairing names its parent's designator)
-    /// the product whose own designator it is.
+    /// the product whose own designator it is. `None` for a phone with an application engine, whose version is not its
+    /// main image's.
     #[must_use]
     pub fn of(designator: &str, version: SwVersion) -> Option<Unlisted> {
+        Unlisted::read_as(designator, version).filter(|u| !ngfxe_catalogue::engine::is_by_engine(u.rule))
+    }
+
+    /// The build no product lists of `version` of the phone of the type designator `designator`, [`Unlisted::of`]'s
+    /// rule for every phone.
+    fn read_as(designator: &str, version: SwVersion) -> Option<Unlisted> {
         Unlisted::by(designator, |p, f| Unlisted::new(p, f, version))
     }
 
@@ -168,7 +176,7 @@ impl Unlisted {
         };
         let version = version_of_fragment(fragment)?;
         let named = |p: &Product| match digest {
-            None => Unlisted::of(p.designator, version),
+            None => Unlisted::read_as(p.designator, version),
             Some(d) => Unlisted::of_image(p.designator, version, d, true),
         };
         CATALOGUE
@@ -191,10 +199,11 @@ impl Unlisted {
         self.digest.as_ref().and_then(|d| core::str::from_utf8(d).ok())
     }
 
-    /// Its version as the factory spells it (`05.15`).
+    /// Its version as the factory spells it (`05.15`); of a phone with an application engine as its engine writes it
+    /// (`05.22(01)`).
     #[must_use]
     pub fn firmware(&self) -> String {
-        version_text(self.version)
+        unlisted_text(self.product, self.rule, self.version)
     }
 
     /// The type designator its image carries (`RH-20`).
@@ -279,9 +288,11 @@ impl Unlisted {
     /// No board resolves, or the board's slots default to different implementations, which one session cannot run.
     pub fn machine(&self) -> Result<(&'static Board, DspChoice), String> {
         let firmware = self.firmware();
+        // an engine's version says nothing of the modem's image, by which a board is told
+        let by_engine = ngfxe_catalogue::engine::is_by_engine(self.rule);
         let identity = FirmwareIdentity {
             product: Some(self.designator()),
-            version: Some(&firmware),
+            version: (!by_engine).then_some(firmware.as_str()),
             product_type: Some(self.product.designator),
             // a main image no build is keyed by is none of them, whatever its version
             key: self.digest_start(),
@@ -310,6 +321,19 @@ impl Unlisted {
         )
     }
 
+    /// The flash loader that writes the files of the application engine of the variant `v`, where the phone has one: taken
+    /// from another phone's package as its registered builds' is, else a file beside the modem's image `mcu`.
+    fn loader(&self, mcu: &str, v: &Variant) -> Option<Box<Loader>> {
+        let pin = self.rule.loader.as_ref()?.value()?;
+        let apart = ngfxe_catalogue::support::loader_apart(self.product, self.rule).is_some();
+        let installer = pin.packages.first().filter(|_| apart).map_or(mcu, |p| p.name);
+        Some(Box::new(Loader {
+            installer: String::from(installer),
+            pin,
+            files: v.engine(),
+        }))
+    }
+
     /// The recipe of its die of the variant `v`, laid from the members `m` and a product file ([`bare`] lays it without
     /// one); where its lay takes none, from the members and the records its rule makes. Where `reference`, `v` is the
     /// product's reference variant and the die id is the build's; else the die id carries `v`'s slug.
@@ -334,7 +358,7 @@ impl Unlisted {
             firmware: self.firmware(),
             installer: m.installer,
             variant_installer: None,
-            loader: None,
+            loader: self.loader(&m.mcu, &v),
             dpc: m.dpc,
             mcu: m.mcu,
             corpus_mcu: None,
@@ -375,6 +399,7 @@ pub fn refusal(id: &str) -> Option<String> {
         letter: None,
         languages: Vec::new(),
         mcu: None,
+        core: None,
         ppm: String::new(),
         content: String::new(),
         nai: None,
@@ -533,12 +558,14 @@ pub(crate) fn packages_of(s: &Session, root: NodeId, code: Option<&str>) -> Vec<
     if ngfxe_fw_facade::package::top_level(s, root, &ctx).is_ok_and(|top| top.is_empty()) {
         return out;
     }
+    // a phone with an application engine has its packages read another way (`crate::personal`'s engine part)
+    let read_here = |r: &PackageRule| reads_data_package(r) && !ngfxe_catalogue::engine::is_by_engine(r);
     for product in CATALOGUE.products() {
         // its pairing that reads a Data Package (a product has one)
         let Some(pairing) = product
             .pairings
             .iter()
-            .find(|f| f.package.is_some_and(reads_data_package) && f.designator(ImageRole::Mcu).is_some())
+            .find(|f| f.package.is_some_and(read_here) && f.designator(ImageRole::Mcu).is_some())
         else {
             continue;
         };
@@ -659,51 +686,13 @@ pub(crate) fn one_package(name: &str, code: Option<&str>, packages: Vec<PackageO
 /// image named), in the catalogue's order of products.
 #[must_use]
 pub fn in_installer(name: &str, bytes: &[u8]) -> Vec<Unlisted> {
-    open_package(name, bytes).map_or_else(|_| Vec::new(), |(s, root)| in_package(&s, root).0)
+    open_package(name, bytes).map_or_else(|_| Vec::new(), |(s, root)| in_package(&s, root))
 }
 
-/// [`in_installer`]'s builds of the installer opened as `root` of `s`; and each package it holds of a version not built
-/// here: its phone and version (`RH-20 MCU 05.15`), with what a person reads in place of its build.
-pub(crate) fn in_package(s: &Session, root: NodeId) -> (Vec<Unlisted>, Vec<(String, String)>) {
-    let (mut builds, mut stopped) = (Vec::new(), Vec::new());
-    for p in packages_of(s, root, None) {
-        let designator = p.product.designator;
-        if p.files.mcu.is_none() {
-            continue;
-        }
-        if let Some(words) = unbuilt(p.product, p.version) {
-            stopped.push((format!("{designator} MCU {}", version_text(p.version)), words));
-        } else {
-            builds.extend(p.unlisted());
-        }
-    }
-    (builds, stopped)
-}
-
-/// What a person reads in place of a build of `product`'s version `version`, where none is made whatever the package
-/// holds: one no build registers of a phone whose memory a flash loader writes (`unlisted_rule`), with a package to use.
-fn unbuilt(product: &Product, version: SwVersion) -> Option<String> {
-    let written = |f: &FirmwarePairing| f.package.is_some_and(|r| r.loader.is_some());
-    if !product.pairings.iter().any(written) || product.shared_builds().any(|b| b.mcu_version() == Some(version)) {
-        return None;
-    }
-    let known: Vec<&str> = product
-        .shared_builds()
-        .filter_map(|b| b.pins.map(|p| p.package.name))
-        .collect();
-    let known = known.join(" or ");
-    let version = version_text(version);
-    Some(format!("Version {version} isn't built in ngfxe yet. Use {known}."))
-}
-
-/// The phone software that states the type designator `designator` and the version `version` (`5.15`), where that
-/// version is not built here ([`unbuilt`]): its phone and version (`RH-20 V 05.15`), with what a person reads in place
-/// of its build.
-pub(crate) fn not_built(designator: &str, version: &str) -> Option<(String, String)> {
-    let v = version_spelled(version)?;
-    let p = CATALOGUE.products().find(|p| answers(p, designator))?;
-    let words = unbuilt(p, v)?;
-    Some((format!("{} V {}", p.designator, version_text(v)), words))
+/// [`in_installer`]'s builds of the installer opened as `root` of `s`.
+pub(crate) fn in_package(s: &Session, root: NodeId) -> Vec<Unlisted> {
+    let with_main = packages_of(s, root, None).into_iter().filter(|p| p.files.mcu.is_some());
+    with_main.filter_map(|p| p.unlisted()).collect()
 }
 
 /// Why there is no build `id` (a die id) here.
@@ -848,7 +837,7 @@ pub fn models(designator: &str) -> bool {
 
 /// Why the factory builds no firmware of the phone software a file states (the type designator `designator`, `RH-99`,
 /// and its version `version`, `3.10`, where stated): a phone with no modelled board, a product whose pairings read no
-/// package, a version not built here (`not_built`), or a registered version whose main image is not that build's.
+/// package, or a registered version whose main image is not that build's.
 #[must_use]
 pub fn why_not(designator: &str, version: Option<&str>) -> String {
     let v = version
@@ -872,9 +861,6 @@ pub fn why_not(designator: &str, version: Option<&str>) -> String {
     }
     if !p.pairings.iter().any(|f| f.package.is_some()) {
         return format!("the {model}{v}: ngfxe does not build this phone's firmware from a package");
-    }
-    if let Some((_, words)) = version.and_then(|x| not_built(designator, x)) {
-        return format!("the {model}{v}. {words}");
     }
     format!(
         "the {model}{v}: not the build of that version this ngfxe knows (its main image is another), so it is not \
@@ -905,12 +891,18 @@ mod tests {
 
     use super::*;
 
-    /// Every version of a phone this build models is built, whatever its number, but of a phone whose memory a flash
-    /// loader writes; and an id of no product's is none.
+    /// Every version of a phone this build models is built, whatever its number, a phone with an application engine too;
+    /// and an id of no product's is none.
     #[test]
     fn any_version_of_a_modelled_phone_is_built() {
-        for p in CATALOGUE.products().filter(|p| !written_by_loader(p)) {
-            assert_eq!(not_built(p.designator, "99.98"), None, "{}", p.designator);
+        for p in CATALOGUE.products() {
+            let any = SwVersion::MajorMinor { major: 99, minor: 98 };
+            let id = ids::build_id(p.designator, any);
+            let built = CATALOGUE
+                .pairings_of(p.designator)
+                .iter()
+                .any(|(q, f)| Unlisted::new(q, f, any).is_some());
+            assert_eq!(Unlisted::by_id(&id).is_some(), built, "{id}");
         }
         // the 8310's 04.04, the first of its versions, as any other
         let first = SwVersion::MajorMinor { major: 4, minor: 4 };
@@ -923,11 +915,11 @@ mod tests {
         p.pairings.iter().any(|f| f.package.is_some_and(|r| r.loader.is_some()))
     }
 
-    /// A phone whose memory a flash loader writes is built of its registered versions alone: another is no build, by
-    /// its id and by what its files state, and the words name it and a package to use; of a registered one nothing is
-    /// said here.
+    /// A phone with an application engine is built of every version, named by its engine's: another is known by its id,
+    /// never by what its modem's image states, its loader with it; a registered build's engine's is that build and no
+    /// second one, nor is its modem's.
     #[test]
-    fn a_phone_its_loader_writes_is_built_of_its_registered_versions_alone() {
+    fn a_phone_with_an_application_engine_is_known_by_its_engines_version() {
         let written: Vec<_> = CATALOGUE.products().filter(|p| written_by_loader(p)).collect();
         // those are the phones with an application engine's files in a build, and no other
         let engine = |p: &&Product| {
@@ -940,21 +932,20 @@ mod tests {
             for other in ["9.98", "9.98.9"] {
                 let v = version_spelled(other).unwrap_or_else(|| panic!("{other}: a version"));
                 assert!(Unlisted::of(p.designator, v).is_none(), "{}", p.designator);
-                assert!(
-                    Unlisted::by_id(&ids::build_id(p.designator, v)).is_none(),
-                    "{}",
-                    p.designator
-                );
-                let (phone, words) = not_built(p.designator, other).expect("the words");
-                assert!(phone.starts_with(p.designator), "{phone}");
-                let package = p.builds.iter().find_map(|b| b.pins).map(|x| x.package.name);
-                let package = package.expect("a build with its package");
-                let due = format!("Version {} isn't built in ngfxe yet. Use {package}.", version_text(v));
-                assert_eq!(words, due);
-                assert!(why_not(p.designator, Some(other)).ends_with(&due));
+                let id = ids::build_id(p.designator, v);
+                let u = Unlisted::by_id(&id).unwrap_or_else(|| panic!("{id}: a build"));
+                assert!(core::ptr::eq(u.product, p) && u.version == v, "{id}");
+                let text = ngfxe_catalogue::engine::text_of(p, v);
+                assert_eq!(u.firmware(), text, "{id}");
             }
-            for v in p.builds.iter().filter_map(|b| b.mcu_version()) {
-                assert_eq!(not_built(p.designator, &version_text(v)), None, "{}", p.designator);
+            for b in p.builds {
+                assert!(Unlisted::by_id(b.id).is_none(), "{}: registered", b.id);
+                let engine = b.identity.engine().and_then(ngfxe_catalogue::engine::version_of);
+                let engine = engine.unwrap_or_else(|| panic!("{}: its engine's version", b.id));
+                let id = ids::build_id(p.designator, engine);
+                assert!(Unlisted::by_id(&id).is_none(), "{id}: {} by its engine's version", b.id);
+                let found = ngfxe_catalogue::engine::registered(p, engine).map(|x| x.id);
+                assert_eq!(found, Some(b.id));
             }
         }
     }
@@ -977,8 +968,13 @@ mod tests {
             assert!(core::ptr::eq(by.product, p), "{id}");
             assert_eq!(by.version, v);
             assert_eq!(u.firmware(), "99.98");
-            let of = Unlisted::of(u.designator(), v).unwrap_or_else(|| panic!("{id}: by its designator"));
-            assert_eq!(of.id(), id);
+            // but of a phone with an application engine, whose modem's image does not tell its version
+            let of = Unlisted::of(u.designator(), v).map(|of| of.id());
+            assert_eq!(
+                of,
+                (!written_by_loader(p)).then_some(id.clone()),
+                "{id}: by its designator"
+            );
             // its row of the table, an untested version; a lay that takes no product file names none, and its image has
             // the build's id
             let row = u.support("mine.exe").unwrap_or_else(|| panic!("{id}: its row"));
@@ -1121,6 +1117,7 @@ mod tests {
                 letter: Some(String::from("E")),
                 languages: vec![String::from("EN00")],
                 mcu: None,
+                core: None,
                 ppm: String::from("x.e"),
                 content: String::from("x.ucp_e"),
                 nai: None,
@@ -1205,6 +1202,7 @@ mod tests {
                     letter: Some(String::from("E")),
                     languages: Vec::new(),
                     mcu: None,
+                    core: None,
                     ppm: String::from("x.e"),
                     content: String::new(),
                     nai: None,

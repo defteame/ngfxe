@@ -106,6 +106,7 @@ impl SetVariant {
             letter: Some(self.id.clone()),
             languages: self.languages(set).to_vec(),
             mcu: None,
+            core: None,
             ppm: laid.ppm.clone(),
             content: laid.ucp.clone(),
             nai: laid.nai.clone(),

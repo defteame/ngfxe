@@ -357,6 +357,7 @@ fn held_row(die: &str, s: &Stamp, path: &Path, roots: &Roots, con: &mut Console)
             letter: v.letter.clone(),
             languages: v.languages.clone(),
             mcu: None,
+            core: None,
             ppm: String::new(),
             content: String::new(),
             nai: None,

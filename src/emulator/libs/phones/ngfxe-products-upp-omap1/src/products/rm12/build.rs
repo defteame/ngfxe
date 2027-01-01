@@ -53,6 +53,7 @@ const LOADER: Fact<LoaderPin> = Fact::c(
             image: 0x02B0_0000,
             raw: 0x0550_0000,
         },
+        elsewhere: &[],
     },
     "ngfxe:ngfxe-fw extract of RM-12_DP_EMEA_v5.1.exe: the member beside the product codes' files [C:run]; the chip's \
      division from the loader's record in the engine's core RM12mPR4.10.0.c1u, 43 MiB of images over 85 MiB of the \
@@ -140,7 +141,16 @@ static PINS_V2_300: BuildPins = BuildPins {
         (ImageRole::Ape, "RM12mPR4.10.0.c1u"),
         (ImageRole::Ape, "RM12mPR4.10.0.V01"),
     ],
-    pack_digests: &[],
+    pack_digests: &[
+        Digest {
+            size: 27_552_553,
+            sha256: "5c218fe7797edc0cdfc5d5aa307c5aedbd1ce58240d6e9888866f2e9fb47296d",
+        },
+        Digest {
+            size: 786_521,
+            sha256: "4ae29f84d35f61d11a4cc97d2e1e493c38e7bcabab3bf71cad0dfd11dff77eff",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 2_396_144,

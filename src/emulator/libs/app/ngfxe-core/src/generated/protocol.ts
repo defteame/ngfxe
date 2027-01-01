@@ -3281,6 +3281,12 @@ members?: Array<FlashMember>,
  */
 without_variant?: Array<string>,
 /**
+ * The builds among [`FirmwareFile::builds`] of which it holds variants alone, without the phone's software: the
+ * package with that comes first and this one is its second installer ([`FileRole::VariantInstaller`]), whatever it
+ * is for its other builds (omitted when empty).
+ */
+without_software?: Array<string>,
+/**
  * The builds whose flash loader it holds, where their own package holds none: every build of another phone's
  * package ([`FileRole::LoaderPackage`]), and those of an archive that holds the phone's package and that one
  * (omitted when empty).

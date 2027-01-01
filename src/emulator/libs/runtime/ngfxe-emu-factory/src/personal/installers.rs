@@ -337,7 +337,7 @@ impl From<Package> for Packages {
 }
 
 /// A file a person gives: its name and its bytes.
-type Given = (String, Vec<u8>);
+pub(super) type Given = (String, Vec<u8>);
 
 /// A registered build's installers among a person's files ([`installers_of`]).
 pub struct Installers<'f> {
@@ -414,6 +414,17 @@ impl Installers<'_> {
     /// Whether the build is one of two installers.
     pub(super) fn of_two(&self) -> bool {
         self.build.pins.is_some_and(|p| p.variant_package.is_some())
+    }
+
+    /// Whether every file of the build's tested variant is here but a flash loader of another phone's package, in its
+    /// installer or unpacked, and each is the tested image's ([`packs_tested`]).
+    pub(super) fn has_tested(&self) -> bool {
+        let unpacked = |files: &Vec<Given>| {
+            packs_tested(self.build, |_, name| {
+                files.iter().find(|(n, _)| n == name).map(|(_, b)| b.clone())
+            })
+        };
+        self.main.is_some() && !self.others || self.files.as_ref().is_some_and(unpacked)
     }
 
     /// Whether the build's package is given unpacked, with no installer of it: its reference variant alone.
@@ -562,6 +573,11 @@ impl Installers<'_> {
 /// In words: the installer still to give, or none of the files is one of the build's.
 pub fn packages(r: &BuildRecipe, files: &[Given]) -> Result<(BuildRecipe, Packages), String> {
     let build = ngfxe_catalogue::ids::read_die_id(&r.build).build;
+    if super::engine::is_one(build)
+        && let Some(laid) = super::engine::laid(&r.build, files)
+    {
+        return laid;
+    }
     if let Some(i) = installers_of(build, files) {
         return i.laid(r.clone());
     }
@@ -603,6 +619,7 @@ mod tests {
                     members: &["other.ldr"],
                     digest,
                     area: ChipArea { image: 1, raw: 2 },
+                    elsewhere: &[],
                 },
                 files: Vec::new(),
             })),

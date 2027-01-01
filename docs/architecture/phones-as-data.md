@@ -258,9 +258,18 @@ version's package with the main image lacks a variant, the build's pins name a s
 medium with the maker's own flash loader takes that one file, by its digest, from another type's package where the
 type's own hold none (`PackageRule::loader`). A person's files are told apart by what they hold: that other package is
 known by the loader in it (`FileRole::LoaderPackage`), and a build without it says whose package is wanted, for what and
-its name (`ngfxe_emu_factory::personal`), in the same words in both apps and on the command line. The factory runs
-the lay procedure the product's package rule names (`PackageRule::procedure`): where in the flash each image goes, and
-which boots and factory commands the phone is run through, each stage an emulator session.
+its name (`ngfxe_emu_factory::personal`), in the same words in both apps and on the command line.
+
+A phone with an application engine (the 9500, the 7710) has its version from the engine: one modem's image goes with
+several of them. Its registered builds keep the ids their modems' versions gave them, a version no product lists is
+named by its engine's (`ra2-v5.22.1`), and an engine's version that is a registered build's is that build
+(`ngfxe_catalogue::engine`). The packages a person gives are read together (`ngfxe_fw_facade::package::Pool`), for a
+later one may hold variants whose core lies in an earlier one. Each product code names its edition's files, and the
+version is read from them. An edition that lacks a file says which, and which package is known to hold it
+(`LoaderPin::elsewhere`). The chip is divided as the core itself states, or else as the tested build's.
+
+The factory runs the lay procedure the product's package rule names (`PackageRule::procedure`): where in the flash each
+image goes, and which boots and factory commands the phone is run through, each stage an emulator session.
 
 | Procedure | For |
 |---|---|

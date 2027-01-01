@@ -656,9 +656,22 @@ pub struct LoaderPin {
     pub digest: Digest,
     /// What it divides an erased chip into before it writes one.
     pub area: ChipArea,
+    /// Of the files it writes and their modem's images, those some packages of the phone name and lack: each by its
+    /// name, with a package known to hold it. For a person's words alone ([`LoaderPin::holder`]): nothing is refused or
+    /// built by it.
+    pub elsewhere: &'static [(&'static str, &'static str)],
 }
 
 impl FactValue for LoaderPin {}
+
+impl LoaderPin {
+    /// A package of the phone known to hold the flash file `name`, which another of its packages names and lacks.
+    #[must_use]
+    pub fn holder(&self, name: &str) -> Option<&'static str> {
+        let of = self.elsewhere.iter().find(|(file, _)| file.eq_ignore_ascii_case(name));
+        of.map(|(_, package)| *package)
+    }
+}
 
 /// The image area of a chip a flash loader divides: what the loader is told once, before the first file.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -5,6 +5,7 @@
 
 use ngfxe_desc::{PackageRule, PmSource};
 
+use super::engine;
 use super::identify::{base, is_product_file};
 use super::installers::{installer_builds, installers_of, table_of};
 use crate::recipe::only_by_name;
@@ -19,7 +20,11 @@ use crate::variant::{LanguageFacts, Named, VariantRow};
 #[must_use]
 pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
     let name = base(name);
-    let registered = installer_builds(name, bytes).into_iter().filter_map(|id| {
+    let by_engine = engine::tables(&[(name.to_owned(), bytes.to_vec())]);
+    let others = installer_builds(name, bytes)
+        .into_iter()
+        .filter(|id| !engine::is_one(id));
+    let registered = others.filter_map(|id| {
         let (product, build) = crate::recipe::pinned(&id)?;
         let (entries, reference) = table_of(name, bytes, product, build).ok()?;
         Some(Offered {
@@ -39,7 +44,7 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
             reference,
         })
     });
-    registered.chain(unlisted).collect()
+    registered.chain(unlisted).chain(by_engine).collect()
 }
 
 /// The variants of `build` (a registered build's id, or one no product lists) in the installers among `files`: the
@@ -51,6 +56,9 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
 /// Of a build of two installers, in words: the one with the main image is not among them, or a table does not read.
 #[must_use]
 pub fn variants_of(build: &str, files: &[(String, Vec<u8>)]) -> Option<Result<Offered, String>> {
+    if engine::is_one(build) {
+        return engine::tables(files).into_iter().find(|o| o.build == build).map(Ok);
+    }
     if let Some(given) = installers_of(build, files).filter(|i| !i.is_unpacked()) {
         return match given.variants() {
             Err(_) if !given.of_two() => None,
@@ -189,10 +197,11 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
         return Err(crate::unlisted::no_build(build));
     }
     let rest: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, b)| !is_product_file(n, b)).cloned().collect();
-    // of a phone with an application engine the reference variant alone is built: no other is offered
-    let engine = crate::recipe::pinned(build)
-        .and_then(|(p, b)| only_by_name(p, b))
-        .is_some_and(|r| r.loader.is_some());
+    if engine::is_one(build)
+        && let Some(offers) = engine::offers(build, &rest)
+    {
+        return Ok(offers);
+    }
     if let Some(o) = variants_of(build, &rest).transpose()? {
         // without the reference variant, the one laid where nobody chooses comes first
         let product = crate::recipe::pinned(build)
@@ -205,7 +214,6 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
         return Ok(leads
             .into_iter()
             .chain(others)
-            .filter(|i| !engine || o.reference == Some(*i))
             .filter_map(|i| o.entries.get(i).map(|e| (i, e)))
             .map(|(i, e)| {
                 let reference = o.reference == Some(i);

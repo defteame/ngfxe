@@ -32,8 +32,10 @@ use ngfxe_fw_core::{Error, FormatId, NodeId, OpCtx, Source};
 
 use crate::Session;
 
+mod engine;
 mod variants;
 
+pub use engine::{Edition, EngineFile, Pool, number_of, stated_version};
 /// A language of a pack, as a variant's entry and `identify` name it (the tools' protocol's).
 pub use ngfxe_fw_proto::identify::LanguageFacts;
 use variants::Files;

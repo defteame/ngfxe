@@ -61,3 +61,8 @@ required-features = ["wd2"]
 [[test]]
 name = "unpacked"
 required-features = ["upp-omap1"]
+
+# the packages of the phones with an application engine, every version and edition of them
+[[test]]
+name = "engine_phones"
+required-features = ["upp-omap1"]

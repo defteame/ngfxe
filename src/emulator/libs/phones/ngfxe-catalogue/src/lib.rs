@@ -35,6 +35,7 @@ pub mod connectors;
 pub mod corrections;
 mod cstr;
 pub mod dsp;
+pub mod engine;
 pub mod face;
 pub mod fitted;
 pub mod hash;

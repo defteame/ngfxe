@@ -313,7 +313,10 @@ function givenFor(b: BuildSupport, role: FileRole, offered: readonly FirmwareFil
   const of = offered.filter((o) => o.builds.includes(b.build));
   // an archive of both installers, or a package that holds the tested variant too, is its second one as well
   const both = (o: FirmwareFile) => o.role === "installer" && !(o.without_variant ?? []).includes(b.build);
-  return of.find((o) => o.role === role) ?? (role === "variant_installer" ? of.find(both) : undefined) ?? null;
+  // a package of several versions may hold one of them without the phone's software: that one's second installer
+  const second = (o: FirmwareFile) => (o.without_software ?? []).includes(b.build);
+  if (role === "variant_installer") return of.find((o) => second(o) || o.role === role) ?? of.find(both) ?? null;
+  return of.find((o) => o.role === role && !second(o)) ?? null;
 }
 
 /** The card's rows for build `b` with the files `offered`; the installer's row stands for loose files where there is no
@@ -362,30 +365,37 @@ export function leftOut(b: BuildSupport, offered: readonly FirmwareFile[]): Firm
   return offered.find((f) => f.role === "product_file") ?? null;
 }
 
-/** The rows of the versions no build registers that the files `offered` name for model `product`, each once, in order.
- */
+/** The rows of the versions no build registers that the files `offered` name for model `product`, each once, in order:
+ *  of one several files name, the row of a file with the phone's software before that of a second installer. */
 export function unlistedOf(offered: readonly FirmwareFile[], product: string): BuildSupport[] {
   const out: BuildSupport[] = [];
   for (const m of offered.flatMap((f) => f.unlisted ?? [])) {
     if (m.product !== product) continue;
-    for (const b of m.builds) if (!out.some((x) => x.build === b.build)) out.push(b);
+    for (const b of m.builds) {
+      const at = out.findIndex((x) => x.build === b.build);
+      const had = out[at];
+      if (had === undefined) out.push(b);
+      else if (b.files.length < had.files.length) out[at] = b;
+    }
   }
   return out;
 }
 
 /** The files `offered` as build `b`'s card counts them: for an unregistered version (`b.trial` `not_tested`), a product
- *  file serving any registered build of its model (`model`) counts too, the build checking it. */
+ *  file serving any registered build of its model (`model`) counts too, the build checking it, and so does a package
+ *  with the flash loader one of them takes. */
 export function offeredFor(
   b: BuildSupport,
   offered: readonly FirmwareFile[],
   model: readonly string[],
 ): FirmwareFile[] {
   if (b.trial !== "not_tested") return [...offered];
-  return offered.map((f) =>
-    f.role === "product_file" && !f.builds.includes(b.build) && f.builds.some((x) => model.includes(x))
-      ? { ...f, builds: [...f.builds, b.build] }
-      : f,
-  );
+  const serves = (builds: readonly string[] | undefined) =>
+    builds !== undefined && !builds.includes(b.build) && builds.some((x) => model.includes(x));
+  return offered.map((f) => {
+    const product = f.role === "product_file" && serves(f.builds) ? { ...f, builds: [...f.builds, b.build] } : f;
+    return serves(f.loader_of) ? { ...product, loader_of: [...(f.loader_of ?? []), b.build] } : product;
+  });
 }
 
 function listed(names: readonly string[]): string {

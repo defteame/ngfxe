@@ -97,6 +97,9 @@ pub struct Variant {
     pub languages: Vec<String>,
     /// The main image's flash file, where the package names it per product code (RM-37's 04.40).
     pub mcu: Option<String>,
+    /// The core of a phone's application engine, whose variant is [`Variant::ppm`] and user disk [`Variant::content`];
+    /// `None` for every other phone's.
+    pub core: Option<String>,
     /// The language pack's flash file (a WD2 variant's: the variant, its language and operator pack).
     pub ppm: String,
     /// The content's flash file: a content pack, or a content image. Empty for a package that flashes none, and for a
@@ -118,6 +121,7 @@ impl Variant {
             letter: e.letter.clone(),
             languages: e.languages.iter().map(|l| l.name.clone()).collect(),
             mcu: e.mcu.clone(),
+            core: e.core.clone(),
             ppm: e.ppm.clone()?,
             content: e
                 .content
@@ -125,6 +129,14 @@ impl Variant {
                 .or_else(|| (e.complete || e.pack_id.is_some()).then(String::new))?,
             nai: e.nai.clone(),
         })
+    }
+
+    /// The files of a phone's application engine it lays, by name, in the order a flash loader writes them: the core,
+    /// the variant and, where it has one, the user disk. Empty for every other phone's.
+    #[must_use]
+    pub fn engine(&self) -> Vec<String> {
+        let files = self.core.iter().flat_map(|core| [core, &self.ppm, &self.content]);
+        files.filter(|f| !f.is_empty()).cloned().collect()
     }
 
     /// Its slug in a die id: its lowest product code (`0510960`), else `pack-<letter>` (`pack-e`)
@@ -392,6 +404,7 @@ mod tests {
             mcu: Some(String::from("main.000")),
             version: Some(String::from("01.00")),
             container: None,
+            core: None,
             ppm: Some(format!("pack.{letter}")),
             content: Some(String::from(content)),
             letter: Some(String::from(letter)),

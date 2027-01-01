@@ -116,7 +116,7 @@ pub fn build_package(
 pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
     let d = ngfxe_catalogue::ids::read_die_id(wanted);
-    let (mut pms, rest): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, b)| is_product_file(n, b));
+    let (mut pms, mut rest): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, b)| is_product_file(n, b));
     if !lay_of(d.build).is_none_or(crate::recipe::takes_product_file) {
         pms.clear();
     }
@@ -132,6 +132,12 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
             )));
         }
     };
+    // a phone with an application engine: its version's files are found in whatever was given
+    if super::engine::is_one(d.build)
+        && let Some(built) = build_engine_given(wanted, &mut rest, cache)
+    {
+        return built;
+    }
     // a version no build registers: its own recipe, by its product's package rule
     if crate::recipe::pinned(d.build).is_none() {
         return build_unlisted_given(wanted, pm.map(|(_, b)| b), rest, cache);
@@ -169,6 +175,22 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
         pm.map(|(_, b)| b),
         cache,
     )
+}
+
+/// [`build_given`] for a phone with an application engine, whose version's files `rest` holds; `None` where it holds
+/// none of them. They are out of `rest` as the build begins.
+fn build_engine_given(
+    wanted: &str,
+    rest: &mut Vec<(String, Vec<u8>)>,
+    cache: &dyn Host,
+) -> Option<Result<Built, FactoryError>> {
+    Some(match super::engine::laid(wanted, rest)? {
+        Err(why) => Err(FactoryError::failed(Stage::Inputs, why)),
+        Ok((r, packages)) => {
+            rest.clear();
+            build_package(&r, packages, None, cache)
+        }
+    })
 }
 
 /// The procedure the build `id` is laid by: a registered build's, or a version's no build registers.

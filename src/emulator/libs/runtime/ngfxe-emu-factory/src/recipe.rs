@@ -730,8 +730,8 @@ fn whole_pack(product: &'static Product, build: &'static Build, lib: &dyn Librar
 /// variant is the whole pack) with the variant's language pack and content, its die id `<build id>-<code>[-bare]`
 /// (`ngfxe_catalogue::ids::variant_die_id`), its title naming the variant, its trust [`Trust::Unverified`] and
 /// [`BuildRecipe::variant`] set. A `v` that lays the build's own packs gives the build's own recipe, field for field.
-/// `None` where the build has no recipe of the source, `v` has no slug, `v` names another main image (another build),
-/// or the build lays a NAI file and `v` has none.
+/// `None` where the build has no recipe of the source, `v` has no slug, `v` names another main image (another build; on
+/// a phone with an application engine the modem's is the variant's own), or the build lays a NAI file and `v` has none.
 #[must_use]
 pub fn for_variant(
     product: &'static Product,
@@ -740,7 +740,16 @@ pub fn for_variant(
     source: PmSource,
     lib: &dyn Library,
 ) -> Option<BuildRecipe> {
-    let base = base_of(product, build, source, lib).filter(|b| lays_main(b, v))?;
+    let base = base_of(product, build, source, lib)?;
+    if lays_engine(&base, v) {
+        return Some(base);
+    }
+    if base.loader.is_some() {
+        return of_engine(build, v, base);
+    }
+    if !lays_main(&base, v) {
+        return None;
+    }
     if v.ppm.eq_ignore_ascii_case(&base.ppm) && v.content.eq_ignore_ascii_case(&base.ucp) {
         return Some(base);
     }
@@ -756,7 +765,13 @@ pub(crate) fn for_another(
     source: PmSource,
     lib: &dyn Library,
 ) -> Option<BuildRecipe> {
-    let base = base_of(product, build, source, lib).filter(|b| lays_main(b, v))?;
+    let base = base_of(product, build, source, lib)?;
+    if base.loader.is_some() {
+        return of_engine(build, v, base);
+    }
+    if !lays_main(&base, v) {
+        return None;
+    }
     another(build, base, v)
 }
 
@@ -793,6 +808,35 @@ fn another(build: &Build, base: BuildRecipe, v: &Variant) -> Option<BuildRecipe>
         ucp: v.content.clone(),
         ppm: v.ppm.clone(),
         nai,
+        trust: Trust::Unverified,
+        variant: Some(v.clone()),
+        ..base
+    })
+}
+
+/// Whether the variant `v` names the files `base` lays on a phone with an application engine: the engine's and the
+/// modem's.
+fn lays_engine(base: &BuildRecipe, v: &Variant) -> bool {
+    let (files, mcu) = (v.engine(), v.mcu.as_deref());
+    base.loader.as_deref().is_some_and(|own| {
+        files.len() == own.files.len()
+            && files.iter().zip(&own.files).all(|(a, b)| a.eq_ignore_ascii_case(b))
+            && mcu.is_some_and(|m| m.eq_ignore_ascii_case(&base.mcu))
+    })
+}
+
+/// `base`, `build`'s own recipe on a phone with an application engine, with the variant `v`'s files of the engine in place
+/// of the base's, and the modem's image its product code names (one engine's version goes with several). `None` where `v`
+/// names no file of an engine's, or has no slug.
+fn of_engine(build: &Build, v: &Variant, base: BuildRecipe) -> Option<BuildRecipe> {
+    let own = base.loader.as_deref()?;
+    let files = v.engine();
+    let mcu = v.mcu.as_deref().filter(|_| !files.is_empty())?;
+    Some(BuildRecipe {
+        build: ngfxe_catalogue::ids::variant_die_id(build.id, Some(&v.slug()?), PmSource::ProductFile),
+        title: format!("{} · {}", base.title, v.name()),
+        mcu: String::from(mcu),
+        loader: Some(Box::new(Loader { files, ..own.clone() })),
         trust: Trust::Unverified,
         variant: Some(v.clone()),
         ..base
@@ -1190,6 +1234,7 @@ mod tests {
                 letter: None,
                 languages: Vec::new(),
                 mcu: None,
+                core: None,
                 ppm: reference.ppm.to_ascii_uppercase(),
                 content: reference.ucp.clone(),
                 nai: None,
@@ -1206,6 +1251,7 @@ mod tests {
                 letter: Some(String::from("Z")),
                 languages: vec![String::from("EN00"), String::from("UK00")],
                 mcu: Some(reference.mcu.clone()),
+                core: None,
                 ppm: String::from("pack.z"),
                 content: String::from("content.z"),
                 // a build that lays a NAI file lays the variant's own

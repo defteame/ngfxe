@@ -31,12 +31,14 @@
 //! its end first.
 
 mod build;
+mod engine;
 mod host;
 mod identify;
 mod installers;
 mod offers;
 
 pub use build::{Built, build, build_given, build_package};
+pub use engine::engine_recipe;
 pub use host::{PersonalHost, personal, without_product_file};
 pub use identify::{
     FileKind, Identified, MemberKind, SetMember, identify, identify_files, looks_like_package, unlisted_rows,

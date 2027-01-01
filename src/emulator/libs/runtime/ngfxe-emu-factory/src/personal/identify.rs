@@ -34,6 +34,9 @@ pub struct Identified {
     /// phone's package (role [`FileRole::LoaderPackage`]), and beside them those of an archive of the phone's package
     /// and that one. Empty for every other file.
     pub loader_of: Vec<String>,
+    /// The builds among [`Identified::builds`] of which it holds variants alone, whose phone's software another package
+    /// holds, each with that package's name where one is known. Empty for every other file.
+    pub without_software: Vec<(String, Option<String>)>,
     /// What it is by its content ([`FileKind`]).
     pub kind: FileKind,
 }
@@ -109,26 +112,20 @@ pub(super) fn base(path: &str) -> &str {
 }
 
 /// What the package opened as `root` of `s` holds of versions no build registers ([`crate::unlisted::in_package`]): its
-/// builds by their ids for the product's reference variant, described; or no build and no role, a version not built
-/// here named with the words a person reads in place of its build.
+/// builds by their ids for the product's reference variant, described. `None` where it holds none.
 fn unregistered(s: &Session, root: NodeId) -> Option<Identified> {
-    let (builds, stopped) = crate::unlisted::in_package(s, root);
-    let (role, what) = if !builds.is_empty() {
-        (
-            Some(FileRole::Installer),
-            format!("a data package installer ({})", untested_words(&builds)),
-        )
-    } else {
-        let (version, why) = stopped.first()?;
-        (None, format!("a data package installer ({version}). {why}"))
-    };
+    let builds = crate::unlisted::in_package(s, root);
+    if builds.is_empty() {
+        return None;
+    }
     Some(Identified {
-        role,
-        what,
+        role: Some(FileRole::Installer),
+        what: format!("a data package installer ({})", untested_words(&builds)),
         builds: builds.iter().map(Unlisted::id).collect(),
         members: Vec::new(),
         without_variant: Vec::new(),
         loader_of: Vec::new(),
+        without_software: Vec::new(),
         kind: FileKind::Unknown,
     })
 }
@@ -247,6 +244,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 members: Vec::new(),
                 without_variant: Vec::new(),
                 loader_of: Vec::new(),
+                without_software: Vec::new(),
                 kind: FileKind::Unknown,
             };
         }
@@ -265,6 +263,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 members: Vec::new(),
                 without_variant: Vec::new(),
                 loader_of: Vec::new(),
+                without_software: Vec::new(),
                 kind: FileKind::Unknown,
             }
         } else {
@@ -280,6 +279,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 members: Vec::new(),
                 without_variant: Vec::new(),
                 loader_of: Vec::new(),
+                without_software: Vec::new(),
                 kind: FileKind::Unknown,
             }
         };
@@ -289,6 +289,11 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
     let held = opened
         .as_ref()
         .map_or_else(Vec::new, |(s, root)| package_holds(s, *root, (name, bytes)));
+    if (bytes.starts_with(b"MZ") || is_archive(bytes))
+        && let Some(i) = engine_package(&[(name.to_owned(), bytes.to_vec())], &held)
+    {
+        return i;
+    }
     if held.is_empty() {
         if let Some(unregistered) = opened.as_ref().and_then(|(s, root)| unregistered(s, *root)) {
             return unregistered;
@@ -321,6 +326,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
             members: Vec::new(),
             without_variant: Vec::new(),
             loader_of: Vec::new(),
+            without_software: Vec::new(),
             kind: FileKind::Unknown,
         };
     }
@@ -332,13 +338,22 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
     if i.role == Some(FileRole::Installer)
         && let Some((s, root)) = &opened
     {
-        let (more, _) = crate::unlisted::in_package(s, *root);
+        let more = crate::unlisted::in_package(s, *root);
         if !more.is_empty() {
             i.what = format!("{}, and {}", i.what, untested_words(&more));
             i.builds.extend(more.iter().map(Unlisted::id));
         }
     }
     i
+}
+
+/// What the package `files`, which hold `held` of the registered builds, is where it is of a phone with an application
+/// engine ([`super::engine`]); `None` for every other phone's, and for one of them all.
+fn engine_package(files: &[(String, Vec<u8>)], held: &[(String, Holds)]) -> Option<Identified> {
+    if !held.iter().all(|(b, _)| super::engine::is_one(b)) {
+        return None;
+    }
+    super::engine::identify(files, held)
 }
 
 /// An installer that holds what `held` says of each build: the package with their main image, one of a build's two that
@@ -361,6 +376,7 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
             members: Vec::new(),
             without_variant: Vec::new(),
             loader_of: Vec::new(),
+            without_software: Vec::new(),
             kind: FileKind::Unknown,
         };
     }
@@ -400,6 +416,7 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
         members: Vec::new(),
         without_variant,
         loader_of,
+        without_software: Vec::new(),
         kind: FileKind::Unknown,
     }
 }
@@ -440,16 +457,25 @@ fn other(builds: &[String], pick: impl Fn(&BuildPins) -> Option<FilePin>) -> &'s
     pins.and_then(pick).map_or("another installer", |f| f.name)
 }
 
-/// The factory table's rows for the builds no product lists among `builds` (an identification's): each its model's
-/// row with that build alone, the file `name` in the installer's place ([`crate::unlisted::Unlisted::support`]). A host
-/// sends them beside a file (the protocol's `FirmwareFile.unlisted`) so a page can show the build's card.
+/// The factory table's rows for the builds no product lists among those of the file `name`, identified as `is`: each its
+/// model's row with that build alone, the file in the installer's place ([`crate::unlisted::Unlisted::support`]), or, where
+/// it lacks the phone's software, as the second installer beside the one with that. A host sends them beside a file (the
+/// protocol's `FirmwareFile.unlisted`) so a page can show the build's card.
 #[must_use]
-pub fn unlisted_rows(name: &str, builds: &[String]) -> Vec<crate::support::ModelSupport> {
-    builds
-        .iter()
-        .filter(|b| crate::recipe::pinned(b).is_none())
-        .filter_map(|b| Unlisted::by_id(b)?.support(base(name)))
-        .collect()
+pub fn unlisted_rows(name: &str, is: &Identified) -> Vec<crate::support::ModelSupport> {
+    let row = |b: &String| {
+        let u = Unlisted::by_id(b)?;
+        let Some((_, software)) = is.without_software.iter().find(|(of, _)| of == b) else {
+            return u.support(base(name));
+        };
+        let mut row = u.support(software.as_deref().unwrap_or("the installer with the phone's software"))?;
+        for b in &mut row.builds {
+            b.files.insert(1, support::variant_installer_file(base(name)));
+        }
+        Some(row)
+    };
+    let builds = is.builds.iter().filter(|b| crate::recipe::pinned(b).is_none());
+    builds.filter_map(row).collect()
 }
 
 /// What a folder `name` given whole is, its `files` each its path under the folder and its bytes: the installers in it,
@@ -470,6 +496,9 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         ..i
     };
     let held = installers_hold(&files);
+    if let Some(i) = engine_package(&files, &held) {
+        return within(i);
+    }
     if held.iter().any(|(_, h)| *h != Holds::Loader) {
         return within(installer_of(&held));
     }
@@ -499,6 +528,7 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         members: Vec::new(),
         without_variant: Vec::new(),
         loader_of: Vec::new(),
+        without_software: Vec::new(),
         kind: FileKind::Unknown,
     }
 }
@@ -555,6 +585,7 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
             members: Vec::new(),
             without_variant: Vec::new(),
             loader_of: Vec::new(),
+            without_software: Vec::new(),
             kind: FileKind::Unknown,
         });
     }
@@ -564,30 +595,16 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
             builds.push(b.clone());
         }
     }
-    // a main image of a version not built here: what a person reads in place of its build
-    let what = loose_words(&set, &members);
-    let stopped = set.members.iter().find_map(|m| match &m.what {
-        ngfxe_fw_facade::set::What::MainImage(i) => not_built(i),
-        _ => None,
-    });
     Some(Identified {
-        role: (stopped.is_none() || !builds.is_empty()).then_some(FileRole::FlashFile),
-        what: match stopped {
-            Some((_, why)) => format!("{what}. {why}"),
-            None => what,
-        },
+        role: Some(FileRole::FlashFile),
+        what: loose_words(&set, &members),
         builds,
         members,
         without_variant: Vec::new(),
         loader_of: Vec::new(),
+        without_software: Vec::new(),
         kind: FileKind::Unknown,
     })
-}
-
-/// The phone and version of the main image `i` with what a person reads of them, where that version is not built here
-/// ([`crate::unlisted::not_built`]).
-fn not_built(i: &ngfxe_fw_facade::set::MainImage) -> Option<(String, String)> {
-    crate::unlisted::not_built(i.product.as_deref()?, i.version.as_deref()?)
 }
 
 /// The reference variant's pack id of the build `build` for a member of `kind`: its language pack's letter, its
@@ -767,10 +784,6 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                         What::MainImage(i) if x.name == m.name => Some(i),
                         _ => None,
                     });
-                    // one not built here: named, its words after the whole description
-                    if let Some((phone, _)) = img.and_then(not_built) {
-                        return format!("the phone's software of the {phone} (its main image, a flash file)");
-                    }
                     // why a main image does not decrypt; or for one that does, the phone it states and why no firmware
                     // of it is built
                     let why = img

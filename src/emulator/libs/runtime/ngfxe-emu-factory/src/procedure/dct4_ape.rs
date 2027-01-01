@@ -39,7 +39,7 @@ use ngfxe_digest::sha256_hex;
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_proto::common::{DisplayId, HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, MediaOptions, SessionOptions};
-use ngfxe_emu_session::chip::{ChipFiles, LaidChip, lay_chip};
+use ngfxe_emu_session::chip::{ChipFiles, LaidChip, division, lay_chip};
 use ngfxe_emu_session::open::media::beside;
 use ngfxe_emu_session::{Frame, Session, SessionInputs};
 use ngfxe_fw_core::Limits;
@@ -53,7 +53,8 @@ use crate::inputs::{self, Files, Inputs, Members, Pmm};
 use crate::make::{self, Options, Say, Stages};
 use crate::recipe::{self, BuildRecipe, Library, Trust, installers};
 use crate::stages;
-use crate::stamp::{BringupStamp, FirstStart, Key, LayStamp, Stamp, fingerprint};
+use crate::stamp::{BringupStamp, Fingerprint, FirstStart, Key, LayStamp, Stamp, fingerprint};
+use crate::variant::Variant;
 
 /// The procedure's id (a package rule's `procedure`).
 pub const PROCEDURE: ProcedureId = ProcedureId("dct4-ape");
@@ -150,6 +151,16 @@ impl Engine {
         };
         self.files.iter().map(one).collect::<Vec<_>>().join(", ")
     }
+
+    /// The files of the variant `v` for its stamp, its language's and its user disk's: each one's size and SHA-256, of no
+    /// bytes for one it has not.
+    fn of_variant(&self, v: Option<&Variant>) -> (Fingerprint, Fingerprint) {
+        let of = |name: Option<&String>| {
+            let file = name.and_then(|n| self.files.iter().find(|(m, _)| m == n));
+            fingerprint(file.map_or(&[], |(_, b)| b))
+        };
+        (of(v.map(|v| &v.ppm)), of(v.map(|v| &v.content)))
+    }
 }
 
 /// `r`'s inputs: the modem's image, linked at the flash address `base`, the store of the records its rule makes, for
@@ -180,7 +191,11 @@ fn gather(r: &BuildRecipe, files: &Files, base: u32) -> Result<(Inputs, Engine),
         .collect::<Result<Vec<_>, _>>()?;
     let engine = Engine {
         loader: inputs::loader(r, files)?,
-        area: (l.pin.area.image, l.pin.area.raw),
+        // as the files themselves divide the chip; the pin's division for those that do not say
+        area: written
+            .iter()
+            .find_map(|(_, b)| division(b))
+            .unwrap_or((l.pin.area.image, l.pin.area.raw)),
         files: written,
     };
     let sectors =
@@ -193,7 +208,7 @@ fn gather(r: &BuildRecipe, files: &Files, base: u32) -> Result<(Inputs, Engine),
         ucp: Vec::new(),
         content_image: None,
         ppm: Vec::new(),
-        pack_files: (fingerprint(&[]), fingerprint(&[])),
+        pack_files: engine.of_variant(r.variant.as_ref()),
         ppm_at: None,
         ucp_at: None,
         nai: None,

@@ -22,7 +22,7 @@ use ngfxe_emu_factory::personal;
 #[must_use]
 pub fn firmware_file(path: String, name: String, size: u64, x: personal::Identified) -> FirmwareFile {
     // the versions no build registers among its builds, each its card's row, as the table is sent
-    let unlisted = personal::unlisted_rows(&name, &x.builds)
+    let unlisted = personal::unlisted_rows(&name, &x)
         .into_iter()
         .map(support::model)
         .collect();
@@ -35,6 +35,7 @@ pub fn firmware_file(path: String, name: String, size: u64, x: personal::Identif
         builds: x.builds,
         members: x.members.into_iter().map(member).collect(),
         without_variant: x.without_variant,
+        without_software: x.without_software.into_iter().map(|(b, _)| b).collect(),
         loader_of: x.loader_of,
         kind: Some(kind(x.kind)),
         unlisted,

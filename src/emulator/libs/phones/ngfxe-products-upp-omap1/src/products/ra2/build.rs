@@ -60,6 +60,22 @@ const LOADER: Fact<LoaderPin> = Fact::c(
             image: 0x0280_0000,
             raw: 0x0500_0000,
         },
+        elsewhere: &[
+            ("RA2_4441.352", "RA-2_dp_euro1_v_35_0_SW_04_44_01.exe"),
+            ("RA2n4441.c01", "RA-2_dp_euro1_v_35_0_SW_04_44_01.exe"),
+            ("RA2_4510.390", "RA-2_dp_emea_v_42_0_SW_04_51_00.exe"),
+            ("RA2n4510.c01", "RA-2_dp_emea_v_42_0_SW_04_51_00.exe"),
+            ("RA2n4510.l120", "RA-2_dp_emea_v_41_0_SW_04_51_00.exe"),
+            ("RA2n4510.u120", "RA-2_dp_emea_v_41_0_SW_04_51_00.exe"),
+            // named by version 43.0 of the package, whose successors name RA2_4515.3901 in its place
+            ("RA2_4515.390", "RA-2_v_44.0_CCS_emea.exe"),
+            ("RA2_5221.4900", "RA-2_v_43.0_CCS_MCU_5.22_emea.exe"),
+            ("RA2n5221.c01", "RA-2_v_43.0_CCS_MCU_5.22_emea.exe"),
+            ("RA2_5227.5501", "RA-2_v_44.0_CCS_emea.exe"),
+            ("RA2n5227.c01", "RA-2_v_44.0_CCS_emea.exe"),
+            ("RA2n6270.l01", "RA-2_EMEA_45.0_ccs.exe"),
+            ("RA2n6270.u01", "RA-2_EMEA_45.0_ccs.exe"),
+        ],
     },
     "ngfxe:ngfxe-fw extract of both packages: the member is the flashing tool's OMAP1510_TOSHIBAMDOCG3_7.adl, byte for \
      byte [C:run]; the chip's division from the loader's record in the engine's core RA2n5221.C01, 40 MiB of images \
@@ -153,7 +169,20 @@ static PINS_V4_55_01: BuildPins = BuildPins {
         (ImageRole::Ape, "RA2n5227.l01"),
         (ImageRole::Ape, "RA2n5227.u01"),
     ],
-    pack_digests: &[],
+    pack_digests: &[
+        Digest {
+            size: 32_080_057,
+            sha256: "4f2c36514132f0f11c4b0cf50c29fde8285cba45d9b4446c09036b418ce40a9c",
+        },
+        Digest {
+            size: 3_424_425,
+            sha256: "c7bbcbcbd73e56931bc620bb4cdb9fb97b047dc04831267578af32419bbfe48b",
+        },
+        Digest {
+            size: 229_433,
+            sha256: "7703c295e7ce38b322016f56943ceeb2b53c86f6faa1563ccfa485cf26b57209",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 2_407_820,

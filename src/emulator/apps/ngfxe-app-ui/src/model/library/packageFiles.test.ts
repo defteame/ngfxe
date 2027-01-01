@@ -533,6 +533,19 @@ describe("a version whose tested variant is in a second installer", () => {
     expect(neededFiles(B, [loose]).map((r) => [r.file.role, r.state])).toEqual([["installer", "needed"]]);
   });
 
+  it("takes a package of several versions for the second installer of the one whose software it lacks", () => {
+    const mixed: FirmwareFile = { ...FIRST, name: "mixed.exe", path: "mixed.exe", without_software: [B.build] };
+    expect(states([mixed])).toEqual([
+      ["needed", null],
+      ["added", "mixed.exe"],
+    ]);
+    expect(nextStep(neededFiles(B, [mixed]))).toBe("Add ab12_1.exe to build");
+    expect(states([mixed, { ...FIRST, without_variant: [] }])).toEqual([
+      ["added", "first.exe"],
+      ["added", "mixed.exe"],
+    ]);
+  });
+
   it("is said among the accepted files", () => {
     expect(BESIDE.variant_installer?.needed).toBe(
       "Its second installer, beside it: the tested variant is in that one.",
@@ -610,6 +623,20 @@ describe("a version whose flash loader is in another phone's package", () => {
     loader_of: [B.build],
   };
   const rows = (given: readonly FirmwareFile[]) => neededFiles(B, given);
+
+  it("finds the loader of a version no build registers where a registered one of its model takes it", () => {
+    const unlisted: BuildSupport = { ...B, build: "ab12-v9998", trial: "not_tested" };
+    const own: FirmwareFile = { ...OWN, builds: [unlisted.build] };
+    const given = offeredFor(unlisted, [own, OTHER], [B.build]);
+    expect(neededFiles(unlisted, given).map((r) => [r.state, r.given?.name])).toEqual([
+      ["added", "own.exe"],
+      ["added", "other.exe"],
+    ]);
+    // another model's loader is none of its
+    expect(nextStep(neededFiles(unlisted, offeredFor(unlisted, [own, OTHER], ["xy99-0100"])))).toBe(
+      "Add cd34_1.exe to build",
+    );
+  });
 
   it("waits for that package too, asked for by its usual name", () => {
     expect(rows([OWN]).map((r) => [r.state, r.words, r.add])).toEqual([

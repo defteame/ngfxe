@@ -289,6 +289,12 @@ pub struct FirmwareFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
     pub without_variant: Vec<String>,
+    /// The builds among [`FirmwareFile::builds`] of which it holds variants alone, without the phone's software: the
+    /// package with that comes first and this one is its second installer ([`FileRole::VariantInstaller`]), whatever it
+    /// is for its other builds (omitted when empty).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub without_software: Vec<String>,
     /// The builds whose flash loader it holds, where their own package holds none: every build of another phone's
     /// package ([`FileRole::LoaderPackage`]), and those of an archive that holds the phone's package and that one
     /// (omitted when empty).

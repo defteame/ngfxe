@@ -40,6 +40,7 @@ fn recipe(bytes: &[u8]) -> BuildRecipe {
                     image: 0x0100_0000,
                     raw: 0x0200_0000,
                 },
+                elsewhere: &[],
             },
             files: vec![String::from("main.c01"), String::from("main.l01")],
         })),

@@ -80,6 +80,9 @@ pub struct PackageVariant {
     pub version: Option<String>,
     /// The solid archive the main image lies in (`flashfiles.dpc`), where it lies in one.
     pub container: Option<String>,
+    /// The application engine's core, where the phone has an engine whose files the entry names ([`super::Pool`]): its
+    /// variant is then [`PackageVariant::ppm`], its user disk [`PackageVariant::content`].
+    pub core: Option<String>,
     /// The language pack's flash file (a WD2 variant's: the variant itself).
     pub ppm: Option<String>,
     /// The content pack's flash file; `None` for a package that flashes none, or that lacks the entry's
@@ -326,7 +329,7 @@ fn read_pack(
 }
 
 /// The product code no phone has: a package's own stand-in for the bench.
-const NO_CODE: &str = "0000000";
+pub(super) const NO_CODE: &str = "0000000";
 
 /// The key an entry is kept by: the files it lays, an application engine's last ([`engine_of`]).
 type Key = (Option<String>, Option<String>, Option<String>, Vec<String>);
@@ -631,6 +634,7 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
             mcu,
             version: b.version,
             container,
+            core: None,
             ppm,
             content,
             nai: b.nai,

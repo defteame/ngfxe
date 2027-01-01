@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The packages of a phone with an application engine (the 7710's, the 9500's), read together.
+//!
+//! Such a phone is flashed with its modem's image and the engine's files: the core, the variant and, on the 9500, the
+//! user disk. Each product code names them, by rule or whole (`[Flashing] ImageFile`, `[ProductInfo] AdspSwId`,
+//! `AdspCpId`, `AdspCp2Id`). What its packages do that the others' do not \[C:fw: every package of both phones held\]:
+//!
+//! - One version's files lie in several packages. A later package may hold variants alone, of a core an earlier one
+//!   holds (`RA-2_v_44.1_CCS_emea.exe`'s 42 of 05.22(07)). So whatever a person gives is read as one [`Pool`]: a file a
+//!   code names is the one nearest to it, in its own folder, its own package, then any other package.
+//! - One package holds several versions, each under its own codes, in folders of their own (the 7710's EMEA 4.0), and the
+//!   settings files lie beside the flash files, at the set's top with the flash files in a `.dpc`, or in the `.dpc`
+//!   too (`RA-2_v_43.7_CCS_emea.exe`).
+//! - An early code's file leaves the user disk out (`AdspCp2Id`), since a phone's update keeps its disk; the file that
+//!   restores the factory settings, `<code>_rfs.ini` beside it, names it. A new phone's disk is laid, so its name is
+//!   taken from there.
+//! - A package of variants alone may have no product-type file: another package's is read for it, the one that names
+//!   files these packages hold, else each code's own names are taken whole.
+//!
+//! An edition's version is its engine's, which each of the engine's files states in its image's head
+//! ([`stated_version`]): several engines go with one modem (4.03.0 and 4.10.0 with 2.300).
+//!
+//! Flash files no product code's file here names are editions too, by what they state: a variant with the core of its
+//! version, and the user disk and the modem's image that go with them by their names.
+
+use std::collections::{BTreeMap, VecDeque};
+
+use ngfxe_fmt_dp::ini::Ini;
+use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, is_code_file_name, product_type_file_name};
+use ngfxe_fmt_dp::resolve::{FlashSet, Folder, MissingReason, Target, TargetOutcome, VariantSelector, resolve};
+use ngfxe_fw_core::{Error, NodeId, OpCtx};
+
+use super::variants::{NO_CODE, PackageVariant, VariantRow};
+use super::{MAX_DEPTH, bytes, descends, last_segment};
+use crate::Session;
+
+/// A file an edition is laid from: its name as its product code gives it, and where it lies.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EngineFile {
+    /// Its name: the file's own where it is there, else the one the product code makes.
+    pub name: String,
+    /// The file; `None` where none of the packages holds it.
+    pub at: Option<NodeId>,
+}
+
+/// An edition of a phone's software: the product codes that lay the same files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edition {
+    /// Its rows, by product code ascending; none for flash files given without a product code's file.
+    pub rows: Vec<VariantRow>,
+    /// The modem's image; `None` where its product code names none.
+    pub modem: Option<EngineFile>,
+    /// The engine's files in the order a flashing writes them: the core, the variant, the user disk.
+    pub engine: Vec<EngineFile>,
+    /// The engine's version as its files state it ([`stated_version`]); `None` where none of them is there, or states
+    /// one.
+    pub version: Option<String>,
+}
+
+impl Edition {
+    /// Its files: the modem's image, then the engine's.
+    pub fn files(&self) -> impl Iterator<Item = &EngineFile> {
+        self.modem.iter().chain(&self.engine)
+    }
+
+    /// The names of the files the packages lack.
+    pub fn lacks(&self) -> impl Iterator<Item = &str> {
+        self.files().filter(|f| f.at.is_none()).map(|f| f.name.as_str())
+    }
+
+    /// Whether it can be laid: a modem's image, a core and a variant, and every file it names there.
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        self.modem.is_some() && self.engine.len() > 1 && self.lacks().next().is_none()
+    }
+
+    /// It as an entry of a package's table of variants: its engine's core, its variant in the language pack's place, its
+    /// user disk in the content's.
+    #[must_use]
+    pub fn entry(&self) -> PackageVariant {
+        let engine = |i: usize| self.engine.get(i).map(|f| f.name.clone());
+        PackageVariant {
+            code: self.rows.first().map(|r| r.code.clone()),
+            rows: self.rows.clone(),
+            mcu: self.modem.as_ref().map(|f| f.name.clone()),
+            version: self.version.clone(),
+            container: None,
+            core: engine(0),
+            ppm: engine(1),
+            content: engine(2),
+            nai: None,
+            letter: engine(1).and_then(|n| number_of(&n).map(str::to_owned)),
+            pack_id: None,
+            languages: Vec::new(),
+            content_files: None,
+            complete: self.is_whole(),
+        }
+    }
+}
+
+/// The number of a variant's or a user disk's file, which the two of one edition share: the digits its name ends with
+/// (`16` of `RA2n5227.l16`, of `RM12mPR4.10.0.V16`).
+#[must_use]
+pub fn number_of(name: &str) -> Option<&str> {
+    let (_, ending) = name.rsplit_once('.')?;
+    let number = ending.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    (number.len() < ending.len() && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(number)
+}
+
+/// A file of a [`Pool`].
+struct Held {
+    name: String,
+    node: NodeId,
+    /// The folder it lies in, by its path.
+    folder: String,
+    /// Which of the packages it is of; `None` for a file given by itself.
+    package: Option<usize>,
+}
+
+/// The files of everything a person gives, read as one: each package's through its transport containers and folders,
+/// and those given by themselves.
+pub struct Pool {
+    all: Vec<Held>,
+}
+
+impl Pool {
+    /// The pool of what was given: each opened file by the path it was given under.
+    ///
+    /// # Errors
+    /// What walking a package fails with.
+    pub fn of(s: &Session, given: &[(String, NodeId)], ctx: &OpCtx<'_>) -> Result<Pool, Error> {
+        let mut all = Vec::new();
+        for (i, (path, root)) in given.iter().enumerate() {
+            let (folder, name) = path.rsplit_once(['/', '\\']).unwrap_or(("", path));
+            let itself = || Held {
+                name: name.to_owned(),
+                node: *root,
+                folder: folder.to_owned(),
+                package: None,
+            };
+            let opens = descends(s, *root, 1, name, ctx);
+            let held = if opens { files_of(s, *root, i, ctx)? } else { Vec::new() };
+            if held.is_empty() {
+                all.push(itself());
+            }
+            all.extend(held);
+        }
+        Ok(Pool { all })
+    }
+
+    /// The files named `name` (ASCII case-insensitive).
+    pub fn named<'p>(&'p self, name: &'p str) -> impl Iterator<Item = NodeId> + 'p {
+        let of = self.all.iter().filter(move |h| h.name.eq_ignore_ascii_case(name));
+        of.map(|h| h.node)
+    }
+
+    /// The file named `name` nearest to the folder `folder` of the package `package`.
+    fn nearest(&self, name: &str, folder: &str, package: Option<usize>) -> Option<&Held> {
+        let named = self.all.iter().filter(|h| h.name.eq_ignore_ascii_case(name));
+        named.min_by_key(|h| (h.package != package || h.folder != folder, h.package != package))
+    }
+
+    /// The editions of the product `designator` (`"RA-2"`) these files make, by their lowest product codes. A code that
+    /// two packages give for one version is the first whole one's. One whose files are not all there is an edition
+    /// still, which names what it lacks ([`Edition::lacks`]); one of whose engine no file is there is none.
+    pub fn editions(&self, s: &Session, designator: &str) -> Vec<Edition> {
+        let mut out = self.coded(s, designator);
+        state_versions(s, &mut out);
+        out.retain(|e| e.version.is_some());
+        if out.is_empty() {
+            out = self.stated(s, designator);
+        }
+        one_of_each_code(&mut out);
+        out
+    }
+
+    /// The editions the product codes' files name.
+    fn coded(&self, s: &Session, designator: &str) -> Vec<Edition> {
+        let type_file = product_type_file_name(designator);
+        let types: Vec<(&Held, ProductTypeIni)> = self
+            .all
+            .iter()
+            .filter(|h| h.name.eq_ignore_ascii_case(&type_file))
+            .filter_map(|h| Some((h, read(s, h, ProductTypeIni::from_ini)?)))
+            // its own spelling of the type (`RA_2` beside the codes' `RA-2`) tells no code from another's
+            .map(|(h, t)| (h, ProductTypeIni { product_type: None, ..t }))
+            .collect();
+        let whole_names = whole_names();
+        let folder = Folder::new(self.all.iter().map(|h| h.name.clone()));
+        let mut out: BTreeMap<Vec<String>, Edition> = BTreeMap::new();
+        for h in self.all.iter().filter(|h| is_code_file_name(&h.name)) {
+            let Some(code) = h.name.get(..7).filter(|c| *c != NO_CODE) else {
+                continue;
+            };
+            let Some(ini) = self.code_of(s, h) else { continue };
+            if !ini.product_type.as_deref().is_some_and(|p| is_same_type(p, designator)) {
+                continue;
+            }
+            // the product-type file nearest to the code whose rules name files that are there
+            let mut near: Vec<&(&Held, ProductTypeIni)> = types.iter().collect();
+            near.sort_by_key(|(t, _)| (t.package != h.package || t.folder != h.folder, t.package != h.package));
+            let rules = near
+                .iter()
+                .map(|(_, t)| t)
+                .chain(whole_names.iter().filter(|_| types.is_empty()));
+            let sel = VariantSelector::Code(code.to_owned());
+            let sets = rules.map(|t| resolve(t, Some(&ini), &sel, &folder));
+            let Some(set) = sets.min_by_key(lacking) else { continue };
+            if set.mcu.outcome == TargetOutcome::Missing(MissingReason::CodeNotForType) {
+                continue;
+            }
+            let file = |t: &Target| {
+                let name = t.file.as_deref().or(t.expected.as_deref())?;
+                // a rule that is the code's id alone names nothing for a code that gives none (the 7710's user disk)
+                if name.bytes().all(|b| b == b'?') {
+                    return None;
+                }
+                let held = self.nearest(last_segment(name), &h.folder, h.package);
+                Some(EngineFile {
+                    name: held.map_or_else(|| name.to_owned(), |h| h.name.clone()),
+                    at: held.map(|h| h.node),
+                })
+            };
+            let engine: Vec<EngineFile> = set.adsp.iter().filter_map(file).collect();
+            let modem = file(&set.mcu);
+            let key = modem
+                .iter()
+                .chain(&engine)
+                .map(|f| format!("{}:{:?}", f.name.to_ascii_lowercase(), f.at))
+                .collect();
+            let e = out.entry(key).or_insert_with(|| Edition {
+                rows: Vec::new(),
+                modem,
+                engine,
+                version: None,
+            });
+            if !e.rows.iter().any(|r| r.code == code) {
+                e.rows.push(VariantRow {
+                    code: code.to_owned(),
+                    group: ini.description,
+                });
+            }
+        }
+        out.into_values().collect()
+    }
+
+    /// The product code's file `h`, its user disk named by the file of its factory settings where its own names none.
+    fn code_of(&self, s: &Session, h: &Held) -> Option<ProductCodeIni> {
+        let mut code = read(s, h, ProductCodeIni::from_ini)?;
+        if code.adsp_ids.iter().any(Option::is_none) {
+            let rfs = format!("{}_rfs.ini", h.name.get(..7)?);
+            let beside = self.nearest(&rfs, &h.folder, h.package);
+            let beside = beside.filter(|f| f.folder == h.folder && f.package == h.package);
+            if let Some(whole) = beside.and_then(|f| read(s, f, ProductCodeIni::from_ini)) {
+                for (id, other) in code.adsp_ids.iter_mut().zip(whole.adsp_ids) {
+                    *id = id.take().or(other);
+                }
+            }
+        }
+        Some(code)
+    }
+
+    /// The editions of flash files no product code's file names: each variant, with the core of its version, the
+    /// user disk of its number and the modem's image that go with them by their names. The files are `designator`'s by
+    /// the start of their names, as its packages spell it (`RA2n5227.c01`, `RM12mPR4.10.0.c1u`) \[C:fw\].
+    fn stated(&self, s: &Session, designator: &str) -> Vec<Edition> {
+        let start: String = designator.chars().filter(char::is_ascii_alphanumeric).collect();
+        let of_type = |h: &&Held| {
+            let rest = h.name.get(start.len()..).and_then(|r| r.chars().next());
+            let same = h
+                .name
+                .get(..start.len())
+                .is_some_and(|n| n.eq_ignore_ascii_case(&start));
+            same && rest.is_some_and(|c| !c.is_ascii_digit()) && h.name.contains('.') && !is_settings(&h.name)
+        };
+        let files: Vec<(&Held, Is)> = self
+            .all
+            .iter()
+            .filter(of_type)
+            .filter_map(|h| Some((h, what_is(&bytes(s, h.node).ok()?))))
+            .collect();
+        let of = |kind: fn(&Is) -> bool| files.iter().filter(move |(_, is)| kind(is)).collect::<Vec<_>>();
+        let cores = of(|is| matches!(is, Is::Core(_)));
+        let disks = of(|is| matches!(is, Is::UserDisk));
+        let modems = of(|is| matches!(is, Is::NoEngineFile));
+        let held = |h: &Held| EngineFile {
+            name: h.name.clone(),
+            at: Some(h.node),
+        };
+        let lacking = |name: String| EngineFile { name, at: None };
+        let mut out = Vec::new();
+        for (v, is) in &files {
+            let Is::Variant { version, disk } = is else { continue };
+            let stem = v.name.rsplit_once('.').map_or(v.name.as_str(), |(stem, _)| stem);
+            let same_stem = |n: &str| n.rsplit_once('.').is_some_and(|(x, _)| x.eq_ignore_ascii_case(stem));
+            // the core of its name, else the only one of its version
+            let of_version: Vec<_> = cores
+                .iter()
+                .filter(|(_, c)| matches!(c, Is::Core(x) if x == version))
+                .collect();
+            let named = of_version.iter().find(|(h, _)| same_stem(&h.name));
+            let core = named.or(of_version.first().filter(|_| of_version.len() == 1));
+            let mut engine = vec![
+                core.map_or_else(|| lacking(format!("{stem}.c01")), |(h, _)| held(h)),
+                held(v),
+            ];
+            if *disk {
+                let number = number_of(&v.name);
+                let its = disks
+                    .iter()
+                    .find(|(h, _)| same_stem(&h.name) && number_of(&h.name) == number);
+                let name = || format!("{stem}.u{}", number.unwrap_or_default());
+                engine.push(its.map_or_else(|| lacking(name()), |(h, _)| held(h)));
+            }
+            // the modem's image that carries the engine's number in its name, else the only one
+            let digits = |n: &str| {
+                n.chars()
+                    .skip(start.len())
+                    .filter(char::is_ascii_digit)
+                    .collect::<String>()
+            };
+            let number = digits(stem);
+            let its = modems
+                .iter()
+                .find(|(h, _)| !number.is_empty() && digits(&h.name).starts_with(&number));
+            let modem = its
+                .or(modems.first().filter(|_| modems.len() == 1))
+                .map(|(h, _)| held(h));
+            out.push(Edition {
+                rows: Vec::new(),
+                modem,
+                engine,
+                version: Some(version.clone()),
+            });
+        }
+        out
+    }
+}
+
+/// The rules of a package with no product-type file: each code names its files whole.
+fn whole_names() -> Option<ProductTypeIni> {
+    let rules = b"[Flashing]\nImageFile=NONE\nAdspFile=?\nAdspCpFile=?\nAdspCp2File=?\n";
+    ProductTypeIni::from_ini(&Ini::parse(rules))
+}
+
+/// Every file under `root`, the package `package`, through its transport containers and folders.
+fn files_of(s: &Session, root: NodeId, package: usize, ctx: &OpCtx<'_>) -> Result<Vec<Held>, Error> {
+    let mut out = Vec::new();
+    let mut q = VecDeque::from([(root, 0usize)]);
+    while let Some((n, depth)) = q.pop_front() {
+        let path = s.path_of(n)?;
+        let path = path.as_str();
+        if depth <= MAX_DEPTH && descends(s, n, depth, path, ctx) {
+            // one this build cannot open is passed over, as `find` does
+            if let Ok(kids) = s.children(n, ctx) {
+                q.extend(kids.iter().map(|k| (*k, depth.saturating_add(1))));
+            }
+        } else if depth > 0 && s.node(n)?.source.is_some() {
+            let name = last_segment(path);
+            out.push(Held {
+                name: name.to_owned(),
+                node: n,
+                folder: path.strip_suffix(name).unwrap_or_default().to_owned(),
+                package: Some(package),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Whether `a` and `b` are one type designator, whatever stands between its letters and its number (`RA_2`, `RA-2`).
+fn is_same_type(a: &str, b: &str) -> bool {
+    let plain = |t: &str| {
+        t.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase())
+            .collect::<String>()
+    };
+    plain(a) == plain(b)
+}
+
+/// Whether `name` is a settings file's, or a product profile's, which a package keeps beside its flash files.
+fn is_settings(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [".ini", ".pp", ".txt", ".pm", ".adl"]
+        .iter()
+        .any(|e| lower.ends_with(e))
+}
+
+/// The settings file `h`, read by `of`.
+fn read<T>(s: &Session, h: &Held, of: impl Fn(&Ini) -> Option<T>) -> Option<T> {
+    of(&Ini::parse(&bytes(s, h.node).ok()?))
+}
+
+/// How many files of `set` a phone's lay needs are not there.
+fn lacking(set: &FlashSet) -> usize {
+    let engine = set.adsp.iter().filter(|t| t.file.is_none()).count();
+    engine.saturating_add(usize::from(set.mcu.file.is_none()))
+}
+
+/// Each edition's version, from its core where that is there, else from another of its files. A core is read once, and
+/// of the editions whose core is not there one file alone.
+fn state_versions(s: &Session, editions: &mut [Edition]) {
+    let mut known: BTreeMap<String, String> = BTreeMap::new();
+    for e in editions.iter_mut().filter(|e| e.version.is_none()) {
+        let Some(core) = e.engine.first() else { continue };
+        if e.engine.iter().all(|f| f.at.is_none()) {
+            continue;
+        }
+        let key = format!("{}:{:?}", core.name.to_ascii_lowercase(), core.at);
+        let of = |f: &EngineFile| stated_version(&bytes(s, f.at?).ok()?);
+        e.version = known.get(&key).cloned().or_else(|| e.engine.iter().find_map(of));
+        if let Some(v) = &e.version {
+            known.insert(key, v.clone());
+        }
+    }
+}
+
+/// Leaves each product code of a version in one edition, the first whole one that has it; the editions by their lowest
+/// codes.
+fn one_of_each_code(editions: &mut Vec<Edition>) {
+    editions.sort_by_key(|e| !e.is_whole());
+    let mut seen: Vec<(Option<String>, String)> = Vec::new();
+    for e in editions.iter_mut() {
+        let version = e.version.clone();
+        let coded = !e.rows.is_empty();
+        e.rows.retain(|r| {
+            let row = (version.clone(), r.code.clone());
+            let new = !seen.contains(&row);
+            if new {
+                seen.push(row);
+            }
+            new
+        });
+        e.rows.sort_by(|a, b| a.code.cmp(&b.code));
+        if coded && e.rows.is_empty() {
+            e.engine.clear();
+        }
+    }
+    editions.retain(|e| !e.engine.is_empty());
+    editions.sort_by(|a, b| a.rows.first().map(|r| &r.code).cmp(&b.rows.first().map(|r| &r.code)));
+}
+
+/// The header of a file's record before its data, and the byte each starts with.
+const RECORD: (usize, u8) = (16, 0x28);
+/// What an image's head begins with, little-endian, and where it states its version.
+const IMAGE: (u32, core::ops::Range<usize>) = (0x9912_3456, 0x24..0x38);
+/// The partitions of an engine's chip that tell its files apart: the core's system, a variant's language, and a user
+/// disk, which a 7710's core and variant hold too \[C:fw: every engine file of both phones\].
+const SYSTEM: u8 = 0x02;
+const LANGUAGE: u8 = 0x03;
+const USER_DISK: u8 = 0xF1;
+
+/// What a flash file is of an engine's, by its images.
+enum Is {
+    /// A core of this version.
+    Core(String),
+    /// A variant of this version, and whether a user disk of its own goes with it.
+    Variant { version: String, disk: bool },
+    /// A user disk.
+    UserDisk,
+    /// None of them.
+    NoEngineFile,
+}
+
+/// What the flash file `file` is.
+fn what_is(file: &[u8]) -> Is {
+    let mut disk = false;
+    for (partition, data) in images(file) {
+        match (partition, text_of(data).and_then(version_in)) {
+            (SYSTEM, Some(version)) => return Is::Core(version),
+            // the 9500's, which states its version as `05.22(07)`, has its user disk apart
+            (LANGUAGE, Some(version)) => {
+                let disk = version.contains('(');
+                return Is::Variant { version, disk };
+            }
+            (USER_DISK, _) => disk = true,
+            _ => {}
+        }
+    }
+    if disk { Is::UserDisk } else { Is::NoEngineFile }
+}
+
+/// The images of an engine's flash file: each its partition and its data; none for a file of another form.
+fn images(file: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
+    let head = file.get(1..5).and_then(|b| b.try_into().ok()).map(u32::from_be_bytes);
+    let mut rest = head
+        .and_then(|n| file.get((n as usize).checked_add(5)?..))
+        .unwrap_or_default();
+    core::iter::from_fn(move || {
+        let (head, data) = rest
+            .split_at_checked(RECORD.0)
+            .filter(|(h, _)| h.first() == Some(&RECORD.1))?;
+        let len = u32::from_be_bytes(head.get(8..12)?.try_into().ok()?) as usize;
+        let (data, next) = data.split_at_checked(len)?;
+        rest = next;
+        Some((*head.get(6)?, data))
+    })
+}
+
+/// The text an image's head states it is by; `None` for data that begins no image.
+fn text_of(data: &[u8]) -> Option<&str> {
+    let text = data
+        .strip_prefix(&IMAGE.0.to_le_bytes())
+        .and_then(|_| data.get(IMAGE.1))?;
+    core::str::from_utf8(text.split(|b| *b == 0).next()?).ok()
+}
+
+/// The version an engine's flash file states in the head of its image, a core's system or a variant's language: `4.10.0`
+/// of `V4.10.0 0538 RM-12`, `05.22(07)` of `001C03110505.22(07)` (a number, what the image is, its date, its version)
+/// \[C:fw: every core and variant of both phones\]. The letter of a region's core (`Vc4.58.0`: China's) is no part of it:
+/// its product codes tell its editions apart. `None` for a file that holds neither.
+#[must_use]
+pub fn stated_version(file: &[u8]) -> Option<String> {
+    match what_is(file) {
+        Is::Core(version) | Is::Variant { version, .. } => Some(version),
+        Is::UserDisk | Is::NoEngineFile => None,
+    }
+}
+
+/// The version in an image's own text ([`stated_version`]).
+fn version_in(text: &str) -> Option<String> {
+    let version = if let Some(rest) = text.strip_prefix('V') {
+        let rest = rest.trim_start_matches(|c: char| c.is_ascii_lowercase());
+        rest.split(' ').next()?
+    } else {
+        let (number, rest) = text.split_at_checked(3)?;
+        let (kind, rest) = rest.split_at_checked(1)?;
+        let (date, version) = rest.split_at_checked(6)?;
+        let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
+        if !digits(number) || !digits(date) || digits(kind) {
+            return None;
+        }
+        version
+    };
+    let plain = |b: u8| b.is_ascii_digit() || b".()".contains(&b);
+    (version.contains('.') && version.bytes().all(plain)).then(|| version.to_owned())
+}
