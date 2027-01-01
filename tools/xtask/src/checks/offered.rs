@@ -180,7 +180,7 @@ fn findings(p: &Places, offered: &[Phone], held: &[Phone]) -> Vec<String> {
         (
             "the guide to running ngfxe",
             &p.running,
-            format!("the firmware builds of {n} phones"),
+            format!("the firmware Nokia made for its {n} phones"),
         ),
     ] {
         if !has(text, &words) {
