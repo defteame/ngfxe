@@ -322,3 +322,35 @@ fn the_files_of_any_version_unpacked_offer_what_their_package_does() {
          for (the main flash file)"
     );
 }
+
+/// The loose files of another type of a Symbian phone, which shares its main image, are that type's by what their
+/// variants state; beside the phone's own variant they are left out.
+#[test]
+fn the_variants_of_another_type_are_not_the_phone_s() {
+    let lines = |t: &'static str| ["V 4.0998.2", "01-10-04", t, "(c)NMP"];
+    let core = syn::core_named(0x5252, &lines("RH-51"));
+    let pack = |id: &str, t: &'static str| {
+        let v = syn::variant_named(&core, 0x43, (id, &[1, 2]), &lines(t));
+        (format!("x.{id}"), v.file)
+    };
+    let main = ("x.C1".to_owned(), core.file.clone());
+    let words = "the Nokia 7610b (RH-52) V 4.0998.2. ngfxe has another type of this phone, the RH-51.";
+    let i = personal::identify_files("a folder", vec![main.clone(), pack("43", "RH-52"), pack("44", "RH-52")]);
+    assert_eq!(
+        (i.role, i.builds.len(), i.what),
+        (None, 0, format!("the files of a data package of {words}"))
+    );
+    let both = vec![main, pack("43", "RH-52"), pack("02", "RH-51")];
+    let i = personal::identify_files("a folder", both.clone());
+    assert_eq!(i.builds, ["rh51-v4.0998.2"], "{}", i.what);
+    let offers = personal::offers("rh51-v4.0998.2", &both).expect("its own variant");
+    assert_eq!(
+        offers.iter().map(|o| o.letter.as_deref()).collect::<Vec<_>>(),
+        [Some("02")]
+    );
+    assert_eq!(
+        personal::identify("x.43", &pack("43", "RH-52").1).what,
+        "a language pack (pack 43, 2 languages) of the Nokia 7610b (RH-52). ngfxe has another type of this phone, the \
+         RH-51."
+    );
+}

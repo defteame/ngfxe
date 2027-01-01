@@ -184,8 +184,12 @@ fn a_variant_is_read_as_its_extension_rom() {
         Some(VariantFacts {
             id: Some(String::from("26")),
             languages: vec![1, 3, 157],
+            product: None,
         })
     );
+    let named = syn::variant_named(&c, 7, ("26", &[1]), &["V 1.0001.1", "01-02-09", "XW-01"]);
+    let facts = variant_facts(&file(&named.file)).unwrap().unwrap();
+    assert_eq!(facts.product.as_deref(), Some("XW-01"));
     assert_eq!(
         variant_facts(&file(&c.file)).unwrap(),
         None,

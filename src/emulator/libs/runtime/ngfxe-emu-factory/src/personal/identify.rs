@@ -886,6 +886,10 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                     What::LanguagePack(l) if x.name == m.name => {
                         l.product.as_deref().map(|d| (d, l.version.as_deref()))
                     }
+                    What::SymbianVariant(v) if x.name == m.name => {
+                        let other = |d: &&str| !crate::unlisted::models(d);
+                        v.product.as_deref().filter(other).map(|d| (d, None))
+                    }
                     _ => None,
                 });
                 let of = match (&firmware, stated) {

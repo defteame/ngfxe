@@ -236,10 +236,23 @@ fn resources(languages: &[u16]) -> Vec<(String, Vec<u8>)> {
 /// A variant of `core` whose `lang.txt` holds `id` and whose resources are in `languages`, its other bytes from `seed`.
 #[must_use]
 pub fn variant(core: &Core, seed: u64, id: &str, languages: &[u16]) -> Variant {
+    variant_with(core, seed, (id, languages), None)
+}
+
+/// [`variant`] whose extension ROM also holds a version file of `lines`, as [`core_named`]'s ROM does: a variant states
+/// its phone's type there.
+#[must_use]
+pub fn variant_named(core: &Core, seed: u64, (id, languages): (&str, &[u16]), lines: &[&str]) -> Variant {
+    variant_with(core, seed, (id, languages), Some(version_text(lines)))
+}
+
+/// A variant of `core`, with the version file `sw` where given.
+fn variant_with(core: &Core, seed: u64, (id, languages): (&str, &[u16]), sw: Option<Vec<u8>>) -> Variant {
     let mut r = Rng::seeded(seed);
     let (time, checksum) = (CORE_TIME + 1 + u64::from(r.u16()), r.u64() as u32);
     let lang: Vec<u8> = id.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let mut files: Vec<(String, Vec<u8>)> = vec![(String::from("System/Versions/lang.txt"), lang)];
+    files.extend(sw.map(|sw| (SW_TXT.to_owned(), sw)));
     files.extend(resources(languages));
     let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
     let extension = ext_rom_eka1(EXT_VIRT, time, checksum, &refs);

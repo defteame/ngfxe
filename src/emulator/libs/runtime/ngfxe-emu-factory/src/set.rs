@@ -31,7 +31,7 @@ use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::version_text;
 use ngfxe_desc::{Build, Fact, ImageRole, PackageRule, Product, SwVersion};
 use ngfxe_fw_facade::package::LanguageFacts;
-use ngfxe_fw_facade::set::{MainImage, Member, Set, What};
+use ngfxe_fw_facade::set::{MainImage, Member, Set, SymbianVariant, What};
 
 use crate::inputs::Package;
 use crate::recipe::{BuildRecipe, NoLibrary, content_role, of_or_by_name, recipes};
@@ -310,6 +310,13 @@ fn build_id(f: &Found) -> Option<String> {
         .or_else(|| f.unlisted.map(|u| u.id()))
 }
 
+/// Whether the variant `v` states another type of a phone this build models: the phone it is laid in would be that type.
+fn of_another(v: &SymbianVariant) -> bool {
+    v.product
+        .as_deref()
+        .is_some_and(|t| crate::unlisted::another_type(t).is_some())
+}
+
 /// The main images of `set`, each matched to the catalogue with its packs and settings.
 #[must_use]
 pub fn found(set: &Set) -> Vec<Found> {
@@ -360,7 +367,7 @@ pub fn found(set: &Set) -> Vec<Found> {
         let languages = (0..set.members.len())
             .filter(|&j| match set.members.get(j).map(|m| &m.what) {
                 Some(What::LanguagePack(l)) => its_own(&l.product, &l.version),
-                Some(What::SymbianVariant(v)) => v.rom.is_some() && v.rom == img.rom,
+                Some(What::SymbianVariant(v)) => v.rom.is_some() && v.rom == img.rom && !of_another(v),
                 _ => false,
             })
             .collect();
@@ -415,14 +422,16 @@ pub fn found(set: &Set) -> Vec<Found> {
     out
 }
 
-/// Whose package the files of `set` are, where its product-type files say that it is of another type of the phone each of
-/// its main images states ([`crate::unlisted::why_not`]'s words). The types of one phone can share a main image, and
-/// their packs lay another phone than the product's; a set with no such file, or with the product's own, says nothing.
+/// Whose package the files of `set` are, where its product-type files, or its Symbian variants, say that it is of another
+/// type of the phone each of its main images states ([`crate::unlisted::why_not`]'s words). The types of one phone can
+/// share a main image, and their packs lay another phone than the product's; a set with no such file, or with one of the
+/// product's own, says nothing.
 #[must_use]
 pub fn of_another_type(set: &Set) -> Option<String> {
     let stated = || {
         set.members.iter().filter_map(|m| match &m.what {
             What::ProductType(t) => t.product_type.as_deref(),
+            What::SymbianVariant(v) => v.product.as_deref(),
             _ => None,
         })
     };

@@ -121,6 +121,8 @@ pub struct SymbianVariant {
     pub languages: Vec<LanguageFacts>,
     /// The digest of the ROM it goes with: its core's own ([`MainImage::rom`]), which its boot block repeats.
     pub rom: Option<String>,
+    /// The type designator its version file states (`RH-51`).
+    pub product: Option<String>,
 }
 
 /// A NAI file's facts: a Series 30 package's third flash file, beside the main image and the language pack (the 1600's
@@ -331,6 +333,7 @@ fn wd2_variant(c: &FlashFile) -> Option<SymbianVariant> {
         id: facts.id,
         languages: facts.languages.into_iter().map(symbian_language).collect(),
         rom: wd2::core_digest(c),
+        product: facts.product,
     })
 }
 

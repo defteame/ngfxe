@@ -428,6 +428,8 @@ pub struct VariantFacts {
     /// Its languages: the `.rNN` suffixes of the resources its tree names, Symbian's `TLanguage` codes, ascending
     /// ([`ngfxe_fmt_symbian::resource_language`]).
     pub languages: Vec<u16>,
+    /// The type designator its `sw.txt` states (`RH-51`), which the phone it is laid in takes for its own.
+    pub product: Option<String>,
 }
 
 /// The facts of the WD2 variant `v` ([`VariantFacts`]); `None` when it holds no extension ROM ([`extension`]).
@@ -450,9 +452,16 @@ pub fn variant_facts(v: &FlashFile) -> Result<Option<VariantFacts>, Error> {
                 .to_owned()
         })
         .filter(|t| !t.is_empty());
+    let product = s
+        .versions
+        .iter()
+        .find(|(name, _)| name == "sw.txt")
+        .and_then(|(_, text)| identity_of(text).ok())
+        .map(|id| id.product);
     Ok(Some(VariantFacts {
         id,
         languages: s.languages,
+        product,
     }))
 }
 
@@ -734,6 +743,14 @@ pub fn drive(flash: &dyn ReadAt) -> Result<Option<Drive>, Error> {
 /// The version file a WD2 phone's identity is read from, under each of the two folders S60 keeps it in.
 const SW_TXT: [&str; 2] = ["System/Versions/sw.txt", "Resource/Versions/sw.txt"];
 
+/// The identity the text of a `sw.txt` spells, its `V`'s address the character's place in the text ([`identity`]).
+fn identity_of(text: &str) -> Result<FwIdent, IdentError> {
+    // the last line read whole, as a block's designator line ends
+    let mut lines = String::from(text);
+    lines.push('\n');
+    ngfxe_fw_mcu::ident::identify_with(lines.as_bytes(), 0, Rule::Bb5)
+}
+
 /// The identity a ROM drive's `sw.txt` spells: UTF-16 with a byte-order mark, its line breaks the two characters `\n`,
 /// `V <version>`, the date and the type designator first (`V 4.0421.4\n22-05-04\nRH-51\n…` on the 7610's first build,
 /// in die 1 \[C:fw\]). Its lines are read by the identity grammar of the S60 version files ([`Rule::Bb5`], whose version
@@ -748,10 +765,7 @@ pub fn identity(drive: &Drive) -> Result<FwIdent, IdentError> {
     else {
         return Err(IdentError::NotFound);
     };
-    // the last line read whole, as a block's designator line ends
-    let mut lines = String::from(text);
-    lines.push('\n');
-    let mut id = ngfxe_fw_mcu::ident::identify_with(lines.as_bytes(), 0, Rule::Bb5)?;
+    let mut id = identity_of(text)?;
     // its `V`: a UTF-16 unit each, after the byte-order mark, each line break before it written as two
     let at = id.va as usize;
     let breaks = text.get(..at).map_or(0, |t| t.matches('\n').count());
