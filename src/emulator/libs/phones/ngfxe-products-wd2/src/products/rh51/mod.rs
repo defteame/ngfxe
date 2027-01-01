@@ -920,6 +920,10 @@ static PINS_V4_0421_4: BuildPins = BuildPins {
         (ImageRole::Mcu, "RH51_52PE404214.C1"),
         (ImageRole::Ppm, "RH51PE404214.02"),
     ],
+    pack_digests: &[Digest {
+        size: 2_042_461,
+        sha256: "a5546459cfccf87a8b07ec0afe58a90800bf13eda6d38581b0682457b3a9a1af",
+    }],
     product_file: None,
     mcu: Some(Digest {
         size: 2_703_360,

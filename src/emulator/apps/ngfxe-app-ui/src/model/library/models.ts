@@ -235,7 +235,7 @@ function versionText(major: number, minor: number): string {
  *  `version_of_fragment`): `<slug>-v<fragment>`, the fragment the two numbers of at least two digits each, split where
  *  they spell it back (`rh20-v0407-bare` is `V 04.07`). Null for an id of no such fragment. */
 function builtAs(id: string): string | null {
-  const fragment = /^[a-z0-9]+-v(\d{4,8})$/.exec(readDieId(id).build)?.[1];
+  const fragment = /^[a-z0-9]+-v(\d{4,8})(?:-p[0-9a-f]{8})?$/.exec(readDieId(id).build)?.[1];
   if (fragment === undefined) return null;
   for (let i = 1; i < fragment.length; i++) {
     const [major, minor] = [Number(fragment.slice(0, i)), Number(fragment.slice(i))];

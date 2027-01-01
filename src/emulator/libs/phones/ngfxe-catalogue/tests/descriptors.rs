@@ -344,6 +344,7 @@ impl Walker {
                 variant_package: _,
                 container: _,
                 members: _,
+                pack_digests: _,
                 product_file: _,
                 mcu: _,
                 board,

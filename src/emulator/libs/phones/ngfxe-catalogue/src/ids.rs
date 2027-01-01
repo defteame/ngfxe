@@ -79,6 +79,14 @@ pub fn build_id(designator: &str, version: SwVersion) -> String {
     s
 }
 
+/// The id of a build whose version another build has already, by its digest in lower-case hex (`rh20-v0515-p01234567`;
+/// the collision rule). `None` for a digest shorter than an id spells.
+#[must_use]
+pub fn another_build_id(designator: &str, version: SwVersion, digest: &str) -> Option<String> {
+    let hex = digest.get(..DIGEST_HEX).filter(|h| digest_hex(h))?;
+    Some(alloc::format!("{}-p{hex}", build_id(designator, version)))
+}
+
 /// The grammar of a build id's version fragment: one per identity form (how a build spells its version), named by
 /// shape, never by generation. `SwVersion` spells the `MM.mm` form and both WD2 dotted forms
 /// ([`SwVersion::Dotted`] and [`SwVersion::ShortDotted`]).

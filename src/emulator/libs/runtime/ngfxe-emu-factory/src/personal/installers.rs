@@ -13,7 +13,7 @@
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::{Build, ImageRole, LoaderPin, Product};
 use ngfxe_fw_core::ctx::DefaultCtx;
-use ngfxe_fw_core::{NodeId, OpCtx};
+use ngfxe_fw_core::{Error, NodeId, OpCtx};
 use ngfxe_fw_facade::Session;
 use ngfxe_fw_facade::package::PackageVariant;
 
@@ -21,8 +21,9 @@ use super::identify::{base, firmware_of, is_archive};
 use super::offers::Offered;
 use crate::inputs::{Package, is_ini, is_loader, loader_in, loader_wanted, open_beside, open_package};
 use crate::procedure::dct4::before_extract_delay;
-use crate::recipe::{BuildRecipe, NoLibrary, of_or_by_name, only_by_name};
+use crate::recipe::{BuildRecipe, NoLibrary, of_or_by_name, only_by_name, packs_tested};
 use crate::stamp::fingerprint;
+use crate::variant::{default_entry, reference_entry};
 
 /// What of a registered build's package an installer holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +34,8 @@ pub(super) enum Holds {
     MainImage,
     /// The reference variant without the main image.
     Variant,
+    /// The main image with other variants than the reference one: another region's package, an operator's.
+    Others,
     /// The main image with the files a flash loader writes (`Loader::files`) of other variants than the reference one
     /// alone: nothing is built from it.
     OtherVariants,
@@ -43,16 +46,19 @@ pub(super) enum Holds {
 /// The registered builds whose flash files the package `bytes` holds by their names, and what of each ([`Holds`]): the
 /// MCU image, the language pack, the content, the NAI file; a member a recipe names none of (a lay's that lays no
 /// content) is not looked for. It is an installer, or an archive (`.zip`, `.7z`, `.rar`) of one, of a build's two, or of
-/// their unpacked files. A part of a build's members counts only where its pins name a second installer. Each build's
+/// their unpacked files. A part of a build's members counts only where its pins name a second installer, or where
+/// the package's table names other variants it holds whole ([`Holds::Others`]). Each build's
 /// recipe is its reference recipe, or the one its procedure makes by name only ([`of_or_by_name`]: the catalogue's
 /// builds and their procedures say which), so a person's own package of a build in bring-up is identified and built as
 /// any other's. An archive holding a build's main image without its reference packs is a set of files
 /// (`identify_loose`). The flash loader a build takes from another phone's package is looked for too, and is a line of
 /// its own: one archive may hold it beside the build's own package, and it may be given alone, unpacked.
 pub(super) fn installer_holds(name: &str, bytes: &[u8]) -> Vec<(String, Holds)> {
-    let Ok((s, root)) = open_package(name, bytes) else {
-        return Vec::new();
-    };
+    open_package(name, bytes).map_or_else(|_| Vec::new(), |(s, root)| package_holds(&s, root, (name, bytes)))
+}
+
+/// [`installer_holds`] of the file `given` (its name, its bytes), opened as `root` of `s`.
+pub(super) fn package_holds(s: &Session, root: NodeId, given: (&str, &[u8])) -> Vec<(String, Holds)> {
     let d = DefaultCtx::default();
     let ctx = d.ctx();
     CATALOGUE
@@ -61,9 +67,9 @@ pub(super) fn installer_holds(name: &str, bytes: &[u8]) -> Vec<(String, Holds)> 
         .flat_map(|r| {
             let apart = r
                 .loader_apart()
-                .and_then(|l| loader_given(&s, root, (name, bytes), &l.pin, &ctx));
-            let held = holds(&s, root, &r, &ctx);
-            let held = held.or_else(|| holds_unpacked(&s, root, &r, bytes, &ctx).then_some(Holds::Whole));
+                .and_then(|l| loader_given(s, root, given, &l.pin, &ctx));
+            let held = holds(s, root, &r, &ctx);
+            let held = held.or_else(|| holds_unpacked(s, root, &r, given.1, &ctx).then_some(Holds::Whole));
             held.into_iter()
                 .chain(apart.map(|_| Holds::Loader))
                 .map(move |h| (r.build.clone(), h))
@@ -93,6 +99,7 @@ pub(super) fn installers_hold(files: &[Given]) -> Vec<(String, Holds)> {
             _ if whole(b) => Holds::Whole,
             // other variants' files beside the build's own say nothing more
             Holds::OtherVariants if of(b, Holds::MainImage) || of(b, Holds::Variant) => continue,
+            Holds::Others if of(b, Holds::MainImage) => continue,
             h => *h,
         };
         if !out.iter().any(|(x, y)| x == b && *y == now) {
@@ -144,11 +151,7 @@ pub(super) fn files_by_name() -> Vec<(String, String)> {
 /// name only.
 fn holds_unpacked(s: &Session, root: NodeId, r: &BuildRecipe, bytes: &[u8], ctx: &OpCtx<'_>) -> bool {
     let has = |m: &&str| ngfxe_fw_facade::package::find(s, root, m, ctx).is_ok();
-    let by_name = || {
-        CATALOGUE
-            .build(&r.build)
-            .is_some_and(|(p, b)| only_by_name(p, b).is_some())
-    };
+    let by_name = || crate::recipe::pinned(&r.build).is_some_and(|(p, b)| only_by_name(p, b).is_some());
     is_archive(bytes) && by_name() && r.package_files().iter().all(has)
 }
 
@@ -207,12 +210,13 @@ fn unpacked(r: &BuildRecipe, files: &[Given]) -> Option<Vec<Given>> {
 /// installers, without it ([`installer_holds`]).
 pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
     let held = installer_holds(name, bytes).into_iter();
-    held.filter(|(_, h)| matches!(h, Holds::Whole | Holds::MainImage))
+    held.filter(|(_, h)| matches!(h, Holds::Whole | Holds::MainImage | Holds::Others))
         .map(|(b, _)| b)
         .collect()
 }
 
-/// What of `r`'s package `root` holds; `None` for nothing, or a part of the members of a package that is one installer.
+/// What of `r`'s package `root` holds; `None` for nothing, or a part of the members of a package that is one installer
+/// and whose table names no variant it holds whole.
 fn holds(s: &Session, root: NodeId, r: &BuildRecipe, ctx: &OpCtx<'_>) -> Option<Holds> {
     let two = r.variant_installer.is_some();
     let has = |from: NodeId, m: &str| m.is_empty() || ngfxe_fw_facade::package::find(s, from, m, ctx).is_ok();
@@ -235,9 +239,78 @@ fn holds(s: &Session, root: NodeId, r: &BuildRecipe, ctx: &OpCtx<'_>) -> Option<
         if packs(from) || (two && packs(root)) {
             return Some(Holds::Whole);
         }
-        return two.then_some(Holds::MainImage);
+        if two {
+            return Some(Holds::MainImage);
+        }
+        let (product, build) = crate::recipe::pinned(&r.build)?;
+        let (_, entries) = own_table(s, root, product, build, ctx).ok()?;
+        return entries.iter().any(|e| e.complete).then_some(Holds::Others);
     }
     (two && packs(root)).then_some(Holds::Variant)
+}
+
+/// The table of variants of `product`'s package `root`, where its files lie in it ([`crate::unlisted::files_at`]): the
+/// entries that lay `build`'s main image (a package may hold several versions).
+///
+/// # Errors
+/// What reading the package fails with.
+fn own_table(
+    s: &Session,
+    root: NodeId,
+    product: &Product,
+    build: &Build,
+    ctx: &OpCtx<'_>,
+) -> Result<(NodeId, Vec<PackageVariant>), Error> {
+    let at = crate::unlisted::files_at(s, root, product, ctx)?;
+    let mut entries = ngfxe_fw_facade::package::variants(s, at, product.designator, ctx)?;
+    let own = build.pins.and_then(|p| p.member(ImageRole::Mcu));
+    entries.retain(|e| {
+        let (laid, own) = (e.mcu.as_deref(), own);
+        laid.zip(own).is_none_or(|(a, b)| a.eq_ignore_ascii_case(b))
+    });
+    Ok((at, entries))
+}
+
+/// The member `name` of `build`'s package `root`, through the solid archive its pins name, where it has one.
+fn member(s: &Session, root: NodeId, build: &Build, name: &str, ctx: &OpCtx<'_>) -> Option<Vec<u8>> {
+    let container = build.pins.and_then(|p| p.container);
+    let packed = container.and_then(|c| ngfxe_fw_facade::package::find(s, root, c, ctx).ok());
+    let found = ngfxe_fw_facade::package::find(s, packed.unwrap_or(root), name, ctx).ok()?;
+    ngfxe_fw_facade::package::bytes(s, found).ok()
+}
+
+/// The entry of `entries` that is `build`'s tested variant ([`reference_entry`]), where the files it lays in the package
+/// `roots` are the tested image's ([`packs_tested`]).
+fn tested_entry(
+    s: &Session,
+    roots: &[NodeId],
+    product: &Product,
+    build: &Build,
+    entries: &[PackageVariant],
+    ctx: &OpCtx<'_>,
+) -> Option<usize> {
+    let file = |_: ImageRole, name: &str| roots.iter().find_map(|root| member(s, *root, build, name, ctx));
+    reference_entry(product, build, entries).filter(|_| packs_tested(build, file))
+}
+
+/// The table of variants of the package `bytes` named `name` for the registered `build` of `product`, and its tested
+/// variant's entry where it holds that one.
+///
+/// # Errors
+/// In words: a file that is no package, or a table that does not read.
+pub(super) fn table_of(
+    name: &str,
+    bytes: &[u8],
+    product: &Product,
+    build: &Build,
+) -> Result<(Vec<PackageVariant>, Option<usize>), String> {
+    let (s, root) = open_package(name, bytes)?;
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let (_, entries) =
+        own_table(&s, root, product, build, &ctx).map_err(|e| format!("{name}: its table of variants: {e}"))?;
+    let tested = tested_entry(&s, &[root], product, build, &entries, &ctx);
+    Ok((entries, tested))
 }
 
 /// The packages a recipe's die is laid from: its package, the variant's own for a recipe that names a second installer
@@ -278,23 +351,29 @@ pub struct Installers<'f> {
     loader: Option<Given>,
     /// Its package's files, where they are given unpacked and no installer of the build is ([`unpacked`]).
     files: Option<Vec<Given>>,
+    /// They hold the main image with other variants than the tested one: another package of the version.
+    others: bool,
 }
 
 /// The installers of the registered build `build` among `files`; `None` where none of them is one, or no build of that
 /// id is registered.
 #[must_use]
 pub fn installers_of<'f>(build: &str, files: &'f [Given]) -> Option<Installers<'f>> {
-    let (product, registered) = CATALOGUE.build(build)?;
+    let (product, registered) = crate::recipe::pinned(build)?;
     let r = of_or_by_name(product, registered, &NoLibrary)?;
     let two = r.variant_installer.is_some();
     let d = DefaultCtx::default();
     let mut loader = None;
-    let mut held: Vec<(&Given, Holds)> = Vec::new();
+    // each with whether its variant's files are the tested ones (`packs_tested`)
+    let mut held: Vec<(&Given, Holds, bool)> = Vec::new();
     for f in files {
         let Ok((s, root)) = open_package(base(&f.0), &f.1) else {
             continue;
         };
-        held.extend(holds(&s, root, &r, &d.ctx()).map(|h| (f, h)));
+        if let Some(h) = holds(&s, root, &r, &d.ctx()) {
+            let file = |_: ImageRole, name: &str| member(&s, root, registered, name, &d.ctx());
+            held.push((f, h, h != Holds::Others && packs_tested(registered, file)));
+        }
         if loader.is_none() {
             let given = (base(&f.0), f.1.as_slice());
             loader = r
@@ -302,17 +381,25 @@ pub fn installers_of<'f>(build: &str, files: &'f [Given]) -> Option<Installers<'
                 .and_then(|l| loader_given(&s, root, given, &l.pin, &d.ctx()));
         }
     }
-    let first = |h: Holds| held.iter().find(|(_, x)| *x == h).map(|(f, _)| *f);
+    // one whose variant is the tested one before another of its kind
+    let first = |h: Holds| {
+        let of = |tested: bool| held.iter().find(|(_, x, t)| *x == h && *t == tested);
+        of(true).or_else(|| of(false)).map(|(f, _, t)| (*f, *t))
+    };
     let whole = first(Holds::Whole);
-    let main = whole.or_else(|| first(Holds::MainImage));
+    let main = whole
+        .or_else(|| first(Holds::MainImage))
+        .or_else(|| first(Holds::Others));
+    let variant = whole.filter(|_| two).or_else(|| first(Holds::Variant));
     let by_name = || only_by_name(product, registered);
     let i = Installers {
         product,
         build: registered,
-        main,
-        variant: whole.filter(|_| two).or_else(|| first(Holds::Variant)),
+        main: main.map(|(f, _)| f),
+        variant: variant.map(|(f, _)| f),
         loader,
         files: main.map_or_else(by_name, |_| None).and_then(|r| unpacked(&r, files)),
+        others: main.is_some() && variant.or(main).is_some_and(|(_, tested)| !tested),
     };
     (i.main.is_some() || i.variant.is_some() || i.loader.is_some() || i.files.is_some()).then_some(i)
 }
@@ -332,6 +419,27 @@ impl Installers<'_> {
     /// Whether the build's package is given unpacked, with no installer of it: its reference variant alone.
     pub(super) fn is_unpacked(&self) -> bool {
         self.files.is_some()
+    }
+
+    /// The slug of the variant laid where nobody chooses one ([`default_entry`]), for a package that holds the main image
+    /// with other variants than the tested one; `None` for the tested variant's own package, whose die has the build's
+    /// id.
+    ///
+    /// # Errors
+    /// As [`Installers::variants`]; a package that names no variant whose files it holds.
+    pub(super) fn other_variant(&self) -> Result<Option<String>, String> {
+        if !self.others || self.main.is_none() {
+            return Ok(None);
+        }
+        let table = self.variants()?;
+        let chosen = default_entry(self.product, table.reference, &table.entries);
+        let e = chosen.and_then(|i| table.entries.get(i));
+        e.and_then(|e| ngfxe_catalogue::ids::variant_slug(e.code.as_deref(), e.letter.as_deref()))
+            .map(Some)
+            .ok_or_else(|| {
+                let name = self.name_of(false);
+                format!("{name}: its table of variants names none whose files it holds")
+            })
     }
 
     /// What a person still gives beside a second installer, or another phone's package, alone: the one with the phone's
@@ -361,9 +469,9 @@ impl Installers<'_> {
         let d = DefaultCtx::default();
         let ctx = d.ctx();
         let fail = |e| format!("{name}: its table of variants: {e}");
-        let at = crate::unlisted::files_at(&s, root, self.product, &ctx).map_err(fail)?;
+        let (at, mut entries) = own_table(&s, root, self.product, self.build, &ctx).map_err(fail)?;
         let designator = self.product.designator;
-        let mut entries = ngfxe_fw_facade::package::variants(&s, at, designator, &ctx).map_err(fail)?;
+        let mut roots = vec![root];
         let own = entries.len();
         let member = self.build.pins.and_then(|p| p.member(ImageRole::Ppm));
         if let Some(((second, bytes), member)) = self.variant.zip(member) {
@@ -374,13 +482,14 @@ impl Installers<'_> {
             } else {
                 open_beside(&s, second, bytes)?
             };
+            roots.push(beside);
             let more = ngfxe_fw_facade::package::variants_beside(&s, beside, member, at, designator, &ctx)
                 .map_err(|e| format!("{second}: its table of variants: {e}"))?;
             let slug = |e: &PackageVariant| ngfxe_catalogue::ids::variant_slug(e.code.as_deref(), e.letter.as_deref());
             let known: Vec<Option<String>> = entries.iter().map(slug).collect();
             entries.extend(more.into_iter().filter(|e| !known.contains(&slug(e))));
         }
-        let reference = crate::variant::reference_entry(self.product, self.build, &entries);
+        let reference = tested_entry(&s, &roots, self.product, self.build, &entries, &ctx);
         Ok(Offered {
             build: String::from(self.build.id),
             entries,
@@ -516,6 +625,7 @@ mod tests {
             variant: None,
             loader,
             files: None,
+            others: false,
         };
         let (_, p) = given(Some((String::from("other.ldr"), file.clone())))
             .laid(r.clone())

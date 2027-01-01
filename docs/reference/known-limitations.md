@@ -232,7 +232,6 @@ What is missing:
   it are quick again.
 - Calling by voice does not find the names on the SIM card on an 8310 made before 0.4.7: the phone keeps no voice tag
   for them. Names in the phone's own memory are found. A new 8310 finds both.
-- Its older firmware 04.04 does not start in ngfxe yet. Use 06.20 or 06.04.
 - Its radio chip's receive delay is fitted to its cell search, not measured ([the table](#the-table)). Samples still in
   that delay when a receive window closes are dropped. Whether the phone itself passes them on is not known.
 

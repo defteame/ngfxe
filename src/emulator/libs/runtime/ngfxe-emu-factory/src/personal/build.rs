@@ -3,7 +3,6 @@
 //! A person's build: the die of a recipe from the files given (an installer, or a set of a package's files), for a
 //! build no product lists and a variant's die too.
 
-use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::{PmSource, ProcedureId};
 
 use super::host::{PersonalHost, personal, without_product_file};
@@ -134,7 +133,7 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
         }
     };
     // a version no build registers: its own recipe, by its product's package rule
-    if CATALOGUE.build(d.build).is_none() {
+    if crate::recipe::pinned(d.build).is_none() {
         return build_unlisted_given(wanted, pm.map(|(_, b)| b), rest, cache);
     }
     // a variant's die (`<build id>-<slug>`): the variant chosen among the files' own
@@ -145,6 +144,10 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
     if let Some(r) = crate::find(wanted)
         && let Some(given) = installers_of(wanted, &rest)
     {
+        // another package of the version: its own variant, never the tested one
+        if let Some(slug) = given.other_variant().map_err(fail)? {
+            return build_variant_given(wanted, &slug, pm.map(|(_, b)| b), rest, cache);
+        }
         let (r, packages) = given.laid(r).map_err(fail)?;
         drop(rest);
         return build_package(&r, packages, pm.map(|(_, b)| b), cache);
@@ -170,8 +173,7 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
 
 /// The procedure the build `id` is laid by: a registered build's, or a version's no build registers.
 fn lay_of(id: &str) -> Option<ProcedureId> {
-    CATALOGUE
-        .build(id)
+    crate::recipe::pinned(id)
         .and_then(|(p, b)| p.package_of(b))
         .map(|(_, rule)| rule.procedure)
         .or_else(|| Unlisted::by_id(id).map(|u| u.rule.procedure))
@@ -272,7 +274,7 @@ fn build_variant_given(
     cache: &dyn Host,
 ) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
-    let (product, registered) = CATALOGUE.build(build_id).ok_or_else(|| {
+    let (product, registered) = crate::recipe::pinned(build_id).ok_or_else(|| {
         fail(format!(
             "{build_id}-{slug}: a variant of a build no product lists is the one its product file names"
         ))
@@ -288,7 +290,12 @@ fn build_variant_given(
         let v = e
             .and_then(crate::variant::Variant::of_entry)
             .ok_or_else(|| fail(format!("{build_id}: the variant {slug} lacks a pack in {name}")))?;
-        let r = crate::recipe::for_variant(product, registered, &v, PmSource::ProductFile, &NoLibrary)
+        let recipe_of = if table.reference == Some(i) {
+            crate::recipe::for_variant
+        } else {
+            crate::recipe::for_another
+        };
+        let r = recipe_of(product, registered, &v, PmSource::ProductFile, &NoLibrary)
             .ok_or_else(|| fail(format!("{build_id}: no recipe of the variant {slug}")))?;
         // a variant the package with the main image holds is laid from that one alone
         let r = if i < table.own { r.of_one_installer() } else { r };

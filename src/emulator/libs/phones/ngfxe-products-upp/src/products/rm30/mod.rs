@@ -340,6 +340,16 @@ static PINS_0522: BuildPins = BuildPins {
         (ImageRole::ContentImage, "rm30__05.22.image_a"),
         (ImageRole::Ppm, "rm30__05.22a"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 1_574_046,
+            sha256: "648735797f366edfeb4f4f2eddf93575203b2977605957b47de2e26cdb1e9bfd",
+        },
+        Digest {
+            size: 1_571_667,
+            sha256: "eef122827ac24e3dd133b7c570acda0e120a1b36062eb4564c3f2836c6993e12",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 8_738_128,
@@ -365,6 +375,16 @@ static PINS_0352: BuildPins = BuildPins {
         (ImageRole::Mcu, "rm30__03.520"),
         (ImageRole::ContentImage, "rm30__03.52.image_a"),
         (ImageRole::Ppm, "rm30__03.52a"),
+    ],
+    pack_digests: &[
+        Digest {
+            size: 1_574_034,
+            sha256: "0f79d9c65944d7e94ab60566569d09140296087d591d9cd5bc7db70f2a6597af",
+        },
+        Digest {
+            size: 1_532_907,
+            sha256: "8d96e40b6acd899933725404cc19042928c09ba180d67de69c7db2370d906570",
+        },
     ],
     product_file: None,
     mcu: Some(Digest {

@@ -871,7 +871,7 @@ unit_tests = ["src/emulator/libs/phones/ngfxe-catalogue/src/**"]
 files = [
   { path = "src/emulator/libs/phones/ngfxe-catalogue/src/catalogue.rs", why = "the four reference boards, whose ids are frozen: the machine configuration hash covers them" },
   { path = "src/emulator/libs/phones/ngfxe-catalogue/src/corrections.rs", why = "what released versions saved for a board before its description was corrected, so that their snapshots restore" },
-  { path = "src/emulator/libs/phones/ngfxe-catalogue/src/held.rs", why = "the phones a build leaves out, named where that build has no description of them, and the versions known not to start" },
+  { path = "src/emulator/libs/phones/ngfxe-catalogue/src/held.rs", why = "the phones a build leaves out, named where that build has no description of them" },
   { path = "src/emulator/libs/phones/ngfxe-catalogue/src/ids.rs", why = "the six tested builds' ids, frozen: die names, goldens and caches are hashed from them" },
   { path = "src/shared/libs/ui/ngfxe-theme-default/src/index.ts", why = "the phone the theme's Phone lights are for, until the look is chosen by the lights a phone's description has" },
 ]

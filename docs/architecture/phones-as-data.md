@@ -188,8 +188,8 @@ measures. A rule there names its source.
 A phone can be held back from the apps until it is verified at real time: its product is listed in
 `ngfxe_catalogue::held`. The command line and the gate run it all the same.
 
-A firmware version that is known not to start, such as the 8310's 04.04, is listed there too (`NOT_STARTING`). ngfxe
-makes no image of it, and says which version to use instead.
+A phone's folder registers the firmware versions that the tests run. Any other version is read from its own package by
+the phone's package rule, built, and marked as an untested version (`ngfxe_emu_factory::unlisted`).
 
 `cargo xtask gen products` writes the generated block of each products crate's `src/lib.rs` (the module list,
 `PRODUCTS`, `MACHINE_DIGESTS`). `cargo xtask new-product <designator>` writes a product's folder from its catalog

@@ -3,15 +3,13 @@
 //! The variants a person's files offer: a package's table of variants per build it holds, and the list a host's
 //! picker shows.
 
-use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::{PackageRule, PmSource, Product};
-use ngfxe_fw_core::ctx::DefaultCtx;
+use ngfxe_desc::{PackageRule, PmSource};
 
 use super::identify::{base, is_product_file};
-use super::installers::{installer_builds, installers_of};
-use crate::inputs::open_package;
+use super::installers::{installer_builds, installers_of, table_of};
 use crate::recipe::only_by_name;
 use crate::unlisted::Unlisted;
+use crate::variant::{LanguageFacts, Named, VariantRow};
 
 /// The variants of a package a person gives: per registered build whose main image it holds, the package's table
 /// ([`ngfxe_fw_facade::package::variants`], by the product's designator) and the entry that is the product's reference
@@ -22,9 +20,8 @@ use crate::unlisted::Unlisted;
 pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
     let name = base(name);
     let registered = installer_builds(name, bytes).into_iter().filter_map(|id| {
-        let (product, build) = CATALOGUE.build(&id)?;
-        let entries = package_variants(name, bytes, product).ok()?;
-        let reference = crate::variant::reference_entry(product, build, &entries);
+        let (product, build) = crate::recipe::pinned(&id)?;
+        let (entries, reference) = table_of(name, bytes, product, build).ok()?;
         Some(Offered {
             build: id,
             own: entries.len(),
@@ -78,21 +75,6 @@ pub struct Offered {
     pub own: usize,
 }
 
-/// The table of variants of the package `bytes` named `name` for `product`, read where its files lie
-/// ([`crate::unlisted::files_at`]).
-pub(super) fn package_variants(
-    name: &str,
-    bytes: &[u8],
-    product: &Product,
-) -> Result<Vec<ngfxe_fw_facade::package::PackageVariant>, String> {
-    let (s, root) = open_package(name, bytes)?;
-    let d = DefaultCtx::default();
-    let ctx = d.ctx();
-    crate::unlisted::files_at(&s, root, product, &ctx)
-        .and_then(|at| ngfxe_fw_facade::package::variants(&s, at, product.designator, &ctx))
-        .map_err(|e| format!("{name}: its table of variants: {e}"))
-}
-
 /// A variant the files given offer for a build: one entry of the list a person chooses from (the package's table's, by
 /// product codes, or a set's, by its packs' letters), named as the factory names its die.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,11 +84,11 @@ pub struct Offer {
     /// Its lowest product code.
     pub code: Option<String>,
     /// Its rows: each product code and the group its file names, ascending.
-    pub rows: Vec<ngfxe_fw_facade::package::VariantRow>,
+    pub rows: Vec<VariantRow>,
     /// Its language pack's letter.
     pub letter: Option<String>,
     /// Its languages, in the pack's order, with the tools' table's names for them.
-    pub languages: Vec<ngfxe_fw_facade::package::LanguageFacts>,
+    pub languages: Vec<LanguageFacts>,
     /// It is the product's reference variant, the one ngfxe's tests run.
     pub reference: bool,
     /// The id of its die laid from the product file (`rh20-0634`, `rh20-0634-0510960`).
@@ -117,6 +99,20 @@ pub struct Offer {
     pub lacks: Option<String>,
     /// Which of the list's three groups it is of ([`OfferKind`]).
     pub kind: OfferKind,
+}
+
+impl Named for Offer {
+    fn rows(&self) -> &[VariantRow] {
+        &self.rows
+    }
+
+    fn letter(&self) -> Option<&str> {
+        self.letter.as_deref()
+    }
+
+    fn languages(&self) -> &[LanguageFacts] {
+        &self.languages
+    }
 }
 
 /// The group of the list a variant is of: its content and its rows' groups say which.
@@ -189,21 +185,28 @@ impl Offer {
 /// A build this ngfxe does not make; files that hold neither its table nor its main image with a language pack (an
 /// installer whose package names no variant, RH-37's); a build's second installer without the one with its main image.
 pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, String> {
-    if CATALOGUE.build(build).is_none() && Unlisted::by_id(build).is_none() {
+    if crate::recipe::pinned(build).is_none() && Unlisted::by_id(build).is_none() {
         return Err(crate::unlisted::no_build(build));
     }
     let rest: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, b)| !is_product_file(n, b)).cloned().collect();
     // of a phone with an application engine the reference variant alone is built: no other is offered
-    let engine = CATALOGUE
-        .build(build)
+    let engine = crate::recipe::pinned(build)
         .and_then(|(p, b)| only_by_name(p, b))
         .is_some_and(|r| r.loader.is_some());
     if let Some(o) = variants_of(build, &rest).transpose()? {
-        return Ok(o
-            .entries
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !engine || o.reference == Some(*i))
+        // without the reference variant, the one laid where nobody chooses comes first
+        let product = crate::recipe::pinned(build)
+            .map(|(p, _)| p)
+            .or_else(|| Unlisted::by_id(build).map(|u| u.product));
+        let leads = product
+            .filter(|_| o.reference.is_none())
+            .and_then(|p| crate::variant::default_entry(p, None, &o.entries));
+        let others = (0..o.entries.len()).filter(|i| leads != Some(*i));
+        return Ok(leads
+            .into_iter()
+            .chain(others)
+            .filter(|i| !engine || o.reference == Some(*i))
+            .filter_map(|i| o.entries.get(i).map(|e| (i, e)))
             .map(|(i, e)| {
                 let reference = o.reference == Some(i);
                 let slug = ngfxe_catalogue::ids::variant_slug(e.code.as_deref(), e.letter.as_deref());
@@ -239,10 +242,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
             .collect());
     }
     // a package taken by its files' names is its reference variant alone: nothing to choose
-    if CATALOGUE
-        .build(build)
-        .is_some_and(|(p, b)| only_by_name(p, b).is_some())
-    {
+    if crate::recipe::pinned(build).is_some_and(|(p, b)| only_by_name(p, b).is_some()) {
         return Ok(Vec::new());
     }
     let set = crate::unpack::set(rest).map_err(|e| format!("the files given: {e}"))?;
@@ -265,7 +265,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 .iter()
                 .map(|n| {
                     let row = ngfxe_fw_facade::window::pack_language(n);
-                    ngfxe_fw_facade::package::LanguageFacts {
+                    LanguageFacts {
                         name: n.clone(),
                         id: row.map_or(0, |r| r.id),
                         tag: row.map(|r| String::from(r.tag)),
@@ -296,7 +296,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 },
                 rows: code
                     .iter()
-                    .map(|c| ngfxe_fw_facade::package::VariantRow {
+                    .map(|c| VariantRow {
                         code: c.clone(),
                         group: v.group.clone(),
                     })
@@ -315,6 +315,8 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_catalogue::CATALOGUE;
+
     use super::*;
 
     /// An offered variant's kind: operator where its content is not its letter's, country where every row names a

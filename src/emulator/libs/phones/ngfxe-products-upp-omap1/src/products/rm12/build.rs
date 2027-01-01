@@ -140,6 +140,7 @@ static PINS_V2_300: BuildPins = BuildPins {
         (ImageRole::Ape, "RM12mPR4.10.0.c1u"),
         (ImageRole::Ape, "RM12mPR4.10.0.V01"),
     ],
+    pack_digests: &[],
     product_file: None,
     mcu: Some(Digest {
         size: 2_396_144,

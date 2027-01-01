@@ -425,7 +425,26 @@ fn factory_machine<'a>(
 
 /// The registered build whose die `r` lays, with its product, by its die id; `None` for a build no product lists.
 pub(crate) fn registered(r: &BuildRecipe) -> Option<(&'static Product, &'static Build)> {
-    ngfxe_catalogue::CATALOGUE.build(ngfxe_catalogue::ids::parse_die_id(&r.build).0)
+    pinned(ngfxe_catalogue::ids::parse_die_id(&r.build).0)
+}
+
+/// The registered build `id` whose files are pinned, with its product. A build registered without pins (a version the
+/// catalogue describes and nobody laid) is made from its package by its product's rule, as one no product lists is
+/// ([`crate::unlisted`]).
+pub(crate) fn pinned(id: &str) -> Option<(&'static Product, &'static Build)> {
+    ngfxe_catalogue::CATALOGUE.build(id).filter(|(_, b)| b.pins.is_some())
+}
+
+/// Whether the files laid beside `build`'s main image are its tested image's: each one `file` gives, by its image and
+/// its name in the pins, of the size and SHA-256 recorded for it ([`BuildPins::pack_digests`]). Two packages of one version may
+/// hold files of one name that differ: the one that is not the tested one's makes another variant, under an id of its
+/// own. A file not given says nothing.
+pub(crate) fn packs_tested(build: &Build, mut file: impl FnMut(ImageRole, &str) -> Option<Vec<u8>>) -> bool {
+    let same = |b: &[u8], d: &Digest| {
+        b.len() as u64 == d.size && ngfxe_digest::sha256_hex(b).to_string().eq_ignore_ascii_case(d.sha256)
+    };
+    let mut recorded = build.pins.iter().flat_map(|p| p.digested());
+    recorded.all(|(role, name, d)| file(role, name).is_none_or(|b| same(&b, d)))
 }
 
 /// Where `lib` keeps a file of `digest` under `root`, if it does.
@@ -661,7 +680,7 @@ pub fn recipe(die: &str, lib: &dyn Library) -> Option<BuildRecipe> {
     if d.variant.is_some() {
         return None;
     }
-    let (p, b) = ngfxe_catalogue::CATALOGUE.build(d.build)?;
+    let (p, b) = pinned(d.build)?;
     match d.source {
         PmSource::ProductFile => of_or_by_name(p, b, lib),
         PmSource::Bare => bare(p, b, lib),
@@ -721,16 +740,46 @@ pub fn for_variant(
     source: PmSource,
     lib: &dyn Library,
 ) -> Option<BuildRecipe> {
-    let base = match source {
-        PmSource::ProductFile => of(product, build, lib).or_else(|| whole_pack(product, build, lib))?,
-        PmSource::Bare => bare(product, build, lib)?,
-    };
-    if v.mcu.as_deref().is_some_and(|m| !m.eq_ignore_ascii_case(&base.mcu)) {
-        return None;
-    }
+    let base = base_of(product, build, source, lib).filter(|b| lays_main(b, v))?;
     if v.ppm.eq_ignore_ascii_case(&base.ppm) && v.content.eq_ignore_ascii_case(&base.ucp) {
         return Some(base);
     }
+    another(build, base, v)
+}
+
+/// [`for_variant`] for a variant that is not the build's tested one, whatever its files' names: a package may give other
+/// files the tested ones' names ([`packs_tested`]).
+pub(crate) fn for_another(
+    product: &'static Product,
+    build: &'static Build,
+    v: &Variant,
+    source: PmSource,
+    lib: &dyn Library,
+) -> Option<BuildRecipe> {
+    let base = base_of(product, build, source, lib).filter(|b| lays_main(b, v))?;
+    another(build, base, v)
+}
+
+/// The recipe of `build` laid from `source` that a variant's is made of.
+fn base_of(
+    product: &'static Product,
+    build: &'static Build,
+    source: PmSource,
+    lib: &dyn Library,
+) -> Option<BuildRecipe> {
+    match source {
+        PmSource::ProductFile => of(product, build, lib).or_else(|| whole_pack(product, build, lib)),
+        PmSource::Bare => bare(product, build, lib),
+    }
+}
+
+/// Whether the variant `v` is laid beside `base`'s main image: it names no other.
+fn lays_main(base: &BuildRecipe, v: &Variant) -> bool {
+    v.mcu.as_deref().is_none_or(|m| m.eq_ignore_ascii_case(&base.mcu))
+}
+
+/// `build`'s recipe `base` with the variant `v`'s files, under its own id.
+fn another(build: &Build, base: BuildRecipe, v: &Variant) -> Option<BuildRecipe> {
     // the variant's own NAI file, where the build lays one
     let nai = match &base.nai {
         Some(_) => Some(v.nai.clone()?),

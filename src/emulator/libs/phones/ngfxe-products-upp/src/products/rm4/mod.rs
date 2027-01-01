@@ -462,6 +462,10 @@ static PINS_0811: BuildPins = BuildPins {
     variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, "rm4_08.110"), (ImageRole::Ppm, "rm4_08.11ae")],
+    pack_digests: &[Digest {
+        size: 394_425,
+        sha256: "ac521a6dff7cd2a02f31e863c38909075d3642f089bd43c3cef1bae39c503df2",
+    }],
     product_file: None,
     mcu: Some(Digest {
         size: 1_554_872,

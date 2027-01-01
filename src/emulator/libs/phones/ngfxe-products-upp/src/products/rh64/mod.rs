@@ -372,6 +372,16 @@ static PINS_0702: BuildPins = BuildPins {
         (ImageRole::Ppm, "rh64_07.02aa"),
         (ImageRole::Nai, "rh640_nai7.02aa"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 1_638_335,
+            sha256: "53d808ba7cba88fd011a37f55d1b0dddf022d6c84c46aec4219e7ccefacc608a",
+        },
+        Digest {
+            size: 141_653,
+            sha256: "21a2f0ac5049ee28fe634e69775b064ebde8d774b9ef1a45552df3510f490556",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 1_925_856,

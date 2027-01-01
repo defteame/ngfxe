@@ -76,11 +76,11 @@ fn a_content_goes_with_the_language_pack_its_name_says() {
     );
 }
 
-/// An operator's content goes with no language pack by its name: it is told as what it is, and a variant that has no
-/// other content is refused with the words that say so.
+/// An operator's content goes with no language pack by its name: it is told as what it is, and where nothing says which
+/// pack it goes with, a variant that has no other content is refused with the words that say so.
 #[test]
-fn an_operator_s_content_goes_with_no_language_pack() {
-    let given = files(&["b"], &["ora_pl"]);
+fn an_operator_s_content_goes_with_no_language_pack_by_its_name() {
+    let given = files(&["b", "d"], &["ora_pl"]);
     assert_eq!(
         laid(given.clone(), pack("b")).unwrap_err(),
         "V 09.98's variant b: its content is not among these files (rh19__09.98.ucp_ora_pl is an operator's: its \
@@ -116,4 +116,42 @@ fn an_operator_s_content_goes_with_no_language_pack() {
         )
     );
     assert_eq!(told(&content("xc1")).2, Some(true));
+}
+
+/// An operator's content goes with the language pack a product-code file of the package lays it with, beside the retail
+/// one of that pack; and with no such file, an only one goes with an only language pack.
+#[test]
+fn an_operator_s_content_goes_with_the_language_pack_its_code_says() {
+    let code = |code: &str, ppm: &str, content: &str| {
+        let ini = format!(
+            "[ProductInfo]\r\nProductType={RH19}\r\nDescription=Group {code}\r\nPpmId={ppm}\r\n\
+             ContentPackageId={content}\r\n"
+        );
+        (format!("{code}.ini"), ini.into_bytes())
+    };
+    let mut given = files(&["b", "d"], &["ora_pl", "xb1"]);
+    given.extend([
+        code("0500001", "b", "xb1"),
+        code("0500002", "b", "ora_pl"),
+        code("0500003", "b", "ora_pl"),
+    ]);
+    let slug = |s: &str| Choice::Variant(s.to_owned());
+    let want = |id: &str| Ok(("rh19__09.98b".to_owned(), format!("rh19__09.98.ucp_{id}")));
+    assert_eq!(laid(given.clone(), slug("0500001")), want("xb1"));
+    assert_eq!(laid(given.clone(), slug("0500002")), want("ora_pl"));
+    let offered: Vec<_> = personal::offers(BUILD, &given)
+        .unwrap()
+        .into_iter()
+        .map(|o| (o.die, o.complete, o.kind))
+        .collect();
+    assert_eq!(
+        offered,
+        [
+            ("rh19-v0998-0500001", true, personal::OfferKind::Standard),
+            ("rh19-v0998-0500002", true, personal::OfferKind::Operator),
+            ("rh19-v0998-pack-d", false, personal::OfferKind::Operator),
+        ]
+        .map(|(die, whole, kind)| (die.to_owned(), whole, kind))
+    );
+    assert_eq!(laid(files(&["b"], &["ora_pl"]), pack("b")), want("ora_pl"));
 }

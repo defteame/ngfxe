@@ -2,9 +2,8 @@
 
 //! A build no product lists, an untested version (`ngfxe_emu_factory::unlisted`): RH-20's MCU 05.15 package
 //! identified; its recipe, variants and table row derived; its die built from the installer and from the loose flash
-//! files, with and without a product file. Two early packages of the 8310 ([`EARLY`]): one identified, its recipe,
-//! variants and row derived, its die built with ngfxe's own settings; one of a version known not to start, named and
-//! refused.
+//! files, with and without a product file. Two early packages of the 8310 ([`EARLY`]), the first and the last before the
+//! registered one: identified, their recipes, variants and rows derived, their dies built with ngfxe's own settings.
 
 use super::*;
 
@@ -19,11 +18,9 @@ const ID: &str = "rh20-v0515";
 
 /// The archive of the firmwares root that holds the 8310's packages as they came.
 pub(super) const EARLY: &str = "8310 NHM-7.zip";
-/// The last of them before the registered one, with the build it is. Their product-type file states no version, so each
-/// is known by its main image's.
-const EARLY_LAST: (&str, &str) = ("nhm-7_v6.04.exe", "nhm7-v0604");
-/// The first of them, with the id its build would have and its main image's flash file: its phone does not start here.
-const EARLY_FIRST: (&str, &str, &str) = ("NHM-7_v4.04.exe", "nhm7-v0404", "nhm75504.040");
+/// The first of them and the last before the registered one, each with the build it is. Their product-type file states
+/// no version, so each is known by its main image's. The first asks the radio chip for its identity at its start.
+const EARLY_BUILDS: [(&str, &str); 2] = [("NHM-7_v4.04.exe", "nhm7-v0404"), ("nhm-7_v6.04.exe", "nhm7-v0604")];
 
 /// The package of [`UNREGISTERED`], from the firmwares root; and the product file, where the corpus holds it.
 fn unregistered_package() -> Result<(Vec<u8>, Option<Vec<u8>>), Failed> {
@@ -212,11 +209,11 @@ fn loose_of(c: &mut Checks, installer: &[u8]) -> Result<(), Failed> {
     Ok(())
 }
 
-/// The early packages (firmware tier) are identified: the last an untested version, the first a version that is named
-/// and not built.
+/// The early packages (firmware tier) are identified, each an untested version.
 pub(super) fn early_identified(c: &mut Checks) -> Result<(), Failed> {
-    refused(c, early_package(EARLY_FIRST.0)?)?;
-    early(c, EARLY_LAST.0, early_package(EARLY_LAST.0)?, EARLY_LAST.1)
+    EARLY_BUILDS
+        .iter()
+        .try_for_each(|(name, id)| early(c, name, early_package(name)?, id))
 }
 
 /// The package `name` of the archive of the early ones.
@@ -228,10 +225,16 @@ fn early_package(name: &str) -> Result<Vec<u8>, Failed> {
     m.pop().map(|(_, b)| b).ok_or_else(|| fail(name))
 }
 
-/// The last early package's image made (long tier): laid and booted by the factory from its installer alone, with
+/// The early packages' images made (long tier): each laid and booted by the factory from its installer alone, with
 /// ngfxe's own settings of the phone's registered build in its permanent memory, each record whole and live.
 pub(super) fn early_built(c: &mut Checks) -> Result<(), Failed> {
-    let (name, id) = EARLY_LAST;
+    EARLY_BUILDS
+        .iter()
+        .try_for_each(|&(name, id)| early_one_built(c, name, id))
+}
+
+/// The image of the early package `name`, the build `id`.
+fn early_one_built(c: &mut Checks, name: &str, id: &str) -> Result<(), Failed> {
     let installer = early_package(name)?;
     let r = unlisted::from_installer(name, &installer, id, None, None).map_err(fail)?;
     let tmp = TempDir::new("early").map_err(fail)?;
@@ -280,47 +283,6 @@ fn area_of(text: &str) -> Option<(u32, u32)> {
     let first = u32::from_str_radix(words.next()?.strip_prefix("0x")?, 16).ok()?;
     let bytes: u32 = words.nth(1)?.parse().ok()?;
     Some((first, first.checked_add(bytes)?.checked_sub(1)?))
-}
-
-/// The package of a version known not to start here ([`EARLY_FIRST`]) is named, with the words a person reads in place
-/// of its build, and serves none; so is its main image given loose. Asked for by its id, it is refused with them.
-fn refused(c: &mut Checks, installer: Vec<u8>) -> Result<(), Failed> {
-    let (name, id, main) = EARLY_FIRST;
-    let words = "Version 04.04 doesn't start in ngfxe yet. Use 06.20 or 06.04.";
-    let none = |i: personal::Identified| (i.role, i.builds, i.what);
-    c.eq(
-        &format!("{name}: named, not built"),
-        none(personal::identify(name, &installer)),
-        (
-            None,
-            Vec::new(),
-            format!("a data package installer (NHM-7 MCU 04.04). {words}"),
-        ),
-    )?;
-    let loose = ngfxe_tests::loose::members(&installer, None, &[main]).map_err(fail)?;
-    let (_, image) = loose.first().ok_or_else(|| fail(main))?;
-    c.eq(
-        &format!("{main}: named, not built"),
-        none(personal::identify(main, image)),
-        (
-            None,
-            Vec::new(),
-            format!("the phone's software of the NHM-7 V 04.04 (its main image, a flash file). {words}"),
-        ),
-    )?;
-    let files = vec![(name.to_owned(), installer)];
-    c.eq(
-        &format!("{id}: its variants"),
-        personal::offers(id, &files).err(),
-        Some(words.to_owned()),
-    )?;
-    let tmp = TempDir::new("refused").map_err(fail)?;
-    let cache = roots_host(tmp.path().to_path_buf())?;
-    let why = personal::build_given(id, files, &cache).err().map(|e| e.to_string());
-    c.ok(
-        &format!("{id}: refused ({why:?})"),
-        why.is_some_and(|w| w.contains(words)),
-    )
 }
 
 /// The early package `name` is the build `id`. Its recipe is of one form, without a content or a product file, under

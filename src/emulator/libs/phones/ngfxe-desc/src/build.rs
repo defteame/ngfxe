@@ -164,6 +164,10 @@ pub struct BuildPins {
     /// The members the die is laid from, by image, as the package names them. An image of several files has one entry
     /// for each, in the order they are written (the application engine's: its core, its variant, its user disk).
     pub members: &'static [(ImageRole, &'static str)],
+    /// The size and SHA-256 of each member laid beside the main image, in the order of [`BuildPins::members`]. Another
+    /// package of the version may hold files of these names that differ, and what it makes is another variant. Empty
+    /// where none is recorded.
+    pub pack_digests: &'static [Digest],
     /// The product file (`.pm`) the permanent memory is written from. **`None` where the reference die is laid without
     /// one** ([`PmSource::Bare`]), for a build no product file of the corpus fits (the 3220's 06.22 refuses the
     /// corpus's `3220.pm`); that die is then the build's only one.
@@ -198,6 +202,13 @@ impl BuildPins {
     /// The members laid for the image of `role`, in the order they are written.
     pub fn members_of(&self, role: ImageRole) -> impl Iterator<Item = &'static str> {
         self.members.iter().filter(move |(r, _)| *r == role).map(|(_, m)| *m)
+    }
+
+    /// The members laid beside the main image whose digests are recorded ([`BuildPins::pack_digests`]), each with its image
+    /// and its name.
+    pub fn digested(&self) -> impl Iterator<Item = (ImageRole, &'static str, &'static Digest)> {
+        let beside = self.members.iter().filter(|(r, _)| *r != ImageRole::Mcu);
+        beside.zip(self.pack_digests).map(|((r, m), d)| (*r, *m, d))
     }
 }
 

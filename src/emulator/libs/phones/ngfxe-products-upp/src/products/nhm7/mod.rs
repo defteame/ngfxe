@@ -395,6 +395,10 @@ static PINS_0620: BuildPins = BuildPins {
     variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, "nhm75506.200"), (ImageRole::Ppm, "nhm75506.20c")],
+    pack_digests: &[Digest {
+        size: 917_535,
+        sha256: "b98185ccac9b34c08edeae89e6fd572f9b37172901417cccedb072100400206d",
+    }],
     product_file: None,
     mcu: Some(Digest {
         size: 5_306_892,

@@ -3,18 +3,15 @@
 //! The models the apps hold back until they are verified at real time (`ngfxe_catalogue::held::HELD_FROM_APPS`): each
 //! is built in and modelled, so the command line and the gate run it, and the support table (what Home lists, the
 //! quick guide names, the desktop's chooser offers and `gen ts` writes for the page) leaves it out; an image of it is
-//! named by `held_back`. And the models a build may leave out (`HELD_BACK`), and the versions known not to start here
-//! (`NOT_STARTING`).
+//! named by `held_back`. And the models a build may leave out (`HELD_BACK`).
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::held::{
-    HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, UNRELEASED, held_back, held_back_of_family, held_from_apps,
-    not_starting,
+    HELD_BACK, HELD_FROM_APPS, HeldBack, UNRELEASED, held_back, held_back_of_family, held_from_apps,
 };
-use ngfxe_catalogue::ids::build_id;
 use ngfxe_catalogue::media::node_flash_dies;
-use ngfxe_catalogue::support::{table, unlisted_rule};
-use ngfxe_desc::{FamilyStatus, Node, Product, SwVersion};
+use ngfxe_catalogue::support::table;
+use ngfxe_desc::{FamilyStatus, Node, Product};
 
 /// The length of `p`'s flash image: its boards' NOR dies end to end, the same on each, without those of a node its
 /// pairings declare absent.
@@ -108,27 +105,4 @@ fn every_model_of_a_family_in_bring_up_is_named() {
     for u in UNRELEASED {
         assert!(families.iter().any(|f| f.name == *u), "{u}");
     }
-}
-
-/// A version known not to start here is one of a phone this build models that no build registers: the rule by which the
-/// factory builds such a version reads no package of it, and the words name it.
-#[test]
-fn a_version_known_not_to_start_is_never_built() {
-    for n in NOT_STARTING {
-        assert!(CATALOGUE.build(n.build).is_none(), "{}: registered", n.build);
-        assert_eq!(not_starting(n.build), Some(n.words));
-        let v = n.words.split(' ').find_map(SwVersion::parse_major_minor);
-        let v = v.unwrap_or_else(|| panic!("{}: its words name no version", n.build));
-        let p = CATALOGUE.products().find(|p| build_id(p.designator, v) == n.build);
-        let p = p.unwrap_or_else(|| panic!("{}: of no product", n.build));
-        let rule = |v| p.pairings.iter().find_map(|f| unlisted_rule(&CATALOGUE, p, f, v));
-        assert!(rule(v).is_none(), "{}", n.build);
-        // another version of the same phone is built
-        assert!(
-            rule(SwVersion::MajorMinor { major: 99, minor: 98 }).is_some(),
-            "{}",
-            n.build
-        );
-    }
-    assert_eq!(not_starting("rh20-v0515"), None);
 }

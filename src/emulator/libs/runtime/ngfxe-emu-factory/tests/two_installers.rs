@@ -57,13 +57,14 @@ fn languages() -> Vec<Named> {
     ]
 }
 
-/// An installer `name` that keeps `files` in the product's folder, as Nokia's do.
+/// An installer `name` that keeps `files` in the product's folder, beside its own, as Nokia's do.
 fn installer(name: &str, files: Vec<Named>) -> Named {
-    let files = files.into_iter().map(|(n, b)| {
+    let mut set = vec![IsFile::new("setup.dll", 0, b"a setup's own file".to_vec(), true)];
+    set.extend(files.into_iter().map(|(n, b)| {
         let small = b.len() < 0x1000;
         IsFile::new(&n, 1, b, small)
-    });
-    let set = build(&IsSetSpec::new(&["", "NHL-10"], files.collect()));
+    }));
+    let set = build(&IsSetSpec::new(&["", "NHL-10"], set));
     (name.to_owned(), installer_b(&set).bytes)
 }
 
@@ -140,8 +141,8 @@ fn the_tested_variant_asks_for_the_installer_still_to_give() {
     );
 }
 
-/// The list a person chooses from: the first installer's own variants, and with the second one its own beside them, the
-/// tested one marked and named as the build.
+/// The list a person chooses from: the first installer's own variants, and with the second one its own beside them. The
+/// files made up here have the tested variant's names and are not the tested ones, so each image has an id of its own.
 #[test]
 fn the_two_offer_the_variants_of_both() {
     let offers = |files: &[Named]| {
@@ -158,26 +159,76 @@ fn the_two_offer_the_variants_of_both() {
                 .collect::<Vec<_>>()
         })
     };
-    let row = |die: &str, groups: &[&str], reference: bool| {
+    let row = |die: &str, groups: &[&str]| {
         (
             die.to_owned(),
             groups.iter().map(|g| (*g).to_owned()).collect::<Vec<_>>(),
-            reference,
+            false,
             true,
         )
     };
-    let india = row("nhl10-v5.53.0-0514186", &["India"], false);
+    let india = row("nhl10-v5.53.0-0514186", &["India"]);
     assert_eq!(offers(&[first()]).as_deref(), Ok(&[india.clone()][..]));
     assert_eq!(
         offers(&[second(), first()]).as_deref(),
         Ok(&[
             india,
-            row(BUILD, &["Euro-A", "Euro-A SWAP"], true),
-            row("nhl10-v5.53.0-0508528", &["Euro-D"], false),
+            row("nhl10-v5.53.0-0508522", &["Euro-A", "Euro-A SWAP"]),
+            row("nhl10-v5.53.0-0508528", &["Euro-D"]),
         ][..])
     );
     assert_eq!(
         offers(&[second()]).expect_err("no core"),
         format!("V 5.53.0 also needs the installer with the phone's software: add {SOFTWARE}")
     );
+}
+
+/// Another main image of the registered version, as another region's package holds: a build of its own, known by its
+/// digest too, from the installer as from its file alone; two such in one package are two builds.
+#[test]
+fn another_main_image_of_the_version_is_a_build_of_its_own() {
+    let core = |name: &str, seed: u64| {
+        let c = syn::core_named(seed, &["V 5.53.0", "30-12-04", "NHL-10", "(c) NMP."]);
+        let v = syn::variant(&c, seed, "31", &[1, 31]);
+        let alone = personal::identify(name, &c.file);
+        assert!(
+            matches!(alone.builds.as_slice(), [b] if b.starts_with("nhl10-v5.53.0-p")),
+            "{:?}: {}",
+            alone.builds,
+            alone.what
+        );
+        (
+            alone.builds.concat(),
+            [(name.to_owned(), c.file), (format!("{name}.v"), v.file)],
+        )
+    };
+    let (c6, c7) = (core("NHL105530.C6", 0x6006), core("NHL105530.C7", 0x7007));
+    let ini = |code: &str, core: &str| {
+        let ini = format!(
+            "[ProductInfo]\r\nProductType=NHL-10\r\nPpmId={core}.v\r\nDescription=China\r\n\r\n\
+             [Flashing]\r\nImageFile={core}\r\nImageFileVersion=5.53.0\r\n"
+        );
+        (format!("{code}.ini"), ini.into_bytes())
+    };
+    let type_ini = "[ProductInfo]\r\nProductType=NHL-10\r\n\r\n[Flashing]\r\nImageFile=\r\nPPMFile=?\r\n";
+    let mut files = vec![
+        ("nhl_10.ini".to_owned(), type_ini.as_bytes().to_vec()),
+        ini("0511111", "NHL105530.C6"),
+        ini("0511112", "NHL105530.C7"),
+    ];
+    files.extend(c6.1.clone());
+    files.extend(c7.1.clone());
+    let (name, bytes) = installer("china.exe", files);
+    let i = personal::identify(&name, &bytes);
+    assert_eq!(i.role, Some(FileRole::Installer), "{}", i.what);
+    assert_eq!(i.builds, [c6.0.clone(), c7.0.clone()]);
+    for (id, code) in [(&c6.0, "0511111"), (&c7.0, "0511112")] {
+        let offers = personal::offers(id, &[(name.clone(), bytes.clone())]).expect("its variants");
+        let dies: Vec<&str> = offers.iter().map(|o| o.die.as_str()).collect();
+        assert_eq!(dies, [format!("{id}-{code}")]);
+        assert_eq!(
+            ngfxe_emu_factory::variant::mark(id),
+            Some(ngfxe_emu_factory::variant::NOT_TESTED)
+        );
+    }
 }

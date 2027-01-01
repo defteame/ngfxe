@@ -478,6 +478,16 @@ static PINS_0317: BuildPins = BuildPins {
         (ImageRole::Ucp, "npl4_npl5_50_3.17.ucp_a"),
         (ImageRole::Ppm, "npl4_npl5_50_3.17a"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 935_573,
+            sha256: "fd0f46ed01b118ba230325c449193176dbb9e2f7872b0338410e6ba51af7f4b3",
+        },
+        Digest {
+            size: 1_339_065,
+            sha256: "a325697a6af4b57e15920cafd9f969ae6a215a4bba9557b78332c464e01deb1f",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 8_224_868,

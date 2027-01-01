@@ -13,9 +13,6 @@
 //! words.
 //!
 //! Of the families, those with no phone in a release yet are listed apart ([`UNRELEASED`]).
-//!
-//! Last, the versions of a modelled phone, registered by no build, that are known not to start here ([`NOT_STARTING`]):
-//! the factory makes no image of one and says why.
 
 /// A model a build may leave out: its type designator, its marketing name and its family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,28 +93,6 @@ pub fn held_back_of_family(family: &str, bytes: u64) -> Option<HeldBack> {
         .iter()
         .filter(|h| h.family == family && h.image_bytes == bytes);
     models.next().filter(|_| models.next().is_none()).copied()
-}
-
-/// A version no build registers that is known not to start here.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotStarting {
-    /// The id its build would have ([`crate::ids::build_id`]).
-    pub build: &'static str,
-    /// What a person reads in place of its build: that it does not start, and what to use instead.
-    pub words: &'static str,
-}
-
-/// The versions known not to start here. A row goes once its phone starts.
-pub static NOT_STARTING: &[NotStarting] = &[NotStarting {
-    build: "nhm7-v0404",
-    // its start-up asks the radio chip for its identity, which the chip's model does not give
-    words: "Version 04.04 doesn't start in ngfxe yet. Use 06.20 or 06.04.",
-}];
-
-/// What a person reads in place of the build `build` where its version is known not to start here ([`NOT_STARTING`]).
-#[must_use]
-pub fn not_starting(build: &str) -> Option<&'static str> {
-    NOT_STARTING.iter().find(|n| n.build == build).map(|n| n.words)
 }
 
 /// Whether the apps hold back the model of type designator `product` ([`HELD_FROM_APPS`]).

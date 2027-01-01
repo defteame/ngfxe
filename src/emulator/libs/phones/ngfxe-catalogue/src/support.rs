@@ -644,12 +644,12 @@ fn runs_on(p: &Product, revisions: &[RevisionSupport]) -> Vec<String> {
     out
 }
 
-/// The package rule by which `product`'s version `version`, which **no build registers**, is read through `pairing`:
-/// where no build `product` shares ([`Product::shared_builds`]) has that version, the pairing reads a package and
-/// accepts an MCU image, `catalogue` models a board of `product`, the version is not known not to start here
-/// (`crate::held::NOT_STARTING`), and no flash loader writes the phone's memory (`PackageRule::loader`: its pin says
-/// how the chip is divided for the registered builds' images, which another version's need not be). The factory builds
-/// such a package by this rule (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
+/// The package rule by which `product`'s version `version`, which **no build registers with its files**
+/// (`Build::pins`), is read through `pairing`: where no build `product` shares ([`Product::shared_builds`]) has pins of
+/// that version, the pairing reads a package and accepts an MCU image, `catalogue` models a board of `product`, and no
+/// flash loader writes the phone's memory (`PackageRule::loader`: its pin says how the chip is divided for the
+/// registered builds' images, which another version's need not be). The factory builds such a package by this rule
+/// (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
 #[must_use]
 pub fn unlisted_rule(
     catalogue: &Catalogue,
@@ -657,13 +657,22 @@ pub fn unlisted_rule(
     pairing: &FirmwarePairing,
     version: SwVersion,
 ) -> Option<&'static PackageRule> {
+    let registered = product
+        .shared_builds()
+        .any(|b| b.pins.is_some() && b.mcu_version() == Some(version));
+    (!registered).then(|| another_rule(catalogue, product, pairing))?
+}
+
+/// [`unlisted_rule`] for a main image that is no registered build's, whatever its version: one version may have
+/// several (the 6600's 5.53.0 has four, one for each region's letters \[C:fw\]).
+#[must_use]
+pub fn another_rule(
+    catalogue: &Catalogue,
+    product: &Product,
+    pairing: &FirmwarePairing,
+) -> Option<&'static PackageRule> {
     let rule = pairing.package.filter(|r| r.loader.is_none())?;
     pairing.designator(ImageRole::Mcu)?;
-    if product.shared_builds().any(|b| b.mcu_version() == Some(version))
-        || crate::held::not_starting(&crate::ids::build_id(product.designator, version)).is_some()
-    {
-        return None;
-    }
     product
         .boards
         .iter()
@@ -713,7 +722,8 @@ fn nai_version(v: SwVersion) -> Option<String> {
 
 /// The table row of a version of `product` that **no build registers**, read by `pairing` ([`unlisted_rule`]): its
 /// model with that build alone, so a host that found it among a person's files (`ngfxe_emu_factory::unlisted`) shows a
-/// card as for a registered build. The row has its id (`rh20-v0515`, [`crate::ids::build_id`]), its firmware, the
+/// card as for a registered build. The row has its id (`rh20-v0515`, [`crate::ids::build_id`]; with the start of its
+/// main image's `digest`, for another image of a version one has, [`crate::ids::another_build_id`]), its firmware, the
 /// boards the product's pairings run its builds on, its files (`package` in the installer's place, and a product file
 /// named as [`pinned_product_file`] says, optional where the rule lays a die without one), no pinned die, its images by
 /// die id, the DSP offer of an image no registered build names (its own code alone) and [`Trial::NotTested`]. `None`
@@ -724,14 +734,23 @@ pub fn unlisted_model(
     product: &Product,
     pairing: &FirmwarePairing,
     version: SwVersion,
+    digest: Option<&str>,
     package: &str,
 ) -> Option<ModelSupport> {
-    let rule = unlisted_rule(catalogue, product, pairing, version)?;
+    let (rule, id) = match digest {
+        None => {
+            let rule = unlisted_rule(catalogue, product, pairing, version)?;
+            (rule, crate::ids::build_id(product.designator, version))
+        }
+        Some(d) => {
+            let rule = another_rule(catalogue, product, pairing)?;
+            (rule, crate::ids::another_build_id(product.designator, version, d)?)
+        }
+    };
     let revisions = revisions_of(catalogue, product);
     let runs_on = runs_on(product, &revisions);
     let board = runs_on.first().and_then(|b| catalogue.board(b))?;
     let firmware = version_text(version);
-    let id = crate::ids::build_id(product.designator, version);
     let designator = product.designator;
     let pm_name =
         pinned_product_file(product).map_or_else(|| format!("the {designator} product file (.pm)"), str::to_owned);
@@ -1150,7 +1169,7 @@ mod tests {
             let Some((f, m)) = p
                 .pairings
                 .iter()
-                .find_map(|f| Some((f, unlisted_model(&crate::CATALOGUE, p, f, v, "mine.exe")?)))
+                .find_map(|f| Some((f, unlisted_model(&crate::CATALOGUE, p, f, v, None, "mine.exe")?)))
             else {
                 continue;
             };
@@ -1195,7 +1214,7 @@ mod tests {
             assert!(!b.dsp.is_empty() && !b.boards.is_empty(), "{}", b.build);
             // a registered build's version has its own row
             if let Some(v) = p.builds.iter().find_map(|x| x.mcu_version()) {
-                assert!(unlisted_model(&crate::CATALOGUE, p, f, v, "mine.exe").is_none());
+                assert!(unlisted_model(&crate::CATALOGUE, p, f, v, None, "mine.exe").is_none());
                 assert!(unlisted_rule(&crate::CATALOGUE, p, f, v).is_none());
             }
         }

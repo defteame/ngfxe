@@ -45,7 +45,7 @@ pub fn without_product_file(r: &BuildRecipe) -> Result<BuildRecipe, FactoryError
     })?;
     // a variant's: the variant's recipe without one (its die `<build id>-<slug>-bare`)
     let bare = match &r.variant {
-        Some(v) => crate::recipe::for_variant(product, build, v, PmSource::Bare, &NoLibrary)
+        Some(v) => crate::recipe::for_another(product, build, v, PmSource::Bare, &NoLibrary)
             .ok_or_else(|| fail(format!("{}: no recipe of its variant without a product file", r.build)))?,
         None => bare,
     };

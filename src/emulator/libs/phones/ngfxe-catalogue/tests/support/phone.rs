@@ -96,6 +96,7 @@ pub(crate) static PINS: BuildPins = BuildPins {
     variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, "xx4jx05.410")],
+    pack_digests: &[],
     product_file: Some(FilePin {
         name: "XX4JX.PM",
         digest: Digest {

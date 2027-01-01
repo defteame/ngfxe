@@ -236,32 +236,78 @@ pub fn reference_entry(product: &Product, build: &Build, entries: &[PackageVaria
     })
 }
 
+/// The entry of `entries` laid where nobody chooses one: the tested or reference variant's, `reference`; for a package
+/// of `product` without it (another region's, an operator's), the first whole entry with the reference variant's
+/// language pack, else the first whole one with English, else the first whole one.
+#[must_use]
+pub fn default_entry(product: &Product, reference: Option<usize>, entries: &[PackageVariant]) -> Option<usize> {
+    let first = |fits: &dyn Fn(&PackageVariant) -> bool| entries.iter().position(|e| e.complete && fits(e));
+    let letter = product.reference_variant.and_then(|v| v.pack(ImageRole::Ppm));
+    let same_pack =
+        |e: &PackageVariant| letter.is_some_and(|l| e.letter.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(l)));
+    let english = |e: &PackageVariant| {
+        e.languages
+            .iter()
+            .any(|l| l.tag.as_deref().is_some_and(|t| t == "en" || t.starts_with("en-")))
+    };
+    reference
+        .or_else(|| first(&same_pack))
+        .or_else(|| first(&english))
+        .or_else(|| first(&|_| true))
+}
+
+/// A variant as a person names it ([`pick`], [`by_language`]): a package's table's, or one the files given offer
+/// ([`crate::personal::Offer`]).
+pub trait Named {
+    /// Its rows: each product code and the group its file names, ascending.
+    fn rows(&self) -> &[VariantRow];
+    /// Its language pack's letter.
+    fn letter(&self) -> Option<&str>;
+    /// Its languages.
+    fn languages(&self) -> &[LanguageFacts];
+}
+
+impl Named for PackageVariant {
+    fn rows(&self) -> &[VariantRow] {
+        &self.rows
+    }
+
+    fn letter(&self) -> Option<&str> {
+        self.letter.as_deref()
+    }
+
+    fn languages(&self) -> &[LanguageFacts] {
+        &self.languages
+    }
+}
+
 /// The entry of `entries` a person names by `what`: a product code of its rows (`0510960`), a die id's slug (`pack-e`),
 /// its group's name (`Euro E`, any case), or its language pack's letter (`E`).
 ///
 /// # Errors
 /// No entry is so named, or the name fits several (each listed by its code).
-pub fn pick(entries: &[PackageVariant], what: &str) -> Result<usize, String> {
+pub fn pick<E: Named>(entries: &[E], what: &str) -> Result<usize, String> {
     let what = what.trim();
-    if let Some(i) = entries.iter().position(|e| e.codes().any(|c| c == what)) {
+    if let Some(i) = entries.iter().position(|e| e.rows().iter().any(|r| r.code == what)) {
         return Ok(i);
     }
-    let slug = |e: &PackageVariant| ngfxe_catalogue::ids::variant_slug(e.code.as_deref(), e.letter.as_deref());
+    let code = |e: &E| e.rows().first().map(|r| r.code.clone());
+    let slug = |e: &E| ngfxe_catalogue::ids::variant_slug(code(e).as_deref(), e.letter());
     if let Some(i) = entries.iter().position(|e| slug(e).as_deref() == Some(what)) {
         return Ok(i);
     }
-    let by = |hit: &dyn Fn(&PackageVariant) -> bool| -> Vec<usize> {
+    let by = |hit: &dyn Fn(&E) -> bool| -> Vec<usize> {
         (0..entries.len())
             .filter(|&i| entries.get(i).is_some_and(hit))
             .collect()
     };
     for found in [
         by(&|e| {
-            e.rows
+            e.rows()
                 .iter()
                 .any(|r| r.group.as_deref().is_some_and(|g| g.eq_ignore_ascii_case(what)))
         }),
-        by(&|e| e.letter.as_deref().is_some_and(|l| l.eq_ignore_ascii_case(what))),
+        by(&|e| e.letter().is_some_and(|l| l.eq_ignore_ascii_case(what))),
     ] {
         match found.as_slice() {
             [] => {}
@@ -279,10 +325,10 @@ pub fn pick(entries: &[PackageVariant], what: &str) -> Result<usize, String> {
 ///
 /// # Errors
 /// No entry carries it, or several do (each listed by its code and group; Russian: Euro E and Euro F).
-pub fn by_language(entries: &[PackageVariant], what: &str) -> Result<usize, String> {
+pub fn by_language<E: Named>(entries: &[E], what: &str) -> Result<usize, String> {
     let what = what.trim();
-    let carries = |e: &PackageVariant| {
-        e.languages.iter().any(|l| {
+    let carries = |e: &E| {
+        e.languages().iter().any(|l| {
             l.name.eq_ignore_ascii_case(what)
                 || [&l.tag, &l.english, &l.own]
                     .iter()
@@ -300,14 +346,14 @@ pub fn by_language(entries: &[PackageVariant], what: &str) -> Result<usize, Stri
 }
 
 /// The refusal for a name that fits several entries, listing them.
-fn several(entries: &[PackageVariant], what: &str, many: &[usize]) -> String {
+fn several<E: Named>(entries: &[E], what: &str, many: &[usize]) -> String {
     let named: Vec<String> = many
         .iter()
         .filter_map(|&i| entries.get(i))
-        .map(|e| match (e.code.as_deref(), e.group()) {
-            (Some(c), Some(g)) => format!("{c} ({g})"),
-            (Some(c), None) => String::from(c),
-            _ => format!("language pack {}", e.letter.as_deref().unwrap_or("?")),
+        .map(|e| match e.rows().first() {
+            Some(VariantRow { code, group: Some(g) }) => format!("{code} ({g})"),
+            Some(VariantRow { code, group: None }) => code.clone(),
+            None => format!("language pack {}", e.letter().unwrap_or("?")),
         })
         .collect();
     format!(

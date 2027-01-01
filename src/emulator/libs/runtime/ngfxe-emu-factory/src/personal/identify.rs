@@ -3,11 +3,13 @@
 //! What a file a person gives is: an installer, a product file, or one of a package's files given loose (or a folder of
 //! them), each matched to the builds it serves. A form the factory does not take is named for what it is.
 
-use ngfxe_catalogue::{CATALOGUE, support};
+use ngfxe_catalogue::support;
 use ngfxe_desc::{BuildPins, FilePin, ImageRole, LoaderPin};
+use ngfxe_fw_core::NodeId;
 use ngfxe_fw_core::ctx::DefaultCtx;
+use ngfxe_fw_facade::Session;
 
-use super::installers::{Holds, files_by_name, installer_holds, installers_hold, is_loader_name};
+use super::installers::{Holds, files_by_name, installers_hold, is_loader_name, package_holds};
 use crate::inputs::open_package;
 use crate::recipe::{NoLibrary, recipes};
 use crate::support::FileRole;
@@ -106,26 +108,15 @@ pub(super) fn base(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// What the package `bytes` holds of versions no build registers ([`crate::unlisted::read_installer`]): its builds by
-/// their ids for the product's reference variant, described; or no build and no role, a version not built here named
-/// with the words a person reads in place of its build.
-fn unregistered(name: &str, bytes: &[u8]) -> Option<Identified> {
-    let (builds, stopped) = crate::unlisted::read_installer(name, bytes);
-    let words: Vec<String> = builds
-        .iter()
-        .map(|u| {
-            format!(
-                "{} MCU {}, {}",
-                u.product.designator,
-                u.firmware(),
-                crate::variant::NOT_TESTED
-            )
-        })
-        .collect();
+/// What the package opened as `root` of `s` holds of versions no build registers ([`crate::unlisted::in_package`]): its
+/// builds by their ids for the product's reference variant, described; or no build and no role, a version not built
+/// here named with the words a person reads in place of its build.
+fn unregistered(s: &Session, root: NodeId) -> Option<Identified> {
+    let (builds, stopped) = crate::unlisted::in_package(s, root);
     let (role, what) = if !builds.is_empty() {
         (
             Some(FileRole::Installer),
-            format!("a data package installer ({})", words.join(", ")),
+            format!("a data package installer ({})", untested_words(&builds)),
         )
     } else {
         let (version, why) = stopped.first()?;
@@ -140,6 +131,15 @@ fn unregistered(name: &str, bytes: &[u8]) -> Option<Identified> {
         loader_of: Vec::new(),
         kind: FileKind::Unknown,
     })
+}
+
+/// Builds no product lists, as their firmware versions.
+fn untested_words(builds: &[Unlisted]) -> String {
+    let word = |u: &Unlisted| {
+        let (type_, version) = (u.product.designator, u.firmware());
+        format!("{type_} MCU {version}, {}", crate::variant::NOT_TESTED)
+    };
+    builds.iter().map(word).collect::<Vec<_>>().join(", ")
 }
 
 /// A list of builds, as their firmware versions.
@@ -284,24 +284,30 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
             }
         };
     }
-    let held = installer_holds(name, bytes);
+    // a package is unpacked once, for all that is asked of it
+    let opened = open_package(name, bytes).ok();
+    let held = opened
+        .as_ref()
+        .map_or_else(Vec::new, |(s, root)| package_holds(s, *root, (name, bytes)));
     if held.is_empty() {
-        if let Some(unregistered) = unregistered(name, bytes) {
+        if let Some(unregistered) = opened.as_ref().and_then(|(s, root)| unregistered(s, *root)) {
             return unregistered;
         }
+        let stated = opened
+            .as_ref()
+            .and_then(|(s, root)| crate::unlisted::product_stated(s, *root));
+        drop(opened);
         // one of a package's files given loose, or an archive of them
         if let Some(loose) = identify_loose(vec![(name.to_owned(), bytes.to_vec())]) {
             return loose;
         }
         // a package of a phone no board models: what it states, and why it is not built
-        let unmodelled = crate::unlisted::installer_product(name, bytes)
-            .filter(|(t, _)| !crate::unlisted::models(t))
-            .map(|(t, v)| {
-                format!(
-                    "a data package installer of {}",
-                    crate::unlisted::why_not(&t, v.as_deref())
-                )
-            });
+        let unmodelled = stated.filter(|(t, _)| !crate::unlisted::models(t)).map(|(t, v)| {
+            format!(
+                "a data package installer of {}",
+                crate::unlisted::why_not(&t, v.as_deref())
+            )
+        });
         return Identified {
             role: None,
             builds: Vec::new(),
@@ -321,6 +327,16 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
     let mut i = installer_of(&held);
     if i.role == Some(FileRole::LoaderPackage) && is_loader_name(name) {
         i.what = loose_loader_words(&i.builds);
+    }
+    // a package may flash several versions of its phone, not each of them registered
+    if i.role == Some(FileRole::Installer)
+        && let Some((s, root)) = &opened
+    {
+        let (more, _) = crate::unlisted::in_package(s, *root);
+        if !more.is_empty() {
+            i.what = format!("{}, and {}", i.what, untested_words(&more));
+            i.builds.extend(more.iter().map(Unlisted::id));
+        }
     }
     i
 }
@@ -348,7 +364,7 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
             kind: FileKind::Unknown,
         };
     }
-    let main = of(&|h| matches!(h, Holds::Whole | Holds::MainImage));
+    let main = of(&|h| matches!(h, Holds::Whole | Holds::MainImage | Holds::Others));
     let variant = of(&|h| h == Holds::Variant);
     let loader_of = of(&|h| h == Holds::Loader);
     let (role, builds) = if !main.is_empty() {
@@ -391,7 +407,7 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
 /// The phone of the registered build `build` and the flash loader it takes from another phone's package, where it does
 /// (`PackageRule::loader_apart`).
 fn apart(build: &str) -> Option<(&'static str, LoaderPin)> {
-    let (p, b) = CATALOGUE.build(build)?;
+    let (p, b) = crate::recipe::pinned(build)?;
     let (_, rule) = p.package_of(b)?;
     Some((p.model_name(), rule.loader_apart(b.pins?)?))
 }
@@ -420,7 +436,7 @@ fn loader_facts(builds: &[String]) -> (&'static str, String) {
 
 /// The package `pick` takes of the pins of the first of `builds`, by its usual name.
 fn other(builds: &[String], pick: impl Fn(&BuildPins) -> Option<FilePin>) -> &'static str {
-    let pins = builds.first().and_then(|b| CATALOGUE.build(b)?.1.pins);
+    let pins = builds.first().and_then(|b| crate::recipe::pinned(b)?.1.pins);
     pins.and_then(pick).map_or("another installer", |f| f.name)
 }
 
@@ -431,7 +447,7 @@ fn other(builds: &[String], pick: impl Fn(&BuildPins) -> Option<FilePin>) -> &'s
 pub fn unlisted_rows(name: &str, builds: &[String]) -> Vec<crate::support::ModelSupport> {
     builds
         .iter()
-        .filter(|b| CATALOGUE.build(b).is_none())
+        .filter(|b| crate::recipe::pinned(b).is_none())
         .filter_map(|b| Unlisted::by_id(b)?.support(base(name)))
         .collect()
 }
@@ -458,7 +474,12 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         return within(installer_of(&held));
     }
     let mut packed = files.iter().filter(|(_, b)| b.starts_with(b"MZ") || is_archive(b));
-    if let Some(i) = packed.find_map(|(n, b)| unregistered(base(n), b)) {
+    let of_one = |(n, b): &(String, Vec<u8>)| {
+        open_package(base(n), b)
+            .ok()
+            .and_then(|(s, root)| unregistered(&s, root))
+    };
+    if let Some(i) = packed.find_map(of_one) {
         return within(i);
     }
     // the flash loader of another phone's package beside the phone's own files unpacked
@@ -573,7 +594,7 @@ fn not_built(i: &ngfxe_fw_facade::set::MainImage) -> Option<(String, String)> {
 /// content's id, its NAI file's letters (the language pack's). `None` for a content where the build is laid without
 /// one.
 fn reference_pack(build: &str, kind: MemberKind) -> Option<&'static str> {
-    let Some((p, b)) = CATALOGUE.build(build) else {
+    let Some((p, b)) = crate::recipe::pinned(build) else {
         // a build no product lists: its product's reference variant's
         let (ppm, content) = Unlisted::by_id(build)?.reference_ids()?;
         return match kind {
@@ -706,8 +727,7 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
 /// A build's firmware version for people (`V 06.34`), where a registered build has one or the id is of a build no
 /// product lists.
 pub(super) fn firmware_of(build: &str) -> Option<String> {
-    CATALOGUE
-        .build(build)
+    crate::recipe::pinned(build)
         .and_then(|(_, b)| support::firmware_text(b))
         .or_else(|| Unlisted::by_id(build).map(|u| support::version_text(u.version)))
         .map(|v| format!("V {v}"))
@@ -720,8 +740,7 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
         let firmware = m.builds.first().and_then(|b| firmware_of(b));
         let product = |b: Option<&String>| {
             b.and_then(|b| {
-                CATALOGUE
-                    .build(b)
+                crate::recipe::pinned(b)
                     .and_then(|(_, b)| b.mcu_designator())
                     .or_else(|| Unlisted::by_id(b).map(|u| u.designator()))
             })
@@ -729,7 +748,7 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
         };
         // a build no product lists says so
         let untested = |b: Option<&String>| {
-            if b.is_some_and(|b| CATALOGUE.build(b).is_none()) {
+            if b.is_some_and(|b| crate::recipe::pinned(b).is_none()) {
                 format!(", {}", crate::variant::NOT_TESTED)
             } else {
                 String::new()

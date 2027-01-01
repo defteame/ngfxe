@@ -711,6 +711,7 @@ const fn pins(key: &'static str, board: &'static Board) -> BuildPins {
         variant_package: None,
         container: None,
         members: &[],
+        pack_digests: &[],
         product_file: Some(FILE),
         mcu: Some(Digest { size: 1, sha256: key }),
         board,

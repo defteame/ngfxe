@@ -455,6 +455,16 @@ static PINS_0622: BuildPins = BuildPins {
         (ImageRole::ContentImage, "rh37__06.22.image_a"),
         (ImageRole::Ppm, "rh37__06.22a"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 2_492_110,
+            sha256: "8cae89e7cba573eb90457f81bd44cf58affdd9213bced3356fd4ba618d8cef50",
+        },
+        Digest {
+            size: 1_576_053,
+            sha256: "b2513245791ec887c6a9e14c9300b3f631e98e96ea9c73ec75759a6194355ea0",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 8_392_280,

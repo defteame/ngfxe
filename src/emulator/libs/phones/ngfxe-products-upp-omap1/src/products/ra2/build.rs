@@ -153,6 +153,7 @@ static PINS_V4_55_01: BuildPins = BuildPins {
         (ImageRole::Ape, "RA2n5227.l01"),
         (ImageRole::Ape, "RA2n5227.u01"),
     ],
+    pack_digests: &[],
     product_file: None,
     mcu: Some(Digest {
         size: 2_407_820,

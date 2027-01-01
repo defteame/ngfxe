@@ -843,6 +843,16 @@ static PINS_0550: BuildPins = BuildPins {
         (ImageRole::Ucp, "rh12_28_11005.50.ucp_a"),
         (ImageRole::Ppm, "rh12_28_11005.50a"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 1_582_996,
+            sha256: "0c6b03a988e34b87e7530341dcbd0217fd494ccdb57be917c0e72054c234f425",
+        },
+        Digest {
+            size: 1_573_548,
+            sha256: "e921ec85d8f016e92383614c2840712cab38ba37b7acfc6d7a24b11149d62bea",
+        },
+    ],
     product_file: None,
     mcu: Some(Digest {
         size: 9_681_992,

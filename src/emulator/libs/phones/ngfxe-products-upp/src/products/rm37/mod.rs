@@ -332,6 +332,16 @@ static PINS_0310: BuildPins = BuildPins {
         (ImageRole::Ucp, "rm-3703.10.ucp_c"),
         (ImageRole::Ppm, "rm-3703.10c"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 438_161,
+            sha256: "37e5616db6d9237254e78d108b763115ab4f3ef9a5de9022ddd1a572a6fdec5b",
+        },
+        Digest {
+            size: 1_309_015,
+            sha256: "8810421f63489ad88ab6a29221577fb627b9f85819f8471b65272f9fd3bf9640",
+        },
+    ],
     product_file: Some(PM),
     mcu: Some(Digest {
         size: 6_242_588,
@@ -357,6 +367,16 @@ static PINS_0410: BuildPins = BuildPins {
         (ImageRole::Mcu, "rm-3704.100"),
         (ImageRole::Ucp, "rm-3704.10.ucp_c"),
         (ImageRole::Ppm, "rm-3704.10c"),
+    ],
+    pack_digests: &[
+        Digest {
+            size: 437_925,
+            sha256: "e37cbb9b9824eed8a799c82dc11a2a644757ded8dfc6dfa25d12f07afef3b06c",
+        },
+        Digest {
+            size: 1_311_921,
+            sha256: "d3f11cd5998c06ac4e054ad5ad681f1bd6a07841413197a51f288434148e12fa",
+        },
     ],
     product_file: Some(PM),
     mcu: Some(Digest {
@@ -384,6 +404,16 @@ static PINS_0420: BuildPins = BuildPins {
         (ImageRole::Ucp, "rm-3704.20.ucp_c"),
         (ImageRole::Ppm, "rm-3704.20c"),
     ],
+    pack_digests: &[
+        Digest {
+            size: 437_925,
+            sha256: "99c65d1e48fdbea1fdfe193223a0da7473d33947b968111a27210d5d6a99fde8",
+        },
+        Digest {
+            size: 1_312_473,
+            sha256: "45e0123c2c0eb84f303e192b4806de38158faa21f3bec44ba96326f40f1e08e5",
+        },
+    ],
     product_file: Some(PM),
     mcu: Some(Digest {
         size: 6_275_396,
@@ -409,6 +439,16 @@ static PINS_0440: BuildPins = BuildPins {
         (ImageRole::Mcu, "rm-3704.400"),
         (ImageRole::Ucp, "rm-3704.40.ucp_c"),
         (ImageRole::Ppm, "rm-3704.40c"),
+    ],
+    pack_digests: &[
+        Digest {
+            size: 437_925,
+            sha256: "fb9f25e8b6bf88869f1e03aaa6ee86f9ff8c308eb61c94888cb5af6326dc19ff",
+        },
+        Digest {
+            size: 1_313_009,
+            sha256: "56ad70c319cc2895cfbbe53c17ce42d7022bce4cb25df6a468013eb0232d71d6",
+        },
     ],
     product_file: Some(PM),
     mcu: Some(Digest {
