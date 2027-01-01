@@ -1517,6 +1517,15 @@ pub(crate) static COMMANDS: &[Command] = &[
             ),
             Entry::new(
                 Ship,
+                "release files",
+                Column,
+                &[
+                    "every file a release has, a name a line: the desktop files, the Android app, the update manifest",
+                    "and its signature",
+                ],
+            ),
+            Entry::new(
+                Ship,
                 "release answers --site URL",
                 Under,
                 &[

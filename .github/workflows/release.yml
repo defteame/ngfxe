@@ -13,10 +13,11 @@
 # app build (desktop.yml, started by hand on main; deploy/release/desktop-ahead.mjs), and built here where they were not.
 # Secrets: package writes only in `gateway publish`, past deploy/publish/guard.mjs (a release only from this workflow's
 # run of its own tag); prod's Workers token only in `release` jobs; the Android app's signing key only in the two jobs of
-# the environment `android`. The GitHub Release comes last, after `gateway
-# landed` saw prod's Argo CD run this gateway (ten minutes at most; its token reads that one application), from a job
-# with `contents: write` that runs no build tool. The desktop programs keep fixed names (each portable zip, and an
-# installer where xtask's `desktop::INSTALLERS` says).
+# the environment `android`. The GitHub Release comes after `gateway landed` saw prod's Argo CD run this gateway (ten
+# minutes at most; its token reads that one application), from a job with `contents: write` that runs no build tool. It is
+# published once every file is in it (deploy/release/complete.mjs). The app and the landing page, whose links name files of
+# the latest release, are deployed last. The files keep fixed names (each portable zip, an installer where xtask's
+# `desktop::INSTALLERS` says, and ngfxe-android.apk).
 # xtask is built once, by `tools`, which holds no secret; every other job runs that build, each step first holding it to
 # the SHA-256 `tools` gives as an output, and a job holding a token or key compiles nothing; on Windows, the desktop job
 # runs the build of `tools on windows`, held the same way. Whatever a job takes from another, it holds first to the
@@ -53,6 +54,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       previous: ${{ steps.version.outputs.previous }}
       downloads: ${{ steps.version.outputs.downloads }}
+      files: ${{ steps.version.outputs.files }}
       # xtask's SHA-256: each step that runs this build checks it first (any job of the run can replace an artifact,
       # none can change another job's outputs)
       xtask: ${{ steps.xtask.outputs.sha256 }}
@@ -76,7 +78,7 @@ jobs:
       - name: this runner's Android SDK has the tools the app is built with (deploy/android/tools.toml), or the release stops before anything of it is out
         run: |
           "$RUNNER_TEMP/xtask/xtask" android setup --sdk "$ANDROID_HOME"
-      - name: the release's version, the release it compares with, and the desktop files it attaches
+      - name: the release's version, the release it compares with, the desktop files it attaches and every file it has
         id: version
         run: |
           v=$("$RUNNER_TEMP/xtask/xtask" release version)
@@ -84,6 +86,7 @@ jobs:
             echo "version=$v"
             echo "previous=$("$RUNNER_TEMP/xtask/xtask" release previous --version "$v")"
             echo "downloads=$("$RUNNER_TEMP/xtask/xtask" release downloads | tr '\n' ' ')"
+            echo "files=$("$RUNNER_TEMP/xtask/xtask" release files | tr '\n' ' ')"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -477,39 +480,6 @@ jobs:
           path: ${{ runner.temp }}/app
           retention-days: 7
 
-  app:
-    name: app deploy
-    needs: [plan, app-site]
-    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.app-site.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    environment: release
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: app-prod
-          path: ${{ runner.temp }}/app
-      - name: prod's site as app site staged it (its SHA-256, that job's output)
-        env:
-          APP_SHA256: ${{ needs.app-site.outputs.app-prod }}
-        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/app" "$APP_SHA256"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: wrangler, pinned with its whole tree
-        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
-      - name: deployed to prod's app Worker (its token; prod's images pointer)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WORKER: ${{ vars.NGFXE_APP_WORKER }}
-        run: >-
-          deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/app/wrangler.jsonc" --name "$WORKER"
-          --var MANIFEST:manifest.json
-
   catalogue:
     name: app catalogue
     needs: [tools, plan]
@@ -578,37 +548,6 @@ jobs:
           name: site-prod
           path: ${{ runner.temp }}/site
           retention-days: 7
-
-  site:
-    name: site deploy
-    needs: [plan, site-build]
-    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.site-build.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    environment: release
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: site-prod
-          path: ${{ runner.temp }}/site
-      - name: the site as site-build made it (its SHA-256, that job's output)
-        env:
-          SITE_SHA256: ${{ needs.site-build.outputs.site }}
-        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/site" "$SITE_SHA256"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: wrangler, pinned with its whole tree
-        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
-      - name: deployed to prod's site Worker (its token)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WORKER: ${{ vars.NGFXE_SITE_WORKER }}
-        run: deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site/wrangler.jsonc" --name "$WORKER"
 
   # The desktop programs built ahead of the tag (desktop.yml on main): looked for, a run of them that still goes waited
   # for (75 minutes at most), and handed to `desktop` as this run's artifact. They are taken only from a green run of
@@ -904,10 +843,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Runs only once every deployable the plan marks changed was built and deployed. Each build's job is among the needs
-  # as well as its deploy's, so a failed build stops the Release instead of passing as a skipped deploy; a skip is
-  # allowed only where the plan marks the deployable unchanged. The gateway landed, the images offer, the signed Android
-  # app and the update manifest are always needed.
+  # Runs only once everything the release has is built, and the gateway deployed. Each build's job is among the needs, so a
+  # failed build stops the Release instead of passing as a skipped one; a skip is allowed only where the plan marks the
+  # deployable unchanged. The gateway landed, the images offer, the signed Android app and the update manifest are always
+  # needed. The app and the landing page are deployed after it: their links name files of this release.
   github-release:
     name: github release
     needs:
@@ -919,15 +858,13 @@ jobs:
         gateway-landed,
         app-from-dev,
         app-site,
-        app,
         catalogue,
         site-build,
-        site,
         desktop,
         android-sign,
         update-manifest,
       ]
-    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.gateway-landed.result == 'success' && needs.catalogue.result == 'success' && needs.update-manifest.result == 'success' && needs.android-sign.result == 'success' && (needs.plan.outputs.gateway != 'true' || needs.gateway.result == 'success') && (needs.plan.outputs.app != 'true' || needs.app.result == 'success') && (needs.plan.outputs.site != 'true' || needs.site.result == 'success') && (needs.plan.outputs.desktop != 'true' || needs.desktop.result == 'success')
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.gateway-landed.result == 'success' && needs.catalogue.result == 'success' && needs.update-manifest.result == 'success' && needs.android-sign.result == 'success' && (needs.plan.outputs.gateway != 'true' || needs.gateway.result == 'success') && (needs.plan.outputs.app != 'true' || needs.app-site.result == 'success') && (needs.plan.outputs.site != 'true' || needs.site-build.result == 'success') && (needs.plan.outputs.desktop != 'true' || needs.desktop.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -936,7 +873,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            deploy/release
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: notes
@@ -947,7 +886,6 @@ jobs:
           name: desktop
           path: ${{ runner.temp }}/desktop
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.update-manifest.result == 'success'
         with:
           name: update-manifest
           path: ${{ runner.temp }}/update-manifest
@@ -955,33 +893,46 @@ jobs:
         with:
           name: android-signed
           path: ${{ runner.temp }}/android-signed
-      - name: the release (made, or the one its tag has edited), its notes, the desktop programs (built, or the previous release's attached again) with their signed update manifest, and the signed Android app -- each download held first to its job's SHA-256
+      - name: the release's files together -- the desktop programs (built, or the previous release's attached again), their signed update manifest and the signed Android app, each download held first to its job's SHA-256 -- and none missing, or no Release is made (deploy/release/complete.mjs)
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.tools.outputs.version }}
           PREVIOUS: ${{ needs.tools.outputs.previous }}
           DESKTOP: ${{ needs.desktop.result }}
-          MANIFEST: ${{ needs.update-manifest.result }}
           DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+          FILES: ${{ needs.tools.outputs.files }}
           NOTES_SHA256: ${{ needs.plan.outputs.notes }}
           DESKTOP_SHA256: ${{ needs.desktop.outputs.sha256 }}
           MANIFEST_SHA256: ${{ needs.update-manifest.outputs.update-manifest }}
           ANDROID_SHA256: ${{ needs.android-sign.outputs.sha256 }}
         run: |
           .github/scripts/tree-sha256.sh "$RUNNER_TEMP/notes" "$NOTES_SHA256"
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/update-manifest" "$MANIFEST_SHA256"
           .github/scripts/tree-sha256.sh "$RUNNER_TEMP/android-signed" "$ANDROID_SHA256"
           if [ "$DESKTOP" = success ]; then
             .github/scripts/tree-sha256.sh "$RUNNER_TEMP/desktop" "$DESKTOP_SHA256"
           fi
-          if [ "$MANIFEST" = success ]; then
-            .github/scripts/tree-sha256.sh "$RUNNER_TEMP/update-manifest" "$MANIFEST_SHA256"
+          mkdir -p "$RUNNER_TEMP/files"
+          if [ "$DESKTOP" = success ]; then
+            cp "$RUNNER_TEMP"/desktop/* "$RUNNER_TEMP/files/"
+          else
+            for f in $DOWNLOADS; do
+              gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$RUNNER_TEMP/files"
+            done
           fi
+          cp "$RUNNER_TEMP"/update-manifest/* "$RUNNER_TEMP"/android-signed/* "$RUNNER_TEMP/files/"
+          node deploy/release/complete.mjs --dir "$RUNNER_TEMP/files" --files "$FILES"
+      - name: the release (made, or the one its tag has edited), its notes and its files, and published once GitHub has each of them whole
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.tools.outputs.version }}
+          FILES: ${{ needs.tools.outputs.files }}
+        run: |
           notes="$RUNNER_TEMP/notes/notes.md"
           # The tag's release may exist already: made with the tag on GitHub's page, or by a run of this tag before
           # (a rerun after a failure). It is edited then, never made twice. A new one is a draft until its files are
-          # up: the last command publishes it, so nobody finds a release without its programs, or an update without
-          # its manifest.
+          # up: the last command publishes it, so nobody finds a release without its programs, an update without its
+          # manifest, or a link to the latest release's file that leads nowhere.
           if found=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>&1); then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "ngfxe $VERSION" --notes-file "$notes"
           elif [[ "$found" == *"release not found"* ]]; then
@@ -991,19 +942,80 @@ jobs:
             echo "$found" >&2
             exit 1
           fi
-          if [ "$DESKTOP" != success ] && [ -n "$PREVIOUS" ]; then
-            mkdir -p "$RUNNER_TEMP/desktop"
-            for f in $DOWNLOADS; do
-              gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$RUNNER_TEMP/desktop"
-            done
-          fi
-          if [ -d "$RUNNER_TEMP/desktop" ]; then
-            # the files' signed update manifest beside them (the update-manifest job's): what a program checks an update
-            # against, a release without one offering none
-            if [ -d "$RUNNER_TEMP/update-manifest" ]; then
-              cp "$RUNNER_TEMP"/update-manifest/* "$RUNNER_TEMP/desktop/"
-            fi
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/desktop/*
-          fi
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/android-signed/ngfxe-android.apk
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/files/*
+          # GitHub works out a file's SHA-256 after the upload: asked for up to a minute
+          for i in 1 2 3 4 5 6; do
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/assets.json"
+            whole=0
+            node deploy/release/complete.mjs --dir "$RUNNER_TEMP/files" --files "$FILES" --assets "$RUNNER_TEMP/assets.json" || whole=$?
+            [ "$whole" != 0 ] || break
+            [ "$i" = 6 ] || sleep 10
+          done
+          [ "$whole" = 0 ] || { echo "::error::$TAG is not published: GitHub lacks a file of it (above)"; exit 1; }
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+
+  # The app and the landing page go to prod once the release is out. Their download links name files of the latest release,
+  # which before it is the one below, and that one may lack the file.
+  app:
+    name: app deploy
+    needs: [app-site, github-release]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.app-site.result == 'success' && needs.github-release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-prod
+          path: ${{ runner.temp }}/app
+      - name: prod's site as app site staged it (its SHA-256, that job's output)
+        env:
+          APP_SHA256: ${{ needs.app-site.outputs.app-prod }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/app" "$APP_SHA256"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: wrangler, pinned with its whole tree
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
+      - name: deployed to prod's app Worker (its token; prod's images pointer)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER: ${{ vars.NGFXE_APP_WORKER }}
+        run: >-
+          deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/app/wrangler.jsonc" --name "$WORKER"
+          --var MANIFEST:manifest.json
+
+  site:
+    name: site deploy
+    needs: [site-build, github-release]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.site-build.result == 'success' && needs.github-release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-prod
+          path: ${{ runner.temp }}/site
+      - name: the site as site-build made it (its SHA-256, that job's output)
+        env:
+          SITE_SHA256: ${{ needs.site-build.outputs.site }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/site" "$SITE_SHA256"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: wrangler, pinned with its whole tree
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
+      - name: deployed to prod's site Worker (its token)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER: ${{ vars.NGFXE_SITE_WORKER }}
+        run: deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site/wrangler.jsonc" --name "$WORKER"

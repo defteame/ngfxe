@@ -608,8 +608,8 @@ core without them would run a phone differently, so it does not start.
 
 The library looks for a newer version as the desktop app does (`ngfxe_update::Updater::by_browser`): at its start and
 once a day, anonymously, unless *Update check* is off. *Check now* in the *Settings* menu asks at once. It reads the list
-of the newest releases and takes the newest published one that carries `ngfxe-android.apk`. A release that carries an
-older release's file again is no newer version.
+of the newest releases and takes the newest published one that carries `ngfxe-android.apk`. Every release does (0.5.0 and
+0.5.1 had one for Android alone). A release that carries an older release's file again is no newer version.
 
 The app installs nothing and has no permission to. A notice on Home, never over a running phone, offers *Download*,
 which opens the file's address in the person's browser. Android then installs it over the app, and only if the same key

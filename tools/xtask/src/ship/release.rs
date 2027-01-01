@@ -22,6 +22,8 @@
 //! - `release downloads`: the desktop files a release attaches ([`downloads`]), a name a line — the release workflow's list of
 //!   what its desktop job uploads, what the release attaches, and what a release whose desktop programs are unchanged
 //!   attaches again from the previous one (or, where the previous one lacks a name, builds anew).
+//! - `release files`: every file a release has ([`files`]), a name a line: what the workflow looks for before it makes the
+//!   Release, and once more on GitHub before it publishes it (`deploy/release/complete.mjs`).
 //!
 //! - `release answers --site URL`: how the app hosted at URL answers for its WebAssembly modules: each content-encoded
 //!   or with a length ([`crate::ship::answers`]: why, and what a failure means). Run by hand when a release is checked
@@ -57,7 +59,7 @@ use crate::util::args::{has, value};
 use crate::util::process::run_capture;
 
 const USAGE: &str = "usage: cargo xtask release version [--tag vX.Y.Z] | release previous --version V | release notes \
-                     --version V [--previous vP] [--built LIST] [--kept LIST] | release downloads | release \
+                     --version V [--previous vP] [--built LIST] [--kept LIST] | release downloads | release files | release \
                      update-manifest --version V --dir DIR | release answers --site URL | release images \
                      (--zip FILE|--version V) | release note-fixed ISSUE... [--go] | release close --version V [--go]";
 
@@ -180,6 +182,18 @@ pub(crate) fn downloads_of(installers: bool) -> Vec<(String, &'static str)> {
 /// The desktop files this release attaches ([`downloads_of`] at the release's switch).
 pub(crate) fn downloads() -> Vec<(String, &'static str)> {
     downloads_of(crate::ship::desktop::INSTALLERS)
+}
+
+/// Every file a release has: the desktop files, the Android app, and the desktop files' update manifest with its
+/// signature.
+pub(crate) fn files() -> Vec<String> {
+    let manifest = ngfxe_update::manifest::NAME;
+    let more = [
+        ANDROID_FILE.to_owned(),
+        manifest.to_owned(),
+        format!("{manifest}{}", ngfxe_signing::SUFFIX),
+    ];
+    downloads().into_iter().map(|(f, _)| f).chain(more).collect()
 }
 
 /// The release's notes, its files [`downloads`] and the Android app's. `repository` is `owner/name`, for the compare link.
@@ -410,6 +424,12 @@ pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
             }
             Ok(true)
         }
+        Some((c, rest)) if c == "files" && rest.is_empty() => {
+            for file in files() {
+                println!("{file}");
+            }
+            Ok(true)
+        }
         Some((c, rest)) if c == "notes" => {
             let v = value(rest, "--version").context(USAGE)?;
             let v = plain(v)
@@ -517,6 +537,7 @@ mod tests {
                 "previous",
                 "notes",
                 "downloads",
+                "files",
                 "update-manifest",
                 "answers",
                 "images",
@@ -648,6 +669,10 @@ mod tests {
             downloads().len(),
             if crate::ship::desktop::INSTALLERS { 4 } else { 2 },
             "the release's switch"
+        );
+        assert_eq!(
+            files()[downloads().len()..],
+            ["ngfxe-android.apk", "ngfxe-update.json", "ngfxe-update.json.sig"]
         );
         // the studio said plainly: the firmware studio, a tool for firmware packages
         for (file, what) in downloads_of(true) {

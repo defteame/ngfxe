@@ -514,13 +514,14 @@ fn unreadable_permissions(lines: &[&str]) -> Vec<String> {
 /// The commands of xtask a job holding a secret may run out of the tools job's build: they read the tree, the
 /// releases and the stores, and compile nothing. Any other (`web build`, `gateway image`, `app stage`, `desktop`, …)
 /// starts cargo, npm or a build of its own.
-pub(crate) const RUNS_NOTHING: [&str; 12] = [
+pub(crate) const RUNS_NOTHING: [&str; 13] = [
     "android setup",
     "android sign",
     "android check",
     "release version",
     "release previous",
     "release downloads",
+    "release files",
     "release notes",
     "release update-manifest",
     "affected",

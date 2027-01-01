@@ -6,7 +6,9 @@ The maintainers' order of work for a release, from the commit to a checked relea
 
 A release is a tag, `vX.Y.Z`, on a commit of `main`. Pushing the tag starts
 [`release.yml`](../../.github/workflows/release.yml), which builds what the change since the previous release touched,
-deploys it to prod and makes the GitHub Release.
+makes the GitHub Release and deploys to prod.
+
+Every release carries the programs for Windows and the Android app.
 
 The product has one version, the tag's, which `cargo xtask release version` reads. The tagged commit's own version
 numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#before-tagging) does.
@@ -181,14 +183,10 @@ Its jobs, in the order they wait on each other:
 
    1. `app from dev` takes dev's build.
    2. `app site` renders prod's files over it.
-   3. `app deploy` deploys it to prod's app Worker.
 
    `app catalogue` writes prod's images manifest and its signed registry index.
 
-5. The site:
-
-   1. `site-build` builds it from the tag for prod.
-   2. `site deploy` deploys it to prod's site Worker, with its schemas under `/schemas/`.
+5. The site: `site-build` builds it from the tag for prod.
 
 6. The desktop programs:
 
@@ -205,15 +203,24 @@ Its jobs, in the order they wait on each other:
    2. `android sign` signs it with the project's key, holds it to the project's certificate and checks it as a release's
       file (`cargo xtask android check --signed`). It does nothing else.
 
-8. `github release` runs last, once:
+8. `github release` runs once:
 
-   - every deployable the plan says the change touched was built and deployed;
+   - every deployable the plan says the change touched was built;
    - the gateway landed;
    - the catalogue and the update manifest were made;
    - the Android app was signed.
 
-   It makes the Release *ngfxe X.Y.Z* (or edits the one its tag has), with its notes. Then it uploads the desktop
-   programs' zips, their signed update manifest and the Android app.
+   It looks first that every file a release has is there (`cargo xtask release files`, `deploy/release/complete.mjs`),
+   and makes no Release where one is missing. Then it makes the Release *ngfxe X.Y.Z* as a draft (or edits the one its tag
+   has), with its notes, and uploads the files. It publishes the Release once GitHub has each of them, by its size and its
+   SHA-256.
+
+9. Once the Release is out:
+
+   1. `app deploy` deploys the app to prod's app Worker.
+   2. `site deploy` deploys the landing page to prod's site Worker, with its schemas under `/schemas/`.
+
+   Either runs only where the change touched it. They come last because their links lead to the Release's files.
 
 Notes:
 
@@ -224,15 +231,22 @@ Notes:
 
 ### When a job fails
 
-A job that failed fails the run, and the Release is not made. But where the plan leaves the desktop programs unbuilt
+A job that failed fails the run. The Release is not made, and the app and the landing page stay as they are, unless it
+was one of the last two jobs. But where the plan leaves the desktop programs unbuilt
 (step 6 above), a failed `tools on windows` does not stop the Release. A re-run checks out the tagged commit again, so
 it serves only a cause outside that commit (a service, a setting).
 
-- Where `github release` itself fails after making it, the Release stands without all its files until that job's
-  re-run uploads them.
+- Where `github release` itself fails after making it, the Release stays a draft, which nobody else sees, until that
+  job's re-run uploads the files and publishes it.
+- Where the Release is out and `app deploy` or `site deploy` failed, people get the new programs, and prod keeps the app
+  or the page it had. Both go on working beside the new release: the links lead to its files, and the gateway has served
+  that app since it landed. Nothing has to be taken back. Run the failed job again, as below. Where that cannot help, the
+  next patch brings the app. The landing page can go out before it, [alone](#the-landing-page-alone).
 - Where the cause is outside the tagged commit, run the failed jobs again once it is fixed, with *Re-run failed jobs*.
   - Do it within a week. The xtask build the jobs share is kept seven days.
   - Never re-run the whole run. It would publish the gateway's image again at the same version, with another digest.
+- Do not withdraw a published Release, and do not take a file out of it. The links would lead to the release before it,
+  or to nothing. What is wrong with it is mended in the next patch.
 - Where the cause is in the tagged commit itself, it is fixed on `main` and released under the next patch's tag,
   `vX.Y.(Z+1)`. Until then prod keeps what this run deployed.
 
@@ -278,7 +292,9 @@ own commit where the page changed since the release before it.
   - [ngfxe.com](https://ngfxe.com) and the app open;
   - `app.ngfxe.com/try/6220` runs a phone;
   - `https://ngfxe.com/schemas/ngfxe.registry-1.schema.json` answers as JSON Schema to a page of any origin.
-- `https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip` downloads.
+- These two download:
+  - `https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip`;
+  - `https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-android.apk`.
 - `cargo xtask release images --version X.Y.Z` passes on Windows: the programs of the zip the release attaches list and
   download every flash image of the public registry (step 4 of [Before tagging](#before-tagging) says how).
 - Without logging in, `helm pull oci://ghcr.io/defteame/charts/ngfxe-gateway --version X.Y.Z` and

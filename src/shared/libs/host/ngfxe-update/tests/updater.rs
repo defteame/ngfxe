@@ -739,6 +739,13 @@ fn an_app_is_told_of_no_file_that_is_not_newer() {
     let root = TempDir::new("update-not-newer").unwrap();
     // 0.5.2 carries 0.5.0's file again
     let again: &[(&str, Option<char>)] = &[("v0.5.2", Some('a')), ("v0.5.1", None), ("v0.5.0", Some('a'))];
+    // the app's own releases, and then one with the desktop's files
+    let one: &[(&str, Option<char>)] = &[
+        ("v0.5.2", Some('c')),
+        ("android-v0.5.1", Some('b')),
+        ("android-v0.5.0", Some('a')),
+        ("v0.5.0", None),
+    ];
     for (current, all, newer) in [
         ("0.5.0", again, None),
         ("0.5.1-3", again, None),
@@ -751,6 +758,9 @@ fn an_app_is_told_of_no_file_that_is_not_newer() {
             &[("v0.6.0", None), ("android-v0.5.1", Some('b'))],
             Some("0.5.1"),
         ),
+        ("0.5.0", one, Some("0.5.2")),
+        ("0.5.1", one, Some("0.5.2")),
+        ("0.5.2", one, None),
         ("0.5.0", &[], None),
     ] {
         listed(&fake, &origin, all);
