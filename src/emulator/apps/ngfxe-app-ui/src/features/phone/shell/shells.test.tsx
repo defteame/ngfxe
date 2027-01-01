@@ -24,6 +24,7 @@ import { USED_KEY } from "../../../store/ui";
 import { StatusItems } from "../meters/StatusItems";
 import { itemsFor, PLACEMENTS } from "../registry/commands";
 import { METERS, type Meter } from "../registry/meters";
+import { QUIET_MS } from "../stage/docks";
 import { ASK_SAID_MS } from "../stage/MediaNote";
 import { useSideOfSheet } from "./sheetSide";
 import { App } from "../../../app/App";
@@ -556,6 +557,45 @@ describe("the phone's shell", () => {
       await waitFor(() => {
         expect(where()).toEqual(before);
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a note that would lie on the keys once they have been let alone, and then for all of its time", async () => {
+    mediaLists();
+    viewport(390, 480);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("[data-note-strip]") && this.querySelector("[data-media-ask]") !== null ? 44 : 0;
+    });
+    const h = await phone();
+    const room = must(document.querySelector<HTMLElement>("[data-phone-room]"));
+    const five = must(document.querySelector("[data-phone-keys] [data-key='5']"));
+    const seen = () => screen.getByRole("alert").closest(".invisible") === null;
+    const tap = () => {
+      const finger = { button: 0, pointerId: 2, pointerType: "touch" };
+      fireEvent.pointerDown(five, finger);
+      fireEvent.pointerUp(five, finger);
+    };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      tap();
+      act(() => {
+        (h.core as DemoCore).useMedia("camera", true);
+      });
+      await screen.findByRole("alert");
+      // pressed again and again for longer than it is said: no key moves, and it lies over none
+      for (let passed = 0; passed < ASK_SAID_MS + QUIET_MS; passed += QUIET_MS / 2) {
+        expect([seen(), room.style.bottom]).toEqual([false, "0px"]);
+        tap();
+        await act(() => vi.advanceTimersByTimeAsync(QUIET_MS / 2));
+      }
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS));
+      expect([seen(), room.style.bottom]).toEqual([true, "44px"]);
+      await act(() => vi.advanceTimersByTimeAsync(ASK_SAID_MS - QUIET_MS));
+      expect(seen()).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(QUIET_MS));
+      expect(screen.queryByRole("alert")).toBeNull();
     } finally {
       vi.useRealTimers();
     }

@@ -15,6 +15,15 @@ import styles from "./NoteStrip.module.css";
 /** The strip as drawn; null before that, and where a view keeps what it says out of it. */
 export const NoteStripContext = createContext<HTMLElement | null>(null);
 
+/** Whether what the strip says has the room that the phone gives it, and is seen (`StripSeen`). */
+export const NoteSeenContext = createContext(true);
+
+/** The strip where the page has it (`children`), unseen until its height is known and the phone has made the room that
+ *  it gives it: it would lie over keys that are being pressed, and take the next press. */
+export function StripSeen({ seen, children }: { seen: boolean; children: ReactNode }) {
+  return <div className={cn("contents", !seen && "invisible")}>{children}</div>;
+}
+
 /** What the phone gives a note: nothing where it goes by itself in a moment or at the next tap (`none`: no display and
  *  no key moves for that); its room only where it would lie on a key or a display (`clear`: what the phone wants, said
  *  for a few seconds after a press of its keys); or its room for as long as it stands (`all`). */

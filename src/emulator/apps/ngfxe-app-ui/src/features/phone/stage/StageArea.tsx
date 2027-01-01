@@ -109,7 +109,7 @@ import { SceneView } from "./SceneView";
 import { MediaNote } from "./MediaNote";
 import { BackNote, besidePhone, useSaysBack } from "./BackNote";
 import { SoundNote } from "./SoundNote";
-import { NoteStripContext, useNoteStrip } from "./NoteStrip";
+import { NoteSeenContext, NoteStripContext, StripSeen, useNoteStrip } from "./NoteStrip";
 import { HeldBox, heldBox, heldRoom } from "./held";
 import { pinchSizes, useDensity, useGlass, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
@@ -301,6 +301,7 @@ export function StageArea({
     sameDocks,
   );
   // what has no room yet is not seen: it would lie over the phone
+  const noteSeen = docks.bottom >= noteRoom;
   const queueWaits = queueOpen && (band ? docks.bottom <= noteRoom : docks.right === 0) && "invisible";
   const free = useMemo(
     () => ({
@@ -655,7 +656,9 @@ export function StageArea({
         <EmptyBattery covered={sheetOver} onPlugged={phoneUi.focusStage} />
         <OffNote covered={sheetOver} onPressed={phoneUi.focusStage} />
         <TelephoneNote covered={sheetOver} />
-        <MediaNote covered={sheetOver} onPressed={phoneUi.focusStage} />
+        <NoteSeenContext value={noteSeen}>
+          <MediaNote covered={sheetOver} onPressed={phoneUi.focusStage} />
+        </NoteSeenContext>
         <RestartNote covered={sheetOver || bars.quiet} onPressed={phoneUi.focusStage} />
         <SoundNote quiet={bars.quiet} waits={saysBack && (byBar || backAt !== null)} />
         <div
@@ -728,7 +731,7 @@ export function StageArea({
           </HeldBox>
         </div>
       </NoteStripContext>
-      {notes.strip}
+      <StripSeen seen={noteSeen && notes.height > 0}>{notes.strip}</StripSeen>
       <BackNote at={backAt} />
       {/* the privacy notice, once, to a browser that has not seen it: beside the phone at the stage's top left, else
           above the stage */}

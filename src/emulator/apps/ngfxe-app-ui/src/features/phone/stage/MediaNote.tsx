@@ -5,13 +5,13 @@
 // kind comes as one folds or is answered, after them the compass's (`./CompassNote.tsx`).
 
 import { CameraIcon, MicIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useAppStore } from "../../../store/context";
 import { useAsks, type Ask } from "../panels/useAsks";
 import { CompassNote } from "./CompassNote";
-import { useOutranked } from "./NoteStrip";
+import { NoteSeenContext, useOutranked } from "./NoteStrip";
 import { StageNote, type NoteAct } from "./StageNote";
 
 /** How long it is said, ms. */
@@ -31,18 +31,20 @@ function AskNote({ ask, onPressed }: { ask: Ask; onPressed: () => void }) {
   const { kind, state, words } = ask;
   const store = useAppStore();
   const { shell } = useShellLayout();
-  // under the mouse, or with the keyboard in it, it stays; and unseen under a word that goes before it
+  // under the mouse, or with the keyboard in it, it stays; and unseen, under a word that goes before it or before the
+  // phone has made room for it
   const [read, setRead] = useState(false);
   const under = useOutranked("media");
+  const seen = useContext(NoteSeenContext);
   useEffect(() => {
-    if (read || under) return;
+    if (read || under || !seen) return;
     const timer = setTimeout(() => {
       store.getState().foldAsk(kind, true);
     }, ASK_SAID_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [store, kind, read, under]);
+  }, [store, kind, read, under, seen]);
   const act = (says: string | null, does: "declineAsked" | "allowAsked"): NoteAct[] =>
     says === null
       ? []

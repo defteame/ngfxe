@@ -72,7 +72,7 @@ import type { StageTransition } from "../stage/StageTransition";
 import { BandsContext, useBandsVersion } from "../stage/toastBands";
 import { useWhenQuiet } from "../stage/docks";
 import { HeldBox, heldBox, heldRoom } from "../stage/held";
-import { NoteStripContext, useNoteStrip } from "../stage/NoteStrip";
+import { NoteSeenContext, NoteStripContext, StripSeen, useNoteStrip } from "../stage/NoteStrip";
 import { MediaNote } from "../stage/MediaNote";
 import { OffNote } from "../stage/OffNote";
 import { RestartNote } from "../stage/RestartNote";
@@ -158,7 +158,9 @@ export function CloseUp({
   // a note that needs none but where it would lie on a key or a display, and does: until it goes
   const [meets, setMeets] = useState(false);
   const gives = notes.gives === "all" || (notes.gives === "clear" && meets);
-  const said = useWhenQuiet(area, gives ? notes.height : 0);
+  const noteRoom = gives ? notes.height : 0;
+  const said = useWhenQuiet(area, noteRoom);
+  const noteSeen = said >= noteRoom;
   const free = useMemo(() => ({ ...whole, height: Math.max(0, whole.height - said) }), [whole, said]);
   const room = useMemo(() => heldRoom(lies, free), [lies, free]);
   const [letters, setLetters] = useState(false);
@@ -517,7 +519,9 @@ export function CloseUp({
           {silent ? <StorageNote /> : <CardOff covered={sheetOver} />}
           <EmptyBattery covered={sheetOver} onPlugged={ui.focusStage} />
           <OffNote covered={sheetOver} onPressed={ui.focusStage} />
-          <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
+          <NoteSeenContext value={noteSeen}>
+            <MediaNote covered={sheetOver} onPressed={ui.focusStage} />
+          </NoteSeenContext>
           <RestartNote covered={sheetOver || bars.quiet} onPressed={ui.focusStage} />
           <SoundNote quiet={bars.quiet} waits={saysBack} />
           <HeldBox turn={lies} room={free}>
@@ -620,7 +624,7 @@ export function CloseUp({
             )}
           </HeldBox>
         </NoteStripContext>
-        {notes.strip}
+        <StripSeen seen={noteSeen && notes.height > 0}>{notes.strip}</StripSeen>
         {choice.bare && !bars.shown && wayOut ? <WayOut esc={facts.leave.length > 0} /> : null}
         <MediaAccessDialog />
       </TapArea>
