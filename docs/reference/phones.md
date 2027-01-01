@@ -700,24 +700,24 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Lights | untested | outside the gate, the large display dims half a minute after the last key and goes black some minutes later |
 | Vibra | untested | |
 | Tones and ringtones | untested | outside the gate, an incoming call rings, a text arrives with its tone, and the ringing tones play |
-| Calls with voice | untested | outside the gate, in and out, with the lid open and closed, both ends heard; a second call waiting and held; a call diverted, and one barred ([Speech in a call](known-limitations.md#by-feature)) |
-| Text messages | untested | outside the gate, received, opened and sent |
+| Calls with voice | works | one in and one out, both ends heard, the lid closed and opened during one. Outside the gate, a second call waiting and held, a call diverted, and one barred ([Speech in a call](known-limitations.md#by-feature)) |
+| Text messages | works | one written and sent, one received and opened, both also during a call |
 | Multimedia messages | untested | outside the gate, one with a picture received and passed on |
-| The browser and GPRS | untested | outside the gate, the operator's pages and pages from the web, with page conversion on and off. The operator's settings arrive over the air |
+| The browser and GPRS | partial | the operator's settings arrive over the air, and the operator's page with a picture opens. Outside the gate, pages from the web, with page conversion on and off |
 | Java apps | untested | outside the gate, installed over the USB cable, by Bluetooth, by infrared and from a card, and started |
-| Camera | untested | outside the gate, a picture and a video clip taken, the clip played with its sound |
+| Camera | works | a picture and a video clip taken, found again and shown, the clip with its sound |
 | FM radio | not on this phone | |
 | Infrared | untested | outside the gate, cards, files and a program received, a contact and a document sent ([Infrared](known-limitations.md#by-feature)) |
 | Bluetooth | untested | outside the gate, files of every kind received, a contact sent, contacts and calendar synchronised with *ngfxe PC* ([Bluetooth](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | untested | outside the gate, over a USB cable ngfxe's own PC copies files both ways and synchronises contacts and calendar, and a `.sis` and a `.jar` it hands over are installed. PC tools are untested |
-| Memory card | untested | outside the gate, read and written in its File manager, and a backup made on it and restored ([Memory card](known-limitations.md#by-feature)) |
+| Memory card | partial | a text on it listed in the File manager and opened. Outside the gate, written to, and a backup made on it and restored ([Memory card](known-limitations.md#by-feature)) |
 | Phone content | untested | outside the gate, its files and those on its memory card are listed, saved and exported, and files are put in and deleted. Its contacts, messages, calendar, to-do list and notes and its lists of calls are read ([phone content](../guide/phone-content.md#the-9500-and-the-7710)) |
-| SIM | untested | outside the gate, the phone registers on the built-in network with the built-in test SIM, also with one that asks for its PIN; it starts without a card |
-| Battery and charger | untested | |
-| Accessories | untested | |
-| Snapshots | untested | outside the gate, one restored with the lid as it was |
+| SIM | partial | the built-in test SIM: the phone registers on the built-in network with it. Outside the gate, the phone takes one that asks for its PIN, and starts with no SIM card |
+| Battery and charger | untested | outside the gate, at a low charge it shows fewer bars. With the charger in, both displays say "Charging" and the bars run until it is out |
+| Accessories | untested | outside the gate, a headset shows its sign on both displays, its button answers and ends a call with the lid closed and open, and the call is heard |
+| Snapshots | partial | one taken at the desk, one while it rings and one in a call, each started again in a session of its own. Outside the gate, one restored with the lid as it was |
 | Rewind | untested | |
-| The phone's own extras | untested | outside the gate, a contact, a calendar entry, a note, a document, a sheet and slides written and there after a new start; the voice recorder records and plays; music and films play |
+| The phone's own extras | partial | the voice recorder records the microphone and plays it back. Outside the gate, a contact, a calendar entry, a note, a document, a sheet and slides written and there after a new start; music and films play |
 
 ## Nokia 7710 (RM-12)
 
@@ -742,21 +742,21 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Lights | untested | outside the gate, the display goes dark 30 seconds after the last key or touch |
 | Vibra | untested | |
 | Tones and ringtones | untested | outside the gate, an incoming call rings |
-| Calls with voice | untested | outside the gate, in and out, both ends heard; two calls at once, one held; a call diverted, and one barred ([Speech in a call](known-limitations.md#by-feature)) |
-| Text messages | untested | outside the gate, received and sent, also during a call |
+| Calls with voice | works | one in and one out, both ends heard. Outside the gate, two calls at once, one held; a call diverted, and one barred ([Speech in a call](known-limitations.md#by-feature)) |
+| Text messages | works | one written and sent, one received and opened, both also during a call |
 | Multimedia messages | untested | outside the gate, one with a picture received, answered and passed on |
-| The browser and GPRS | untested | outside the gate, the operator's pages and pages from the web, with page conversion on and off. The operator's settings arrive over the air |
+| The browser and GPRS | partial | the operator's settings arrive over the air, and the operator's page with a picture opens, also after the phone was switched off and on. Outside the gate, pages from the web, with page conversion on and off |
 | Java apps | untested | outside the gate, one installed over the USB cable, by Bluetooth and from a card, and started |
-| Camera | untested | outside the gate, a picture and a video clip taken, the clip played with its sound |
-| FM radio | untested | outside the gate, *Visual Radio*, with a headset plugged in: stations searched and saved, volume and mute, heard in the headset or the loudspeaker, in mono ([the 7710's limits](known-limitations.md#the-nokia-7710)) |
+| Camera | works | a picture and a video clip taken, found again and shown, the clip with its sound |
+| FM radio | works | *Visual Radio* with a headset plugged in: two stations found and heard, and muted. Outside the gate, stations saved, the volume, and the radio on the loudspeaker. It is heard in mono ([the 7710's limits](known-limitations.md#the-nokia-7710)) |
 | Infrared | not on this phone | |
 | Bluetooth | untested | outside the gate, files of every kind received, a contact sent, contacts and calendar synchronised with *ngfxe PC* ([Bluetooth](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | untested | outside the gate, over a USB cable ngfxe's own PC copies files both ways and synchronises contacts and calendar, and a `.sis` and a `.jar` it hands over are installed. PC tools are untested |
 | Memory card | untested | outside the gate, music, sounds and a film played from it ([Memory card](known-limitations.md#by-feature)) |
 | Phone content | untested | outside the gate, its files and those on its memory card are listed, saved and exported, and files are put in and deleted. Its contacts, messages, calendar and to-do list are read; it has no notes ([phone content](../guide/phone-content.md#the-9500-and-the-7710)) |
-| SIM | untested | outside the gate, the phone registers on the built-in network with the built-in test SIM, also with one that asks for its PIN; it starts without a card |
-| Battery and charger | untested | |
-| Accessories | untested | |
-| Snapshots | untested | |
+| SIM | partial | the built-in test SIM: the phone registers on the built-in network with it. Outside the gate, the phone takes one that asks for its PIN, and starts with no SIM card |
+| Battery and charger | untested | outside the gate, at a low charge it shows fewer bars. With the charger in, it says "Charging" and the bars run until it is out |
+| Accessories | partial | a headset plugged in and pulled out again, for the radio. Outside the gate, it shows its sign, its button answers and ends a call, and the call is heard |
+| Snapshots | partial | one taken at the desk, one while it rings and one in a call, each started again in a session of its own |
 | Rewind | untested | |
-| The phone's own extras | untested | outside the gate, the voice recorder records and plays, and music and films play |
+| The phone's own extras | partial | the voice recorder records the microphone and plays it back. Outside the gate, music and films play |

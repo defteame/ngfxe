@@ -37,10 +37,11 @@ opened but never run or installed, or the unpacked firmware files.
 
 ngfxe runs sixteen Nokia phones today: eleven on the UPP chip, the Nokia 6230 on the TIKU chip, the Nokia 7610 and the
 Nokia 6600, two Symbian phones, on the WD2 chip, and the Nokia 9500 Communicator and the Nokia 7710, Symbian too, on the
-UPP chip with TI's OMAP1510 beside it. Each is tested end to end on the firmware builds named below. Other builds of
-these phones may run too, untested.
+UPP chip with TI's OMAP1510 beside it. Each is tested on the firmware builds named below;
+[the phones' page](docs/reference/phones.md) says which features, and how far. Other builds of these phones may run too,
+untested.
 
-![ngfxe's desktop app with the sixteen phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6230, 6600, 6610i, 7250i, 7610, 7710, 8310 and 9500](docs/images/desktop-home.png)
+![ngfxe's desktop app, its list of phones to start](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
@@ -58,8 +59,8 @@ these phones may run too, untested.
 | Nokia 6230 (RH-12) | 05.50 | in full | camera, FM radio, music player, memory card, Bluetooth, infrared |
 | Nokia 7610 (RH-51) | 4.0421.4 | in full | Symbian; camera, music player, memory card, Bluetooth, USB cable |
 | Nokia 6600 (NHL-10) | 5.53.0 | in full | Symbian; camera, memory card, Bluetooth, infrared |
-| Nokia 9500 Communicator (RA-2) | 4.55.01 | in full | Symbian; two displays and a keyboard, camera, music player, memory card, Bluetooth, infrared, USB cable |
-| Nokia 7710 (RM-12) | 2.300 | in full | Symbian; touch screen, camera, FM radio, music player, memory card, Bluetooth, USB cable |
+| Nokia 9500 Communicator (RA-2) | 5.22 (its telephone part 4.55.01) | in full | Symbian; two displays and a keyboard, camera, music player, memory card, Bluetooth, infrared, USB cable |
+| Nokia 7710 (RM-12) | 4.10.0 (its telephone part 2.300) | in full | Symbian; touch screen, camera, FM radio, music player, memory card, Bluetooth, USB cable |
 
 On every one of them:
 
@@ -93,8 +94,9 @@ Notes:
   ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs no bridge.
 - The operator's own pages and multimedia messages always work. Pages from the web come through the hosted site's
   gateway in the web app, and through your own connection in the desktop app.
-- The DSP is emulated in full on every phone. On the 6220 and the 6610i a faster stand-in (HLE) can replace it, for
-  slower computers. The stand-in has no speech codec: ngfxe plays a call's far-end sound (a tune, music on hold, the
+- On every phone the DSP runs its own code. The 9500 and the 7710 have a second DSP, where instructions whose effect
+  isn't known yet are left out. On the 6220 and the 6610i a faster stand-in (HLE) can replace the DSP, for slower
+  computers. The stand-in has no speech codec: ngfxe plays a call's far-end sound (a tune, music on hold, the
   echo test) to the earpiece itself, your microphone is heard only as the echo test's echo, and the 6220's voice
   recorder records silence.
 
