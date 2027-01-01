@@ -103,6 +103,10 @@ pub(super) enum In {
     /// A files helper's answer: the key its phone's files were opened with, its number, the answer and its bytes (none:
     /// its process ended).
     PhoneFiles(String, u32, Option<Box<(super::files_helper::Answer, Vec<u8>)>>),
+    /// A save of the files opened with this key, by its number, on its way to where the person said.
+    FilesWay(String, u32, phone_files::Way),
+    /// Files the running phone sent, saved where the person said, or why not, and the request it answers.
+    ReceivedSaved(Result<Box<ngfxe_app_proto::protocol::FilesSaved>, String>, Option<u32>),
     /// The keeper has something to answer: a file was refused ([`Phone::look_kept`]).
     Refused,
     /// The program goes out of sight ([`super::NativeCore::leave`]): answered whether all of the phone is on the disk.
@@ -750,6 +754,12 @@ impl Core {
             In::Build(build, progress) => self.build_progress(build, progress),
             In::Built(build, r) => self.built(build, r),
             In::PhoneFiles(key, number, a) => self.files_answer(&key, number, a),
+            In::FilesWay(key, id, way) => self.files_way(&key, id, way),
+            In::ReceivedSaved(r, req) => {
+                self.serving = req;
+                self.received_saved(r);
+                self.serving = None;
+            }
             In::Refused => self.look_kept(),
             In::Leave(kept) => {
                 let all = self.leave();
@@ -1551,6 +1561,7 @@ impl Core {
             let _ = self.with_phone(|p, host| p.back(host));
             self.pace = Pace::Run;
         }
+        self.files_back();
         for json in away.waiting {
             self.envelope(&json);
         }

@@ -5,15 +5,18 @@
 //! (`crate::driver::FilesFeed`), or told where a stopped phone's is. The helper reads, lists and writes; here its answers
 //! go to the page, the host's dialogs say where a save goes, and a helper that says no word, reads too long, or dies, is
 //! ended: the listing says so and the phone runs on. *Refresh* starts another, also for one that has said nothing yet.
+//! Where the dialogs answer with places of the app's own ([`super::super::Options::owns_picks`]), what the helper wrote
+//! there is brought on to where the person said (`Dialogs::bring`), off this thread, and only then it is saved.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use ngfxe_app_model::folder::{PREBUILT_FILE, RECORD_FILE};
 use ngfxe_app_proto::protocol::envelope::event_json;
-use ngfxe_app_proto::protocol::{Event, FilesSaved, FilesSource, FilesState, FilesView};
+use ngfxe_app_proto::protocol::{Event, FilesSaved, FilesSaving, FilesSource, FilesState, FilesView};
 use ngfxe_app_shell::cards;
 use ngfxe_app_shell::native::dialogs::Ask as Dialog;
 use ngfxe_app_shell::native::folders::{PhoneDir, write_atomic};
@@ -40,14 +43,71 @@ enum Asking {
     Bytes { file: String, since: Instant },
     /// What a save would be called, before the dialog.
     Name { what: What, zip: bool },
-    /// A save.
-    Save,
+    /// A save the helper writes.
+    Save(Out),
+    /// What it wrote is being brought to where the person said, whatever becomes of the helper.
+    Bringing(Box<Bringing>),
+}
+
+/// A save, from the dialog's answer on.
+#[derive(Clone)]
+struct Out {
+    /// What the dialog answered: the file, or the folder it goes into.
+    at: PathBuf,
+    /// It is one file on the person's disk: a file, or a zip of them.
+    one: bool,
+    /// The files it is of, as the helper counts them.
+    of: u32,
+}
+
+/// A save on its way from a place of the app's own to the person's.
+struct Bringing {
+    out: Out,
+    /// What the helper did.
+    saved: Box<FilesSaved>,
+    /// The person stopped it.
+    stop: Arc<AtomicBool>,
+    /// The files that are there, and their bytes.
+    there: (u32, u64),
+}
+
+/// How a save comes along that is brought to where the person said.
+pub(in crate::native) enum Way {
+    /// The files that are there, and their bytes.
+    There(u32, u64),
+    /// Its end: where it is, in the person's words, or why not; of how many files.
+    Over(Result<String, String>, u32),
+}
+
+/// The files at `path`, itself or in it.
+fn files_at(path: &Path) -> u32 {
+    let Ok(entries) = std::fs::read_dir(path) else { return 1 };
+    entries.flatten().map(|e| files_at(&e.path())).sum()
+}
+
+/// Why a save ended before all of it was there, with what is.
+fn cut_words(there: u32, why: &str) -> String {
+    match there {
+        0 => why.to_owned(),
+        1 => format!("1 file was saved. {why}"),
+        n => format!("{n} files were saved. {why}"),
+    }
+}
+
+/// What was asked and is not answered yet, by its number, with the page's request.
+type Asks = BTreeMap<u32, (Asking, Option<u32>)>;
+
+/// What is on its way to the person's place, and what still needs the helper.
+fn split(asked: Asks) -> (Asks, Asks) {
+    asked
+        .into_iter()
+        .partition(|(_, (a, _))| matches!(a, Asking::Bringing(_)))
 }
 
 /// Whether a file's bytes were waited for too long, of what is `asked` of a helper. While a save is under way the wait does
 /// not count: the helper may be held up by a slow disk, and ending it would cut the save short.
-fn preview_late(asked: &mut BTreeMap<u32, (Asking, Option<u32>)>, now: Instant) -> bool {
-    let saving = asked.values().any(|(a, _)| matches!(a, Asking::Save));
+fn preview_late(asked: &mut Asks, now: Instant) -> bool {
+    let saving = asked.values().any(|(a, _)| matches!(a, Asking::Save(_)));
     let mut late = false;
     for (a, _) in asked.values_mut() {
         if let Asking::Bytes { since, .. } = a {
@@ -73,15 +133,19 @@ struct Open {
     shown: bool,
     view: Box<FilesView>,
     /// What waits for an answer, by its number, with the page's request.
-    asked: BTreeMap<u32, (Asking, Option<u32>)>,
+    asked: Asks,
     /// Exports that wait for the listing.
     exports: Vec<(What, bool, Option<u32>)>,
+    /// Saves whose place is known and that wait for it, their helper gone while the dialog was open.
+    saves: Vec<(What, To, Out, Option<u32>)>,
     /// Dialogs open for them.
     dialogs: u32,
     /// A flash is being read since.
     busy: Option<Instant>,
     /// The running phone's flash is read again at.
     nudge: Option<Instant>,
+    /// Its helper ended while the program was out of sight.
+    lost: bool,
 }
 
 /// The phones whose files are open, by the key the page opened each with.
@@ -226,7 +290,21 @@ impl Core {
             h.ask(Ask::Cancel);
         }
         let Some(o) = self.files.open.get_mut(key) else { return };
-        for (_, _, req) in std::mem::take(&mut o.exports) {
+        for (a, _) in o.asked.values() {
+            if let Asking::Bringing(b) = a {
+                b.stop.store(true, Ordering::Relaxed);
+            }
+        }
+        let saves = std::mem::take(&mut o.saves).into_iter().map(|(_, _, out, req)| {
+            self.dialogs.dropped(&out.at);
+            req
+        });
+        let waited: Vec<_> = std::mem::take(&mut o.exports)
+            .into_iter()
+            .map(|(.., req)| req)
+            .chain(saves)
+            .collect();
+        for req in waited {
             let off = FilesSaved {
                 key: key.to_owned(),
                 cancelled: true,
@@ -331,7 +409,11 @@ impl Core {
             Err(why) => (None, empty(key, FilesState::Failed, Some(&why))),
         };
         let runs = helper.is_some();
-        let (asked, exports) = before.map(|o| (o.asked, o.exports)).unwrap_or_default();
+        let (asked, exports, saves, dialogs) = before
+            .map(|o| (o.asked, o.exports, o.saves, o.dialogs))
+            .unwrap_or_default();
+        // what is brought to the person's place needs no helper
+        let (bringing, asked) = split(asked);
         let o = Open {
             number,
             helper,
@@ -339,11 +421,13 @@ impl Core {
             dir: dir.unwrap_or_else(|| PhoneDir::new(PathBuf::new())),
             shown,
             view: view.clone(),
-            asked: BTreeMap::new(),
+            asked: bringing,
             exports,
-            dialogs: 0,
+            saves,
+            dialogs,
             busy: None,
             nudge: None,
+            lost: false,
         };
         self.files.open.insert(key.to_owned(), o);
         self.refuse_asked(key, asked);
@@ -524,28 +608,132 @@ impl Core {
                 self.files_let_go(key);
             }
             Answer::Planned { id, name, one } => self.files_named(key, id, &name, one),
-            Answer::Saving { saving, .. } => {
+            Answer::Saving { id, mut saving } => {
+                if let Some((Asking::Save(out), _)) = o.asked.get_mut(&id) {
+                    out.of = saving.of;
+                    // none is where the person said yet
+                    if self.owns_picks && !out.one {
+                        saving.done = 0;
+                    }
+                }
                 if !saving.waiting.is_empty() && o.nudge.is_none() {
                     o.nudge = Some(Instant::now() + NUDGE);
                 }
                 self.post(&Event::FilesSaving(saving));
             }
-            Answer::Saved { id, saved } => {
-                let req = o.asked.remove(&id).and_then(|(_, r)| r);
-                self.answer_files(req, &Event::FilesSaved(saved));
-                self.files_let_go(key);
-            }
+            Answer::Saved { id, saved } => match o.asked.remove(&id) {
+                Some((Asking::Save(out), req)) if self.owns_picks => self.bring_files(key, id, (out, req), saved),
+                asked => {
+                    self.answer_files(asked.and_then(|(_, r)| r), &Event::FilesSaved(saved));
+                    self.files_let_go(key);
+                }
+            },
             Answer::Refused { id, why } => {
                 if let Some((a, req)) = o.asked.remove(&id) {
-                    let e = match a {
-                        Asking::Bytes { file, .. } => no_bytes(key, file, &why),
-                        Asking::Name { .. } | Asking::Save => Event::Failed { message: why },
-                    };
-                    self.answer_files(req, &e);
+                    self.files_refused(key, a, req, (&why, &why));
                 }
                 self.files_let_go(key);
             }
         }
+    }
+
+    /// What the helper wrote for `out` is brought to where the person said, on a thread of its own: the phone runs on.
+    fn bring_files(&mut self, key: &str, id: u32, (out, req): (Out, Option<u32>), saved: Box<FilesSaved>) {
+        // stopped before anything was there, or nothing to bring
+        if saved.cancelled || (saved.files == 0 && out.one) {
+            self.dialogs.dropped(&out.at);
+            let none = FilesSaved {
+                files: 0,
+                bytes: 0,
+                name: String::new(),
+                path: None,
+                ..*saved
+            };
+            self.answer_files(req, &Event::FilesSaved(Box::new(none)));
+            return self.files_let_go(key);
+        }
+        let (me, dialogs, at) = (self.me.clone(), Arc::clone(&self.dialogs), out.at.clone());
+        let stop = Arc::new(AtomicBool::new(false));
+        let (stopped, to) = (Arc::clone(&stop), key.to_owned());
+        let spawned = std::thread::Builder::new()
+            .name("ngfxe-files-out".to_owned())
+            .spawn(move || {
+                let all = files_at(&at);
+                let (say, k) = (me.clone(), to.clone());
+                let brought = move |files, bytes| {
+                    let _ = say.send(In::FilesWay(k.clone(), id, Way::There(files, bytes)));
+                    !stopped.load(Ordering::Relaxed)
+                };
+                let r = dialogs.bring(&at, Arc::new(brought));
+                let _ = me.send(In::FilesWay(to, id, Way::Over(r, all)));
+            });
+        if spawned.is_err() {
+            self.dialogs.dropped(&out.at);
+            let message = "Nothing was saved: no thread to write the files".to_owned();
+            self.answer_files(req, &Event::Failed { message });
+            return self.files_let_go(key);
+        }
+        let there = (0, 0);
+        let b = Bringing {
+            out,
+            saved,
+            stop,
+            there,
+        };
+        self.files_asked(key, id, Asking::Bringing(Box::new(b)), req);
+    }
+
+    /// How far the save `id` of `key`'s files is on its way to where the person said.
+    pub(super) fn files_way(&mut self, key: &str, id: u32, way: Way) {
+        let Some(o) = self.files.open.get_mut(key) else { return };
+        let Some((Asking::Bringing(b), _)) = o.asked.get_mut(&id) else {
+            return;
+        };
+        let (r, all) = match way {
+            Way::There(files, bytes) => {
+                let more = files != b.there.0;
+                b.there = (files, bytes);
+                if more && !b.out.one {
+                    let saving = FilesSaving {
+                        key: key.to_owned(),
+                        done: files.min(b.out.of),
+                        of: b.out.of,
+                        waiting: Vec::new(),
+                    };
+                    self.post(&Event::FilesSaving(Box::new(saving)));
+                }
+                return;
+            }
+            Way::Over(r, all) => (r, all),
+        };
+        let Some((Asking::Bringing(b), req)) = o.asked.remove(&id) else {
+            return;
+        };
+        let (stopped, there, mut saved) = (b.stop.load(Ordering::Relaxed), b.there, b.saved);
+        let e = match r {
+            Ok(at) => {
+                saved.name = Path::new(&at)
+                    .file_name()
+                    .map_or_else(|| at.clone(), |n| n.to_string_lossy().into_owned());
+                saved.path = Some(at);
+                if stopped && !b.out.one && there.0 < all {
+                    saved.cancelled = true;
+                    saved.files = there.0.min(saved.files);
+                    saved.bytes = there.1;
+                }
+                Event::FilesSaved(saved)
+            }
+            Err(_) if stopped => Event::FilesSaved(Box::new(FilesSaved {
+                key: key.to_owned(),
+                cancelled: true,
+                ..FilesSaved::default()
+            })),
+            Err(why) => Event::Failed {
+                message: cut_words(there.0, &why),
+            },
+        };
+        self.answer_files(req, &e);
+        self.files_let_go(key);
     }
 
     /// Posts `e` as the answer to the page's request `req`.
@@ -564,6 +752,13 @@ impl Core {
             FilesState::Failed => Some(o.view.error.clone().unwrap_or_else(|| UNREAD.to_owned())),
             FilesState::Reading | FilesState::AfterSnapshot | FilesState::AfterRestart => return,
         };
+        for (what, to, out, req) in std::mem::take(&mut o.saves) {
+            match &why {
+                None => self.save_to(key, what, to, out, req),
+                Some(why) => self.files_refused(key, Asking::Save(out), req, (why, why)),
+            }
+        }
+        let Some(o) = self.files.open.get_mut(key) else { return };
         for (what, zip, req) in std::mem::take(&mut o.exports) {
             let before = std::mem::replace(&mut self.serving, req);
             match &why {
@@ -612,7 +807,6 @@ impl Core {
 
     /// The dialog's answer for a save of `key`'s files: where it goes (none: given up).
     pub(super) fn files_to(&mut self, key: &str, what: What, (one, zip): (bool, bool), chosen: Option<PathBuf>) {
-        let n = self.files.number();
         let req = self.serving;
         let Some(chosen) = chosen else {
             self.post(&Event::FilesSaved(Box::new(FilesSaved {
@@ -622,31 +816,54 @@ impl Core {
             })));
             return self.files_dialog_over(key);
         };
-        let Some((o, h)) = self.files.open.get(key).and_then(|o| Some((o, o.helper.as_ref()?))) else {
-            self.failed(UNREAD);
-            return self.files_dialog_over(key);
+        let Some(o) = self.files.open.get(key) else {
+            self.dialogs.dropped(&chosen);
+            return self.failed(UNREAD);
         };
-        let slug = o.dir.slug();
+        let (slug, shown, reads) = (o.dir.slug(), o.shown, o.helper.is_some());
         let beside = chosen.parent().map(Path::to_owned);
+        let out = Out {
+            at: chosen.clone(),
+            one: one || zip,
+            of: 0,
+        };
         let (to, folder) = match (&what, one, zip) {
             (What::Files(..), true, _) => (To::File(chosen), beside),
             (What::Files(..), false, _) => (To::Folder(chosen.clone()), Some(chosen)),
             (What::Everything(..), _, true) => (To::Zip(chosen), beside),
             (What::Everything(..), _, false) => (To::NewFolder(chosen.clone()), Some(chosen)),
         };
-        h.ask(Ask::Save { id: n, what, to });
-        self.files_asked(key, n, Asking::Save, req);
         // a folder not remembered is asked for again: nothing lost
-        if let Some(folder) = folder {
+        if let Some(folder) = folder.filter(|_| !self.owns_picks) {
             let _ = savesfile::save(&self.roots.config, &slug, &folder);
         }
+        if reads {
+            self.save_to(key, what, to, out, req);
+        } else if self.start_files(key, shown) {
+            // its helper was ended while the dialog was open, as a system may that is short of memory
+            if let Some(o) = self.files.open.get_mut(key) {
+                o.saves.push((what, to, out, req));
+            }
+        } else {
+            self.files_refused(key, Asking::Save(out), req, (UNREAD, UNREAD));
+        }
         self.files_dialog_over(key);
+    }
+
+    /// Asks `key`'s helper for a save whose place is known.
+    fn save_to(&mut self, key: &str, what: What, to: To, out: Out, req: Option<u32>) {
+        let n = self.files.number();
+        if let Some(h) = self.files.helper(key) {
+            h.ask(Ask::Save { id: n, what, to });
+        }
+        self.files_asked(key, n, Asking::Save(out), req);
     }
 
     /// What has waited long enough: a helper that says no word or reads too long ended, the running phone's flash read
     /// again for a save that waits.
     pub(super) fn files_tick(&mut self) {
-        if self.files.open.is_empty() {
+        // out of sight the system may hold a helper up, or end it
+        if self.files.open.is_empty() || self.away.is_some() {
             return;
         }
         let now = Instant::now();
@@ -670,17 +887,41 @@ impl Core {
         }
     }
 
+    /// The program is in sight again: a helper's time starts anew, and one that the system ended meanwhile is started again.
+    pub(super) fn files_back(&mut self) {
+        let now = Instant::now();
+        let mut lost = Vec::new();
+        for (key, o) in &mut self.files.open {
+            if std::mem::take(&mut o.lost) {
+                lost.push((key.clone(), o.shown));
+            }
+            for since in [&mut o.silent, &mut o.busy].into_iter().flatten() {
+                *since = now;
+            }
+            for (a, _) in o.asked.values_mut() {
+                if let Asking::Bytes { since, .. } = a {
+                    *since = now;
+                }
+            }
+        }
+        for (key, shown) in lost {
+            self.start_files(&key, shown);
+        }
+    }
+
     /// The helper died, or was too slow: ended, its requests refused, and the listing says so.
     fn files_fail(&mut self, key: &str) {
         self.unfollow(key);
         let Some(o) = self.files.open.get_mut(key) else { return };
         o.helper = None;
+        o.lost = self.away.is_some();
         o.silent = None;
         o.busy = None;
         o.nudge = None;
         o.view = empty(key, FilesState::Failed, Some(UNREAD));
         let (shown, v) = (o.shown, o.view.clone());
-        let asked = std::mem::take(&mut o.asked);
+        let (bringing, asked) = split(std::mem::take(&mut o.asked));
+        o.asked = bringing;
         self.refuse_asked(key, asked);
         if shown {
             self.post(&Event::Files(v));
@@ -689,16 +930,30 @@ impl Core {
     }
 
     /// What was asked of a helper that is no more.
-    fn refuse_asked(&mut self, key: &str, asked: BTreeMap<u32, (Asking, Option<u32>)>) {
+    fn refuse_asked(&mut self, key: &str, asked: Asks) {
         for (a, req) in asked.into_values() {
-            let e = match a {
-                Asking::Bytes { file, .. } => no_bytes(key, file, "This file could not be read"),
-                Asking::Name { .. } | Asking::Save => Event::Failed {
-                    message: UNREAD.to_owned(),
-                },
-            };
-            self.answer_files(req, &e);
+            self.files_refused(key, a, req, ("This file could not be read", UNREAD));
         }
+    }
+
+    /// The answer to what was asked and is not done: a file's bytes for the first reason, a save for the second, and
+    /// nothing is left where it was to go.
+    fn files_refused(&mut self, key: &str, a: Asking, req: Option<u32>, (bytes, save): (&str, &str)) {
+        let e = match a {
+            Asking::Bytes { file, .. } => no_bytes(key, file, bytes),
+            Asking::Name { .. } => Event::Failed {
+                message: save.to_owned(),
+            },
+            Asking::Save(out) => {
+                self.dialogs.dropped(&out.at);
+                Event::Failed {
+                    message: save.to_owned(),
+                }
+            }
+            // on its way: it answers for itself
+            Asking::Bringing(_) => return,
+        };
+        self.answer_files(req, &e);
     }
 
     /// Files nobody shows and nothing is asked of are let go, their helper ended.
@@ -707,6 +962,7 @@ impl Core {
             !o.shown
                 && o.asked.is_empty()
                 && o.exports.is_empty()
+                && o.saves.is_empty()
                 && o.dialogs == 0
                 && o.view.state != FilesState::Reading
         });
@@ -731,8 +987,13 @@ mod tests {
         let mut asked = BTreeMap::from([(1, bytes(t))]);
         assert!(!preview_late(&mut asked, t + READ / 2));
         assert!(preview_late(&mut asked, t + READ));
+        let out = Out {
+            at: PathBuf::new(),
+            one: false,
+            of: 0,
+        };
         // a save to a slow folder: the helper answers nothing for a minute, and is not ended
-        let mut asked = BTreeMap::from([(1, bytes(t)), (2, (Asking::Save, None))]);
+        let mut asked = BTreeMap::from([(1, bytes(t)), (2, (Asking::Save(out), None))]);
         let minute = t + Duration::from_secs(60);
         assert!(!preview_late(&mut asked, t + READ) && !preview_late(&mut asked, minute));
         // saved: the preview has its own time from there

@@ -8,6 +8,7 @@
 //! The dialogs' titles and filters are the desktop app's words for its files.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ngfxe_app_proto::protocol::PickFor;
 
@@ -193,6 +194,10 @@ impl Ask {
     }
 }
 
+/// Told by [`Dialogs::bring`] how many files, and how many bytes of them, are where the person wants them; whether it goes
+/// on.
+pub type Brought = Arc<dyn Fn(u32, u64) -> bool + Send + Sync>;
+
 /// The shell's dialogs.
 pub trait Dialogs: Send + Sync + 'static {
     /// Shows `ask` and returns what the person chose: the paths picked, or the one to write (none: cancelled). Called
@@ -210,10 +215,46 @@ pub trait Dialogs: Send + Sync + 'static {
         Ok(path.display().to_string())
     }
 
+    /// [`Dialogs::written`] of a save that may be long, or of many files: `brought` is asked after each file, and now and
+    /// then within one. Stopped by it, only whole files are there: of a folder's it is still said where they are; one file
+    /// alone is not there, which is an error.
+    ///
+    /// # Errors
+    /// [`Dialogs::written`]'s.
+    fn bring(&self, path: &Path, brought: Brought) -> Result<String, String> {
+        let _ = brought;
+        self.written(path)
+    }
+
+    /// Nothing is brought from `path`, which [`Dialogs::ask`] answered with: a shell that made a place for it, or an empty
+    /// file, takes that away. It never waits: the core's thread may say it.
+    fn dropped(&self, path: &Path) {
+        let _ = path;
+    }
+
     /// Opens a folder in the system's file manager (*Open folder*): the shell's to do, so a test's shell sees the
     /// request rather than a window opening.
     fn open_folder(&self, dir: &Path) {
         crate::native::folders::open_path(&dir.display().to_string());
+    }
+}
+
+/// What `write` puts at `path`, which `dialogs` answered with, brought to where the person wants it
+/// ([`Dialogs::written`]), or nothing left there ([`Dialogs::dropped`]).
+///
+/// # Errors
+/// `write`'s, or [`Dialogs::written`]'s.
+pub fn written_by(
+    dialogs: &dyn Dialogs,
+    path: &Path,
+    write: impl FnOnce() -> Result<(), String>,
+) -> Result<String, String> {
+    match write() {
+        Ok(()) => dialogs.written(path),
+        Err(why) => {
+            dialogs.dropped(path);
+            Err(why)
+        }
     }
 }
 

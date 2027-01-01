@@ -8,7 +8,8 @@
 //! person keeps (an outlines drawing, a captured sound) where the save dialog says. With the `wd2` feature: files put on a
 //! running 7610's and 6600's memory card and deleted from it, the phone switched off for it and on again. The trials skip
 //! loudly without a die (RH-20 04.08's newest in `ngfxe factory`'s cache, or the two phones') and fail instead under
-//! `NGFXE_REQUIRE_CORPUS`. A helper that never says a word needs none: its phone's memory is made here.
+//! `NGFXE_REQUIRE_CORPUS`. A helper that never says a word needs none, nor do the saves of a shell whose dialogs answer with
+//! places of its own: their phone's memory is made here.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #![allow(
@@ -21,18 +22,20 @@
 mod support;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ngfxe_app_driver::native::files_helper::Program;
-use ngfxe_app_driver::native::{Ask, Dialogs, NativeCore, Options, Outlet, Pick, Roots, blob_parts};
+use ngfxe_app_driver::native::files_helper::{Program, Started, Starter};
+use ngfxe_app_driver::native::{Ask, Brought, Dialogs, NativeCore, Options, Outlet, Pick, Roots, blob_parts};
 use ngfxe_app_files::{Head, Reader};
 use ngfxe_app_proto::protocol::PROTOCOL;
 #[cfg(feature = "wd2")]
 use ngfxe_app_proto::protocol::envelope::desktop::FRAME_HEADER;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::synth::mcu;
+use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, phone};
 use serde_json::{Value, json};
 
 /// What the core says: each envelope, and the bytes beside it; the phone's screen, the last frame message.
@@ -106,6 +109,17 @@ impl App {
 
     /// The app over `image`, its helpers started by `program`; `lay` puts what it finds into its phones' folder.
     fn with(name: &str, image: Option<&Path>, program: Program, lay: impl FnOnce(&Path)) -> App {
+        App::over(name, image, Arc::new(program), lay, None)
+    }
+
+    /// [`App::with`], its dialogs the shell `own`'s, which answers with places of its own.
+    fn over(
+        name: &str,
+        image: Option<&Path>,
+        starter: Arc<dyn Starter>,
+        lay: impl FnOnce(&Path),
+        own: Option<Arc<dyn Dialogs>>,
+    ) -> App {
         let scratch = TempDir::new(name).expect("a scratch directory");
         let roots = Roots::under(&scratch.path().join("app"));
         std::fs::create_dir_all(&roots.config).unwrap();
@@ -119,8 +133,9 @@ impl App {
         let screen = Screen::default();
         let mut options = Options::new(roots, false);
         options.image = image.map(Path::to_owned);
-        options.dialogs = Arc::<Answers>::clone(&dialogs);
-        options.files = Some(Arc::new(program));
+        options.owns_picks = own.is_some();
+        options.dialogs = own.unwrap_or_else(|| Arc::<Answers>::clone(&dialogs) as Arc<dyn Dialogs>);
+        options.files = Some(starter);
         let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx), Arc::clone(&screen)))).unwrap();
         let app = App {
             core: Some(core),
@@ -605,6 +620,297 @@ fn a_helper_that_says_nothing_is_not_waited_for_without_end() {
     assert_eq!(v["error"], "This phone's files could not be read");
     let (x, _) = app.ask(export);
     assert_eq!(x["type"], "failed", "{x}");
+    app.stop();
+}
+
+/// A shell whose dialogs answer with places of its own, as where a system gives an app no paths: what the core writes at
+/// `own` is brought to `theirs`, the person's.
+struct Carried {
+    own: PathBuf,
+    theirs: PathBuf,
+    /// The places answered so far.
+    asked: Mutex<u32>,
+    /// What is given up, by its place.
+    dropped: Mutex<Vec<PathBuf>>,
+    /// Files there is room for before it fails.
+    room: Mutex<u32>,
+    /// Waits after its first file until it is stopped.
+    waits: AtomicBool,
+    /// Answers with a place that is not there.
+    lost: AtomicBool,
+    /// Holds its next answer back until it is told.
+    held: Mutex<Option<Receiver<()>>>,
+}
+
+/// A program's helpers, the last one's process where the test can end it.
+struct Ended(Program, Mutex<Option<Box<dyn Send>>>);
+
+impl Starter for Ended {
+    fn start(&self) -> Result<Started, String> {
+        let s = self.0.start()?;
+        *self.1.lock().unwrap() = Some(s.process);
+        Ok(Started {
+            process: Box::new(()),
+            ..s
+        })
+    }
+}
+
+impl Carried {
+    fn carry(&self, from: &Path, to: &Path, n: &mut (u32, u64), brought: &Brought) -> Result<(), String> {
+        if from.is_dir() {
+            std::fs::create_dir_all(to).unwrap();
+            let mut all: Vec<PathBuf> = std::fs::read_dir(from).unwrap().map(|f| f.unwrap().path()).collect();
+            all.sort();
+            return all
+                .iter()
+                .try_for_each(|f| self.carry(f, &to.join(f.file_name().unwrap()), n, brought));
+        }
+        let waits = self.waits.load(Relaxed);
+        while waits && n.0 == 1 && brought(n.0, n.1) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if waits && n.0 == 1 {
+            return Err("stopped".to_owned());
+        }
+        if n.0 == *self.room.lock().unwrap() {
+            return Err(format!(
+                "{} was not saved: no room.",
+                from.file_name().unwrap().display()
+            ));
+        }
+        let bytes = std::fs::copy(from, to).unwrap();
+        std::fs::remove_file(from).unwrap();
+        *n = (n.0 + 1, n.1 + bytes);
+        brought(n.0, n.1);
+        Ok(())
+    }
+}
+
+impl Dialogs for Carried {
+    fn ask(&self, ask: &Ask) -> Vec<PathBuf> {
+        let mut n = self.asked.lock().unwrap();
+        *n += 1;
+        let at = self.own.join(n.to_string());
+        if !self.lost.load(Relaxed) {
+            std::fs::create_dir_all(&at).unwrap();
+        }
+        let held = self.held.lock().unwrap().take();
+        if let Some(told) = held {
+            told.recv().unwrap();
+        }
+        vec![match &ask.pick {
+            Pick::Save(name) => at.join(name),
+            _ => at,
+        }]
+    }
+
+    fn written(&self, path: &Path) -> Result<String, String> {
+        self.bring(path, Arc::new(|_, _| true))
+    }
+
+    fn bring(&self, path: &Path, brought: Brought) -> Result<String, String> {
+        let (to, said) = if path.is_dir() {
+            (self.theirs.clone(), "theirs".to_owned())
+        } else {
+            let name = path.file_name().unwrap();
+            (self.theirs.join(name), format!("theirs/{}", name.display()))
+        };
+        match self.carry(path, &to, &mut (0, 0), &brought) {
+            // of a folder's what is there is said all the same
+            Err(why) if why == "stopped" && path.is_dir() => Ok(said),
+            r => r.map(|()| said),
+        }
+    }
+
+    fn dropped(&self, path: &Path) {
+        self.dropped.lock().unwrap().push(path.to_owned());
+    }
+
+    fn open_folder(&self, _: &Path) {}
+}
+
+/// Every file below `at`, by its path from there, and its length.
+fn lengths(at: &Path) -> Vec<(String, u64)> {
+    fn into(at: &Path, path: &str, all: &mut Vec<(String, u64)>) {
+        for e in std::fs::read_dir(at).unwrap().map(Result::unwrap) {
+            let name = format!("{path}{}", e.file_name().display());
+            if e.file_type().unwrap().is_dir() {
+                into(&e.path(), &format!("{name}/"), all);
+            } else {
+                all.push((name, e.metadata().unwrap().len()));
+            }
+        }
+    }
+    let mut all = Vec::new();
+    into(at, "", &mut all);
+    all.sort();
+    all
+}
+
+/// A host whose dialogs answer with places of its own: one file, several, all content as a folder and as a zip are each
+/// saved only once they are where the person said, and the page is told that place and how many are there. Stopped on the
+/// way, or with no more room there, what came whole stays and is counted; a save that fails or is stopped before it is
+/// written leaves no place behind, and a helper gone while the dialog was open is started again for it.
+#[test]
+fn a_save_is_done_once_it_is_where_the_person_said() {
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B";
+    let scratch = TempDir::new("native-files-carried-places").expect("a scratch directory");
+    let (own, theirs) = (scratch.path().join("own"), scratch.path().join("theirs"));
+    std::fs::create_dir_all(&own).unwrap();
+    let clean = || {
+        let _ = std::fs::remove_dir_all(&theirs);
+        std::fs::create_dir_all(&theirs).unwrap();
+    };
+    clean();
+    let shell = Arc::new(Carried {
+        own: own.clone(),
+        theirs: theirs.clone(),
+        asked: Mutex::new(0),
+        dropped: Mutex::default(),
+        room: Mutex::new(u32::MAX),
+        waits: AtomicBool::new(false),
+        lost: AtomicBool::new(false),
+        held: Mutex::new(None),
+    });
+    let desk = |phones: &Path| {
+        let media = phones.join("desk").join("media");
+        std::fs::create_dir_all(&media).unwrap();
+        let files = ["a", "b", "c"].map(|n| FileSpec::new(&format!("Gallery/Graphics/{n}.gif"), 0x2_0005, GIF));
+        let spec = PhoneSpec {
+            files: files.to_vec(),
+            ..PhoneSpec::default()
+        };
+        std::fs::write(media.join("upp.nor"), phone(&spec).die).unwrap();
+    };
+    let program = Program::new(PathBuf::from(env!("CARGO_BIN_EXE_ngfxe-web-core")), "--files-helper");
+    let program = Arc::new(Ended(program, Mutex::new(None)));
+    let app = App::over(
+        "native-files-carried",
+        None,
+        Arc::<Ended>::clone(&program) as Arc<dyn Starter>,
+        desk,
+        Some(Arc::<Carried>::clone(&shell) as Arc<dyn Dialogs>),
+    );
+    app.next("the library", |e| e["type"] == "library" && e["busy"] == false);
+    let key = "phone:desk";
+    app.send(json!({ "type": "open_files", "key": key }));
+    let v = app.files("the listing", |e| e["state"] == "ready");
+    let all = ids(&v, |f| f["kind"] == "gif");
+    assert_eq!(all.len(), 3, "{v}");
+    let len = GIF.len() as u64;
+    let three = json!({ "type": "save_files", "key": key, "ids": all });
+    let export =
+        |zip: bool| json!({ "type": "export_files", "key": key, "groups": ["pictures"], "prebuilt": true, "zip": zip });
+
+    // one file, where the person said, and there alone
+    let (s, _) = app.ask(json!({ "type": "save_files", "key": key, "ids": [all[0]] }));
+    assert_eq!(
+        (&s["type"], &s["files"], &s["path"], &s["name"]),
+        (
+            &json!("files_saved"),
+            &json!(1),
+            &json!("theirs/a.gif"),
+            &json!("a.gif")
+        ),
+        "{s}"
+    );
+    assert_eq!(lengths(&theirs), [("a.gif".to_owned(), len)]);
+    assert!(lengths(&own).is_empty());
+
+    // several: they are counted as they get there
+    clean();
+    app.post(&three, 900);
+    let done = std::cell::RefCell::new(Vec::new());
+    let (s, _) = app.next("saved", |e| {
+        if e["type"] == "files_saving" {
+            done.borrow_mut().push(e["done"].as_u64().unwrap());
+        }
+        e["type"] == "files_saved"
+    });
+    let mut done = done.into_inner();
+    done.dedup();
+    assert_eq!(done, [0, 1, 2, 3]);
+    assert_eq!((&s["files"], &s["path"]), (&json!(3), &json!("theirs")), "{s}");
+    assert_eq!(lengths(&theirs).len(), 3);
+    assert!(lengths(&own).is_empty());
+
+    // all content, as a folder of its own and as a zip
+    for zip in [false, true] {
+        clean();
+        let (s, _) = app.ask(export(zip));
+        assert_eq!((&s["type"], &s["files"]), (&json!("files_saved"), &json!(3)), "{s}");
+        let there = lengths(&theirs);
+        if zip {
+            assert_eq!(there.len(), 1, "{there:?}");
+            assert_eq!(s["path"], json!(format!("theirs/{}", there[0].0)));
+        } else {
+            assert_eq!(there.len(), 4, "its README too: {there:?}");
+        }
+        assert!(lengths(&own).is_empty());
+    }
+
+    // stopped on the way: what is there is whole, and counted
+    clean();
+    shell.waits.store(true, Relaxed);
+    app.post(&three, 901);
+    app.next("the first is there", |e| e["type"] == "files_saving" && e["done"] == 1);
+    app.send(json!({ "type": "cancel_files", "key": key }));
+    let (s, _) = app.next("stopped", |e| e["type"] == "files_saved");
+    assert_eq!(
+        (&s["cancelled"], &s["files"], &s["bytes"]),
+        (&json!(true), &json!(1), &json!(len)),
+        "{s}"
+    );
+    assert_eq!(lengths(&theirs), [("a.gif".to_owned(), len)]);
+    shell.waits.store(false, Relaxed);
+
+    // no more room there
+    clean();
+    *shell.room.lock().unwrap() = 2;
+    let (s, _) = app.ask(three.clone());
+    assert_eq!(
+        (&s["type"], &s["message"]),
+        (
+            &json!("failed"),
+            &json!("2 files were saved. c.gif was not saved: no room.")
+        ),
+        "{s}"
+    );
+    *shell.room.lock().unwrap() = u32::MAX;
+    assert!(shell.dropped.lock().unwrap().is_empty(), "each place was used");
+
+    // its helper gone while the dialog was open
+    clean();
+    let (tell, told) = channel();
+    *shell.held.lock().unwrap() = Some(told);
+    app.post(&three, 902);
+    while shell.held.lock().unwrap().is_some() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop(program.1.lock().unwrap().take());
+    app.files("its helper is gone", |e| e["state"] == "failed");
+    tell.send(()).unwrap();
+    let (s, _) = app.next("saved all the same", |e| {
+        e["type"] == "files_saved" || e["type"] == "failed"
+    });
+    assert_eq!((&s["type"], &s["files"]), (&json!("files_saved"), &json!(3)), "{s}");
+    assert_eq!(lengths(&theirs).len(), 3);
+
+    // nothing could be written: the place made for it is given up
+    clean();
+    shell.lost.store(true, Relaxed);
+    let (s, _) = app.ask(json!({ "type": "save_files", "key": key, "ids": [all[0]] }));
+    assert_eq!(
+        (&s["files"], &s["left_out"][0]["name"]),
+        (&json!(0), &json!("a.gif")),
+        "{s}"
+    );
+    let (s, _) = app.ask(export(true));
+    assert_eq!(s["type"], "failed", "{s}");
+    let dropped = shell.dropped.lock().unwrap().clone();
+    assert_eq!(dropped.len(), 2, "{dropped:?}");
+    assert!(lengths(&theirs).is_empty());
     app.stop();
 }
 

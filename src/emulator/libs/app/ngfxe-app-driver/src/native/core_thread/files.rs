@@ -64,7 +64,7 @@ use super::{Core, In, Pace};
 use crate::exported::{self, Taken};
 use crate::image_export;
 use crate::native::blob_message;
-use ngfxe_app_shell::native::dialogs::Ask;
+use ngfxe_app_shell::native::dialogs::{Ask, written_by};
 
 /// What a dialog was asked for.
 pub(in crate::native) enum Asked {
@@ -1101,11 +1101,11 @@ impl Core {
             self.post(&Event::Saved { name, path: None });
             return;
         };
-        let written = self
-            .copied_from(package)
-            .and_then(|p| skinedit::export(&p))
-            .and_then(|bytes| folders::write_atomic(&to, &bytes))
-            .and_then(|()| self.dialogs.written(&to));
+        let written = written_by(&*self.dialogs, &to, || {
+            self.copied_from(package)
+                .and_then(|p| skinedit::export(&p))
+                .and_then(|bytes| folders::write_atomic(&to, &bytes))
+        });
         match written {
             Ok(at) => {
                 self.notice(Notice::info(format!("Exported: {at} (the skin)")));
@@ -1631,11 +1631,10 @@ impl Core {
             self.post(&Event::Saved { name, path: None });
             return;
         };
-        let written = match &from {
+        let written = written_by(&*self.dialogs, &to, || match &from {
             CopyFrom::File(file) => folders::copy_atomic(file, &to),
             CopyFrom::Text(text) => folders::write_atomic(&to, text.as_bytes()),
-        }
-        .and_then(|()| self.dialogs.written(&to));
+        });
         match written {
             Ok(at) => self.post(&Event::Saved { name, path: Some(at) }),
             Err(e) => self.failed(format!("Save: {e}")),
@@ -1653,8 +1652,12 @@ impl Core {
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export-image".to_owned())
             .spawn(move || {
-                let r = from.write(&to).and_then(|beside| {
-                    let at = dialogs.written(&to)?;
+                let mut beside = Vec::new();
+                let r = written_by(&*dialogs, &to, || {
+                    beside = from.write(&to)?;
+                    Ok(())
+                })
+                .and_then(|at| {
                     beside.iter().try_for_each(|b| dialogs.written(b).map(|_| ()))?;
                     Ok((at, beside))
                 });
@@ -1688,10 +1691,12 @@ impl Core {
         // what the keeper was given before now (a snapshot or screenshot just taken) goes into the zip too: waited for
         // as both hosts wait (`crate::keeper_wait`), never a zip without it
         if let Some(words) = crate::keeper_wait::given_up(self.services.keeper.wait_written()) {
+            self.dialogs.dropped(&to);
             self.failed(words);
             return;
         }
         if let Err(why) = folders::PhoneDir::new(dir.clone()).finish() {
+            self.dialogs.dropped(&to);
             self.failed(format!(
                 "Export: the phone's state cannot be read now ({why}): nothing exported"
             ));
@@ -1717,17 +1722,16 @@ impl Core {
             .spawn(move || {
                 // a phone that never ran carries the memory it would start with, and one with its history the flash
                 // image its snapshots were taken on, where only the library has it
-                let r = first_memory(&dir)
-                    .and_then(|mut first| {
-                        if let Some(image) = &image {
-                            first.extend(super::kept_images::for_export(
-                                &folders::PhoneDir::new(dir.clone()),
-                                image,
-                            )?);
-                        }
-                        zip_folder(&dir, &to, history, &first)
-                    })
-                    .and_then(|()| dialogs.written(&to));
+                let r = written_by(&*dialogs, &to, || {
+                    let mut first = first_memory(&dir)?;
+                    if let Some(image) = &image {
+                        first.extend(super::kept_images::for_export(
+                            &folders::PhoneDir::new(dir.clone()),
+                            image,
+                        )?);
+                    }
+                    zip_folder(&dir, &to, history, &first)
+                });
                 let _ = me.send(In::Exported(n, r, req));
             });
         if spawned.is_err() {

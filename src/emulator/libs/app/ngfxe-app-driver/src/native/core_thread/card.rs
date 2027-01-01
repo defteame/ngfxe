@@ -14,7 +14,7 @@ use ngfxe_app_files::native::card::{from_files, from_image, given, now};
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::folder::{CardFrom, NO_CARD, card_steps};
 use ngfxe_app_proto::protocol::Event;
-use ngfxe_app_shell::native::dialogs::Ask;
+use ngfxe_app_shell::native::dialogs::{Ask, written_by};
 use ngfxe_app_shell::native::folders::{PhoneDir, write_atomic};
 
 use super::files::Asked;
@@ -286,11 +286,13 @@ impl Core {
         };
         // a running phone's card as it is now, whole
         if self.writes_card(&card) {
+            self.dialogs.dropped(&to);
             self.failed(format!("Save card image: {}", ngfxe_app_model::folder::CARD_BUSY));
             return;
         }
         let _ = self.with_phone(|p, host| p.command(ngfxe_app_model::command::PhoneCmd::Persist, host));
         if let Some(words) = crate::keeper_wait::given_up(self.services.keeper.wait_written()) {
+            self.dialogs.dropped(&to);
             self.failed(words);
             return;
         }
@@ -299,9 +301,9 @@ impl Core {
         let spawned = std::thread::Builder::new()
             .name("ngfxe-card".to_owned())
             .spawn(move || {
-                let r = from_image(&card)
-                    .and_then(|c| write_atomic(&to, &c.raw()))
-                    .and_then(|()| dialogs.written(&to));
+                let r = written_by(&*dialogs, &to, || {
+                    from_image(&card).and_then(|c| write_atomic(&to, &c.raw()))
+                });
                 let _ = me.send(In::CardSaved(name, r, req));
             });
         if spawned.is_err() {

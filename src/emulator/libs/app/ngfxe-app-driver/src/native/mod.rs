@@ -87,7 +87,7 @@ pub use ngfxe_host::roots;
 pub use ngfxe_host_fetch::Trust;
 
 use self::core_thread::In;
-pub use ngfxe_app_shell::native::dialogs::{Ask, Dialogs, NoDialogs, Pick};
+pub use ngfxe_app_shell::native::dialogs::{Ask, Brought, Dialogs, NoDialogs, Pick};
 
 /// The core thread's stack, bytes (the session's opening and the driver's slices are deep in an unoptimised build).
 const CORE_STACK: usize = 8 << 20;

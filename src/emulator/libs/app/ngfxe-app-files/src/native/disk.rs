@@ -216,6 +216,7 @@ const fn always_marked(kind: Kind) -> bool {
 /// A host error in a person's words.
 fn words(e: &io::Error) -> String {
     match e.kind() {
+        io::ErrorKind::StorageFull if cfg!(target_os = "android") => "there is no room left on this device".to_owned(),
         io::ErrorKind::StorageFull => "the disk is full".to_owned(),
         io::ErrorKind::PermissionDenied => "the folder does not take files".to_owned(),
         io::ErrorKind::NotFound => "the folder is gone".to_owned(),

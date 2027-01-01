@@ -7,6 +7,7 @@
 //! (`ngfxe_app_files::native::disk::save_given`).
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use ngfxe_app_files::native::disk::{Given, To, save_given};
 use ngfxe_app_model::content::headset::HeadsetCmd;
@@ -14,12 +15,12 @@ use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::received::{ID, Whole};
 use ngfxe_app_proto::protocol::envelope::event_json;
 use ngfxe_app_proto::protocol::{Event, FilesSaved};
-use ngfxe_app_shell::native::dialogs::Ask;
+use ngfxe_app_shell::native::dialogs::{Ask, Dialogs};
 use ngfxe_app_shell::native::folders::PhoneDir;
 use ngfxe_app_shell::native::savesfile;
 
-use super::Core;
 use super::files::Asked;
+use super::{Core, In};
 use crate::native::blob_message;
 
 /// Why there is nothing to save or show: the phone closed, or the file was let go.
@@ -130,6 +131,7 @@ impl Core {
             })
             .collect();
         if given.is_empty() {
+            self.dialogs.dropped(&chosen);
             return self.failed(GONE);
         }
         // the dialog asked for a folder where there were several, whatever is still here of them
@@ -140,13 +142,43 @@ impl Core {
             (To::Folder(chosen.clone()), Some(chosen))
         };
         // a folder not remembered is asked for again: nothing lost
-        if let (Some(slug), Some(folder)) = (self.running_slug(), folder) {
+        if let (Some(slug), Some(folder)) = (self.running_slug(), folder.filter(|_| !self.owns_picks)) {
             let _ = savesfile::save(&self.roots.config, &slug, &folder);
         }
-        let (To::File(at) | To::Folder(at) | To::NewFolder(at) | To::Zip(at)) = &to;
-        match save_given(given, &to).and_then(|saved| self.dialogs.written(at).map(|_| saved)) {
-            Ok(saved) => self.post(&Event::FilesSaved(Box::new(saved))),
+        let (me, req, dialogs) = (self.me.clone(), self.serving, Arc::clone(&self.dialogs));
+        let owns = self.owns_picks;
+        let spawned = std::thread::Builder::new()
+            .name("ngfxe-received".to_owned())
+            .spawn(move || {
+                let _ = me.send(In::ReceivedSaved(save(given, &to, &*dialogs, owns).map(Box::new), req));
+            });
+        if spawned.is_err() {
+            self.failed("Nothing saved: no thread to write the files");
+        }
+    }
+
+    /// The files the phone sent written, or why not.
+    pub(super) fn received_saved(&mut self, r: Result<Box<FilesSaved>, String>) {
+        match r {
+            Ok(saved) => self.post(&Event::FilesSaved(saved)),
             Err(why) => self.failed(why),
         }
     }
+}
+
+/// `given` written to `to`, and where that is a place of the app's own (`owns`) brought to where the person said.
+fn save(given: Vec<Given>, to: &To, dialogs: &dyn Dialogs, owns: bool) -> Result<FilesSaved, String> {
+    let (To::File(at) | To::Folder(at) | To::NewFolder(at) | To::Zip(at)) = to;
+    if !owns {
+        return save_given(given, to);
+    }
+    let mut saved = save_given(given, to).inspect_err(|_| dialogs.dropped(at))?;
+    if saved.files == 0 {
+        dialogs.dropped(at);
+        saved.path = None;
+        return Ok(saved);
+    }
+    let there = dialogs.written(at)?;
+    saved.path = Some(there);
+    Ok(saved)
 }
