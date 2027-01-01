@@ -303,7 +303,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
         .as_ref()
         .map_or_else(Vec::new, |(s, root)| package_holds(s, *root, (name, bytes)));
     if (bytes.starts_with(b"MZ") || is_archive(bytes))
-        && let Some(i) = engine_package(&[(name.to_owned(), bytes)], &held)
+        && let Some(i) = engine_package(&[(name.to_owned(), bytes)], &held, false)
     {
         return i;
     }
@@ -371,12 +371,12 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
 }
 
 /// What the package `files`, which hold `held` of the registered builds, is where it is of a phone with an application
-/// engine ([`super::engine`]); `None` for every other phone's, and for one of them all.
-fn engine_package<B: AsRef<[u8]>>(files: &[(String, B)], held: &[(String, Holds)]) -> Option<Identified> {
+/// engine ([`super::engine`]), one file or a `folder` of them; `None` for every other phone's, and for one of them all.
+fn engine_package<B: AsRef<[u8]>>(files: &[(String, B)], held: &[(String, Holds)], folder: bool) -> Option<Identified> {
     if !held.iter().all(|(b, _)| super::engine::is_one(b)) {
         return None;
     }
-    super::engine::identify(files, held)
+    super::engine::identify(files, held, folder)
 }
 
 /// An installer that holds what `held` says of each build: the package with their main image, one of a build's two that
@@ -521,7 +521,7 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         ..i
     };
     let held = installers_hold(&files);
-    if let Some(i) = engine_package(&files, &held) {
+    if let Some(i) = engine_package(&files, &held, true) {
         return within(i);
     }
     if held.iter().any(|(_, h)| *h != Holds::Loader) {

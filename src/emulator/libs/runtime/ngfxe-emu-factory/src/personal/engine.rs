@@ -560,12 +560,17 @@ impl Part {
 /// What `files` are, `held` what they hold of registered builds ([`super::installers::installers_hold`]); `None` where
 /// they hold no edition of these phones. Files with an edition whole are its package; others, whose every edition lacks
 /// a file another package holds (the later packages' variants without their core), are a second one. Flash files without
-/// a product code's file that make no edition whole are a set's ([`part`]): `None` too.
-pub(super) fn identify<B: AsRef<[u8]>>(files: &[(String, B)], held: &[(String, Holds)]) -> Option<Identified> {
+/// a product code's file are a set's, each told for what it is ([`part`]), where they make no edition whole, and always
+/// where they lie in a `folder` as they are: `None` too.
+pub(super) fn identify<B: AsRef<[u8]>>(
+    files: &[(String, B)],
+    held: &[(String, Holds)],
+    folder: bool,
+) -> Option<Identified> {
     let all = read(files)?;
     let is_whole = |b: &&EngineBuild| b.editions.iter().any(Edition::is_whole);
     let mut editions = all.builds.iter().flat_map(|b| &b.editions);
-    if !all.builds.iter().any(|b| is_whole(&b)) && editions.all(|e| e.rows.is_empty()) {
+    if (folder || !all.builds.iter().any(|b| is_whole(&b))) && editions.all(|e| e.rows.is_empty()) {
         return None;
     }
     let (whole, parts): (Vec<&EngineBuild>, Vec<&EngineBuild>) = all.builds.iter().partition(is_whole);
@@ -596,14 +601,16 @@ pub(super) fn identify<B: AsRef<[u8]>>(files: &[(String, B)], held: &[(String, H
             ),
         )
     };
+    // another phone's package among them has the flash loader of those whose own packages have none
     let loads = held.iter().any(|(_, h)| *h == Holds::Loader);
+    let takes = |b: &&EngineBuild| loads && b.loader().is_some_and(|(_, apart)| apart);
     Some(Identified {
         role: Some(role),
         what,
         builds: whole.iter().chain(&parts).map(|b| b.id()).collect(),
         members: Vec::new(),
         without_variant: Vec::new(),
-        loader_of: all.builds.iter().filter(|_| loads).map(EngineBuild::id).collect(),
+        loader_of: all.builds.iter().filter(takes).map(EngineBuild::id).collect(),
         modem_of: Vec::new(),
         without_software: parts
             .iter()

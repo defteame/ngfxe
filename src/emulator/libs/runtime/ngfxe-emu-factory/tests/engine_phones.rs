@@ -384,6 +384,11 @@ fn flash_files_given_loose_are_known_by_their_content() {
         .expect("its build")
         .expect("its recipe");
     assert_eq!((r.build.as_str(), r.mcu.as_str()), (id, "RA2_5221.4900"));
+    // all of them in a folder are a set too, each told for what it is
+    let i = personal::identify_files("9500", folder(files.to_vec()));
+    assert_eq!((i.role, i.kind), (Some(FileRole::FlashFile), FileKind::FlashFile));
+    assert_eq!((i.builds.as_slice(), i.members.len()), (&[id.to_owned()][..], 4));
+    assert_eq!(i.modem_of, [RA2]);
     // a part of them in a folder or an archive is a set as well, with what it lacks still to give
     let part = [files[2].clone(), files[3].clone()];
     let of_folder = personal::identify_files("9500", folder(part.to_vec()));

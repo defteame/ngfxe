@@ -44,6 +44,8 @@ struct Trial {
     chip: (&'static str, usize),
     /// What a person reads of each package given, in the same order.
     known: &'static [&'static str],
+    /// The builds the phone's own package holds: this one, and a version no product lists.
+    holds: &'static [&'static str],
     /// What a person reads who gives the phone's own package alone, where that is not enough.
     asks: Option<&'static str>,
 }
@@ -60,10 +62,13 @@ const RA2: Trial = Trial {
     modem: "b48bf753463cf1908092702c9ca538b11100452ed272a41abf81d699ae93fe32",
     chip: ("e044bcf2c1d473bcd68f088abf61296604344b10e06efeb15d2da4c4205bc38e", 1142),
     known: &[
-        "a data package installer (RA-2 MCU 05.22(07)); its flash loader is in a package of the Nokia 9300",
+        "a data package installer (RA-2 MCU 05.22(07); RA-2 MCU 04.51(05), untested version); its flash loader is in a \
+         package of the Nokia 9300",
         "a package of the Nokia 9300: the flash loader in it is needed beside the installer of the Nokia 9500 \
          Communicator",
     ],
+    // the package's Arabic editions are of the version before
+    holds: &["ra2-v4.55.01", "ra2-v4.51.5"],
     asks: Some(
         "The Nokia 9500 Communicator also needs the package of the Nokia 9300 for its flash loader: add \
          RAE-6_ccs_apac_dp_v_1_0_MCUSW4_53.exe or RAE-6_ccs_euro_dp_v_1_2_MCUSW4_53.exe",
@@ -79,6 +84,7 @@ const RM12: Trial = Trial {
     modem: "c0c60b1e4dd25b8e6b8ca3d8cd62c18dcb1ab804ff17e2ba3436dbc07d1d1496",
     chip: ("882b426cf4c9a65003578e45fa513c098b2fed3743fcec8dea13e63c7f175bdd", 942),
     known: &["a data package installer (RM-12 MCU 04.10.0)"],
+    holds: &["rm12-v02300"],
     asks: None,
 };
 
@@ -109,8 +115,9 @@ fn each_package_is_known_and_one_missing_is_asked_for() {
         let known: Vec<_> = given.iter().map(|(n, b)| personal::identify(n, b)).collect();
         assert_eq!(known.iter().map(|i| i.what.as_str()).collect::<Vec<_>>(), t.known);
         let roles = [Some(FileRole::Installer), Some(FileRole::LoaderPackage)];
-        for (i, role) in known.iter().zip(roles) {
-            assert_eq!((i.role, i.builds.as_slice()), (role, &[t.build.to_owned()][..]));
+        for (i, (role, builds)) in known.iter().zip(roles.into_iter().zip([t.holds, &[t.build]])) {
+            assert_eq!(i.role, role);
+            assert_eq!(i.builds, builds);
         }
         assert!(known[0].loader_of.is_empty());
         // the packages in either order; the phone's own alone; the other phone's alone
@@ -189,8 +196,8 @@ fn each_package_unpacked_is_the_same_files() {
         (known.role, known.builds, known.loader_of),
         (
             Some(FileRole::Installer),
-            vec![RA2.build.to_owned(), RM12.build.to_owned()],
-            vec![RA2.build.to_owned()]
+            [RA2.holds, RM12.holds].concat().into_iter().map(String::from).collect(),
+            RA2.holds.iter().copied().map(String::from).collect()
         )
     );
     say(&format!("{test}: {}", known.what));
