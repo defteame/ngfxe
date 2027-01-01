@@ -66,7 +66,7 @@ describe("the offer on screen", () => {
     const [app, home] = ways() as [HTMLElement, HTMLElement];
     const get = within(app).getByRole("link", { name: OFFER_WORDS.appGet });
     expect(get).toHaveAttribute("href", ANDROID_DOWNLOAD);
-    expect(app).toHaveTextContent(OFFER_WORDS.appWhy);
+    expect(app).toHaveTextContent(read(OFFER_WORDS.appWhy));
     expect(home).toHaveTextContent(read(OFFER_WORDS.homeWhy));
     expect(within(home).getByRole("button", { name: OFFER_WORDS.install })).toBeInTheDocument();
     // the browser's question used: the app's way stays

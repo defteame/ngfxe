@@ -11,7 +11,7 @@ import { MockCore } from "@ngfxe/core/mock";
 import { REPOSITORY } from "@ngfxe/brand/project";
 import type { ShortcutInfo, Support } from "../../core/types";
 import { DEMO_SUPPORT } from "../../core/mock";
-import { EARLY_TITLE, EARLY_WORDS } from "../early/words";
+import { SPEED_TITLE, SPEED_WORDS } from "../speed/words";
 import { SERVICES_TITLE } from "../messages/services";
 import { OTA_OFFER } from "../messages/ota";
 import { CONTENT, INTERNET, NETWORK, RELAY, SEND } from "../options/internet";
@@ -168,16 +168,16 @@ describe("the quick guide", () => {
 
   it("names no build from firmware files where the host makes none", () => {
     const parts = quickGuide(facts({ place: "android", builds: false }));
-    expect(text(parts, "needs")).toContain("this app doesn't yet");
+    expect(text(parts, "needs")).toContain("The desktop app and the web app build them");
     expect(text(parts, "needs")).not.toContain("Phoenix");
     expect(text(parts, "start")).toContain("Its page lists the flash images you have or can download.");
     expect(text(parts, "start")).not.toContain("New from firmware files");
   });
 
-  it("says that the Android app is an early version and may run more slowly, no other host", () => {
+  it("says that phones may run more slowly in the Android app, of no other host", () => {
     const what = (place: "android" | "desktop" | "browser") => text(quickGuide(facts({ place })), "what");
-    expect(what("android")).toContain(`${EARLY_TITLE} ${EARLY_WORDS}`);
-    for (const place of ["desktop", "browser"] as const) expect(what(place)).not.toContain(EARLY_TITLE);
+    expect(what("android")).toContain(`${SPEED_TITLE} ${SPEED_WORDS}`);
+    for (const place of ["desktop", "browser"] as const) expect(what(place)).not.toContain(SPEED_TITLE);
   });
 
   it("links to the repository's guide and phones' page", () => {

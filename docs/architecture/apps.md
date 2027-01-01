@@ -551,6 +551,15 @@ memory, or because the web view itself is updated), and the core is in the app's
   how far it is. A note in the app's folder names the image meanwhile, so that the next start can say that Android ended
   the app before it was done. The copies of the picked files go once no page shows them and no build reads them
   (`LetGoFirmware`).
+- The web view has no picker and no downloads of its own. A file field of the page's opens Android's picker too
+  (`PageHost`'s `onShowFileChooser`), and the page reads the file itself. A file the page makes, such as a log, goes to
+  the shell over [the page's port](#the-pages-port), and the shell asks where to put it.
+- A file another app shares or opens with ngfxe is copied as a picked one is, and goes the way of a file dropped on the
+  desktop app's window (`Program::shared`). Only `content:` addresses are taken: a path would be read with the app's own
+  rights.
+- A screenshot goes to *Pictures/ngfxe* (`Shots`), whole or not at all.
+- The phones' folders are in the device's Files app (`Folders`, a documents provider). It opens files for reading alone,
+  reaches nothing beside the phones' own folders, and refuses a name that leads out of it, by `..` or by a link (`Inside`).
 
 #### The page's port
 
@@ -561,7 +570,8 @@ from the app's first picture on, and the page brings them back when the person l
 answers a Back with `!back`. Any other Back puts the app away. `!screen on` and `!screen off` say whether a phone runs:
 the device's screen then stays on until nobody has touched it for ten minutes. `!update` asks how the app's updates
 stand, or, with an ask behind it as JSON, something of them. The shell gives one `!answer` to each, and says `!update`
-with the new state at each change.
+with the new state at each change. A message of bytes is a file to save: the length of its name in four bytes, the name,
+then the file.
 
 `ngfxeCore` carries the protocol (`@ngfxe/host-web`'s `android.ts`, the shell's `Bridge`):
 

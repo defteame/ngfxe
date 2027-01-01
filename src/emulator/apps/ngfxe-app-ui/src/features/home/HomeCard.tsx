@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// A card of Home's notes that its button closes for good (`./VoteCard.tsx`, `./EarlyCard.tsx`): the privacy notice's
+// A card of Home's notes that its button closes for good (`./VoteCard.tsx`, `./SpeedCard.tsx`): the privacy notice's
 // kind, a rounded border on the card's ground, an icon before the words, the × after them, both centred on the first
 // line and not making it taller.
 

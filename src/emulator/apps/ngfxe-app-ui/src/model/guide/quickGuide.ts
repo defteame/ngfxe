@@ -14,7 +14,7 @@
 // phones' page it links to are the repository's (`GUIDE_URL`, `PHONES_URL`).
 
 import { REPOSITORY } from "@ngfxe/brand/project";
-import { EARLY_TITLE, EARLY_WORDS } from "../early/words";
+import { SPEED_TITLE, SPEED_WORDS } from "../speed/words";
 
 import type { Host } from "../../core/env";
 import type { ShortcutInfo, Support } from "../../core/types";
@@ -117,7 +117,7 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           "ngfxe runs a Nokia phone's own firmware, unmodified, on emulated hardware. The operator's network is " +
             "emulated too, so the phone can call, send messages and go online.",
         ],
-        ...(f.place === "android" ? [[`${EARLY_TITLE} ${EARLY_WORDS}`]] : []),
+        ...(f.place === "android" ? [[`${SPEED_TITLE} ${SPEED_WORDS}`]] : []),
       ],
     },
     {
@@ -129,7 +129,7 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
             ? "Your own firmware: Nokia's Phoenix data package installer (.exe), which ngfxe opens but never runs or " +
               "installs, or the package's files unpacked. Or a ready-made flash image, where a registry offers one."
             : "The phone's flash image: a ready-made one, where a registry offers it, or one you have. The desktop app " +
-              "and the web app build them from Nokia's own firmware files; this app doesn't yet.",
+              "and the web app build them from Nokia's own firmware files.",
         ],
         ...(f.phones.length === 0 ? [] : [[`The phones it runs: ${inLine(f.phones)}.`]]),
       ],

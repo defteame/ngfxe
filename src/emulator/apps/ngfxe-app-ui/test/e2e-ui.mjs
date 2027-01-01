@@ -1975,7 +1975,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
 
   /** `offer-android`: what a browser on Android is offered, in Chrome by its user agent (390 × 844, a finger; a phone
    *  run here before; every model the page can offer, `models.early`):
-   *  - Home's card has the Android app first, an early version with no count of phones, then the Home Screen;
+   *  - Home's card has the Android app first, then the Home Screen;
    *  - every model's page has the same card at its foot, and its Settings menu the app's download, as Home's has;
    *  - the card's × closes it on both pages for good, a reload included, and the menu keeps the download.
    *  The download's address is read, never asked for. */
@@ -2041,7 +2041,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
         return { href: w.querySelector("a").href, says: w.querySelector("p").textContent };
       })()`);
       if (!APK.test(app.href)) why.push(`the download's address: ${app.href}`);
-      is("the app's words", app.says, "Early version");
+      is("the app's words", app.says, "Every phone, without\u00a0the\u00a0browser");
       is("Home's Settings menu has the download", await inMenu(), true);
       const products = await p.eval(
         `[...document.querySelectorAll("button[data-product]")].map((e) => e.dataset.product)`,

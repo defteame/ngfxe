@@ -249,7 +249,7 @@ describe("the landing page", () => {
       .getAllByRole("listitem")
       .map((row) => within(row).getByRole("link"));
     expect(rows.map((r) => [...r.querySelectorAll(":scope > span, :scope > span > span")].at(-1)?.textContent)).toEqual(
-      ["Portable app", "APK, early version", "All downloads on GitHub"],
+      ["Portable app", "APK", "All downloads on GitHub"],
     );
     expect(rows.map((r) => r.getAttribute("href"))).toEqual([...PROD.downloads.map((d) => d.href), PROD.allDownloads]);
     for (const row of rows) expect(row.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
@@ -263,7 +263,7 @@ describe("the landing page", () => {
     };
     render(<Landing targets={more} />);
     expect(document.querySelector('[data-link="android"]')).toBeNull();
-    expect(document.querySelector('[data-link="list-android"]')).toHaveTextContent("AndroidAPK, early version");
+    expect(document.querySelector('[data-link="list-android"]')).toHaveTextContent("AndroidAPK");
     expect(PROD.downloads.map((d) => d.id)).toEqual(Object.keys(WORDS.downloads));
   });
 

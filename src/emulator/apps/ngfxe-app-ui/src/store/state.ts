@@ -1013,13 +1013,13 @@ export interface VoteCardSlice {
   closeVoteCard(): void;
 }
 
-// Home's card of the Android app's early version (`./earlyCard.ts`)
+// Home's card of the Android app's speed (`./speedCard.ts`)
 
-export interface EarlyCardSlice {
+export interface SpeedCardSlice {
   /** The card was closed, for good, on this device: Home shows it no more. */
-  earlyCardClosed: boolean;
+  speedCardClosed: boolean;
   /** Closes the card for good. */
-  closeEarlyCard(): void;
+  closeSpeedCard(): void;
 }
 
 // Home's line for a page the browser closed while a phone ran (`./closedPage.ts`)
@@ -1179,7 +1179,7 @@ export interface AppState
     TrySlice,
     PrivacySlice,
     VoteCardSlice,
-    EarlyCardSlice,
+    SpeedCardSlice,
     ClosedPageSlice,
     GonePhonesSlice,
     LogSlice,

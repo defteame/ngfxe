@@ -112,7 +112,7 @@ export const OFFER_WORDS = {
   // Android's two ways, each with what one gets in a line, broken at its comma alone where it takes two; "Home Screen"
   // as the hint writes it
   app: "Android app",
-  appWhy: "Early version",
+  appWhy: "Every phone, without\u00a0the\u00a0browser",
   appGet: "Download",
   home: "Home\u00a0Screen",
   homeWhy: "Every phone, opens\u00a0offline",

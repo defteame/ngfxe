@@ -98,8 +98,7 @@ describe("the offer to install", () => {
     expect(androidKind(ua, false)).toBeNull();
   });
 
-  it("says of the app that it is an early version, and nothing of its speed", () => {
-    expect(OFFER_WORDS.appWhy).toMatch(/early version/i);
+  it("says nothing of the app's speed", () => {
     expect(JSON.stringify(OFFER_WORDS)).not.toMatch(/fast|speed|real time/i);
   });
 

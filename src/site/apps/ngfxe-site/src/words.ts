@@ -36,7 +36,7 @@ export const WORDS = {
    *  list, the system and what the file is. */
   downloads: {
     windows: { get: "Download for Windows", name: "Windows", note: "Portable app" },
-    android: { get: "Download for Android", name: "Android", note: "APK, early version" },
+    android: { get: "Download for Android", name: "Android", note: "APK" },
   },
   /** The button's end, which opens the list; the list's name for a screen reader; its last row, the release's files. */
   chooseDownload: "Choose another download",

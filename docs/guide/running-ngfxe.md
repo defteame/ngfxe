@@ -976,8 +976,11 @@ A copy you build never asks.
 
 ## The Android app
 
-ngfxe for Android is an early version. It runs every phone ngfxe has, but not yet as fast as the real ones. On a
-mid-range device each runs at full speed when idle. Ringing and calls are slower, and so is their sound:
+ngfxe for Android runs every phone ngfxe has and does what the Windows and web apps do. [PC tools](#pc-tools) are the
+exception: use the Windows or web app for them.
+
+Phones may run more slowly than the real ones. On a mid-range device each runs at full speed when idle. Ringing and
+calls are slower, and so is their sound:
 
 | Phones | Ringing and calls, of the real phone's speed |
 |---|---|
@@ -1021,9 +1024,17 @@ CE:4B:13:05:24:A3:D6:30:EF:08:DA:70:DF:A6:53:B3:92:E3:6E:C1:D8:DA:59:D9:B1:C8:41
 - A call or an alarm of the device's own, its silent mode and pulled headphones hush the phone.
 - Your phones are kept in the app. Uninstalling it deletes them, and Android's own backup doesn't have them: use
   *Export everything…* first ([keeping your phones](#keeping-your-phones)).
-- A phone starts from a ready-made flash image, from a registry or a file you have. The app doesn't build one from
-  Nokia's firmware files yet.
-- Not in the app yet: PC tools, and the device's own camera and microphone for the phone's.
+- Files: Android asks which file to open and where to save one. The app needs no right to your files.
+- From another app, share a file to ngfxe or open it with ngfxe. A running phone gets it, as with *Install content…*. A
+  flash image or an exported phone goes to *All phones*.
+- Screenshots go to *Pictures/ngfxe*, where your gallery shows them.
+- *Open folder* shows a phone's folder in Android's Files app, which also lists *ngfxe* in its menu. Copy or share files
+  from there. Nothing can be changed or deleted in it.
+- The device's camera can be the phone's. Android asks you the first time.
+- The device's microphone can be the phone's. Android asks you for it too.
+- *Phone content* shows and saves the phone's files, contacts, messages and calendar
+  ([the phone's content](#the-phones-content)).
+- The app also builds a flash image from Nokia's firmware files ([how](#building-a-phone-image-in-the-apps)).
 
 ## The web app
 
