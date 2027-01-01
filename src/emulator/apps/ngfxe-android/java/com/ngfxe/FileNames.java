@@ -34,6 +34,22 @@ final class FileNames {
   }
 
   /**
+   * Where a document of the device's own storage lies, as the person knows it, by the id Android gives it; empty for the
+   * storage itself. Android 10 names what is in Documents by that folder ("home:a"), later ones by its path
+   * ("primary:Documents/a").
+   */
+  static String place(String id) {
+    String path = id.substring(id.indexOf(':') + 1);
+    if (!id.startsWith("home:")) return path;
+    return path.isEmpty() ? "Documents" : "Documents/" + path;
+  }
+
+  /** Where a document of Android's downloads lies, whose id says nothing of it: its name in their folder. */
+  static String download(String id, String name) {
+    return "downloads".equals(id) ? "Download" : "Download/" + name;
+  }
+
+  /**
    * The types a picker shows alone, from what a field of the page's takes (an `accept`'s parts): pictures, sounds and
    * films, which Android knows. None, and so every file, for anything else: it would be greyed out.
    */

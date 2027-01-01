@@ -310,12 +310,15 @@ final class Places {
   /** The document's place in the person's words: its path in the device's storage where it has one, else its name. */
   private static String where(ContentResolver files, Uri u) {
     if ("com.android.externalstorage.documents".equals(u.getAuthority())) {
-      String id = DocumentsContract.getDocumentId(u);
-      String path = id.substring(id.indexOf(':') + 1);
+      String path = FileNames.place(DocumentsContract.getDocumentId(u));
       if (!path.isEmpty()) return path;
     }
     try (Cursor c = files.query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-      if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+      if (c != null && c.moveToFirst() && c.getString(0) != null) {
+        return "com.android.providers.downloads.documents".equals(u.getAuthority())
+            ? FileNames.download(DocumentsContract.getDocumentId(u), c.getString(0))
+            : c.getString(0);
+      }
     }
     return "file";
   }

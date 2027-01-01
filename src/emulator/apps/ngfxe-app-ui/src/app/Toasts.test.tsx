@@ -178,6 +178,19 @@ describe("the toasts", () => {
     await said();
   });
 
+  it("say where a file was saved, and not its name again where that is all the place says", async () => {
+    const h = await phone();
+    const save = vi.spyOn(h.core, "saveFiles");
+    const name = "ngfxe-two.bmp";
+    const saves = async (path: string) => {
+      save.mockResolvedValueOnce({ key: "", name, files: 1, bytes: 1, path });
+      await act(() => h.store.getState().saveFiles("", ["p1"]));
+      return h.store.getState().filesSaid;
+    };
+    expect(await saves(`Documents/${name}`)).toEqual({ text: `Saved ${name}`, more: `Documents/${name}`, left: false });
+    expect(await saves(name)).toEqual({ text: `Saved ${name}`, left: false });
+  });
+
   it("take a camera's error away once the camera works again", async () => {
     const h = await phone();
     act(() => {

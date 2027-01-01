@@ -136,7 +136,9 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     } else if (short.length > 0) {
       set({ filesSaid: { text: `Exported ${n}`, more: short.join("\n"), left: true } });
     } else if (done.path !== undefined) {
-      set({ filesSaid: { text: `Saved ${done.files === 1 ? done.name : n}`, more: done.path, left: false } });
+      const what = done.files === 1 ? done.name : n;
+      // a place that gives no folder has nothing but the name again
+      set({ filesSaid: { text: `Saved ${what}`, ...(done.path === what ? {} : { more: done.path }), left: false } });
     }
   };
 

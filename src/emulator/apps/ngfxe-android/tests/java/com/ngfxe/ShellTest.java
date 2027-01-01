@@ -306,6 +306,17 @@ public final class ShellTest {
     same(true, longest.endsWith("n.nor"), "its end stays");
   }
 
+  static void testAPlaceInDocumentsIsNamedWithItsFolderOnEveryAndroid() {
+    String[][] places = {
+      {"primary:Documents/stop-whole", "Documents/stop-whole"}, {"home:stop-whole", "Documents/stop-whole"},
+      {"home:trip/a: b.txt", "Documents/trip/a: b.txt"}, {"home:", "Documents"}, {"primary:Music/a.wav", "Music/a.wav"},
+      {"1A2B-3C4D:Nokia", "Nokia"}, {"primary:", ""}
+    };
+    for (String[] p : places) same(p[1], FileNames.place(p[0]), p[0]);
+    same("Download/ngfxe-two.bmp", FileNames.download("msf:31", "ngfxe-two.bmp"), "a document of the downloads");
+    same("Download", FileNames.download("downloads", "Downloads"), "their folder");
+  }
+
   static void testOnlyPicturesSoundsAndFilmsAreShownAlone() {
     String[][] fields = {
       {"image/*", "image/*"}, {".webp,.png,image/webp,image/png", "image/webp,image/png"}, {"audio/*,video/*,.amr", "audio/*,video/*"},
