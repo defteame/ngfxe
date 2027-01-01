@@ -59,11 +59,15 @@ pub enum FileKind {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum MemberKind {
-    /// A main image's flash file: the phone's software, its build found by the image's own digest.
+    /// A main image's flash file: the phone's software, its build found by the image's own digest; of a phone with an
+    /// application engine ([`BuildSupport::engine`]), the modem's.
     MainImage,
-    /// A language pack.
+    /// The core of an application engine's files: the phone's software itself.
+    EngineCore,
+    /// A language pack; of a phone with an application engine, a variant's file.
     LanguagePack,
-    /// A content package (the content the phone's first start installs).
+    /// A content package (the content the phone's first start installs); of a phone with an application engine, a
+    /// variant's user disk.
     ContentPack,
     /// A content image (content laid in place).
     ContentImage,
@@ -91,7 +95,7 @@ pub struct FlashMember {
     /// The builds it serves: a main image's by its own digest, a language pack's and a product-type file's by the
     /// product and version they state, a content's by the version its name carries.
     pub builds: Vec<String>,
-    /// A language pack's letter (`E`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
+    /// A language pack's letter (`E`), an engine's variant's number (`16`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
     /// `ED`). Omitted for a content whose name has no id, and for an operator's (`reference` is `false`): only its
     /// package's product codes say its language pack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -151,6 +155,11 @@ pub struct BuildSupport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
     pub package_files: Vec<String>,
+    /// The files of its package by what each is, of a phone with an application engine (the 7710, the 9500; omitted
+    /// otherwise): given unpacked, it is whole when one of each is among the files offered, of whichever variant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub engine: Option<EngineFiles>,
     /// The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
     pub die: String,
     /// The images it makes, by what their permanent memory starts from: the reference image first (from a product
@@ -301,6 +310,12 @@ pub struct FirmwareFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
     pub loader_of: Vec<String>,
+    /// The registered builds of the phone whose modem's image is among its members, of a phone with an application
+    /// engine (omitted when empty): a version no build registers of that phone is built with it too, since the image
+    /// doesn't say with which version it goes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub modem_of: Vec<String>,
     /// What it is, by its content: beside its role, what a file of a form not taken is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]

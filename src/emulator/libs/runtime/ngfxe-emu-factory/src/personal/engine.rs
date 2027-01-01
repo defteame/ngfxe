@@ -11,14 +11,18 @@
 //! A die is laid from the files of its edition alone, a set named after the modem's image as an unpacked package's is,
 //! with the flash loader found among the files given by its digest. The registered build's own die goes by its
 //! installer where that is given whole ([`super::installers_of`]).
+//!
+//! Flash files given loose are members of a set, each by its content ([`part`]): the core and a variant state their
+//! engine's version, a user disk's is in its name, and the modem's image, which states its own, goes with whichever
+//! version's files lie beside it ([`Identified::modem_of`]).
 
 use ngfxe_catalogue::{CATALOGUE, engine, ids};
 use ngfxe_desc::{Build, FirmwarePairing, ImageRole, LoaderPin, PmSource, Product};
 use ngfxe_fw_core::ctx::DefaultCtx;
-use ngfxe_fw_facade::package::{Edition, EngineFile, PackageVariant, Pool};
+use ngfxe_fw_facade::package::{Edition, EngineFile, EnginePart, PackageVariant, Pool, number_of};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 
-use super::identify::{FileKind, Identified, base};
+use super::identify::{FileKind, Identified, MemberKind, SetMember, base, firmware_of};
 use super::installers::{Given, Holds, Packages, installers_of};
 use super::offers::{Offer, OfferKind, Offered};
 use crate::inputs::{Package, is_loader, loader_wanted, open_beside};
@@ -40,6 +44,12 @@ fn products() -> impl Iterator<Item = (&'static Product, &'static FirmwarePairin
 pub(crate) fn is_one(id: &str) -> bool {
     products().any(|(p, _)| p.builds.iter().any(|b| b.id == id))
         || Unlisted::by_id(id).is_some_and(|u| engine::is_by_engine(u.rule))
+}
+
+/// The number of `product`'s reference variant's files (`01` of `RA2n5227.l01`), as its builds' pins name them.
+fn reference_number(product: &'static Product) -> Option<&'static str> {
+    let pins = product.shared_builds().find_map(|b| b.pins)?;
+    number_of(pins.members_of(ImageRole::Ape).nth(1)?)
 }
 
 /// Which build an edition is of.
@@ -107,11 +117,15 @@ impl EngineBuild {
     }
 
     /// The entry of `table` that is the product's reference variant: a registered build's tested one, of another the one
-    /// with the product's reference code.
+    /// with the product's reference code, or, of files no code names, with its number.
     fn reference(&self, table: &[PackageVariant]) -> Option<usize> {
         match self.of {
             Of::Registered(..) => self.tested,
-            Of::Unlisted(u) => u.reference_entry(table),
+            Of::Unlisted(u) => u.reference_entry(table).or_else(|| {
+                let number = reference_number(u.product)?;
+                let its = |e: &PackageVariant| e.rows.is_empty() && e.letter.as_deref() == Some(number);
+                table.iter().position(its)
+            }),
         }
     }
 
@@ -191,9 +205,7 @@ impl EngineBuild {
             Of::Registered(p, _) => p,
             Of::Unlisted(u) => u.product,
         };
-        let pins = product.shared_builds().find_map(|b| b.pins);
-        let variant = pins.and_then(|p| p.members_of(ImageRole::Ape).nth(1));
-        let number = variant.and_then(ngfxe_fw_facade::package::number_of);
+        let number = reference_number(product);
         let whole = |fits: &dyn Fn(&PackageVariant) -> bool| table.iter().position(|e| e.complete && fits(e));
         let first = whole(&|e| number.is_some() && e.letter.as_deref() == number).or_else(|| whole(&|_| true));
         Ok(self.reference(&table).or(first).unwrap_or_default())
@@ -242,12 +254,12 @@ pub(super) struct Engines {
 }
 
 /// The builds of these phones in `files`; `None` where there is none.
-pub(super) fn read(files: &[Given]) -> Option<Engines> {
+pub(super) fn read<B: AsRef<[u8]>>(files: &[(String, B)]) -> Option<Engines> {
     let s = Session::new(Config::default(), HostServices::default()).ok()?;
     let d = DefaultCtx::default();
     let given: Vec<_> = files
         .iter()
-        .filter_map(|(path, bytes)| Some((path.clone(), open_beside(&s, base(path), bytes).ok()?)))
+        .filter_map(|(path, bytes)| Some((path.clone(), open_beside(&s, base(path), bytes.as_ref()).ok()?)))
         .collect();
     let pool = Pool::of(&s, &given, &d.ctx()).ok()?;
     let mut builds: Vec<EngineBuild> = Vec::new();
@@ -435,12 +447,127 @@ fn kind_of(e: &PackageVariant) -> OfferKind {
     }
 }
 
+/// A flash file of these phones given loose, by its content.
+pub(super) struct Part {
+    product: &'static Product,
+    /// Its name.
+    name: String,
+    is: EnginePart,
+    /// The build it is of; `None` for the modem's image, and for a user disk whose name carries no version.
+    build: Option<String>,
+}
+
+/// What the flash file `name` with `bytes` is of these phones'; `None` for a file of none of them.
+pub(super) fn part(name: &str, bytes: &[u8]) -> Option<Part> {
+    products().find_map(|(product, pairing)| {
+        let is = ngfxe_fw_facade::package::part_of(product.designator, name, bytes)?;
+        let version = match &is {
+            EnginePart::Core(v) | EnginePart::Variant { version: v, .. } => Some(v),
+            EnginePart::UserDisk(v) => v.as_ref(),
+            EnginePart::Modem => None,
+        };
+        let build = version.and_then(|v| engine::version_of(v)).and_then(|v| {
+            let registered = engine::registered(product, v).map(|b| String::from(b.id));
+            registered.or_else(|| Unlisted::new(product, pairing, v).map(|u| u.id()))
+        });
+        Some(Part {
+            product,
+            name: String::from(name),
+            is,
+            build,
+        })
+    })
+}
+
+/// Whether `name` is a flash file's that may be one of these phones' ([`part`]): by the start of its name, so that no
+/// other phone's file is read for it.
+pub(super) fn may_be_part(name: &str) -> bool {
+    products().any(|(p, _)| ngfxe_fw_facade::package::is_named_for(p.designator, name))
+}
+
+/// The registered builds of the phone whose own packages hold the flash loader that `name` with `bytes` is, by its
+/// digest; empty for every other file.
+pub(super) fn loader_of(name: &str, bytes: &[u8]) -> Vec<String> {
+    let own = |(p, f): &(&'static Product, &'static FirmwarePairing)| {
+        let rule = f
+            .package
+            .filter(|r| ngfxe_catalogue::support::loader_apart(p, r).is_none())?;
+        let pin = rule.loader.as_ref()?.value()?;
+        let named = pin.members.iter().any(|m| m.eq_ignore_ascii_case(name));
+        (named && is_loader(&pin, &fingerprint(bytes))).then_some(*p)
+    };
+    products().filter_map(|x| own(&x)).flat_map(registered_ids).collect()
+}
+
+/// The builds `product` registers, by their ids.
+fn registered_ids(product: &'static Product) -> impl Iterator<Item = String> {
+    let pinned = product.shared_builds().filter(|b| b.pins.is_some());
+    pinned.map(|b| String::from(b.id))
+}
+
+impl Part {
+    /// It as a member of a set, its variant's number in the place of a pack's letter.
+    pub(super) fn member(&self) -> SetMember {
+        let kind = match self.is {
+            EnginePart::Modem => MemberKind::MainImage,
+            EnginePart::Core(_) => MemberKind::EngineCore,
+            EnginePart::Variant { .. } => MemberKind::LanguagePack,
+            EnginePart::UserDisk(_) => MemberKind::ContentPack,
+        };
+        let is_pack = matches!(kind, MemberKind::LanguagePack | MemberKind::ContentPack);
+        let pack = number_of(&self.name).filter(|_| is_pack);
+        SetMember {
+            kind,
+            name: self.name.clone(),
+            builds: self.build.iter().cloned().collect(),
+            pack: pack.map(String::from),
+            reference: pack.map(|n| reference_number(self.product) == Some(n)),
+        }
+    }
+
+    /// The registered builds of its phone, where it is the modem's image: with which of the phone's versions it goes,
+    /// it does not say.
+    pub(super) fn modem_of(&self) -> Vec<String> {
+        let of = (self.is == EnginePart::Modem).then_some(self.product);
+        of.into_iter().flat_map(registered_ids).collect()
+    }
+
+    /// What it is, for a person.
+    pub(super) fn words(&self) -> String {
+        let number = number_of(&self.name).map(|n| format!(" ({n})")).unwrap_or_default();
+        let (what, more) = match self.is {
+            EnginePart::Modem => ("the modem's software", String::new()),
+            EnginePart::Core(_) => ("the phone's software", String::from(" (its main flash file)")),
+            EnginePart::Variant { .. } => ("a language file", number),
+            EnginePart::UserDisk(_) => ("the user disk of a language file", number),
+        };
+        let firmware = self.build.as_deref().and_then(firmware_of);
+        let untested = self.build.as_deref().is_some_and(|b| CATALOGUE.build(b).is_none());
+        let of = match firmware {
+            Some(f) if untested => format!("{} {f}, {}", self.product.designator, variant::NOT_TESTED),
+            Some(f) => format!("{} {f}", self.product.designator),
+            None => String::from(self.product.designator),
+        };
+        let beside = if self.is == EnginePart::Modem {
+            ". It goes with more than one version: add the other files of yours"
+        } else {
+            ""
+        };
+        format!("{what}{more} of the {of}{beside}")
+    }
+}
+
 /// What `files` are, `held` what they hold of registered builds ([`super::installers::installers_hold`]); `None` where
 /// they hold no edition of these phones. Files with an edition whole are its package; others, whose every edition lacks
-/// a file another package holds (the later packages' variants without their core), are a second one.
-pub(super) fn identify(files: &[Given], held: &[(String, Holds)]) -> Option<Identified> {
+/// a file another package holds (the later packages' variants without their core), are a second one. Flash files without
+/// a product code's file that make no edition whole are a set's ([`part`]): `None` too.
+pub(super) fn identify<B: AsRef<[u8]>>(files: &[(String, B)], held: &[(String, Holds)]) -> Option<Identified> {
     let all = read(files)?;
     let is_whole = |b: &&EngineBuild| b.editions.iter().any(Edition::is_whole);
+    let mut editions = all.builds.iter().flat_map(|b| &b.editions);
+    if !all.builds.iter().any(|b| is_whole(&b)) && editions.all(|e| e.rows.is_empty()) {
+        return None;
+    }
     let (whole, parts): (Vec<&EngineBuild>, Vec<&EngineBuild>) = all.builds.iter().partition(is_whole);
     let words = |of: &[&EngineBuild]| of.iter().map(|b| b.words()).collect::<Vec<_>>().join("; ");
     let (role, what) = if whole.is_empty() {
@@ -477,6 +604,7 @@ pub(super) fn identify(files: &[Given], held: &[(String, Holds)]) -> Option<Iden
         members: Vec::new(),
         without_variant: Vec::new(),
         loader_of: all.builds.iter().filter(|_| loads).map(EngineBuild::id).collect(),
+        modem_of: Vec::new(),
         without_software: parts
             .iter()
             .map(|b| (b.id(), b.first_lacking().map(String::from)))

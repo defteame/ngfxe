@@ -7,7 +7,7 @@
 
 use ngfxe_app_proto::library::Trial;
 use ngfxe_app_proto::support::{
-    BuildSupport, DieSupport, FileRole, FormSupport, ModelSupport, PackageFile, RevisionSupport, Support,
+    BuildSupport, DieSupport, EngineFiles, FileRole, FormSupport, ModelSupport, PackageFile, RevisionSupport, Support,
 };
 use ngfxe_emu_factory::support as table;
 
@@ -81,10 +81,21 @@ fn build(b: table::BuildSupport) -> BuildSupport {
         no_content: b.no_content,
         nai: b.nai,
         package_files: b.package_files,
+        engine: b.engine.map(engine),
         die: b.die,
         dies: b.dies.into_iter().map(die).collect(),
         dsp: b.dsp,
         trial: b.trial.map(trial),
+    }
+}
+
+fn engine(e: table::EngineFiles) -> EngineFiles {
+    EngineFiles {
+        modem: e.modem,
+        core: e.core,
+        variant: e.variant,
+        user_disk: e.user_disk,
+        loader: e.loader,
     }
 }
 

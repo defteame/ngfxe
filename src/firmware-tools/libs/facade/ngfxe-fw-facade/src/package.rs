@@ -35,7 +35,7 @@ use crate::Session;
 mod engine;
 mod variants;
 
-pub use engine::{Edition, EngineFile, Pool, number_of, stated_version};
+pub use engine::{Edition, EngineFile, EnginePart, Pool, is_named_for, number_of, part_of, stated_version};
 /// A language of a pack, as a variant's entry and `identify` name it (the tools' protocol's).
 pub use ngfxe_fw_proto::identify::LanguageFacts;
 use variants::Files;

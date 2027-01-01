@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { BuildSupport, FirmwareFile, VariantOffer } from "../../core/types";
+import type { BuildSupport, FirmwareFile, FlashMember, ModelSupport, VariantOffer } from "../../core/types";
 import { DEMO_SUPPORT, DEMO_UNLISTED } from "../../core/mock";
 import {
   ACCEPT,
@@ -23,6 +23,7 @@ import {
   nextStep,
   offeredFor,
   ROW_WORDS,
+  servingFiles,
   unlistedOf,
 } from "./packageFiles";
 import { VIEW_WORDS } from "./views";
@@ -603,6 +604,136 @@ describe("a version whose package is taken by its files' names", () => {
     expect(nextStep(neededFiles(B, [folder]))).toBeNull();
     // the other phone's package is still asked for where no file holds its flash loader
     expect(nextStep(neededFiles(B, loose))).toBe("Add cd34_1.exe to build");
+  });
+});
+
+describe("a phone with an application engine, its files given loose", () => {
+  const TESTED: BuildSupport = {
+    ...BUILD,
+    files: [{ role: "installer", name: "ab12_1.exe", what: "installer", format: "an installer" }],
+    package_files: ["AB12_1.001", "AB12n1.c01", "AB12n1.l01", "AB12n1.u01"],
+    engine: { modem: "AB12_1.001", core: "AB12n1.c01", variant: "AB12n1.l01", user_disk: "AB12n1.u01" },
+  };
+  const OTHER: BuildSupport = {
+    ...TESTED,
+    build: "ab12-v2.1.0",
+    firmware: "V 02.01(00)",
+    trial: "not_tested",
+    package_files: [],
+    engine: {
+      modem: "the modem's software (like AB12_1.001)",
+      core: "the phone's software (like AB12n1.c01)",
+      variant: "a language file (like AB12n1.l01)",
+      user_disk: "its user disk (like AB12n1.u01)",
+    },
+  };
+  const file = (b: BuildSupport, name: string, kind: FlashMember["kind"], pack?: string): FirmwareFile => ({
+    ...INSTALLER,
+    name,
+    path: name,
+    role: "flash_file",
+    builds: [b.build],
+    members: [
+      {
+        kind,
+        name,
+        builds: [b.build],
+        ...(pack !== undefined ? { pack, reference: pack === "01" } : {}),
+      },
+    ],
+  });
+  /** A modem's file, which says its phone and not the version it goes with. */
+  const modem: FirmwareFile = {
+    ...INSTALLER,
+    name: "AB12_2.000",
+    path: "AB12_2.000",
+    role: "flash_file",
+    builds: [],
+    modem_of: [TESTED.build],
+    members: [{ kind: "main_image", name: "AB12_2.000", builds: [] }],
+  };
+  const row = (b: BuildSupport, given: readonly FirmwareFile[]) =>
+    neededFiles(b, offeredFor(b, given, [TESTED.build]))[0];
+  const core = file(OTHER, "AB12n2.c01", "engine_core");
+  const language = file(OTHER, "AB12n2.l16", "language_pack", "16");
+  const disk = file(OTHER, "AB12n2.u16", "content_pack", "16");
+
+  it("asks for each file by what it is, a language file's user disk by its name", () => {
+    expect(row(OTHER, [core])).toMatchObject({
+      state: "needed",
+      words:
+        "Still needed: the modem's software (like AB12_1.001), a language file (like AB12n1.l01) and its user disk " +
+        "(like AB12n1.u01), or the installer.",
+      given: { name: "AB12n2.c01" },
+    });
+    expect(row(OTHER, [core, modem, language])?.next).toBe("Add AB12n2.u16 to build");
+  });
+
+  it("is whole with one of each, the modem's file counted for a version no build registers", () => {
+    expect(row(OTHER, [core, modem, language, disk])).toMatchObject({
+      state: "added",
+      words: "Builds variant 16 (untested variant).",
+      next: null,
+    });
+    // never for the tested version, whose own modem's file is known
+    const own = (name: string, kind: FlashMember["kind"]) =>
+      file(TESTED, name, kind, /[lu]01$/.exec(name) ? "01" : undefined);
+    const files = [
+      own("AB12n1.c01", "engine_core"),
+      own("AB12n1.l01", "language_pack"),
+      own("AB12n1.u01", "content_pack"),
+    ];
+    expect(row(TESTED, [...files, modem])?.next).toBe("Add AB12_1.001 to build");
+    expect(row(TESTED, [...files, own("AB12_1.001", "main_image")])).toMatchObject({
+      state: "added",
+      words: "All files here.",
+    });
+  });
+
+  it("counts a file known by its name alone, and a flash loader of the phone's own", () => {
+    const b: BuildSupport = {
+      ...TESTED,
+      engine: { modem: "AB12_1.001", core: "AB12n1.c01", variant: "AB12n1.v01", loader: "flash.adl" },
+    };
+    const files = ["ab12_1.001", "ab12n1.C01", "AB12N1.V01"].map((n) => file(b, n, "package_file"));
+    expect(row(b, files)?.next).toBe("Add flash.adl to build");
+    expect(row(b, [...files, file(b, "FLASH.ADL", "package_file")])?.words).toBe("All files here.");
+    const loader: FirmwareFile = { ...file(TESTED, "flash.adl", "package_file"), loader_of: [TESTED.build] };
+    const other: BuildSupport = {
+      ...OTHER,
+      engine: { ...b.engine, modem: "m", core: "c", variant: "v", loader: "flash.adl" },
+    };
+    expect(row(other, [core, modem, language])?.next).toBe("Add flash.adl to build");
+    expect(row(other, [core, modem, language, loader])?.state).toBe("added");
+  });
+
+  it("takes the language files of a second installer beside them", () => {
+    const second: FirmwareFile = {
+      ...INSTALLER,
+      name: "later.exe",
+      path: "later.exe",
+      role: "variant_installer",
+      builds: [OTHER.build],
+      without_software: [OTHER.build],
+    };
+    expect(row(OTHER, [second, core, modem])?.state).toBe("added");
+    expect(row(OTHER, [second, core])?.next).toBe("Add the modem's software (like AB12_1.001) to build");
+  });
+
+  it("sends the files of the version built, its modem's file and its flash loader's package among them", () => {
+    const row = { ...DEMO_SUPPORT.models[0], product: "AB-12", builds: [OTHER] } as ModelSupport;
+    const models = [{ ...row, builds: [TESTED] }];
+    const package_: FirmwareFile = {
+      ...INSTALLER,
+      name: "other.exe",
+      path: "other.exe",
+      role: "loader_package",
+      builds: [TESTED.build],
+      loader_of: [TESTED.build],
+    };
+    const given = [{ ...core, unlisted: [row] }, modem, language, disk, package_];
+    expect(servingFiles(OTHER.build, given, models).map((f) => f.name)).toEqual(given.map((f) => f.name));
+    expect(servingFiles(TESTED.build, given, models).map((f) => f.name)).toEqual(["other.exe"]);
   });
 });
 

@@ -26,7 +26,7 @@ import type {
 } from "../core/types";
 import { ALL_PHONES } from "../model/home/words";
 import { allowedBy, dspAllowed, firmwareOf, notOffered, unbroken } from "../model/library/models";
-import { offeredFor } from "../model/library/packageFiles";
+import { servingFiles } from "../model/library/packageFiles";
 import { formOfBytes, formsOf, MAGIC_BYTES } from "../model/library/packageForms";
 import { chosenEntry, referenceOf, variantName } from "../model/library/variants";
 import { DEFAULT_DSP } from "../model/options/dsp";
@@ -1312,9 +1312,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
 
     async loadVariants(build) {
       if (!core.firmwareVariants) return;
-      const paths = get()
-        .offered.filter((f) => f.builds.includes(build))
-        .map((f) => f.path);
+      const paths = servingFiles(build, get().offered, get().support?.models ?? []).map((f) => f.path);
       if (paths.length === 0) return;
       const asked = { loading: true } as const;
       set({ variants: { ...get().variants, [build]: asked } });
@@ -1379,12 +1377,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         .offered.flatMap((f) => f.unlisted ?? [])
         .find((m) => m.builds.some((b) => b.build === build));
       const row = model?.builds.find((b) => b.build === build);
-      const related =
-        get()
-          .support?.models.find((m) => m.product === model?.product)
-          ?.builds.map((b) => b.build) ?? [];
-      const offered = row ? offeredFor(row, get().offered, related) : get().offered;
-      const given = offered.filter((f) => f.builds.includes(build));
+      const given = servingFiles(build, get().offered, get().support?.models ?? []);
       const paths = given.map((f) => f.path);
       // its chosen variant: by its slug, the reference variant left unnamed
       const listed = get().variants[build];

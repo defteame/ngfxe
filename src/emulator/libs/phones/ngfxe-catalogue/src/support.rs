@@ -87,6 +87,10 @@ pub struct BuildSupport {
     /// themselves, so a package given unpacked is whole when each of these is there.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub package_files: Vec<String>,
+    /// The files of its package by what each is, of a phone with an application engine (omitted otherwise): given
+    /// unpacked, it is whole when one of each is there, of whichever variant.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine: Option<EngineFiles>,
     /// The SHA-256 of the die its golden tests run.
     pub die: String,
     /// The images it makes: the reference image first, then the one without a product file where the package rule lays
@@ -100,6 +104,25 @@ pub struct BuildSupport {
     /// ([`unlisted_model`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trial: Option<Trial>,
+}
+
+/// The files a phone with an application engine is laid from, each as a card asks for it while it is not there: by its
+/// name of a registered build's, of another version's by what it is, with a registered build's name as an example.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct EngineFiles {
+    /// The modem's image (`RA2_5227.5501`).
+    pub modem: String,
+    /// The engine's core, the phone's software itself (`RA2n5227.c01`).
+    pub core: String,
+    /// The reference variant's file (`RA2n5227.l01`): any other variant's does as well.
+    pub variant: String,
+    /// The user disk that goes with the variant, by its number (`RA2n5227.u01`); omitted for a phone whose variants
+    /// hold it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_disk: Option<String>,
+    /// The flash loader, where the phone's own packages hold it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loader: Option<String>,
 }
 
 /// How far the emulator's tests know an image. The mark shows wherever the image does (a build's card, the build's end,
@@ -466,6 +489,30 @@ pub fn package_files(p: &Product, b: &Build) -> Vec<String> {
         .collect()
 }
 
+/// The files a build of `p` read by `rule` is laid from, of a phone with an application engine: `b`'s by their names, or
+/// (`None`) a version's no product lists, by what they are.
+fn engine_files(p: &Product, rule: Option<&PackageRule>, b: Option<&Build>) -> Option<EngineFiles> {
+    let rule = rule.filter(|r| crate::engine::is_by_engine(r))?;
+    let pins = match b {
+        Some(b) => b.pins?,
+        None => p.shared_builds().find_map(|b| b.pins)?,
+    };
+    let called = |what: &str, name: &str| match b {
+        Some(_) => name.to_owned(),
+        None => format!("{what} (like {name})"),
+    };
+    let mut engine = pins.members_of(ImageRole::Ape);
+    let own = rule.loader.as_ref().and_then(Fact::value);
+    let own = own.filter(|_| loader_apart(p, rule).is_none());
+    Some(EngineFiles {
+        modem: called("the modem's software", pins.member(ImageRole::Mcu)?),
+        core: called("the phone's software", engine.next()?),
+        variant: called("a language file", engine.next()?),
+        user_disk: engine.next().map(|n| called("its user disk", n)),
+        loader: own.and_then(|l| l.members.first()).map(|n| (*n).to_owned()),
+    })
+}
+
 /// Whether a package read by `pins` has a content member: a content pack, or a content image.
 fn names_content(pins: &BuildPins) -> bool {
     [ImageRole::Ucp, ImageRole::ContentImage]
@@ -499,6 +546,7 @@ fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[Strin
         no_content: !names_content(pins),
         nai: b.mcu_version().and_then(|v| nai_name(p, v)),
         package_files: package_files(p, b),
+        engine: engine_files(p, rule, Some(b)),
         die: b.reference_die().unwrap_or_default().to_owned(),
         dies: dies(b, rule),
         dsp: dsp_offer(catalogue, Some(b), p.pairing_of(b), pins.board),
@@ -812,6 +860,7 @@ pub fn unlisted_model(
         no_content: !product.shared_builds().filter_map(|b| b.pins).any(names_content),
         nai: nai_name(product, version),
         package_files: Vec::new(),
+        engine: engine_files(product, Some(rule), None),
         die: String::new(),
         dies,
         dsp: dsp_offer(catalogue, None, Some(pairing), board),

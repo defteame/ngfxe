@@ -213,6 +213,7 @@ fn identify(p: &Path, unpack_in: Option<&Path>) -> FirmwareFile {
                 without_variant: Vec::new(),
                 without_software: Vec::new(),
                 loader_of: Vec::new(),
+                modem_of: Vec::new(),
                 kind: personal::FileKind::Unknown,
             },
         ),

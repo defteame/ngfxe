@@ -37,6 +37,7 @@ pub fn firmware_file(path: String, name: String, size: u64, x: personal::Identif
         without_variant: x.without_variant,
         without_software: x.without_software.into_iter().map(|(b, _)| b).collect(),
         loader_of: x.loader_of,
+        modem_of: x.modem_of,
         kind: Some(kind(x.kind)),
         unlisted,
     }
@@ -65,6 +66,7 @@ pub fn member(m: personal::SetMember) -> FlashMember {
     FlashMember {
         kind: match m.kind {
             K::MainImage => MemberKind::MainImage,
+            K::EngineCore => MemberKind::EngineCore,
             K::LanguagePack => MemberKind::LanguagePack,
             K::ContentPack => MemberKind::ContentPack,
             K::ContentImage => MemberKind::ContentImage,

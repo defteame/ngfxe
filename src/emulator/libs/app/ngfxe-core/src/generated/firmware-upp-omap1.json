@@ -35,6 +35,12 @@
             "RM12mPR4.10.0.V01",
             "OMAP1510_TOSHIBAMDOCG3_7.adl"
           ],
+          "engine": {
+            "modem": "rm12pr410002.300",
+            "core": "RM12mPR4.10.0.c1u",
+            "variant": "RM12mPR4.10.0.V01",
+            "loader": "OMAP1510_TOSHIBAMDOCG3_7.adl"
+          },
           "die": "47df76230024951483f5acafa5cc24c59e721263ded281fce2a12b19a9b2ddea",
           "dies": [
             {
@@ -92,6 +98,12 @@
             "RA2n5227.l01",
             "RA2n5227.u01"
           ],
+          "engine": {
+            "modem": "RA2_5227.5501",
+            "core": "RA2n5227.c01",
+            "variant": "RA2n5227.l01",
+            "user_disk": "RA2n5227.u01"
+          },
           "die": "b87a2776592c4eddc383f32b0fedc6dec39afe44ba8bb72754e834a0e1c526ec",
           "dies": [
             {

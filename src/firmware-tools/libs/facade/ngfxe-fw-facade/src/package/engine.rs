@@ -265,19 +265,10 @@ impl Pool {
     /// user disk of its number and the modem's image that go with them by their names. The files are `designator`'s by
     /// the start of their names, as its packages spell it (`RA2n5227.c01`, `RM12mPR4.10.0.c1u`) \[C:fw\].
     fn stated(&self, s: &Session, designator: &str) -> Vec<Edition> {
-        let start: String = designator.chars().filter(char::is_ascii_alphanumeric).collect();
-        let of_type = |h: &&Held| {
-            let rest = h.name.get(start.len()..).and_then(|r| r.chars().next());
-            let same = h
-                .name
-                .get(..start.len())
-                .is_some_and(|n| n.eq_ignore_ascii_case(&start));
-            same && rest.is_some_and(|c| !c.is_ascii_digit()) && h.name.contains('.') && !is_settings(&h.name)
-        };
         let files: Vec<(&Held, Is)> = self
             .all
             .iter()
-            .filter(of_type)
+            .filter(|h| is_named_for(designator, &h.name))
             .filter_map(|h| Some((h, what_is(&bytes(s, h.node).ok()?))))
             .collect();
         let of = |kind: fn(&Is) -> bool| files.iter().filter(move |(_, is)| kind(is)).collect::<Vec<_>>();
@@ -313,19 +304,15 @@ impl Pool {
                 let name = || format!("{stem}.u{}", number.unwrap_or_default());
                 engine.push(its.map_or_else(|| lacking(name()), |(h, _)| held(h)));
             }
-            // the modem's image that carries the engine's number in its name, else the only one
-            let digits = |n: &str| {
-                n.chars()
-                    .skip(start.len())
-                    .filter(char::is_ascii_digit)
-                    .collect::<String>()
-            };
-            let number = digits(stem);
+            // the modem's image that carries the engine's number in its name, else the only one, of all or of its folder
+            let number = digits_of(designator, stem);
             let its = modems
                 .iter()
-                .find(|(h, _)| !number.is_empty() && digits(&h.name).starts_with(&number));
+                .find(|(h, _)| !number.is_empty() && digits_of(designator, &h.name).starts_with(&number));
+            let beside: Vec<_> = modems.iter().filter(|(h, _)| h.folder == v.folder).collect();
             let modem = its
                 .or(modems.first().filter(|_| modems.len() == 1))
+                .or(beside.first().filter(|_| beside.len() == 1).copied())
                 .map(|(h, _)| held(h));
             out.push(Edition {
                 rows: Vec::new(),
@@ -442,6 +429,8 @@ fn one_of_each_code(editions: &mut Vec<Edition>) {
     editions.sort_by(|a, b| a.rows.first().map(|r| &r.code).cmp(&b.rows.first().map(|r| &r.code)));
 }
 
+/// The byte a flash file's container begins with.
+const CONTAINER: u8 = 0xA2;
 /// The header of a file's record before its data, and the byte each starts with.
 const RECORD: (usize, u8) = (16, 0x28);
 /// What an image's head begins with, little-endian, and where it states its version.
@@ -451,6 +440,66 @@ const IMAGE: (u32, core::ops::Range<usize>) = (0x9912_3456, 0x24..0x38);
 const SYSTEM: u8 = 0x02;
 const LANGUAGE: u8 = 0x03;
 const USER_DISK: u8 = 0xF1;
+
+/// What a flash file given by itself is of an edition's files ([`part_of`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EnginePart {
+    /// The modem's image, which states its own version and not its engine's.
+    Modem,
+    /// The core of this version of the engine, the phone's software itself.
+    Core(String),
+    /// A variant of this version, and whether a user disk of its number goes with it.
+    Variant {
+        /// The engine's version.
+        version: String,
+        /// Whether a user disk goes with it.
+        disk: bool,
+    },
+    /// A user disk, with its version where its name carries one.
+    UserDisk(Option<String>),
+}
+
+/// What the flash file `name` with the bytes `file` is of the phone `designator`'s (`"RA-2"`), a phone with an
+/// application engine: the phone by the start of its name ([`Pool::editions`]'s rule for files no product code names),
+/// what it is by its images. `None` for a file of another name or form.
+#[must_use]
+pub fn part_of(designator: &str, name: &str, file: &[u8]) -> Option<EnginePart> {
+    if !is_named_for(designator, name) || file.first() != Some(&CONTAINER) {
+        return None;
+    }
+    Some(match what_is(file) {
+        Is::Core(version) => EnginePart::Core(version),
+        Is::Variant { version, disk } => EnginePart::Variant { version, disk },
+        Is::UserDisk => EnginePart::UserDisk(version_named(designator, name)),
+        Is::NoEngineFile => EnginePart::Modem,
+    })
+}
+
+/// Whether the flash file `name` is named for the phone `designator`: its letters and digits, then no digit, as its
+/// packages spell it (`RA2n5227.c01`, `RM12mPR4.10.0.c1u`) \[C:fw\].
+#[must_use]
+pub fn is_named_for(designator: &str, name: &str) -> bool {
+    let start: String = designator.chars().filter(char::is_ascii_alphanumeric).collect();
+    let same = name.get(..start.len()).is_some_and(|n| n.eq_ignore_ascii_case(&start));
+    let rest = name.get(start.len()..).and_then(|r| r.chars().next());
+    same && rest.is_some_and(|c| !c.is_ascii_digit()) && name.contains('.') && !is_settings(name)
+}
+
+/// The digits of `name` after those of the phone `designator`.
+fn digits_of(designator: &str, name: &str) -> String {
+    let start = designator.chars().filter(char::is_ascii_alphanumeric).count();
+    name.chars().skip(start).filter(char::is_ascii_digit).collect()
+}
+
+/// The engine's version the name of a phone's user disk carries: four digits, one of the major number, two of the minor
+/// and one of the last (`5.22(7)` of `RA2n5227.u16`) \[C:fw: every user disk of the 9500's packages\].
+fn version_named(designator: &str, name: &str) -> Option<String> {
+    let (stem, _) = name.rsplit_once('.')?;
+    let digits = digits_of(designator, stem);
+    let (major, rest) = digits.split_at_checked(1).filter(|_| digits.len() == 4)?;
+    let (minor, last) = rest.split_at_checked(2)?;
+    Some(format!("{major}.{minor}({last})"))
+}
 
 /// What a flash file is of an engine's, by its images.
 enum Is {

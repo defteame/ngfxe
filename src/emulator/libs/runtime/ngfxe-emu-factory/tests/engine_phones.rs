@@ -5,7 +5,7 @@
 //! variants, and the words for what is still to give. On synthesised packages in those phones' forms; no firmware byte
 //! is in them.
 
-use ngfxe_emu_factory::personal::{self, Identified, Offer, OfferKind};
+use ngfxe_emu_factory::personal::{self, FileKind, Identified, MemberKind, Offer, OfferKind};
 use ngfxe_emu_factory::support::FileRole;
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
@@ -321,4 +321,99 @@ fn the_7710s_versions_and_editions_are_its_engines() {
     // the loader a person leaves out is asked for
     let why = personal::packages(&r, &loose).map(|_| ()).unwrap_err();
     assert!(why.contains("for its flash loader: add RM-12_DP_EMEA_v5"), "{why}");
+}
+
+/// Flash files given one by one: each says what it is and of which version, the modem's image of which phone alone; and
+/// together they are that version's edition, the reference variant's number its own die.
+#[test]
+fn flash_files_given_loose_are_known_by_their_content() {
+    let id = "ra2-v5.22.1";
+    let text = "001V03060505.22(01)";
+    let files = [
+        named("RA2_5221.4900", modem()),
+        named("RA2n5221.c01", engine::core("001C03060505.22(01)")),
+        named("RA2n5221.l01", engine::variant(text)),
+        named("RA2n5221.u01", engine::user_disk()),
+    ];
+    let of = "of the RA-2 V 05.22(01), untested version";
+    let want = [
+        (
+            MemberKind::MainImage,
+            None,
+            "the modem's software of the RA-2. It goes with more than one version: add the other files of yours"
+                .to_owned(),
+        ),
+        (
+            MemberKind::EngineCore,
+            None,
+            format!("the phone's software (its main flash file) {of}"),
+        ),
+        (
+            MemberKind::LanguagePack,
+            Some("01"),
+            format!("a language file (01) {of}"),
+        ),
+        (
+            MemberKind::ContentPack,
+            Some("01"),
+            format!("the user disk of a language file (01) {of}"),
+        ),
+    ];
+    for (given, (kind, pack, what)) in files.iter().zip(want) {
+        let i = identify(given);
+        assert_eq!((i.role, i.what.as_str()), (Some(FileRole::FlashFile), what.as_str()));
+        let [m] = i.members.as_slice() else {
+            panic!("{}: one member", given.0)
+        };
+        assert_eq!((m.kind, m.pack.as_deref()), (kind, pack));
+        assert_eq!(m.reference, pack.map(|_| true));
+        if kind == MemberKind::MainImage {
+            assert!(i.builds.is_empty());
+            assert_eq!(i.modem_of, [RA2]);
+        } else {
+            assert_eq!(i.builds, [id]);
+            assert!(i.modem_of.is_empty());
+            let rows = personal::unlisted_rows(&given.0, &i);
+            let asks = rows[0].builds[0].engine.as_ref().expect("its files");
+            assert_eq!(asks.core, "the phone's software (like RA2n5227.c01)");
+            assert_eq!(asks.user_disk.as_deref(), Some("its user disk (like RA2n5227.u01)"));
+        }
+    }
+    assert_eq!(offers(id, &files), ["ra2-v5.22.1 [] standard, reference"]);
+    let r = personal::engine_recipe(id, None, &files)
+        .expect("its build")
+        .expect("its recipe");
+    assert_eq!((r.build.as_str(), r.mcu.as_str()), (id, "RA2_5221.4900"));
+    // a part of them in a folder or an archive is a set as well, with what it lacks still to give
+    let part = [files[2].clone(), files[3].clone()];
+    let of_folder = personal::identify_files("9500", folder(part.to_vec()));
+    let of_archive = identify(&archive("part.zip", part.to_vec()));
+    for (i, kind) in [(of_folder, FileKind::FlashFile), (of_archive, FileKind::Archive)] {
+        assert_eq!((i.role, i.kind), (Some(FileRole::FlashFile), kind));
+        assert_eq!((i.builds.as_slice(), i.members.len()), (&[id.to_owned()][..], 2));
+    }
+    let why = personal::engine_recipe(id, None, &part)
+        .expect("its build")
+        .unwrap_err();
+    assert!(why.contains(&format!("{WITH_CORE} for RA2n5221.c01")), "{why}");
+}
+
+/// A registered build's own files are that build's, each by its content; another variant's number is no tested one.
+#[test]
+fn a_registered_builds_loose_files_are_its_own() {
+    let core = identify(&named("ra2N5227.C01", engine::core("001C03110505.22(07)")));
+    assert_eq!(
+        (core.builds.as_slice(), core.members[0].kind),
+        (&[RA2.to_owned()][..], MemberKind::EngineCore)
+    );
+    let other = identify(&named("RA2n5227.l16", engine::variant("001V03110505.22(07)")));
+    assert_eq!(
+        (other.members[0].pack.as_deref(), other.members[0].reference),
+        (Some("16"), Some(false))
+    );
+    let modem = identify(&named("RA2_5227.5501", modem()));
+    assert_eq!(
+        (modem.builds.as_slice(), modem.modem_of.as_slice()),
+        (&[RA2.to_owned()][..], &[RA2.to_owned()][..])
+    );
 }

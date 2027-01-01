@@ -32,11 +32,15 @@ pub struct Identified {
     pub without_variant: Vec<String>,
     /// The builds whose flash loader it holds, where their own package holds none: [`Identified::builds`] of another
     /// phone's package (role [`FileRole::LoaderPackage`]), and beside them those of an archive of the phone's package
-    /// and that one. Empty for every other file.
+    /// and that one; or those of a phone whose own flash loader it is, given loose. Empty for every other file.
     pub loader_of: Vec<String>,
     /// The builds among [`Identified::builds`] of which it holds variants alone, whose phone's software another package
     /// holds, each with that package's name where one is known. Empty for every other file.
     pub without_software: Vec<(String, Option<String>)>,
+    /// The registered builds of the phone whose modem's image is among [`Identified::members`], of a phone with an
+    /// application engine: a version no product lists of that phone may be laid with it too, since the image does not
+    /// say with which of the engine's versions it goes. Empty for every other file.
+    pub modem_of: Vec<String>,
     /// What it is by its content ([`FileKind`]).
     pub kind: FileKind,
 }
@@ -66,11 +70,14 @@ pub enum FileKind {
 /// What a member of a package's files given loose is ([`SetMember`]), by its content.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MemberKind {
-    /// A main image's flash file: the phone's software, its build found by its key.
+    /// A main image's flash file: the phone's software, its build found by its key; of a phone with an application
+    /// engine, the modem's.
     MainImage,
-    /// A language pack.
+    /// The core of an application engine's files: the phone's software itself, which states its version.
+    EngineCore,
+    /// A language pack; of a phone with an application engine, the variant's file.
     LanguagePack,
-    /// A content package.
+    /// A content package; of a phone with an application engine, a variant's user disk.
     ContentPack,
     /// A content image.
     ContentImage,
@@ -97,9 +104,9 @@ pub struct SetMember {
     /// a language pack's that states nothing without its main image; a NAI file's as a language pack's; and any
     /// file's by its name, for a build whose package is taken by its files' names.
     pub builds: Vec<String>,
-    /// A language pack's letter (`E`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
-    /// `ED`). `None` for a content whose name has no id, and for an operator's, whose [`SetMember::reference`] is
-    /// `false`.
+    /// A language pack's letter (`E`), an engine's variant's number (`16`); of a content or a NAI file, the letters of
+    /// the language pack it goes with (`e`, `ED`). `None` for a content whose name has no id, and for an operator's,
+    /// whose [`SetMember::reference`] is `false`.
     pub pack: Option<String>,
     /// The pack is its build's reference variant's (the one ngfxe's tests run); `None` where that is unknown (a
     /// content whose name gives no id) or the member is not a pack.
@@ -125,6 +132,7 @@ fn unregistered(s: &Session, root: NodeId) -> Option<Identified> {
         members: Vec::new(),
         without_variant: Vec::new(),
         loader_of: Vec::new(),
+        modem_of: Vec::new(),
         without_software: Vec::new(),
         kind: FileKind::Unknown,
     })
@@ -185,7 +193,9 @@ fn file_kind(name: &str, bytes: Option<&[u8]>, i: &Identified) -> FileKind {
         Some(FileRole::Installer | FileRole::VariantInstaller | FileRole::LoaderPackage) => FileKind::Installer,
         Some(FileRole::FlashFile) => {
             let alone = matches!(i.members.as_slice(), [m] if base(&m.name) == name);
-            let main = i.members.iter().any(|m| m.kind == MemberKind::MainImage);
+            // an engine's variant alone is a part of its version's files as they were given, not an update
+            let engine = i.builds.iter().any(|b| super::engine::is_one(b));
+            let main = engine || i.members.iter().any(|m| m.kind == MemberKind::MainImage);
             let packs = i.members.iter().any(|m| {
                 matches!(
                     m.kind,
@@ -244,6 +254,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 members: Vec::new(),
                 without_variant: Vec::new(),
                 loader_of: Vec::new(),
+                modem_of: Vec::new(),
                 without_software: Vec::new(),
                 kind: FileKind::Unknown,
             };
@@ -263,6 +274,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 members: Vec::new(),
                 without_variant: Vec::new(),
                 loader_of: Vec::new(),
+                modem_of: Vec::new(),
                 without_software: Vec::new(),
                 kind: FileKind::Unknown,
             }
@@ -279,6 +291,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 members: Vec::new(),
                 without_variant: Vec::new(),
                 loader_of: Vec::new(),
+                modem_of: Vec::new(),
                 without_software: Vec::new(),
                 kind: FileKind::Unknown,
             }
@@ -290,9 +303,18 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
         .as_ref()
         .map_or_else(Vec::new, |(s, root)| package_holds(s, *root, (name, bytes)));
     if (bytes.starts_with(b"MZ") || is_archive(bytes))
-        && let Some(i) = engine_package(&[(name.to_owned(), bytes.to_vec())], &held)
+        && let Some(i) = engine_package(&[(name.to_owned(), bytes)], &held)
     {
         return i;
+    }
+    // a phone with an application engine, no edition of it whole: its files one by one
+    let parts = |(b, h): &(String, Holds)| *h == Holds::OtherVariants && super::engine::is_one(b);
+    if !held.is_empty()
+        && is_archive(bytes)
+        && held.iter().all(parts)
+        && let Some(loose) = identify_loose(vec![(name.to_owned(), bytes.to_vec())])
+    {
+        return loose;
     }
     if held.is_empty() {
         if let Some(unregistered) = opened.as_ref().and_then(|(s, root)| unregistered(s, *root)) {
@@ -326,6 +348,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
             members: Vec::new(),
             without_variant: Vec::new(),
             loader_of: Vec::new(),
+            modem_of: Vec::new(),
             without_software: Vec::new(),
             kind: FileKind::Unknown,
         };
@@ -349,7 +372,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
 
 /// What the package `files`, which hold `held` of the registered builds, is where it is of a phone with an application
 /// engine ([`super::engine`]); `None` for every other phone's, and for one of them all.
-fn engine_package(files: &[(String, Vec<u8>)], held: &[(String, Holds)]) -> Option<Identified> {
+fn engine_package<B: AsRef<[u8]>>(files: &[(String, B)], held: &[(String, Holds)]) -> Option<Identified> {
     if !held.iter().all(|(b, _)| super::engine::is_one(b)) {
         return None;
     }
@@ -376,6 +399,7 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
             members: Vec::new(),
             without_variant: Vec::new(),
             loader_of: Vec::new(),
+            modem_of: Vec::new(),
             without_software: Vec::new(),
             kind: FileKind::Unknown,
         };
@@ -416,6 +440,7 @@ fn installer_of(held: &[(String, Holds)]) -> Identified {
         members: Vec::new(),
         without_variant,
         loader_of,
+        modem_of: Vec::new(),
         without_software: Vec::new(),
         kind: FileKind::Unknown,
     }
@@ -514,7 +539,7 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
     // the flash loader of another phone's package beside the phone's own files unpacked
     if let Some(loose) = identify_loose(files) {
         return Identified {
-            loader_of: held.into_iter().map(|(b, _)| b).collect(),
+            loader_of: held.into_iter().map(|(b, _)| b).chain(loose.loader_of).collect(),
             ..loose
         };
     }
@@ -528,6 +553,7 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         members: Vec::new(),
         without_variant: Vec::new(),
         loader_of: Vec::new(),
+        modem_of: Vec::new(),
         without_software: Vec::new(),
         kind: FileKind::Unknown,
     }
@@ -565,12 +591,34 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
     let set = crate::unpack::set(files).ok()?;
     let found = crate::set::found(&set);
     let named = files_by_name();
+    // the flash files of a phone with an application engine, which the set knows by their form alone
+    let part = |m: &ngfxe_fw_facade::set::Member| {
+        if !super::engine::may_be_part(&m.name) {
+            return None;
+        }
+        super::engine::part(&m.name, &set.bytes(m).ok()?)
+    };
+    let parts: Vec<Option<super::engine::Part>> = set.members.iter().map(part).collect();
     let members: Vec<SetMember> = set
         .members
         .iter()
+        .zip(&parts)
         .enumerate()
-        .filter_map(|(i, m)| by_name(&named, m, set_member(&found, i, m)))
+        .filter_map(|(i, (m, part))| {
+            let is = part.as_ref().map(super::engine::Part::member);
+            by_name(&named, m, is.or_else(|| set_member(&found, i, m)))
+        })
         .collect();
+    let parts: Vec<super::engine::Part> = parts.into_iter().flatten().collect();
+    // such a phone's own flash loader, which every version of it is written with
+    let loader = |m: &ngfxe_fw_facade::set::Member| {
+        if !named.iter().any(|(n, _)| n.eq_ignore_ascii_case(&m.name)) {
+            return Vec::new();
+        }
+        let bytes = set.bytes(m).ok();
+        bytes.map_or_else(Vec::new, |b| super::engine::loader_of(&m.name, &b))
+    };
+    let loader_of: Vec<String> = set.members.iter().flat_map(loader).collect();
     if members.is_empty() {
         let unnamed = set
             .members
@@ -585,6 +633,7 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
             members: Vec::new(),
             without_variant: Vec::new(),
             loader_of: Vec::new(),
+            modem_of: Vec::new(),
             without_software: Vec::new(),
             kind: FileKind::Unknown,
         });
@@ -597,11 +646,15 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
     }
     Some(Identified {
         role: Some(FileRole::FlashFile),
-        what: loose_words(&set, &members),
+        what: match (members.as_slice(), parts.as_slice()) {
+            ([_], [part]) => part.words(),
+            _ => loose_words(&set, &members),
+        },
         builds,
         members,
         without_variant: Vec::new(),
-        loader_of: Vec::new(),
+        loader_of,
+        modem_of: parts.iter().flat_map(super::engine::Part::modem_of).collect(),
         without_software: Vec::new(),
         kind: FileKind::Unknown,
     })
@@ -746,7 +799,7 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
 pub(super) fn firmware_of(build: &str) -> Option<String> {
     crate::recipe::pinned(build)
         .and_then(|(_, b)| support::firmware_text(b))
-        .or_else(|| Unlisted::by_id(build).map(|u| support::version_text(u.version)))
+        .or_else(|| Unlisted::by_id(build).map(|u| u.firmware()))
         .map(|v| format!("V {v}"))
 }
 
@@ -863,6 +916,10 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                     if read { "" } else { ", by its name" }
                 )
             }
+            MemberKind::EngineCore => format!(
+                "the phone's software{}",
+                firmware.map_or_else(String::new, |f| format!(" of the {} {f}", product(m.builds.first())))
+            ),
             MemberKind::ProductType => format!(
                 "a package's product-type file{}",
                 firmware.map_or_else(String::new, |f| format!(" ({} {f})", product(m.builds.first())))
@@ -884,6 +941,11 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
         .map(one)
         .collect();
     for (k, singular, plural) in [
+        (
+            MemberKind::EngineCore,
+            "the phone's software",
+            "the software of several versions",
+        ),
         (MemberKind::LanguagePack, "a language pack", "language packs"),
         (MemberKind::ContentPack, "a content package", "content packages"),
         (MemberKind::ContentImage, "a content image", "content images"),

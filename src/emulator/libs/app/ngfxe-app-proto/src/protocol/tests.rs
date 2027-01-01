@@ -1762,6 +1762,7 @@ fn firmware_files_carry_a_loose_file_s_members() {
         without_variant: Vec::new(),
         without_software: Vec::new(),
         loader_of: Vec::new(),
+        modem_of: Vec::new(),
         kind: None,
         unlisted: Vec::new(),
     };
@@ -1827,6 +1828,7 @@ fn installer_json() -> String {
             without_variant: Vec::new(),
             without_software: Vec::new(),
             loader_of: Vec::new(),
+            modem_of: Vec::new(),
             kind: None,
             unlisted: Vec::new(),
         }],
@@ -1849,6 +1851,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
         no_content: false,
         nai: None,
         package_files: Vec::new(),
+        engine: None,
         die: String::new(),
         dies: Vec::new(),
         dsp: vec!["lle".into()],
@@ -1866,6 +1869,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
             without_variant: Vec::new(),
             without_software: Vec::new(),
             loader_of: Vec::new(),
+            modem_of: Vec::new(),
             kind: None,
             unlisted: vec![ModelSupport {
                 product: "XX-1".into(),

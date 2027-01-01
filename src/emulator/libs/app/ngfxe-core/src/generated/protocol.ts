@@ -416,6 +416,11 @@ nai?: string,
  */
 package_files?: Array<string>,
 /**
+ * The files of its package by what each is, of a phone with an application engine (the 7710, the 9500; omitted
+ * otherwise): given unpacked, it is whole when one of each is among the files offered, of whichever variant.
+ */
+engine?: EngineFiles,
+/**
  * The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
  */
 die: string,
@@ -3293,6 +3298,12 @@ without_software?: Array<string>,
  */
 loader_of?: Array<string>,
 /**
+ * The registered builds of the phone whose modem's image is among its members, of a phone with an application
+ * engine (omitted when empty): a version no build registers of that phone is built with it too, since the image
+ * doesn't say with which version it goes.
+ */
+modem_of?: Array<string>,
+/**
  * What it is, by its content: beside its role, what a file of a form not taken is.
  */
 kind?: FileKind,
@@ -3460,7 +3471,7 @@ name: string,
  */
 builds: Array<string>,
 /**
- * A language pack's letter (`E`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
+ * A language pack's letter (`E`), an engine's variant's number (`16`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
  * `ED`). Omitted for a content whose name has no id, and for an operator's (`reference` is `false`): only its
  * package's product codes say its language pack.
  */
@@ -4477,7 +4488,7 @@ files: Array<MailFile>, };
 /**
  * What a member of a package's files given loose is, by its content ([`FlashMember`]).
  */
-export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "nai" | "product_type" | "product_code" | "package_file";
+export type MemberKind = "main_image" | "engine_core" | "language_pack" | "content_pack" | "content_image" | "nai" | "product_type" | "product_code" | "package_file";
 
 /**
  * What a text message is to the phone.

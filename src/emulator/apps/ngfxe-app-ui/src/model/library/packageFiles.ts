@@ -23,6 +23,11 @@
 // A build whose package is taken by its files' names (`BuildSupport.package_files`: they say too little of themselves)
 // is given unpacked once each of them is there, and its row asks for the others by name.
 //
+// A phone with an application engine (`BuildSupport.engine`) is given unpacked as its modem's file, its phone's software
+// and one language file, with the user disk of that file's number and the flash loader where its packages have them. A
+// modem's file doesn't say with which version it goes (`FirmwareFile.modem_of`): it counts for every version of its
+// phone no build registers (`offeredFor`).
+//
 // A version whose tested variant lies in a package of its own has a second installer (`variant_installer`): its row is
 // added by a file that holds that variant, needed beside the first installer, and optional where the variant chosen is one
 // the first holds itself. Either installer alone makes the card, and the other's row asks for it by name.
@@ -34,7 +39,16 @@
 // A version no build registers has no table row: its row comes with the file that names it (`FirmwareFile.unlisted`,
 // gathered by `unlistedOf`), and a product file of its model serves it too (`offeredFor`).
 
-import type { BuildSupport, FileRole, FirmwareFile, FlashMember, PackageFile, VariantOffer } from "../../core/types";
+import type {
+  BuildSupport,
+  EngineFiles,
+  FileRole,
+  FirmwareFile,
+  FlashMember,
+  ModelSupport,
+  PackageFile,
+  VariantOffer,
+} from "../../core/types";
 
 /** Whether a build waits for a file. */
 export type FileNeed = "needed" | "optional";
@@ -157,9 +171,59 @@ interface LooseSet {
   naiLaid: boolean;
   /** The operators' contents among them, by name: a name that does not say which language pack it goes with. */
   operators: string[];
-  /** Of a package taken by its files' names: those not among them. Absent for every other build. */
+  /** Of a package taken by its files' names, or of a phone with an application engine: those not among them. Absent for
+   *  every other build. */
   missing?: string[];
   files: FirmwareFile[];
+}
+
+/** What the loose files `flash` hold of build `b`, a phone with an application engine whose files are `engine`. A file of
+ *  a registered build under its own name counts by it too, and a second installer held holds the language files. */
+function engineSetOf(
+  b: BuildSupport,
+  engine: EngineFiles,
+  flash: readonly [FirmwareFile, FlashMember][],
+  offered: readonly FirmwareFile[],
+  files: FirmwareFile[],
+): LooseSet {
+  const same = (x: string, y: string | undefined) => x.toLowerCase() === y?.toLowerCase();
+  const of = (kind: FlashMember["kind"], name: string | undefined) =>
+    flash.filter(([, m]) => m.kind === kind || (m.kind === "package_file" && same(m.name, name)));
+  const core = of("engine_core", engine.core);
+  const disks = of("content_pack", engine.user_disk);
+  const numberOf = (m: FlashMember) => m.pack ?? /\d+$/.exec(m.name)?.[0] ?? "";
+  const numbers = disks.map(([, m]) => numberOf(m));
+  const variants = of("language_pack", engine.variant).map(([, m]) => m);
+  const whole = variants.filter((m) => engine.user_disk === undefined || numbers.includes(numberOf(m)));
+  const tested = (m: FlashMember) => m.reference === true || same(m.name, engine.variant);
+  // the user disk of a language file here: its name with the other letter (RA2n5227.l16, RA2n5227.u16)
+  const diskOf = (m: FlashMember) => m.name.replace(/\.[a-z]+(\d+)$/i, ".u$1");
+  const second = offered.some((o) => (o.without_software ?? []).includes(b.build));
+  const loader = (name: string) =>
+    flash.some(([, m]) => same(m.name, name)) || offered.some((o) => (o.loader_of ?? []).includes(b.build));
+  const missing: string[] = [];
+  if (of("main_image", engine.modem).length === 0) missing.push(engine.modem);
+  if (core.length === 0) missing.push(engine.core);
+  if (!second && whole.length === 0) {
+    if (variants.length > 0) missing.push(variants.map(diskOf).join(" or "));
+    else missing.push(engine.variant, ...(engine.user_disk !== undefined ? [engine.user_disk] : []));
+  }
+  if (engine.loader !== undefined && !loader(engine.loader)) missing.push(engine.loader);
+  const others = whole.filter((m) => !tested(m)).map(numberOf);
+  return {
+    main: core[0]?.[0] ?? null,
+    language: second || whole.some(tested),
+    content: true,
+    others,
+    whole: others,
+    nai: true,
+    lacking: [],
+    spare: [],
+    naiLaid: false,
+    operators: [],
+    missing,
+    files,
+  };
 }
 
 /** What of build `b`'s package the loose files `offered` hold, or null where none holds any. */
@@ -178,6 +242,7 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
   }
   const files: FirmwareFile[] = [];
   for (const [o] of flash) if (!files.includes(o)) files.push(o);
+  if (b.engine !== undefined) return engineSetOf(b, b.engine, flash, offered, files);
   const alone = b.no_content === true;
   const same = (x: string | undefined, y: string) => x?.toLowerCase() === y.toLowerCase();
   const names = b.package_files ?? [];
@@ -254,12 +319,11 @@ function operatorNote(s: LooseSet): string {
 
 /** The installer's row words for loose files, and the build's next step while they are incomplete. */
 export function looseWords(s: LooseSet): { words: string; next: string | null } {
-  if (s.missing !== undefined) {
+  if (s.missing !== undefined && s.missing.length > 0) {
     const list = listed(s.missing);
-    return s.missing.length === 0
-      ? { words: "All files here.", next: null }
-      : { words: `Still needed: ${list}, or the installer.`, next: `Add ${list} to build` };
+    return { words: `Still needed: ${list}, or the installer.`, next: `Add ${list} to build` };
   }
+  if (s.missing !== undefined && s.whole.length === 0) return { words: "All files here.", next: null };
   if (looseComplete(s) && referenceWhole(s)) return { words: `All files here.${naiNotes(s)}`, next: null };
   // another variant whole, the tested one not: built as that variant
   if (looseComplete(s)) {
@@ -382,8 +446,8 @@ export function unlistedOf(offered: readonly FirmwareFile[], product: string): B
 }
 
 /** The files `offered` as build `b`'s card counts them: for an unregistered version (`b.trial` `not_tested`), a product
- *  file serving any registered build of its model (`model`) counts too, the build checking it, and so does a package
- *  with the flash loader one of them takes. */
+ *  file serving any registered build of its model (`model`) counts too, the build checking it, and so do a package with
+ *  the flash loader one of them takes and a file with a modem's image of its phone. */
 export function offeredFor(
   b: BuildSupport,
   offered: readonly FirmwareFile[],
@@ -394,8 +458,33 @@ export function offeredFor(
     builds !== undefined && !builds.includes(b.build) && builds.some((x) => model.includes(x));
   return offered.map((f) => {
     const product = f.role === "product_file" && serves(f.builds) ? { ...f, builds: [...f.builds, b.build] } : f;
-    return serves(f.loader_of) ? { ...product, loader_of: [...(f.loader_of ?? []), b.build] } : product;
+    const loads = serves(f.loader_of) ? { ...product, loader_of: [...(f.loader_of ?? []), b.build] } : product;
+    return serves(f.modem_of) ? withModem(loads, b.build) : loads;
   });
+}
+
+/** The file `f`, its modem's image counted for the build `build` too. */
+function withModem(f: FirmwareFile, build: string): FirmwareFile {
+  const more = (builds: string[]) => (builds.includes(build) ? builds : [...builds, build]);
+  return {
+    ...f,
+    builds: more(f.builds),
+    members: (f.members ?? []).map((m) => (m.kind === "main_image" ? { ...m, builds: more(m.builds) } : m)),
+  };
+}
+
+/** The files of `offered` that build `build` is made from, or its variants read from: those that serve it or hold its
+ *  flash loader, and where no build registers it those that serve any version of its phone (`offeredFor`). */
+export function servingFiles(
+  build: string,
+  offered: readonly FirmwareFile[],
+  models: readonly ModelSupport[],
+): FirmwareFile[] {
+  const model = offered.flatMap((f) => f.unlisted ?? []).find((m) => m.builds.some((b) => b.build === build));
+  const row = model?.builds.find((b) => b.build === build);
+  const related = models.find((m) => m.product === model?.product)?.builds.map((b) => b.build) ?? [];
+  const all = row ? offeredFor(row, offered, related) : offered;
+  return all.filter((f) => f.builds.includes(build) || (f.loader_of ?? []).includes(build));
 }
 
 function listed(names: readonly string[]): string {

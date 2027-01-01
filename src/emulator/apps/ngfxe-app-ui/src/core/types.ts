@@ -95,6 +95,7 @@ export type {
   FilesSaving,
   FilesView,
   FirmwareFile,
+  EngineFiles,
   FlashMember,
   FormSupport,
   ImageCard,

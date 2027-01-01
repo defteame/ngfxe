@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
 
-use ngfxe_emu_factory::personal::{self, Built, Identified, MemberKind, Offer};
+use ngfxe_emu_factory::personal::{self, Built, Identified, MemberKind, Offer, SetMember};
 use ngfxe_emu_factory::support::FileRole;
 use ngfxe_emu_factory::{FactoryError, NoLibrary, Stage, variant};
 use ngfxe_host::console::{Console, To};
@@ -92,7 +92,9 @@ impl Given {
                 // another phone's package goes beside the phone's own, which names the build
                 Some(FileRole::LoaderPackage) => continue,
                 Some(FileRole::FlashFile) => {
-                    let main = i.members.iter().filter(|m| m.kind == MemberKind::MainImage);
+                    // of a phone with an application engine, its core: the modem's image does not say its version
+                    let names = |m: &&SetMember| matches!(m.kind, MemberKind::MainImage | MemberKind::EngineCore);
+                    let main = i.members.iter().filter(names);
                     main.flat_map(|m| m.builds.clone()).collect()
                 }
                 _ => return Err(format!("{}: {}", path.display(), i.what)),
