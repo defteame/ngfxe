@@ -215,6 +215,7 @@ fn page_json(c: &Command) -> serde_json::Value {
             json!({"type": "firmware_variants", "build": build, "paths": paths})
         }
         Command::CancelBuild { build } => json!({"type": "cancel_build", "build": build}),
+        Command::LetGoFirmware { paths } => json!({"type": "let_go_firmware", "paths": paths}),
         Command::CloseWindow => json!({"type": "close_window"}),
         Command::HoldClose { hold } => json!({"type": "hold_close", "hold": hold}),
         Command::OpenFiles { key } => json!({"type": "open_files", "key": key}),
@@ -1357,6 +1358,9 @@ fn every_command() -> Vec<Command> {
         Command::CancelBuild {
             build: "ab12-0100".into(),
         },
+        Command::LetGoFirmware {
+            paths: vec!["a.exe".into()],
+        },
         Command::CloseWindow,
         Command::HoldClose { hold: true },
         Command::HoldClose { hold: false },
@@ -1486,6 +1490,7 @@ fn every_command() -> Vec<Command> {
             | Command::BuildImage { .. }
             | Command::FirmwareVariants { .. }
             | Command::CancelBuild { .. }
+            | Command::LetGoFirmware { .. }
             | Command::CloseWindow
             | Command::HoldClose { .. }
             | Command::OpenFiles { .. }

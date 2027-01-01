@@ -99,6 +99,10 @@ About the version's card:
   to date* where your files would make the image that is here.
 - The card lasts while the installer is on the page. Its × or leaving the page takes it away. The image keeps its
   *Start* under *New from flash image*.
+- A build goes on when you leave the model's page. The page shows it again, with *Cancel*, when you come back.
+- In the Android app a build also goes on while you use another app or the screen is off, and a notification says how
+  far it is. The phones that make their first start while they are built take many minutes there and warm the device, so
+  have it on its charger.
 
 The flash image then appears under *New from flash image*, as *Built from firmware*.
 

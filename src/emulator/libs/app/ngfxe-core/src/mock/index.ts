@@ -495,6 +495,10 @@ export class MockCore implements NgfxeCore {
     // nothing is built
   }
 
+  letGoFirmware(): void {
+    // nothing is copied
+  }
+
   private notice(text: string, error = false): void {
     this.emit({ type: "notice", text, error });
   }

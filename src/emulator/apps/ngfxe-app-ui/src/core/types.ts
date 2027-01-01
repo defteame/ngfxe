@@ -591,6 +591,7 @@ type CoreWhereHad = Partial<
     | "keepDsp"
     | "buildImage"
     | "cancelBuild"
+    | "letGoFirmware"
   >
 >;
 

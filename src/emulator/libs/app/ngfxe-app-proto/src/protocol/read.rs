@@ -328,7 +328,8 @@ impl Command {
                 return services(&f);
             }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
-            | "firmware" | "firmware_files" | "build_image" | "firmware_variants" | "cancel_build" => {
+            | "firmware" | "firmware_files" | "build_image" | "firmware_variants" | "cancel_build"
+            | "let_go_firmware" => {
                 return library(&f);
             }
             "open_files" | "refresh_files" | "close_files" | "file_bytes" | "save_files" | "export_files"
@@ -654,6 +655,9 @@ fn library(f: &Fields<'_>) -> Result<Command, JsonError> {
         },
         "cancel_build" => Command::CancelBuild {
             build: f.string("build")?,
+        },
+        "let_go_firmware" => Command::LetGoFirmware {
+            paths: f.strings("paths")?,
         },
         other => return Err(JsonError(format!("unknown variant `{other}` of `type`"))),
     })

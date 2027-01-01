@@ -31,6 +31,8 @@ export interface Builds {
   build(build: string, paths: readonly string[], variant?: string): Promise<string>;
   /** Cancels a build. */
   cancel(build: string): void;
+  /** Files identified before are shown for a build no more: copies a host made of them go. */
+  letGo(paths: readonly string[]): void;
   /** The factory's table as the core last sent it (`firmware`): what a build waits for. */
   table(t: Support): void;
 }
@@ -91,6 +93,10 @@ export class CoreBuilds implements Builds {
 
   cancel(build: string): void {
     this.core.send({ type: "cancel_build", build });
+  }
+
+  letGo(paths: readonly string[]): void {
+    this.core.send({ type: "let_go_firmware", paths: [...paths] });
   }
 
   table(): void {
@@ -288,6 +294,10 @@ export class PageBuilds implements Builds {
 
   cancel(): void {
     this.factory.cancel();
+  }
+
+  letGo(): void {
+    // the page's own files: read where they lie, never copied
   }
 
   table(t: Support): void {

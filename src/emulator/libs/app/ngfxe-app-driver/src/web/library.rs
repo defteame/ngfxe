@@ -272,7 +272,8 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::FirmwareFiles { .. }
         | Command::BuildImage { .. }
         | Command::FirmwareVariants { .. }
-        | Command::CancelBuild { .. } => {
+        | Command::CancelBuild { .. }
+        | Command::LetGoFirmware { .. } => {
             post(
                 w,
                 Event::Error {

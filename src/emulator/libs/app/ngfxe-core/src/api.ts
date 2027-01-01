@@ -652,6 +652,9 @@ export interface NgfxeCore {
   buildImage(build: string, paths: readonly string[], variant?: string): Promise<string>;
   /** Cancels a build. */
   cancelBuild(build: string): void;
+  /** Files identified before are shown for a build no more: a host whose picker copied them deletes its copies, once no
+   *  build reads them. */
+  letGoFirmware(paths: readonly string[]): void;
   /** Starts a phone instance with its options, from its kept state (default) or a snapshot, with the core's DSP
    *  (`dsp`); resolves with its face once it runs, rejects with the refusal's lines (at once when the core is gone).
    *  `fast`: it starts as fast as the host can while it makes no sound, then goes at a phone's own speed; undefined:

@@ -15,6 +15,8 @@
 //   that image is here; neither a primary, as a flash image's Start in the list is none. Nothing greyed, no note of a
 //   next step: the rows say what is missing. The image is listed in *New from flash image* as *Built from firmware*,
 //   with its Start, whatever is given here.
+// - a build whose files the page no longer holds (begun before the page was left or loaded again): a row of its own with
+//   its stages, Cancel, and how it ended.
 //
 // Building again: where an image of the same version and variant built the same way is kept (its die id,
 // `<build>[-<variant>][-bare]`), the button is *Rebuild…* and asks first (*Rebuild …?*: replaced in place, phones made
@@ -52,6 +54,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { Callout, Progress, Separator } from "@ngfxe/ui-kit/components/form";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import type { BuildProgress, BuildSupport, FileRole, FormSupport, ImportFile, Trial } from "../../core/types";
+import { host } from "../../core/env";
 import { walkEntries } from "../../core/files";
 import { textLinkClass } from "@ngfxe/ui-kit/components/text-link";
 import { cn } from "@ngfxe/ui-kit/utils";
@@ -374,6 +377,11 @@ function BuildCard({
         ) : null}
       </div>
       <VariantChoice b={b} ready={ready} can={can} />
+      {next === null && !running && host() === "android" ? (
+        <p className="text-note text-muted-foreground" data-build-words="">
+          {ON_ANDROID}
+        </p>
+      ) : null}
       {progress ? (
         <Progressing
           p={progress}
@@ -412,6 +420,53 @@ function BuildCard({
               <HammerIcon /> {kept !== null ? "Rebuild…" : `Build ${named}`}
             </Button>
           ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** What a build asks of an Android device, said before it begins. */
+const ON_ANDROID =
+  "Some images take many minutes and warm this device, so have it on its charger. You can leave ngfxe meanwhile: the build goes on.";
+
+/** A build whose files the page no longer holds (module head). `firmware`: its version, for people. */
+function Begun({ build, firmware, trial }: { build: string; firmware: string; trial: Trial | undefined }) {
+  const store = useAppStore();
+  const progress = useApp((s) => s.builds[build]);
+  const since = useApp((s) => s.buildsSince[build] ?? null);
+  const from = useApp((s) => s.builtFrom[build]);
+  const variant = useApp((s) => s.builtVariant[build]);
+  if (progress === undefined) return null;
+  return (
+    <li
+      className={cn("flex flex-col gap-3 p-4", LIST_ROW_LINE)}
+      aria-label={`The build of ${firmware}`}
+      data-begun={build}
+    >
+      <span className="font-heading text-section-title font-semibold">{firmware}</span>
+      <Progressing
+        p={progress}
+        since={since}
+        from={from}
+        {...(variant !== undefined ? { variant } : {})}
+        {...(trial !== undefined ? { trial } : {})}
+      />
+      {progress.kind === "running" ? (
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              store.getState().cancelBuild(build);
+            }}
+          >
+            <XIcon /> Cancel
+          </Button>
+        </div>
+      ) : progress.kind === "done" ? (
+        <div>
+          <NewPhoneActions image={progress.key} label={`the flash image ${firmware}`} />
         </div>
       ) : null}
     </li>
@@ -743,6 +798,11 @@ function Supported({ builds, product }: { builds: readonly BuildSupport[]; produ
   );
 }
 
+/** The model's part of a build's id (`rh20` of `rh20-0408`). */
+function slugOf(build: string): string {
+  return build.slice(0, build.indexOf("-"));
+}
+
 /** The panel for model `product` (`model`: its name, for the words). */
 export function Build({ product, model }: { product: string; model: string }) {
   const support = useApp((s) => s.support);
@@ -761,6 +821,11 @@ export function Build({ product, model }: { product: string; model: string }) {
     const packages = offered.filter((o) => o.role != null && makesCard(o.role));
     return [...builds, ...unlisted].filter((b) => packages.some((o) => o.builds.includes(b.build)));
   }, [builds, unlisted, offered]);
+  // the builds of this model with no card here: its own, and a version no build registers by its model's slug
+  const made = useApp((s) => s.builds);
+  const begun = Object.keys(made)
+    .filter((id) => builds.some((b) => b.build === id || slugOf(b.build) === slugOf(id)))
+    .filter((id) => !building.some((b) => b.build === id));
   if (!known) return <p className="text-body text-muted-foreground">Loading…</p>;
   if (builds.length === 0)
     return (
@@ -782,6 +847,16 @@ export function Build({ product, model }: { product: string; model: string }) {
           </section>
         </div>
       </Collapsible>
+      {can && begun.length > 0 ? (
+        <List asChild>
+          <ul aria-label="Builds begun before">
+            {begun.map((id) => {
+              const b = builds.find((x) => x.build === id);
+              return <Begun key={id} build={id} firmware={b?.firmware ?? id} trial={b?.trial} />;
+            })}
+          </ul>
+        </List>
+      ) : null}
       {can ? (
         <>
           <Offered />

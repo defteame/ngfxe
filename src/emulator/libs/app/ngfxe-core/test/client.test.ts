@@ -1328,6 +1328,15 @@ describe("the client", () => {
     }
   });
 
+  it("tells a host that builds itself which files are shown for a build no more", async () => {
+    const { fake, core } = await started(undefined, ["build_images", "host_dialogs"]);
+    core.letGoFirmware(["in/1/ab12_100.exe"]);
+    expect((await fake.next("let_go_firmware")).command).toEqual({
+      type: "let_go_firmware",
+      paths: ["in/1/ab12_100.exe"],
+    });
+  });
+
   it("refuses a duplicate in the core's words, said once: the stage that did not answer named", async () => {
     const { fake, core } = await started();
     const notices: { text: string; error: boolean }[] = [];

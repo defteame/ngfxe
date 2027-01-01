@@ -807,6 +807,9 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     cancelBuild: (build) => {
       ng.cancelBuild(build);
     },
+    letGoFirmware: (paths) => {
+      ng.letGoFirmware(paths);
+    },
     queue: (cmd) => {
       ng.queue(cmd);
     },

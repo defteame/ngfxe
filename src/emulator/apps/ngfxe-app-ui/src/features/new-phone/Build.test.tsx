@@ -3,13 +3,14 @@
 // a build's files in their three states, a build from the installer alone, and the image it keeps. (The models:
 // `../../model/library/packageFiles.test.ts`.)
 
+import { ANDROID_SHELL } from "@ngfxe/host-web/transport";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { createMockCore } from "../../core/mock";
 import type { Core } from "../../core/types";
-import { started } from "../../test/harness";
+import { handCore, started } from "../../test/harness";
 import { firmwareOf } from "../../model/library/models";
 import { FORM_WORDS } from "../../model/library/packageForms";
 import { modelPage as openModelPage } from "../../test/app";
@@ -678,6 +679,90 @@ describe("New from firmware files: what it takes, and a build's files in their s
     if (!row) throw new Error("no row");
     expect(row).toHaveTextContent(/^V 01\.20.*Built from firmware/);
     expect(within(row).getByText("V 01.20")).toHaveAttribute("title", "The phone calls it V b1.20");
+  });
+
+  it("shows a build begun before this page with no files of it: how far it is, Cancel, and how it ended", async () => {
+    const { core, emit } = handCore();
+    const cancelBuild = vi.fn();
+    core.cancelBuild = cancelBuild;
+    const { user } = await modelPage(undefined, core);
+    const part = await view(user, PACKAGE);
+    expect(within(part).queryByRole("list", { name: "Builds begun before" })).toBeNull();
+    // as the core tells a page that begins: this model's, another's, and a version of this model's no build registers
+    const at = { kind: "running", stage: "first boot", done: 420, of: 1000 } as const;
+    act(() => {
+      emit("build", { build: "ab12-0110", progress: at });
+      emit("build", { build: "zz99-0100", progress: at });
+      emit("build", { build: "ab12-v0777", progress: at });
+    });
+    const list = within(part).getByRole("list", { name: "Builds begun before" });
+    expect([...list.querySelectorAll<HTMLElement>("[data-begun]")].map((x) => x.dataset.begun)).toEqual([
+      "ab12-0110",
+      "ab12-v0777",
+    ]);
+    const row = within(list).getByRole("listitem", { name: "The build of V 01.10" });
+    expect(row).toHaveTextContent("First boot");
+    expect(row).toHaveTextContent("42%");
+    await user.click(within(row).getByRole("button", { name: "Cancel" }));
+    expect(cancelBuild).toHaveBeenCalledExactlyOnceWith("ab12-0110");
+    act(() => {
+      emit("build", { build: "ab12-0110", progress: { kind: "cancelled" } });
+    });
+    expect(row).toHaveTextContent("Cancelled.");
+    expect(within(row).queryByRole("button")).toBeNull();
+    // its files given: its card has the build, and no second row
+    const input = document.getElementById("ngfxe_firmware") as HTMLInputElement;
+    await userEvent.setup({ applyAccept: false }).upload(input, [new File(["x"], "ab12_110.exe")]);
+    await within(part).findByRole("listitem", { name: "V 01.10 from your files" });
+    expect(within(part).queryByRole("listitem", { name: "The build of V 01.10" })).toBeNull();
+  });
+
+  it.each([
+    ["in a browser", false],
+    ["in the Android app", true],
+  ])("says what a build asks of the device on Android alone, before it begins: %s", async (_, android) => {
+    if (android) vi.stubGlobal(ANDROID_SHELL, { postMessage: vi.fn(), addEventListener: vi.fn() });
+    try {
+      const { user } = await modelPage();
+      const part = await view(user, PACKAGE);
+      const input = document.getElementById("ngfxe_firmware") as HTMLInputElement;
+      await userEvent.setup({ applyAccept: false }).upload(input, [new File(["x"], "ab12_110.exe")]);
+      const build = await within(part).findByRole("listitem", { name: "V 01.10 from your files" });
+      const words = build.querySelector("[data-build-words]");
+      if (android) expect(words).toHaveTextContent(/charger.*the build goes on\.$/);
+      else expect(words).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("tells the core of each file the page shows no more, whose copies a host may have made", async () => {
+    const core = createMockCore({ tickMs: 20 });
+    const letGo = vi.fn();
+    core.letGoFirmware = letGo;
+    const { store } = await started({ tickMs: 20 }, core);
+    const file = (path: string, name: string) => ({
+      path,
+      name,
+      size: 1,
+      what: "a data package installer",
+      role: "installer" as const,
+      builds: ["ab12-0100"],
+    });
+    // offered again under its name from another place: the earlier copy goes; from the same place, none does
+    core.firmwareFiles = (files) => Promise.resolve([file((files[0] as File).type, "ab12_100.exe")]);
+    const give = (path: string) => store.getState().offerFiles([new File(["x"], "ab12_100.exe", { type: path })]);
+    await give("in/1");
+    await give("in/1");
+    expect(letGo).not.toHaveBeenCalled();
+    await give("in/2");
+    expect(letGo).toHaveBeenLastCalledWith(["in/1"]);
+    store.getState().unofferFile("ab12_100.exe");
+    expect(letGo).toHaveBeenLastCalledWith(["in/2"]);
+    await give("in/3");
+    store.getState().letGoFiles();
+    expect(letGo).toHaveBeenLastCalledWith(["in/3"]);
+    expect(letGo).toHaveBeenCalledTimes(3);
   });
 
   it("refuses, in the demo as in the factory, a build without a file its row needs", async () => {

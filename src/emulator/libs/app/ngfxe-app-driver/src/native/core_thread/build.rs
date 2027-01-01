@@ -11,33 +11,27 @@
 //! stage reached goes to the page as a `build` event, and the end carries the image's key and whether it is byte for
 //! byte the build's reference image (or, without a product file, the one it pins); the die's `origin` says *built*, and
 //! the library follows. A build waits only for the files its row in the factory's table does not mark optional.
-//! `cancel_build` stops a build between stages (the stage under way ends first; reported), and a TIKU first boot
-//! within its stage too (`ngfxe_emu_factory::watch`).
+//! `cancel_build` stops a build between stages (the stage under way ends first; reported), and one told by the phone's
+//! steps within its stage too (`ngfxe_emu_factory::watch`). A build goes on when its page is gone: the builds under way
+//! are the program's ([`crate::native::makings`]), and a page that begins is told how they stand.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use ngfxe_app_model::command::Notice;
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::support::{BuildProgress, FirmwareFile};
-use ngfxe_emu_factory::personal::{self, Built};
+use ngfxe_emu_factory::personal;
 use ngfxe_emu_factory::{FactoryError, FileError, Host, Progress};
 use ngfxe_emu_proto::factory;
 use ngfxe_host::files;
 
 use super::files::name_of;
-use super::kept_images::KeptImages;
 use super::{Core, In};
-
-/// The builds under way, each with its cancel flag.
-#[derive(Default)]
-pub(in crate::native) struct Builds {
-    jobs: BTreeMap<String, Arc<AtomicBool>>,
-}
+use crate::native::Makings;
+use crate::native::makings::Made;
 
 /// A factory host over a die cache on disk: reports the stages a build reaches as `build` events and checks the cancel
 /// flag between stages. The die a build takes the place of is kept first for the phones whose snapshots need it
@@ -45,10 +39,9 @@ pub(in crate::native) struct Builds {
 struct CacheHost {
     dies: PathBuf,
     build: String,
-    me: Sender<In>,
+    makings: Makings,
     cancel: Arc<AtomicBool>,
     t0: Instant,
-    kept: Arc<KeptImages>,
     /// Why the die there could not be kept.
     not_kept: Mutex<Option<String>>,
 }
@@ -63,10 +56,11 @@ impl CacheHost {
     fn change(&self, rel: &str, change: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
         let p = self.path(rel);
         let die = p.with_extension("nor");
-        if !(factory::is_die(&name_of(&die)) && die.is_file()) {
+        let kept = self.makings.kept();
+        let Some(kept) = kept.filter(|_| factory::is_die(&name_of(&die)) && die.is_file()) else {
             return change(&p);
-        }
-        self.kept.give_way(&die, || change(&p)).unwrap_or_else(|why| {
+        };
+        kept.give_way(&die, || change(&p)).unwrap_or_else(|why| {
             *self.not_kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(why.clone());
             Err(why)
         })
@@ -93,7 +87,7 @@ impl Host for CacheHost {
 
     fn write(&self, rel: &str, bytes: &[u8]) -> Result<(), String> {
         self.change(rel, |p| {
-            files::write_atomic(p, &files::process_tmp(p), bytes).map_err(|e| e.to_string())
+            files::write_atomic(p, &files::process_tmp(p), bytes).map_err(|e| files::refusal(&e.error).to_owned())
         })
     }
 
@@ -114,14 +108,10 @@ impl Host for CacheHost {
         if ngfxe_emu_factory::watch::watching() {
             return;
         }
-        let _ = self.me.send(In::Build(
-            self.build.clone(),
-            BuildProgress::Running {
-                stage: reached.words().to_owned(),
-                done: reached.done(),
-                of: Progress::STAGES,
-            },
-        ));
+        let stage = reached.words().to_owned();
+        let (done, of) = (reached.done(), Progress::STAGES);
+        self.makings
+            .stands(&self.build, BuildProgress::Running { stage, done, of });
     }
 
     fn cancelled(&self) -> bool {
@@ -132,10 +122,10 @@ impl Host for CacheHost {
     /// stage under way.
     #[cfg(feature = "watch")]
     fn teller(&self) -> Option<ngfxe_emu_factory::watch::Teller> {
-        let (me, build, cancel) = (self.me.clone(), self.build.clone(), Arc::clone(&self.cancel));
+        let (makings, build, cancel) = (self.makings.clone(), self.build.clone(), Arc::clone(&self.cancel));
         Some(Box::new(move |words: &str, done, of| {
             let stage = words.to_owned();
-            let _ = me.send(In::Build(build.clone(), BuildProgress::Running { stage, done, of }));
+            makings.stands(&build, BuildProgress::Running { stage, done, of });
             !cancel.load(Ordering::Relaxed)
         }))
     }
@@ -222,7 +212,7 @@ fn identify(p: &Path) -> FirmwareFile {
 /// the build, else the set of a package's loose files or a folder's. Without a product file the die is the build's bare
 /// one (`<build>-bare`) where its product's rule lays one; else the factory refuses. A version no build registers is
 /// built the same way by its product's package rule (`ngfxe_emu_factory::unlisted`), its variant the package's.
-fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) -> Result<(Built, PathBuf), String> {
+fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) -> Made {
     let files = given(paths)?;
     // another variant than the reference: its image's id, which the factory reads the files for
     let wanted = ngfxe_emu_factory::variant::die_id_of(build, variant);
@@ -258,21 +248,24 @@ pub(super) fn table() -> ngfxe_emu_factory::support::Support {
     ngfxe_emu_factory::support::table()
 }
 
+/// The model of `build` and its row in the factory's table; a version no build registers by its own. `None` for a build
+/// that is neither.
+fn row(build: &str) -> Option<(String, ngfxe_emu_factory::support::BuildSupport)> {
+    let unlisted =
+        ngfxe_emu_factory::unlisted::Unlisted::by_id(build).and_then(|u| u.support("the data package installer"));
+    table().models.into_iter().chain(unlisted).find_map(|m| {
+        let b = m.builds.into_iter().find(|b| b.build == build)?;
+        Some((m.model, b))
+    })
+}
+
 /// The files of `build`'s row in the factory's table that a build waits for (those not marked optional) and was not
 /// given, by name, a second installer and another phone's package left to the build itself; a version no build
 /// registers by its own row (the product file optional where its product is built without one); `None` for a build that
 /// is neither.
 fn missing_files(build: &str, installer: bool, pm: bool) -> Option<Vec<String>> {
     use ngfxe_emu_factory::support::FileRole;
-    let t = table();
-    let unlisted =
-        ngfxe_emu_factory::unlisted::Unlisted::by_id(build).and_then(|u| u.support("the data package installer"));
-    let row = t
-        .models
-        .iter()
-        .chain(unlisted.iter())
-        .flat_map(|m| m.builds.iter())
-        .find(|b| b.build == build)?;
+    let (_, row) = row(build)?;
     Some(
         row.files
             .iter()
@@ -374,7 +367,7 @@ impl Core {
             fail(self, format!("{build}: not a firmware this ngfxe builds"));
             return;
         }
-        if self.builds.jobs.contains_key(build) {
+        if self.makings.runs(build) {
             fail(self, "this firmware is being built already".to_owned());
             return;
         }
@@ -405,71 +398,55 @@ impl Core {
             return;
         }
         let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.builds.jobs.insert(build.to_owned(), Arc::clone(&cancel));
+        let name = row(build).map_or_else(|| build.to_owned(), |(model, b)| format!("{model} {}", b.firmware));
+        let starting = BuildProgress::Running {
+            stage: "starting".to_owned(),
+            done: 0,
+            of: Progress::STAGES,
+        };
         let host = CacheHost {
             dies: cache.root().to_path_buf(),
             build: build.to_owned(),
-            me: self.me.clone(),
-            cancel,
+            cancel: self.makings.began(build, &name, starting.clone(), paths.clone()),
+            makings: self.makings.clone(),
             t0: Instant::now(),
-            kept: Arc::clone(&self.images.kept),
             not_kept: Mutex::new(None),
         };
-        let me = self.me.clone();
         let b = build.to_owned();
         let v = variant.map(str::to_owned);
         let spawned = std::thread::Builder::new()
             .name(format!("ngfxe-build-{build}"))
             .spawn(move || {
-                let r = run(&b, v.as_deref(), &paths, &host);
-                let _ = me.send(In::Built(b, r));
+                let made = run(&b, v.as_deref(), &paths, &host);
+                host.makings.ended(&b, made);
             });
-        if let Err(e) = spawned {
-            self.builds.jobs.remove(build);
-            fail(self, format!("the build did not start: {e}"));
-            return;
-        }
         self.post(&Event::Build {
             build: build.to_owned(),
-            progress: BuildProgress::Running {
-                stage: "starting".to_owned(),
-                done: 0,
-                of: Progress::STAGES,
-            },
+            progress: starting,
         });
-    }
-
-    /// `Command::CancelBuild`: asked of the build; it stops between its stages.
-    pub(super) fn cancel_build(&self, build: &str) {
-        if let Some(c) = self.builds.jobs.get(build) {
-            c.store(true, Ordering::Relaxed);
-            self.post(&Event::Build {
-                build: build.to_owned(),
-                progress: BuildProgress::Running {
-                    stage: "cancelling: the stage under way ends first".to_owned(),
-                    done: 0,
-                    of: Progress::STAGES,
-                },
-            });
+        if let Err(e) = spawned {
+            self.makings.ended(build, Err(format!("the build did not start: {e}")));
         }
     }
 
-    /// A build's progress (its thread's line), told the page unless it is being cancelled.
-    pub(super) fn build_progress(&self, build: String, progress: BuildProgress) {
-        if self.builds.jobs.get(&build).is_some_and(|c| !c.load(Ordering::Relaxed)) {
+    /// A page that begins is told how the builds begun for an earlier one stand, and which an earlier run of the program
+    /// did not finish.
+    pub(super) fn builds_so_far(&self) {
+        let (standing, cut_short) = self.makings.so_far();
+        for (build, progress) in standing {
             self.post(&Event::Build { build, progress });
         }
+        for name in cut_short {
+            self.notice(Notice::error(format!(
+                "The flash image of the {name} was not finished: {} ended the {} while it was made. Build it again.",
+                self.host.device, self.host.app
+            )));
+        }
     }
 
-    /// A build's end: the image listed and told, or why not (an empty why: it was cancelled).
-    pub(super) fn built(&mut self, build: String, r: Result<(Built, PathBuf), String>) {
-        let cancelled = self
-            .builds
-            .jobs
-            .remove(&build)
-            .is_some_and(|c| c.load(Ordering::Relaxed));
-        let progress = match r {
+    /// A build's end: the image listed and told, or why there is none.
+    pub(super) fn built(&mut self, build: String, cancelled: bool, made: Made) {
+        let progress = match made {
             Err(_) if cancelled => BuildProgress::Cancelled,
             Err(why) => BuildProgress::Failed { why },
             Ok((built, die)) => {

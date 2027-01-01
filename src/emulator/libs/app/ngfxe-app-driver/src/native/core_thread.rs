@@ -10,7 +10,7 @@ mod capture;
 mod card;
 mod files;
 mod images;
-mod kept_images;
+pub(super) mod kept_images;
 mod left;
 mod open;
 mod phone_files;
@@ -98,8 +98,8 @@ pub(super) enum In {
     Variants(String, Vec<ngfxe_app_proto::support::VariantOffer>, Option<String>),
     /// A build's progress (its build, where it stands).
     Build(String, ngfxe_app_proto::support::BuildProgress),
-    /// A build's end: the die and where it is, or why not (empty: cancelled).
-    Built(String, Result<(ngfxe_emu_factory::personal::Built, PathBuf), String>),
+    /// A build's end: whether it was cancelled, and the die and where it is, or why there is none.
+    Built(String, bool, super::makings::Made),
     /// A files helper's answer: the key its phone's files were opened with, its number, the answer and its bytes (none:
     /// its process ended).
     PhoneFiles(String, u32, Option<Box<(super::files_helper::Answer, Vec<u8>)>>),
@@ -211,8 +211,8 @@ struct Core {
     running_board: Option<String>,
     /// The pre-built images.
     images: Images,
-    /// The builds from a person's firmware package under way.
-    builds: build::Builds,
+    /// The builds from a person's firmware package under way ([`super::Options::makings`]).
+    makings: super::Makings,
     /// The phones whose own files are open.
     files: phone_files::PhoneFiles,
     /// The folder of the phone's that dropped content goes into, while the page shows one (`Command::DropInto`).
@@ -323,7 +323,7 @@ pub(super) fn run(
         page_file: options.page_file,
         running_board: None,
         images: Images::new(premade, Arc::new(kept_images::KeptImages::new(options.roots.clone()))),
-        builds: build::Builds::default(),
+        makings: options.makings.clone(),
         files: phone_files::PhoneFiles::new(options.files.clone()),
         drop_into: None,
         drop_on_card: false,
@@ -361,6 +361,7 @@ pub(super) fn run(
         build: std::cell::OnceCell::new(),
         stop: false,
     };
+    c.makings.joined(c.me.clone(), Arc::clone(&c.images.kept));
     loop {
         // every command waiting, between slices, where the session takes them
         loop {
@@ -738,6 +739,9 @@ impl Core {
             In::Drag(paths) => self.dragging(paths.as_deref()),
             In::CloseAsked => self.close_asked(),
             In::Offered(files, others) => {
+                if self.owns_picks {
+                    self.makings.copied(files.iter().map(|f| PathBuf::from(&f.path)));
+                }
                 if !files.is_empty() || others.is_empty() {
                     self.post(&Event::FirmwareFiles { files });
                 }
@@ -751,8 +755,8 @@ impl Core {
                 self.serving = None;
             }
             In::Variants(build, entries, why) => self.post(&Event::FirmwareVariants { build, entries, why }),
-            In::Build(build, progress) => self.build_progress(build, progress),
-            In::Built(build, r) => self.built(build, r),
+            In::Build(build, progress) => self.post(&Event::Build { build, progress }),
+            In::Built(build, cancelled, made) => self.built(build, cancelled, made),
             In::PhoneFiles(key, number, a) => self.files_answer(&key, number, a),
             In::FilesWay(key, id, way) => self.files_way(&key, id, way),
             In::ReceivedSaved(r, req) => {
@@ -1046,7 +1050,8 @@ impl Core {
             Command::FirmwareFiles { paths } => self.firmware_files(paths.into_iter().map(PathBuf::from).collect()),
             Command::BuildImage { build, paths, variant } => self.build_image(&build, &paths, variant.as_deref()),
             Command::FirmwareVariants { build, paths } => self.firmware_variants(&build, &paths),
-            Command::CancelBuild { build } => self.cancel_build(&build),
+            Command::CancelBuild { build } => self.makings.stop(&build),
+            Command::LetGoFirmware { paths } => self.makings.let_go(paths),
             // a phone's own files (`phone_files`)
             Command::OpenFiles { key } => self.open_files(&key),
             Command::RefreshFiles { key } => self.refresh_files(&key),
@@ -1140,6 +1145,7 @@ impl Core {
         self.start_scan();
         self.library();
         self.skin_library();
+        self.builds_so_far();
     }
 
     fn keymap_place(&self) -> String {

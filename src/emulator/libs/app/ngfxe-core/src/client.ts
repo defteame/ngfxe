@@ -1103,6 +1103,10 @@ export class Client implements NgfxeCore {
     this.builds.cancel(build);
   }
 
+  letGoFirmware(paths: readonly string[]): void {
+    this.builds.letGo(paths);
+  }
+
   devices(): Promise<DevicesEvent> {
     const r = this.next("devices");
     this.send({ type: "devices" });

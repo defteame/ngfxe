@@ -1421,6 +1421,12 @@ pub enum Command {
         /// The factory's build.
         build: String,
     },
+    /// The page shows these files for a build no more. A host whose picker copied them deletes its copies once no build
+    /// reads them; a person's own files stay. Nothing answers.
+    LetGoFirmware {
+        /// The files, as [`Event::FirmwareFiles`] named them.
+        paths: Vec<String>,
+    },
     /// Opens a phone's files (*Phone content*; [`Capability::PhoneFiles`]): an empty key, the running phone's, which is
     /// kept at once and then followed, its files sent again whenever a keep changed them; another key, a phone that
     /// does not run here, as it was last kept. [`Event::Files`] answers, first as being read, until

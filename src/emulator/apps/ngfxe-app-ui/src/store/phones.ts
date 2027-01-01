@@ -311,6 +311,10 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
   core.on("build", ({ build, progress }) => {
     set({ builds: { ...get().builds, [build]: progress } });
   });
+  /** Files the page shows no more: the core's copies of them go. */
+  const letGo = (files: readonly FirmwareFile[]) => {
+    if (files.length > 0) core.letGoFirmware?.(files.map((f) => f.path));
+  };
   const offer = (found: FirmwareFile[]) => {
     // the model the files build (the core's table), where they belong to one; the one whose page shows, where they
     // build it among others (a folder with several phones' installers)
@@ -325,6 +329,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     if (owner !== null && elsewhere && !phone) get().openModel(owner);
     // a file offered again replaces the earlier one of its name
     const kept = get().offered.filter((o) => !found.some((f) => f.name === o.name));
+    letGo(get().offered.filter((o) => !kept.includes(o) && !found.some((f) => f.path === o.path)));
     // the files changed: the variants they offer are asked again
     set({ offered: [...kept, ...found], variants: {}, chosenVariant: {} });
     const shown = get().route === "model" ? get().flow.product : null;
@@ -1288,6 +1293,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     unofferFile(name) {
+      letGo(get().offered.filter((f) => f.name === name));
       // the files changed: the variants they offer are asked again
       set({
         offered: get().offered.filter((f) => f.name !== name),
@@ -1298,6 +1304,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     letGoFiles() {
+      letGo(get().offered);
       // the files gone: the variants they offered too, to be asked again; a running build keeps its progress
       const running = Object.entries(get().builds).filter(([, p]) => p.kind === "running");
       set({ offered: [], offeredForms: {}, variants: {}, chosenVariant: {}, builds: Object.fromEntries(running) });

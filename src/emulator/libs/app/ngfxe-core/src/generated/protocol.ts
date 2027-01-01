@@ -1324,7 +1324,11 @@ paths: Array<string>, } | { "type": "cancel_build",
 /**
  * The factory's build.
  */
-build: string, } | { "type": "open_files",
+build: string, } | { "type": "let_go_firmware",
+/**
+ * The files, as [`Event::FirmwareFiles`] named them.
+ */
+paths: Array<string>, } | { "type": "open_files",
 /**
  * The phone's key, or empty.
  */

@@ -55,6 +55,7 @@ pub mod files_helper;
 mod host;
 mod inputs;
 mod keeper;
+mod makings;
 pub mod mic;
 mod output;
 mod resample;
@@ -75,6 +76,7 @@ pub use ngfxe_app_proto::protocol::envelope::desktop::{
 };
 use ngfxe_app_proto::protocol::envelope::{drop_json, event_json};
 use ngfxe_app_proto::protocol::{Capability, Event};
+pub use ngfxe_app_proto::support::BuildProgress;
 pub use ngfxe_app_shell::native::folders::Roots;
 /// The registries' defaults a host gives its core ([`Options::images`]): ngfxe's registry's address, its keys.
 pub use ngfxe_app_shell::native::premade::Defaults as ImageDefaults;
@@ -87,6 +89,7 @@ pub use ngfxe_host::roots;
 pub use ngfxe_host_fetch::Trust;
 
 use self::core_thread::In;
+pub use self::makings::Makings;
 pub use ngfxe_app_shell::native::dialogs::{Ask, Brought, Dialogs, NoDialogs, Pick};
 
 /// The core thread's stack, bytes (the session's opening and the driver's slices are deep in an unoptimised build).
@@ -204,6 +207,9 @@ pub struct Options {
     /// or a sound taken in is kept in the data folder ([`Roots::images`], [`Roots::media`]) and goes with its row. Else
     /// it is used where it lies, and never deleted.
     pub owns_picks: bool,
+    /// The flash images being made, which outlive a page: a host that starts a core for each page gives all of them this
+    /// same list.
+    pub makings: Makings,
     /// Whose certificates HTTPS is trusted by: the system's store, or the list a host hands over whose system gives
     /// them another way.
     pub trust: Trust,
@@ -230,6 +236,7 @@ impl Options {
             sounds: None,
             resume: None,
             owns_picks: false,
+            makings: Makings::default(),
             trust: Trust::System,
         }
     }
