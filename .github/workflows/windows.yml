@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: MPL-2.0
+# windows: what of the gate only Windows can say and needs no phone's image, on GitHub's Windows machines. Started by
+# hand, on any branch (`gh workflow run windows.yml --ref BRANCH`), never by a push or a pull request:
+# - `crates`: the tests of the nine crates that talk to the system (files and folders, the registry, windows, devices,
+#   the desktop app's own). Those that need an image say so and are left out.
+# - `programs`: the gate's rows `desktop-studio` and `desktop-update`, which drive the firmware studio and the desktop
+#   app's update in WebView2, over the web build `web` makes on Linux as dev and a release do.
+# The gate's other rows of Windows need images, a microphone or a window in sight, and stay with a maintainer's computer.
+# No job here names an environment, holds a secret or may write anything; nothing is published.
+name: windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one run a commit: a second start waits for the first
+concurrency:
+  group: windows-${{ github.sha }}
+  cancel-in-progress: false
+
+# cargo's builds here run once on a fresh runner: no incremental data, and line tables alone for xtask's, enough for a
+# panic's place
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  crates:
+    name: the system's crates
+    if: vars.NGFXE_ACTIONS == 'on'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: the web workspace's packages (the scripts some tests run, and their licences)
+        shell: pwsh
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: the tests of the nine crates, in the gate's profile
+        shell: bash
+        run: >-
+          cargo test --locked --profile gate --no-fail-fast
+          -p ngfxe-app-driver -p ngfxe-app-shell -p ngfxe-app-files
+          -p ngfxe-host -p ngfxe-update -p ngfxe-hostlink
+          -p ngfxe-emu-factory -p ngfxe-fw-host -p ngfxe-desktop
+
+  web:
+    name: the web build
+    if: vars.NGFXE_ACTIONS == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      # the build's SHA-256 (.github/scripts/tree-sha256.sh): `programs` holds its download to it first
+      build: ${{ steps.files.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+      - uses: ./.github/actions/web-tools
+      - name: the app and the studio, built as the gate's row `web-build` builds them
+        run: cargo xtask web --out target/validate/web
+      - name: the build's files, by one SHA-256
+        id: files
+        run: |
+          sum=$(.github/scripts/tree-sha256.sh target/validate/web)
+          echo "the web build: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-build
+          path: target/validate/web
+          if-no-files-found: error
+          # a week: `programs` can be run again for that long
+          retention-days: 7
+
+  programs:
+    name: the desktop programs in WebView2
+    needs: web
+    if: vars.NGFXE_ACTIONS == 'on'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: the web workspace's packages (the scripts that drive the programs, and their licences for the notices)
+        shell: pwsh
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: the web build, where the gate's rows look for it
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-build
+          path: target/validate/web
+      - name: that build, held to its job's SHA-256
+        env:
+          WEB_SHA256: ${{ needs.web.outputs.build }}
+        shell: bash
+        run: |
+          .github/scripts/tree-sha256.sh "target/validate/web" "$WEB_SHA256"
+      - name: the rows desktop-studio and desktop-update -- both have to pass, a skipped one (no WebView2 on the machine) fails the job too
+        env:
+          NGFXE_GUI_PATH: always
+        shell: bash
+        run: |
+          cargo xtask validate --tier default --only desktop-studio,desktop-update | tee "$RUNNER_TEMP/rows.txt"
+          grep -qE '^validate: 2 passed, 0 failed, 0 skipped' "$RUNNER_TEMP/rows.txt" ||
+            { echo "::error::not both rows passed"; exit 1; }
+      # the rows' logs, where one failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: rows
+          path: target/validate/*.log
+          retention-days: 7

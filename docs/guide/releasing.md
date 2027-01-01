@@ -39,6 +39,14 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    is the row alone. Then make them anew on Windows, with the phones' images in `NGFXE_CACHE` and
    `rustup component add llvm-tools`: `cargo xtask counts make`, about half an hour on eight cores.
 
+   Some of the gate can only run on Windows. What of that needs no phone's image also runs on GitHub's Windows machines,
+   started by hand on any branch: the tests of the crates that talk to the system, and the rows `desktop-studio` and
+   `desktop-update` ([`windows.yml`](../../.github/workflows/windows.yml)).
+
+   ```sh
+   gh workflow run windows.yml --ref main
+   ```
+
 3. The version and the changelog are in the commit the tag will point at, never after.
 
    The release's version is:
