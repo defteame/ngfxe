@@ -50,7 +50,7 @@ use ngfxe_fw_core::{Error, Limits, NodeId, OpCtx};
 use ngfxe_fw_kb::languages::pack_language;
 use ngfxe_fw_proto::identify::LanguageFacts;
 
-use super::{WithoutTypeFile, beside, bytes, last_segment, top_level};
+use super::{WithoutTypeFile, beside, bytes, in_product_folder, is_dpc, last_segment, top_level};
 use crate::Session;
 use crate::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt_file};
 use crate::phoenix::FlashFile;
@@ -125,14 +125,20 @@ pub(super) struct Files {
 }
 
 impl Files {
-    /// The files of `root`'s package whose product-type file is `type_file`: the installation set's top level, or,
-    /// where `root` holds none (files unpacked into a folder, or the folder of a set that keeps the product's files
-    /// apart, as the 7610's keeps them in `RH-51/`, read at that folder: [`super::product_folder`]), the folder the
-    /// type file lies in.
-    pub(super) fn of(s: &Session, root: NodeId, type_file: &str, ctx: &OpCtx<'_>) -> Result<Files, Error> {
+    /// The files of `root`'s package for the product `designator`: the installation set's top level, or, where `root`
+    /// holds none (files unpacked into a folder, or the folder of a set that keeps the product's files apart, as the
+    /// 7610's keeps them in `RH-51/`, read at that folder), the product's folder
+    /// ([`super::product_folder_or`]).
+    pub(super) fn of(
+        s: &Session,
+        root: NodeId,
+        designator: &str,
+        without: WithoutTypeFile,
+        ctx: &OpCtx<'_>,
+    ) -> Result<Files, Error> {
         let top = top_level(s, root, ctx)?;
         if top.is_empty() {
-            return Files::over(s, beside(s, root, type_file, ctx)?, ctx);
+            return Files::over(s, in_product_folder(s, root, designator, without, ctx)?, ctx);
         }
         Files::over(s, top, ctx)
     }
@@ -141,10 +147,7 @@ impl Files {
     pub(super) fn over(s: &Session, top: Vec<(String, NodeId)>, ctx: &OpCtx<'_>) -> Result<Files, Error> {
         let mut all: Vec<(String, NodeId, Option<String>)> = top.iter().map(|(n, k)| (n.clone(), *k, None)).collect();
         for (n, k) in &top {
-            if n.len() > 4
-                && n.get(n.len().saturating_sub(4)..)
-                    .is_some_and(|x| x.eq_ignore_ascii_case(".dpc"))
-            {
+            if is_dpc(n) {
                 for m in s.children(*k, ctx)?.iter() {
                     let path = s.path_of(*m)?;
                     all.push((last_segment(path.as_str()).to_owned(), *m, Some(n.clone())));
@@ -160,6 +163,35 @@ impl Files {
             .iter()
             .find(|(n, _)| n.eq_ignore_ascii_case(want))
             .map(|(_, k)| *k)
+    }
+
+    /// The settings file named `want` (the product type's, a product code's): the folder's own, else a `.dpc`'s member
+    /// (the 3100's 05.91 keeps its type's there, the 6020's 04.80 its codes' too).
+    pub(super) fn settings(&self, want: &str) -> Option<NodeId> {
+        self.named(want).or_else(|| self.member(want).map(|(k, _)| k))
+    }
+
+    /// The product codes' files, `(code, node)` by code ascending: the folder's own, else the `.dpc`'s members; the
+    /// code of zeros left out.
+    fn codes(&self) -> Vec<(&str, NodeId)> {
+        let named = |own: bool| {
+            let files = self.all.iter().filter(move |(_, _, dpc)| dpc.is_none() == own);
+            files
+                .filter(|(n, _, _)| is_code_file_name(n))
+                .filter_map(|(n, k, _)| n.get(..7).map(|c| (c, *k)))
+                .filter(|(code, _)| *code != NO_CODE)
+        };
+        let mut out: Vec<(&str, NodeId)> = named(true).collect();
+        if out.is_empty() {
+            out = named(false).collect();
+        }
+        out.sort_unstable();
+        out
+    }
+
+    /// Whether a product code's file is among them.
+    pub(super) fn has_codes(&self) -> bool {
+        !self.codes().is_empty()
     }
 
     /// Any file named `want`, a `.dpc`'s member too, and the `.dpc` it lies in.
@@ -196,6 +228,8 @@ fn template_ids<'a>(template: &str, names: impl Iterator<Item = &'a str>) -> BTr
 #[derive(Clone, Default)]
 struct PackRead {
     window: bool,
+    /// A content image: a content laid at its own address, no window (the 3220's, the 6020's).
+    image: bool,
     /// A WD2 variant: an EKA1 extension ROM, read by its tree.
     extension: bool,
     letter: Option<String>,
@@ -256,6 +290,12 @@ fn read_pack(
                         ..PackRead::default()
                     },
                     _ => PackRead::default(),
+                };
+            }
+            Ok(f) if crate::set::is_content_image(f.model.role) => {
+                return PackRead {
+                    image: true,
+                    ..PackRead::default()
                 };
             }
             Ok(f) => f.bytes,
@@ -343,11 +383,10 @@ fn table(
     ctx: &OpCtx<'_>,
 ) -> Result<Table, Error> {
     let type_file = product_type_file_name(designator);
-    let files = Files::of(s, root, &type_file, ctx)?;
-    let product_type = match (files.named(&type_file), without.rules(designator)) {
+    let files = Files::of(s, root, designator, without, ctx)?;
+    let product_type = match (files.settings(&type_file), without.rules(designator)) {
         (Some(type_ini), _) => ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?,
-        // only the installation set's top: a folder of a package's files holds its product-type file to find it by
-        (None, Some(t)) if !top_level(s, root, ctx)?.is_empty() => t,
+        (None, Some(t)) if files.has_codes() => t,
         (None, _) => return Err(Error::NotFound),
     };
     let codes = codes_of(s, &files, &product_type)?;
@@ -366,16 +405,8 @@ fn codes_of(
     product_type: &ProductTypeIni,
 ) -> Result<Vec<(String, ProductCodeIni, FlashSet)>, Error> {
     let folder = files.folder();
-    let mut named: Vec<(&str, NodeId)> = files
-        .top
-        .iter()
-        .filter(|(n, _)| is_code_file_name(n))
-        .filter_map(|(n, k)| n.get(..7).map(|c| (c, *k)))
-        .filter(|(code, _)| *code != NO_CODE)
-        .collect();
-    named.sort_unstable();
     let mut codes = Vec::new();
-    for (code, node) in named {
+    for (code, node) in files.codes() {
         let Some(v) = ProductCodeIni::from_ini(&Ini::parse(&bytes(s, node)?)) else {
             continue;
         };
@@ -467,8 +498,8 @@ pub fn variants_beside(
     ctx: &OpCtx<'_>,
 ) -> Result<Vec<PackageVariant>, Error> {
     let type_file = product_type_file_name(designator);
-    let base = Files::of(s, core, &type_file, ctx)?;
-    let type_ini = base.named(&type_file).ok_or(Error::NotFound)?;
+    let base = Files::of(s, core, designator, WithoutTypeFile::Nothing, ctx)?;
+    let type_ini = base.settings(&type_file).ok_or(Error::NotFound)?;
     let product_type = ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?;
     let mut files = Files::over(s, beside(s, root, member, ctx)?, ctx)?;
     let own = files.folder();
@@ -591,7 +622,7 @@ fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVaria
             // no pack: the engine's files, each there where the set is complete
             true
         } else {
-            lang.window && (content.is_none() || cont.window)
+            lang.window && (content.is_none() || cont.window || cont.image)
         };
         out.push(PackageVariant {
             code: b.rows.first().map(|r| r.code.clone()),

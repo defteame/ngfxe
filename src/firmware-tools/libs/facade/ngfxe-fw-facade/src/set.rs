@@ -222,6 +222,13 @@ struct Flash {
     data: bool,
 }
 
+/// Whether a container of `role` is a content image: the FileManager's pages, the second type's among them. The 3220's
+/// early packages (3.30 to 3.37) begin theirs with a page of that type, and a phone's permanent memory is in no package
+/// \[C:fw\].
+pub(crate) fn is_content_image(role: FlashContent) -> bool {
+    matches!(role, FlashContent::ContentImage | FlashContent::PmmImage)
+}
+
 /// What a Phoenix container is.
 fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
     let plain = |what: What| Flash {
@@ -247,7 +254,7 @@ fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
                 Err(_) => other,
             })
         }
-        FlashContent::ContentImage => plain(What::ContentImage),
+        role if is_content_image(role) => plain(What::ContentImage),
         FlashContent::DataFile => match c.flash_cpu_bytes() {
             Ok((_, flat)) if crate::window::is_nai(&flat) => plain(What::Nai(nai_file(&flat))),
             _ => Flash {
@@ -266,7 +273,10 @@ fn main_image(c: &FlashFile) -> (MainImage, Option<DataCipher>) {
     }
     match decrypt_file(c, &DecryptOpts::default()) {
         Ok(dec) if checksum_closes(&dec.report) => {
-            let identity = ngfxe_fw_mcu::image_facts(&dec.plain).identity.ok();
+            // a TIKU image spells its designator field as its files are named (`RH12_28_-`)
+            let identity = ngfxe_fw_mcu::little_endian_identity(&dec.plain)
+                .unwrap_or_else(|| ngfxe_fw_mcu::image_facts(&dec.plain).identity)
+                .ok();
             (MainImage::of(&dec.plain, identity), dec.data_cipher())
         }
         Ok(_) => (MainImage::unread(None), None),

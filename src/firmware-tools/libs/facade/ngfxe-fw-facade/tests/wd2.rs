@@ -672,11 +672,24 @@ fn a_wd2_package_without_its_type_file_reads_by_the_wd2_rules() {
         (Some("XW01PE10001.C1"), Some("XW01PE10001.27"), Some("Region B")),
         "a code's flash set by the rules"
     );
-    // a folder of the files, read where the type file would lie, has nothing to find it by
+    // a folder of the files is found by the product its codes name, and read there
     let c = open(installer_in_folder(without), "folder.exe");
-    assert!(
-        read(c, package::WithoutTypeFile::Wd2Rules).unwrap().is_empty(),
+    assert_eq!(
+        read(c, package::WithoutTypeFile::Wd2Rules),
+        Err(Error::NotFound),
         "no codes at the set's top"
+    );
+    let folder = |rules| package::product_folder_or(&s, c, "XW-01", rules, &ctx).unwrap();
+    assert_eq!(
+        folder(package::WithoutTypeFile::Nothing),
+        None,
+        "no type file to find it by"
+    );
+    let folder = folder(package::WithoutTypeFile::Wd2Rules).expect("the codes' folder");
+    assert_eq!(
+        read(folder, package::WithoutTypeFile::Wd2Rules).unwrap(),
+        expected,
+        "the same table in its folder"
     );
 }
 

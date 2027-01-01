@@ -25,7 +25,7 @@
 use std::collections::VecDeque;
 
 use ngfxe_fmt_dp::ini::Ini;
-use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, product_type_file_name};
+use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, is_code_file_name, product_type_file_name};
 use ngfxe_fmt_dp::resolve::{VariantSelector, resolve};
 use ngfxe_fw_core::format::FormatRole;
 use ngfxe_fw_core::{Error, FormatId, NodeId, OpCtx, Source};
@@ -73,11 +73,16 @@ fn descends(s: &Session, n: NodeId, depth: usize, path: &str, ctx: &OpCtx<'_>) -
 /// # Errors
 /// [`Error::NotFound`] when no node has the name; what reading a node's path fails with.
 pub fn find(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<NodeId, Error> {
+    find_by(s, root, &|n, _| n.eq_ignore_ascii_case(name), ctx)
+}
+
+/// The first node under `root`, in [`find`]'s order, that `fits` takes by its name and itself.
+fn find_by(s: &Session, root: NodeId, fits: &dyn Fn(&str, NodeId) -> bool, ctx: &OpCtx<'_>) -> Result<NodeId, Error> {
     let mut q = VecDeque::from([(root, 0usize)]);
     while let Some((n, depth)) = q.pop_front() {
         let path = s.path_of(n)?;
         let path = path.as_str();
-        if depth > 0 && last_segment(path).eq_ignore_ascii_case(name) {
+        if depth > 0 && fits(last_segment(path), n) {
             return Ok(n);
         }
         if depth > MAX_DEPTH || !descends(s, n, depth, path, ctx) {
@@ -125,16 +130,7 @@ pub fn top_level(s: &Session, root: NodeId, ctx: &OpCtx<'_>) -> Result<Vec<(Stri
         Err(Error::NotFound) => return Ok(Vec::new()),
         Err(e) => return Err(e),
     };
-    let mut out = Vec::new();
-    for k in s.children(set, ctx)?.iter() {
-        let node = s.node(*k)?;
-        if node.source.is_none() {
-            continue;
-        }
-        let path = s.path_of(*k)?;
-        out.push((last_segment(path.as_str()).to_owned(), *k));
-    }
-    Ok(out)
+    listed(s, set, ctx)
 }
 
 /// The files that lie beside the member `name` (ASCII case-insensitive, found as [`find`] finds it) under `root`,
@@ -149,6 +145,92 @@ pub fn beside(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<
     let Some(folder) = folder_of(s, root, name, ctx)? else {
         return Ok(Vec::new());
     };
+    listed(s, folder, ctx)
+}
+
+/// The name of the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`).
+#[must_use]
+pub fn type_file_name(designator: &str) -> String {
+    product_type_file_name(designator)
+}
+
+/// The folder under `root` that holds the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`). An early
+/// package's installation set keeps the product's files in a folder of their own, beside the installer's; [`variants()`]
+/// read at that folder reads their table. Where the type file is a member of the solid `.dpc`, it is the `.dpc`'s
+/// folder, where the product codes' files lie \[C:fw: the 3100's 05.91, the 6020's 04.10\]. `None` when no node is named
+/// so.
+///
+/// # Errors
+/// What walking the package fails with.
+pub fn product_folder(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
+    product_folder_or(s, root, designator, WithoutTypeFile::Nothing, ctx)
+}
+
+/// [`product_folder`]; where no product-type file is there and `without` names rules for such a package, the folder of
+/// the first product code's file whose `[ProductInfo] ProductType` is the designator: an operator's package may leave
+/// the type file out, its codes naming their files whole \[C:fw: the 6600's 3.44.1, the 7610's 4.0437.4\].
+///
+/// # Errors
+/// As [`product_folder`].
+pub fn product_folder_or(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    without: WithoutTypeFile,
+    ctx: &OpCtx<'_>,
+) -> Result<Option<NodeId>, Error> {
+    let by_type = folder_of(s, root, &product_type_file_name(designator), ctx)?;
+    let folder = match by_type {
+        Some(f) => f,
+        None if without == WithoutTypeFile::Nothing => return Ok(None),
+        None => {
+            let of_product = |name: &str, n: NodeId| {
+                is_code_file_name(name)
+                    && bytes(s, n).is_ok_and(|b| {
+                        ProductCodeIni::from_ini(&Ini::parse(&b))
+                            .and_then(|v| v.product_type)
+                            .is_some_and(|t| t.eq_ignore_ascii_case(designator))
+                    })
+            };
+            match find_by(s, root, &of_product, ctx) {
+                Ok(n) => match s.node(n)?.parent {
+                    Some(f) => f,
+                    None => return Ok(None),
+                },
+                Err(Error::NotFound) => return Ok(None),
+                Err(e) => return Err(e),
+            }
+        }
+    };
+    if folder != root && is_dpc(last_segment(s.path_of(folder)?.as_str())) {
+        return Ok(s.node(folder)?.parent);
+    }
+    Ok(Some(folder))
+}
+
+/// The files of [`product_folder_or`]'s folder, none where there is none.
+fn in_product_folder(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    without: WithoutTypeFile,
+    ctx: &OpCtx<'_>,
+) -> Result<Vec<(String, NodeId)>, Error> {
+    product_folder_or(s, root, designator, without, ctx)?.map_or_else(|| Ok(Vec::new()), |f| listed(s, f, ctx))
+}
+
+/// The directory the member `name` (found as [`find`] finds it) lies in: what [`beside`] lists. `None` when no node has
+/// the name.
+fn folder_of(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
+    match find(s, root, name, ctx) {
+        Ok(n) => Ok(s.node(n)?.parent),
+        Err(Error::NotFound) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// The files with bytes directly in the directory `folder`, `(name, node)` in its order.
+fn listed(s: &Session, folder: NodeId, ctx: &OpCtx<'_>) -> Result<Vec<(String, NodeId)>, Error> {
     let mut out = Vec::new();
     for k in s.children(folder, ctx)?.iter() {
         let node = s.node(*k)?;
@@ -161,30 +243,10 @@ pub fn beside(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<
     Ok(out)
 }
 
-/// The name of the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`).
-#[must_use]
-pub fn type_file_name(designator: &str) -> String {
-    product_type_file_name(designator)
-}
-
-/// The folder under `root` that holds the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`). An early
-/// package's installation set keeps the product's files in a folder of their own, beside the installer's; [`variants()`]
-/// read at that folder reads their table. `None` when no node is named so.
-///
-/// # Errors
-/// What walking the package fails with.
-pub fn product_folder(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
-    folder_of(s, root, &product_type_file_name(designator), ctx)
-}
-
-/// The directory the member `name` (found as [`find`] finds it) lies in: what [`beside`] lists. `None` when no node has
-/// the name.
-fn folder_of(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
-    match find(s, root, name, ctx) {
-        Ok(n) => Ok(s.node(n)?.parent),
-        Err(Error::NotFound) => Ok(None),
-        Err(e) => Err(e),
-    }
+/// Whether a file's name `name` is a solid archive's of a package (`flashfiles.dpc`, `archive.dpc`).
+pub(crate) fn is_dpc(name: &str) -> bool {
+    let tail = name.len().checked_sub(4).filter(|n| *n > 0).and_then(|n| name.get(n..));
+    tail.is_some_and(|x| x.eq_ignore_ascii_case(".dpc"))
 }
 
 /// What a package flashes for one product (code), as [`flash_set`] reads it.
@@ -244,8 +306,8 @@ impl WithoutTypeFile {
     }
 }
 
-/// [`flash_set`], with the rules `without` names where the installation set holds no product-type file of the
-/// designator (as [`variants_or`]).
+/// [`flash_set`], with the rules `without` names where the package holds no product-type file of the designator (as
+/// [`variants_or`]).
 ///
 /// # Errors
 /// As [`flash_set`].
@@ -259,13 +321,13 @@ pub fn flash_set_or(
 ) -> Result<FlashFiles, Error> {
     // the folder's files, then the members of each solid .dpc among them
     let type_file = product_type_file_name(designator);
-    let files = Files::of(s, root, &type_file, ctx)?;
-    let t = match (files.named(&type_file), without.rules(designator)) {
+    let files = Files::of(s, root, designator, without, ctx)?;
+    let t = match (files.settings(&type_file), without.rules(designator)) {
         (Some(type_ini), _) => ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?,
-        (None, Some(t)) if !top_level(s, root, ctx)?.is_empty() => t,
+        (None, Some(t)) if files.has_codes() => t,
         (None, _) => return Err(Error::NotFound),
     };
-    let v = match code.and_then(|c| files.named(&format!("{c}.ini"))) {
+    let v = match code.and_then(|c| files.settings(&format!("{c}.ini"))) {
         Some(k) => ProductCodeIni::from_ini(&Ini::parse(&bytes(s, k)?)),
         None => None,
     };

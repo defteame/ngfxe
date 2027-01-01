@@ -465,11 +465,11 @@ fn clipped(pieces: Vec<(u32, Range<u64>)>, len: u64) -> Vec<Piece> {
 /// extension ROM.
 ///
 /// It applies to an EKA1 `TRomHeader` at [`wd2::ROM_BASE`] heading a boot block with Nokia's digest table (its core
-/// entry) and one boot memory map (the 7610's, 3230's and 6260's cores \[C:fw\]): the ROM's virtual space, from
-/// `iRomBase` for `iRomSize` bytes or as far as the map's flash rows reach, laid by the map, each piece clipped to the
-/// flash space. Where a core carries several maps (the 6600's, 3650's and N-Gage QD's), which one the boot takes is
-/// \[U\] (`ngfxe_fw_mcu::wd2`), and the rule does not apply. The extension is where entry 0 lies, whole inside the
-/// space and past the core ROM's own extent, as an extension ROM extends its core \[C:fw: the 7610's from
+/// entry) and a boot memory map: the ROM's virtual space, from `iRomBase` for `iRomSize` bytes or as far as the map's
+/// flash rows reach, laid by the map, each piece clipped to the flash space. Where a core carries several maps (the
+/// 6600's up to 3.49.2, the 3650's, the N-Gage QD's \[C:fw\]), the map is the one its digest table's core entry lies
+/// whole in ([`wd2::rom_map`]), which is the range the boot checks. The extension is where entry 0 lies, whole inside
+/// the space and past the core ROM's own extent, as an extension ROM extends its core \[C:fw: the 7610's from
 /// `0x51A00000`, past `iRomSize`\]. `None` for a ROM dump ([`is_dump`]), which holds the ROM's virtual space, and for
 /// every other image; each is read as one run.
 #[must_use]
@@ -480,11 +480,7 @@ pub fn rom_layout(head: &[u8], len: u64) -> Option<RomLayout> {
     let h = RomHeader::parse(head).filter(|h| h.kernel == Kernel::Eka1 && h.base == wd2::ROM_BASE)?;
     let table = wd2::digests(head)?;
     table.iter().find(|d| d.entry == CORE_ENTRY)?;
-    let mut maps = wd2::boot_maps(head);
-    if maps.len() != 1 {
-        return None;
-    }
-    let map = maps.pop()?;
+    let map = wd2::rom_map(head, len)?;
     let extent = u64::from(h.size).min(map.rom_len());
     let rom_end = u64::from(h.base).checked_add(extent)?;
     let last = u32::try_from(rom_end.checked_sub(1)?).ok()?;
@@ -678,7 +674,7 @@ fn tree(map: &wd2::BootMap, vm: &VMem<'_>, base: u32, root: u32, image: &[u8]) -
 /// The ROM drive of `flash`, a WD2 flash space from address 0 as the CPU reads it (a core laid with its variant,
 /// [`lay`]; a die's NOR dies at their bases): the core ROM's tree through its boot memory map, and the tree of the
 /// extension ROM digest entry 0 places, when one is there ([`Drive`]). `None` where the rule of [`rom_layout`] does not
-/// apply (no EKA1 core ROM at [`wd2::ROM_BASE`] heading a boot block with Nokia's digest table and one boot memory map).
+/// apply (no EKA1 core ROM at [`wd2::ROM_BASE`] heading a boot block with Nokia's digest table and a boot memory map).
 ///
 /// # Errors
 /// What reading `flash` fails with; a buffer the host cannot hold ([`Error::NoMem`]).
@@ -688,8 +684,7 @@ pub fn drive(flash: &dyn ReadAt) -> Result<Option<Drive>, Error> {
     let (Some(layout), Some(h)) = (rom_layout(&head, len), RomHeader::parse(&head)) else {
         return Ok(None);
     };
-    let mut maps = wd2::boot_maps(&head);
-    let Some(map) = maps.pop() else {
+    let Some(map) = wd2::rom_map(&head, len) else {
         return Ok(None);
     };
     let core_image = virtual_space(flash, &layout.rom)?;
