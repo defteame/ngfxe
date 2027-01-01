@@ -61,13 +61,14 @@ const REPORT_MS = 500;
  *  less than the driver's quarter (`STEADY_BAND_PCT`), for a row tells the fill at its end, not at its lowest. */
 const OUT_OF_BAND = 0.2;
 /** The driver's rows (`TraceRow`, a tenth of a second each) as the core's reports bring them, `window.__rows`: each
- *  row's end and the sound handed out in it, ms. A report holds three seconds of them, and a page in the background
- *  still looks once a second. */
+ *  row's end, the sound handed out in it, what the page's output held as it said last, and how far the machine was behind
+ *  at most in the row and at its end, ms. A report holds three seconds of them, and a page in the background still looks
+ *  once a second. */
 const ROWS = `(() => {
   const rows = (window.__rows = []);
   setInterval(() => {
     for (const r of window.__ngfxe?.state?.()?.core?.stats?.rows ?? [])
-      if (!(r.t / 1000 <= rows.at(-1)?.[0])) rows.push([r.t / 1000, r.pcm / 16]);
+      if (!(r.t / 1000 <= rows.at(-1)?.[0])) rows.push([r.t, r.pcm * 62.5, r.fill * 62.5, r.late_max, r.lag].map((us) => us / 1000));
   }, 250);
 })();`;
 
@@ -79,6 +80,42 @@ export function outOfBand(rows, at, ms) {
   const fills = near.slice(1).map(([t, sound], i) => (fill += sound - (t - near[i][0])));
   const usual = fills.toSorted((a, b) => a - b)[fills.length >> 1];
   return fills.some((f) => Math.abs(f - usual) >= ms * OUT_OF_BAND);
+}
+
+/** What the driver said of the sound in the ten seconds before a wait at `at`, for the record: its gaps, each with its
+ *  kind, and from its `rows` how far what was queued went under and over its middle value at their ends, how far under at
+ *  most within one, the longest row, the least and the most the page's output held, and how far the machine was behind at
+ *  most, ms.
+ *
+ *  `outOfBand` can't see a stop that begins and ends within one row: the sound made up in it hides it. The driver lets
+ *  the sound queue then too, so a wait that isn't due by the rows, with `within` far under `under`, had that reason. */
+export function beforeWait(rows, gaps, at) {
+  const since = at - KEPT_UP_MS - REPORT_MS;
+  const near = rows.filter(([t]) => t >= since && t <= at);
+  const told = gaps
+    .filter(([t, ms]) => t + ms >= since && t <= at + REPORT_MS)
+    .map(([t, ms, kind]) => [t - at, ms, kind].map(Math.round));
+  if (near.length < 2) return { rows: near.length, gaps: told };
+  let fill = 0;
+  const [ends, lows, lengths] = [[], [], []];
+  for (const [i, [t, sound]] of near.slice(1).entries()) {
+    lengths.push(t - near[i][0]);
+    lows.push(fill - lengths.at(-1));
+    fill += sound - lengths.at(-1);
+    ends.push(fill);
+  }
+  const usual = ends.toSorted((a, b) => a - b)[ends.length >> 1];
+  const of = (n) => near.map((row) => row[n] ?? 0);
+  return {
+    rows: near.length,
+    gaps: told,
+    under: Math.round(Math.min(...ends) - usual),
+    over: Math.round(Math.max(...ends) - usual),
+    within: Math.round(Math.min(...lows) - usual),
+    longest: Math.round(Math.max(...lengths)),
+    held: [Math.min(...of(2)), Math.max(...of(2))].map(Math.round),
+    behind: Math.round(Math.max(...of(3), ...of(4))),
+  };
 }
 
 /** The scenes, over e2e.mjs's helpers: its page (`page`), waits and readings, the sound tap's script, the run's options
@@ -384,7 +421,8 @@ export function soundScenes({ page, stillScreen, soundGoes, fingerTap, toStation
    *  the phone's time they began at (`phone_ms`) and the sound held at their end (`held_ms`); measured once more only
    *  where the context plays on and the tune was too quiet to judge by. `queued_ms`: how long the sound waited for its
    *  queue since; `due_wait`: whether it had to, the driver's model of the ring having run dry or trimmed a burst in
-   *  the ten seconds before, or the queue it held having been out of its band (`outOfBand`); `null`: no wait. */
+   *  the ten seconds before, or the queue it held having been out of its band (`outOfBand`); `null`: no wait.
+   *  `before_wait`: what the driver said before each wait (`beforeWait`). */
   async function stationAgain(p, gaps) {
     const seen = Math.max(0, ...gaps.map(([t]) => t));
     const tries = [];
@@ -411,6 +449,7 @@ export function soundScenes({ page, stillScreen, soundGoes, fingerTap, toStation
                     t + ms >= at - KEPT_UP_MS - REPORT_MS,
                 ),
             );
+      m.before_wait = waits.map(([at]) => beforeWait(rows, now, at));
       tries.push(m);
       if (tries.length === 2 || judged(m) || !playsOn(m)) return tries;
     }
