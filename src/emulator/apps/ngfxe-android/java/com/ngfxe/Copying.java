@@ -16,6 +16,9 @@ final class Copying {
   /** Room that is left free on the device beside what is copied, bytes. */
   private static final long SPARE = 64L << 20;
 
+  /** What is said where that is not there. */
+  static final String NO_ROOM = "There is not enough room on this device.";
+
   /** How often a job says how far it is. */
   private static final long SAY_NS = 200_000_000L;
 
@@ -76,7 +79,7 @@ final class Copying {
     File there = at.getAbsoluteFile();
     while (!there.exists() && there.getParentFile() != null) there = there.getParentFile();
     if (bytes + SPARE > there.getUsableSpace()) {
-      throw new IOException("There is not enough room on this device.");
+      throw new IOException(NO_ROOM);
     }
   }
 }

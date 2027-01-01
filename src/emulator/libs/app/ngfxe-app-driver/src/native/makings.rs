@@ -22,6 +22,7 @@ use ngfxe_app_shell::native::folders;
 use ngfxe_emu_factory::Progress;
 use ngfxe_emu_factory::personal::Built;
 
+use super::copies::remove;
 use super::core_thread::In;
 use super::core_thread::kept_images::KeptImages;
 
@@ -307,25 +308,6 @@ fn end(cancelled: bool, made: &Made) -> BuildProgress {
         Err(_) if cancelled => BuildProgress::Cancelled,
         Err(why) => BuildProgress::Failed { why: why.clone() },
     }
-}
-
-/// Deletes copies made for the app, files or whole folders, each with the folder it lay in where that is empty then.
-fn remove(copies: Vec<PathBuf>) {
-    if copies.is_empty() {
-        return;
-    }
-    let all = move || {
-        for at in &copies {
-            let _ = if at.is_dir() {
-                std::fs::remove_dir_all(at)
-            } else {
-                std::fs::remove_file(at)
-            };
-            let _ = at.parent().map(std::fs::remove_dir);
-        }
-    };
-    // a folder of hundreds of files takes a while: not on a thread that draws a phone
-    let _ = std::thread::Builder::new().name("ngfxe-copies".to_owned()).spawn(all);
 }
 
 #[cfg(test)]

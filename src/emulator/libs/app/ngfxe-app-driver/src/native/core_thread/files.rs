@@ -64,7 +64,8 @@ use super::{Core, In, Pace};
 use crate::exported::{self, Taken};
 use crate::image_export;
 use crate::native::blob_message;
-use ngfxe_app_shell::native::dialogs::{Ask, written_by};
+use crate::native::copies::Copies;
+use ngfxe_app_shell::native::dialogs::{Ask, Pick, written_by};
 
 /// What a dialog was asked for.
 pub(in crate::native) enum Asked {
@@ -241,6 +242,8 @@ pub(in crate::native) struct Import {
     /// Each medium picked beside an image (the 6230's NAND beside its NOR), and that image: left out with it, for its
     /// reason, where it is.
     beside: Vec<(PathBuf, PathBuf)>,
+    /// The copies made for the app among them.
+    copies: Copies,
 }
 
 /// `file`, the app's own copy of what was picked, and the files `with` it, taken into a new folder of `under`: where it is
@@ -253,7 +256,7 @@ fn kept_apart(under: &Path, file: &Path, with: &[&Path]) -> Result<PathBuf, Stri
     let taken = std::fs::create_dir_all(&fresh).and_then(|()| {
         std::iter::once(&file).chain(with).try_for_each(|f| {
             let to = fresh.join(name_of(f));
-            // one disk as a rule: a new name. Else a copy, and the shell clears what it copied for us
+            // one disk as a rule: a new name. Else a copy, and the one picked goes with the others (`Copies`)
             std::fs::rename(f, &to).or_else(|_| std::fs::copy(f, &to).map(|_| ()))
         })
     });
@@ -608,11 +611,15 @@ impl Core {
         }
         self.asking = true;
         let (dialogs, me, req) = (std::sync::Arc::clone(&self.dialogs), self.me.clone(), self.serving);
+        let owns = self.owns_picks;
         let spawned = std::thread::Builder::new()
             .name("ngfxe-dialog".to_owned())
             .spawn(move || {
                 let paths = dialogs.ask(&ask);
-                let _ = me.send(In::Answered(asked, paths, req));
+                // a place to write is the dialogs' own to clear (`Dialogs::written`, `Dialogs::dropped`)
+                let read = owns && matches!(ask.pick, Pick::File | Pick::Files | Pick::Folder);
+                let copies = Copies::of(read, &paths);
+                let _ = me.send(In::Answered(asked, paths, copies, req));
             });
         if spawned.is_err() {
             self.asking = false;
@@ -638,15 +645,16 @@ impl Core {
         self.ask(Asked::For(what, folder), Ask::of(what, dir));
     }
 
-    /// A dialog's answer: what was picked taken in, or *Export phone instance*'s zip written.
-    pub(super) fn answered(&mut self, asked: Asked, paths: Vec<PathBuf>) {
+    /// A dialog's answer: what was picked taken in, or *Export phone instance*'s zip written. Whoever reads a file later
+    /// than now keeps `copies`.
+    pub(super) fn answered(&mut self, asked: Asked, paths: Vec<PathBuf>, copies: &Copies) {
         match asked {
             Asked::Export { name, dir, history } => {
                 self.write_export(name, dir, history, paths.into_iter().next());
             }
             Asked::ExportImage { name, from } => self.write_image(name, from, paths.into_iter().next()),
-            Asked::Card(from, mb) => self.card_of(from, mb, paths),
-            Asked::CardFiles => self.card_files_picked(paths),
+            Asked::Card(from, mb) => self.card_of(from, mb, paths, copies),
+            Asked::CardFiles => self.card_files_picked(paths, copies),
             Asked::SaveCard { name, card } => self.write_card(name, card, paths.into_iter().next()),
             Asked::ExportSkin { name, package } => self.write_skin(name, &package, paths.into_iter().next()),
             Asked::SaveCopy { name, from } => self.write_copy(name, from, paths.into_iter().next()),
@@ -656,7 +664,7 @@ impl Core {
             }
             // a dialog given up answers nothing
             Asked::For(..) if paths.is_empty() => {}
-            Asked::For(PickFor::Images | PickFor::Folder | PickFor::Instance, _) => self.import(&paths),
+            Asked::For(PickFor::Images | PickFor::Folder | PickFor::Instance, _) => self.import(&paths, copies),
             Asked::For(PickFor::Camera, _) => self.picked_input(ImportFor::Camera, &paths[0]),
             Asked::For(PickFor::Mic, _) => self.picked_input(ImportFor::Mic, &paths[0]),
             Asked::For(PickFor::Snapshot, _) => {
@@ -675,7 +683,7 @@ impl Core {
                 self.skins_changed(report);
             }
             // a firmware package's files, or its folder, for a build: identified
-            Asked::For(PickFor::Firmware | PickFor::FirmwareFolder, _) => self.firmware_files(paths),
+            Asked::For(PickFor::Firmware | PickFor::FirmwareFolder, _) => self.firmware_files(paths, copies.clone()),
         }
     }
 
@@ -706,6 +714,7 @@ impl Core {
     /// including files in folders. Otherwise each file goes by its own type so firmware still reaches the library. Skins
     /// always go to the skin importer.
     pub(super) fn drop_paths(&mut self, paths: Vec<PathBuf>) {
+        let copies = Copies::of(self.owns_picks, &paths);
         let (mut skins, mut content, mut firmware, mut package, mut archives) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         if self
@@ -725,7 +734,7 @@ impl Core {
                 self.skins_changed(report);
             }
             if !content.is_empty() {
-                self.dropped_content(content);
+                self.dropped_content(content, &copies);
             }
             return;
         }
@@ -741,17 +750,17 @@ impl Core {
         // a package's files for a build: identified off this thread and answered as the build picker's are; an archive
         // likewise told by what it holds, the list taking one that holds no package (an exported instance)
         if !package.is_empty() || !archives.is_empty() {
-            self.offer(package, archives);
+            self.offer(package, archives, copies.clone());
         }
         if !skins.is_empty() {
             let report = self.install_skins(&skins);
             self.skins_changed(report);
         }
         if !firmware.is_empty() {
-            self.import(&firmware);
+            self.import(&firmware, &copies);
         }
         if !content.is_empty() {
-            self.dropped_content(content);
+            self.dropped_content(content, &copies);
         }
     }
 
@@ -759,12 +768,12 @@ impl Core {
     /// by its card (kept for the page's `Command::CardAdd`, which switches a running phone off and on again for it, the
     /// person asked), else installed, into the folder shown where there is one: a folder of the card too, where a link reaches
     /// the phone's drives.
-    fn dropped_content(&mut self, content: Vec<PathBuf>) {
+    fn dropped_content(&mut self, content: Vec<PathBuf>, copies: &Copies) {
         let folder = self.drop_into.clone();
         let reached = self.phone.as_ref().is_some_and(|p| p.face().abilities.drives);
         match folder {
             f if self.drop_on_card || (!reached && f.as_ref().is_some_and(|f| f.card)) => {
-                self.card_files = content;
+                self.card_files = (content, copies.clone());
                 self.post(&Event::CardFiles {
                     folder: f.filter(|f| f.card),
                 });
@@ -786,8 +795,11 @@ impl Core {
     /// folder's image-named file, a die cache's die) is first judged from its bytes (`ngfxe_app_shell::intake`) on its
     /// own thread ([`In::Judged`]); the report follows ([`Core::judged`]). A skin picked as an image is imported as a
     /// skin.
-    pub(super) fn import(&mut self, paths: &[PathBuf]) {
-        let mut work = Import::default();
+    pub(super) fn import(&mut self, paths: &[PathBuf], copies: &Copies) {
+        let mut work = Import {
+            copies: copies.clone(),
+            ..Import::default()
+        };
         let mut skins = false;
         // a medium beside a file picked with it (the 6230's NAND beside its NOR, in the same folder): never judged on
         // its own; it stays beside its image, where a session reads it, or is left out with it
@@ -855,12 +867,13 @@ impl Core {
             judge,
             folders,
             beside,
+            copies: _copies,
         } = work;
         let mut media = 0;
         for ((p, name, _), verdict) in judge.iter().zip(verdicts) {
             match verdict {
                 Ok(()) => {
-                    let path = match self.kept_image(p, &beside) {
+                    let path = match self.kept_image(p) {
                         Ok(at) => at.display().to_string(),
                         Err(e) => {
                             report.left_out.push(LeftOut::new(name.clone(), e));
@@ -908,9 +921,10 @@ impl Core {
         self.imported(report);
     }
 
-    /// Where an image taken in is from now on, with what was picked `beside` it: where it lies, or, the app's own copy
-    /// ([`super::super::Options::owns_picks`]), in a folder it keeps, the one before it where it was taken in already.
-    fn kept_image(&self, p: &Path, beside: &[(PathBuf, PathBuf)]) -> Result<PathBuf, String> {
+    /// Where an image taken in is from now on: where it lies, or, the app's own copy
+    /// ([`super::super::Options::owns_picks`]), in a folder it keeps, with the media that lie beside it, picked with it or
+    /// in its folder; the one before it where it was taken in already.
+    fn kept_image(&self, p: &Path) -> Result<PathBuf, String> {
         if !self.owns_picks {
             return Ok(p.to_owned());
         }
@@ -918,11 +932,14 @@ impl Core {
         if let Some(at) = same_image(&own, p) {
             return Ok(at);
         }
-        let with: Vec<&Path> = beside
+        // a session reads them from there
+        let at = p.display().to_string();
+        let media: Vec<PathBuf> = layout::MEDIA_BESIDE_IMAGE
             .iter()
-            .filter(|(_, i)| i == p)
-            .map(|(m, _)| m.as_path())
+            .map(|slot| PathBuf::from(ngfxe_emu_session::open::media::beside(&at, slot)))
+            .filter(|m| m.is_file())
             .collect();
+        let with: Vec<&Path> = media.iter().map(PathBuf::as_path).collect();
         kept_apart(&own, p, &with)
     }
 

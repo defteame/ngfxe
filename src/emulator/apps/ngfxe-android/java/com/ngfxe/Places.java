@@ -208,10 +208,14 @@ final class Places {
     }
   }
 
+  /** Whether `e` says that the device filled up under what was written. */
+  static boolean full(Exception e) {
+    return e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.ENOSPC;
+  }
+
   private String why(Exception e) {
     if (e instanceof Copying.Stopped) return "it was stopped";
-    boolean full = e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.ENOSPC;
-    if (full || here.getUsableSpace() < FULL) return NO_ROOM;
+    if (full(e) || here.getUsableSpace() < FULL) return NO_ROOM;
     // such a one names a path, which is no word for a person
     return e.getMessage() == null || e instanceof FileNotFoundException ? REFUSED : e.getMessage();
   }

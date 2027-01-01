@@ -49,6 +49,7 @@
 )]
 
 mod audio;
+mod copies;
 mod core_thread;
 pub mod devices;
 pub mod files_helper;
@@ -207,9 +208,10 @@ pub struct Options {
     /// ends programs without asking: the phone goes on from it at the next start. None: a phone starts from its kept
     /// memory, as after its *Stop*.
     pub resume: Option<std::time::Duration>,
-    /// What [`Options::dialogs`] answers with are copies made for the app, not the person's own files: an image, a picture
-    /// or a sound taken in is kept in the data folder ([`Roots::images`], [`Roots::media`]) and goes with its row. Else
-    /// it is used where it lies, and never deleted.
+    /// What [`Options::dialogs`] answers with, and what [`NativeCore::dropped`] is given, are copies made for the app, not
+    /// the person's own files: the core deletes each once it has read it, and an image, a picture or a sound taken in is
+    /// kept in the data folder ([`Roots::images`], [`Roots::media`]) and goes with its row. Else it is used where it lies,
+    /// and never deleted.
     pub owns_picks: bool,
     /// The flash images being made, which outlive a page: a host that starts a core for each page gives all of them this
     /// same list.

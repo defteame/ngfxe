@@ -31,6 +31,7 @@ use ngfxe_host::files;
 use super::files::name_of;
 use super::{Core, In};
 use crate::native::Makings;
+use crate::native::copies::Copies;
 use crate::native::makings::{Made, READING};
 
 /// A factory host over a die cache on disk: reports the stages a build reaches as `build` events and checks the cancel
@@ -156,11 +157,16 @@ const GIVEN_BYTES: u64 = if cfg!(target_os = "android") {
 
 /// A file given for a build, whole; refused before it is read where it would make the `had` bytes more than `most`.
 fn read(p: &Path, had: u64, most: u64) -> Result<Vec<u8>, String> {
-    let size = std::fs::metadata(p).map_err(|e| e.to_string())?.len();
+    let unread = |e: std::io::Error| match e.kind() {
+        // a picker's copy that the system cleared when it was short of room, or a person's file moved since
+        std::io::ErrorKind::NotFound => "it is not there any more: choose the files again".to_owned(),
+        _ => e.to_string(),
+    };
+    let size = std::fs::metadata(p).map_err(unread)?.len();
     if had.saturating_add(size) > most {
         return Err(format!("more than {} MB, larger than a firmware package", most >> 20));
     }
-    std::fs::read(p).map_err(|e| e.to_string())
+    std::fs::read(p).map_err(unread)
 }
 
 /// The files a build is given (files, and folders read whole), each by its name; a folder's by their paths under the
@@ -296,14 +302,14 @@ fn why(e: &FactoryError) -> String {
 
 impl Core {
     /// `Command::FirmwareFiles` (and the files picked): identified on a thread, told as `firmware_files`.
-    pub(super) fn firmware_files(&self, paths: Vec<PathBuf>) {
-        self.offer(paths, Vec::new());
+    pub(super) fn firmware_files(&self, paths: Vec<PathBuf>, copies: Copies) {
+        self.offer(paths, Vec::new(), copies);
     }
 
     /// Files offered for a build and dropped archives, identified on a thread: the files reported as `firmware_files`;
     /// an archive holding an installer or a package's files reported with them, one holding none (an exported instance)
-    /// taken into the list as a drop is.
-    pub(super) fn offer(&self, paths: Vec<PathBuf>, archives: Vec<PathBuf>) {
+    /// taken into the list as a drop is. `copies`: those among them that are the app's own.
+    pub(super) fn offer(&self, paths: Vec<PathBuf>, archives: Vec<PathBuf>, copies: Copies) {
         let me = self.me.clone();
         let reading = self.makings.reading();
         let spawned = std::thread::Builder::new()
@@ -320,7 +326,7 @@ impl Core {
                         others.push(a);
                     }
                 }
-                let _ = me.send(In::Offered(files, others));
+                let _ = me.send(In::Offered(files, others, copies));
             });
         if let Err(e) = spawned {
             self.post(&Event::FirmwareFiles { files: Vec::new() });
@@ -536,5 +542,8 @@ mod tests {
         assert!(read(&a, 1, 6).is_err_and(|e| e.contains("larger than a firmware package")));
         assert_eq!(folder_files(dir.path(), 11).map(|x| x.len()), Ok(2));
         assert!(folder_files(dir.path(), 10).is_err());
+        // a picker's copy that is gone by now
+        let gone = dir.path().join("gone.exe");
+        assert!(read(&gone, 0, 6).is_err_and(|e| e.ends_with("choose the files again")));
     }
 }

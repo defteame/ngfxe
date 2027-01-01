@@ -47,6 +47,7 @@ pub(super) use self::capture::HostDevices;
 use self::files::Asked;
 use self::images::Images;
 pub(super) use self::phone_files::asked_of as files_asked_of;
+use super::copies::Copies;
 use super::files_helper::What;
 use super::host::{Display, Services};
 use super::keeper::Keeper;
@@ -65,8 +66,9 @@ pub(super) enum In {
     Envelope(String),
     /// A scan's findings.
     Scanned(Box<Scanned>),
-    /// A dialog's answer: what it was for, the paths chosen (none: given up), and the request it answers (its id).
-    Answered(Asked, Vec<PathBuf>, Option<u32>),
+    /// A dialog's answer: what it was for, the paths chosen (none: given up), which are copies made for the app where the
+    /// host's dialogs make some, and the request it answers (its id).
+    Answered(Asked, Vec<PathBuf>, Copies, Option<u32>),
     /// *Export phone instance*'s zip written, or why not (its name, the path), and the request it answers.
     Exported(String, Result<String, String>, Option<u32>),
     /// *Export flash image…*'s files written (where, and the files beside it), or why not, and the request it answers.
@@ -88,9 +90,9 @@ pub(super) enum In {
     Drag(Option<Vec<PathBuf>>),
     /// The shell's window was asked to close while a phone ran: the page asked, if one still runs.
     CloseAsked,
-    /// Files offered for a build, identified on their thread, and the dropped archives that hold no package's files
-    /// (the list takes them).
-    Offered(Vec<ngfxe_app_proto::support::FirmwareFile>, Vec<PathBuf>),
+    /// Files offered for a build, identified on their thread, the dropped archives that hold no package's files (the list
+    /// takes them), and the copies among them.
+    Offered(Vec<ngfxe_app_proto::support::FirmwareFile>, Vec<PathBuf>, Copies),
     /// An import's files judged on their thread (`files::Core::import`): the import, each file's verdict in order, and
     /// the request it answers.
     Judged(Box<files::Import>, Vec<Result<(), LeftOut>>, Option<u32>),
@@ -238,8 +240,9 @@ struct Core {
     open_after_scan: VecDeque<(Command, Option<u32>)>,
     /// The memory card made last, as its file, until it goes into a phone.
     made_card: Option<Vec<u8>>,
-    /// The files the host's dialog gave last for a card, until they go onto one (`Command::CardAdd`).
-    card_files: Vec<PathBuf>,
+    /// The files the host's dialog gave last for a card, until they go onto one (`Command::CardAdd`), and the copies among
+    /// them.
+    card_files: (Vec<PathBuf>, Copies),
     /// The request being served (its id, the envelope's `req`): what the core sends while serving it carries the id. On
     /// this thread a command is served whole, and its later steps (a dialog's answer, a file written, a phone made once
     /// the scan lists it) take its id back while they run.
@@ -356,7 +359,7 @@ pub(super) fn run(
         scanned: false,
         open_after_scan: VecDeque::new(),
         made_card: None,
-        card_files: Vec::new(),
+        card_files: (Vec::new(), Copies::default()),
         serving: None,
         keys: ngfxe_app_shell::keys::Keys::new(),
         build: std::cell::OnceCell::new(),
@@ -701,10 +704,10 @@ impl Core {
                     self.serving = None;
                 }
             }
-            In::Answered(asked, paths, req) => {
+            In::Answered(asked, paths, copies, req) => {
                 self.asking = false;
                 self.serving = req;
-                self.answered(asked, paths);
+                self.answered(asked, paths, &copies);
                 self.serving = None;
             }
             In::Exported(name, r, req) => {
@@ -739,15 +742,18 @@ impl Core {
             In::Premade => self.premade_changed(),
             In::Drag(paths) => self.dragging(paths.as_deref()),
             In::CloseAsked => self.close_asked(),
-            In::Offered(files, others) => {
+            In::Offered(files, others, copies) => {
                 if self.owns_picks {
-                    self.makings.copied(files.iter().map(|f| PathBuf::from(&f.path)));
+                    // the page shows these, and lets them go (`Command::LetGoFirmware`)
+                    let shown: Vec<PathBuf> = files.iter().map(|f| PathBuf::from(&f.path)).collect();
+                    copies.hand_over(&shown);
+                    self.makings.copied(shown.into_iter());
                 }
                 if !files.is_empty() || others.is_empty() {
                     self.post(&Event::FirmwareFiles { files });
                 }
                 if !others.is_empty() {
-                    self.import(&others);
+                    self.import(&others, &copies);
                 }
             }
             In::Judged(work, verdicts, req) => {
@@ -1048,7 +1054,9 @@ impl Core {
             // the firmware this ngfxe runs and builds: the factory's own table
             Command::Firmware => self.post(&Event::Firmware(Box::new(phones::support()))),
             // a firmware image built from the person's own package (`build`)
-            Command::FirmwareFiles { paths } => self.firmware_files(paths.into_iter().map(PathBuf::from).collect()),
+            Command::FirmwareFiles { paths } => {
+                self.firmware_files(paths.into_iter().map(PathBuf::from).collect(), Copies::default());
+            }
             Command::BuildImage { build, paths, variant } => self.build_image(&build, &paths, variant.as_deref()),
             Command::FirmwareVariants { build, paths } => self.firmware_variants(&build, &paths),
             Command::CancelBuild { build } => self.makings.stop(&build),

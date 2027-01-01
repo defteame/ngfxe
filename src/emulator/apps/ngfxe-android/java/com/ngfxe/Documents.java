@@ -231,6 +231,8 @@ final class Documents implements Core.Files {
       return paths.toString();
     } catch (IOException | RuntimeException e) {
       Sounds.delete(folder);
+      // filled up by something else since the room was looked at
+      if (Places.full(e)) throw new IOException(Copying.NO_ROOM, e);
       throw e;
     } finally {
       copying = null;

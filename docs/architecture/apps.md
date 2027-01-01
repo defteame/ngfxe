@@ -539,9 +539,11 @@ memory, or because the web view itself is updated), and the core is in the app's
   computer.
 - The core's file dialogs are Android's own pickers. What a person picks there has no path, so the shell's `Documents`
   copies a picked document into the app's cache for the core, and shows how far it is, with a way to stop it, where
-  that takes a while. What the core writes for the person goes into a folder of the app's first and then into the
-  document or the folder they chose (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). That folder is not in
-  the cache: Android clears it when the device is short of room. The app asks for no right to the device's files.
+  that takes a while. The core deletes each copy as soon as it has read it (`Options`' `owns_picks`; files for a
+  memory card wait until they go onto it), and the app's next start clears what an ended one left. What the core
+  writes for the person goes into a folder of the app's first and then into the document or the folder they chose
+  (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). That folder is not in the cache: Android clears it
+  when the device is short of room. The app asks for no right to the device's files.
 - On the way there, a file that is not whole is taken away when its copy fails or is stopped, and an empty document when
   nothing comes of it. A note is kept of each file on its way, and of a save of many (`CutShort`). If the app is ended
   in the middle, its next start takes the file away and says what to save again. A document that is replaced stays as
@@ -551,7 +553,7 @@ memory, or because the web view itself is updated), and the core is in the app's
   starts is told how it stands. A foreground service (`Making`) lets Android go on with it out of sight, and its notice
   shows how far it is, with *Cancel*. The processor stays awake for no longer than ten minutes after the build last said
   how far it is. A note in the app's folder names the image meanwhile, so that the next start can say that Android ended
-  the app before it was done. The copies of the picked files go once no page shows them and no build reads them
+  the app before it was done. The copies of the firmware files go once no page shows them and no build reads them
   (`LetGoFirmware`).
 - The web view has no picker and no downloads of its own. A file field of the page's opens Android's picker too
   (`PageHost`'s `onShowFileChooser`), and the page reads the file itself. A file the page makes, such as a log, goes to

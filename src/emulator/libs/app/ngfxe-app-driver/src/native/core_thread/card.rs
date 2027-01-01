@@ -20,6 +20,7 @@ use ngfxe_app_shell::native::folders::{PhoneDir, write_atomic};
 
 use super::files::Asked;
 use super::{Core, In};
+use crate::native::copies::Copies;
 
 /// What is said of a phone that runs: its battery lies over the card.
 const RUNS: &str = "Memory card: the phone runs: stop it first";
@@ -58,12 +59,12 @@ impl Core {
             Some(ask) => {
                 self.ask(Asked::Card(from, mb), ask);
             }
-            None => self.card_of(from, mb, Vec::new()),
+            None => self.card_of(from, mb, Vec::new(), &Copies::default()),
         }
     }
 
     /// The card made of what the dialog gave, off this thread.
-    pub(super) fn card_of(&mut self, from: CardFrom, mb: u32, paths: Vec<PathBuf>) {
+    pub(super) fn card_of(&mut self, from: CardFrom, mb: u32, paths: Vec<PathBuf>, copies: &Copies) {
         if paths.is_empty() && Ask::card(from).is_some() {
             // a dialog given up
             self.post(&Event::MemoryCard {
@@ -73,10 +74,11 @@ impl Core {
             });
             return;
         }
-        let (me, req) = (self.me.clone(), self.serving);
+        let (me, req, copies) = (self.me.clone(), self.serving, copies.clone());
         let spawned = std::thread::Builder::new()
             .name("ngfxe-card".to_owned())
             .spawn(move || {
+                let _copies = copies;
                 let made = match (from, paths.first()) {
                     (CardFrom::Image, Some(p)) => from_image(p),
                     _ => from_files(mb, &paths),
@@ -155,9 +157,9 @@ impl Core {
     }
 
     /// The files the dialog gave, kept for the next `Command::CardAdd`; none: it was given up.
-    pub(super) fn card_files_picked(&mut self, paths: Vec<PathBuf>) {
+    pub(super) fn card_files_picked(&mut self, paths: Vec<PathBuf>, copies: &Copies) {
         let done = !paths.is_empty();
-        self.card_files = paths;
+        self.card_files = (paths, copies.clone());
         self.post(&Event::MemoryCard {
             key: String::new(),
             done,
@@ -168,7 +170,7 @@ impl Core {
     /// The files picked last put into `folder` of the card of the phone `key`, which does not run, or with none each into
     /// its kind's own (`Command::CardAdd`).
     pub(super) fn card_add(&mut self, key: &str, folder: Option<&FolderHeld>) {
-        let paths = std::mem::take(&mut self.card_files);
+        let (paths, _copies) = std::mem::take(&mut self.card_files);
         if paths.is_empty() {
             self.failed("Memory card: no files to put on it");
             return;
