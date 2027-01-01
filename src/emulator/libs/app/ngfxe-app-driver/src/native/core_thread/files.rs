@@ -1267,8 +1267,8 @@ impl Core {
     /// a built-in one from the copy embedded with the page (the page's bytes never come here).
     fn copied_from(&self, from: &str) -> Result<ngfxe_skin::v5::Folder, String> {
         if ngfxe_app_shell::skin::BUILTIN.iter().any(|b| b.id == from) {
-            match self.page_file {
-                Some(file) => skinedit::built_in_by(from, |p| file(p).map(<[u8]>::to_vec)),
+            match &self.page_file {
+                Some(file) => skinedit::built_in_by(from, |p| file(p)),
                 None => Err(format!("{from}: the built-in skin's files are not at hand here")),
             }
         } else {

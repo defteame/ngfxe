@@ -49,9 +49,8 @@ impl Outlet for Answers {
 const LONG: Duration = Duration::from_secs(120);
 
 /// The desktop's embedded page, as far as the built-in packages' files go: a file a built-in package ships, by its path
-/// beside the page (`/skins/<id>/<file>`), read from the assets when asked for and leaked, as an embedded page's bytes
-/// are `'static` (a test's few files).
-fn page_file(path: &str) -> Option<&'static [u8]> {
+/// beside the page (`/skins/<id>/<file>`), read from the assets when asked for.
+fn page_file(path: &str) -> Option<Vec<u8>> {
     let (id, name) = path.strip_prefix(&format!("/{SKINS}/"))?.split_once('/')?;
     let b = BUILTIN.iter().find(|b| b.id == id)?;
     let p = Package::parse(b.manifest).ok()?;
@@ -59,8 +58,7 @@ fn page_file(path: &str) -> Option<&'static [u8]> {
         return None;
     }
     let file = repo_root().join("modules/ngfxe-assets").join(SKINS).join(id).join(name);
-    let bytes = ngfxe_testkit::files::read(&file).ok()?;
-    Some(Box::leak(bytes.into_boxed_slice()))
+    ngfxe_testkit::files::read(&file).ok()
 }
 
 /// The built-in package with pictures.
@@ -132,7 +130,7 @@ fn started_with(
     std::fs::create_dir_all(&roots.config).unwrap();
     std::fs::create_dir_all(&roots.caches[0]).unwrap();
     let options = Options {
-        page_file: Some(page_file),
+        page_file: Some(Arc::new(page_file)),
         dialogs: dialogs(scratch.path()),
         ..Options::new(roots.clone(), false)
     };
@@ -191,7 +189,7 @@ fn a_built_in_package_duplicated_and_saved_as_a_copy_keeps_its_pictures_bytes_an
         let p = skins::read(&dir, id).unwrap_or_else(|e| panic!("{id}: {e}"));
         for n in builtin.shipped() {
             let page = page_file(&format!("/{SKINS}/{}/{n}", b.id)).unwrap();
-            assert_eq!(p.files.get(n).map(Vec::as_slice), Some(page), "{id}: {n}");
+            assert_eq!(p.files.get(n), Some(&page), "{id}: {n}");
         }
         assert_eq!(rights(&p.package), rights(&builtin), "{id}");
     }
@@ -269,7 +267,7 @@ fn a_built_in_package_exports_as_it_ships_from_the_embedded_copy() {
     assert_eq!(out.package, builtin);
     for n in builtin.shipped() {
         let page = page_file(&format!("/{SKINS}/{}/{n}", b.id)).unwrap();
-        assert_eq!(out.files.get(n).map(Vec::as_slice), Some(page), "{n}");
+        assert_eq!(out.files.get(n), Some(&page), "{n}");
     }
     core.stop();
 }

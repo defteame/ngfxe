@@ -728,7 +728,7 @@ fn main() -> std::process::ExitCode {
             window: Arc::clone(&window),
         }),
         images: image_defaults(),
-        page_file: Some(page_file),
+        page_file: Some(Arc::new(|p: &str| page_file(p).map(<[u8]>::to_vec))),
         files: files_program(),
         sound_to: cli.sound_to,
         ..Options::new(roots, true)

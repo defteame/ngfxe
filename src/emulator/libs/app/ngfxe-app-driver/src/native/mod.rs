@@ -120,8 +120,8 @@ impl Window for NoWindow {
     fn close(&self) {}
 }
 
-/// A file of the page the desktop app embeds, by its path beside the page (`/skins/<id>/<file>`): its bytes, or `None`.
-pub type PageFile = fn(&str) -> Option<&'static [u8]>;
+/// A file of the page the app carries, by its path beside the page (`/skins/<id>/<file>`): its bytes, or `None`.
+pub type PageFile = Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
 
 /// The host a core runs in: what it offers its page, and how the core's words name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,9 +189,9 @@ pub struct Options {
     /// The registries' defaults (ngfxe's registry's address and the keys its index is held to): the desktop app's
     /// build's; none by default (a test host names its own server).
     pub images: ngfxe_app_shell::native::premade::Defaults,
-    /// A file of the page the app embeds, by its path beside the page (`/skins/<id>/<file>`): the desktop app's table
-    /// of its embedded page, which holds the built-in skins' shipped files, from which *Duplicate* copies a built-in
-    /// skin (the core takes no bytes from its page). None: built-in skins are not duplicated.
+    /// A file of the page the app carries, by its path beside the page (`/skins/<id>/<file>`): its built-in skins'
+    /// shipped files, from which *Duplicate* copies one (the core takes no bytes from its page). None: built-in skins
+    /// are not duplicated.
     pub page_file: Option<PageFile>,
     /// How a files helper is started: the desktop app's own program in a mode of its own ([`files_helper::Program`]).
     /// None: no phone's files are read.
