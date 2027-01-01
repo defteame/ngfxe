@@ -79,6 +79,7 @@ pub fn lists(image: (&[u8], Order), maker: u16, dev: u16) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects)]
 mod tests {
     use alloc::vec;
     use alloc::vec::Vec;
