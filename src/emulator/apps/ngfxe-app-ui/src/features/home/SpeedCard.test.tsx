@@ -2,7 +2,7 @@
 // Home's card of the Android app's speed: in that app alone, first of the notes, saying that phones may be slow there;
 // closed for good by its button, and remembered.
 
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,18 @@ describe("Home's card of the Android app's speed", () => {
     expect(card).toHaveTextContent(`${SPEED_TITLE}${SPEED_WORDS}`);
     expect(card.nextElementSibling).toBe(screen.getByRole("region", { name: VOTE_QUESTION }));
     expect(card.previousElementSibling).toBeNull();
+  });
+
+  it("has a × of its own name, as every note of the page", async () => {
+    vi.stubGlobal(ANDROID_SHELL, { postMessage: vi.fn(), addEventListener: vi.fn() });
+    const h = await withPrefs({});
+    renderIn(h, <App />);
+    await screen.findByRole("list", { name: "Phone instances" });
+    act(() => {
+      h.store.getState().setBanner("Something was said.");
+    });
+    const closing = screen.getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"));
+    expect(closing).toEqual(["Close the message", "Close the note about speed", "Close the note about the vote"]);
   });
 
   it("is in no browser", async () => {

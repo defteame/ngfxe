@@ -42,7 +42,7 @@ async function reloaded(p) {
   };
   const again = await home();
   if (again === null) return { again, closed: null };
-  await click(p, "[data-gone-phones] button", "Close");
+  await click(p, "[data-gone-phones] button", "Close the note about the deleted phones");
   return { again, closed: await home() };
 }
 

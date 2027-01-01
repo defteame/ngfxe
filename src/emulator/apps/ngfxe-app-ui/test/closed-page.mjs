@@ -26,7 +26,7 @@ const LINE = `(() => {
   const r = e.getBoundingClientRect();
   const words = document.createRange();
   words.selectNodeContents(e.querySelector("[data-words]") ?? e);
-  const drawn = [words, ...e.querySelectorAll("button:not([aria-label='Close']), svg")].flatMap((x) => [...x.getClientRects()]);
+  const drawn = [words, ...e.querySelectorAll("button:not([aria-label^='Close ']), svg")].flatMap((x) => [...x.getClientRects()]);
   const [left, right] = [Math.min(...drawn.map((x) => x.left)), Math.max(...drawn.map((x) => x.right))];
   return {
     words: e.querySelector("[data-words]")?.textContent ?? "",
@@ -286,7 +286,7 @@ export async function closedPage(h) {
       says_it_for_a_moment: desktop.gone && phone.gone && turned.gone,
       the_phone_stands_still: [desktop, phone, turned].every(stoodStill),
       said: said.words === `The browser closed this page while ${name} was running.`,
-      offers_start: said.buttons[0] === `Start ${name}` && said.buttons[1] === "Close",
+      offers_start: said.buttons[0] === `Start ${name}` && said.buttons[1] === `Close the note about ${name}`,
       within_the_page: said.within,
       said_once: twice === null,
       starts_the_phone: run.phone.state === "running",

@@ -327,7 +327,7 @@ describe("Home's line for a page the browser closed", () => {
     await home();
     const line = screen.getByText(WORDS).closest<HTMLElement>("[data-closed-page]");
     if (line === null) throw new Error("no line");
-    await userEvent.click(within(line).getByRole("button", { name: "Close" }));
+    await userEvent.click(within(line).getByRole("button", { name: /^Close the note about ./ }));
     expect(screen.queryByText(WORDS)).toBeNull();
   });
 

@@ -164,7 +164,7 @@ describe("Home's note of the phones whose files the browser deleted", () => {
     if (note === null) throw new Error("no note");
     await userEvent.click(within(note).getByRole("button", { name: "Import phone instance…" }));
     expect(h.deps.picked).toEqual(["instance"]);
-    await userEvent.click(within(note).getByRole("button", { name: "Close" }));
+    await userEvent.click(within(note).getByRole("button", { name: "Close the note about the deleted phones" }));
     expect(screen.queryByText(WORDS)).toBeNull();
     expect(JSON.parse(h.deps.stored.get(PHONES_KEY) ?? "")).toEqual({ phones: [], gone: [] });
   });

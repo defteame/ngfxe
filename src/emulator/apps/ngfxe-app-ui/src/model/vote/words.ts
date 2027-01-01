@@ -20,8 +20,8 @@ export const ROADMAP_WORDS = "Roadmap";
 export const VOTE_HOST = "StrawPoll";
 export const ROADMAP_HOST = REPOSITORY_HOST;
 
-/** Home's card's close button, which hides the card for good. */
-export const VOTE_CLOSE = "Close";
+/** The name of the × of Home's card, which hides the card for good. */
+export const VOTE_CLOSE = "Close the note about the vote";
 
 /** How an outside page opens, as a link's whole name ends: a new tab in a browser, the system's browser from the
  *  desktop app and the Android app (`app`). */

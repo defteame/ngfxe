@@ -181,7 +181,7 @@ describe("the retired configuration links", () => {
     });
     const said = screen.getByText(RETIRED).closest<HTMLElement>('[role="status"]');
     if (said === null) throw new Error("no notice");
-    await userEvent.setup().click(within(said).getByRole("button", { name: "Close" }));
+    await userEvent.setup().click(within(said).getByRole("button", { name: "Close the message" }));
     expect(screen.queryByText(RETIRED)).toBeNull();
   });
 });

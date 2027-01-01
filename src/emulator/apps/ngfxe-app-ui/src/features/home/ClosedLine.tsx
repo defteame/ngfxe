@@ -31,6 +31,7 @@ export function ClosedLine() {
           <span className="truncate">{starts ? "Starting…" : `Start ${name}`}</span>
         </HomeNoteButton>
       }
+      close={`Close the note about ${name}`}
       onClose={() => {
         store.getState().dismissClosed();
       }}

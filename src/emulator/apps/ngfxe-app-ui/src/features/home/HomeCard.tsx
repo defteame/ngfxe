@@ -19,7 +19,7 @@ export function HomeCard({
   /** The id of the words that name the card. */
   head: string;
   icon: LucideIcon;
-  /** The closing button's name. */
+  /** The name of its ×, its own among those of the page. */
   close: string;
   onClose: () => void;
   children: ReactNode;

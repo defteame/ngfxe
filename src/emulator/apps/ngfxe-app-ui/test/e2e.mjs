@@ -2583,7 +2583,7 @@ async function test_retired() {
       "the notice on Home",
     );
     const address = await p.eval("location.search");
-    await click(p, 'main [role="status"] button', "Close");
+    await click(p, 'main [role="status"] button', "Close the message");
     const gone = await until(
       async () => !(await p.eval(`document.body.textContent.includes(${JSON.stringify(words)})`)),
       5000,

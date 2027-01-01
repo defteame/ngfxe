@@ -29,6 +29,7 @@ export function GoneNote() {
           </HomeNoteButton>
         ) : null
       }
+      close="Close the note about the deleted phones"
       onClose={() => {
         act().closeGone();
       }}

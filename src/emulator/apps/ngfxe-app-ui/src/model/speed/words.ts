@@ -8,5 +8,5 @@ export const SPEED_TITLE = "Phones may run more slowly here than the real ones."
 /** When most. */
 export const SPEED_WORDS = "Ringing and calls slow down the most.";
 
-/** The card's close button, which hides the card for good. */
-export const SPEED_CLOSE = "Close";
+/** The name of the card's ×, which hides the card for good. */
+export const SPEED_CLOSE = "Close the note about speed";
