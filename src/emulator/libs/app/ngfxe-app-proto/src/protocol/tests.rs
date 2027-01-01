@@ -2682,7 +2682,7 @@ fn the_android_apps_capabilities_are_sorted_and_no_pcs() {
     assert!(a.windows(2).all(|w| w[0] < w[1]));
     let (asks, rest): (Vec<Capability>, Vec<Capability>) = a.iter().partition(|c| **c == Capability::HostAsks);
     assert!(rest.iter().all(|c| Capability::DESKTOP.contains(c)));
-    for pc in [Capability::HostFiles, Capability::HostLinks, Capability::TcpLinks] {
+    for pc in [Capability::HostLinks, Capability::TcpLinks] {
         assert!(!a.contains(&pc), "{pc:?}");
     }
     assert!(a.contains(&Capability::HostCapture) && asks.len() == 1);

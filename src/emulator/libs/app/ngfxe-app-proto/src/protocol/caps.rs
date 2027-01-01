@@ -25,9 +25,10 @@ pub enum Capability {
     /// Files for the person arrive as [`Event::Download`]s with their bytes beside (a screenshot, a snapshot, *Export
     /// phone instance*'s zip, a whole sound): the person cannot reach the browser's storage.
     Downloads,
-    /// The phones' folders are the host's own files, where the person finds them (the desktop's data folder): a
-    /// snapshot or a screenshot is named by its path, not downloaded. A whole sound is in the folder too, and still
-    /// reaches the page as an [`Event::Download`] with its bytes beside, for the page's list of captured sounds.
+    /// The phones' folders are the host's own files, where the person finds them (the desktop's data folder; on Android
+    /// the system's Files app, which looks into them through the app): a snapshot or a screenshot is named by where it is,
+    /// not downloaded. A whole sound is in the folder too, and still reaches the page as an [`Event::Download`] with its
+    /// bytes beside, for the page's list of captured sounds.
     HostFiles,
     /// Files the page picked or dropped are taken into storage ([`Command::Import`]).
     Import,
@@ -124,11 +125,11 @@ impl Capability {
         Capability::PhoneFiles,
     ];
 
-    /// The Android app's (the same native core in the `ngfxe-android` library), sorted. No folder a person could open and
-    /// no port for a PC's tools; its file dialogs are Android's own pickers, and Android asks the person before the app uses
-    /// the camera or the microphone.
+    /// The Android app's (the same native core in the `ngfxe-android` library), sorted. No port for a PC's tools; its file
+    /// dialogs are Android's own pickers, and Android asks the person before the app uses the camera or the microphone.
     pub const ANDROID: &'static [Capability] = &[
         Capability::HostAudio,
+        Capability::HostFiles,
         Capability::Export,
         Capability::Premade,
         Capability::Content,
