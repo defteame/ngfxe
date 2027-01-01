@@ -896,8 +896,9 @@ pub(super) static STEPS: &[Row] = &[
                 "clippy",
                 "--workspace",
                 "--features",
-                "ngfxe-app-driver/tiku,ngfxe-app-model/tiku,ngfxe-app-shell/tiku,ngfxe-assembly/tiku,\
-                 ngfxe-bench/tiku,ngfxe-catalogue/tiku,ngfxe-cli/tiku,ngfxe-desktop/tiku,ngfxe-emu-factory/tiku,\
+                "ngfxe-android/tiku,ngfxe-app-driver/tiku,ngfxe-app-model/tiku,ngfxe-app-shell/tiku,\
+                 ngfxe-assembly/tiku,ngfxe-bench/tiku,ngfxe-catalogue/tiku,ngfxe-cli/tiku,ngfxe-desktop/tiku,\
+                 ngfxe-emu-factory/tiku,\
                  ngfxe-emu-session/tiku,ngfxe-tests/tiku,ngfxe-trial-builds/tiku,ngfxe-web-factory/tiku,\
                  ngfxe-web-pc/tiku,xtask/tiku",
                 "--all-targets",
@@ -970,10 +971,11 @@ pub(super) static STEPS: &[Row] = &[
                 "clippy",
                 "--workspace",
                 "--features",
-                "ngfxe-app-driver/wd2,ngfxe-app-model/wd2,ngfxe-app-shell/wd2,ngfxe-assembly/wd2,\
+                "ngfxe-android/wd2,ngfxe-app-driver/wd2,ngfxe-app-model/wd2,ngfxe-app-shell/wd2,ngfxe-assembly/wd2,\
                  ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
                  ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2,\
-                 ngfxe-app-driver/upp-omap1,ngfxe-app-model/upp-omap1,ngfxe-app-shell/upp-omap1,\
+                 ngfxe-android/upp-omap1,ngfxe-app-driver/upp-omap1,ngfxe-app-model/upp-omap1,\
+                 ngfxe-app-shell/upp-omap1,\
                  ngfxe-assembly/upp-omap1,ngfxe-bench/upp-omap1,ngfxe-catalogue/upp-omap1,\
                  ngfxe-cli/upp-omap1,ngfxe-desktop/upp-omap1,ngfxe-emu-factory/upp-omap1,\
                  ngfxe-emu-session/upp-omap1,ngfxe-tests/upp-omap1,ngfxe-web-factory/upp-omap1,\
@@ -997,7 +999,8 @@ pub(super) static STEPS: &[Row] = &[
                 "clippy",
                 "--workspace",
                 "--features",
-                "ngfxe-app-driver/tiku,ngfxe-app-driver/wd2,ngfxe-app-model/tiku,ngfxe-app-model/wd2,\
+                "ngfxe-android/tiku,ngfxe-android/wd2,\
+                 ngfxe-app-driver/tiku,ngfxe-app-driver/wd2,ngfxe-app-model/tiku,ngfxe-app-model/wd2,\
                  ngfxe-app-shell/tiku,ngfxe-app-shell/wd2,ngfxe-assembly/tiku,ngfxe-assembly/wd2,ngfxe-bench/tiku,\
                  ngfxe-catalogue/tiku,ngfxe-catalogue/wd2,ngfxe-cli/tiku,ngfxe-cli/wd2,ngfxe-desktop/tiku,\
                  ngfxe-desktop/wd2,ngfxe-emu-factory/tiku,ngfxe-emu-factory/wd2,ngfxe-emu-session/tiku,\
