@@ -9,7 +9,8 @@
 //!
 //! Refused: `Rc`, `RefCell` and an `rc::` path, and an owned trait object (`Box<dyn …>`, `Arc<dyn …>`) that is not
 //! `Send`. An object is `Send` when its bounds name `Send`, or when **its trait carries `Send`** ([`send_traits`]:
-//! declared in the scanned sources over `Send` or over another such trait, as `trait ReadAt: MaybeSendSync`).
+//! declared over `Send` or over another such trait, as `trait ReadAt: MaybeSendSync`) — in the scanned sources, or in
+//! the tools track (`fw-*`), whose traits a machine crate implements: read for that alone, never scanned.
 //! Borrowed trait objects (`&mut dyn Device`) pass. The type-level half, `assert_impl_all!(Session: Send)`, lives in
 //! `ngfxe-emu-session`.
 //!
@@ -37,13 +38,16 @@ use crate::util::report::Check;
 /// `check-send`: the command's check and self-test, and validate's rows of it.
 pub(crate) const CHECK: Check = crate::util::report::check!("check-send", check, self_test);
 
+/// The tools track, as a layer pattern.
+const TOOLS: &str = "fw-*";
+
 /// The layers whose crates never end up inside a session, as layer patterns (`fw-*`: a family): the tools track (the
 /// tools-track rule: its crates the machine links are vocabulary and image facts, held by the tools' own rules); the
 /// protocol's values, which cross the session's edge as they are; the host services and adapters, the app libraries and
 /// the apps, which hold a session from outside; the dev packages. **Every other layer is the machine's** and is
 /// scanned.
 pub(crate) const OUTSIDE_A_SESSION: &[&str] = &[
-    "fw-*",
+    TOOLS,
     "proto",
     "host-services",
     "host-adapters",
@@ -66,6 +70,7 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
     let mut r = Report::new("check-send");
     let mut layers = BTreeSet::new();
     let mut sources: Vec<(String, String)> = Vec::new();
+    let mut tools: Vec<String> = Vec::new();
     for f in files_where(root, Source::Worktree, |p| p.ends_with(".rs"))? {
         // a crate's library source: `src/<product>/apps/<crate>/src/…` or `src/<product>/libs/<group>/<crate>/src/…`
         let parts: Vec<&str> = f.path.split('/').collect();
@@ -77,6 +82,10 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
             continue;
         }
         let layer = pol.crates.get(krate).and_then(|v| v.first());
+        if layer.is_some_and(|l| policy::layer_matches(TOOLS, l)) {
+            tools.push(String::from_utf8_lossy(&f.data).into_owned());
+            continue;
+        }
         let Some(layer) = layer.filter(|l| in_a_session(l) && !OUTSIDE.contains(&krate)) else {
             continue;
         };
@@ -84,7 +93,7 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
         let text = String::from_utf8_lossy(&f.data).into_owned();
         sources.push((f.path, text));
     }
-    let traits = send_traits(sources.iter().map(|(_, t)| t.as_str()));
+    let traits = send_traits(sources.iter().map(|(_, t)| t).chain(&tools).map(String::as_str));
     for (path, text) in &sources {
         for (line, msg) in scan(text, &traits) {
             r.fail(format!("{path}:{line}: {msg} (the Send rule)"));

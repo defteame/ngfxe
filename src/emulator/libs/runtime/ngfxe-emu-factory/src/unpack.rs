@@ -10,7 +10,7 @@
 //! (`crate::watch`), since the sessions are opened far below the calls a host makes. A place that fails (a full disk)
 //! makes the whole call fail, in the place's own words: a package half read would pass for one that holds less.
 
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -49,7 +49,16 @@ pub trait PlaceFile: Send + Sync {
 
 thread_local! {
     /// The place this thread unpacks in, while [`within`] runs.
-    static UNPACKS: RefCell<Option<Arc<Unpacks>>> = const { RefCell::new(None) };
+    static UNPACKS: Cell<Option<Arc<Unpacks>>> = const { Cell::new(None) };
+}
+
+/// The place this thread unpacks in now.
+fn place() -> Option<Arc<Unpacks>> {
+    UNPACKS.with(|u| {
+        let now = u.take();
+        u.set(now.clone());
+        now
+    })
 }
 
 /// A place in use, and the first thing that went wrong there.
@@ -70,7 +79,7 @@ struct Before(Option<Arc<Unpacks>>);
 
 impl Drop for Before {
     fn drop(&mut self) {
-        UNPACKS.with(|u| u.replace(self.0.take()));
+        UNPACKS.set(self.0.take());
     }
 }
 
@@ -85,7 +94,7 @@ pub fn within<T>(place: Arc<dyn Place>, read: impl FnOnce() -> T) -> Result<T, S
         place,
         failed: Arc::clone(&failed),
     };
-    let before = Before(UNPACKS.with(|u| u.replace(Some(Arc::new(unpacks)))));
+    let before = Before(UNPACKS.replace(Some(Arc::new(unpacks))));
     let r = read();
     drop(before);
     let failed = failed.lock().unwrap_or_else(PoisonError::into_inner).take();
@@ -97,7 +106,7 @@ pub fn within<T>(place: Arc<dyn Place>, read: impl FnOnce() -> T) -> Result<T, S
 /// # Errors
 /// [`Session::new`]'s.
 pub(crate) fn session() -> Result<Session, Error> {
-    match UNPACKS.with(|u| u.borrow().clone()) {
+    match place() {
         None => Session::new(Config::default(), HostServices::default()),
         Some(unpacks) => {
             let cfg = Config {
@@ -125,7 +134,7 @@ pub(crate) fn set(files: Vec<(String, Vec<u8>)>) -> Result<Set, Error> {
 /// The place's.
 pub(crate) fn source(bytes: &[u8]) -> Result<Source, Error> {
     let len = bytes.len() as u64;
-    match UNPACKS.with(|u| u.borrow().clone()).filter(|_| len >= FROM) {
+    match place().filter(|_| len >= FROM) {
         None => Ok(Arc::new(Memory::from_arc(Arc::from(bytes)))),
         Some(unpacks) => {
             let file = unpacks.file(len)?;
@@ -299,6 +308,6 @@ mod tests {
         let shelf = Arc::new(Shelf::default());
         let r = std::panic::catch_unwind(|| within(shelf, || panic!("a fault in a format")));
         assert!(r.is_err());
-        assert!(UNPACKS.with(|u| u.borrow().is_none()));
+        assert!(place().is_none());
     }
 }
