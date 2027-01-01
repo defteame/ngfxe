@@ -379,6 +379,19 @@ fn a_first_schema_skin_folder_dropped_on_the_window_is_refused_in_the_schemas_wo
         "{left:?}"
     );
     assert!(!skins.join("old-skin").exists(), "nothing installed");
+    // and a file that is no skin, or too large for one, by its own name alone: where it lies is the app's own copy on a
+    // phone
+    let none = d.join("mine.ngfxe-skin");
+    for size in [7, ngfxe_skin::v5::MAX_PACKAGE_BYTES as u64 + 1] {
+        std::fs::File::create(&none).unwrap().set_len(size).unwrap();
+        send(json!({ "type": "drop", "paths": [none.display().to_string()] }));
+        let report = next(&rx, "the file's report", long, |e| e["type"] == "import_report");
+        let left = left_of(&report);
+        assert!(
+            left.len() == 1 && left[0].starts_with("mine.ngfxe-skin: ") && !left[0].contains("native-import"),
+            "{size} bytes: {left:?}"
+        );
+    }
     core.stop();
 }
 

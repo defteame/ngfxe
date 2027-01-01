@@ -290,7 +290,7 @@ fn same_image(under: &Path, file: &Path) -> Option<PathBuf> {
 /// once per import): `Ok` for an image a phone ngfxe runs takes, else the file (`name`) left out and why (one larger
 /// than any image is not read).
 fn judge_file(models: &intake::Models, p: &Path, name: &str) -> Result<(), LeftOut> {
-    let unread = |e: std::io::Error| LeftOut::new(p.display().to_string(), e.to_string());
+    let unread = |e: std::io::Error| LeftOut::new(name, e.to_string());
     let size = std::fs::metadata(p).map_err(unread)?.len();
     if let Some(l) = intake::too_large(name, size) {
         return Err(l);
@@ -818,9 +818,7 @@ impl Core {
             if p.is_dir() {
                 self.import_folder(p, &mut work);
             } else if !p.is_file() {
-                work.report
-                    .left_out
-                    .push(LeftOut::new(p.display().to_string(), "not found"));
+                work.report.left_out.push(LeftOut::new(name_of(p), "not found"));
             } else if ext_of(p) == ngfxe_skin::v5::EXTENSION {
                 // where a skin package goes, whatever picked it
                 match self.install_skin(p) {
@@ -951,7 +949,7 @@ impl Core {
         if !exported::worth_reading(&name, &head_of(p)) {
             return None;
         }
-        let left = |why: String| Some(Err(LeftOut::new(p.display().to_string(), why)));
+        let left = |why: String| Some(Err(LeftOut::new(&name, why)));
         let bytes = match std::fs::read(p) {
             Ok(b) => b,
             Err(e) => return left(e.to_string()),
@@ -965,7 +963,7 @@ impl Core {
         if to.exists() {
             return left(format!(
                 "its phone instance is kept already ({}): not replaced",
-                to.display()
+                i.folder
             ));
         }
         let fill = || {
@@ -1022,14 +1020,12 @@ impl Core {
         for root in phones {
             let from = abs_of(&root);
             let to = self.roots.phones().join(name_of(&from));
-            let left = |why: String| LeftOut::new(from.display().to_string(), why);
+            let left = |why: String| LeftOut::new(name_of(&from), why);
             if from == to || from.starts_with(self.roots.phones()) {
                 work.report.left_out.push(left("a phone kept here already".to_owned()));
             } else if to.exists() {
-                work.report.left_out.push(left(format!(
-                    "a phone of that name is kept already ({}): not replaced",
-                    to.display()
-                )));
+                let why = "a phone of that name is kept already: not replaced";
+                work.report.left_out.push(left(why.to_owned()));
             } else {
                 match take_phone(&to, || copy_dir(&from, &to)) {
                     Ok(()) => work.report.phones += 1,
@@ -1051,7 +1047,14 @@ impl Core {
 
     /// A skin package installed: what it became; or the file left out.
     fn install_skin(&mut self, p: &Path) -> Result<String, LeftOut> {
-        skins::install(p, &self.roots.skins()).map_err(|why| LeftOut::new(p.display().to_string(), why))
+        skins::install(p, &self.roots.skins()).map_err(|why| {
+            // the reader's words have the whole path, on a phone the one of the app's own copy
+            let why = p
+                .ancestors()
+                .take(2)
+                .fold(why, |why, at| why.replace(&at.display().to_string(), &name_of(at)));
+            LeftOut::new(name_of(p), why)
+        })
     }
 
     /// Skin packages installed ([`Core::install_skin`]), and the report of them.
@@ -1937,7 +1940,7 @@ mod tests {
         );
         let gone = scratch.path().join("gone.nor");
         let left = judge_file(&models, &gone, "gone.nor").unwrap_err();
-        assert_eq!(left.name, gone.display().to_string());
+        assert_eq!(left.name, "gone.nor");
         assert!(!left.why.is_empty());
     }
 
