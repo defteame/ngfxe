@@ -12,29 +12,33 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { DiagSlot, StatusBar, useDiagMarked } from "../chrome";
 import { STORAGE_SILENT } from "../../model/status/storageWords";
 import { BAR_HEIGHT } from "../../shared/layout/barHeights";
+import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp } from "../../store/context";
 
 /** The status bar's line: the core's news or error (what ngfxe keeps is *Settings › Storage…*'s); at its end a
  *  development build's diagnostics mark (`../chrome/DiagSlot.tsx`). While the browser's storage doesn't answer, what
  *  helps stands there instead, whole: whatever the line had to say waits for that storage (a phone's Start says
- *  *Loading LLE…*, for good), and the page may be scrolled anywhere. */
+ *  *Loading LLE…*, for good), and the page may be scrolled anywhere. On a phone's window the news and the errors stand
+ *  whole too: a finger has no tooltip to read the rest in. */
 export function HomeStatusLine() {
   const message = useApp((s) => s.message);
   const busy = useApp((s) => s.scanning);
   const silent = useApp((s) => s.storageSilent);
   const bar = useRef<HTMLElement>(null);
   const marked = useDiagMarked(bar);
+  const { phoneShaped } = useShellLayout();
+  const whole = silent || (phoneShaped && message !== null);
   return (
     <StatusBar
       ref={bar}
       over
       away={!silent && !message && !busy && !marked}
-      className={cn(silent && BAR_HEIGHT.statusGrows)}
+      className={cn(whole && BAR_HEIGHT.statusGrows)}
     >
       <div
         role="status"
         aria-live="polite"
-        className={cn("flex min-w-0 flex-1 items-center gap-2 pr-2.5", silent ? "py-0.5" : "truncate")}
+        className={cn("flex min-w-0 flex-1 items-center gap-2 pr-2.5", whole ? "py-0.5" : "truncate")}
       >
         {busy && !silent ? <Spinner size="note" /> : null}
         {silent ? (
@@ -42,7 +46,13 @@ export function HomeStatusLine() {
             {STORAGE_SILENT}
           </span>
         ) : message ? (
-          <span className={message.error ? "font-medium text-destructive" : "text-foreground"} title={message.text}>
+          <span
+            className={cn(
+              message.error ? "font-medium text-destructive" : "text-foreground",
+              whole && "min-w-0 text-pretty wrap-anywhere",
+            )}
+            title={message.text}
+          >
             {keepDesignators(message.text)}
           </span>
         ) : busy ? (

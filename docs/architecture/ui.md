@@ -995,7 +995,8 @@ there. What runs past its end meanwhile is cut at the bar, so it never gives the
 
 These pages' status bar stands only while it has something to say (the core's news, *Loading…*, an error, a
 development build's diagnostics mark), at every window and in both densities. While the browser's storage doesn't
-answer, what helps stands there in place of the rest, on two lines where one is too short. It stands over the page's foot then, in
+answer, what helps stands there in place of the rest, on two lines where one is too short. On a phone's window the news
+and the errors stand whole too, since a finger has no tooltip for the rest. It stands over the page's foot then, in
 room the page keeps under its last row whether or not the bar is there (`barHeights.ts`'s `STATUS_ROOM`): nothing moves
 as it comes and goes, scrolled or not, and it hides nothing one can press. While it is away its words are still a live
 region, so what comes is read out.

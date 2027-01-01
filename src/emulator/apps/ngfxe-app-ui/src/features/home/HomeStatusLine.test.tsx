@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// Home's status line: one line, its words cut at its end where the bar is narrow, and whole in its tooltip; the bar
-// stands only while it has something to say, at every window, its words a live region all the while; on a phone turned
-// on its side the page leads with its content.
+// Home's status line: one line, its words cut at its end where the bar is narrow, and whole in its tooltip (on a
+// phone's window whole in the bar, which grows with them); the bar stands only while it has something to say, at every
+// window, its words a live region all the while; on a phone turned on its side the page leads with its content.
 
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -48,6 +48,20 @@ describe("Home's status line", () => {
       h.store.setState({ message: { text: words, error: true } });
     });
     expect(screen.getByText(wordsAre(words))).toHaveAttribute("title", words);
+    expect(screen.getByRole("status")).toHaveClass("truncate");
+  });
+
+  it("says them whole on a phone's window, on as many lines as they take", async () => {
+    turned();
+    const h = await started();
+    renderIn(h, <HomeStatusLine />);
+    const words = "Took 1 file no phone can run off the list: Poly3D.jar. The file itself is untouched.";
+    act(() => {
+      h.store.setState({ message: { text: words, error: false } });
+    });
+    expect(document.querySelector("[data-status-bar]")).toHaveClass("h-auto");
+    expect(screen.getByRole("status")).not.toHaveClass("truncate");
+    expect(screen.getByText(wordsAre(words))).toHaveClass("wrap-anywhere");
   });
 
   it("stands only while it has something to say, its words a live region all the while", async () => {
