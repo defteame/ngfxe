@@ -1061,6 +1061,7 @@ dependencies = [
  "ngfxe-fw-core",
  "ngfxe-fw-mcu",
  "ngfxe-fw-write",
+ "ngfxe-parts",
  "ngfxe-sounds",
 ]
 
@@ -1672,6 +1673,7 @@ dependencies = [
  "ngfxe-part-trace",
  "ngfxe-part-usb",
  "ngfxe-part-wireless",
+ "ngfxe-parts",
  "ngfxe-pmic-uem",
  "ngfxe-sounds",
  "ngfxe-subsys-lead3",
