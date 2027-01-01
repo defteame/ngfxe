@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The room that "as large as fits" reads for a phone in a pose: the stage's, less what the phone keeps from its edges.
-// The fit between two crisp scales of a phone that has crisp ones elsewhere (`betweenSteps`). And the end of the stage
-// that a phone leaves free for the hidden bars' arrow where it is larger so (`largerBeside`).
+// The fit there, and on a phone's screen that of a phone that has crisp scales elsewhere (`largestWay`). And the end of
+// the stage that a phone leaves free for the hidden bars' arrow where it is larger so (`largerBeside`).
 
 import { CLOSE, CLOSE_GAIN, PILL_ROOM, type Takes } from "../../../model/skin/edgePills";
 import {
@@ -14,7 +14,6 @@ import {
   type PoseAt,
   type Scene,
 } from "../../../model/skin/scene";
-import { STEP_GAIN } from "../../../model/skin/size";
 import { betweenClear, keepAtLeast, LEAST_CLEAR, type Edges } from "../../../shared/layout/occluders";
 import type { Room } from "../../../shared/layout/room";
 
@@ -51,20 +50,48 @@ export function fitRoomOf(room: Room, k: Keeps): FitRoom {
   };
 }
 
-const NONE: Edges = { top: 0, right: 0, bottom: 0, left: 0 };
+/** A phone's fit as it takes the stage one way (`takes`): its `poses` laid out so, in the `room` it then has. */
+export interface Way {
+  readonly takes: Takes;
+  readonly room: FitRoom;
+  readonly poses: readonly PoseAt[];
+  readonly crisp: PosesFit;
+  /** Between two crisp scales, where that is larger. */
+  readonly between: PosesFit | null;
+}
 
-/** The size between two crisp ones of a phone that stands at a crisp one elsewhere (`fitsBetween`), on a phone's screen:
- *  where that (`crisp`) leaves more than a quarter of the stage empty, as large as it fits clear of the edges in all of
- *  its `poses`. Null where the crisp one stays: also below the least scale, where it fills the stage. */
-export function betweenSteps(
-  room: FitRoom,
-  poses: readonly PoseAt[],
+/** The fit between two crisp scales above `crisp`, null where that stays: always for a phone that has `steps`, at crisp
+ *  scales alone, unless it takes all of a phone's window. */
+export function betweenIn(
+  { takes, room, poses }: Pick<Way, "takes" | "room" | "poses">,
   crisp: PosesFit,
   clear: readonly (readonly Box[])[],
+  steps: boolean,
 ): PosesFit | null {
-  if (crisp.dpr > room.dpr) return null;
-  const keep = keepAtLeast(room.keep ?? NONE, betweenClear(room.height));
-  return betweenFit({ ...room, keep }, poses, crisp, clear, STEP_GAIN);
+  if (takes === "crisp") return steps ? null : betweenFit(room, poses, crisp, clear);
+  return betweenFit(room, poses, crisp, clear, CLOSE_GAIN);
+}
+
+/** The fit of a phone that takes the stage so. */
+export function wayOf(
+  way: Pick<Way, "takes" | "room" | "poses">,
+  clear: readonly (readonly Box[])[],
+  steps: boolean,
+): Way {
+  const crisp = posesFit(way.room, way.poses, clear);
+  return { ...way, crisp, between: betweenIn(way, crisp, clear, steps) };
+}
+
+/** How large the display is at a fit, by any measure that two fits have in common. */
+const sizeAt = ({ crisp, between }: Way): number => (between ?? crisp).scale / (between ?? crisp).dpr;
+
+/** "As large as fits" on a phone's screen of a phone that stands at a crisp scale elsewhere (`fitsBetween`): at one
+ *  there too, as everywhere, but where it is larger close to the stage's edges, by its own outline and with its signs
+ *  whole (`close`), nearly always between two scales. */
+export function largestWay(at: (takes: Takes) => Pick<Way, "room" | "poses">, clear: readonly (readonly Box[])[]): Way {
+  const crisp = wayOf({ takes: "crisp", ...at("crisp") }, clear, true);
+  const close = wayOf({ takes: "close", ...at("close") }, clear, true);
+  return sizeAt(close) > sizeAt(crisp) * CLOSE_GAIN ? close : crisp;
 }
 
 /** What a phone leaves free at the ends of its stage, CSS pixels. */

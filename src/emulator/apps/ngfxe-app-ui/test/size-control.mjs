@@ -14,7 +14,10 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
   try {
     await powerOn(p);
     const start = await sizedWhen(p, (z) => z.fit !== null, "the stage measured");
-    const fit = start.fit;
+    // Fit: shown `times` the display's own pixels, drawn at the scale `drawn` (between two crisp ones, the larger); the
+    // whole scale a step smaller than it, and a step larger
+    const { drawn, times } = start;
+    const [less, more] = [Math.ceil(times) - 1, Math.min(8, Math.floor(times) + 1)];
     // the View sheet opened at the stage's foot: its size a stepper, a group named Screen size, inside the window and
     // the sheet, each part 44 px under a finger (its box and hit area)
     const size = '[data-view-sheet] [data-sheet-row="size"]';
@@ -59,10 +62,10 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     })()`);
     // a step larger and two smaller, by a finger at the stepper's ends
     await tap(p, await part("size-more"));
-    const larger = await sizedWhen(p, (z) => z.scale === Math.min(8, fit + 1), "a step larger");
+    const larger = await sizedWhen(p, (z) => z.scale === more && z.size !== "fit", "a step larger");
     await tap(p, await part("size-less"));
     await tap(p, await part("size-less"));
-    const smaller = await sizedWhen(p, (z) => z.scale === fit - 1, "two steps smaller");
+    const smaller = await sizedWhen(p, (z) => z.scale === more - 2, "two steps smaller");
     // its choices: Fit, the real size (none for the drawn phone); 44 px
     const menu = await p.eval(`(() => {
       const items = [...document.querySelectorAll(${JSON.stringify(size + ' [role="group"] button')})].filter(
@@ -85,7 +88,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
       };
     })()`);
     await tap(p, await part("fit"));
-    const back = await sizedWhen(p, (z) => z.size === "fit" && z.scale === fit, "Fit again");
+    const back = await sizedWhen(p, (z) => z.size === "fit" && z.scale === drawn, "Fit again");
     await closeSheet();
     // two fingers on two keys, the drawn 5 and 9: each holds its own, and the size takes no step
     const five = await centre(p, '[data-key="5"]');
@@ -170,7 +173,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     });
     for (let i = 1; i <= 12; i++) {
       // (30 px, and what the two of them move before the size follows)
-      const h = 30 + (36 * (fit / pinched) - 30) * (i / 12);
+      const h = 30 + (36 * (times / pinched) - 30) * (i / 12);
       await p.send("Input.dispatchTouchEvent", {
         type: "touchMove",
         touchPoints: [on(lcd.x - h, 0), on(lcd.x + h, 1)],
@@ -190,7 +193,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
       document.querySelector("[data-phone-scroll]").dispatchEvent(e);
       return e.defaultPrevented;
     })()`);
-    const wheeled = await sizedWhen(p, (z) => z.scale === spread - 1, "a step smaller by Ctrl and the wheel");
+    const wheeled = await sizedWhen(p, (z) => z.scale === less, "a step smaller by Ctrl and the wheel");
     // Ctrl+0: Fit
     const zero = { code: "Digit0", key: "0", windowsVirtualKeyCode: 48 };
     const ctrl = { code: "ControlLeft", key: "Control", windowsVirtualKeyCode: 17, location: 1 };
@@ -203,7 +206,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     // the tall one's
     await openSheet();
     await tap(p, await part("size-less"));
-    const kept = await sizedWhen(p, (z) => z.size === String(fit - 1), "a step smaller, kept");
+    const kept = await sizedWhen(p, (z) => z.size === String(less), "a step smaller, kept");
     await closeSheet();
     const turn = async (width, height, angle) => {
       await p.send("Emulation.setDeviceMetricsOverride", {
@@ -229,6 +232,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
           way(d.y + d.height / 2 - s.y - c.clientHeight / 2, c.scrollTop, c.scrollHeight - c.clientHeight),
         ];
       })()`);
+    const larger3 = Math.min(8, less + 3);
     await openSheet();
     for (let i = 0; i < 3; i++) {
       await tap(p, await part("size-more"));
@@ -239,7 +243,7 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
     await turn(portrait.height, portrait.width, 90);
     await sizedWhen(p, (z) => z.tall === false, "the stage turned with a larger size");
     await turn(portrait.width, portrait.height, 0);
-    const grown = await sizedWhen(p, (z) => z.tall === true && z.scale === fit + 2, "the larger size again");
+    const grown = await sizedWhen(p, (z) => z.tall === true && z.scale === larger3, "the larger size again");
     await sleep(400);
     const middle = await middleOf();
     return {
@@ -252,34 +256,34 @@ export async function phoneSizeControl({ page, sized, sizedWhen, tap }) {
         control.parts.every((x) => x.h >= 44 && x.w >= 44) &&
         control.inside &&
         control.in_sheet &&
-        larger.size === `${fit + 1}+` &&
-        smaller.size === String(fit - 1) &&
+        larger.size === `${more}+` &&
+        smaller.size === String(more - 2) &&
         menu.items.some((i) => i.startsWith("Fit")) &&
         menu.real_disabled &&
         menu.least >= 44 &&
         menu.inside &&
-        back.scale === fit &&
-        twoKeys.phone.scale === fit &&
+        back.scale === drawn &&
+        twoKeys.phone.scale === drawn &&
         !!twoKeysUp &&
         offKeys &&
         !!pressed &&
         !!letGo &&
         after.phone.keys_down.length === 0 &&
-        pinched === pinchStepOf(fit * pinchedBy(0.6, 2 * wide), fit) &&
-        spread === fit &&
+        pinched === pinchStepOf(times * pinchedBy(0.6, 2 * wide), drawn) &&
+        spread === drawn &&
         // laid out only as the fingers lift: twelve moves at the fit, twelve at the size pinched to
-        steps.every((x, i) => x === (i < 12 ? fit : pinched)) &&
+        steps.every((x, i) => x === (i < 12 ? drawn : pinched)) &&
         zoom === 1 &&
         wheelTaken &&
-        wheeled.scale === fit - 1 &&
-        ctrl0.scale === fit &&
-        kept.scale === fit - 1 &&
+        wheeled.scale === less &&
+        ctrl0.scale === drawn &&
+        kept.scale === less &&
         turned.size === "fit" &&
-        returned.size === String(fit - 1) &&
-        returned.scale === fit - 1 &&
+        returned.size === String(less) &&
+        returned.scale === less &&
         [chosen, middle].every((m) => m.some((x) => x.most > 0) && m.every((x) => Math.abs(x.off) <= 2 || x.held)) &&
         errors.length === 0,
-      fit,
+      fit: { drawn, times },
       control,
       larger,
       smaller,

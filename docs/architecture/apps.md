@@ -424,8 +424,8 @@ schema to the Rust reader.
   for an open communicator shown whole: its display and its keyboard share the window's height there. Where the stage
   is too small even for the least scale, such a display is drawn at twice its pixels and shown smaller (0.9×): small
   letters keep their strokes, which a display shown smaller by itself loses.
-  Every other phone stands at a crisp scale, but on a phone's screen where that leaves more than a quarter of the stage
-  empty (`features/phone/stage/fitRoom.ts`): between two there, as large as it fits.
+  Every other phone stands at a crisp scale, but on a phone's screen where it is larger between two: by more than a
+  fiftieth, its case and its signs whole and 6 px clear of the stage's edges (`src/features/phone/stage/fitRoom.ts`).
 - The keys on a phone's edge, which its picture hardly shows, have a sign each beside the case, and so has the lid
   (`src/model/skin/edgePills.ts`). At rest it is the sign alone, in one grey that nothing pressed or pointed at
   elsewhere changes; its button shows under the mouse and while its own key is down. In a window as low or as narrow as

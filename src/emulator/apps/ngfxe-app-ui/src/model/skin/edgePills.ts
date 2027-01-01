@@ -12,8 +12,9 @@
 // pointer has as much of them, over the rim; over a phone that reaches nearly to the stage's top there is not even that,
 // and it stands lower by the few pixels that are missing. What is still missing then, they stand over the rim.
 //
-// On a phone's window a phone that is as large as its stage lets it (`fitsBetween`) counts them (`close`): it is as
-// large as it can be with itself and every sign beside it whole. The room at a side without a button is the phone's, so
+// On a phone's window a phone that is as large as its stage lets it (`fitsBetween`, and every other that is larger so
+// than at a crisp size, `features/phone/stage/fitRoom.ts`'s `largestWay`) counts them (`close`): it is as large as it
+// can be with itself and every sign beside it whole. The room at a side without a button is the phone's, so
 // it stands off the middle where that lets it grow, and a sign beside a rounded part of the case takes the corner there.
 // One held sideways there is as large as its display, its keys and those signs let it (`over`): its case runs over the
 // stage's edges, at its ends as well as over it and under it, and a sign of such an edge stands on it.

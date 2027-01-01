@@ -97,13 +97,15 @@ function scrollOf(p, scroller) {
   return p.eval(`document.querySelector(${JSON.stringify(scroller)})?.scrollTop ?? null`);
 }
 
-/** The phone's size and box now: the scale shown, the box's own and shown width, its transform, its easings, the hint
- *  its holder gives (a pinch's scale). */
+/** The phone's size and box now: the scale shown, whether that is Fit between two scales (`between`) and how many times
+ *  its own pixels it shows the display at then (`times`, else the scale), the box's own and shown width, its transform,
+ *  its easings, the hint its holder gives (a pinch's scale). */
 function boxFacts(p) {
   return p.eval(`(() => {
     const s = window.__ngfxe.state();
     const el = document.querySelector('[data-phone-keys]');
-    return { scale: s.phone.scale, keyEdges: s.core?.keyEdges ?? null, keys: s.phone.keys_down.length,
+    const between = s.phone.size === 'fit' ? (s.phone.measure?.between ?? null) : null;
+    return { scale: s.phone.scale, between: between !== null, times: between?.exact ?? s.phone.scale, keyEdges: s.core?.keyEdges ?? null, keys: s.phone.keys_down.length,
       w: el.getBoundingClientRect().width, lw: el.offsetWidth, transform: el.style.transform, easing: el.getAnimations().length,
       hint: Number(el.parentElement.style.scale || 1) };
   })()`);
@@ -162,6 +164,8 @@ async function pinchOn(p, a, b, ratio, { steps, stepMs, mid = null }) {
   }
   await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await sleep(SETTLED_MS);
+  // (one that stands off the stage's middle at Fit goes to its place at the new size in an ease of its own)
+  await until(async () => (await boxFacts(p)).easing === 0 || null, 1500, "the phone at rest").catch(() => null);
   const { eased, ...frames } =
     await p.eval(`(() => { const f = window.__frames; f.on = false; const t = f.t.slice(1).sort((a, b) => a - b);
     return { eased: f.eased, n: t.length, p95: Math.round(t[Math.floor(t.length * 0.95)] * 10) / 10, max: Math.round(t[t.length - 1] * 10) / 10 }; })()`);
@@ -180,6 +184,9 @@ async function pinchOn(p, a, b, ratio, { steps, stepMs, mid = null }) {
 
 /** Long enough for a change of size to have eased in (its 220 ms, and a frame or two). */
 const SETTLED_MS = 450;
+
+/** The room beside a phone's case that a sign takes (the page's `PILL_ROOM`), CSS pixels. */
+const SIGN_ROOM = 26;
 
 /** Every touch on the app does what the finger meant (`touch-app`; the demo core, whose key edges it counts;
  *  `--devices iphone,android`; `--shots DIR`). On each phone's window, by the DevTools' touch alone: a scroll started
@@ -590,7 +597,7 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
       const settled = (r, by, d) => {
         const ratio = pinchedBy(by, d);
-        const n = pinchStepOf(r.before.scale * ratio, r.before.scale);
+        const n = pinchStepOf(r.before.times * ratio, r.before.scale);
         return (
           r.after.scale === n &&
           r.after.transform === "" &&
@@ -601,7 +608,8 @@ export async function touchApp({ page, url, devices: ids, shots }) {
           r.hint <= Math.abs(ratio - 1) + 0.041 &&
           r.scales.every((x) => x === r.before.scale) &&
           (n === r.before.scale || r.eased) &&
-          r.drift <= 2 &&
+          // at Fit between two scales the signs beside its case may have it off the stage's middle, by their room
+          r.drift <= (r.before.between || r.after.between ? SIGN_ROOM : 2) &&
           r.pressed === 0 &&
           r.after.keyEdges === r.before.keyEdges &&
           r.frames.max <= 50

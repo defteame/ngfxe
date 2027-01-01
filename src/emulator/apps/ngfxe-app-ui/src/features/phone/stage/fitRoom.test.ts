@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
-// A phone that stands at crisp sizes, on a phone's screen (`./fitRoom.ts`'s `betweenSteps`): between two of them where
-// the crisp one leaves more than a quarter of the stage empty, and as it was everywhere else.
+// A phone that stands at crisp scales elsewhere, on a phone's screen (`./fitRoom.ts`'s `largestWay`): as large as the
+// stage lets it be, never smaller than at a crisp scale, and with its signs whole where it is larger than that.
 
 import { describe, expect, it } from "vitest";
 
 import { TOAST_LANE } from "@ngfxe/ui-kit/components/sonner";
 
-import { floatingSets, posesFit, standing, standsIn, type PoseAt } from "../../../model/skin/scene";
+import type { Face } from "../../../core/types";
+import { CLOSE, withPills, type Takes } from "../../../model/skin/edgePills";
+import { MAX_SCALE } from "../../../model/skin/layout";
+import { photoPresenter } from "../../../model/skin/photoPresenter";
+import type { Presenter } from "../../../model/skin/presenter";
+import { allClear, floatingSets, standing, standsIn } from "../../../model/skin/scene";
+import type { Silhouette } from "../../../model/skin/silhouette";
 import { fitsBetween } from "../../../model/skin/size";
-import { betweenClear } from "../../../shared/layout/occluders";
+import { barFace, photoSkin } from "../../../test/skins";
 import { PHONE_BAR, SUITE } from "../../../test/windows";
-import { betweenSteps } from "./fitRoom";
+import { fitRoomOf, largestWay, wayOf } from "./fitRoom";
 
-/** Phones' windows with their browser's bars, upright and on their sides, and their pixel ratios. */
+/** Phones' windows, upright and on their sides, with their browser's bars and without, and their pixel ratios. */
 const WINDOWS = [
   [375, 553, 2],
   [375, 667, 2],
@@ -22,69 +28,135 @@ const WINDOWS = [
   [390, 664, 3],
   [430, 751, 3],
   [805, 368, 3],
+  [412, 915, 2.625],
+  [915, 412, 2.625],
 ] as const;
 
-const PHONES = SUITE.filter(({ face }) => !face.poses.some((_, p) => fitsBetween(face, p)));
-
-function shown({ p, face }: (typeof SUITE)[number], [w, h, dpr]: readonly [number, number, number]) {
-  const turned = w > h;
-  const room = turned ? { width: w - PHONE_BAR, height: h, dpr } : { width: w, height: h - PHONE_BAR, dpr };
-  const clear = floatingSets(room, {
-    upright: !turned,
-    tab: false,
-    sizes: { tab: null, lane: { one: TOAST_LANE.band, two: TOAST_LANE.two } },
-  });
-  const poses = Array.from(
-    { length: Math.max(1, face.poses.length) },
-    (_, pose): PoseAt =>
-      (scale, ratio) =>
-        p.layout({ pose, views: p.shown(pose), scale, dpr: ratio }),
-  );
-  const crisp = posesFit(room, poses, clear);
-  /** How much of the stage the phone fills, the way it fills more, in the pose that fills most. */
-  const fills = (fit: { scale: number; dpr: number }) =>
-    Math.max(
-      ...poses.map((at) => {
-        const e = standing(at(fit.scale, fit.dpr));
-        return Math.max(e.w / room.width, e.h / room.height);
-      }),
-    );
-  return { room, poses, crisp, between: betweenSteps(room, poses, crisp, clear), fills };
+interface Shown {
+  readonly p: Presenter;
+  readonly face: Face;
+  readonly cases?: (view: string) => Silhouette | null;
 }
 
-describe("a phone between two crisp sizes on a phone's screen", () => {
-  it.each(WINDOWS)("fills %i by %i at %i pixels where a crisp one leaves much of it empty", (...w) => {
-    for (const q of PHONES) {
-      const { room, poses, crisp, between, fills } = shown(q, w);
-      if (between === null) continue;
-      expect(fills(crisp), q.title).toBeLessThan(0.75);
-      // a third larger at least, never as large as the next crisp size, every pose clear of the stage's edges
-      const times = (between.scale * room.dpr) / between.dpr;
-      expect(times / crisp.scale, q.title).toBeGreaterThanOrEqual(1.33);
-      expect(times, q.title).toBeLessThan(crisp.scale + 1);
-      const c = betweenClear(room.height);
-      const keep = { top: c, right: c, bottom: c, left: c };
-      for (const at of poses)
-        expect(standsIn(at(between.scale, between.dpr), { ...room, keep }), q.title).toEqual({ x: true, y: true });
+function shown({ p, face, cases = () => null }: Shown, [w, h, dpr]: readonly [number, number, number], bar = true) {
+  const turned = w > h;
+  const taken = bar ? PHONE_BAR : 0;
+  const room = turned ? { width: w - taken, height: h, dpr } : { width: w, height: h - taken, dpr };
+  const clear = floatingSets(room, {
+    upright: !turned,
+    tab: !bar,
+    sizes: { tab: { w: 44, h: 24 }, lane: { one: TOAST_LANE.band, two: TOAST_LANE.two } },
+  });
+  const at = (takes: Takes) => ({
+    room: fitRoomOf(room, {
+      beside: { top: 0, right: 0, bottom: 0, left: 0 },
+      drawn: p.kind === "generic",
+      sideways: false,
+      alone: false,
+      takes,
+      across: false,
+      down: false,
+    }),
+    poses: Array.from(
+      { length: Math.max(1, face.poses.length) },
+      (_, pose) => (scale: number, ratio: number) =>
+        withPills(p.layout({ pose, views: p.shown(pose), scale, dpr: ratio }), face, room, cases, takes),
+    ),
+  });
+  const way = largestWay(at, clear);
+  const fit = way.between ?? way.crisp;
+  const crisp = wayOf({ takes: "crisp", ...at("crisp") }, clear, true);
+  const scenes = way.poses.map((lay) => lay(fit.scale, fit.dpr));
+  return {
+    room,
+    clear,
+    way,
+    fit,
+    crisp,
+    scenes,
+    times: (fit.scale * dpr) / fit.dpr,
+    crispTimes: (crisp.crisp.scale * dpr) / crisp.crisp.dpr,
+    /** How much of the stage the phone fills, the way it fills more, in the pose that fills most. */
+    fills: Math.max(
+      ...scenes.map((s) => {
+        const e = standing(s);
+        return Math.max(e.w / room.width, e.h / room.height);
+      }),
+    ),
+  };
+}
+
+const PHONES = SUITE.filter(({ face }) => !face.poses.some((_, p) => fitsBetween(face, p)));
+const allIn = () =>
+  PHONES.flatMap((q) =>
+    WINDOWS.flatMap((w) =>
+      [true, false].map((bar) => ({
+        title: `${q.title} in ${w.join(" ")}${bar ? "" : ", no bar"}`,
+        ...shown(q, w, bar),
+      })),
+    ),
+  );
+
+let every: ReturnType<typeof allIn> | null = null;
+/** Every one of them in every window (the kit's lengths are there only once a test runs). */
+const inEvery = () => (every ??= allIn());
+
+describe("a phone at crisp scales elsewhere, on a phone's screen", () => {
+  it("fills the stage one way, but for the largest scale and a phone that opens", () => {
+    for (const { title, way, fills } of inEvery())
+      if (way.poses.length === 1 && way.crisp.scale < MAX_SCALE) expect(fills, title).toBeGreaterThan(0.88);
+  });
+
+  it("is never smaller than at its crisp scale, and stands at that but where it is larger", () => {
+    for (const { title, way, times, crispTimes } of inEvery()) {
+      if (way.takes === "crisp") expect(times, title).toBe(crispTimes);
+      else expect(times / crispTimes, title).toBeGreaterThan(1.02);
+      if (way.takes === "crisp") expect(way.between, title).toBeNull();
     }
   });
 
-  it("stays at its crisp size where that fills three quarters of the stage", () => {
-    for (const q of PHONES)
-      for (const w of WINDOWS) {
-        const { between, crisp, fills } = shown(q, w);
-        if (fills(crisp) >= 0.75) expect(between, `${q.title} in ${w.join(" ")}`).toBeNull();
+  it("stands whole where it is larger, clear of the stage's edges and of what floats there, in every pose", () => {
+    for (const { title, way, room, clear, scenes } of inEvery()) {
+      if (way.takes === "crisp") continue;
+      const keep = { top: CLOSE, right: CLOSE, bottom: CLOSE, left: CLOSE };
+      for (const scene of scenes) {
+        expect(scene.cramped, title).toBeUndefined();
+        expect(standsIn(scene, { ...room, keep }), title).toEqual({ x: true, y: true });
+        expect(clear.length === 0 || clear.some((c) => allClear(scene, room, c)), title).toBe(true);
       }
+    }
   });
 
-  it("is no longer half as large on a small screen where two pixels a pixel are just too large", () => {
-    const small = PHONES.filter((q) => q.title.startsWith("npl5") || q.title.startsWith("nhl4jx"));
-    const pictures = small.filter((q) => q.p.kind !== "generic");
-    expect(pictures.length).toBeGreaterThan(1);
-    for (const q of pictures) {
-      const { room, crisp, between } = shown(q, [375, 553, 2]);
-      expect([crisp.scale, between?.scale], q.title).toEqual([1, 2]);
-      expect((2 * room.dpr) / (between?.dpr ?? 99), q.title).toBeGreaterThan(1.8);
+  it("takes the width of a screen that four pixels a pixel are just too wide for", () => {
+    // the 6600's picture, its frame, its display and how far the phone reaches in it
+    const face = { ...barFace(176, 208), skins: [photoSkin([998, 1818], [3, 7, 962, 1773], [200, 347, 571, 679])] };
+    const [skin] = face.skins;
+    const p = skin && photoPresenter(face, skin);
+    if (!p) throw new Error("no picture");
+    const rows = Array.from({ length: 100 }, (_, i) => i > 0 && i < 97);
+    const cases = (): Silhouette => ({
+      step: 18.18,
+      left: rows.map((on) => (on ? 21 : null)),
+      right: rows.map((on) => (on ? 948 : null)),
+      top: Array.from({ length: 55 }, (_, i) => (i > 1 && i < 52 ? 25 : null)),
+      tone: null,
+    });
+    for (const bar of [true, false]) {
+      const { crispTimes, times, fit, scenes, room } = shown({ p, face, cases }, [412, 915, 2.625], bar);
+      expect(crispTimes).toBe(3);
+      expect(fit.scale).toBe(4);
+      expect(times).toBeGreaterThan(3.6);
+      const reach = scenes[0]?.items[0]?.reach;
+      expect((reach?.w ?? 0) / room.width).toBeGreaterThan(0.96);
+      expect((reach?.w ?? 0) / room.width).toBeLessThanOrEqual(1 - (2 * CLOSE - 0.5) / room.width);
+    }
+  });
+
+  it("stands at crisp scales alone on a computer's", () => {
+    for (const q of PHONES.slice(0, 8)) {
+      const room = { width: 980, height: 720, dpr: 1 };
+      const at = (scale: number, dpr: number) => q.p.layout({ pose: 0, views: q.p.shown(0), scale, dpr });
+      expect(wayOf({ takes: "crisp", room, poses: [at] }, [], true).between, q.title).toBeNull();
     }
   });
 });

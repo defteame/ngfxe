@@ -1081,6 +1081,7 @@ async function test_phone_size() {
       "the 5 up",
     );
     const devicePx = Math.round(lcd.width * lcd.dpr);
+    const fitted = fitShown(s.phone.measure);
     // under the finger: the phone's box takes every touch, the page no double tap
     const touch = await p.eval(`({
       phone: getComputedStyle(document.querySelector("[data-phone-keys]")).touchAction,
@@ -1122,7 +1123,9 @@ async function test_phone_size() {
         fields.every((f) => !touch.coarse || f >= 16) &&
         pinch.every((x) => x === s.phone.scale) &&
         s.phone.scale >= 5 &&
-        devicePx === 128 * s.phone.scale &&
+        s.phone.scale === fitted.drawn &&
+        // (a display shown between two scales ends within a device pixel)
+        Math.abs(lcd.width * lcd.dpr - 128 * fitted.times) <= 1 &&
         lcd.left >= 0 &&
         lcd.left + lcd.width <= lcd.vw &&
         !!down &&
@@ -1146,6 +1149,7 @@ async function test_phone_size() {
       speed,
       lcd,
       lcd_device_px: devicePx,
+      fitted,
       errors,
     };
   } finally {
@@ -1153,10 +1157,19 @@ async function test_phone_size() {
   }
 }
 
-/** The phone's size as the store has it: the scale shown, the size chosen (`fit`, `real`, `N`, `N+`), the measure. */
+/** The phone's size as the store has it: the scale shown, the size chosen (`fit`, `real`, `N`, `N+`), the measure: the
+ *  largest crisp scale that fits, and the scale Fit is drawn at and how many times its own pixels it shows the display
+ *  at (`fitShown`). */
 async function sized(p) {
-  const s = await state(p);
-  return { scale: s.phone.scale, size: s.phone.size, fit: s.phone.measure?.fit ?? null, tall: s.phone.measure?.tall };
+  const { scale, size, measure } = (await state(p)).phone;
+  return { scale, size, fit: measure?.fit ?? null, ...fitShown(measure), tall: measure?.tall };
+}
+
+/** Fit by a measure: the scale it is drawn at (`drawn`) and how many times its own pixels it shows the display at
+ *  (`times`), the same but between two crisp scales, where a phone's screen has it. */
+function fitShown(measure) {
+  const { fit = null, between } = measure ?? {};
+  return { drawn: between?.n ?? fit, times: between?.exact ?? fit };
 }
 
 /** Waits for the phone's size to be what `ok` says, and gives it. */
