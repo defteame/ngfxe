@@ -330,7 +330,8 @@ pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), Factor
 }
 
 /// [`factory_set_check`] for a stage C that sends the factory set at step `set_at` and the power-off at `off_at`, its
-/// answer named `set`, and `asked` between the two, in the order of their steps.
+/// answer named `set`, and `asked` between the two, in the order of their steps. A phone whose software resets it in the
+/// set ([`reset_in_the_set`]) has answered with that.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] naming the first answer missing or wrong.
@@ -367,12 +368,16 @@ pub fn factory_set_check_at(
             .rx
             .iter()
             .find(|r| after <= r.at && r.at < before && r.ty == ty && ok(&r.bytes))
-            .ok_or_else(|| FactoryError::failed(Stage::StageC, format!("no \"{what}\" from the phone")))?;
-        out.push(Answer {
-            what,
-            at: hit.at,
-            bytes: hit.bytes.clone(),
-        });
+            .map(|r| Answer {
+                what,
+                at: r.at,
+                bytes: r.bytes.clone(),
+            });
+        let hit = match hit {
+            None if what == set => reset_in_the_set(run, (set_at, off_at), &mode_normal),
+            hit => hit,
+        };
+        out.push(hit.ok_or_else(|| FactoryError::failed(Stage::StageC, format!("no \"{what}\" from the phone")))?);
     }
     match &run.power_off {
         Some((at, why)) if *at >= off_at => Ok((out, *at, why.clone())),
@@ -381,6 +386,21 @@ pub fn factory_set_check_at(
             "the phone did not switch itself off",
         )),
     }
+}
+
+/// A factory set sent at `set_at` that the phone's software ended by a reset of its own before `off_at`, with the phone
+/// up again after it: the announcement of its mode (`normal`) then. What it wrote by then stays, as in a real phone.
+fn reset_in_the_set(run: &Run, (set_at, off_at): (u64, u64), normal: &dyn Fn(&[u8]) -> bool) -> Option<Answer> {
+    let (reset, _) = run.started_again.iter().find(|(at, _)| (set_at..off_at).contains(at))?;
+    let up = run
+        .rx
+        .iter()
+        .find(|r| (*reset..off_at).contains(&r.at) && r.ty == crate::procedure::dct4::PN_MTC && normal(&r.bytes))?;
+    Some(Answer {
+        what: "factory set: the phone's own reset, NORMAL mode again",
+        at: up.at,
+        bytes: up.bytes.clone(),
+    })
 }
 
 #[cfg(test)]

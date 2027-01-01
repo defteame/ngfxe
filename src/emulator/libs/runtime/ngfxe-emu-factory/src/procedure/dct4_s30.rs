@@ -6,12 +6,17 @@
 //! | Stage | What | Here |
 //! |---|---|---|
 //! | the inputs, the lay | the early packages': the main image, one language pack where its container puts it, the rest of the NOR erased | `dct4_ppm::build_with` |
-//! | C — the factory set, the switch-off | `--flash laid.nor --board BOARD --net off --steps 800000000 --fbus-send 400000000:43:00010001000000000001 --fbus-send 600000000:15:000100050000 --nor-out final.nor` | [`stage_c_on`] |
+//! | C — the factory set, the switch-off | `--flash laid.nor --board BOARD --net off --steps 1500000000 --fbus-send 400000000:43:00010001000000000001 --fbus-send 600000000:15:000100050000 --nor-out final.nor` | [`stage_c_on`] |
 //!
 //! The phone's first start formats its permanent memory and writes little more than the security code into it: no
 //! profile, no ringing tone, no volume. The full set writes them all. It is what the package asks for
 //! (`FactorySetLevel=0` \[C:fw: `RM_4.INI`\]), and the one level that does it: the S40 procedures' *User Data* is
 //! answered and does nothing here \[C:fw: 08.11's handler, `0x010D1730`\].
+//!
+//! The 1100's versions up to 04.35 reset the phone in the full set, with most of it written: their software gives a block
+//! of memory back twice \[C:fw: 04.35, `0x01118910` frees the record that the store's writer has freed; its reset 0x04
+//! at `0x010ECF4C`\]. The phone starts again by itself, and that stands for the answer
+//! ([`crate::stages::factory_set_check_at`]).
 //!
 //! The stage's answers are the S40 procedure's, and so is the revision its dies are recorded by
 //! ([`crate::revision_of_record`]). The recipe's key names this procedure and its own revision ([`REVISION`]).
@@ -53,8 +58,9 @@ pub(crate) const ROW: super::Procedure = super::Procedure {
 pub const FACTORY_SET_AT: u64 = 400_000_000;
 /// When stage C sends the power-off: the phone is off 2 M steps after it \[C:run: 08.11\].
 pub const POWER_OFF_AT: u64 = 600_000_000;
-/// Stage C's budget.
-pub const STAGE_C_STEPS: u64 = 800_000_000;
+/// Stage C's budget: past the 32 s in which the 1100's 3.45 and 04.15 switch off, by letting their watchdog run out
+/// \[C:run\].
+pub const STAGE_C_STEPS: u64 = 1_500_000_000;
 
 /// Stage C's options on `board`: the S40 procedure's with the full factory set ([`NVD_FACTORY_SET`], the TIKU
 /// procedure's too) and this procedure's times.
