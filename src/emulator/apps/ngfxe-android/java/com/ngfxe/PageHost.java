@@ -46,6 +46,9 @@ final class PageHost implements Core.Updates {
   private static final String UPDATE = "!update";
   private static final String ANSWER = "!answer ";
 
+  /** Where the page's files are in the app. */
+  static final String FILES = "web/app";
+
   private static final Set<String> OURS = Collections.singleton(Addresses.ORIGIN);
 
   private static final String POLICY = "Content-Security-Policy";
@@ -303,7 +306,7 @@ final class PageHost implements Core.Updates {
     path = path.substring(Addresses.PAGE.length() - 1);
     if (path.endsWith("/")) path += "index.html";
     try {
-      return answer(200, "OK", path, activity.getAssets().open("web/app" + path));
+      return answer(200, "OK", path, activity.getAssets().open(FILES + path));
     } catch (IOException e) {
       return missing();
     }
@@ -328,7 +331,7 @@ final class PageHost implements Core.Updates {
   private static Map<String, Map<String, String>> rules(Activity activity) throws IOException {
     Map<String, Map<String, String>> all = new LinkedHashMap<>();
     try (BufferedReader r =
-        new BufferedReader(new InputStreamReader(activity.getAssets().open("web/app/_headers")))) {
+        new BufferedReader(new InputStreamReader(activity.getAssets().open(FILES + "/_headers")))) {
       Map<String, String> of = null;
       for (String line; (line = r.readLine()) != null; ) {
         int colon = line.indexOf(": ");

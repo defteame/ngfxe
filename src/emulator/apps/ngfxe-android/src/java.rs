@@ -34,6 +34,7 @@ bind_java_type! {
         static fn on_picture(page: jint),
         static fn on_ask(id: jint, what: JString, name: JString),
         static fn on_written(path: JString) -> JString,
+        static fn on_page_file(path: JString) -> jbyte[],
         static fn on_update(status: JString),
         static fn on_browse(url: JString) -> jboolean,
         static fn on_cameras() -> JString,
@@ -136,6 +137,18 @@ impl Shell for JavaShell {
             Core::on_written(env, &path)?.try_to_string(env)
         });
         answer(&said.map_err(|e| e.to_string())?)
+    }
+
+    fn page_file(&self, path: &str) -> Option<Vec<u8>> {
+        let bytes = self.call(|env| {
+            let path = JString::from_str(env, path)?;
+            let bytes = Core::on_page_file(env, &path)?;
+            if bytes.is_null() {
+                return Ok(None);
+            }
+            env.convert_byte_array(&bytes).map(Some)
+        });
+        bytes.ok().flatten()
     }
 
     fn update(&self, status: &str) {

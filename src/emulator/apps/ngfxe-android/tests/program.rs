@@ -72,6 +72,10 @@ impl Shell for Hears {
     fn dropped(&self, path: &Path) {
         panic!("{}: every place is used", path.display());
     }
+    /// The page's own skins are the assets'.
+    fn page_file(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(assets().join(path.strip_prefix('/')?)).ok()
+    }
     fn update(&self, status: &str) {
         // a build for no release asks nobody
         assert!(status.contains(r#""phase":{"state":"off"}"#), "{status}");
@@ -125,10 +129,14 @@ fn asking() -> (Program, Receiver<Told>, Receiver<Asked>) {
     )
 }
 
+fn assets() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../modules/ngfxe-assets")
+}
+
 fn start(folder: &Path) -> Start {
     Start {
         files: folder.to_path_buf(),
-        sounds: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../modules/ngfxe-assets/sounds"),
+        sounds: assets().join("sounds"),
         image: None,
         sound: false,
     }
@@ -218,6 +226,30 @@ fn the_apps_registry_is_ngfxes_and_off_until_a_person_turns_it_on() {
             &true.into()
         ),
         "{offer}"
+    );
+    p.stop();
+}
+
+/// The copy is made of the page's files, which the shell gives: a phone's built-in skin is duplicated in the app too.
+#[test]
+fn a_built_in_skin_is_duplicated_from_the_pages_files() {
+    let scratch = TempDir::new("android-skin").expect("a scratch directory");
+    let (p, rx) = program();
+    p.start(1, &start(scratch.path())).expect("a core");
+    p.post(1, hello());
+    heard(&rx, "ready");
+    let copy = r#"{"type":"skin_duplicate","from":"rh-18","id":"my-copy","title":"My copy"}"#;
+    p.post(1, format!(r#"{{"protocol":{PROTOCOL},"command":{copy}}}"#));
+    let made = loop {
+        let v = rx.recv_timeout(Duration::from_secs(60)).expect("an answer").1;
+        if v["type"] == "skin_saved" || v["type"] == "failed" {
+            break v;
+        }
+    };
+    assert_eq!(
+        (&made["type"], &made["package"]),
+        (&"skin_saved".into(), &"my-copy".into()),
+        "{made}"
     );
     p.stop();
 }

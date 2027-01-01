@@ -3,8 +3,10 @@ package com.ngfxe;
 
 import android.content.Context;
 import android.util.Log;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 
 /** The library's methods, and those the library calls. src/java.rs is their other side: each is changed in both. */
 final class Core {
@@ -229,6 +231,21 @@ final class Core {
     } catch (IOException | RuntimeException e) {
       Log.w(NgfxeApp.TAG, "not written for the person: " + e.getClass().getSimpleName());
       return "-" + (e.getMessage() == null ? "Android did not take the file" : e.getMessage());
+    }
+  }
+
+  /** A file of a built-in skin's, as the page has it ("/skins/..."): its bytes, or null. Nothing else of the app's is
+   * given, whatever the path. */
+  private static byte[] onPageFile(String path) {
+    if (!path.startsWith("/skins/") || path.contains("..")) return null;
+    try (InputStream in = app.getAssets().open(PageHost.FILES + path)) {
+      ByteArrayOutputStream all = new ByteArrayOutputStream(Math.max(in.available(), 1 << 10));
+      byte[] buffer = new byte[1 << 16];
+      for (int n; (n = in.read(buffer)) > 0; ) all.write(buffer, 0, n);
+      return all.toByteArray();
+    } catch (IOException e) {
+      Log.w(NgfxeApp.TAG, "a built-in skin's file is not read: " + e.getClass().getSimpleName());
+      return null;
     }
   }
 

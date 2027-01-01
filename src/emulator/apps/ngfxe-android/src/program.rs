@@ -51,6 +51,8 @@ pub trait Shell: Send + Sync + 'static {
     /// # Errors
     /// Why it did not get there, in the person's words.
     fn written(&self, path: &Path) -> Result<String, String>;
+    /// A file of the page's, by its path beside the page (`/skins/<id>/<file>`): its bytes, or `None`.
+    fn page_file(&self, path: &str) -> Option<Vec<u8>>;
     /// Whether a newer version is out, to the page shown: `ngfxe_update::Status` as JSON.
     fn update(&self, status: &str);
     /// Opens a page or a file on the web in the person's browser.
@@ -216,8 +218,10 @@ impl Program {
             shell: Arc::clone(&self.shell),
             pictures: Arc::clone(&pictures),
         };
+        let shell = Arc::clone(&self.shell);
         let options = Options {
             host: HostKind::ANDROID,
+            page_file: Some(Arc::new(move |path| shell.page_file(path))),
             images: ImageDefaults::ngfxe(),
             image: start.image.clone(),
             sounds: Some(start.sounds.clone()),

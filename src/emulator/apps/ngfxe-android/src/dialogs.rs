@@ -139,6 +139,9 @@ mod tests {
             }
             Ok(format!("Download/{}", path.file_name().unwrap().to_string_lossy()))
         }
+        fn page_file(&self, _: &str) -> Option<Vec<u8>> {
+            None
+        }
         fn update(&self, _: &str) {}
         fn browse(&self, _: &str) -> Result<(), String> {
             Ok(())
