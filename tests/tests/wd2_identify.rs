@@ -300,8 +300,8 @@ fn code_ini(group: &str, variant: &str, core: &str, version: &str) -> Vec<u8> {
 
 /// An installer that lays its files as the 7610's do, the setup's own at its top and the product's in its folder, whose
 /// product-type file names no core and no version. It holds three versions' cores, each with a variant under one
-/// product code: two versions no build registers, the second a China build, and the first build's under another name
-/// than its pins'. With it, the first of the three cores.
+/// product code: two versions no build registers, the second a China build, and another image of the first build's
+/// version, which its pins don't know. With it, the first of the three cores.
 fn installer_of_three_versions() -> (Vec<u8>, Vec<u8>) {
     let type_ini = "[ProductInfo]\r\nProductType=RH-51\r\n\r\n[Flashing]\r\nImageFile=\r\nPPMFile=?\r\n";
     let mut files = vec![
@@ -332,6 +332,8 @@ fn installer_of_three_versions() -> (Vec<u8>, Vec<u8>) {
 fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
     const FIRST: &str = "rh51-v5.0509.0";
     const CHINA: &str = "rh51-v4.0437.4ch";
+    // the first build's version on another image: a build of its own, known by its digest too
+    const OTHER: &str = "rh51-v4.0421.4-p7e160770";
     let (package, core) = installer_of_three_versions();
     let ids: Vec<String> = unlisted::in_installer("mine.exe", &package)
         .iter()
@@ -339,8 +341,8 @@ fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
         .collect();
     assert_eq!(
         ids,
-        [FIRST, CHINA],
-        "the versions no build registers, by their cores, in the codes' order"
+        [FIRST, CHINA, OTHER],
+        "what no build registers, by its cores, in the codes' order"
     );
     // as a host names the file, and the first core given loose
     let i = personal::identify("mine.exe", &package);
@@ -373,6 +375,7 @@ fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
         [
             (FIRST, vec![[Some("RH51PE505090.C1"), Some("RH51PE505090.02")]], Some(0)),
             (CHINA, vec![[Some("RH51PE404374.C2"), Some("RH51PE404374.29")]], None),
+            (OTHER, vec![[Some("RH51PE404214.C9"), Some("RH51PE404214.30")]], None),
         ]
     );
     // the first's recipe: its own pair on the pairing's board, the package's rule, no product file; its row alike
@@ -398,14 +401,16 @@ fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
         .expect("its row");
     let files: Vec<FileRole> = row.builds.iter().flat_map(|b| &b.files).map(|f| f.role).collect();
     assert_eq!(files, [FileRole::Installer], "the installer alone");
-    // the China build's package names no reference variant: a person chooses one
-    let asked = unlisted::from_installer("mine.exe", &package, CHINA, None, None).unwrap_err();
-    assert!(asked.contains("choose one of its 1 variants"), "{asked}");
-    let chosen = unlisted::from_installer("mine.exe", &package, CHINA, None, Some("0514512")).expect("the chosen");
-    assert_eq!(
-        [&chosen.build, &chosen.mcu, &chosen.ppm].map(String::as_str),
-        ["rh51-v4.0437.4ch-0514512", "RH51PE404374.C2", "RH51PE404374.29"]
-    );
+    // the China build's package holds no reference variant: its own is laid under its own id, chosen or not
+    for wanted in [None, Some("0514512")] {
+        let laid = unlisted::from_installer("mine.exe", &package, CHINA, None, wanted)
+            .unwrap_or_else(|e| panic!("{wanted:?}: {e}"));
+        assert_eq!(
+            [&laid.build, &laid.mcu, &laid.ppm].map(String::as_str),
+            ["rh51-v4.0437.4ch-0514512", "RH51PE404374.C2", "RH51PE404374.29"],
+            "{wanted:?}"
+        );
+    }
     // the first's die, laid from its pair: named by its ROM, of no registered build, on the pairing's board
     let mut host = MemHost::default();
     host.firmwares.insert(r.installer.clone(), package);
