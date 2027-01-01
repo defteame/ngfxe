@@ -211,6 +211,30 @@ fn an_edition_without_its_core_names_the_package_with_it() {
     );
 }
 
+/// A region's own installer may bring a language file that none of its product codes names, and codes whose files are
+/// all in another package: it is a package of its version as well, and beside that other one its codes are whole.
+#[test]
+fn an_installer_with_a_language_no_code_names_is_a_package() {
+    let id = "ra2-v5.22.1";
+    let mut files = ra2_edition("0521455", "Movistar Spain", OLD, "130", "");
+    files.truncate(1);
+    files.extend(ra2_edition("0516734", "Arabic", OLD, "03", "001V03060505.22(01)").split_off(1));
+    files.push(ra2_type());
+    let region = installer("region.exe", files);
+    let i = identify(&region);
+    assert_eq!(
+        (i.role, i.builds.as_slice()),
+        (Some(FileRole::VariantInstaller), &[id.to_owned()][..])
+    );
+    assert_eq!(i.without_software, [(id.to_owned(), Some(WITH_CORE.to_owned()))]);
+    let in_folder = personal::identify_files("9500", folder(vec![region.clone()]));
+    assert_eq!(in_folder.role, Some(FileRole::VariantInstaller));
+    let mut first = old_version();
+    first.extend(ra2_edition("0521455", "", OLD, "130", "001V03060505.22(01)").split_off(1));
+    let both = [region, installer("first.exe", first)];
+    assert!(offers(id, &both).contains(&String::from("ra2-v5.22.1-0521455 [0521455] operator")));
+}
+
 /// The engine's version of a registered build is that build: its package's editions are variants of it, never a second
 /// build, and a package may hold one version whole and another without its core. The files made up here have the tested
 /// variant's names and are not the tested ones, so its image has an id of its own. Where nobody chooses, the edition

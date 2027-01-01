@@ -561,7 +561,8 @@ impl Part {
 /// they hold no edition of these phones. Files with an edition whole are its package; others, whose every edition lacks
 /// a file another package holds (the later packages' variants without their core), are a second one. Flash files without
 /// a product code's file are a set's, each told for what it is ([`part`]), where they make no edition whole, and always
-/// where they lie in a `folder` as they are: `None` too.
+/// where they lie in a `folder` as they are: `None` too. In an installer they are a package's all the same: a region's
+/// own one brings a language file beside codes whose files are all in another \[C:fw: the 9500's 42.1\].
 pub(super) fn identify<B: AsRef<[u8]>>(
     files: &[(String, B)],
     held: &[(String, Holds)],
@@ -570,7 +571,9 @@ pub(super) fn identify<B: AsRef<[u8]>>(
     let all = read(files)?;
     let is_whole = |b: &&EngineBuild| b.editions.iter().any(Edition::is_whole);
     let mut editions = all.builds.iter().flat_map(|b| &b.editions);
-    if (folder || !all.builds.iter().any(|b| is_whole(&b))) && editions.all(|e| e.rows.is_empty()) {
+    let installed = files.iter().any(|(_, b)| b.as_ref().starts_with(b"MZ"));
+    let loose = !installed && (folder || !all.builds.iter().any(|b| is_whole(&b)));
+    if loose && editions.all(|e| e.rows.is_empty()) {
         return None;
     }
     let (whole, parts): (Vec<&EngineBuild>, Vec<&EngineBuild>) = all.builds.iter().partition(is_whole);
