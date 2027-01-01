@@ -27,13 +27,17 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The way out to the person's files. The core writes by path, into the app's cache, and the person chose a document or a
- * folder, which is no path: here is which one each path stands for, from the choice until it is written or given up. They
- * are the process's: a window that Android makes anew meanwhile changes nothing.
+ * The way out to the person's files. The core writes by path, into a folder of the app's, and the person chose a
+ * document or a folder, which is no path: here is which one each path stands for, from the choice until it is written or
+ * given up. They are the process's: a window that Android makes anew meanwhile changes nothing.
  */
 final class Places {
   private static final String ANY = "application/octet-stream";
   private static final String NO_ROOM = "there is not enough room there";
+  private static final String REFUSED = "Android did not take it";
+
+  /** A device with less room than this is full, whatever a place says of its failure, bytes. */
+  private static final long FULL = 1 << 20;
 
   private static final Map<String, Place> PLACES = new ConcurrentHashMap<>();
 
@@ -44,7 +48,7 @@ final class Places {
     /** A document that was there before the person chose it: they said that it may be replaced. */
     final boolean older;
 
-    /** The note that it is not whole; null while it is the person's older one, and of a folder. */
+    /** The note that it is not whole; null while it is the person's older one. */
     File note;
 
     Place(Uri uri, boolean older) {
@@ -55,6 +59,7 @@ final class Places {
 
   private final ContentResolver files;
   private final CutShort cut;
+  private final File here;
   private final String path;
   private final Copying copying;
 
@@ -68,6 +73,7 @@ final class Places {
   private Places(Context app, String path) {
     files = app.getContentResolver();
     cut = cut(app);
+    here = app.getFilesDir();
     this.path = path;
     copying = new Copying(0, (done, all) -> ask());
   }
@@ -83,7 +89,8 @@ final class Places {
     Place place = new Place(to, !folder && !empty(files, to));
     // what an ended app leaves cut short can be taken away only with this
     keep(files, to, true);
-    if (!folder && !place.older) place.note = cut(app).begin(to.toString(), new File(path).getName());
+    if (folder) place.note = cut(app).into(to.toString(), where(files, top(to)));
+    else if (!place.older) place.note = cut(app).begin(to.toString(), new File(path).getName());
     PLACES.put(path, place);
   }
 
@@ -93,7 +100,7 @@ final class Places {
   }
 
   /**
-   * Brings the file `from`, or what is in that folder, to its place, each file out of the cache once it is there: where
+   * Brings the file `from`, or what is in that folder, to its place, each file out of the app once it is there: where
    * it is, in the person's words. Stopped by the core (Core.given), what came whole into a folder stays there and it is
    * said where; one file alone is not there then (Copying.Stopped).
    */
@@ -106,7 +113,7 @@ final class Places {
         p.file(from, to);
         return where(p.files, to.uri);
       }
-      Uri top = DocumentsContract.buildDocumentUriUsingTree(to.uri, DocumentsContract.getTreeDocumentId(to.uri));
+      Uri top = top(to.uri);
       try {
         p.folder(from, top, true);
       } catch (Copying.Stopped e) {
@@ -114,9 +121,17 @@ final class Places {
       }
       return where(p.files, p.alone == null ? top : p.alone);
     } finally {
-      if (to != null) keep(p.files, to.uri, false);
+      if (to != null) {
+        CutShort.end(to.note);
+        keep(p.files, to.uri, false);
+      }
       Sounds.delete(from);
     }
+  }
+
+  /** The folder a tree begins with. */
+  private static Uri top(Uri tree) {
+    return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
   }
 
   /** Nothing is written at `path` after all: the empty document that was made for it is taken away again. */
@@ -133,7 +148,18 @@ final class Places {
   /** What an app that was ended left cut short is taken away: what is said of it, or null. */
   static String left(Context app) {
     ContentResolver files = app.getContentResolver();
-    String said = cut(app).left(address -> remove(files, Uri.parse(address)));
+    String said = cut(app).left(
+        new CutShort.Documents() {
+          @Override
+          public boolean delete(String address) {
+            return remove(files, Uri.parse(address));
+          }
+
+          @Override
+          public void deleteEmpty(String folder, String name, long since) {
+            removeEmpty(files, Uri.parse(folder), name, since);
+          }
+        });
     for (UriPermission p : files.getPersistedUriPermissions()) keep(files, p.getUri(), false);
     return said;
   }
@@ -182,12 +208,12 @@ final class Places {
     }
   }
 
-  private static String why(Exception e) {
+  private String why(Exception e) {
     if (e instanceof Copying.Stopped) return "it was stopped";
-    if (e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.ENOSPC) {
-      return NO_ROOM;
-    }
-    return e.getMessage() == null ? "Android did not take it" : e.getMessage();
+    boolean full = e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.ENOSPC;
+    if (full || here.getUsableSpace() < FULL) return NO_ROOM;
+    // such a one names a path, which is no word for a person
+    return e.getMessage() == null || e instanceof FileNotFoundException ? REFUSED : e.getMessage();
   }
 
   /** What is in `from` into the folder `to`, the person's own where `top`. */
@@ -198,23 +224,54 @@ final class Places {
       ask();
       if (copying.cancelled()) throw new Copying.Stopped();
       boolean folder = one.isDirectory();
-      Uri at = made(to, folder ? Document.MIME_TYPE_DIR : type(one.getName()), one.getName());
-      if (folder && top && all.length == 1) alone = at;
-      if (folder) folder(one, at, false);
-      else file(one, new Place(at, false));
+      Place at = made(to, folder ? Document.MIME_TYPE_DIR : type(one.getName()), one.getName());
+      if (folder && top && all.length == 1) alone = at.uri;
+      if (folder) folder(one, at.uri, false);
+      else file(one, at);
     }
     ask();
   }
 
-  private Uri made(Uri in, String type, String name) throws IOException {
-    Uri at;
+  /** A new document in the folder `in`, or a folder. There is a note of a document from before it is made. */
+  private Place made(Uri in, String type, String name) throws IOException {
+    boolean folder = Document.MIME_TYPE_DIR.equals(type);
+    File next = null;
+    Uri at = null;
     try {
+      if (!folder) next = cut.next(in.toString(), name);
       at = DocumentsContract.createDocument(files, in, type, name);
-    } catch (RuntimeException e) {
-      throw new IOException(name + " cannot be written there.", e);
+      if (at == null) throw new IOException(REFUSED);
+      Place place = new Place(at, false);
+      if (!folder) place.note = cut.begin(at.toString(), name);
+      return place;
+    } catch (IOException | RuntimeException e) {
+      if (at != null) remove(files, at);
+      boolean full = here.getUsableSpace() < FULL;
+      throw new IOException(CutShort.words(name, full ? NO_ROOM : REFUSED, false, true), e);
+    } finally {
+      CutShort.end(next);
     }
-    if (at == null) throw new IOException(name + " cannot be written there.");
-    return at;
+  }
+
+  /** What was made under `name` in `folder` since then and is empty is taken away. Android may have put a number to the
+   * name. */
+  private static void removeEmpty(ContentResolver files, Uri folder, String name, long since) {
+    String stem = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
+    Uri inside = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getDocumentId(folder));
+    String[] columns = {
+      Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE,
+      Document.COLUMN_LAST_MODIFIED
+    };
+    try (Cursor c = files.query(inside, columns, null, null, null)) {
+      while (c != null && c.moveToNext()) {
+        boolean its = c.getString(1) != null && c.getString(1).startsWith(stem) && !c.isNull(3) && c.getLong(3) == 0;
+        // storage may keep its times in whole seconds, or every other one
+        if (!its || Document.MIME_TYPE_DIR.equals(c.getString(2)) || c.getLong(4) < since - 2000) continue;
+        remove(files, DocumentsContract.buildDocumentUriUsingTree(folder, c.getString(0)));
+      }
+    } catch (RuntimeException e) {
+      // the folder is gone, or its app gives it no more
+    }
   }
 
   /** Whether the document is gone now. */

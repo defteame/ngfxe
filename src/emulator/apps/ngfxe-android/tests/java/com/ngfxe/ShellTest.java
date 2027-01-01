@@ -124,22 +124,41 @@ public final class ShellTest {
   static void testAFileCutShortIsTakenAwayAtTheNextStart() throws IOException {
     File folder = new File(Files.createTempDirectory("ngfxe-cut").toFile(), "saving");
     CutShort cut = new CutShort(folder);
-    same(null, cut.left(address -> true), "nothing was being saved");
+    Kept kept = new Kept();
+    same(null, cut.left(kept), "nothing was being saved");
     File whole = cut.begin("content://a/1", "whole.gif");
     File first = cut.begin("content://a/2", "a b.gif");
     cut.begin("content://a/3", "c.zip");
     CutShort.end(whole);
     same(true, first.isFile(), "each has its own note");
-    List<String> gone = new ArrayList<>();
-    String said = new CutShort(folder).left(address -> gone.add(address));
-    Collections.sort(gone);
-    same(Arrays.asList("content://a/2", "content://a/3"), gone, "only what is not whole");
-    same(true, said.contains("a b.gif") && said.contains("c.zip") && said.endsWith(" Save it again."), said);
-    same(null, cut.left(address -> true), "once");
+    String said = new CutShort(folder).left(kept);
+    Collections.sort(kept.gone);
+    same(Arrays.asList("content://a/2", "content://a/3"), kept.gone, "only what is not whole");
+    same("ngfxe was ended while it saved a b.gif, c.zip. Save it again.", said, "each by its name");
+    same(null, cut.left(kept), "once");
 
     cut.begin("content://a/4", "d.gif");
-    said = cut.left(address -> false);
-    same("ngfxe was ended while it saved d.gif. What is there is not complete. Save it again.", said, "it stays");
+    kept.gives = false;
+    said = cut.left(kept);
+    same(
+        "ngfxe was ended while it saved d.gif. What is there of d.gif is not complete. Save it again.", said, "it stays");
+  }
+
+  static void testASaveOfManyCutShortIsSaidByItsFolder() throws IOException {
+    File folder = new File(Files.createTempDirectory("ngfxe-cut").toFile(), "saving");
+    CutShort cut = new CutShort(folder);
+    Kept kept = new Kept();
+    cut.into("content://a", "Documents/Nokia");
+    cut.begin("content://a/7", "e.gif");
+    cut.next("content://a", "f.gif");
+    String said = cut.left(kept);
+    same(Arrays.asList("content://a/7"), kept.gone, "what was begun");
+    same(Arrays.asList("content://a f.gif"), kept.empty, "what was about to be");
+    same(
+        "ngfxe was ended while it saved files to Documents/Nokia. Not all of them are there. Save them again.",
+        said,
+        "the rest is missing, and nobody would know");
+    same(0, folder.list().length, "no note stays");
   }
 
   static void testWhyAFileWasNotSavedSaysWhatIsLeft() {
@@ -152,6 +171,23 @@ public final class ShellTest {
         "a.gif was not saved: no room. What is there of it is not complete.",
         CutShort.words("a.gif", "no room", true, false),
         "a part");
+  }
+
+  /** The person's documents, as {@link CutShort} has them. */
+  private static final class Kept implements CutShort.Documents {
+    final List<String> gone = new ArrayList<>();
+    final List<String> empty = new ArrayList<>();
+    boolean gives = true;
+
+    @Override
+    public boolean delete(String address) {
+      return gives && gone.add(address);
+    }
+
+    @Override
+    public void deleteEmpty(String folder, String name, long since) {
+      empty.add(folder + " " + name);
+    }
   }
 
   /** The device's sound, as {@link SoundRules} has it. */

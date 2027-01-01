@@ -2,6 +2,7 @@
 package com.ngfxe;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Intent;
@@ -31,8 +32,8 @@ import java.util.concurrent.Executors;
 
 /**
  * The core's file dialogs, by Android's own pickers. The core reads and writes by path, and what a person picks here is
- * no path: a picked document is copied into the app's cache first, and what the core writes for the person goes there
- * before it goes into the document they chose. The app asks for no right to the device's files.
+ * no path: a picked document is copied into a folder of the app's first, and what the core writes for the person goes
+ * there before it goes into the document they chose. The app asks for no right to the device's files.
  */
 final class Documents implements Core.Files {
   /** The first request code of ours; a question's number is added to it. */
@@ -47,7 +48,7 @@ final class Documents implements Core.Files {
   private static final ExecutorService COPIER =
       Executors.newSingleThreadExecutor(r -> new Thread(r, "ngfxe-files"));
 
-  /** The process has cleared what an earlier one left in the cache. */
+  /** The process has cleared what an earlier one left of them. */
   private static boolean cleared;
 
   private final Activity window;
@@ -84,7 +85,8 @@ final class Documents implements Core.Files {
 
   Documents(Activity window) {
     this.window = window;
-    File all = new File(window.getCacheDir(), "documents");
+    // not in the cache: Android clears that when the device is short of room, a file on its way with it
+    File all = new File(window.getNoBackupFilesDir(), "documents");
     in = new File(all, "in");
     out = new File(all, "out");
     if (!cleared) {
@@ -92,7 +94,7 @@ final class Documents implements Core.Files {
       COPIER.execute(
           () -> {
             String left = Places.left(window.getApplicationContext());
-            if (left != null) say(left);
+            if (left != null) main.post(() -> tell(left));
           });
     }
     cleared = true;
@@ -391,6 +393,12 @@ final class Documents implements Core.Files {
 
   private ContentResolver files() {
     return window.getContentResolver();
+  }
+
+  /** What an ended app left unsaved is told until the person has seen it: a toast would have room for half of it. */
+  private void tell(String words) {
+    if (window.isFinishing() || window.isDestroyed()) return;
+    new AlertDialog.Builder(window).setTitle("Not saved").setMessage(words).setPositiveButton("OK", null).show();
   }
 
   private void say(String words) {
