@@ -28,7 +28,9 @@
 //!   that moves the fetch's translation ([`CpWrite::Control`] with the MMU's generation moved: on the TI925T, c1's M,
 //!   which switches the translation, or S or R, which decide whether a section with AP 00 may be fetched) those two
 //!   run under the old translation and the third is the first under the new \[D\]; qembian, a QEMU board for the WD2
-//!   phones, models it for the 6630's secure driver \[R\]. With a lag of `n` the core fetches the `n` instructions
+//!   phones, models it for the 6630's secure driver \[R\]. TI names the same two instructions for every ARM925T: they
+//!   are in the pipeline already when an `MCR` changes the configuration, so two NOPs should follow it (the OMAP5910's
+//!   erratum MPU_INST_1, SPRZ016F p. 37) \[C:doc\]. With a lag of `n` the core fetches the `n` instructions
 //!   after each `MCR` before its write (a refused fetch is that instruction's prefetch abort, taken in its place) and
 //!   keeps them where the write is such a one. A taken branch or an exception drops what is kept, as the pipeline
 //!   refills under the new translation; a second control write among them keeps what is still kept and fetches the

@@ -120,7 +120,9 @@ pub const PSR_ARMV4T: u32 = 0xF000_00FF;
 /// byte's reserved bits, 27 (ARMv5TE's Q), 26, 25 or 24, reads back with that bit clear \[C:hw: run E0001, 13 December
 /// 2026\]. The regime lag stays 2: no recorded machine holds
 /// it to 0, and phone software is known to rely on it (qembian, QEMU boards for Nokia's Symbian phones, found the
-/// 6630's secure driver doing so \[R\]); whether the 7610's does is unknown \[U\]. Its MMU is the page MMU: the 7610's
+/// 6630's secure driver doing so \[R\]); whether the 7610's does is unknown \[U\]. TI names the same two instructions
+/// for every ARM925T: they are in the pipeline already when an `MCR` changes the configuration (the OMAP5910's
+/// erratum MPU_INST_1, SPRZ016F p. 37) \[C:doc\]. Its MMU is the page MMU: the 7610's
 /// software builds coarse tables of small pages beside its sections \[C:fw\].
 #[derive(Copy, Clone, Debug, Default)]
 pub struct Ti915tLe;
