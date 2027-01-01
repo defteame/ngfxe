@@ -1317,6 +1317,7 @@ features-cli-images fast
 features-tiku-clippy fast
 features-apps-with-upp-omap1 fast
 features-camera-settings fast
+features-board-flash fast
 features-wd2-clippy fast
 features-tiku-wd2-clippy fast
 features-desktop-test-host-clippy fast

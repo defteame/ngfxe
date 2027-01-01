@@ -717,6 +717,10 @@ name = "xlat_carry"
 harness = false     # the translators carried from one session into a second one, against a cold one
 
 [[test]]
+name = "board_flash"
+harness = false     # every registered image runs on its own board's flash chip
+
+[[test]]
 name = "held_banks"
 harness = false     # the 1600's menu over its heap in a bank of the DSP's RAM
 

@@ -34,9 +34,17 @@ pub enum Order {
 }
 
 /// Whether `d` is a device id of the families the tables list: AMD's `22xx`, its extended ids' first word (`237E` to
-/// `277E`), and Intel's and ST's `88xx`.
+/// `2A7E`, the last the S29NS032J's, which the 9500's and the 7710's modem software list first \[C:fw\]), and Intel's
+/// and ST's `88xx`.
 const fn device(d: u16) -> bool {
-    matches!(d >> 8, 0x22..=0x27 | 0x88 | 0x89) && d & 0xFF != 0
+    matches!(d >> 8, 0x22..=0x2A | 0x88 | 0x89) && d & 0xFF != 0
+}
+
+/// Whether a row of the part `maker`/`dev` is taken for one here. A part whose row isn't can't be told to be missing from
+/// an image's table.
+#[must_use]
+pub fn can_be_listed(maker: u16, dev: u16) -> bool {
+    MAKERS.contains(&maker) && device(dev)
 }
 
 /// The part named by the two halfwords at `at`, where they can begin a row, and whether the row takes any extended id.
@@ -49,7 +57,7 @@ fn row((image, order): (&[u8], Order), at: usize) -> Option<(u16, u16, bool)> {
         }
     };
     let (maker, dev) = (half(0)?, half(2)?);
-    (MAKERS.contains(&maker) && device(dev)).then_some((maker, dev, half(4) == Some(0xFFFF)))
+    can_be_listed(maker, dev).then_some((maker, dev, half(4) == Some(0xFFFF)))
 }
 
 /// Whether the plain image `image` lists the flash part `maker`/`dev` in a table of parts.
@@ -127,5 +135,26 @@ mod tests {
             "a list of pairs"
         );
         assert!(!lists((&[], Big), 0x0020, 0x88DE));
+    }
+
+    /// The rows as the modem software of the 9500 has them, each with an extended id of its own: the board's part is
+    /// listed beside the others, so the board keeps it.
+    #[test]
+    fn the_part_of_a_two_processor_phones_modem_is_listed() {
+        let rows = [
+            (0x0001, 0x247E),
+            (0x0001, 0x2A7E),
+            (0x0001, 0x2A7E),
+            (0x0020, 0x8828),
+            (0x0020, 0x8828),
+            (0x0001, 0x257E),
+        ];
+        let mut image = table(0x160, 24, &rows);
+        for (n, ext) in [0x0020u16, 0x0111, 0x011E, 0x0111, 0x011D, 0x0040].iter().enumerate() {
+            image[0x164 + n * 24..0x166 + n * 24].copy_from_slice(&ext.to_be_bytes());
+        }
+        for (m, d) in rows {
+            assert!(lists((&image, Big), m, d), "{m:04X}/{d:04X}");
+        }
     }
 }

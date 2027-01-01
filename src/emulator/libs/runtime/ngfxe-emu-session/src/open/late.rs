@@ -345,7 +345,7 @@ pub(super) fn session_asks(o: &SessionOptions, r: &Resolved, die: Option<&[u8]>)
 /// [`Fact::Candidates`]: ngfxe_desc::Fact::Candidates
 pub(super) fn listed_flash(node: &ngfxe_desc::Node, die: &[u8]) -> Option<JedecId> {
     use ngfxe_desc::{Fact, JedecId as Id, PartRef};
-    use ngfxe_fw_mcu::flash::{Order, lists};
+    use ngfxe_fw_mcu::flash::{Order, can_be_listed, lists};
     // the table is read by the main core, in its byte order
     let order = match node.silicon.cores.first()?.endian.value()? {
         ngfxe_desc::Endian::Be32 => Order::Big,
@@ -372,8 +372,8 @@ pub(super) fn listed_flash(node: &ngfxe_desc::Node, die: &[u8]) -> Option<JedecI
         others.extend(more);
     }
     let listed = |id: &Id| lists((die, order), id.mfr, id.dev);
-    // a board with one part has no other to fit: nothing to look for
-    if others.iter().all(|id| *id == own) || listed(&own) {
+    // a board with one part has no other to fit: nothing to look for; nor is a part missed whose row wouldn't be seen
+    if others.iter().all(|id| *id == own) || !can_be_listed(own.mfr, own.dev) || listed(&own) {
         return None;
     }
     let id = others.into_iter().find(listed)?;

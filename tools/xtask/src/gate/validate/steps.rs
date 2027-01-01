@@ -960,6 +960,27 @@ pub(super) static STEPS: &[Row] = &[
              tiku, wd2 and upp-omap1), or its camera sees something else",
         ),
     ),
+    // the flash chip every registered image runs on, all the families at once; the trials on the dies skip without them
+    Row::new(
+        "features-board-flash",
+        "check-features: every registered image runs on its own board's flash chip",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku,wd2,upp-omap1",
+                "--test",
+                "board_flash",
+                "--locked",
+            ],
+            "a registered build's image gets another flash chip than its board has (ngfxe-tests' features tiku, wd2 and \
+             upp-omap1), a build has no row in the trial's table, or a board has a part that the reader of an image's \
+             table of parts wouldn't know",
+        ),
+    ),
     // the wd2 and upp-omap1 families' code under clippy: what their features turn on in each crate that has them, the
     // trials among them
     Row::new(
