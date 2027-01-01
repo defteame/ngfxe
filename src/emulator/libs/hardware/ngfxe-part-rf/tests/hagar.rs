@@ -5,7 +5,7 @@
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_rf::{
     Band,
-    hagar::{Hagar, SECTION, gain_db},
+    hagar::{Hagar, IDENTITY, REG_IDENTITY, SECTION, gain_db},
 };
 
 fn write(h: &mut Hagar, reg: u8, data: u32) {
@@ -43,6 +43,20 @@ fn the_pll_uses_the_hagar_offset_across_a_prescaler_boundary() {
     write(&mut h, 2, 0xFFFF);
     assert_eq!(h.tuned(), Some((Band::Dcs1800, 512)));
     write(&mut h, 2, 0);
+    assert_eq!(h.tuned(), None);
+}
+
+/// The identity is read as the NHM-7 04.04 reads it, ten bits of its register; a read of another length or register is
+/// not answered, nor is one while the chip is in reset.
+#[test]
+fn the_identity_is_answered_where_a_build_reads_it() {
+    let mut h = Hagar::default();
+    let read = (REG_IDENTITY << 1) | 1;
+    assert_eq!(h.transfer(read, 10, 0), Some(u32::from(IDENTITY)));
+    assert_eq!(h.transfer(read, 16, 0), None);
+    assert_eq!(h.transfer((8 << 1) | 1, 10, 0), None);
+    h.set_reset(true);
+    assert_eq!(h.transfer(read, 10, 0), None);
     assert_eq!(h.tuned(), None);
 }
 

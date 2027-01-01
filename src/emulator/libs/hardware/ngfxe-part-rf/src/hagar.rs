@@ -32,6 +32,15 @@ pub const RX_TRACKING_WORDS: [u32; 2] = [0x1054, 0x082A];
 /// Extra receive sample periods from the strobe in a timed program with a tracking word \[S, fitted\].
 pub const RX_TRACKING_DELAY: u64 = 16;
 
+/// The register the chip's identity is read from, ten bits wide \[C:run: the NHM-7 04.04's start-up test
+/// `ST_RF_CHIP_ID_TEST`, the one read any build makes\].
+pub const REG_IDENTITY: u8 = 14;
+/// The length of that read.
+const IDENTITY_BITS: u8 = 10;
+/// HAGAR 5's identity \[D\]: the test takes `0104` and `0105` and no other \[C:fw: 04.04, 0x0143749C\], of which the
+/// second is this revision's by its number. Later builds leave the test out.
+pub const IDENTITY: u16 = 0x105;
+
 const REG_SYNTH: usize = 8;
 const REG_GAIN: usize = 13;
 const REG_COUNT: usize = 32;
@@ -63,8 +72,8 @@ pub struct Hagar {
 
 impl Hagar {
     /// Its known-limitations row (`ngfxe-part-rf::hagar`): the PLL, the band and the receiver's gain steps are read
-    /// from the DSP's own writes. A read goes unanswered, the gain's absolute level and its split across the control
-    /// words are provisional, a transfer takes no time, and nothing analogue is modelled.
+    /// from the DSP's own writes. A read other than the identity's goes unanswered, the gain's absolute level and its
+    /// split across the control words are provisional, a transfer takes no time, and nothing analogue is modelled.
     pub const FIDELITY: Fidelity = Fidelity {
         device: "hagar",
         rung: Rung::L1,
@@ -82,9 +91,13 @@ impl Hagar {
         self.in_reset = asserted;
     }
 
-    /// Receives a six-bit address and a data word. The NHM-7 trace uses writes only, so reads go unanswered.
+    /// Receives a six-bit address and a data word. A read of the chip's identity ([`REG_IDENTITY`]) is answered; any
+    /// other goes unanswered: no build makes one.
     pub fn transfer(&mut self, addr: u8, bits: u8, data: u32) -> Option<u32> {
         let reg = usize::from((addr >> 1) & 0x1F);
+        if !self.in_reset && addr & 1 != 0 && reg == usize::from(REG_IDENTITY) && bits == IDENTITY_BITS {
+            return Some(u32::from(IDENTITY));
+        }
         if self.in_reset || bits != 16 {
             self.rejected = self.rejected.wrapping_add(1);
         } else if addr & 1 != 0 {
