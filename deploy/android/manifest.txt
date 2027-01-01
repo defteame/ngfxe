@@ -16,6 +16,19 @@ manifest
    name=android.permission.ACCESS_NETWORK_STATE
   uses-permission
    name=android.permission.VIBRATE
+  uses-permission
+   name=android.permission.CAMERA
+  uses-permission
+   name=android.permission.RECORD_AUDIO
+  uses-feature
+   name=android.hardware.camera
+   required=false
+  uses-feature
+   name=android.hardware.camera.autofocus
+   required=false
+  uses-feature
+   name=android.hardware.microphone
+   required=false
   application
    theme=@0x7f050000
    label=@0x7f040000

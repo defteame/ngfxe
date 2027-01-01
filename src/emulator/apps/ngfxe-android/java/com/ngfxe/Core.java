@@ -35,6 +35,31 @@ final class Core {
     boolean browse(String url);
   }
 
+  /** What the core asks of the device's cameras, and of the app's right to them and to the microphone; from threads of
+   * its own. A device is "camera" or "microphone". */
+  interface Devices {
+    /** The cameras' names, a line each, the one on the back first. */
+    String names() throws Exception;
+
+    /** Opens one by its name, for pictures of at least that size: cameraPicture(id, ...) or cameraFailed(id, ...)
+     * follows. */
+    void open(int id, String name, int across, int down);
+
+    /** Its next picture is wanted: one. */
+    void want(int id);
+
+    void close(int id);
+
+    /** Whether the person has allowed it. */
+    boolean allowed(String device);
+
+    /** Has Android ask them, and waits for the answer. */
+    boolean ask(String device);
+  }
+
+  /** The app's cameras. */
+  static volatile Devices devices;
+
   static volatile Updates updates;
 
   /** The app's pickers. */
@@ -89,6 +114,13 @@ final class Core {
 
   static native void stop();
 
+  /** A picture of an open camera: its planes Y, U and V without gaps, the last two at half size, and how many quarter
+   * turns clockwise set it upright. */
+  static native void cameraPicture(int camera, int width, int height, int quarters, byte[] planes);
+
+  /** A camera does not open, or stopped: why, for the person. */
+  static native void cameraFailed(int camera, String why);
+
   // called by the library
 
   private static void onEvent(int page, String envelope) {
@@ -120,6 +152,44 @@ final class Core {
   private static boolean onBrowse(String url) {
     Updates u = updates;
     return u != null && u.browse(url);
+  }
+
+  /** `+` and the cameras' names, or `-` and why there are none. */
+  private static String onCameras() {
+    Devices d = devices;
+    if (d == null) return "-ngfxe has no window";
+    try {
+      return "+" + d.names();
+    } catch (Exception e) {
+      Log.w(NgfxeApp.TAG, "the cameras are not listed: " + e.getClass().getSimpleName());
+      return "-Android does not list them";
+    }
+  }
+
+  private static void onCamera(int camera, String name, int width, int height) {
+    Devices d = devices;
+    if (d != null) d.open(camera, name, width, height);
+    else cameraFailed(camera, "ngfxe has no window");
+  }
+
+  private static void onCameraWant(int camera) {
+    Devices d = devices;
+    if (d != null) d.want(camera);
+  }
+
+  private static void onCameraClose(int camera) {
+    Devices d = devices;
+    if (d != null) d.close(camera);
+  }
+
+  private static boolean onAllowed(String device) {
+    Devices d = devices;
+    return d != null && d.allowed(device);
+  }
+
+  private static boolean onAskRight(String device) {
+    Devices d = devices;
+    return d != null && d.ask(device);
   }
 
   /** `+` and where the file is now, or `-` and why it is not there. */

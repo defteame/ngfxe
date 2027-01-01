@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
+use ngfxe_app_driver::native::devices::Devices;
 use ngfxe_app_driver::native::{BLOB_TAG, Dialogs, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
 use ngfxe_update::net::Api;
 use ngfxe_update::{ByBrowser, Status, Timing, Updater, release_version};
 
-use crate::{Pickers, Pictures};
+use crate::{Cameras, Pickers, Pictures, Sensors, Yuv};
 
 /// The app's file in a release.
 const FILE: &str = "ngfxe-android.apk";
@@ -125,6 +126,7 @@ pub struct Program {
     /// What HTTPS is trusted by; the system's store until the shell says (it finds none on Android).
     trust: Mutex<Trust>,
     pickers: Arc<Pickers>,
+    cameras: Arc<Cameras>,
     /// The look for newer versions, from the first core on: it needs the app's folder and what HTTPS is trusted by.
     updates: OnceLock<Updater>,
 }
@@ -148,9 +150,10 @@ fn unpacked(mut packed: &[u8]) -> Option<Vec<Vec<u8>>> {
 impl Program {
     /// No core yet.
     #[must_use]
-    pub fn new(shell: Arc<dyn Shell>) -> Program {
+    pub fn new(shell: Arc<dyn Shell>, sensors: Arc<dyn Sensors>) -> Program {
         Program {
             pickers: Arc::new(Pickers::new(Arc::clone(&shell))),
+            cameras: Arc::new(Cameras::new(sensors)),
             shell,
             starting: Mutex::new(()),
             now: Mutex::new(Now::default()),
@@ -195,6 +198,7 @@ impl Program {
             trust: held(&self.trust).clone(),
             dialogs: Arc::clone(&self.pickers) as Arc<dyn Dialogs>,
             owns_picks: true,
+            devices: Arc::clone(&self.cameras) as Arc<dyn Devices>,
             stretches_sound: true,
             ..Options::new(Roots::under(&start.files), start.sound)
         };
@@ -279,6 +283,16 @@ impl Program {
     /// folders; for a place to write, the path to write at there. Empty: nothing was picked.
     pub fn answered(&self, id: i32, paths: &str) {
         self.pickers.answered(id, paths);
+    }
+
+    /// A picture of the device's camera `id` ([`Sensors::open`]).
+    pub fn camera_picture(&self, id: i32, picture: &Yuv<'_>) {
+        self.cameras.picture(id, picture);
+    }
+
+    /// The device's camera `id` does not open, or stopped: why, in the person's words.
+    pub fn camera_failed(&self, id: i32, why: &str) {
+        self.cameras.failed(id, why);
     }
 
     /// Whether the phone made a sound just now, heard or hushed.

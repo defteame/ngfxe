@@ -15,7 +15,9 @@ use jni::sys::{jboolean, jint};
 use jni::vm::{AttachConfig, JavaVM};
 use jni::{DEFAULT_LOCAL_FRAME_CAPACITY, Env, bind_java_type};
 
-use crate::{Program, Shell, Start};
+use ngfxe_app_driver::native::devices::LiveDevice;
+
+use crate::{Program, Sensors, Shell, Start, Yuv};
 
 bind_java_type! {
     Core => com.ngfxe.Core,
@@ -27,6 +29,12 @@ bind_java_type! {
         static fn on_written(path: JString) -> JString,
         static fn on_update(status: JString),
         static fn on_browse(url: JString) -> jboolean,
+        static fn on_cameras() -> JString,
+        static fn on_camera(camera: jint, name: JString, width: jint, height: jint),
+        static fn on_camera_want(camera: jint),
+        static fn on_camera_close(camera: jint),
+        static fn on_allowed(device: JString) -> jboolean,
+        static fn on_ask_right(device: JString) -> jboolean,
     },
     native_methods {
         /// Once, before all else, with the app's own context: the sound finds the device through it.
@@ -45,11 +53,13 @@ bind_java_type! {
         static extern fn leave(limit_ms: jint) -> jboolean,
         static extern fn back(),
         static extern fn stop(),
+        static extern fn camera_picture(camera: jint, width: jint, height: jint, quarters: jint, planes: jbyte[]),
+        static extern fn camera_failed(camera: jint, why: JString),
     },
 }
 
 /// What an answer in words starts with where it was done, and what came of it follows (`Core.onWritten`: the file's place;
-/// `Core.updates`: how they stand); and where it was not, and why follows.
+/// `Core.updates`: how they stand; `Core.onCameras`: their names); and where it was not, and why follows.
 const DONE: char = '+';
 const WHY: char = '-';
 
@@ -57,6 +67,7 @@ const WHY: char = '-';
 static PROGRAM: OnceLock<Program> = OnceLock::new();
 
 /// The class, as the core's threads reach it.
+#[derive(Clone)]
 struct JavaShell(JavaVM);
 
 impl JavaShell {
@@ -107,10 +118,7 @@ impl Shell for JavaShell {
             let path = JString::from_str(env, path.display().to_string())?;
             Core::on_written(env, &path)?.try_to_string(env)
         });
-        let said = said.map_err(|e| e.to_string())?;
-        said.strip_prefix(DONE)
-            .map(str::to_owned)
-            .ok_or_else(|| said.strip_prefix(WHY).unwrap_or(&said).to_owned())
+        answer(&said.map_err(|e| e.to_string())?)
     }
 
     fn update(&self, status: &str) {
@@ -129,6 +137,60 @@ impl Shell for JavaShell {
             Ok(true) => Ok(()),
             _ => Err("No browser opened on this device".to_owned()),
         }
+    }
+}
+
+/// What came of it, or why not, from an answer of the class's in words.
+fn answer(said: &str) -> std::result::Result<String, String> {
+    said.strip_prefix(DONE)
+        .map(str::to_owned)
+        .ok_or_else(|| said.strip_prefix(WHY).unwrap_or(said).to_owned())
+}
+
+/// A device as the class names it.
+const fn word(device: LiveDevice) -> &'static str {
+    match device {
+        LiveDevice::Camera => "camera",
+        LiveDevice::Mic => "microphone",
+    }
+}
+
+impl Sensors for JavaShell {
+    fn cameras(&self) -> std::result::Result<Vec<String>, String> {
+        let said = self.call(|env| Core::on_cameras(env)?.try_to_string(env));
+        answer(&said.map_err(|e| e.to_string())?).map(|names| names.lines().map(str::to_owned).collect())
+    }
+
+    fn open(&self, id: i32, name: &str, want: (u32, u32)) {
+        let size = |n: u32| jint::try_from(n).unwrap_or(jint::MAX);
+        let _ = self.call(|env| {
+            let name = JString::from_str(env, name)?;
+            Core::on_camera(env, id, &name, size(want.0), size(want.1))
+        });
+    }
+
+    fn want(&self, id: i32) {
+        let _ = self.call(|env| Core::on_camera_want(env, id));
+    }
+
+    fn close(&self, id: i32) {
+        let _ = self.call(|env| Core::on_camera_close(env, id));
+    }
+
+    fn allowed(&self, device: LiveDevice) -> bool {
+        let may = self.call(|env| {
+            let device = JString::from_str(env, word(device))?;
+            Core::on_allowed(env, &device)
+        });
+        may.unwrap_or(false)
+    }
+
+    fn ask(&self, device: LiveDevice) -> bool {
+        let may = self.call(|env| {
+            let device = JString::from_str(env, word(device))?;
+            Core::on_ask_right(env, &device)
+        });
+        may.unwrap_or(false)
     }
 }
 
@@ -152,7 +214,10 @@ impl CoreNativeInterface for CoreAPI {
         CoreAPI::get(env, &LoaderContext::FromObject(&context))?;
         context_kept(env, &context)?;
         let vm = env.get_java_vm()?;
-        PROGRAM.get_or_init(|| Program::new(Arc::new(JavaShell(vm))));
+        PROGRAM.get_or_init(|| {
+            let shell = JavaShell(vm);
+            Program::new(Arc::new(shell.clone()), Arc::new(shell))
+        });
         Ok(())
     }
 
@@ -264,6 +329,42 @@ impl CoreNativeInterface for CoreAPI {
     fn stop<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<()> {
         if let Some(p) = PROGRAM.get() {
             p.stop();
+        }
+        Ok(())
+    }
+
+    fn camera_picture<'local>(
+        env: &mut Env<'local>,
+        _: JClass<'local>,
+        camera: jint,
+        width: jint,
+        height: jint,
+        quarters: jint,
+        planes: JByteArray<'local>,
+    ) -> Result<()> {
+        let planes = env.convert_byte_array(&planes)?;
+        let size = |n: jint| u32::try_from(n).unwrap_or(0);
+        if let Some(p) = PROGRAM.get() {
+            let picture = Yuv {
+                width: size(width),
+                height: size(height),
+                quarters: size(quarters),
+                planes: &planes,
+            };
+            p.camera_picture(camera, &picture);
+        }
+        Ok(())
+    }
+
+    fn camera_failed<'local>(
+        env: &mut Env<'local>,
+        _: JClass<'local>,
+        camera: jint,
+        why: JString<'local>,
+    ) -> Result<()> {
+        let why = why.try_to_string(env)?;
+        if let Some(p) = PROGRAM.get() {
+            p.camera_failed(camera, &why);
         }
         Ok(())
     }

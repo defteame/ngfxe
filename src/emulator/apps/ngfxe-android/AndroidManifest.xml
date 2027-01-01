@@ -6,6 +6,13 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- the Nokia's own camera and microphone see and hear the device's, once the person allows it as the Nokia first
+       uses them; a device without them runs the app all the same -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
   <application android:name=".NgfxeApp" android:label="@string/app_name" android:icon="@mipmap/icon"
       android:theme="@style/Dark" android:allowBackup="false" android:hasFragileUserData="true"
       android:usesCleartextTraffic="false" android:extractNativeLibs="false" android:enableOnBackInvokedCallback="true">

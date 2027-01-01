@@ -96,6 +96,8 @@ public final class MainActivity extends Activity implements PageHost.Owner {
     layBars();
     documents = new Documents(this);
     Core.files = documents;
+    Rights.in(this);
+    if (Core.devices == null) Core.devices = new Cameras(getApplicationContext());
     if (NgfxeApp.broken == null) speaker = new Speaker(this);
     if (debuggable()) {
       WebView.setWebContentsDebuggingEnabled(true);
@@ -215,6 +217,7 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   public void onDestroy() {
     super.onDestroy();
     if (Core.files == documents) Core.files = null;
+    Rights.gone(this);
     documents.close();
     root.removeCallbacks(screenRests);
     root.removeCallbacks(uncover);
@@ -386,6 +389,12 @@ public final class MainActivity extends Activity implements PageHost.Owner {
   protected void onActivityResult(int code, int result, Intent data) {
     super.onActivityResult(code, result, data);
     documents.answered(code, result, data);
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int code, String[] rights, int[] said) {
+    super.onRequestPermissionsResult(code, rights, said);
+    Rights.answered(code);
   }
 
   @Override

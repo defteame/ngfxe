@@ -36,6 +36,35 @@ public final class ShellTest {
     for (String url : not) same(false, Addresses.browsers(url), url);
   }
 
+  /** A phone's back camera lies on its side (90 degrees), its front one on the other (270): however the device is held,
+   * the picture is upright. */
+  static void testACamerasPictureIsUprightHoweverTheDeviceIsHeld() {
+    int[] back = {1, 0, 3, 2};
+    int[] front = {3, 0, 1, 2};
+    for (int display = 0; display < 4; display++) {
+      same(back[display], Turning.quarters(90, display, false), "the back camera, turned " + display);
+      same(front[display], Turning.quarters(270, display, true), "the front camera, turned " + display);
+    }
+    same(0, Turning.quarters(0, 0, false), "a tablet's, which lies as it is held");
+  }
+
+  static void testACamerasSizeIsTheSmallestThatServesHeldEitherWay() {
+    int[][] sizes = {{4000, 3000}, {1920, 1080}, {1280, 720}, {640, 480}, {320, 240}};
+    same(3, Turning.size(sizes, 352, 288), "for 352 x 288");
+    same(2, Turning.size(sizes, 640, 480), "for 640 x 480, which 480 pixels do not cover on their side");
+    same(0, Turning.size(sizes, 1152, 864), "for 1152 x 864");
+    same(0, Turning.size(new int[][] {{640, 480}, {320, 240}}, 1152, 864), "the largest where none serves");
+  }
+
+  static void testAPlaneComesWithoutTheGapsOfItsRowsAndPixels() {
+    byte[] to = {9, 9, 9, 9, 9, 9, 9};
+    java.nio.ByteBuffer close = java.nio.ByteBuffer.wrap(new byte[] {1, 2, 0, 3, 4, 0});
+    same(3, Turning.plane(close, 3, 1, 2, 1, to, 1), "one row");
+    java.nio.ByteBuffer wide = java.nio.ByteBuffer.wrap(new byte[] {5, 0, 6, 0, 7, 0, 8});
+    same(7, Turning.plane(wide, 4, 2, 2, 2, to, 3), "two rows, a gap behind each pixel, none behind the last");
+    same("[9, 1, 2, 5, 6, 7, 8]", java.util.Arrays.toString(to), "the planes");
+  }
+
   /** The device's sound, as {@link SoundRules} has it. */
   private static final class Device implements SoundRules.Device {
     boolean gives = true;

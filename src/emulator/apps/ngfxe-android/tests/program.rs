@@ -10,7 +10,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ngfxe_android::{Program, Shell, Start};
+use ngfxe_android::{Program, Sensors, Shell, Start};
+use ngfxe_app_driver::native::devices::LiveDevice;
 use ngfxe_app_proto::protocol::PROTOCOL;
 use ngfxe_testkit::scratch::TempDir;
 use serde_json::Value;
@@ -52,9 +53,33 @@ impl Shell for Hears {
     }
 }
 
+/// A device with one camera, which is listed and never opened: no phone wants it here.
+struct Unused;
+
+impl Sensors for Unused {
+    fn cameras(&self) -> Result<Vec<String>, String> {
+        Ok(vec!["Back camera".to_owned()])
+    }
+    fn open(&self, _id: i32, name: &str, _want: (u32, u32)) {
+        panic!("{name}: no phone, no camera");
+    }
+    fn want(&self, _id: i32) {
+        panic!("no phone, no picture");
+    }
+    fn close(&self, _id: i32) {
+        panic!("nothing is open");
+    }
+    fn allowed(&self, _device: LiveDevice) -> bool {
+        panic!("nobody wants to know");
+    }
+    fn ask(&self, _device: LiveDevice) -> bool {
+        panic!("nobody is asked");
+    }
+}
+
 fn program() -> (Program, Receiver<Told>) {
     let (tx, rx) = channel();
-    (Program::new(Arc::new(Hears(Mutex::new(tx)))), rx)
+    (Program::new(Arc::new(Hears(Mutex::new(tx))), Arc::new(Unused)), rx)
 }
 
 fn start(folder: &Path) -> Start {
