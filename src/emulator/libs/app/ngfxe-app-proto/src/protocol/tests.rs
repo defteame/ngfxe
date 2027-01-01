@@ -2686,6 +2686,7 @@ fn the_android_apps_capabilities_are_sorted_and_no_pcs() {
         assert!(!a.contains(&pc), "{pc:?}");
     }
     assert!(a.contains(&Capability::HostCapture) && asks.len() == 1);
+    assert!(a.contains(&Capability::PhoneFiles));
     // the native core keeps the registries wherever it runs: a page not told so asks for a list on its own address
     assert!(a.contains(&Capability::ImageServer));
 }

@@ -3,7 +3,7 @@
 # Phone content
 
 How to see what is on a phone, save or export it, and add or delete files. This page is for people who use the web
-app, the desktop app or the command line.
+app, the desktop app, the Android app or the command line.
 
 What a phone holds can be looked at and taken off it:
 
@@ -11,8 +11,8 @@ What a phone holds can be looked at and taken off it:
 - its contacts, calendar and calls.
 
 *Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
-added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
-7250i, 5140, 3220, 6020, 3100 and 6230, for the 6230's memory card, for
+added to a running phone, and deleted from it. All of this is in the web app, the desktop app and the Android app, for
+the 6220, 6610i, 7250i, 5140, 3220, 6020, 3100 and 6230, for the 6230's memory card, for
 [the 7610 and the 6600](#the-7610-and-the-6600), and for [the 9500 and the 7710](#the-9500-and-the-7710). The 8310 has
 no files. While it runs, you can look at, save and export its
 [contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100 have no
@@ -63,11 +63,15 @@ To save:
 - In *Apps and games*, *Save* takes all of an app's files: the app (`.jar`), its description (`.jad`) and what it
   saved.
 
-In the desktop app these buttons read *Save…*, *Save 3 files…* and *Save all…*.
+In the desktop app and the Android app these buttons read *Save…*, *Save 3 files…* and *Save all…*.
 
 In a browser the files are downloaded, several as one zip. The desktop app asks where they go, and starts at the folder
 you last used for that phone. It never writes over a file: the second `Image001.jpg` becomes `Image001 (2).jpg`. There,
 and in a zip, each file has the date the phone gave it.
+
+The Android app asks where a file goes, or in which folder several go, with Android's own picker. It shows how far it
+has come, and *Cancel* stops it: the files that are there by then stay. Android writes over no file in a folder either,
+and gives a file the date it is saved. An export as one zip file has the phone's dates.
 
 A saved file ends in what it is: `.jpg`, `.mid`, `.jar`. One of a kind ngfxe does not know gets `.bin` after its own
 name, unless that already ends in something a computer takes for a picture, a sound, a video or plain data. Without an
@@ -239,10 +243,11 @@ To export:
 1. Choose *Export all content…*, at the top of *Phone content* or in the phone's menu in *All phones*.
 2. Untick what you do not want. *Include pre-built content* is on at first, whatever the lists show. Without it Z: is
    left out.
-3. Choose *Export* (*Export…* in the desktop app). A running phone's contacts, messages, calendar and calls are read
+3. Choose *Export* (*Export…* in the desktop app and the Android app). A running phone's contacts, messages, calendar and calls are read
    first; the 7610's and the 6600's come with their files.
 
-A browser downloads one zip. The desktop app makes a new folder where you say, or a zip with *As one zip file*.
+A browser downloads one zip. The desktop app and the Android app make a new folder where you say, or a zip with *As one
+zip file*.
 
 | In the export | Is |
 |---|---|

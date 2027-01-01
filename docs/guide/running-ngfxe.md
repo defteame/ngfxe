@@ -1023,7 +1023,7 @@ CE:4B:13:05:24:A3:D6:30:EF:08:DA:70:DF:A6:53:B3:92:E3:6E:C1:D8:DA:59:D9:B1:C8:41
   *Export everything…* first ([keeping your phones](#keeping-your-phones)).
 - A phone starts from a ready-made flash image, from a registry or a file you have. The app doesn't build one from
   Nokia's firmware files yet.
-- Not in the app yet: PC tools, the phone's content, and the device's own camera and microphone for the phone's.
+- Not in the app yet: PC tools, and the device's own camera and microphone for the phone's.
 
 ## The web app
 
