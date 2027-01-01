@@ -282,21 +282,23 @@ export async function bars({ page, url, opt }) {
       await p.key(key, false);
       await until(() => p.eval(`document.querySelector('[role="dialog"]') === null || null`), 5000, "the menu closed");
     };
-    /** The bar once it stands still. */
-    const settled = async () => {
+    /** What `read` finds in the page once it finds the same twice, `what` in words. */
+    const still = async (read, what) => {
       let was = "";
       return until(
         async () => {
           await sleep(120);
-          const now = await p.eval(READ);
+          const now = await p.eval(read);
           const same = JSON.stringify(now) === was;
           was = JSON.stringify(now);
           return same && now !== null ? now : null;
         },
         6000,
-        "the bar still",
+        `${what} still`,
       );
     };
+    /** The bar once it stands still. */
+    const settled = () => still(READ, "the bar");
     /** What is wrong with the bar as it was read, `due` to be there or away. */
     const wrong = (now, due) => {
       if (now.corner.length !== 1) return `${String(now.corner.length)} controls in the corner`;
@@ -311,17 +313,41 @@ export async function bars({ page, url, opt }) {
       if (notch !== 59) return `the stage begins ${String(notch)} px beside the notch's edge`;
       return now.full && !due && foot !== 12 ? `the stage ends ${String(foot)} px before the other edge` : null;
     };
-    /** Two fingers on what `selector` finds, drawn apart or together; how large the browser draws the page then. */
+    /** How large the browser draws the page, and the point of it at the glass's top left. */
+    const ZOOM = `(() => {
+      const v = window.visualViewport;
+      return [v.scale, v.offsetLeft, v.offsetTop].map((n) => Math.round(n * 100) / 100);
+    })()`;
+    /** The View sheet's box, whole in the window and not moving. */
+    const SHEET = `(() => {
+      const e = document.querySelector("[data-view-sheet]");
+      const moves = document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.contains(e));
+      const r = e.getBoundingClientRect();
+      return moves || r.bottom > innerHeight + 1 ? null : [r.left, r.top, r.width, r.height].map(Math.round);
+    })()`;
+    /** Two fingers on what `selector` finds, drawn apart or together; how the browser draws the page (`ZOOM`) once that
+     *  stands still. A zoomed page is brought to where it shows that first, as a person pans to it. */
     const pinch = async (selector, apart) => {
+      const on = JSON.stringify(selector);
+      await p.eval(`document.querySelector(${on}).scrollIntoView({ block: "nearest", inline: "nearest" })`);
+      await still(ZOOM, "the browser's zoom");
       const [x, y, w] = await p.eval(`(() => {
-        const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+        const r = document.querySelector(${on}).getBoundingClientRect();
         const v = window.visualViewport;
         // where a zoomed page has it on the glass
         const [l, r2] = [Math.max(r.left, v.offsetLeft), Math.min(r.right, v.offsetLeft + v.width)];
-        const y = Math.min((r.top + r.bottom) / 2, v.offsetTop + v.height - 12);
-        return [((l + r2) / 2 - v.offsetLeft) * v.scale, (y - v.offsetTop) * v.scale, (r2 - l) * v.scale];
+        const [t, b] = [Math.max(r.top, v.offsetTop), Math.min(r.bottom, v.offsetTop + v.height)];
+        return [(l + r2) / 2 - v.offsetLeft, (t + b) / 2 - v.offsetTop, r2 - l].map((n) => n * v.scale);
       })()`);
       const [near, far] = [w * 0.12, w * 0.4];
+      const under = await p.eval(`(() => {
+        const v = window.visualViewport;
+        return [${x - (apart ? near : far)}, ${x + (apart ? near : far)}]
+          .map((x) => document.elementFromPoint(x / v.scale + v.offsetLeft, ${y} / v.scale + v.offsetTop))
+          .filter((e) => !e?.closest(${on}))
+          .map((e) => e?.outerHTML.slice(0, 120) ?? "nothing");
+      })()`);
+      if (under.length > 0) bad.push({ at: `${id}: two fingers`, selector, zoom: await p.eval(ZOOM), under });
       const at = (d) => [
         { x: x - d, y, id: 0 },
         { x: x + d, y, id: 1 },
@@ -333,20 +359,20 @@ export async function bars({ page, url, opt }) {
         await sleep(20);
       }
       await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await sleep(300);
-      return p.eval("Math.round(visualViewport.scale * 100) / 100");
+      return still(ZOOM, "the browser's zoom");
     };
     const pinches = async () => {
       const bar = "footer[data-status-line]";
       const onBar = await pinch(bar, true);
       await p.eval(`document.querySelector("[data-stage-view]").click()`);
       await until(() => p.eval(`document.querySelector("[data-view-sheet]") !== null || null`), 5000, "the View sheet");
-      await sleep(500);
+      // the browser zooms in on the place under the fingers: of a sheet still on its way, another than the sheet's
+      await still(SHEET, "the View sheet");
       const onSheet = await pinch("[data-view-sheet]", true);
       await escape();
       const back = [];
-      while (back.length < 4 && (back.at(-1) ?? onSheet) > 1) back.push(await pinch(bar, false));
-      const ok = onBar === 1 && onSheet > 1.2 && back.at(-1) === 1;
+      while (back.length < 4 && (back.at(-1) ?? onSheet)[0] > 1) back.push(await pinch(bar, false));
+      const ok = onBar[0] === 1 && onSheet[0] > 1.2 && back.at(-1)?.[0] === 1;
       if (!ok) bad.push({ at: `${id}: two fingers`, onBar, onSheet, back });
     };
     const shot = async () => {
