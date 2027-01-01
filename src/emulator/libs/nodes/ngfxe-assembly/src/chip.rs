@@ -16,6 +16,8 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{NodeRun as _, Time};
 use ngfxe_node_omap1::config::Start;
+/// The division of the chip a package's file states itself.
+pub use ngfxe_node_omap1::flash_host::division;
 use ngfxe_node_omap1::flash_host::{self, LoaderFault};
 use ngfxe_node_omap1::{Omap1Builder, Omap1Options, TIME_BASE};
 

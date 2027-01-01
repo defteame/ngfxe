@@ -8,7 +8,7 @@
 mod support;
 
 use ngfxe_node_omap1::flash_host::{
-    ChipFiles, FlashHost, LoaderFault, Message, area, lay_chip, message, program, state,
+    ChipFiles, FlashHost, LoaderFault, Message, area, division, lay_chip, message, program, state,
 };
 use ngfxe_node_omap1::{Omap1Node, SDRAM_BASE, config::Start};
 use support::{bytes, ms, node_of};
@@ -252,6 +252,31 @@ fn a_loaders_program_follows_its_header() {
     assert_eq!(program(&f), Some(&*loader()));
     assert_eq!(program(&f[..4]), None);
     assert_eq!(program(&[0xB2, 0, 0, 0, 9, 0]), None);
+}
+
+/// A file says how its chip is divided by the same record among its own, behind others; one without it, one whose
+/// division is none and one cut short say nothing.
+#[test]
+fn a_file_may_say_how_its_chip_is_divided() {
+    let record = |partition: u8, data: &[u8]| {
+        let mut r = vec![0x28, 0, 0, 0, 0, 0, partition, 1];
+        r.extend(u32::try_from(data.len()).unwrap().to_be_bytes());
+        r.extend([0; 4]);
+        r.extend(data);
+        r
+    };
+    let file = |records: &[Vec<u8>]| [&[0xA2, 0, 0, 0, 4, 0, 0, 0, 0][..], &records.concat()].concat();
+    let other = record(2, &[0x56, 0x34, 0x12, 0x99, 0, 0, 0, 1, 0, 0, 0, 2]);
+    let own = area(0x0320_0000, 0x0500_0000);
+    let whole = file(&[other.clone(), own.clone(), other.clone()]);
+    assert_eq!(division(&whole), Some((0x0320_0000, 0x0500_0000)));
+    assert_eq!(division(&file(std::slice::from_ref(&other))), None);
+    for (image, raw) in [(0, 0x0500_0000), (0x0500_0001, 0x0500_0000)] {
+        assert_eq!(division(&file(&[area(image, raw)])), None);
+    }
+    let cut = file(&[other, own]);
+    assert_eq!(division(&cut[..cut.len() - 1]), None);
+    assert_eq!(division(&[]), None);
 }
 
 /// An erased chip: the format's record, then the loader afresh and the files in their order, each heard block by block.

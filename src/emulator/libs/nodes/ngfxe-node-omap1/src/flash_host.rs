@@ -45,6 +45,10 @@ pub const RESOURCE: u8 = 0x6F;
 pub const HEAD: usize = 10;
 /// The bytes of a message its length field leaves out.
 const UNCOUNTED: usize = 6;
+/// The header of a record of a file the loader writes.
+const RECORD: usize = 16;
+/// What begins the data of the record that divides the chip ([`area`]).
+const DIVISION: u32 = 0x9912_3457;
 
 /// The loader's messages, by the host's requests; an answer has bit 5 turned.
 pub mod message {
@@ -190,7 +194,7 @@ impl Message {
 #[must_use]
 pub fn area(image: u32, raw: u32) -> Vec<u8> {
     let mut data = Vec::with_capacity(32);
-    data.extend([0x57, 0x34, 0x12, 0x99]);
+    data.extend(DIVISION.to_le_bytes());
     data.extend(image.to_le_bytes());
     data.extend(raw.to_le_bytes());
     data.resize(32, 0);
@@ -202,6 +206,27 @@ pub fn area(image: u32, raw: u32) -> Vec<u8> {
     b.push(!sum(&b[1..]));
     b.extend(data);
     b
+}
+
+/// The division of the chip `file` states itself, where it does: the image area's size and what it takes of the chip,
+/// from its record of the kind [`area`] makes \[C:fw: every engine core of the 7710's holds one, and one of the 9500's\].
+/// A phone's core and its variant are laid on the division its own version was made for.
+#[must_use]
+pub fn division(file: &[u8]) -> Option<(u32, u32)> {
+    let mut rest = program(file)?;
+    while let Some((head, data)) = rest.split_at_checked(RECORD).filter(|(h, _)| h[0] == 0x28) {
+        let len = u32::from_be_bytes([head[8], head[9], head[10], head[11]]) as usize;
+        let (data, next) = data.split_at_checked(len)?;
+        let word = |at: usize| {
+            let b = data.get(at..at + 4)?;
+            Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        };
+        if (head[6], head[7], word(0)) == (0xF0, 1, Some(DIVISION)) {
+            return word(4).zip(word(8)).filter(|(image, raw)| *image > 0 && image <= raw);
+        }
+        rest = next;
+    }
+    None
 }
 
 /// What an erased chip is laid with ([`lay_chip`]).
