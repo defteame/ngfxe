@@ -137,7 +137,6 @@ pub struct Output {
     /// It is the recipe's reference image, byte for byte.
     pub reference: bool,
     /// Its phone asks its person the questions of its first start (`personal::Built::asks`).
-    #[cfg(any(feature = "wd2", feature = "upp-omap1"))]
     pub asks: bool,
     /// The image's other media, each by its path beside it (`<die id>/r<N>/final.nand`, the 6230's NAND or the
     /// 9500's disk); none for a die of one medium.
@@ -196,7 +195,6 @@ pub fn build(
         stamp,
         sha256: built.sha256,
         reference: built.reference,
-        #[cfg(any(feature = "wd2", feature = "upp-omap1"))]
         asks: built.asks,
         #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
         media,

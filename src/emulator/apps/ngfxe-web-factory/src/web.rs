@@ -107,7 +107,6 @@ pub fn build(
     set(&o, "stamp", &Uint8Array::from(out.stamp.as_slice()).into());
     set(&o, "sha256", &JsValue::from_str(&out.sha256));
     set(&o, "reference", &JsValue::from_bool(out.reference));
-    #[cfg(any(feature = "wd2", feature = "upp-omap1"))]
     set(&o, "asks", &JsValue::from_bool(out.asks));
     #[cfg(any(feature = "tiku", feature = "upp-omap1"))]
     set(&o, "media", &media(out.media));
