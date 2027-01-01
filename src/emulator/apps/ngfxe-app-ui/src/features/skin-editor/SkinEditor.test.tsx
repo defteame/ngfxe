@@ -2642,6 +2642,25 @@ describe("the skin editor's drafts", () => {
     expect(kept).toHaveBeenCalledTimes(1);
   });
 
+  it("Android's Back leads to the skins as the editor's own way does, a change kept", async () => {
+    const shell = { said: [] as string[], onmessage: null as ((ev: { data: unknown }) => void) | null };
+    vi.stubGlobal("ngfxeShell", Object.assign(shell, { postMessage: (word: string) => shell.said.push(word) }));
+    try {
+      const { h, user } = await mineOpen();
+      const kept = vi.spyOn(h.core, "skinKeepDraft");
+      expect(shell.said.filter((w) => w.startsWith("!back")).at(-1)).toBe("!back page");
+      await keyAt(user, 130);
+      act(() => {
+        shell.onmessage?.({ data: "!back" });
+      });
+      await screen.findByRole("article", { name: "Demo Phone copy" });
+      expect(h.store.getState()).toMatchObject({ route: "skins", editing: null });
+      expect(kept).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("Discard changes goes back to the saved package, and Undo brings the changes back", async () => {
     const { user } = await mineOpen();
     await keyAt(user, 130);

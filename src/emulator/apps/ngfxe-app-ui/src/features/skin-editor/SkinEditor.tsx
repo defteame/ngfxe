@@ -19,6 +19,7 @@ import type { Skin5Package, SkinDraft, SkinPackage } from "@ngfxe/core";
 import { HomeBar, HomeWay } from "../chrome";
 import type { SkinOpened } from "../../core/types";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
+import { useWayBack } from "../../shared/wayBack";
 import { useApp, useAppStore } from "../../store/context";
 import type { AppStore } from "../../store/store";
 import { dashes, errorText } from "../../shared/lib/text";
@@ -244,6 +245,9 @@ export function SkinEditor() {
     store.getState().closeSkinEditor();
     if (to === "home") store.getState().goHome();
   };
+  useWayBack(() => {
+    leave("skins");
+  });
   return (
     <div className="@container/page flex h-full flex-col bg-background" data-skin-editor={id}>
       {/* ← All phones › Skin editor, each a way back; a phone-sized window has the arrow to the Skin editor alone */}

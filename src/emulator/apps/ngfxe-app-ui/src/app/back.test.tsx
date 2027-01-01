@@ -39,6 +39,7 @@ describe("Android's Back", () => {
     expect(backDoes({ overlay: true, route: "home", running: true })).toBe("overlay");
     expect(backDoes({ overlay: false, route: "model", running: false })).toBe("home");
     expect(backDoes({ overlay: false, route: "skins", running: false })).toBe("home");
+    expect(backDoes({ overlay: false, route: "skin-editor", running: false })).toBe("skins");
     expect(backDoes({ overlay: false, route: "home", running: false })).toBe("away");
     expect(backDoes({ overlay: false, route: "home", running: true })).toBe("away");
     expect(backDoes({ overlay: false, route: "model", running: true })).toBe("away");
