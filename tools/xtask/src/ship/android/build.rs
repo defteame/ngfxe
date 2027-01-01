@@ -16,7 +16,9 @@
 //!
 //! The file is unsigned, `<target>/android-packages/ngfxe-android-unsigned.apk`: the key is not a build's business.
 //! `--debug` makes `ngfxe-android-debug.apk` instead, which a computer may look into over the cable, signed with a key
-//! made here for this purpose alone (`<target>/xtask-tools/android-debug.jks`).
+//! made here for this purpose alone (`<target>/xtask-tools/android-debug.jks`). `--debug --x86-64` makes
+//! `ngfxe-android-debug-x86-64.apk`, the same app with its library for the virtual devices of a PC with an Intel or AMD
+//! processor ([`X86_64`]). It is for tests: no file without `--debug` holds that library.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -42,6 +44,45 @@ const DEBUG_ID: &str = "com.ngfxe.dev";
 pub(super) const APP: &str = "src/emulator/apps/ngfxe-android";
 /// The library in the app's file.
 pub(crate) const LIBRARY: &str = "lib/arm64-v8a/libngfxe_android.so";
+/// A processor the library is built for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Processor {
+    /// Rust's name for it with Android, and the NDK's.
+    target: &'static str,
+    /// The library in the app's file: Android looks in its processor's folder alone.
+    pub(super) library: &'static str,
+    /// Its number in the library's head.
+    pub(super) machine: u16,
+    /// What people call it.
+    pub(super) name: &'static str,
+}
+
+/// The app's processor.
+pub(super) const ARM: Processor = Processor {
+    target: TARGET,
+    library: LIBRARY,
+    machine: 183,
+    name: "64-bit ARM",
+};
+/// A PC's, for a virtual device on it (`--debug --x86-64`).
+pub(super) const X86_64: Processor = Processor {
+    target: "x86_64-linux-android",
+    library: "lib/x86_64/libngfxe_android.so",
+    machine: 62,
+    name: "x86-64",
+};
+
+impl Processor {
+    /// The one a command's words ask for: a PC's only for a debug build, so that no file for people can hold it.
+    pub(super) fn of(x86_64: bool, debug: bool) -> Result<Processor> {
+        match (x86_64, debug) {
+            (true, false) => bail!("android: --x86-64 is for tests on a PC's virtual devices, so only with --debug"),
+            (true, true) => Ok(X86_64),
+            (false, _) => Ok(ARM),
+        }
+    }
+}
+
 /// The page in the app's file.
 pub(crate) const PAGE: &str = "assets/web/app/";
 /// The build's folder in the target directory, emptied by each build.
@@ -57,6 +98,7 @@ struct Ask {
     build: u32,
     web: bool,
     debug: bool,
+    processor: Processor,
     /// The counts of a trial run (`llvm-profdata`'s file) the library is laid out by.
     profile: Option<PathBuf>,
 }
@@ -64,7 +106,7 @@ struct Ask {
 impl Ask {
     fn read(root: &Path, rest: &[String]) -> Result<Ask> {
         let (mut version, mut build, mut id) = (None, 1, None);
-        let (mut web, mut debug, mut profile) = (true, false, None);
+        let (mut web, mut debug, mut x86_64, mut profile) = (true, false, false, None);
         let mut words = rest.iter();
         while let Some(w) = words.next() {
             let mut value = || {
@@ -75,6 +117,7 @@ impl Ask {
             match w.as_str() {
                 "--no-web" => web = false,
                 "--debug" => debug = true,
+                "--x86-64" => x86_64 = true,
                 "--version" => version = Some(value()?.clone()),
                 "--build" => build = value()?.parse().context("android build: --build N, a number")?,
                 "--id" => id = Some(value()?.clone()),
@@ -95,6 +138,7 @@ impl Ask {
             build,
             web,
             debug,
+            processor: Processor::of(x86_64, debug)?,
             profile,
         })
     }
@@ -219,14 +263,14 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
 
     let mut entries = resources(root, &ask, code, &tools, &work)?;
     entries.push(("classes.dex".to_owned(), classes(root, &tools, &work)?));
-    entries.push((LIBRARY.to_owned(), read(&bare)?));
+    entries.push((ask.processor.library.to_owned(), read(&bare)?));
     entries.extend(page(&site)?);
     append_notices(root, &mut entries)?;
     entries.sort();
-    let made = out.join(if ask.debug {
-        "ngfxe-android-debug.apk"
-    } else {
-        "ngfxe-android-unsigned.apk"
+    let made = out.join(match (ask.debug, ask.processor) {
+        (true, X86_64) => "ngfxe-android-debug-x86-64.apk",
+        (true, _) => "ngfxe-android-debug.apk",
+        (false, _) => "ngfxe-android-unsigned.apk",
     });
     let loose = work.join("loose.apk");
     std::fs::write(&loose, zip(&entries)?).with_context(|| format!("cannot write {}", loose.display()))?;
@@ -250,7 +294,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         bytes.len(),
         ngfxe_digest::sha256_hex(&bytes)
     );
-    super::check::file(root, &made, ask.debug)
+    super::check::file(root, &made, ask.debug, ask.processor)
 }
 
 fn read(p: &Path) -> Result<Vec<u8>> {
@@ -258,19 +302,20 @@ fn read(p: &Path) -> Result<Vec<u8>> {
 }
 
 /// cargo for Android itself: the NDK's compiler for what is not Rust, and its linker.
-fn cargo_for_android(tools: &Tools) -> Command {
-    let clang = tools.ndk.join(format!("{TARGET}{MIN}-clang"));
+fn cargo_for_android(tools: &Tools, target: &str) -> Command {
+    let clang = tools.ndk.join(format!("{target}{MIN}-clang"));
+    let name = target.replace('-', "_");
     let mut c = crate::util::process::cargo();
-    c.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
-        .env("CC_aarch64_linux_android", &clang)
-        .env("AR_aarch64_linux_android", tools.ndk.join("llvm-ar"));
+    c.env(format!("CARGO_TARGET_{}_LINKER", name.to_uppercase()), &clang)
+        .env(format!("CC_{name}"), &clang)
+        .env(format!("AR_{name}"), tools.ndk.join("llvm-ar"));
     c
 }
 
 /// clippy over the library and the crates in it as Android has them: no build for another system compiles what they
 /// hold for it alone.
 pub(crate) fn lint(root: &Path) -> Result<Command> {
-    let mut c = cargo_for_android(&Tools::here(root)?);
+    let mut c = cargo_for_android(&Tools::here(root)?, TARGET);
     c.current_dir(root)
         .args(["clippy", "--locked", "-p", "ngfxe-android", "--lib", "--target", TARGET])
         .args(["--features", FAMILIES])
@@ -294,11 +339,12 @@ pub(super) fn shell(root: &Path, work: &Path) -> Result<Vec<String>> {
 /// The library, built for others: its path, its symbols still in it. It is made as the app's library and nothing else:
 /// as the package has it, for the tests a Rust library as well, Cargo leaves the link-time optimisation out.
 fn library(root: &Path, tools: &Tools, target: &Path, ask: &Ask) -> Result<PathBuf> {
-    let mut c = cargo_for_android(tools);
+    let to = ask.processor.target;
+    let mut c = cargo_for_android(tools, to);
     c.current_dir(root)
         .args(["rustc", "--locked", "-p", "ngfxe-android"])
         .args(["--lib", "--crate-type", "cdylib"])
-        .args(["--profile", "android", "--target", TARGET])
+        .args(["--profile", "android", "--target", to])
         .args(["--features", FAMILIES]);
     match ask.release() {
         Some(v) => c.env("NGFXE_RELEASE", v),
@@ -315,12 +361,13 @@ fn library(root: &Path, tools: &Tools, target: &Path, ask: &Ask) -> Result<PathB
         more.push(format!("-Cprofile-use={}", p.display()));
         counts = Some(bytes);
     }
-    crate::checks::host_paths::remap_android(&mut c, root, &home, "CFLAGS_aarch64_linux_android", more);
+    let cflags = format!("CFLAGS_{}", to.replace('-', "_"));
+    crate::checks::host_paths::remap_android(&mut c, root, &home, &cflags, more);
     let st = c.status().context("cannot run cargo")?;
     if !st.success() {
         bail!("android build: the library did not build");
     }
-    let made = target.join(TARGET).join("android").join("libngfxe_android.so");
+    let made = target.join(to).join("android").join("libngfxe_android.so");
     let so = read(&made)?;
     if let Some(why) = counts.and_then(|c| of_another(&c, &so)) {
         bail!("android build: {why}. The compiler passes over such counts without a word: make the profile again");
@@ -559,7 +606,7 @@ fn zip(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
 
 /// Whether Android maps `name` from the file as it is.
 pub(crate) fn stored(name: &str) -> bool {
-    name == LIBRARY || name == "resources.arsc"
+    name == "resources.arsc" || [ARM, X86_64].iter().any(|p| p.library == name)
 }
 
 /// `apk` signed in its place with the debug key, which is made where there is none.
@@ -611,6 +658,21 @@ mod tests {
         let first = of(&["--version", "0.6.0-rc.1", "--build", "2"])?.context("a first look's")?;
         assert!(first < Version::parse("0.6.0-rc.2").context("the next")?, "{first}");
         assert_eq!(of(&["--build", "90"])?, None);
+        Ok(())
+    }
+
+    /// What people get is for the devices people have: the library for a PC's virtual device is a debug build's alone.
+    #[test]
+    fn a_library_for_a_pc_is_a_debug_builds_alone() -> Result<()> {
+        let of = |words: &[&str]| -> Result<Processor> {
+            let words: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+            Ok(Ask::read(&crate::util::tree::repo_root(), &words)?.processor)
+        };
+        assert_eq!(of(&["--x86-64", "--debug"])?, X86_64);
+        assert_eq!(of(&["--debug"])?, ARM);
+        assert_eq!(of(&["--version", "0.5.0", "--build", "90"])?, ARM);
+        assert!(of(&["--x86-64"]).is_err());
+        assert!(of(&["--x86-64", "--version", "0.5.0", "--build", "90"]).is_err());
         Ok(())
     }
 

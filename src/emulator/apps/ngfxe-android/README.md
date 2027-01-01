@@ -35,6 +35,10 @@ the page asked for in `ngfxeVibrations`), `image` (a flash image listed at the s
 (the screen's rate), `turn` (which way the app stands) and `env` (the core's variables, `NAME=value`, with commas
 between them).
 
+`--debug --x86-64` builds the library for the virtual devices of a PC with an Intel or AMD processor, whose Android runs
+nothing for ARM. It wants one more Rust target (`rustup target add x86_64-linux-android`) and is for tests alone: the
+command refuses it without `--debug`.
+
 The gate compiles the library and the shell for Android where the tools are (`android-library`, `android-shell`), and
 says so where they are not.
 

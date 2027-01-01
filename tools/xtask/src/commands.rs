@@ -1292,19 +1292,20 @@ pub(crate) static COMMANDS: &[Command] = &[
             ),
             Entry::new(
                 Ship,
-                "android build [--no-web] [--debug] [--version V] [--build N] [--id ID] [--profile FILE]",
+                "android build [--no-web] [--debug [--x86-64]] [--version V] [--build N] [--id ID] [--profile FILE]",
                 Under,
                 &[
                     "the Android app's file (`web build`, the library for 64-bit ARM, the shell) into",
                     "<target>/android-packages/, unsigned, then its check; --build N: the build's number in",
                     "the version code (1 to 49, 90 a release's); --debug: one a computer may look into over",
-                    "the cable, signed with a key made here for that alone; --profile: the library laid out by the",
-                    "counts of a trial run (llvm-profdata's file)",
+                    "the cable, signed with a key made here for that alone, with --x86-64 for the virtual devices of",
+                    "a PC instead; --profile: the library laid out by the counts of a trial run (llvm-profdata's",
+                    "file)",
                 ],
             ),
             Entry::new(
                 Ship,
-                "android check FILE [--debug | --signed]",
+                "android check FILE [--debug [--x86-64] | --signed]",
                 Column,
                 &[
                     "the app's file held to what it may hold: its entries, its library, its manifest",

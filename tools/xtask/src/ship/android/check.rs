@@ -2,8 +2,9 @@
 
 //! **What the Android app's file may hold** ([`file()`]), read from the file itself and with none of Google's tools:
 //!
-//! - its entries: the manifest, the resources, the classes, the one library for 64-bit ARM, the page with every file it
-//!   names and none of its WebAssembly, every built-in sound byte for byte, and nothing else;
+//! - its entries: the manifest, the resources, the classes, the one library for 64-bit ARM (a debug build's may be for
+//!   x86-64 instead), the page with every file it names and none of its WebAssembly, every built-in sound byte for byte,
+//!   and nothing else;
 //! - the library and the resource table stored and aligned, the library's parts fit for pages of 16 KB, and only
 //!   Android's own libraries needed;
 //! - the manifest as Android reads it equal to [`MANIFEST`], so a permission, an exported part or a setting is changed
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use ngfxe_bytes::endian::le_u16;
 
-use super::build::{ID, LIBRARY, PAGE, stored};
+use super::build::{ID, PAGE, Processor, stored};
 use super::{elf, manifest, signed};
 use crate::checks::host_paths::Words;
 use crate::ship::notices;
@@ -54,14 +55,17 @@ struct Want {
     words: Words,
     /// Whether the file may be looked into over the cable.
     debug: bool,
+    /// What its library is for.
+    processor: Processor,
 }
 
-/// `cargo xtask android check FILE [--debug | --signed]`.
+/// `cargo xtask android check FILE [--debug [--x86-64] | --signed]`.
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
-    let (mut apk, mut debug, mut release) = (None, false, false);
+    let (mut apk, mut debug, mut x86_64, mut release) = (None, false, false, false);
     for w in rest {
         match w.as_str() {
             "--debug" => debug = true,
+            "--x86-64" => x86_64 = true,
             "--signed" => release = true,
             f if !f.starts_with('-') && apk.is_none() => apk = Some(PathBuf::from(f)),
             other => bail!("android check: unknown option `{other}`"),
@@ -71,7 +75,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         bail!("android check: a file for a cable carries no release's signature");
     }
     let apk = apk.context("android check: which file?")?;
-    let good = file(root, &apk, debug)?;
+    let good = file(root, &apk, debug, Processor::of(x86_64, debug)?)?;
     if !release {
         return Ok(good);
     }
@@ -111,17 +115,18 @@ fn said<'a>(text: &'a str, name: &str) -> &'a str {
         .unwrap_or_default()
 }
 
-/// Whether `apk` holds what it may; what it does not is printed.
+/// Whether `apk` holds what it may, its library for `processor`; what it does not is printed.
 ///
 /// # Errors
 /// A file that does not read.
-pub(crate) fn file(root: &Path, apk: &Path, debug: bool) -> Result<bool> {
+pub(super) fn file(root: &Path, apk: &Path, debug: bool, processor: Processor) -> Result<bool> {
     let want = Want {
         manifest: expected(root)?,
         sounds: crate::checks::sounds::shipped(root)?,
         images: images(root)?,
         words: Words::of_this_machine(root),
         debug,
+        processor,
     };
     let bytes = read(apk)?;
     let mut r = Report::new("android check");
@@ -177,6 +182,7 @@ fn images(root: &Path) -> Result<BTreeSet<String>> {
 fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
     let rules = &crate::util::tools::ZIP;
     let zip = ngfxe_zip::Zip::read(apk, rules).context("the app's file")?;
+    let held = want.processor.library;
     let mut out = Vec::new();
     let mut names = BTreeSet::new();
     let mut named = Vec::new();
@@ -186,7 +192,7 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
             out.push(format!("{name} is there twice"));
         }
         let expected = matches!(name, "AndroidManifest.xml" | "resources.arsc" | "classes.dex")
-            || name == LIBRARY
+            || name == held
             || name.starts_with("res/")
             || name.starts_with(PAGE);
         if !expected || name.ends_with(".wasm") {
@@ -196,13 +202,13 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
             let at = |k: usize| le_u16(apk, e.local as usize + k).map(usize::from);
             let data =
                 e.local as usize + 30 + at(26).context("a zip cut short")? + at(28).context("a zip cut short")?;
-            let to = if name == LIBRARY { LARGE_PAGE as usize } else { 4 };
+            let to = if name == held { LARGE_PAGE as usize } else { 4 };
             if e.method != 0 || !data.is_multiple_of(to) {
                 out.push(format!("{name} must be stored and start at a multiple of {to}"));
             }
         }
-        if name == LIBRARY {
-            out.extend(library(&bytes));
+        if name == held {
+            out.extend(library(&bytes, want.processor));
         }
         if name == "AndroidManifest.xml" {
             out.extend(settings(&manifest::text(&bytes)?, &want.manifest, want.debug));
@@ -231,7 +237,7 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
         }
     }
     let sounds = want.sounds.iter().map(|(n, _)| format!("{PAGE}sounds/{n}"));
-    let needed = ["AndroidManifest.xml", "resources.arsc", "classes.dex", LIBRARY]
+    let needed = ["AndroidManifest.xml", "resources.arsc", "classes.dex", held]
         .map(String::from)
         .into_iter()
         .chain(["index.html", "_headers", "LICENSE.txt", "NOTICE.txt", notices::FILE].map(|n| format!("{PAGE}{n}")))
@@ -255,21 +261,25 @@ fn names_beside(html: &str) -> Vec<String> {
     named("src=\"./").chain(named("href=\"./")).collect()
 }
 
-/// What is wrong with the library.
-fn library(so: &[u8]) -> Vec<String> {
+/// What is wrong with the library `so` for `processor`.
+fn library(so: &[u8], processor: Processor) -> Vec<String> {
+    let name = processor.library;
     let l = match elf::library(so) {
         Ok(l) => l,
-        Err(e) => return vec![format!("{LIBRARY}: {e}")],
+        Err(e) => return vec![format!("{name}: {e}")],
     };
     let mut out = Vec::new();
-    if l.machine != 183 {
-        out.push(format!("{LIBRARY} is for the processor {}, not 64-bit ARM", l.machine));
+    if l.machine != processor.machine {
+        out.push(format!(
+            "{name} is for the processor {}, not {}",
+            l.machine, processor.name
+        ));
     }
     if l.aligned < LARGE_PAGE || l.relro_end.is_some_and(|e| !e.is_multiple_of(LARGE_PAGE)) {
-        out.push(format!("{LIBRARY} does not fit pages of 16 KB"));
+        out.push(format!("{name} does not fit pages of 16 KB"));
     }
     for n in l.needs.iter().filter(|n| !NEEDS.contains(&n.as_str())) {
-        out.push(format!("{LIBRARY} needs {n}"));
+        out.push(format!("{name} needs {n}"));
     }
     out
 }
@@ -322,6 +332,7 @@ fn settings(got: &str, expected: &str, debug: bool) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::build::{ARM, LIBRARY, X86_64};
     use super::*;
 
     const IMAGE: &[u8] = b"a phone's flash image";
@@ -335,6 +346,7 @@ mod tests {
             images: [ngfxe_digest::sha256_hex(IMAGE).to_string()].into(),
             words: Words::of([("the machine's name", "Some-Machine")]),
             debug: false,
+            processor: ARM,
         }
     }
 
@@ -416,6 +428,38 @@ mod tests {
     #[test]
     fn a_good_file_passes() {
         assert_eq!(spoiled(|_, _| {}), Vec::<String>::new());
+    }
+
+    /// A PC's virtual device takes the file whose one library is for it, and a file for people has no such library.
+    #[test]
+    fn a_library_for_a_pc_is_held_to_its_own_place_and_processor() {
+        let pc = |machine| elf::made(machine, LARGE_PAGE, LARGE_PAGE, &["libc.so"]);
+        let swap = |f: &mut Files, machine| {
+            f.retain(|(n, _)| n != LIBRARY);
+            f.insert(0, (X86_64.library.to_owned(), pc(machine)));
+        };
+        let found = spoiled(|f, w| {
+            swap(f, 62);
+            w.processor = X86_64;
+        });
+        // one letter shorter than the other's name, so the zip's filling ahead of it no longer fits
+        let found: Vec<_> = found.iter().filter(|f| !f.contains("must be stored")).collect();
+        assert!(found.is_empty(), "{found:?}");
+        let found = spoiled(|f, w| {
+            swap(f, 183);
+            w.processor = X86_64;
+        });
+        assert!(
+            found.iter().any(|f| f.contains("for the processor 183, not x86-64")),
+            "{found:?}"
+        );
+        let found = spoiled(|f, _| set(f, X86_64.library, pc(62)));
+        assert!(
+            found
+                .iter()
+                .any(|f| f.contains("lib/x86_64/libngfxe_android.so has no place")),
+            "{found:?}"
+        );
     }
 
     #[test]
