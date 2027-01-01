@@ -555,6 +555,11 @@ memory, or because the web view itself is updated), and the core is in the app's
   how far it is. A note in the app's folder names the image meanwhile, so that the next start can say that Android ended
   the app before it was done. The copies of the firmware files go once no page shows them and no build reads them
   (`LetGoFirmware`).
+- A firmware package of 40 MB unpacks to several hundred, more memory than a small device spares. The app reads one
+  through files in its cache instead (`Options`' `unpack_in`, the factory's `unpack`): each stream of 1 MB and more is a
+  file without a name, so it is gone with the reading, the build or the app, however that ends. The device must keep
+  64 MB free beside them; if it can't, the build or the file's row says that there is not enough room. The desktop app and
+  the browser unpack in memory. The image is the same either way.
 - The web view has no picker and no downloads of its own. A file field of the page's opens Android's picker too
   (`PageHost`'s `onShowFileChooser`), and the page reads the file itself. A file the page makes, such as a log, goes to
   the shell over [the page's port](#the-pages-port), and the shell asks where to put it.

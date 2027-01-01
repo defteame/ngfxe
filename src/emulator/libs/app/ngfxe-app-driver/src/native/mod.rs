@@ -63,6 +63,7 @@ mod resample;
 mod resume;
 mod stretch;
 mod threads;
+mod unpacking;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -91,6 +92,7 @@ pub use ngfxe_host_fetch::Trust;
 
 use self::core_thread::In;
 pub use self::makings::Makings;
+pub use self::unpacking::clear as clear_unpacked;
 pub use ngfxe_app_shell::native::dialogs::{Ask, Brought, Dialogs, NoDialogs, Pick};
 
 /// The core thread's stack, bytes (the session's opening and the driver's slices are deep in an unoptimised build).
@@ -213,6 +215,10 @@ pub struct Options {
     /// kept in the data folder ([`Roots::images`], [`Roots::media`]) and goes with its row. Else it is used where it lies,
     /// and never deleted.
     pub owns_picks: bool,
+    /// The folder a person's firmware packages are unpacked in while they are read and built from, for a host whose system
+    /// ends a program for the memory it takes. Nothing stays there; the host clears it at its start all the same
+    /// ([`clear_unpacked`]). None: they are unpacked in memory.
+    pub unpack_in: Option<PathBuf>,
     /// The flash images being made, which outlive a page: a host that starts a core for each page gives all of them this
     /// same list.
     pub makings: Makings,
@@ -242,6 +248,7 @@ impl Options {
             sounds: None,
             resume: None,
             owns_picks: false,
+            unpack_in: None,
             makings: Makings::default(),
             trust: Trust::System,
         }

@@ -511,7 +511,7 @@ pub fn looks_like_package(head: &[u8]) -> bool {
 /// The members of the set `files` make, matched to their builds; `None` where none is one of a package's files. A flash
 /// file that says nothing of itself, under a name no build's has, has no role and says what it needs.
 fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
-    let set = ngfxe_fw_facade::set::Set::open(files).ok()?;
+    let set = crate::unpack::set(files).ok()?;
     let found = crate::set::found(&set);
     let named = files_by_name();
     let members: Vec<SetMember> = set

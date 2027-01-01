@@ -54,7 +54,9 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use ngfxe_fw_core::Error;
-pub use ngfxe_fw_vfs::{Config, ExtractLayout, ExtractOpts, ExtractSink, HostServices, SafePath};
+pub use ngfxe_fw_vfs::{
+    Config, ExtractLayout, ExtractOpts, ExtractSink, HostServices, SafePath, SpillExtent, SpillStore,
+};
 
 /// A session with the default registry.
 #[derive(Debug)]

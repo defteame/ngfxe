@@ -11,6 +11,7 @@ use ngfxe_app_driver::native::devices::Devices;
 use ngfxe_app_driver::native::files_helper::Starter;
 use ngfxe_app_driver::native::{
     BLOB_TAG, BuildProgress, Dialogs, HostKind, ImageDefaults, Makings, NativeCore, Options, Outlet, Roots, Trust,
+    clear_unpacked,
 };
 use ngfxe_update::net::Api;
 use ngfxe_update::{ByBrowser, Status, Timing, Updater, release_version};
@@ -196,6 +197,12 @@ fn unpacked(mut packed: &[u8]) -> Option<Vec<Vec<u8>>> {
     Some(parts)
 }
 
+/// Where firmware packages are unpacked while they are read: in the app's cache, which Android keeps beside its `files`.
+/// In memory they take more than a small device spares.
+fn unpack_in(files: &Path) -> PathBuf {
+    files.with_file_name("cache").join("unpacking")
+}
+
 impl Program {
     /// No core yet.
     #[must_use]
@@ -254,6 +261,7 @@ impl Program {
             devices: Arc::clone(&self.cameras) as Arc<dyn Devices>,
             files: Some(Arc::clone(&self.helpers) as Arc<dyn Starter>),
             makings: self.makings.get_or_init(|| self.makings(&start.files)).clone(),
+            unpack_in: Some(unpack_in(&start.files)),
             stretches_sound: true,
             ..Options::new(Roots::under(&start.files), start.sound)
         };
@@ -276,6 +284,8 @@ impl Program {
     /// The flash images made from now on, each told to the shell, and noted in the app's folder while it is made: Android
     /// ends a program without a word.
     fn makings(&self, files: &Path) -> Makings {
+        // once a process, before its first build: what an ended one may have left
+        clear_unpacked(&unpack_in(files));
         let shell = Arc::clone(&self.shell);
         let hears = move |image: &str, at: &BuildProgress| match at {
             BuildProgress::Running { stage, done, of } => {

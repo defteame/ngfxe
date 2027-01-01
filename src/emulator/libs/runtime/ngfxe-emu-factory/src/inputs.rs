@@ -16,14 +16,13 @@
 //! | a core and its variant | for the WD2 procedure (with the feature `wd2`): the MCU member and the language-pack member read whole, laid as Phoenix flashes them and checked by its module | `Members`, `crate::procedure::dct4_wd2` |
 //! | an application engine's files | for `dct4-ape` (with the feature `upp-omap1`): each read whole, as its flash loader takes them | `Members`, `crate::procedure::dct4_ape` |
 
-use ngfxe_bytes::Memory;
 use ngfxe_desc::{LoaderPin, SwTypeRule};
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Limits, NodeId, OpCtx};
+use ngfxe_fw_facade::Session;
 use ngfxe_fw_facade::decrypt::DataCipher;
 use ngfxe_fw_facade::die::{ContainerAreas, DieLayout, Nor, Placed};
 use ngfxe_fw_facade::window::Pack;
-use ngfxe_fw_facade::{Config, HostServices, Session};
 
 use crate::error::{FactoryError, Stage};
 use crate::host::{FileError, Host};
@@ -31,6 +30,7 @@ use crate::procedure::dct4::{self, BEFORE_EXTRACT_MS};
 use crate::procedure::dct4_tiku::{BEFORE_EXTRACT_MS as LE_PACKS_BEFORE_EXTRACT_MS, PROCEDURE as LE_PACKS};
 use crate::recipe::{BuildRecipe, Loader};
 use crate::stamp::{Fingerprint, fingerprint};
+use crate::unpack;
 
 /// A package as the factory is given it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -334,7 +334,7 @@ pub(crate) fn is_ini(n: &str) -> bool {
 /// # Errors
 /// `a session: …` where no session starts, `<name>: …` where the package does not open.
 pub(crate) fn open_package(name: &str, bytes: &[u8]) -> Result<(Session, NodeId), String> {
-    let s = Session::new(Config::default(), HostServices::default()).map_err(|e| format!("a session: {e}"))?;
+    let s = unpack::session().map_err(|e| format!("a session: {e}"))?;
     let root = open_beside(&s, name, bytes)?;
     Ok((s, root))
 }
@@ -345,7 +345,8 @@ pub(crate) fn open_package(name: &str, bytes: &[u8]) -> Result<(Session, NodeId)
 /// `<name>: …` where the package does not open.
 pub(crate) fn open_beside(s: &Session, name: &str, bytes: &[u8]) -> Result<NodeId, String> {
     let d = DefaultCtx::default();
-    s.open_source(Memory::source(bytes.to_vec()), name, &d.ctx())
+    unpack::source(bytes)
+        .and_then(|b| s.open_source(b, name, &d.ctx()))
         .map_err(|e| format!("{name}: {e}"))
 }
 
@@ -385,12 +386,11 @@ impl<'p> Members<'p> {
                 });
             }
         };
-        let s = Session::new(Config::default(), HostServices::default())
-            .map_err(|e| fw_err(Stage::Inputs, "a session", &e))?;
+        let s = unpack::session().map_err(|e| fw_err(Stage::Inputs, "a session", &e))?;
         let d = DefaultCtx::default();
         let ctx = d.ctx();
-        let root = s
-            .open_source(Memory::source(bytes.clone()), &name, &ctx)
+        let root = unpack::source(bytes)
+            .and_then(|b| s.open_source(b, &name, &ctx))
             .map_err(|e| fw_err(Stage::Inputs, installer, &e))?;
         // the delay: from the installation set's top level, as the extraction lays it out; for a package with no
         // installation set (its flash files unpacked into a folder, or an archive of one), from the files beside its

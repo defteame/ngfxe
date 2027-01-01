@@ -245,7 +245,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
     {
         return Ok(Vec::new());
     }
-    let set = ngfxe_fw_facade::set::Set::open(rest).map_err(|e| format!("the files given: {e}"))?;
+    let set = crate::unpack::set(rest).map_err(|e| format!("the files given: {e}"))?;
     let found = crate::set::found(&set);
     let f = found
         .iter()

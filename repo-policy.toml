@@ -776,6 +776,9 @@ allow = [ # files allowed a static with interior mutability
   # the tiku family only: the build a thread runs, watched while its guard lives (a TIKU first boot told by the phone's
   # steps); a build runs on one thread, its stages in process, and the stage runner has no host to tell
   "src/emulator/libs/runtime/ngfxe-emu-factory/src/watch.rs",
+  # where a thread unpacks a person's package, while the host's call runs: the facade's sessions are opened far below it,
+  # and a build and the reading of a file each run on one thread
+  "src/emulator/libs/runtime/ngfxe-emu-factory/src/unpack.rs",
   # Linux and Android only: the cores a thread had before it was first held to some of them. It belongs to the thread, as
   # what holds it does: a later session on the thread, with a placement of its own, shares out all of them again
   "src/shared/libs/host/ngfxe-host/src/placement/os.rs",
@@ -786,7 +789,7 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "tools/testkits/ngfxe-testkit/src/cpu.rs",                     # process and thread CPU clocks for the speed reports (GetProcessTimes, GetThreadTimes, QueryThreadCycleTime)
   "tools/fuzz/ngfxe-fuzz/tests/smoke/recorder.rs",               # the fuzz smoke's allocation recorder: a GlobalAlloc forwarding to System
   "src/shared/libs/host/ngfxe-host/src/capture/dshow.rs",        # the live camera's DirectShow: COM calls and the media types they allocate
-  "src/shared/libs/host/ngfxe-host/src/local.rs",                # the local time (GetLocalTime, TzSpecificLocalTimeToSystemTime; localtime_r, mktime) and a helper process's job object (its memory, its end with its starter) or its own bounds (setrlimit, signal)
+  "src/shared/libs/host/ngfxe-host/src/local.rs",                # the local time (GetLocalTime, TzSpecificLocalTimeToSystemTime; localtime_r, mktime) and a helper process's job object (its memory, its end with its starter) or its own bounds (setrlimit, signal), and a disk's room (statvfs)
   "src/shared/libs/host/ngfxe-host/src/placement/os.rs",         # thread placement: CPU sets, affinity, ideal processor, priority or QoS class, of this thread or another by its duplicated handle
   "src/emulator/libs/host/ngfxe-hostlink/src/bind.rs",           # the PC tools' ports asked for exclusively (setsockopt SO_EXCLUSIVEADDRUSE)
   "src/emulator/apps/ngfxe-android/src/java.rs",                 # the app's Java class: the methods exported to it and registered with the machine (JNI, by `jni`'s macro), the app's context kept for cpal

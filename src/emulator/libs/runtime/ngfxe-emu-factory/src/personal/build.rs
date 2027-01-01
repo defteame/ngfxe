@@ -205,7 +205,7 @@ fn build_from_set(
     cache: &dyn Host,
 ) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
-    let set = ngfxe_fw_facade::set::Set::open(rest).map_err(|e| fail(format!("the files given: {e}")))?;
+    let set = crate::unpack::set(rest).map_err(|e| fail(format!("the files given: {e}")))?;
     let found = crate::set::found(&set);
     let f = found.iter().find(|f| pick(f)).ok_or_else(|| fail(missing()))?;
     let (r, package) = crate::set::recipe(build, &set, f, choice).map_err(fail)?;

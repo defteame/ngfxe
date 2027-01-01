@@ -28,7 +28,7 @@
 
 use std::collections::VecDeque;
 
-use ngfxe_bytes::Memory;
+use ngfxe_bytes::{Memory, Source};
 use ngfxe_fmt_dp::ids::{PRODUCT_CODE_INI, PRODUCT_TYPE_INI};
 use ngfxe_fmt_dp::ini::{Ini, looks_like_ini};
 use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni};
@@ -340,13 +340,25 @@ impl Set {
     /// set's error.
     pub fn open(files: Vec<(String, Vec<u8>)>) -> Result<Set, Error> {
         let session = Session::new(Config::default(), HostServices::default())?;
+        Set::open_in(
+            session,
+            files.into_iter().map(|(n, b)| (n, Memory::source(b))).collect(),
+        )
+    }
+
+    /// As [`Set::open`], in a `session` of the caller's that holds nothing yet: what the files unpack to lies where its
+    /// host services put it.
+    ///
+    /// # Errors
+    /// [`Set::open`]'s.
+    pub fn open_in(session: Session, files: Vec<(String, Source)>) -> Result<Set, Error> {
         let d = DefaultCtx::default();
         let ctx = d.ctx();
         let mut names = Vec::with_capacity(files.len());
         let mut roots = Vec::with_capacity(files.len());
-        for (i, (name, bytes)) in files.into_iter().enumerate() {
+        for (i, (name, source)) in files.into_iter().enumerate() {
             // a root's name is unique in a session: the index keeps two files of one name apart
-            let root = session.open_source(Memory::source(bytes), &format!("{i}:{name}"), &ctx)?;
+            let root = session.open_source(source, &format!("{i}:{name}"), &ctx)?;
             names.push(name);
             roots.push(root);
         }

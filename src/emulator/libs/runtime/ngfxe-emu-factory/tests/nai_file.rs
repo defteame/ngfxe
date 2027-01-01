@@ -4,9 +4,13 @@
 //! from a person's loose files and from an installer alike, and asked for by its name where it is not there; on a
 //! synthetic package of a version of the 1600 no build registers, whose data files its build keeps enciphered.
 
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
 use ngfxe_emu_factory::inputs::{Files, Package, gather};
 use ngfxe_emu_factory::personal::{self, FileKind, MemberKind};
 use ngfxe_emu_factory::set::{self, Choice};
+use ngfxe_emu_factory::unpack::{self, Place, PlaceFile};
 use ngfxe_fw_facade::set::Set;
 use ngfxe_testkit::synth::die::{ENCIPHERED_BASE, data_file, enciphered_main, nai_of, ppm_of};
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build as build_set};
@@ -311,4 +315,101 @@ fn an_archive_of_the_files_is_their_set() {
     let given = vec![("1600.zip".to_owned(), zip::build(&entries, &[]))];
     assert_eq!(laid(given.clone(), Choice::Reference).as_deref(), Ok("aa"));
     assert_eq!(laid(given, pack_ed()).as_deref(), Ok("ed"));
+}
+
+/// A host's disk with `room` bytes left: how many files it was asked for, and how many are there.
+struct Disk {
+    room: AtomicU64,
+    asked: AtomicUsize,
+    there: Arc<AtomicUsize>,
+}
+
+struct OnDisk(Mutex<Vec<u8>>, Arc<AtomicUsize>);
+
+impl Disk {
+    fn new(room: u64) -> Arc<Disk> {
+        Arc::new(Disk {
+            room: AtomicU64::new(room),
+            asked: AtomicUsize::new(0),
+            there: Arc::default(),
+        })
+    }
+}
+
+impl Place for Disk {
+    fn file(&self, len: u64) -> Result<Box<dyn PlaceFile>, String> {
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        let left = self
+            .room
+            .load(Ordering::Relaxed)
+            .checked_sub(len)
+            .ok_or("the disk is full")?;
+        self.room.store(left, Ordering::Relaxed);
+        self.there.fetch_add(1, Ordering::Relaxed);
+        let bytes = vec![0; usize::try_from(len).unwrap()];
+        Ok(Box::new(OnDisk(Mutex::new(bytes), Arc::clone(&self.there))))
+    }
+}
+
+impl PlaceFile for OnDisk {
+    fn write_at(&self, off: u64, data: &[u8]) -> Result<(), String> {
+        let at = usize::try_from(off).unwrap();
+        self.0.lock().unwrap()[at..at + data.len()].copy_from_slice(data);
+        Ok(())
+    }
+
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> Result<usize, String> {
+        let bytes = self.0.lock().unwrap();
+        let from = &bytes[usize::try_from(off).unwrap()..];
+        let n = from.len().min(buf.len());
+        buf[..n].copy_from_slice(&from[..n]);
+        Ok(n)
+    }
+}
+
+impl Drop for OnDisk {
+    fn drop(&mut self) {
+        self.1.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// A host that has the packages unpacked on its disk reads of them what memory gives; nothing stays there, and a disk
+/// that is full part of the way is the answer, never a package that holds less.
+#[test]
+fn a_package_unpacked_on_a_disk_is_read_as_in_memory() {
+    // as large as an installer is, so that it and what an archive of it holds are worth a file
+    let mut given = files(&["aa", "ed"], &["ed"]);
+    let rest = (0..3_u32 << 18).flat_map(|i| i.wrapping_mul(0x9E37_79B1).to_le_bytes());
+    given.push(("phoenix.cab".to_owned(), rest.collect()));
+    let setup = installer(&given);
+    assert!(setup.len() > 2 << 20, "{}", setup.len());
+    let archive = zip::build(
+        &[zip::Entry {
+            name: "setup.exe".to_owned(),
+            data: setup.clone(),
+            method: zip::Method::Deflate,
+        }],
+        &[],
+    );
+    for (name, bytes) in [("setup.exe", setup), ("1600.zip", archive)] {
+        let given = [(name.to_owned(), bytes)];
+        let read = || {
+            (
+                personal::identify(name, &given[0].1),
+                personal::identify_files("1600", given.to_vec()),
+                personal::offers(BUILD, &given),
+            )
+        };
+        let memory = read();
+        assert_eq!(memory.2.as_ref().map(Vec::len), Ok(2), "{name}: {memory:?}");
+        let disk = Disk::new(u64::MAX);
+        assert_eq!(unpack::within(Arc::clone(&disk) as Arc<dyn Place>, read), Ok(memory));
+        let asked = disk.asked.load(Ordering::Relaxed);
+        assert!(asked >= 3, "{name}: {asked} files on the disk");
+        assert_eq!(disk.there.load(Ordering::Relaxed), 0, "{name}");
+        let full = Disk::new(5 << 20);
+        let r = unpack::within(Arc::clone(&full) as Arc<dyn Place>, read);
+        assert_eq!(r.err().as_deref(), Some("the disk is full"), "{name}");
+        assert_eq!(full.there.load(Ordering::Relaxed), 0, "{name}");
+    }
 }

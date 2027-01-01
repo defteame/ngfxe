@@ -33,6 +33,7 @@ use super::{Core, In};
 use crate::native::Makings;
 use crate::native::copies::Copies;
 use crate::native::makings::{Made, READING};
+use crate::native::unpacking::within;
 
 /// A factory host over a die cache on disk: reports the stages a build reaches as `build` events and checks the cancel
 /// flag between stages. The die a build takes the place of is kept first for the phones whose snapshots need it
@@ -185,16 +186,20 @@ fn given(paths: &[PathBuf]) -> Result<Vec<(String, Vec<u8>)>, String> {
     Ok(out)
 }
 
-/// A file given for a build, identified: a folder as one set of its files.
-fn identify(p: &Path) -> FirmwareFile {
+/// A file given for a build, identified, unpacked in `unpack_in` where the host names a folder: a folder as one set of
+/// its files.
+fn identify(p: &Path, unpack_in: Option<&Path>) -> FirmwareFile {
     let name = name_of(p);
     let read = if p.is_dir() {
-        folder_files(p, GIVEN_BYTES).map(|files| {
+        folder_files(p, GIVEN_BYTES).and_then(|files| {
             let size = files.iter().map(|(_, b)| b.len() as u64).sum();
-            (size, personal::identify_files(&name, files))
+            Ok((size, within(unpack_in, || personal::identify_files(&name, files))?))
         })
     } else {
-        read(p, 0, GIVEN_BYTES).map(|b| (b.len() as u64, personal::identify(&name, &b)))
+        read(p, 0, GIVEN_BYTES).and_then(|b| {
+            let what = within(unpack_in, || personal::identify(&name, &b))?;
+            Ok((b.len() as u64, what))
+        })
     };
     let (size, x) = match read {
         Ok(x) => x,
@@ -220,15 +225,16 @@ fn identify(p: &Path) -> FirmwareFile {
 /// the build, else the set of a package's loose files or a folder's. Without a product file the die is the build's bare
 /// one (`<build>-bare`) where its product's rule lays one; else the factory refuses. A version no build registers is
 /// built the same way by its product's package rule (`ngfxe_emu_factory::unlisted`), its variant the package's.
-fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) -> Made {
+fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost, unpack_in: Option<&Path>) -> Made {
     let files = given(paths)?;
     // another variant than the reference: its image's id, which the factory reads the files for
     let wanted = ngfxe_emu_factory::variant::die_id_of(build, variant);
-    let built = personal::build_given(&wanted, files, host).map_err(|e| match host.not_kept() {
-        Some(why) => why,
-        None if host.cancelled() => String::new(),
-        None => why(&e),
-    })?;
+    let built =
+        within(unpack_in, || personal::build_given(&wanted, files, host))?.map_err(|e| match host.not_kept() {
+            Some(why) => why,
+            None if host.cancelled() => String::new(),
+            None => why(&e),
+        })?;
     let die = host.path(&built.die);
     // where it came from, beside it (Firmware images says it is built), unless it was there already
     if !built.cached
@@ -310,16 +316,17 @@ impl Core {
     /// an archive holding an installer or a package's files reported with them, one holding none (an exported instance)
     /// taken into the list as a drop is. `copies`: those among them that are the app's own.
     pub(super) fn offer(&self, paths: Vec<PathBuf>, archives: Vec<PathBuf>, copies: Copies) {
-        let me = self.me.clone();
+        let (me, unpack_in) = (self.me.clone(), self.unpack_in.clone());
         let reading = self.makings.reading();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-firmware-files".to_owned())
             .spawn(move || {
                 let _reading = reading;
-                let mut files: Vec<FirmwareFile> = paths.iter().map(PathBuf::as_path).map(identify).collect();
+                let identified = |p: &PathBuf| identify(p, unpack_in.as_deref());
+                let mut files: Vec<FirmwareFile> = paths.iter().map(identified).collect();
                 let mut others = Vec::new();
                 for a in archives {
-                    let f = identify(&a);
+                    let f = identified(&a);
                     if f.role.is_some() {
                         files.push(f);
                     } else {
@@ -337,14 +344,15 @@ impl Core {
     /// `Command::FirmwareVariants`: the variants the given files offer for `build`, read on a thread, reported as
     /// `firmware_variants`.
     pub(super) fn firmware_variants(&self, build: &str, paths: &[String]) {
-        let me = self.me.clone();
+        let (me, unpack_in) = (self.me.clone(), self.unpack_in.clone());
         let (b, paths): (String, Vec<PathBuf>) = (build.to_owned(), paths.iter().map(PathBuf::from).collect());
         let reading = self.makings.reading();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-firmware-variants".to_owned())
             .spawn(move || {
                 let _reading = reading;
-                let r = given(&paths).and_then(|files| personal::offers(&b, &files));
+                let r = given(&paths)
+                    .and_then(|files| within(unpack_in.as_deref(), || personal::offers(&b, &files)).flatten());
                 let _ = match r {
                     Ok(o) => me.send(In::Variants(
                         b,
@@ -426,10 +434,11 @@ impl Core {
         };
         let b = build.to_owned();
         let v = variant.map(str::to_owned);
+        let unpack_in = self.unpack_in.clone();
         let spawned = std::thread::Builder::new()
             .name(format!("ngfxe-build-{build}"))
             .spawn(move || {
-                let made = run(&b, v.as_deref(), &paths, &host);
+                let made = run(&b, v.as_deref(), &paths, &host, unpack_in.as_deref());
                 host.makings.ended(&b, made);
             });
         self.post(&Event::Build {

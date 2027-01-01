@@ -215,6 +215,8 @@ struct Core {
     images: Images,
     /// The builds from a person's firmware package under way ([`super::Options::makings`]).
     makings: super::Makings,
+    /// Where the packages are unpacked ([`super::Options::unpack_in`]).
+    unpack_in: Option<PathBuf>,
     /// The phones whose own files are open.
     files: phone_files::PhoneFiles,
     /// The folder of the phone's that dropped content goes into, while the page shows one (`Command::DropInto`).
@@ -328,6 +330,7 @@ pub(super) fn run(
         running_board: None,
         images: Images::new(premade, Arc::new(kept_images::KeptImages::new(options.roots.clone()))),
         makings: options.makings.clone(),
+        unpack_in: options.unpack_in.clone(),
         files: phone_files::PhoneFiles::new(options.files.clone()),
         drop_into: None,
         drop_on_card: false,

@@ -21,6 +21,7 @@ pub mod stages;
 pub mod stamp;
 pub mod support;
 pub mod unlisted;
+pub mod unpack;
 pub mod variant;
 #[cfg(feature = "watch")]
 pub mod watch;

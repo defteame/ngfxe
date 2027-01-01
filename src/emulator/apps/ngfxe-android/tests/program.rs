@@ -236,6 +236,34 @@ fn the_apps_registry_is_ngfxes_and_off_until_a_person_turns_it_on() {
     p.stop();
 }
 
+/// A firmware file is unpacked in the app's cache, beside its files, and nothing of it stays there; what an earlier run
+/// of the app left goes at the start.
+#[test]
+fn a_firmware_file_is_unpacked_in_the_apps_cache_and_nothing_stays() {
+    let scratch = TempDir::new("android-unpacking").expect("a scratch directory");
+    let (files, unpacking) = (scratch.path().join("files"), scratch.path().join("cache/unpacking"));
+    std::fs::create_dir_all(&files).unwrap();
+    std::fs::create_dir_all(&unpacking).unwrap();
+    std::fs::write(unpacking.join("77-0"), b"left by an app that was ended").unwrap();
+    let (p, rx) = program();
+    p.start(1, &start(&files)).expect("a core");
+    assert!(!unpacking.exists(), "the start clears it");
+    p.post(1, hello());
+    heard(&rx, "ready");
+    // no installer, though it begins as one; large enough to be worth a file
+    let file = scratch.path().join("setup.exe");
+    std::fs::write(&file, [b"MZ".to_vec(), vec![0; 2 << 20]].concat()).unwrap();
+    let command = serde_json::json!({ "type": "firmware_files", "paths": [file] });
+    p.post(
+        1,
+        serde_json::json!({ "protocol": PROTOCOL, "command": command }).to_string(),
+    );
+    let read = heard(&rx, "firmware_files").1;
+    assert_eq!(read["files"][0]["name"], "setup.exe", "{read}");
+    assert_eq!(std::fs::read_dir(&unpacking).expect("unpacked there").count(), 0);
+    p.stop();
+}
+
 /// The copy is made of the page's files, which the shell gives: a phone's built-in skin is duplicated in the app too.
 #[test]
 fn a_built_in_skin_is_duplicated_from_the_pages_files() {

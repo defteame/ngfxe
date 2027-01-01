@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The system's calls behind two small services no standard library call gives: the person's own clock, in their time
-//! zone ([`now`], [`today`], [`instant`], [`civil`], [`zone`]), and a helper process's bounds ([`Bounds`]: how much memory it may take, and its end with
-//! the program that started it; [`bound_self`]: the helper's own).
+//! The system's calls behind three small services no standard library call gives: the person's own clock, in their time
+//! zone ([`now`], [`today`], [`instant`], [`civil`], [`zone`]), a helper process's bounds ([`Bounds`]: how much memory it
+//! may take, and its end with the program that started it; [`bound_self`]: the helper's own), and the room on a disk
+//! ([`room`]).
 //!
 //! An `unsafe` module (repo-policy.toml `[unsafe]`): foreign calls with plain values and buffers this module owns.
 
-#![allow(unsafe_code)] // repo-policy.toml [unsafe]: the local time and a helper process's job
+#![allow(unsafe_code)] // repo-policy.toml [unsafe]: the local time, a helper process's job, a disk's room
 
+use std::path::Path;
 use std::process::Child;
 use std::time::SystemTime;
 
@@ -18,6 +20,13 @@ pub type Civil = (u16, u8, u8, u8, u8, u8);
 #[must_use]
 pub fn now() -> Civil {
     imp::now()
+}
+
+/// The bytes this program may still write on the disk the folder `dir` is on. `None` where the system does not say, and on
+/// Windows, where nobody asks yet.
+#[must_use]
+pub fn room(dir: &Path) -> Option<u64> {
+    imp::room(dir)
 }
 
 /// The person's date now, by their time zone: the year, month and day.
@@ -104,6 +113,7 @@ pub fn bound_self(memory: usize) {
 #[cfg(windows)]
 mod imp {
     use std::os::windows::io::AsRawHandle as _;
+    use std::path::Path;
     use std::process::Child;
     use std::time::{Duration, SystemTime};
 
@@ -137,6 +147,10 @@ mod imp {
     fn fields(t: &SYSTEMTIME) -> Civil {
         let b = |v: u16| u8::try_from(v).unwrap_or(0);
         (t.wYear, b(t.wMonth), b(t.wDay), b(t.wHour), b(t.wMinute), b(t.wSecond))
+    }
+
+    pub(super) fn room(_dir: &Path) -> Option<u64> {
+        None
     }
 
     pub(super) fn now() -> Civil {
@@ -233,9 +247,26 @@ mod imp {
 
 #[cfg(unix)]
 mod imp {
+    use std::os::unix::ffi::OsStrExt as _;
+    use std::path::Path;
     use std::time::{Duration, SystemTime};
 
     use super::Civil;
+
+    #[allow(clippy::useless_conversion, reason = "the counts are of 32 or 64 bits by the system")]
+    pub(super) fn room(dir: &Path) -> Option<u64> {
+        let dir = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        // SAFETY: the call reads the path, which ends in a zero, and fills the structure, both this function's own; an
+        // all-zero `statvfs` is one.
+        let s = unsafe {
+            let mut s: libc::statvfs = core::mem::zeroed();
+            if libc::statvfs(dir.as_ptr(), &raw mut s) != 0 {
+                return None;
+            }
+            s
+        };
+        u64::from(s.f_bavail).checked_mul(u64::from(s.f_frsize))
+    }
 
     pub(super) fn now() -> Civil {
         // SAFETY: no place is given to fill: the time is only returned.
@@ -325,6 +356,14 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The disk of a folder that is there has some room, as Unix says; of none it says nothing.
+    #[test]
+    fn a_disk_says_its_room() {
+        let here = room(&std::env::temp_dir());
+        assert_eq!(here.is_some_and(|free| free > 0), cfg!(unix), "{here:?}");
+        assert_eq!(room(Path::new("no such folder/in no such folder")), None);
+    }
 
     /// The person's zone is within −12:00 and +14:00, and its daylight saving within 0 and 2 hours.
     #[test]
