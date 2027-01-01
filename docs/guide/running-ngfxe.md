@@ -977,12 +977,13 @@ mid-range device each runs at full speed when idle. Ringing and calls are slower
 
 | Phones | Ringing and calls, of the real phone's speed |
 |---|---|
-| 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i, 8310 | 40 to 98 % |
-| 6230, 6600, 7610 | 40 to 65 % |
-| 7710, 9500 | 25 to 55 % |
+| 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i, 8310 | 35 to 98 % |
+| 6230, 6600, 7610 | 25 to 70 % |
+| 7710, 9500 | 20 to 60 % |
 
-Songs on the 7710 and the 9500 are slower too, at 60 to 80 %. A start takes longer than on the real phone: one or two
-minutes on most, four to five on the 7710 and six to seven on the 9500.
+Songs on the 7710 and the 9500 are slower too, at 60 to 80 %. A start takes longer than on the real phone: about a
+minute on most, one and a half to two and a half on the 6600 and the 7610, four to five on the 7710 and six to seven on
+the 9500.
 
 On the 6220 and the 6610i the DSP's stand-in (HLE) keeps up in calls too: choose it under *DSP* in the phone's
 configuration.

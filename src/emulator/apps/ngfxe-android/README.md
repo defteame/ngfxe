@@ -4,7 +4,7 @@
 
 The Android app: the web app's UI (`src/emulator/apps/ngfxe-app-ui`) in the system's web view over the core compiled
 natively (`ngfxe-app-driver`'s `native` layer, with `cpal`'s sound). Layer `apps`, native only. An early version: it
-runs every phone, and on a mid-range device ringing and calls run at 25 to 98 % of the real phone's speed, depending on
+runs every phone, and on a mid-range device ringing and calls run at 20 to 98 % of the real phone's speed, depending on
 the phone.
 
 | Part | What it is |

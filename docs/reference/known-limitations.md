@@ -198,6 +198,9 @@ files as well.
 - Very rarely, with a card in too, it stays at the NOKIA logo as it starts, even after its desk has shown for some
   seconds. If the logo is still there after three minutes, stop it in ngfxe and start it again, and it comes to its
   desk.
+- Switched on with its battery almost empty and the charger in, it shows the NOKIA logo on and off for four to five
+  minutes, then a charging battery. Hold the power key then, and it comes to its desk. Whether the logo of a real 7710
+  comes and goes like this is not known.
 - After it is switched off, wait about five seconds after its display goes dark, then hold the power key once. An
   earlier press is not taken.
 - The first text after it starts: wait about five seconds after its note appears, then tap *Open*. Its Messaging is
