@@ -972,9 +972,20 @@ A copy you build never asks.
 
 ## The Android app
 
-ngfxe for Android is an early version. On a mid-range device, ringing and calls run at 40 to 98 % of the real phone's
-speed, depending on the phone, and so does their sound. Idle runs at full speed. On the 6220 and the 6610i the DSP's
-stand-in (HLE) keeps up in calls too: choose it under *DSP* in the phone's configuration.
+ngfxe for Android is an early version. It runs every phone ngfxe has, but not yet as fast as the real ones. On a
+mid-range device each runs at full speed when idle. Ringing and calls are slower, and so is their sound:
+
+| Phones | Ringing and calls, of the real phone's speed |
+|---|---|
+| 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i, 8310 | 40 to 98 % |
+| 6230, 6600, 7610 | 40 to 65 % |
+| 7710, 9500 | 25 to 55 % |
+
+Songs on the 7710 and the 9500 are slower too, at 60 to 80 %. A start takes longer than on the real phone: one or two
+minutes on most, four to five on the 7710 and six to seven on the 9500.
+
+On the 6220 and the 6610i the DSP's stand-in (HLE) keeps up in calls too: choose it under *DSP* in the phone's
+configuration.
 
 You need Android 10 or later, a 64-bit ARM processor, and Android System WebView 116 or later, which your app store keeps
 up to date.
@@ -986,9 +997,6 @@ up to date.
    Android's settings afterwards if you like.
 3. In ngfxe, choose a phone. The banner above the model's list offers ngfxe's registry of ready-made flash images: turn
    it on and pick one.
-
-It runs the 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310. The other phones need more than it
-can give them yet.
 
 Android updates an app only with a file signed by the same key. To compare the key yourself, run
 `apksigner verify --print-certs ngfxe-android.apk` (it comes with Android's build tools). The certificate is

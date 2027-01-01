@@ -51,9 +51,9 @@ line. Each has a skin of its own, and ngfxe builds the flash image of each from 
 
 ### The Android app
 
-- ngfxe runs on Android 10 or later (64-bit ARM), as an early version with a release page of its own.
-  [The guide](docs/guide/running-ngfxe.md#the-android-app) says how to install it, how fast it is and which phones it
-  runs.
+- ngfxe runs on Android 10 or later (64-bit ARM), as an early version with a release page of its own. It runs every
+  phone, but ringing and calls are slower than on the real ones, most of all on the 7710 and the 9500.
+  [The guide](docs/guide/running-ngfxe.md#the-android-app) says how to install it and how fast each phone is.
 
 ### Every phone
 
