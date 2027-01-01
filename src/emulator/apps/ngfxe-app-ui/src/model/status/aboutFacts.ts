@@ -28,8 +28,11 @@ function sentence(name: string): string {
 }
 
 /** A phone's folder as a path line shows it: what holds it, then its path ("this browser's phones/…" on the web, the
- *  folder's own path on the desktop). */
+ *  folder's own path on the desktop; on Android, where nobody can go by the app's own paths, the way in the Files
+ *  app). */
 export function folderPlace(folder: string): { lead?: string; path: string } {
   const browser = /^this browser's (.+)$/.exec(folder);
-  return browser ? { lead: "In this browser:", path: browser[1] ?? "" } : { path: folder };
+  if (browser) return { lead: "In this browser:", path: browser[1] ?? "" };
+  const android = /^\/data\/.+\/files\/data\/phones\/(.+)$/.exec(folder);
+  return android ? { lead: "In the Files app, under ngfxe:", path: android[1] ?? "" } : { path: folder };
 }

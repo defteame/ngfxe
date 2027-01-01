@@ -50,4 +50,12 @@ describe("a phone's folder", () => {
       path: "C:\\Users\\a\\ngfxe\\phones\\my-6220",
     });
   });
+
+  it("is under ngfxe in the Files app on Android, never the app's own path", () => {
+    for (const files of ["/data/user/0/com.ngfxe.app/files", "/data/data/com.ngfxe.dev/files"])
+      expect(folderPlace(`${files}/data/phones/my-6220/snapshots/a.snap`)).toEqual({
+        lead: "In the Files app, under ngfxe:",
+        path: "my-6220/snapshots/a.snap",
+      });
+  });
 });

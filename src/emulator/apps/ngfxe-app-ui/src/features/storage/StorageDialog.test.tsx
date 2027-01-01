@@ -3,10 +3,11 @@
 // wrong count; the start-up cache's *Clear*, at once and while a phone runs; *Remove leftovers…* and *Clear all
 // data…*, each asked first; *Clear all data* refused while a phone runs, here or in another tab.
 
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ANDROID_SHELL } from "@ngfxe/host-web/transport";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { ThemeProvider } from "@ngfxe/ui-kit/ThemeProvider";
 
@@ -35,7 +36,28 @@ async function opened(h: Awaited<ReturnType<typeof started>>) {
 
 const row = (dialog: HTMLElement, id: string) => dialog.querySelector(`[data-storage-row="${id}"]`);
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("Storage…", () => {
+  it("names the folders on a computer, and none on Android, where nobody can go by the app's own paths", async () => {
+    const h = await started({ desktop: true });
+    const report = await h.core.storage();
+    h.core.storage = () => Promise.resolve({ ...report, use: { ...report.use, folders: ["/data/phones"] } });
+    const dialog = await opened(h);
+    expect(within(dialog).getByText(STORAGE_WORDS.folders)).toBeTruthy();
+    cleanup();
+
+    vi.stubGlobal(ANDROID_SHELL, { postMessage: vi.fn(), addEventListener: vi.fn() });
+    h.store.getState().closeDialog();
+    const android = await opened(h);
+    expect(within(android).queryByText(STORAGE_WORDS.folders)).toBeNull();
+    await userEvent.click(within(android).getByRole("button", { name: STORAGE_WORDS.clear }));
+    const clear = await screen.findByRole("alertdialog", { name: STORAGE_WORDS.askClear });
+    expect(within(clear).getByText(STORAGE_WORDS.askClearAll("on this device"))).toBeTruthy();
+  });
+
   it("opened from Settings by the keyboard keeps the focus as the menu closes, never taken back to Settings", async () => {
     const h = await started();
     renderIn(

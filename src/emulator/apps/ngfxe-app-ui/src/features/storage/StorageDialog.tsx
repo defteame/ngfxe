@@ -28,7 +28,7 @@ import { formatBytes, formatSize, sumAsShown } from "@ngfxe/ui-kit/format";
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 
-import { dataHome, type DataHome } from "../../core/env";
+import { dataHome, host, type DataHome } from "../../core/env";
 import type { StorageReport } from "../../core/types";
 import { storageView } from "../../model/storage/use";
 import { errorText } from "../../shared/lib/text";
@@ -97,7 +97,8 @@ export function StorageDialog() {
   const store = useAppStore();
   const core = useCore();
   const open = useApp((s) => s.dialog === "storage");
-  const hostFiles = useApp((s) => hostCan(s, "host_files"));
+  // the folders themselves are a computer's: on Android a person sees the phones' alone, in the Files app
+  const hostFiles = useApp((s) => hostCan(s, "host_files")) && host() !== "android";
   const { onHere } = useWhere();
   const persisted = useApp((s) => s.info?.persisted ?? null);
   const [report, setReport] = useState<StorageReport | null>(null);
