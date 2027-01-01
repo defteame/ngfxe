@@ -238,6 +238,13 @@ fn build(name: Option<&str>, shared: &Arc<Shared>) -> Result<Built, String> {
     Ok((stream, consumer, rate, channels, description))
 }
 
+/// Whether the stream goes on after an error of this kind: an overrun of the host's own buffer (a busy host), a rerouted
+/// default, or a real-time priority refused, which Android refuses every app.
+fn goes_on(kind: cpal::ErrorKind) -> bool {
+    use cpal::ErrorKind as K;
+    matches!(kind, K::Xrun | K::DeviceChanged | K::RealtimeDenied)
+}
+
 fn stream<T: SizedSample>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
@@ -265,8 +272,7 @@ where
                 }
             },
             move |err| {
-                // an overrun of the host's own buffer (a busy host) or a rerouted default: the stream goes on
-                if matches!(err.kind(), cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged) {
+                if goes_on(err.kind()) {
                     errors.glitches.fetch_add(1, Relaxed);
                 } else {
                     *errors.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(format!("{dname}: {err}"));
@@ -275,4 +281,29 @@ where
             None,
         )
         .map_err(|e| format!("{name}: the microphone's stream cannot be built (busy or refused?): {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::goes_on;
+    use cpal::ErrorKind as K;
+
+    /// A microphone that still records is not called stopped; one that is gone is.
+    #[test]
+    fn a_microphone_stops_only_where_its_stream_ends() {
+        for kind in [K::Xrun, K::DeviceChanged, K::RealtimeDenied] {
+            assert!(goes_on(kind), "{kind:?}");
+        }
+        for kind in [
+            K::DeviceBusy,
+            K::DeviceNotAvailable,
+            K::HostUnavailable,
+            K::PermissionDenied,
+            K::StreamInvalidated,
+            K::BackendError,
+            K::Other,
+        ] {
+            assert!(!goes_on(kind), "{kind:?}");
+        }
+    }
 }
