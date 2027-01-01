@@ -14,7 +14,7 @@ pub struct MachineFacts {
     pub board_id: &'static str,
     /// The board's reference clock, one machine tick per period.
     pub machine_hz: u64,
-    /// The NOR's JEDEC triple, unless `--flash-id` replaces it.
+    /// The JEDEC triple the NOR answers.
     pub nor_jedec: NorJedec,
     /// The panels the board fits, the default first; empty where its node crate reads none.
     pub panels: Vec<&'static str>,
@@ -29,13 +29,16 @@ pub struct MachineFacts {
     pub entry_branch_at: u32,
 }
 
-/// A UPP board's facts as a machine keeps them.
+/// A UPP board's facts as a machine keeps them; `flash_id`: the triple its NOR was told to answer, if any.
 #[cfg(feature = "node-upp")]
-pub(crate) fn upp_facts(f: &ngfxe_node_upp::board::BoardFacts) -> alloc::boxed::Box<MachineFacts> {
+pub(crate) fn upp_facts(
+    f: &ngfxe_node_upp::board::BoardFacts,
+    flash_id: Option<NorJedec>,
+) -> alloc::boxed::Box<MachineFacts> {
     alloc::boxed::Box::new(MachineFacts {
         board_id: f.board_id,
         machine_hz: f.machine_hz,
-        nor_jedec: f.nor_jedec,
+        nor_jedec: flash_id.unwrap_or(f.nor_jedec),
         panels: f.panels.clone(),
         ir: f.ir.map(|ir| ir.part),
         flash_base: f.flash_base,

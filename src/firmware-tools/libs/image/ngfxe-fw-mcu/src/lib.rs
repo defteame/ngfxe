@@ -18,6 +18,7 @@
 //! | [`sig`] | landmark signatures (`docs/formats/signatures.md`): the built-in sets as code ([`sig::DCT4`], [`sig::DCT4_UEM`]), a `--signatures` file read |
 //! | [`thumb`] | the Thumb idioms tables are found by: the literal load, the compare with an immediate, the branch if lower |
 //! | [`uem`] | the UEM driver's `uem_bits[]` and power-on table, located by landmark and read from each build |
+//! | [`flash`] | whether the image's table of flash parts lists a part |
 //! | [`hwversion`] | whether the permanent memory on a flash has the phone's hardware version |
 //! | [`pmdir`] | the PM record-type directory, the PMM geometry read from it, the SW type the image's validity test expects |
 //! | [`regions`] | the linker's region table (either byte order): the RAM areas, flash windows and hardware blocks' bases, and the initialised regions before them |
@@ -56,6 +57,7 @@ pub mod dct3;
 pub mod dsp;
 pub mod entry;
 pub mod facts;
+pub mod flash;
 pub mod header;
 pub mod hwversion;
 pub mod ident;

@@ -55,6 +55,7 @@ use ngfxe_part_mem::nor::{
 use ngfxe_part_mem::sdram::Sdram;
 use ngfxe_part_power::{Zocus, ZocusConfig};
 use ngfxe_part_trace::Osmo;
+use ngfxe_parts::nor::fitted_before;
 use ngfxe_pmic_uem::Backend;
 use ngfxe_pmic_uem::level::{Output, SoundOut, Volume};
 use ngfxe_pmic_uem::{BoardLevels, Uem};
@@ -102,26 +103,51 @@ fn clocks(graph: &ClockGraph) -> Result<(ClockDomain, SysTimerConfig), NodeRefus
     Ok((clock, timers))
 }
 
-/// The NOR die at each flash bank, by base.
-fn nor_dies(n: &ResolvedNode) -> Result<Vec<(u32, &'static NorDie)>, NodeRefusal> {
+/// The NOR die at each flash bank, by base, with the id it answers. With `id` ([`Wd2Options::flash_id`]) the die that
+/// has it among a position's alternatives and the part of the phone's earlier boards ([`fitted_before`]), else the
+/// default with that id.
+fn nor_dies(n: &ResolvedNode, id: Option<NorJedec>) -> Result<Vec<(u32, &'static NorDie, NorJedec)>, NodeRefusal> {
     let mut dies = Vec::new();
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
             if let Attach::Wd2(Wd2Point::FlashBank { base }) = a {
                 let base = need(base, "a flash bank's base")?;
                 let at = format!("the flash bank at 0x{base:08X}");
-                let die = package(part, &at)?
-                    .nor
-                    .ok_or_else(|| err(format!("{at}: the package there carries no NOR die")))?;
-                dies.push((base, die));
+                let asked = id.and_then(|id| {
+                    let packages = part.fit.parts().iter().filter_map(|p| match p {
+                        PartRef::Mem(package) => Some(*package),
+                        _ => None,
+                    });
+                    packages
+                        .flat_map(|p| [Some(p), fitted_before(p)])
+                        .filter_map(|p| p?.nor)
+                        .find(|d| nor_id_of(d).is_ok_and(|own| own == id))
+                });
+                let die = match asked {
+                    Some(die) => die,
+                    None => package(part, &at)?
+                        .nor
+                        .ok_or_else(|| err(format!("{at}: the package there carries no NOR die")))?,
+                };
+                dies.push((base, die, id.map_or_else(|| nor_id_of(die), Ok)?));
             }
         }
     }
     Ok(dies)
 }
 
-/// The NOR model's configuration of `die` at `base`, its cells laid little-endian (the core's bus).
-fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
+/// The id `die` answers.
+fn nor_id_of(die: &NorDie) -> Result<NorJedec, NodeRefusal> {
+    let j = need(&die.jedec, "a NOR die's id")?;
+    Ok(NorJedec {
+        mfr: j.mfr,
+        dev: j.dev,
+        ext: j.ext,
+    })
+}
+
+/// The NOR model's configuration of `die` at `base` answering `jedec`, its cells laid little-endian (the core's bus).
+fn nor_config(base: u32, die: &NorDie, jedec: NorJedec) -> Result<NorAttachConfig, NodeRefusal> {
     let g = die.geometry;
     let regions = need(&g.regions, "a NOR die's sector map")?;
     if regions.len() > NOR_MAX_REGIONS {
@@ -140,7 +166,6 @@ fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
     }
     let total = need(&g.total_bytes, "a NOR die's size")?;
     let bank = need(&g.bank_bytes, "a NOR die's bank size")?;
-    let j = need(&die.jedec, "a NOR die's id")?;
     let t = die.timing;
     let timing = NorTiming {
         basis: die.title,
@@ -152,15 +177,14 @@ fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
     let mut nor = NorConfig {
         name: "nor",
         geom: NorGeometry::new(g.title, &table[..regions.len()], total, bank),
-        jedec: NorJedec {
-            mfr: j.mfr,
-            dev: j.dev,
-            ext: j.ext,
-        },
+        jedec,
         // The AMD identification rows continue at words 14 and 15 [C:doc: Am29BDS643G, publication 25692 p. 22,
-        // S29NS064J, S29NS-J revision A11 table 8.11]. Word 3 above is a separate register.
-        device_words: match (j.mfr, j.dev) {
+        // S29NS064J, S29NS-J revision A11 table 8.11; C:fw: the 257E and 267E rows of the 6600's parts list]. Word 3
+        // above is a separate register.
+        device_words: match (jedec.mfr, jedec.dev) {
             (0x0001, 0x227E) => Some([0x2202, 0x2200]),
+            (0x0001, 0x257E) => Some([0x2502, 0x2500]),
+            (0x0001, 0x267E) => Some([0x2602, 0x2600]),
             (0x0001, 0x277E) => Some([0x2702, 0x2700]),
             _ => None,
         },
@@ -828,18 +852,18 @@ fn nor_banks(
     stores: &mut ngfxe_emu_bus::Stores,
     facts: &BoardFacts,
     slot: Option<&[u8]>,
+    id: Option<NorJedec>,
 ) -> Result<(Vec<NorAttach>, Banks), NodeRefusal> {
-    let dies = nor_dies(n)?;
+    let dies = nor_dies(n, id)?;
     let mut nor = Vec::new();
     let mut banks = Vec::new();
     let mut at = 0usize;
     for (k, b) in facts.banks.iter().enumerate() {
-        let die = dies
+        let &(_, die, jedec) = dies
             .iter()
             .find(|d| d.0 == b.base)
-            .map(|d| d.1)
             .ok_or_else(|| err(format!("no NOR die at 0x{:08X}", b.base)))?;
-        let cfg = nor_config(b.base, die)?;
+        let cfg = nor_config(b.base, die, jedec)?;
         let n_bytes = b.bytes as usize;
         let image = match slot {
             Some(slot) => {
@@ -930,7 +954,7 @@ fn devs(
     timers: SysTimerConfig,
     (o, net): (&Wd2Options, Box<dyn ngfxe_bts::Network>),
 ) -> Result<(Box<Devs>, Banks), NodeRefusal> {
-    let (nor, banks) = nor_banks(n, stores, facts, slot)?;
+    let (nor, banks) = nor_banks(n, stores, facts, slot, o.flash_id)?;
     // the API RAM, in the DSP's order (crate::api)
     let api_ram = stores.add_zeroed("api-ram", api_ram(n)?.bytes as usize);
     let pll = |cfg| Pll::new(cfg).map_err(|_| err("a PLL settles in zero ticks"));
@@ -1476,12 +1500,17 @@ mod tests {
         clear: 0x0020,
     };
 
+    /// The configuration of `die` with its own id.
+    fn own_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
+        nor_config(base, die, nor_id_of(die)?)
+    }
+
     #[test]
     fn the_amd_die_has_three_device_words_and_four_small_sectors_at_the_top() {
         use ngfxe_part_mem::nor::geometry::sector_of;
         use ngfxe_parts::nor;
 
-        let cfg = nor_config(0x0600_0000, nor::NOR_4347287.nor.unwrap()).unwrap();
+        let cfg = own_config(0x0600_0000, nor::NOR_4347287.nor.unwrap()).unwrap();
         assert_eq!((cfg.base, cfg.size), (0x0600_0000, 0x0080_0000));
         assert_eq!((cfg.nor.jedec.mfr, cfg.nor.jedec.dev), (1, 0x277E));
         assert_eq!(cfg.nor.device_words, Some([0x2702, 0x2700]));
@@ -1504,7 +1533,7 @@ mod tests {
             (234, 10_400_000, 5_200_000, 910)
         );
         assert_eq!(sector_of(&cfg.nor.geom, 0x80_0000), None);
-        let samsung = nor_config(0, &nor::NOR_WD2_128M).unwrap();
+        let samsung = own_config(0, &nor::NOR_WD2_128M).unwrap();
         assert_eq!(samsung.nor.device_words, None);
     }
 
@@ -1529,7 +1558,7 @@ mod tests {
             (&nor::NOR_WD2_64M, 0x0008_0000, 0x0010_0000),
             (nor::NOR_4347287.nor.unwrap(), 0x0020_0000, 0x0020_0000),
         ] {
-            let cfg = nor_config(0, die).unwrap().nor;
+            let cfg = own_config(0, die).unwrap().nor;
             assert_eq!(cfg.geom.bank_bytes, bank, "{}", die.title);
             let (erase, latency, word) = (cfg.t_erase, cfg.t_suspend, cfg.t_program);
             let mut stores = Stores::new();
@@ -1621,7 +1650,7 @@ mod tests {
         }
         // the stack's dies: sixteen banks each
         assert_eq!(
-            nor_config(0, &nor::NOR_WD2_128M).unwrap().nor.geom.bank_bytes,
+            own_config(0, &nor::NOR_WD2_128M).unwrap().nor.geom.bank_bytes,
             0x0010_0000
         );
     }

@@ -3062,6 +3062,7 @@ dependencies = [
  "ngfxe-fw-facade",
  "ngfxe-fw-mcu",
  "ngfxe-fw-write",
+ "ngfxe-parts",
  "ngfxe-sounds",
  "ngfxe-testkit",
  "proptest",

@@ -908,6 +908,80 @@ const AMD_64M_SECTORS: [NorRegion; 2] = [
 const AMD_64M_TIME: &str =
     "doc:Spansion S29NS-J_00_A10 pp. 60, 68 [C:doc]. The model uses the typical durations and the maximum tESL";
 
+/// The Am29BDS643G's four 2 MiB banks in address order, D to A: B and A each end in four 8 Kword sectors. The
+/// manufacturer's tables count words, so each offset and length here is twice the printed value \[D\].
+const AMD_64M_G_MAP: &str = "doc:AMD Am29BDS643G, publication 25692 rev. A amendment 2, pp. 15–19 [C:doc]";
+const AMD_64M_G_SECTORS: [NorRegion; 4] = [
+    NorRegion {
+        first_off: 0,
+        sector_bytes: 0x1_0000,
+        count: 95,
+    },
+    NorRegion {
+        first_off: 0x5F_0000,
+        sector_bytes: 0x4000,
+        count: 4,
+    },
+    NorRegion {
+        first_off: 0x60_0000,
+        sector_bytes: 0x1_0000,
+        count: 31,
+    },
+    NorRegion {
+        first_off: 0x7F_0000,
+        sector_bytes: 0x4000,
+        count: 4,
+    },
+];
+
+/// AMD 4341607, one 64 Mbit die per chip select: the AM29N643HT70MVAI of the schematic and of boards made in 2003. The
+/// Am29BDS643G, its type with a public sheet, stands in for its sectors, its times the successor's
+/// (known-limitations row `ngfxe-node-wd2::amd-nor`).
+pub static NOR_4341607: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_341_607, "doc:nhl10/SB/Use_of_flash_memories p. 1"), // not-a-model-name: the bulletin's id
+    desc: Fact::c("AM29N643HT70MVAI", "doc:nhl10/Schematics_4.0 p. 4"),        // not-a-model-name: the schematic's id
+    vendor_die: Fact::d(
+        "AMD Am29BDS643, top boot",
+        "the order code (N643, T, 70 ns, M, VA) is that family's [C:doc: publication 25692]; its H revision has no sheet",
+    ),
+    nor: Some(&NorDie {
+        title: "64 Mbit AMD burst NOR, Am29BDS643G stand-in",
+        jedec: Fact::d(
+            JedecId {
+                mfr: 0x0001,
+                dev: 0x257E,
+                ext: 0x0040,
+            },
+            "the phone's software [C:fw]: of the 64 Mbit AMD ids every version lists (4.09.1 at 0x74CC), its flash \
+             driver takes this one and 267Eh alone with the 6 MiB drive of this board (4.09.1 at 0x50369784), and this \
+             one is the older. The Am29BDS643G, a process before it, answers 227Eh [C:doc: publication 25692 p. 22]",
+        ),
+        geometry: &NorGeometry {
+            title: "64 Mbit x16 burst NOR, top and middle boot",
+            regions: Fact::c(&AMD_64M_G_SECTORS, AMD_64M_G_MAP),
+            total_bytes: Fact::c(0x0080_0000, AMD_64M_G_MAP),
+            bank_bytes: Fact::c(0x0020_0000, AMD_64M_G_MAP),
+        },
+        timing: &NorTiming {
+            program_ns: Fact::s(9_000, AMD_64M_TIME),
+            erase_us: Fact::s(400_000, AMD_64M_TIME),
+            erase_small_us: Fact::s(200_000, AMD_64M_TIME),
+            suspend_ns: Fact::s(35_000, AMD_64M_TIME),
+        },
+    }),
+    ram: None,
+};
+
+/// The part that stood at the position of `package` on its phone's earlier boards, where the phone's first software
+/// knows that one alone. A board's descriptor names the part of its own HWID; a phone that runs such software is an
+/// earlier one. The 6600's: 4341607, which 4347287 replaced from HWID 8414 on by way of an ST part \[C:
+/// `doc:nhl10/SB/Use_of_flash_memories` p. 1, `doc:nhl10/SB/HWID_version_8414` p. 1\]; its versions up to 4.17.0 list
+/// the first alone, from 5.27.0 on both \[C:fw\].
+#[must_use]
+pub fn fitted_before(package: &MemPackage) -> Option<&'static MemPackage> {
+    (package.nokia_code.value() == NOR_4347287.nokia_code.value()).then_some(&NOR_4341607)
+}
+
 /// AMD 4347287, one 64 Mbit die per chip select. The bulletin gives no marking. The S29NS064J stands in
 /// (known-limitations row `ngfxe-node-wd2::amd-nor`).
 pub static NOR_4347287: MemPackage = MemPackage {

@@ -45,6 +45,9 @@ pub struct Wd2Options {
     /// `--rtc`'s backup cell, when the file held one: the clock of a kept phone, as its last session left it and the time
     /// since.
     pub rtc: Option<RtcState>,
+    /// `--flash-id`, or the id the software lists (`ngfxe-emu-session`): the triple each flash bank's die answers, and
+    /// where the position's alternatives hold a die of that id, that die. `None`: the board's own.
+    pub flash_id: Option<ngfxe_part_mem::nor::NorJedec>,
 }
 
 impl Default for Wd2Options {
@@ -69,6 +72,7 @@ impl Default for Wd2Options {
             camera: Some(ngfxe_part_camera::Scene::Pattern),
             xlat_profile: None,
             rtc: None,
+            flash_id: None,
         }
     }
 }

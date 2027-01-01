@@ -143,6 +143,7 @@ impl NodeKnobs {
                 battery_permille: o.battery_permille,
                 xlat_profile: o.dsp_xlat_profile,
                 rtc: o.rtc,
+                flash_id: o.flash_id,
             }),
             _ => NodeKnobs::Upp(o),
         }
@@ -390,13 +391,14 @@ pub(crate) fn node(
             // at the board's reference clock; the builder refuses an unknown one (0)
             let hz = node.board.clocks.reference().and_then(|r| r.hz.value()).unwrap_or(0);
             let net = crate::world::upp_network(world, k, hz).map_err(AssemblyError::Node)?;
+            let flash_id = k.flash_id;
             let mut n = UppBuilder::build(node, machine, k, net, media, accel)
                 .map(Box::new)
                 .map_err(AssemblyError::Node)?;
             let checked = n.mcu_space(|sp| flash_check::check(sp, base, len, expect));
             let (assert_va, reset_va) = n.panic_at();
             let boot = n.boot();
-            let facts = crate::facts::upp_facts(n.facts());
+            let facts = crate::facts::upp_facts(n.facts(), flash_id);
             Ok(Box::new(Built {
                 node: AnyNode::Upp(n),
                 time,

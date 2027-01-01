@@ -335,14 +335,63 @@ pub(super) fn session_asks(o: &SessionOptions, r: &Resolved, die: Option<&[u8]>)
     program_asks(r, fabric, die)
 }
 
-/// The node's options from the session's and what the build's DSP program asks. A refused late option is replaced by
-/// its harmless default; its refusal comes at its point, after the lines printed before it.
+/// The id `node`'s boot NOR answers where the software on `die` does not list the part a machine is fitted with and
+/// lists another the position can have: one of its alternatives ([`Fitment::Alternatives`]), of the ids its sources
+/// leave open ([`Fact::Candidates`]), or the part of the phone's earlier boards ([`ngfxe_parts::nor::fitted_before`]).
+/// A phone's first versions know the parts of their time, so a phone that runs one was fitted with a part it lists
+/// ([`ngfxe_fw_mcu::flash::lists`]). `None`: the machine's own.
+///
+/// [`Fitment::Alternatives`]: ngfxe_desc::Fitment::Alternatives
+/// [`Fact::Candidates`]: ngfxe_desc::Fact::Candidates
+pub(super) fn listed_flash(node: &ngfxe_desc::Node, die: &[u8]) -> Option<JedecId> {
+    use ngfxe_desc::{Fact, JedecId as Id, PartRef};
+    use ngfxe_fw_mcu::flash::{Order, lists};
+    let order = match node.silicon.soc {
+        ngfxe_desc::SocKind::Wd2 => Order::Little,
+        _ => Order::Big,
+    };
+    let ids = |p: PartRef| -> Option<(Id, Vec<Id>)> {
+        let PartRef::Mem(package) = p else { return None };
+        match package.nor?.jedec {
+            Fact::Known(id, _) => Some((id, Vec::new())),
+            Fact::Candidates { values, chosen } => Some((values.get(chosen)?.0, values.iter().map(|v| v.0).collect())),
+            Fact::Unknown(_) => None,
+        }
+    };
+    let (fit, (own, mut others)) = node
+        .parts
+        .iter()
+        .find_map(|p| Some((p.fit, ids(p.fit.default_part()?)?)))?;
+    let before = fit.parts().iter().filter_map(|p| match p {
+        PartRef::Mem(package) => ngfxe_parts::nor::fitted_before(package).map(PartRef::Mem),
+        _ => None,
+    });
+    for (one, more) in fit.parts().iter().copied().chain(before).filter_map(ids) {
+        others.push(one);
+        others.extend(more);
+    }
+    let listed = |id: &Id| lists((die, order), id.mfr, id.dev);
+    // a board with one part has no other to fit: nothing to look for
+    if others.iter().all(|id| *id == own) || listed(&own) {
+        return None;
+    }
+    let id = others.into_iter().find(listed)?;
+    Some(JedecId {
+        mfr: id.mfr.into(),
+        dev: id.dev.into(),
+        ext: id.ext.into(),
+    })
+}
+
+/// The node's options from the session's, what the build's DSP program asks and the id the software wants of the NOR
+/// (`listed`: [`listed_flash`]). A refused late option is replaced by its harmless default; its refusal comes at its
+/// point, after the lines printed before it.
 pub(super) fn upp_options(
     o: &SessionOptions,
     l: &Late,
     inputs: &SessionInputs,
     dsp: DspSetup,
-    asks: ProgramAsks,
+    (asks, listed): (ProgramAsks, Option<JedecId>),
 ) -> UppOptions {
     // the memory the masters share (`DspSetup::memory_map`): the node's fabric where the Lead3 runs
     let memory = dsp.memory_map(asks.top_bank);
@@ -371,7 +420,7 @@ pub(super) fn upp_options(
         cover_suite: l.cover_suite.clone(),
         accessory: l.accessory,
         battery_permille: l.battery.clone().unwrap_or(None),
-        flash_id: o.board.flash_id.map(|j| nor_jedec(j.mfr, j.dev, j.ext)),
+        flash_id: o.board.flash_id.or(listed).map(|j| nor_jedec(j.mfr, j.dev, j.ext)),
         rtc: match &inputs.rtc {
             Some(Ok(Some(r))) => Some(r),
             _ => l.clock.as_ref(),

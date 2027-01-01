@@ -17,15 +17,13 @@ fn machine(
     shots: bool,
 ) -> Result<Box<Assembled>, AssemblyError> {
     let scenario_given = o.scripts.scenario.is_some();
-    let asks = session_asks(
-        o,
-        &image.resolution.resolved,
-        image.media.media.first().map(|m| &*m.bytes),
-    );
+    let die = image.media.media.first().map(|m| &*m.bytes);
+    let asks = session_asks(o, &image.resolution.resolved, die);
+    let listed = listed_flash(image.resolution.resolved.node, die.unwrap_or_default());
     let mut req = image.request();
     let step = image.resolution.resolved.node;
     let line = step.silicon.soc;
-    let mut options = upp_options(o, l, inputs, dsp, asks);
+    let mut options = upp_options(o, l, inputs, dsp, (asks, listed));
     for b in &mut req.beside {
         let n = image.resolution.resolved.board.node(&b.id);
         if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run, &options.camera)) {

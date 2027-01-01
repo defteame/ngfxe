@@ -15,6 +15,9 @@ workspace = true
 [dependencies]
 # the board and node the assembly resolved
 ngfxe-desc = { workspace = true }
+# the flash part an earlier board of the phone carried; in the tests a board of the family's part literals (the
+# products crate is the catalogue's alone)
+ngfxe-parts = { workspace = true }
 # a builder's refusal
 ngfxe-emu-core = { workspace = true }
 # the access widths the SoC table's rows record
@@ -95,8 +98,6 @@ ngfxe-xlat-wasm = { workspace = true, optional = true }
 [dev-dependencies]
 # the DSP and the translators for this crate's tests
 ngfxe-node-wd2 = { workspace = true, features = ["dsp-lle", "mcu-xlat-wasm", "xlat-native"] }
-# a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)
-ngfxe-parts = { workspace = true }
 # the UPP8M's block table, at whose offsets the die keeps the 2G body and the DSP side's blocks
 ngfxe-regs = { workspace = true }
 # the frames of Bluetooth's air, for the chip's port in the tests
