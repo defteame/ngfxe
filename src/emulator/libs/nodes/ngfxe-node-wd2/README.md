@@ -6,29 +6,30 @@ The WD2 node: the SoC composition of Nokia's UPP_WD2 dies, an ARM9 (TI's TI915T 
 Lead3 DSP, with the UPP's 2G body and DSP-side blocks at new bases beside the PDA generation's blocks. Layer `nodes`,
 `no_std`; the assembly links it under its feature `node-wd2` (in the `wd2` family's bundle, not in a default build).
 
-It is being brought up. It builds the MCU side's machine (`Wd2Builder`, `Wd2Node`) as far as the firmware reaches from
-reset: the TI915T with the die's identity and its two-level MMU, the NOR banks as dies of `ngfxe-part-mem`'s model, the
-SDRAM and the on-chip RAM, the blocks the boot and the kernel's start reach as models (`answer`: TIKU's memory
-controller, the UPP's three PLLs, DSPMIF, UIF with the power chip and the board's current gauge on its CBUS in WD2's
-form, the 2G body's CTSI cascaded into WD2's interrupt controllers, its accessory interface, its SIM UART (SIMIF) and
-its GenIO pins (PUP), TESTIF in WD2's revision, the UPP's STI window, LEAD3MMI's latches, the DSP's large RAM and the
-API RAM as stores in the DSP's order, the display port with either board's panel (`ngfxe-part-display`'s DCS controller
-with 16-bit addresses, 176 × 208) and TIKU's DMA, whose display transfer moves at once and raises its channel's
-completion, the PDA GPIO as one bank of TIKU's, WD2's own system controller, interrupt controllers and timers), the
-trace window as the UPP boards' OSMO part at this die's base, the ISA tap at the two entries the session resolves from
-the image's tables (the kernel's debug text and the cellular software's messages are the run's `OSMO` lines), the
-on-chip ROM read as a unit reads it with the entries the cellular software reaches as declared stand-ins (`rom`), and
-every other row of the die's SoC table as a catch-all that logs its accesses (`catchall`).
+It runs the Nokia 7610 and the Nokia 6600. It builds the MCU side's machine (`Wd2Builder`, `Wd2Node`) as far as the
+firmware reaches from reset: the TI915T with the die's identity and its two-level MMU, the NOR banks as dies of
+`ngfxe-part-mem`'s model, the SDRAM and the on-chip RAM, the blocks the boot and the kernel's start reach as models
+(`answer`: TIKU's memory controller, the UPP's three PLLs, DSPMIF, UIF with the power chip and the board's current
+gauge on its CBUS in WD2's form, the 2G body's CTSI cascaded into WD2's interrupt controllers, its accessory interface,
+its SIM UART (SIMIF) and its GenIO pins (PUP), TESTIF in WD2's revision, the UPP's STI window, LEAD3MMI's latches, the
+DSP's large RAM and the API RAM as stores in the DSP's order, the display port with either board's panel
+(`ngfxe-part-display`'s DCS controller with 16-bit addresses, 176 × 208) and TIKU's DMA, whose display transfer moves
+at once and raises its channel's completion, the PDA GPIO as one bank of TIKU's, WD2's own system controller, interrupt
+controllers and timers), the trace window as the UPP boards' OSMO part at this die's base, the ISA tap at the two
+entries the session resolves from the image's tables (the kernel's debug text and the cellular software's messages are
+the run's `OSMO` lines), the on-chip ROM read as a unit reads it with the entries the cellular software reaches as
+declared stand-ins (`rom`), and every other row of the die's SoC table as a catch-all that logs its accesses
+(`catchall`).
 
 In LLE mode (the feature `dsp-lle`) the DSP is a Lead3 core over its own views of the node's stores (`dsp_views`,
 `dsp_bus`, `dsp`), the phone's SDRAM among them, where its software lays the sounds it plays. It is released by the
 cellular software's DSP start and held by the rings' gate until its MDI reset. The UPP's MFI and SCU and the megacell's
-RHEA bridge are on its side, the MFI's paths and FSMs run as the UPP's (`radio`): its receiver hears the noise floor,
-and no network hears it. The UPP's codec interface carries its sound to the mixer (`codec`), the node's one sound
-stream. With the feature `xlat-native`, or `xlat-wasm` in the browser, its code can run translated (`dsp_xlat`, the
-speed switch `dsp-xlat`). With the switch `two-cores` it runs ahead on a processor core of its own, in a second node
-over copies of the blocks it reaches (`beside` the machine's side, `second` the DSP's, `wire` what crosses between two
-modules). Without `dsp-lle` the DSP is held.
+RHEA bridge are on its side, the MFI's paths and FSMs run as the UPP's (`radio`): with a cell on the air its receiver
+hears the built-in network, which hears the phone; with none it hears the noise floor. The UPP's codec interface
+carries its sound to the mixer (`codec`), the node's one sound stream. With the feature `xlat-native`, or `xlat-wasm`
+in the browser, its code can run translated (`dsp_xlat`, the speed switch `dsp-xlat`). With the switch `two-cores` it
+runs ahead on a processor core of its own, in a second node over copies of the blocks it reaches (`beside` the
+machine's side, `second` the DSP's, `wire` what crosses between two modules). Without `dsp-lle` the DSP is held.
 
 The boot runs on at virtual addresses once it turns the MMU on, through its power-on check and its ROM digests to its
 hand-off. The kernel's start runs on into its variant and its extensions, and in LLE mode Symbian OS goes on to start

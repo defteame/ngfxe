@@ -616,10 +616,10 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Start-up, menus, keys and screen | works | switched on to the idle screen; the main menu walked from end to end and shown as a list, a theme applied; a key of each kind read by the keyboard driver |
 | Lights | untested | outside the gate, the lights of the screen and the keys go out some 25 seconds after the last key and come on with the next |
 | Vibra | untested | outside the gate, a call and a text make it vibrate |
-| Tones and ringtones | untested | outside the gate, an incoming call rings |
+| Tones and ringtones | partial | an alarm rings aloud at its time, and *Stop* ends it. Outside the gate, an incoming call rings with the tone chosen or with a contact's own, and a recorded clip can be that tone |
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
 | Text messages | works | one received and opened, one written and sent, a note sent as a text |
-| Multimedia messages | untested | outside the gate, received and sent on the built-in network |
+| Multimedia messages | untested | outside the gate, received with a picture, a sound and a video, and sent with a photo just taken, on the built-in network; a delivery report comes |
 | The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air; a page is saved and opened again without a connection |
 | Java apps | partial | an app is installed over the USB cable. Outside the gate, apps from a card and from a web page install and start, and `http://`, `socket://` and `datagram://` answer. A connection goes straight to the site, never through the proxy of the access point chosen |
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it, zoomed in too; night mode makes a dark scene brighter |
@@ -630,7 +630,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, and over its USB cable in its own memory too, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it, and a network is searched for and chosen by hand. Its directory is opened from the contacts, a text on the card is copied and deleted, and fixed dialling holds. The phone also starts with no SIM card |
 | Battery and charger | works | its bars follow the charge you choose; with the charger in it charges and says "Battery full"; it warns at a low battery, switches itself off at an empty one, and charges while it is off |
-| Accessories | untested | outside the gate, a headset shows its sign, its button answers and ends a call, and the call is heard in it |
+| Accessories | partial | a recording and a call are heard in a headset plugged in; pulled out while a recording plays and put back in, it is heard in it again. Outside the gate, it shows its sign, and its button answers and ends a call |
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
 | Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program and on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | works | the alarm is set, changed, rings and is stopped; contacts, the calendar, to-do, notes, the calculator, profiles, folders and the clock's settings are used as a person uses them. The voice recorder records the microphone and plays it back |
@@ -656,10 +656,10 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Start-up, menus, keys and screen | works | switched on to the idle screen; the main menu walked from end to end and shown as a list, a theme applied |
 | Lights | untested | outside the gate, the lights of the screen and the keys go out a minute after the last key and come on with the next |
 | Vibra | untested | outside the gate, a call and a text make it vibrate |
-| Tones and ringtones | untested | an incoming call rings, outside the gate |
+| Tones and ringtones | partial | an alarm rings aloud at its time, and *Stop* ends it. Outside the gate, an incoming call rings with the tone chosen or with a contact's own, and a recorded clip can be that tone |
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
 | Text messages | works | one received and opened, one written and sent, a note sent as a text |
-| Multimedia messages | untested | outside the gate, received and sent on the built-in network |
+| Multimedia messages | untested | outside the gate, received with a picture, a sound and a video, and sent with a photo just taken, on the built-in network; a delivery report comes |
 | The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air; a page is saved and opened again without a connection |
 | Java apps | partial | an app is installed by infrared and runs. Outside the gate, apps from a card and from a web page install and start, and `http://`, `socket://` and `datagram://` answer. A connection goes straight to the site, never through the proxy of the access point chosen |
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it, zoomed in too; night mode makes a dark scene brighter |
@@ -670,7 +670,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it, and a network is searched for and chosen by hand. A text on the card is copied and deleted, and fixed dialling holds. Outside the gate, the phone also starts with no SIM card |
 | Battery and charger | works | its bars follow the charge you choose; with the charger in it charges and says "Battery full"; it warns at a low battery, switches itself off at an empty one, and charges while it is off |
-| Accessories | untested | outside the gate, a headset shows its sign, its button answers and ends a call, and the call is heard in it |
+| Accessories | partial | a recording and a call are heard in a headset plugged in; pulled out while a recording plays and put back in, it is heard in it again. Outside the gate, it shows its sign, and its button answers and ends a call |
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
 | Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program, and outside the gate on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | works | the alarm is set, changed, rings and is stopped; contacts, the calendar, to-do, notes, profiles, folders and the clock's settings are used as a person uses them. The voice recorder records the microphone and plays it back. Outside the gate, the calculator works |
@@ -748,7 +748,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | The browser and GPRS | partial | the operator's settings arrive over the air, and the operator's page with a picture opens, also after the phone was switched off and on. Outside the gate, pages from the web, with page conversion on and off |
 | Java apps | untested | outside the gate, one installed over the USB cable, by Bluetooth and from a card, and started |
 | Camera | works | a picture and a video clip taken, found again and shown, the clip with its sound |
-| FM radio | works | *Visual Radio* with a headset plugged in: two stations found and heard, and muted. Outside the gate, stations saved, the volume, and the radio on the loudspeaker. It is heard in mono ([the 7710's limits](known-limitations.md#the-nokia-7710)) |
+| FM radio | works | *Visual Radio* with a headset plugged in: two stations found and heard, and muted. Outside the gate, stations saved, the volume, the radio on the loudspeaker, and in stereo with the *Stereo headset*. With the basic one it is heard in mono ([the 7710's limits](known-limitations.md#the-nokia-7710)) |
 | Infrared | not on this phone | |
 | Bluetooth | untested | outside the gate, files of every kind received, a contact sent, contacts and calendar synchronised with *ngfxe PC* ([Bluetooth](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | untested | outside the gate, over a USB cable ngfxe's own PC copies files both ways and synchronises contacts and calendar, and a `.sis` and a `.jar` it hands over are installed. PC tools are untested |

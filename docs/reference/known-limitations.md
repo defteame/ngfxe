@@ -2,8 +2,8 @@
 
 # Known limitations
 
-What ngfxe does not do yet, or does more simply than the phone. The firmware runs unmodified. The shortfalls are in the
-hardware models and the emulated network around it.
+What ngfxe does not do yet, or does more simply than the phone. Each phone's own firmware code runs unmodified. The
+shortfalls are in the hardware models and the emulated network around it.
 
 The page goes from what a user meets to what a developer needs:
 
@@ -70,8 +70,10 @@ The Nokia 7610 (RH-51) is on the WD2 chip and runs Symbian.
 - Its browser can close by itself on some web pages as their sites send them, short ones too, and usually does so again
   when the page is loaded again. A new 7610 in the apps starts with *Convert pages to be viewable on the phone* on
   (*Configuration*, *Network*), and no converted page was seen to close it.
-- Its flash image comes from the package's own first start, which takes a few minutes to run. The factory writes the
-  start-up reason the phone reads for it (a stand-in): the phone then formats its C: drive itself.
+- Its flash image comes from the package's own first start, which takes a few minutes to run. ngfxe makes what the
+  package lacks: its radio's receive tuning, and the start-up reason the phone reads for that start (a stand-in), on
+  which it formats its C: drive itself. ngfxe also answers the questions of that start. Nokia's product profile is left
+  out.
 
 ### The Nokia 6600
 
@@ -99,7 +101,8 @@ The Nokia 6600 (NHL-10) is on the 7610's chip and runs Symbian too.
   pages to be viewable on the phone* on (*Configuration*, *Network*): pages come shortened and appear within seconds.
 - Only software 5.53.0 on the board HWID 8414 is tried, the global software with its European variant (English, French
   and German). Its image is built from two installers, one with the software and one with the variant.
-- Its image comes from the package's own first start, as the 7610's does, and takes a few minutes too.
+- Its image comes from the package's own first start, as the 7610's does, with the same things made and left out, and
+  takes a few minutes too.
 
 ### The Nokia 9500 Communicator
 
@@ -123,6 +126,9 @@ How loud they are has not been compared with a real phone.
 
 Its camera takes photos and records video clips, and RealPlayer plays them. While it records one, the phone runs
 clearly slower than a real one. A film plays only a little slower.
+
+Its flash image is made from Nokia's packages alone. ngfxe makes its radio's receive tuning, which they lack, writes its
+product profile as in Nokia's file but for the keyboard, and answers the questions of its first start.
 
 Its keyboard is the one in Nokia's press pictures, number 10 of those its software knows. Nokia's product code for this
 software, 0516733, goes with the British keyboard, which has some signs on other keys.
@@ -199,13 +205,15 @@ files as well.
   too. The Desk key leads out, and the texts are in the Inbox.
 - An alarm switches its radio off. Tap the radio's button to go on.
 - No memory read from a 7710 is known. Its two images are made from Nokia's package alone, and the values a factory
-  tunes on each phone (its radio's levels) are made, not measured.
+  tunes on each phone (its radio's levels) are made, not measured. ngfxe also answers the questions of its first start,
+  the touch screen's calibration among them.
 
 What is missing:
 
-- Its radio in stereo, and the pictures and texts some stations sent to *Visual Radio* over the network.
+- The pictures and texts some stations sent to *Visual Radio* over the network.
 - Bluetooth: a headset's voice.
-- Music in stereo. The headset you can plug in is Nokia's mono one, and the phone plays the same on both its sides.
+- Stereo with the basic headset, Nokia's mono one: the phone plays the same on both its sides. With the *Stereo headset*
+  music and the radio are in stereo.
 
 ### The Nokia 8310
 
@@ -305,7 +313,7 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Warranty screen | Not emulated: its fields are empty. `*#92702689#` shows zeros and no purchase date; `*#7760#` shows no production serial number, or 0. | all; `*#7760#` all but the 8310; the 9500 and the 7710 not checked |
 | Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. How much night mode brightens a dark scene is chosen. | 6220, 6610i, 3220, 5140, 7250i, 6020 |
 | Camera on the 6230 | The phone encodes JPEGs and video clips itself. Its pictures can differ slightly from real ones because the precise arithmetic of TI's image and video extensions is unknown. | 6230 |
-| FM radio | Five emulated stations playing built-in sounds. Two of them are heard in stereo on the 6230, 6220, 6610i, 7250i and 5140 with a headset that tells the phone its name; all else is in mono. A headset must be plugged in, as on the phone. | 6220, 6610i, 5140, 7250i, 8310, 6230, 2300, 7710 |
+| FM radio | Five emulated stations playing built-in sounds. Two of them are heard in stereo on the 6230, 6220, 6610i, 7250i, 5140 and 7710 with a headset that tells the phone its name; all else is in mono. A headset must be plugged in, as on the phone. | 6220, 6610i, 5140, 7250i, 8310, 6230, 2300, 7710 |
 | Pop-Port camera and radio | The Nokia Fun Camera and the FM radio headset, the 3100's camera and radio, plug into its Pop-Port and are not emulated. | 3100 |
 | Transmit windows | Each window's last 45 samples (60 for an access burst) are the empty FIFO's: the model sends 0 there. What a real MFI sends there, and how the radio chip's lead splits between transmit and receive latency, is not known. | 3100 |
 | Infrared | Slow infrared (SIR) only. PC tools reach it through `ngfxe irda gateway` ([how](../guide/running-ngfxe.md#infrared)). | 6220, 6610i, 5140, 7250i, 8310, 6230, 6020, 6600, 9500 |
@@ -362,8 +370,11 @@ The command line (`ngfxe run`) differs from both:
   as it was last saved, and the page doesn't say so.
 - No firmware is included in the repository. You provide your own
   ([the firmware you bring](../guide/running-ngfxe.md#the-firmware-you-bring)).
-- No reference phone is measured. Timings come from data sheets and the firmware's own behaviour. A value chosen
-  without them is tagged `[S]` in the code, and one not known `[U]`
+- No phone's speed is measured as a whole. Timings come from data sheets, the firmware's own behaviour and, for the
+  6230's memory, a benchmark's published results. Single values were measured on real phones: the times of a 9500's
+  memory, caches and flash disk, and what its Bluetooth chip says of itself; what a 7610's processor says of itself, and
+  how its memory is laid out; the form of a 5140's photos. Such a value is tagged `[C:hw]` in the code, one chosen
+  without a source `[S]`, and one not known `[U]`
   ([evidence tags](../../CONTRIBUTING.md#evidence-tags)).
 
 ## The hardware models
