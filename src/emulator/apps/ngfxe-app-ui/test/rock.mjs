@@ -14,7 +14,7 @@
 // a held middle, the choice on and off alike. `--notice KEY`: the phone's camera opened by KEY from its idle screen; the
 // page's word that this computer has none moves no key at any width, and leaves free every key but the power key, and the
 // display's lowest line, where the soft keys are named. `--held NAME` with it: a key held as the notice comes stays down,
-// and is up as the finger or the mouse's button lifts, from the notice too.
+// and is up as the finger or the mouse's button lifts, from the notice's place too; the notice is seen after that.
 //
 // `--shots DIR`: each direction held, and the choice's row. A real phone's pictures show its screen: they stay outside
 // the repository. The page, the die's import and the options are the harness's (e2e.mjs's `page`, `importDie`, `opt`).
@@ -697,9 +697,15 @@ async function noticeOver(p, key, widths, { shots, name, held }) {
  *  look at it. */
 const LIFTED_MS = 600;
 
+/** How long a key is held on once the notice has come, ms: longer than the page lets pass after a press before it moves
+ *  the phone (`QUIET_MS`). */
+const HELD_ON_MS = 1500;
+
 /** A key (`held`) that is held as the notice comes, in a phone's window: Up or whichever key opens the camera (`opens`)
- *  tapped, then `held` pressed. It stays down, and is up as the finger lifts from it, as it lifts from the notice it
- *  slid onto, and as the mouse's button does there. */
+ *  tapped, then `held` pressed. The notice is not seen while the key is held, longer than the page waits after a press:
+ *  the phone has made no room for it. The key stays down, and is up as the finger lifts from it, as it lifts from the
+ *  notice's place it slid onto, and as the mouse's button does there. Then the notice is seen, in that place, over no key
+ *  and no display. */
 async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
   await p.send("Emulation.setDeviceMetricsOverride", WINDOWS[390]);
   await sleep(600);
@@ -709,6 +715,11 @@ async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
   // on the notice's edge, where no button is
   const onIt = { x: card.x + 3, y: card.y + card.h / 2 };
   const shown = () => p.eval(`document.querySelector('[data-media-ask="camera"]') !== null`);
+  const seen = () =>
+    p.eval(`(() => {
+      const e = document.querySelector('[data-media-ask="camera"]');
+      return e !== null && getComputedStyle(e).visibility === "visible";
+    })()`);
   const downNow = async () => [await drawnDown(p), (await facts(p)).down].join(" / ");
   const both = `${held} / ${held}`;
   // said as the phone leaves its camera, it is said again as it opens it the next time
@@ -721,8 +732,8 @@ async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
   const tries = [];
   for (const { by: name, mouse, to } of [
     { by: "a finger lifted from the key", mouse: false, to: null },
-    { by: "a finger lifted from the notice", mouse: false, to: onIt },
-    { by: "the mouse, let go on the notice", mouse: true, to: onIt },
+    { by: "a finger lifted from the notice's place", mouse: false, to: onIt },
+    { by: "the mouse, let go on the notice's place", mouse: true, to: onIt },
   ]) {
     const from = await guestMs(p);
     do {
@@ -739,18 +750,17 @@ async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
     const early = await shown();
     const pressed = await drawnIs(p, held);
     const came = await until(async () => ((await shown()) ? true : null), 60000, "the notice").catch(() => false);
-    await sleep(500);
+    await sleep(HELD_ON_MS);
     await shot(p, shots, `${product}-held-${tries.length + 1}`);
     const over = (x, y) =>
       p.eval(`document.elementFromPoint(${x}, ${y})?.closest('[data-media-ask="camera"]') != null`);
-    // the key itself stays free of the notice, and the lift is from where it says
-    const free = !(await over(at.x, at.y));
+    const unseen = [!(await seen()) && !(await over(at.x, at.y))];
     const kept = [await downNow()];
     if (to) {
-      if (!(await over(to.x, to.y))) throw new Error("the notice isn't where the pointer lets go");
       await by.to(to.x, to.y);
       await sleep(300);
       kept.push(await downNow());
+      unseen.push(!(await seen()) && !(await over(to.x, to.y)));
     }
     const lifted = await guestMs(p);
     await by.up();
@@ -765,16 +775,26 @@ async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
     ).catch(() => false);
     const ms = Math.round(s.phone.guest_ms - lifted);
     const drawn = await drawnIs(p, "");
+    // let go, and seen where the pointer let go of the key
+    const after = await until(async () => ((await seen()) ? true : null), 5000, "the notice seen").catch(() => false);
+    await stillMiddle(p);
+    const there = await over(onIt.x, onIt.y);
+    const { covered, shown: display } = await askOver(p);
     const ok =
       came &&
       !early &&
       pressed === null &&
-      free &&
+      unseen.every(Boolean) &&
       kept.every((k) => k === both) &&
       up &&
       ms <= LIFTED_MS &&
-      drawn === null;
-    tries.push({ by: name, ok, early, came, free, kept, up, ms, ...(drawn === null ? {} : { drawn }) });
+      drawn === null &&
+      after &&
+      there &&
+      covered.length === 0 &&
+      !display;
+    const stood = { after, there, covered, display };
+    tries.push({ by: name, ok, early, came, unseen, kept, up, ms, ...stood, ...(drawn === null ? {} : { drawn }) });
     // a key that hangs is let go for the next try: the window left lets go of every key
     if (!up) await p.eval(`window.dispatchEvent(new Event("blur"))`);
   }

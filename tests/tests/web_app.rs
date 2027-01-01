@@ -1318,7 +1318,7 @@ fn one_finger_rocks_the_navigation_key() {
 /// off; down moves the bar of a list one line. Each phone then opens its camera where there is none: what the page says
 /// of it lies over no key and no display, at a phone's (390 and 320 px), a tablet's and a desktop's width. The 6230's
 /// Volume up, on its edge, is held as that comes: it stays down, and is up as the finger or the mouse's button lifts,
-/// from the key or from the strip.
+/// from the key or from the strip's place; what the page says is seen only then.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn one_finger_rocks_the_navigation_key_of_real_phones() {
