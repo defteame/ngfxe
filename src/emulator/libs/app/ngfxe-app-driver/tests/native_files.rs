@@ -120,7 +120,7 @@ impl App {
         let mut options = Options::new(roots, false);
         options.image = image.map(Path::to_owned);
         options.dialogs = Arc::<Answers>::clone(&dialogs);
-        options.files = Some(program);
+        options.files = Some(Arc::new(program));
         let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx), Arc::clone(&screen)))).unwrap();
         let app = App {
             core: Some(core),

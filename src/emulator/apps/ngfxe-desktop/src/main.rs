@@ -665,8 +665,9 @@ fn outside(desktop: &Desktop) -> Opener {
 const FILES_HELPER: &str = "--files-helper";
 
 /// How the app starts its files helper: this program again.
-fn files_program() -> Option<files_helper::Program> {
-    Some(files_helper::Program::new(std::env::current_exe().ok()?, FILES_HELPER))
+fn files_program() -> Option<Arc<dyn files_helper::Starter>> {
+    let program = std::env::current_exe().ok()?;
+    Some(Arc::new(files_helper::Program::new(program, FILES_HELPER)))
 }
 
 fn main() -> std::process::ExitCode {

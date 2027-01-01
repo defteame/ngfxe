@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ngfxe_app_model::folder::{PREBUILT_FILE, RECORD_FILE};
@@ -22,7 +23,7 @@ use super::files::Asked;
 use super::{Core, In, phones};
 use crate::driver::{BLOCK, FilesFeed};
 use crate::native::blob_message;
-use crate::native::files_helper::{Answer, Ask, Flash, Helper, Program, To, What};
+use crate::native::files_helper::{Answer, Ask, Flash, Helper, Starter, To, What};
 
 /// How long a helper may read one flash, or answer for a file's bytes.
 const READ: Duration = Duration::from_secs(10);
@@ -86,16 +87,16 @@ struct Open {
 /// The phones whose files are open, by the key the page opened each with.
 pub(super) struct PhoneFiles {
     /// How a helper is started; none: no phone's files are read here.
-    program: Option<Program>,
+    starter: Option<Arc<dyn Starter>>,
     open: BTreeMap<String, Open>,
     next: u32,
 }
 
 impl PhoneFiles {
-    /// None open, read by `program`.
-    pub(super) fn new(program: Option<Program>) -> PhoneFiles {
+    /// None open, read by the helpers of `starter`.
+    pub(super) fn new(starter: Option<Arc<dyn Starter>>) -> PhoneFiles {
         PhoneFiles {
-            program,
+            starter,
             open: BTreeMap::new(),
             next: 0,
         }
@@ -103,7 +104,7 @@ impl PhoneFiles {
 
     /// Whether a phone's files can be read here.
     pub(super) const fn here(&self) -> bool {
-        self.program.is_some()
+        self.starter.is_some()
     }
 
     /// Whether a phone's files are open.
@@ -314,15 +315,15 @@ impl Core {
         } else {
             self.dir_for(key)
         };
-        let started = match (&self.files.program, &dir) {
+        let started = match (&self.files.starter, &dir) {
             (None, _) => Err(NO_HELPER.to_owned()),
             (_, None) => Err("No phone is running".to_owned()),
-            (Some(program), Some(_)) => {
+            (Some(starter), Some(_)) => {
                 let (me, at) = (self.me.clone(), key.to_owned());
                 let say = move |a: Option<(Answer, Vec<u8>)>| {
                     let _ = me.send(In::PhoneFiles(at.clone(), number, a.map(Box::new)));
                 };
-                Helper::start(program, say).map_err(|e| format!("{UNREAD}: {e}"))
+                Helper::start(&**starter, say).map_err(|e| format!("{UNREAD}: {e}"))
             }
         };
         let (helper, view) = match started {
@@ -650,7 +651,7 @@ impl Core {
         }
         let now = Instant::now();
         let late = |t: Instant| now.saturating_duration_since(t) >= READ;
-        let begins = self.files.program.as_ref().map_or(READ, |p| p.begins);
+        let begins = self.files.starter.as_ref().map_or(READ, |s| s.begins());
         let mute = |t: Instant| now.saturating_duration_since(t) >= begins;
         let (mut ended, mut again) = (Vec::new(), Vec::new());
         for (key, o) in &mut self.files.open {

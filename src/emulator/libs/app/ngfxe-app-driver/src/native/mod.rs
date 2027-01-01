@@ -186,9 +186,9 @@ pub struct Options {
     /// of its embedded page, which holds the built-in skins' shipped files, from which *Duplicate* copies a built-in
     /// skin (the core takes no bytes from its page). None: built-in skins are not duplicated.
     pub page_file: Option<PageFile>,
-    /// How the files helper is started ([`files_helper::serve`]): the desktop app's own program in a mode of its own. None:
-    /// no phone's files are read.
-    pub files: Option<files_helper::Program>,
+    /// How a files helper is started: the desktop app's own program in a mode of its own ([`files_helper::Program`]).
+    /// None: no phone's files are read.
+    pub files: Option<Arc<dyn files_helper::Starter>>,
     /// The built-in sounds' folder, for a host whose program does not lie beside it (a library loaded by a program of
     /// the system's). None: the folder beside the program, else the repository's.
     pub sounds: Option<PathBuf>,
