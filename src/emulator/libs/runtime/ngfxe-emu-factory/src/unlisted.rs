@@ -375,7 +375,7 @@ impl Unlisted {
             },
             // ngfxe's own settings: the rule's, where it states what a version not measured takes
             settings: self.rule.settings.as_ref().and_then(Fact::value).unwrap_or_default(),
-            first_start: self.rule.first_keys(),
+            first_start: self.rule.first_keys_of_others(),
             first_desk: self.rule.first_desk(),
             switches_off: self.rule.first_start_switches_off(),
             first_use: self.rule.first_use(),

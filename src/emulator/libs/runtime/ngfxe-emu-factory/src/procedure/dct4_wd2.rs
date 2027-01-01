@@ -1909,10 +1909,17 @@ mod tests {
                 ..SessionInputs::default()
             };
             let mut seen = None;
-            stages::run_from(Stage::StageC, o, inputs, begin, &[], &mut |s| {
-                seen = Some((s.app_speed(), s.speed().to_vec()));
-                true
-            })
+            stages::run_from(
+                Stage::StageC,
+                o,
+                inputs,
+                begin,
+                &mut stages::Hand::default(),
+                &mut |s| {
+                    seen = Some((s.app_speed(), s.speed().to_vec()));
+                    true
+                },
+            )
             .expect("a run");
             seen.expect("a slice")
         };

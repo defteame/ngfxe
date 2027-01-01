@@ -30,8 +30,9 @@
 //! DiskOnChip for [`AT_REST`]. Where the rule names no presses, or the phone went another way than they mean, the die
 //! is the laid one and its first start its person's: each press is held to its page (`FirstKey::on`), the end to the
 //! phone's desk (`FirstStartRule::desk`) or to a dark display. That only looks: it is no part of what is made. The pages
-//! are those of the build's own variant; another one's are in its languages, and its presses are held to an answer
-//! alone, another picture before the next.
+//! are those of the build's own variant; another one's, and another version's, are in its languages, and its presses
+//! (`FirstStartRule::others`) are held to an answer alone, another picture before the next, or to a field of one colour
+//! they look for (`FirstPress::TouchField`).
 
 use ngfxe_desc::{Build, FirstKey, FirstPress, ImageRole, ProcedureId, Product, Shown};
 use ngfxe_digest::fnv::fnv1a64_of;
@@ -388,7 +389,7 @@ fn run_first_start(
     let steps = stages::steps_of(r.first_start);
     let last = steps.last().copied().unwrap_or_default();
     let display = r.board.touch_display().map(DisplayId);
-    let touches = display.map_or_else(Vec::new, |d| stages::touches(r.first_start, d));
+    let mut hand = stages::Hand::new(r.first_start, display);
     let mut seen = Seen::default();
     let mut pages = Pages {
         keys: r.first_start,
@@ -410,7 +411,7 @@ fn run_first_start(
             builtin_signatures: false,
             ..SessionInputs::default()
         },
-        &touches,
+        &mut hand,
         &mut |s| {
             seen.look(s);
             let (now, frames) = (s.steps(), s.frames());
@@ -437,6 +438,12 @@ fn run_first_start(
         return Ok(Err(format!(
             "the new phone didn't reach its home screen: another page stood at press {} of {}",
             steps.len() + 1 - left,
+            steps.len()
+        )));
+    }
+    if let Some(n) = hand.missed() {
+        return Ok(Err(format!(
+            "the field that press {n} of {} touches was not there",
             steps.len()
         )));
     }
@@ -822,10 +829,13 @@ mod tests {
         assert_eq!((o.net.cell.on, o.run.steps), (false, 2_990_000_000 + RESTS_WITHIN));
         for (p, b) in CATALOGUE.builds() {
             let Some(r) = recipe(p, b, &NoLibrary) else { continue };
-            for k in r.first_start {
+            let (_, rule) = p.package_of(b).expect("its rule");
+            for k in r.first_start.iter().chain(rule.first_keys_of_others()) {
                 let known = match k.press {
                     FirstPress::Key(name) => r.board.keys.key(name).is_some(),
-                    FirstPress::Touch { .. } | FirstPress::Light { .. } => r.board.touch_display().is_some(),
+                    FirstPress::Touch { .. } | FirstPress::Light { .. } | FirstPress::TouchField(_) => {
+                        r.board.touch_display().is_some()
+                    }
                 };
                 assert!(known, "{}: {:?}", b.id, k.press);
             }

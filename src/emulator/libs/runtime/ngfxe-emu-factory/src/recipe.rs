@@ -737,7 +737,7 @@ pub fn for_variant(
         return Some(base);
     }
     if base.loader.is_some() {
-        return of_engine(build, v, base);
+        return of_engine(product, build, v, base);
     }
     if !lays_main(&base, v) {
         return None;
@@ -759,7 +759,7 @@ pub(crate) fn for_another(
 ) -> Option<BuildRecipe> {
     let base = base_of(product, build, source, lib)?;
     if base.loader.is_some() {
-        return of_engine(build, v, base);
+        return of_engine(product, build, v, base);
     }
     if !lays_main(&base, v) {
         return None;
@@ -820,7 +820,7 @@ fn lays_engine(base: &BuildRecipe, v: &Variant) -> bool {
 /// `base`, `build`'s own recipe on a phone with an application engine, with the variant `v`'s files of the engine in place
 /// of the base's, and the modem's image its product code names (one engine's version goes with several). `None` where `v`
 /// names no file of an engine's, or has no slug.
-fn of_engine(build: &Build, v: &Variant, base: BuildRecipe) -> Option<BuildRecipe> {
+fn of_engine(product: &Product, build: &Build, v: &Variant, base: BuildRecipe) -> Option<BuildRecipe> {
     let own = base.loader.as_deref()?;
     let files = v.engine();
     let mcu = v.mcu.as_deref().filter(|_| !files.is_empty())?;
@@ -829,6 +829,8 @@ fn of_engine(build: &Build, v: &Variant, base: BuildRecipe) -> Option<BuildRecip
         title: format!("{} · {}", base.title, v.name()),
         mcu: String::from(mcu),
         loader: Some(Box::new(Loader { files, ..own.clone() })),
+        // its pages have other texts than the tested image's
+        first_start: product.package_of(build)?.1.first_keys_of_others(),
         trust: Trust::Unverified,
         variant: Some(v.clone()),
         ..base

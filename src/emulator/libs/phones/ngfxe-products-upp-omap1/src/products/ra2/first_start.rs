@@ -154,6 +154,7 @@ static RA2: [FirstKey; 25] = [
 /// The 9500's first start: its keys, and what it leaves in the clock's registers.
 pub(super) const RA2_RULE: FirstStartRule = FirstStartRule {
     keys: &RA2,
+    others: &[],
     clock: Some(ClockLeft {
         alarm_minute: 0,
         alarm_hour: 30,

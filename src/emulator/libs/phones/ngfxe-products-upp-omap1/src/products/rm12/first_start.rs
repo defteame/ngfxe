@@ -28,7 +28,7 @@
 //! Each press is held to its page, by the part of the display that says which it is: without the marks, which grow and
 //! shrink, and without the time \[C:run\].
 
-use ngfxe_desc::{FirstKey, FirstStartRule, Shown};
+use ngfxe_desc::{Field, FirstKey, FirstStartRule, Shown};
 
 const fn touch(after_ms: u32, x: u16, y: u16) -> FirstKey {
     FirstKey::touch(after_ms, x, y)
@@ -100,9 +100,36 @@ static RM12: [FirstKey; 11] = [
     touch(10_000, 207, 247).on(PROFILES),
 ];
 
+/// The box of "Setup, Auto-update": the only thing of its colour in the page's text, which stands above it in as many
+/// lines as its language takes.
+const BOX: Field = Field {
+    columns: (10, 505),
+    rows: (52, 300),
+    rgb: [255, 222, 139],
+};
+
+/// The same for another version or variant. The marks and the page's "Finish" stand at the same places at the same times
+/// in every one of them. The texts of the questions have other lengths, so their buttons are taken by the phone's own
+/// OK key, which takes the marked one \[C:run\].
+static RM12_OTHERS: [FirstKey; 11] = [
+    touch(136_000, 64, 32),
+    touch(8_000, 576, 288),
+    touch(8_000, 64, 288),
+    touch(8_000, 576, 32),
+    light(50_000),
+    FirstKey::touch_field(5_000, BOX),
+    touch(10_000, 573, 246),
+    FirstKey::key(10_000, "select"),
+    // the desk, before the phone locks its keys and its touch screen, two minutes after the last of them
+    light(65_500),
+    FirstKey::key(5_000, "power"),
+    FirstKey::key(10_000, "select"),
+];
+
 /// The 7710's first start. The clock it leaves is not the die's, but the network sets a new one.
 pub(super) const RM12_RULE: FirstStartRule = FirstStartRule {
     keys: &RM12,
+    others: &RM12_OTHERS,
     clock: None,
     desk: Some(DESK),
     switches_off: true,

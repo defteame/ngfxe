@@ -8,12 +8,14 @@
 //! translated also leaves the translator's profile, which the phones made from the die start warm from (`crate::make`);
 //! it is never part of the die.
 
-use ngfxe_desc::{FirstKey, FirstPress};
+use std::collections::VecDeque;
+
+use ngfxe_desc::{Field, FirstKey, FirstPress};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::DisplayId;
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_proto::payload::{ExitKind, Line, PowerKind};
-use ngfxe_emu_session::{FbusReceived, GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_emu_session::{FbusReceived, Frame, GuestDuration, RunStop, Session, SessionInputs};
 
 use crate::error::{FactoryError, Stage};
 use crate::procedure::dct4::MACHINE_HZ;
@@ -117,7 +119,8 @@ pub fn steps_of(keys: &[FirstKey]) -> Vec<u64> {
         .collect()
 }
 
-/// The keys of a first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of its last press.
+/// The keys of a first start as a scripted user presses them (`STEP:KEY:HOLD`), and the step of its last press. The
+/// touches are the running session's ([`Hand`]).
 #[must_use]
 pub fn pressed(keys: &[FirstKey]) -> (String, u64) {
     let steps = steps_of(keys);
@@ -126,26 +129,99 @@ pub fn pressed(keys: &[FirstKey]) -> (String, u64) {
         .zip(&steps)
         .filter_map(|(k, at)| match k.press {
             FirstPress::Key(name) => Some(format!("{at}:{name}:{KEY_HELD}")),
-            FirstPress::Touch { .. } | FirstPress::Light { .. } => None,
+            _ => None,
         })
         .collect();
     (all.join(","), steps.last().copied().unwrap_or_default())
 }
 
-/// The touches of a first start on `display`, each put down and lifted, by their steps ([`run_seen`]).
-#[must_use]
-pub fn touches(keys: &[FirstKey], display: DisplayId) -> Vec<(u64, Command)> {
-    let touch = |x, y, down| Command::Pointer { display, x, y, down };
-    keys.iter()
-        .zip(steps_of(keys))
-        .filter_map(|(k, at)| match k.press {
-            FirstPress::Touch { x, y } | FirstPress::Light { x, y } => {
-                Some([(at, touch(x, y, true)), (at + TOUCH_HELD, touch(x, y, false))])
+/// The touches of a first start, which the running session is given, each at its step ([`run_seen`]). The keys are the
+/// run's script ([`pressed`]).
+#[derive(Debug, Default)]
+pub struct Hand {
+    /// The display touched; `None` on a board without a touch screen, where no touch is given.
+    display: Option<DisplayId>,
+    /// The touches still to come, each its number from 1, its step and what it is.
+    left: VecDeque<(usize, u64, FirstPress)>,
+    /// What lifts the finger that is down, and the step it is given at.
+    lift: Option<(u64, Command)>,
+    /// The first touch that was not made, as its field was nowhere on the display, by its number.
+    missed: Option<usize>,
+}
+
+impl Hand {
+    /// The touches among `keys`, on `display`.
+    #[must_use]
+    pub fn new(keys: &[FirstKey], display: Option<DisplayId>) -> Self {
+        let left = (1..).zip(keys).zip(steps_of(keys));
+        Self {
+            display,
+            left: left
+                .filter(|((_, k), _)| !matches!(k.press, FirstPress::Key(_)))
+                .map(|((n, k), at)| (n, at, k.press))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
+    /// The first touch that was not made, as its field was nowhere on the display, by its number from 1.
+    #[must_use]
+    pub fn missed(&self) -> Option<usize> {
+        self.missed
+    }
+
+    /// The step something is given at next.
+    fn next_at(&self) -> Option<u64> {
+        let press = self.left.front().map(|p| p.1);
+        let lift = self.lift.as_ref().map(|l| l.0);
+        press.into_iter().chain(lift).min()
+    }
+
+    /// What is given at `now`, in its order: `shown` finds a field on the display as it stands, by its middle.
+    fn given(&mut self, now: u64, shown: impl Fn(&Field) -> Option<(u16, u16)>) -> Vec<Command> {
+        let mut out = Vec::new();
+        while let Some(due) = self.next_at().filter(|at| *at <= now) {
+            if let Some((_, up)) = self.lift.take_if(|l| l.0 <= due) {
+                out.push(up);
+                continue;
             }
-            FirstPress::Key(_) => None,
-        })
-        .flatten()
-        .collect()
+            let Some((n, at, press)) = self.left.pop_front() else {
+                break;
+            };
+            let Some(display) = self.display else { continue };
+            let place = match press {
+                FirstPress::Key(_) => continue,
+                FirstPress::Touch { x, y } | FirstPress::Light { x, y } => Some((x, y)),
+                FirstPress::TouchField(field) => shown(&field),
+            };
+            let Some((x, y)) = place else {
+                self.missed.get_or_insert(n);
+                continue;
+            };
+            let touch = |down| Command::Pointer { display, x, y, down };
+            out.push(touch(true));
+            self.lift = Some((at + TOUCH_HELD, touch(false)));
+        }
+        out
+    }
+}
+
+/// The middle of `field` on the display `f`: of the pixels of its colour in its part. `None` where the part has none.
+#[must_use]
+pub fn middle_of(field: &Field, f: &Frame<'_>) -> Option<(u16, u16)> {
+    let (columns, rows) = (field.columns.0..field.columns.1, field.rows.0..field.rows.1);
+    let lines = (0u16..).zip(f.rgb.chunks_exact(usize::from(f.width.max(1)) * 3));
+    // the first and the last column, and the first and the last row
+    let mut span: Option<(u16, u16, u16, u16)> = None;
+    for (y, line) in lines.filter(|(y, _)| rows.contains(y)) {
+        for (x, rgb) in (0u16..).zip(line.chunks_exact(3)) {
+            if columns.contains(&x) && *rgb == field.rgb {
+                let (left, right, top, _) = span.unwrap_or((x, x, y, y));
+                span = Some((left.min(x), right.max(x), top, y));
+            }
+        }
+    }
+    span.map(|(left, right, top, bottom)| (left.midpoint(right), top.midpoint(bottom)))
 }
 
 /// Opens a session with `opts` and `inputs` and runs it as `ngfxe run` would (`opts.run.steps` from where it starts),
@@ -154,7 +230,7 @@ pub fn touches(keys: &[FirstKey], display: DisplayId) -> Vec<(u64, Command)> {
 /// # Errors
 /// [`FactoryError::Failed`] (at `stage`) when the session refuses to open, breaks, or ends with a failing exit.
 pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
-    run_seen(stage, opts, inputs, &[], &mut |_| true)
+    run_seen(stage, opts, inputs, &mut Hand::default(), &mut |_| true)
 }
 
 /// [`run`] with the speed switches on that the phone's nodes ask the apps to turn on ([`Session::app_speed`]), those
@@ -164,7 +240,7 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
 /// # Errors
 /// [`run`]'s.
 pub fn run_at_speed(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
-    run_from(stage, opts, inputs, at_speed, &[], &mut |_| true)
+    run_from(stage, opts, inputs, at_speed, &mut Hand::default(), &mut |_| true)
 }
 
 pub(crate) fn at_speed(s: &mut Session) {
@@ -173,9 +249,9 @@ pub(crate) fn at_speed(s: &mut Session) {
     }
 }
 
-/// [`run`], each of `touches` given at its step, in their order, and the session shown to `look` after each slice (some
-/// 160 ms of the phone's at most), whose `false` ends the run there: for a stage that ends when the phone has come to
-/// rest. A look changes nothing in the machine.
+/// [`run`], each press of `hand` given at its step, and the session shown to `look` after each slice (some 160 ms of the
+/// phone's at most), whose `false` ends the run there: for a stage that ends when the phone has come to rest. A look
+/// changes nothing in the machine.
 ///
 /// # Errors
 /// [`run`]'s.
@@ -183,10 +259,10 @@ pub fn run_seen(
     stage: Stage,
     opts: SessionOptions,
     inputs: SessionInputs,
-    touches: &[(u64, Command)],
+    hand: &mut Hand,
     look: &mut dyn FnMut(&Session) -> bool,
 ) -> Result<Run, FactoryError> {
-    run_from(stage, opts, inputs, |_| {}, touches, look)
+    run_from(stage, opts, inputs, |_| {}, hand, look)
 }
 
 /// [`run_seen`], the session given to `begin` once it is open, before its first step.
@@ -195,7 +271,7 @@ pub(crate) fn run_from(
     opts: SessionOptions,
     inputs: SessionInputs,
     begin: impl FnOnce(&mut Session),
-    touches: &[(u64, Command)],
+    hand: &mut Hand,
     look: &mut dyn FnMut(&Session) -> bool,
 ) -> Result<Run, FactoryError> {
     let budget = opts.run.steps;
@@ -220,13 +296,12 @@ pub(crate) fn run_from(
     };
     got.drain(&mut s);
     let target = s.steps().saturating_add(budget);
-    let mut touches = touches.iter().peekable();
     while s.steps() < target {
         let now = s.steps();
-        while let Some((_, c)) = touches.next_if(|(at, _)| *at <= now) {
-            s.command(c.clone());
+        for c in hand.given(now, |field| s.frames().first().and_then(|f| middle_of(field, f))) {
+            s.command(c);
         }
-        let next = touches.peek().map_or(target, |(at, _)| target.min(*at));
+        let next = hand.next_at().map_or(target, |at| target.min(at));
         let n = (next - now).min(SLICE);
         let stop = s.run(GuestDuration::Steps(n));
         got.drain(&mut s);
@@ -433,10 +508,9 @@ mod tests {
             [second, second * 3 / 2, second * 7 / 2, second * 9 / 2]
         );
         assert_eq!(pressed(&start), (String::from("39000000:menu:3120000"), second * 9 / 2));
-        let display = DisplayId(0);
-        let touch = |at, x, y, down| (at, Command::Pointer { display, x, y, down });
+        let mut hand = Hand::new(&start, Some(DisplayId(0)));
         assert_eq!(
-            touches(&start, display),
+            given(&mut hand, None),
             [
                 touch(second, 64, 32, true),
                 touch(second + TOUCH_HELD, 64, 32, false),
@@ -446,6 +520,78 @@ mod tests {
                 touch(second * 9 / 2 + TOUCH_HELD, 320, 160, false),
             ]
         );
+        assert_eq!(hand.missed(), None);
+        let mut none = Hand::new(&start, None);
+        assert_eq!(given(&mut none, None), [], "a board without a touch screen");
+    }
+
+    fn touch(at: u64, x: u16, y: u16, down: bool) -> (u64, Command) {
+        let display = DisplayId(0);
+        (at, Command::Pointer { display, x, y, down })
+    }
+
+    /// All that `hand` gives and when, a field's middle at `stands` on the display.
+    fn given(hand: &mut Hand, stands: Option<(u16, u16)>) -> Vec<(u64, Command)> {
+        let mut out = Vec::new();
+        while let Some(at) = hand.next_at() {
+            let now = hand.given(at, |_| stands);
+            out.extend(now.into_iter().map(|c| (at, c)));
+        }
+        out
+    }
+
+    /// A touch meant for a field is made at its middle, wherever it stands. One that finds no field is not made and is
+    /// told.
+    #[test]
+    fn a_touch_finds_its_field() {
+        let box_of = Field {
+            columns: (0, 4),
+            rows: (0, 4),
+            rgb: [1, 2, 3],
+        };
+        let start = [
+            FirstKey::key(1_000, "select"),
+            FirstKey::touch_field(1_000, box_of),
+            FirstKey::touch(1_000, 5, 6),
+        ];
+        let second = MACHINE_HZ;
+        let last = [
+            touch(second * 3, 5, 6, true),
+            touch(second * 3 + TOUCH_HELD, 5, 6, false),
+        ];
+        let mut hand = Hand::new(&start, Some(DisplayId(0)));
+        let found = [
+            touch(second * 2, 146, 124, true),
+            touch(second * 2 + TOUCH_HELD, 146, 124, false),
+        ];
+        assert_eq!(given(&mut hand, Some((146, 124))), [found, last.clone()].concat());
+        assert_eq!(hand.missed(), None);
+        let mut nowhere = Hand::new(&start, Some(DisplayId(0)));
+        assert_eq!(given(&mut nowhere, None), last);
+        assert_eq!(nowhere.missed(), Some(2));
+    }
+
+    /// A field's middle is that of its colour's pixels in its part alone.
+    #[test]
+    fn a_field_is_found_by_its_colour_in_its_part() {
+        // six columns, four rows: the colour at the columns 2 to 4 of the rows 1 to 3, and once in the last column
+        let at = |x: usize, y: usize| (2..=4).contains(&x) && y >= 1 || (x, y) == (5, 0);
+        let rgb: Vec<u8> = (0..24)
+            .flat_map(|n| if at(n % 6, n / 6) { [9, 8, 7] } else { [0; 3] })
+            .collect();
+        let f = Frame {
+            display: DisplayId(0),
+            width: 6,
+            height: 4,
+            generation: 0,
+            rgb: &rgb,
+        };
+        let of = |columns, rows, rgb| middle_of(&Field { columns, rows, rgb }, &f);
+        assert_eq!(of((0, 5), (0, 4), [9, 8, 7]), Some((3, 2)));
+        assert_eq!(of((5, 6), (0, 4), [9, 8, 7]), Some((5, 0)));
+        assert_eq!(of((0, 2), (0, 4), [9, 8, 7]), None, "beside it");
+        assert_eq!(of((0, 6), (0, 4), [9, 8, 6]), None, "another colour");
+        assert_eq!(of((0, 99), (9, 99), [9, 8, 7]), None, "a part off the display");
     }
 
     /// Stage A's answer is the first file message with id `0x45`, its result the byte after the id; an empty message

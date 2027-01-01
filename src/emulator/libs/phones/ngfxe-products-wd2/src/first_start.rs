@@ -99,6 +99,7 @@ pub(crate) static NHL10: [FirstKey; 25] = [
 pub(crate) const fn rule(keys: &'static [FirstKey]) -> FirstStartRule {
     FirstStartRule {
         keys,
+        others: &[],
         clock: None,
         desk: None,
         switches_off: false,

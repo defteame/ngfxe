@@ -484,9 +484,25 @@ pub enum FirstPress {
         /// The row.
         y: u16,
     },
+    /// The same, at the middle of the field, wherever it stands as the press comes.
+    TouchField(Field),
 }
 
 impl FactValue for FirstPress {}
+
+/// A field of one colour in a part of the display, a box or a button: the text before it, another in each language and
+/// version, moves it, and its colour finds it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Field {
+    /// The first column of the part it is looked for in, and the one behind its last.
+    pub columns: (u16, u16),
+    /// The part's first row, and the one behind its last.
+    pub rows: (u16, u16),
+    /// Its colour, which nothing else in that part has: red, green and blue.
+    pub rgb: [u8; 3],
+}
+
+impl FactValue for Field {}
 
 /// A page of a phone's, known by a part of its display: one without the time, a date or a cursor, whose pixels are the
 /// same whenever the page stands.
@@ -521,6 +537,12 @@ impl FirstKey {
         Self::new(after_ms, FirstPress::Light { x, y })
     }
 
+    /// The touch screen at the middle of `field`, `after_ms` after the press before it.
+    #[must_use]
+    pub const fn touch_field(after_ms: u32, field: Field) -> Self {
+        Self::new(after_ms, FirstPress::TouchField(field))
+    }
+
     const fn new(after_ms: u32, press: FirstPress) -> Self {
         Self {
             after_ms,
@@ -542,6 +564,9 @@ impl FirstKey {
 pub struct FirstStartRule {
     /// The presses, in their order.
     pub keys: &'static [FirstKey],
+    /// The presses for another version or another variant of the phone, whose pages have other texts: none of them is
+    /// held to a page. Empty where [`keys`](Self::keys) serve them too.
+    pub others: &'static [FirstKey],
     /// What this start leaves in the power chip's clock, on a phone that asks its person for the time and the date
     /// where that chip is new: it is no part of the die, so an app gives it to a phone made from one, which then takes
     /// the time from its network. `None` on a phone that asks nothing with a new chip either.
@@ -750,6 +775,15 @@ impl PackageRule {
     #[must_use]
     pub fn first_keys(&self) -> &'static [FirstKey] {
         self.first_start.as_ref().and_then(Fact::value).map_or(&[], |f| f.keys)
+    }
+
+    /// The keys for the first start of another version or another variant than the tested ([`FirstStartRule::others`]).
+    #[must_use]
+    pub fn first_keys_of_others(&self) -> &'static [FirstKey] {
+        match self.first_start.as_ref().and_then(Fact::value) {
+            Some(f) if !f.others.is_empty() => f.others,
+            _ => self.first_keys(),
+        }
     }
 
     /// Whether the first start ends with the phone switched off ([`FirstStartRule::switches_off`]).
