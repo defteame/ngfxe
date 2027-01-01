@@ -41,6 +41,7 @@ import {
   runFor,
   screen,
   settledCentre,
+  sizeFit,
   sizeStep,
   state,
 } from "./drive.mjs";
@@ -360,10 +361,9 @@ export async function rockScene({ page, url, devices: ids, shots }) {
       }
       const tiny = await eachDirection(p, by, { shots, name: `rock-${dev.id}-smallest` });
       row("the smallest phone: each direction", tiny.wrong.length === 0, tiny);
-      while ((await state(p)).phone.scale < fit) {
-        await sizeStep(p, "Larger");
-        await sleep(300);
-      }
+      // at Fit again, which may be between two sizes: a step larger goes past it
+      await sizeFit(p);
+      await sleep(300);
 
       // the choice: on, off by a click, and the keys as they were before it
       const box = await choice(p);

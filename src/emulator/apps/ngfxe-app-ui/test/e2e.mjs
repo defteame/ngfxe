@@ -4388,7 +4388,9 @@ async function test_photo_boxes() {
         await p.send("Emulation.setDeviceMetricsOverride", win.viewport);
         await sleep(1500);
         // one step larger and back by the size control as it stands (folded at Fit where it would stand over a key: its
-        // menu's steps)
+        // menu's steps); from a Fit drawn at the largest scale offered, where that step is off, by the scale below it
+        const { scale, measure } = (await state(p)).phone;
+        if (scale >= Math.max(measure.most, fitShown(measure).drawn)) await sizeStep(p, "Smaller");
         await sizeStep(p, "Larger");
         await sleep(1500);
         const larger = await photoBoxes(p);
