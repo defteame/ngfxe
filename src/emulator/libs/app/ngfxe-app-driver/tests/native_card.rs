@@ -288,6 +288,37 @@ fn files_go_on_the_card_and_come_off_it_with_the_phone_off() {
     app.stop();
 }
 
+/// *Save card image…* ends with words of its own: where the image is.
+#[test]
+fn a_saved_card_image_says_where_it_is() {
+    let scratch = TempDir::new("native-card-saved").expect("a scratch directory");
+    let d = scratch.path();
+    let answers = Arc::new(Answers {
+        out: d.to_path_buf(),
+        files: Mutex::new(Vec::new()),
+    });
+    // the phone is only looked up, never read: any file stands for its memory
+    let die = d.join("die.nor");
+    std::fs::write(&die, b"a memory").unwrap();
+    let card = card_with(32, &[("Music files/Song.mp3", b"a song")]);
+    let app = App::start(&d.join("app"), answers, |phones| {
+        lay_phone(phones, "desk", &die, &[("upp.mmc", card)]);
+    });
+    app.send(json!({ "type": "save_card", "key": "phone:desk", "name": "Desk memory card.img" }));
+    let said = app.next("its words", |e| e["type"] == "notice");
+    let to = d.join("Desk memory card.img");
+    assert_eq!(
+        said["text"],
+        format!("Exported: {} (the memory card's image)", to.display()).as_str(),
+        "{said}"
+    );
+    assert_eq!(said["error"], false, "{said}");
+    let saved = app.next("the save's end", |e| e["type"] == "saved");
+    assert_eq!(saved["path"], to.display().to_string().as_str(), "{saved}");
+    assert_eq!(std::fs::metadata(&to).unwrap().len() % 512, 0);
+    app.stop();
+}
+
 #[test]
 fn a_stopped_phone_s_own_memory_is_never_changed() {
     let test = "native_card (the phone's own memory)";

@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use ngfxe_app_files::card::{Image, add_files, add_folder, delete_files, delete_folders};
 use ngfxe_app_files::native::card::{from_files, from_image, given, now};
+use ngfxe_app_model::command::Notice;
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::folder::{CardFrom, NO_CARD, card_steps};
 use ngfxe_app_proto::protocol::Event;
@@ -314,7 +315,10 @@ impl Core {
     /// *Save card image…*'s file written, or why not.
     pub(super) fn card_saved(&mut self, name: String, r: Result<String, String>) {
         match r {
-            Ok(at) => self.post(&Event::Saved { name, path: Some(at) }),
+            Ok(at) => {
+                self.notice(Notice::info(format!("Exported: {at} (the memory card's image)")));
+                self.post(&Event::Saved { name, path: Some(at) });
+            }
             Err(e) => self.failed(format!("Save card image: {e}")),
         }
     }
