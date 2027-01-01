@@ -216,6 +216,13 @@ pub struct ProgramAsks {
     pub top_bank: bool,
 }
 
+/// Whether the start in the place of an application engine's boot block says from its start that it is ready to receive
+/// (`ngfxe_assembly::NodeKnobs::beside`), as the boot block must: for a version that no build registers. A registered
+/// build's image was made by a start that said so only once its first status was out, and keeps it until it is made anew.
+pub(crate) fn ready_from_start(r: &Resolved) -> bool {
+    r.build.is_none()
+}
+
 /// What the options identity reads from the assembled board.
 pub(crate) fn identity_facts(a: &Assembled) -> IdentityFacts<'_> {
     IdentityFacts {
@@ -396,11 +403,13 @@ impl Opened {
         let mut req = Request::new(self.resolution.resolved, core::mem::take(&mut self.media), self.image);
         req.landmarks = self.landmarks.clone();
         req.absent = self.resolution.resolved.pairing.map_or(&[], |p| p.absent);
+        let ready = ready_from_start(&self.resolution.resolved);
         let mut laid = core::mem::take(&mut self.beside);
         for n in media::nodes_beside(&self.resolution.resolved) {
             let (own, others) = laid.into_iter().partition(|(id, _)| *id == n.id);
             laid = others;
-            if let Some(knobs) = NodeKnobs::beside(n.silicon.soc, &RunKnobs::default(), &CameraChoice::default()) {
+            if let Some(knobs) = NodeKnobs::beside(n.silicon.soc, &RunKnobs::default(), &CameraChoice::default(), ready)
+            {
                 req.beside.push(BesideNode {
                     id: String::from(n.id),
                     knobs,

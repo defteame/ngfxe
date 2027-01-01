@@ -150,22 +150,25 @@ impl NodeKnobs {
     }
 
     /// The options of a node of line `soc` that stands beside the step node, with the run's `run` and what its camera
-    /// sees; `None` for a line this build runs beside none ([`runs_beside`]).
+    /// sees; `None` for a line this build runs beside none ([`runs_beside`]). `ready`: the start in the place of its boot
+    /// block is ready to receive from its start (`ngfxe_node_omap1::config::Omap1Options::ready`).
     #[must_use]
     pub fn beside(
         soc: SocKind,
         run: &ngfxe_emu_instruments::knobs::RunKnobs,
         camera: &ngfxe_node_upp::config::CameraChoice,
+        ready: bool,
     ) -> Option<NodeKnobs> {
         match soc {
             #[cfg(feature = "node-omap1")]
             SocKind::Omap1 if runs_beside(soc) => Some(NodeKnobs::Omap1(Omap1Options {
                 run: run.clone(),
                 camera: scene(camera.clone()),
+                ready,
                 ..Omap1Options::default()
             })),
             _ => {
-                let _ = (run, camera);
+                let _ = (run, camera, ready);
                 None
             }
         }

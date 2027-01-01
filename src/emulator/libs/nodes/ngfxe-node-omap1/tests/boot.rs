@@ -25,8 +25,13 @@ const CHARACTER: u32 = (TIME_BASE.master_hz() / 100_000) as u32;
 /// No character sent.
 const NOTHING: [u16; 0] = [];
 
-/// A loader that says that it runs: its entry is its second word.
+/// [`node_of`] a start that is ready to receive once its first status is out.
 fn node() -> Omap1Node {
+    node_of(false)
+}
+
+/// A loader that says that it runs: its entry is its second word. `ready` as [`boot::start`] takes it.
+fn node_of(ready: bool) -> Omap1Node {
     let loader = [
         0xEAFF_FFFE, // b    .
         0xE59F_0004, // ldr  r0, =SIGN
@@ -34,7 +39,7 @@ fn node() -> Omap1Node {
         0xEAFF_FFFE, // b    .
         SIGN,
     ];
-    joined_node_of(boot::start(bytes(&loader), LOADER, LOADER + 4), false)
+    joined_node_of(boot::start(bytes(&loader), LOADER, LOADER + 4, ready), false)
 }
 
 /// Runs `n` to `h`: the characters it sent.
@@ -109,9 +114,48 @@ fn without_a_boot_command_the_loader_starts_after_four_statuses() {
     assert!(started(&n));
 }
 
+/// The line to the modem that says that the chip is ready to receive: up as soon as the program has set UART2 up where
+/// the start is told so, before the modem is heard at all, and again after a reset; else not before the first status is
+/// out. What is sent, and when the loader starts, is the same.
+#[test]
+fn a_start_is_ready_to_receive_before_or_after_its_first_status() {
+    // the line's levels by `h`: false is ready
+    let levels = |n: &mut Omap1Node, h: Time| {
+        let mut all = Vec::new();
+        loop {
+            let exit = n.run_to(h);
+            let mut sent: Vec<(PortId, LinkItem)> = Vec::new();
+            n.take_sends(&mut sent);
+            all.extend(sent.iter().filter_map(|&(p, i)| match i {
+                LinkItem::Level(l) if p == port::RTS => Some(l),
+                _ => None,
+            }));
+            match exit {
+                RunExit::Limit => return all,
+                RunExit::Yield => {}
+                stop => panic!("{stop:?}: {:?}", n.take_halt()),
+            }
+        }
+    };
+    let (mut first, mut after) = (node_of(true), node_of(false));
+    assert_eq!(
+        levels(&mut first, ms(1)).last(),
+        Some(&false),
+        "ready before the modem is heard"
+    );
+    assert!(!levels(&mut after, ms(1)).contains(&false));
+    for n in [&mut first, &mut after] {
+        n.deliver(port::CTS, LinkItem::Level(false));
+        assert_eq!(run(n, ms(790)), STATUS.repeat(4));
+        assert!(!started(n));
+        assert_eq!(run(n, ms(810)), NOTHING);
+        assert!(started(n));
+    }
+}
+
 /// `loader` started by the boot command, at once.
 fn commanded(loader: &[u32]) -> Omap1Node {
-    let mut n = joined_node_of(boot::start(bytes(loader), LOADER, LOADER + 4), false);
+    let mut n = joined_node_of(boot::start(bytes(loader), LOADER, LOADER + 4, false), false);
     n.deliver(port::CTS, LinkItem::Level(false));
     assert_eq!(run(&mut n, ms(5)), STATUS);
     for b in [0xF0, 0x02, 0x03, 0x00] {

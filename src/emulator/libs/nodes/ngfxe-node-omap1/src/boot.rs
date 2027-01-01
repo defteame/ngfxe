@@ -31,6 +31,17 @@
 //! boot command comes and enters the loader. Without the command for 200 ms it sends the status again, four times in
 //! all, as the loader does with its own frames \[S\], and then enters the loader all the same.
 //!
+//! **When it says that it is ready to receive.** The line that says so (`UART2.RTS`) also wakes the modem's own driver:
+//! modem software 2.35.0, which the 9500's 4.43 and 4.44 come with, keeps the interrupt of the pulse that wakes it
+//! masked until that line has gone up once; from 3.39.0 on it lets that interrupt in by itself \[C:fw, C:run\]. The pin
+//! is held low from the chip's reset until software gives it to UART2 \[C:doc: SPRS197D table 2-3\], so the code in the
+//! boot block must have raised it before the system's driver sends its first pulse. At a cold start the modem answers no
+//! status, whatever its version, the program goes on without it \[C:run\], and a modem of 2.35.0 would sleep for good.
+//! So the program raises the line as soon as it has set UART2 up, where the node is told so
+//! ([`crate::config::Omap1Options::ready`]): for a version that no build registers. The registered builds' images were
+//! made by a start that raised it only after the first status, which their later software doesn't mind, and they keep it
+//! until they are made anew.
+//!
 //! The 2 ms stand for what the real code does before it can speak: the chip reads the boot block out of its array, the
 //! code sets the SDRAM up and fetches the rest of itself \[D: the least of it\]. They matter to the modem. A reset lets
 //! the line to it go that asks it to wake; it then sets its receive channel up anew, within 0.1 ms \[C:fw: the same
@@ -223,6 +234,9 @@ static UART: [Put; 15] = [
     (UART2 + MDR1, 1, 0),
 ];
 
+/// The line to the modem as UART2 stands then: ready to receive.
+static READY: Put = (UART2 + MCR, 1, 2);
+
 /// The bytes of a program that writes the registers of `puts` in their order and goes on with `then`.
 pub(crate) fn program<'a>(then: &[u32], puts: impl Iterator<Item = &'a Put>) -> Box<[u8]> {
     let mut words = STORES;
@@ -254,7 +268,10 @@ pub(crate) enum Boot {
     /// The same start each time.
     Known(Start),
     /// The loader in the DiskOnChip, as the chip then holds it, or the wait where it holds none.
-    Chip,
+    Chip {
+        /// Ready to receive from its start ([`crate::config::Omap1Options::ready`]).
+        ready: bool,
+    },
 }
 
 /// The table at [`VERSIONS`] of the images' `versions`.
@@ -271,11 +288,12 @@ fn table(versions: &[Version]) -> Box<[u8]> {
     out.into()
 }
 
-/// The start with the loader `found` in the DiskOnChip and the images' `versions`, or with none.
-pub(crate) fn from_chip(found: Option<Image>, versions: &[Version]) -> Start {
+/// The start with the loader `found` in the DiskOnChip and the images' `versions`, or with none; `ready` as [`start`]
+/// takes it.
+pub(crate) fn from_chip(found: Option<Image>, versions: &[Version], ready: bool) -> Start {
     match found {
         Some(i) => {
-            let mut start = start(i.bytes, i.load, i.entry);
+            let mut start = start(i.bytes, i.load, i.entry, ready);
             start.pieces.push((VERSIONS, table(versions)));
             start
         }
@@ -289,16 +307,16 @@ pub(crate) fn from_chip(found: Option<Image>, versions: &[Version]) -> Start {
 }
 
 /// The chip's start with the loader's `image` at `load`, to be entered at `entry`: at the program, which enters it. It
-/// is made again at each reset of the chip.
+/// is made again at each reset of the chip. `ready`: it says that it is ready to receive from its start, not only once
+/// its first status is out.
 #[must_use]
-pub fn start(image: Box<[u8]>, load: u32, entry: u32) -> Start {
+pub fn start(image: Box<[u8]>, load: u32, entry: u32, ready: bool) -> Start {
     let mut then = HANDSHAKE;
     then[ENTRY_WORD] = entry;
+    let puts = NO_WATCHDOG.iter().chain(&CLOCKS).chain(&UART);
+    let puts = puts.chain(ready.then_some(&READY));
     Start {
-        pieces: alloc::vec![
-            (load, image),
-            (AT, program(&then, NO_WATCHDOG.iter().chain(&CLOCKS).chain(&UART))),
-        ],
+        pieces: alloc::vec![(load, image), (AT, program(&then, puts))],
         entry: AT,
         regs: Vec::new(),
         at_reset: true,

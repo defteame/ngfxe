@@ -23,10 +23,11 @@ fn machine(
     let mut req = image.request();
     let step = image.resolution.resolved.node;
     let line = step.silicon.soc;
+    let ready = ready_from_start(&image.resolution.resolved);
     let mut options = upp_options(o, l, inputs, dsp, (asks, listed));
     for b in &mut req.beside {
         let n = image.resolution.resolved.board.node(&b.id);
-        if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run, &options.camera)) {
+        if let Some(knobs) = n.and_then(|n| NodeKnobs::beside(n.silicon.soc, &options.run, &options.camera, ready)) {
             b.knobs = knobs;
         }
     }

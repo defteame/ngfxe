@@ -131,7 +131,7 @@ impl Omap1Builder {
         let boot = match &knobs.start {
             Some(s) if s.at_reset => Boot::Known(s.clone()),
             Some(_) => Boot::Unknown,
-            None if devs.doc.is_some() => Boot::Chip,
+            None if devs.doc.is_some() => Boot::Chip { ready: knobs.ready },
             // a boot device whose own code runs needs nothing laid
             None => Boot::Known(Start {
                 entry: crate::ENTRY,
@@ -162,7 +162,7 @@ impl Omap1Builder {
 fn started(fab: &mut Fab, knobs: &Omap1Options) -> Result<Box<Mpu>, NodeRefusal> {
     let start = match (&fab.boot, &knobs.start) {
         (_, Some(s)) | (Boot::Known(s), None) => s.clone(),
-        (Boot::Chip | Boot::Unknown, None) => fab.chip_start(),
+        (Boot::Chip { .. } | Boot::Unknown, None) => fab.chip_start(knobs.ready),
     };
     let mut cpu: Box<Mpu> = Box::new(Arm::new());
     cpu.set_clock(fab.tree.mpu);

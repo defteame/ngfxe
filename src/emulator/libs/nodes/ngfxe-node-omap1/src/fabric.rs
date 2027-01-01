@@ -626,8 +626,8 @@ impl Fab {
                 return;
             }
             Boot::Known(s) => s,
-            Boot::Chip => {
-                found = self.chip_start();
+            Boot::Chip { ready } => {
+                found = self.chip_start(*ready);
                 &found
             }
         };
@@ -647,8 +647,9 @@ impl Fab {
         self.restarted = true;
     }
 
-    /// The start with what the DiskOnChip holds now; a line says why where that is no loader.
-    pub(crate) fn chip_start(&mut self) -> Start {
+    /// The start with what the DiskOnChip holds now, `ready` as [`boot::start`] takes it; a line says why where that is no
+    /// loader.
+    pub(crate) fn chip_start(&mut self, ready: bool) -> Start {
         let chip = self.d.doc.as_ref().map(|d| &d.array);
         let (found, versions) = (chip.map(images::loader), chip.map(images::versions));
         if self.prints
@@ -659,7 +660,7 @@ impl Fab {
                 format_args!("the DiskOnChip starts nothing: {why}; the application processor waits"),
             );
         }
-        boot::from_chip(found.and_then(Result::ok), &versions.unwrap_or_default())
+        boot::from_chip(found.and_then(Result::ok), &versions.unwrap_or_default(), ready)
     }
 
     /// The clocks the registers give now, to every block and the core, where they differ.

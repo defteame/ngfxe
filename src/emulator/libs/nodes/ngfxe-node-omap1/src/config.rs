@@ -35,6 +35,9 @@ pub struct Omap1Options {
     /// The node by itself, its board's links to the other node left out: nothing holds it in reset, nothing hears it.
     /// So a medium is laid ([`crate::flash_host`]).
     pub alone: bool,
+    /// The start in the boot block's place says that it is ready to receive as soon as it has set its line to the modem
+    /// up, as the boot block must have done; without it only once its first status is out ([`crate::boot`]).
+    pub ready: bool,
 }
 
 impl Default for Omap1Options {
@@ -46,6 +49,7 @@ impl Default for Omap1Options {
             start: None,
             camera: Some(Scene::Pattern),
             alone: false,
+            ready: false,
         }
     }
 }
