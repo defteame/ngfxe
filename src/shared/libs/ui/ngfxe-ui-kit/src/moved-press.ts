@@ -14,6 +14,10 @@ import { byFinger, byNoPointer, SLOP_PX } from "./tap";
 /** What acts on a click. A field isn't one: it has the keyboard from the press's down. */
 const CONTROL = 'button, a[href], summary, label, [role="button"], [role="option"], [role="menuitem"]';
 
+/** How long after the window's new size the page may still move a control for it, ms: the field being typed in comes into
+ *  view later than the keyboard does, by half a second and more on a slow device. */
+const SETTLES_MS = 1000;
+
 interface Press {
   control: HTMLElement | SVGElement;
   finger: boolean;
@@ -22,6 +26,8 @@ interface Press {
   y: number;
   width: number;
   height: number;
+  /** The window had just taken that size. */
+  settling: boolean;
 }
 
 /** Whether a point of the page is on the control. */
@@ -35,7 +41,7 @@ function on(control: Element, x: number, y: number): boolean {
 function astray(p: Press, e: MouseEvent, win: Window): boolean {
   if (!(e.target instanceof Node) || p.control.contains(e.target)) return false;
   const size = windowSize(win);
-  if (size.width === p.width && size.height === p.height) return false;
+  if (!p.settling && size.width === p.width && size.height === p.height) return false;
   const at = pointOf(e);
   if (Math.hypot(at.x - p.x, at.y - p.y) > SLOP_PX) return false;
   return p.control.isConnected && !p.control.matches(":disabled") && !on(p.control, p.x, p.y);
@@ -45,12 +51,17 @@ function astray(p: Press, e: MouseEvent, win: Window): boolean {
  *  which a click tells nothing. Returns the rule's removal. */
 export function keepPresses(besides: string, win: Window = window): () => void {
   let press: Press | null = null;
+  let sized = Number.NEGATIVE_INFINITY;
+  const resize = () => {
+    sized = win.performance.now();
+  };
   const down = (e: PointerEvent) => {
     press = null;
     if (e.button !== 0 || !e.isPrimary || !(e.target instanceof Element)) return;
     const control = e.target.closest<HTMLElement | SVGElement>(CONTROL);
     if (control === null || control.matches(besides)) return;
-    press = { control, finger: byFinger(e), ...pointOf(e), ...windowSize(win) };
+    const settling = win.performance.now() - sized < SETTLES_MS;
+    press = { control, finger: byFinger(e), ...pointOf(e), ...windowSize(win), settling };
   };
   const cancel = () => {
     press = null;
@@ -74,12 +85,14 @@ export function keepPresses(besides: string, win: Window = window): () => void {
     stop(e);
     p.control.dispatchEvent(new PointerEvent("click", e));
   };
+  win.addEventListener("resize", resize);
   win.addEventListener("pointerdown", down, true);
   win.addEventListener("pointercancel", cancel, true);
   win.addEventListener("mousedown", mouse, true);
   win.addEventListener("mouseup", mouse, true);
   win.addEventListener("click", click, true);
   return () => {
+    win.removeEventListener("resize", resize);
     win.removeEventListener("pointerdown", down, true);
     win.removeEventListener("pointercancel", cancel, true);
     win.removeEventListener("mousedown", mouse, true);

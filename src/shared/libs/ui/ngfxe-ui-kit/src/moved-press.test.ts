@@ -105,6 +105,17 @@ describe("a press as the keyboard comes or goes", () => {
     expect(document.activeElement).toBe(save);
   });
 
+  it("counts also where the page moves the button only a while after the window's new size", () => {
+    const save = put("save", 518);
+    height(580);
+    window.dispatchEvent(new Event("resize"));
+    down(save, 530);
+    stand(save, 402);
+    click(document.body, 530);
+    expect(acted).toEqual(["save"]);
+    expect(heard).toEqual(["save"]);
+  });
+
   it("counts for the mouse too, whose click then comes to what holds both", () => {
     height(580);
     const save = put("save", 402);
@@ -171,6 +182,19 @@ describe("everything else stays the browser's", () => {
     down(row, 530, { pointerType: "mouse" });
     stand(row, 402);
     click(document.body, 530, { pointerType: "mouse" });
+    expect(acted).toEqual([]);
+  });
+
+  it("so does one that scrolls long after the keyboard came", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    const row = put("row", 518);
+    height(580);
+    window.dispatchEvent(new Event("resize"));
+    now.mockReturnValue(1500);
+    down(row, 530);
+    stand(row, 402);
+    click(document.body, 530);
+    now.mockRestore();
     expect(acted).toEqual([]);
   });
 
