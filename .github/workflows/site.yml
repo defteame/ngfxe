@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: MPL-2.0
+# site: on a `site-v*` tag, which only maintainers can push (a ruleset): prod's landing page alone, built from the tagged
+# commit and deployed to its Worker, between two releases. Nothing else of prod changes: no app, no gateway, no
+# catalogue, no GitHub Release. `release` starts on `v*` tags alone, so never on this one.
+# The commit must be main's, and its runs there must all be green, dev's among them: dev has deployed what it changed
+# (deploy/release/main-green.mjs). The page is built and deployed as the release does it, step for step (`deploy check`
+# holds the two jobs to release.yml's): the build holds no secret, the deploy holds its download to the SHA-256 the
+# build gave as an output, then runs the pinned wrangler with prod's Workers token in the environment `release`. One
+# group with `release`: the two never deploy at once. Off until vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
+name: site
+
+on:
+  push:
+    tags:
+      - site-v*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checked:
+    name: a green commit of main
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the tagged commit is main's, and every run of it there is green, dev's among them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "the tagged commit $GITHUB_SHA is not on main: tag one that is" >&2
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&branch=main&event=push&per_page=100" \
+            > "$RUNNER_TEMP/runs.json"
+          node deploy/release/main-green.mjs "$RUNNER_TEMP/runs.json" "$GITHUB_SHA"
+
+  site-build:
+    needs: checked
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      # the site's SHA-256 (.github/scripts/tree-sha256.sh): the deploy job holds its download to it first
+      site: ${{ steps.site.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: the site, built from the tag for prod (its buttons from deploy/env/prod.json), the default UI theme alone, and its SHA-256, this job's output
+        id: site
+        env:
+          NGFXE_ENV: prod
+          NGFXE_UI_THEMES: default
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build -w ngfxe-site
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R src/site/apps/ngfxe-site/dist "$RUNNER_TEMP/site/site"
+          cp deploy/workers/site/_headers "$RUNNER_TEMP/site/site/_headers"
+          cp deploy/workers/site/wrangler.jsonc "$RUNNER_TEMP/site/"
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/site")
+          echo "the landing site: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-prod
+          path: ${{ runner.temp }}/site
+          retention-days: 7
+
+  site:
+    name: site deploy
+    needs: site-build
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-prod
+          path: ${{ runner.temp }}/site
+      - name: the site as site-build made it (its SHA-256, that job's output)
+        env:
+          SITE_SHA256: ${{ needs.site-build.outputs.site }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/site" "$SITE_SHA256"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: wrangler, pinned with its whole tree
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
+      - name: deployed to prod's site Worker (its token)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER: ${{ vars.NGFXE_SITE_WORKER }}
+        run: deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site/wrangler.jsonc" --name "$WORKER"

@@ -117,6 +117,8 @@ git tag -a vX.Y.Z -m "ngfxe X.Y.Z" COMMIT
 git push origin vX.Y.Z
 ```
 
+`site-v*` tags are not releases. They deploy [the landing page alone](#the-landing-page-alone).
+
 ## What the workflow does
 
 Its jobs, in the order they wait on each other:
@@ -177,8 +179,8 @@ Its jobs, in the order they wait on each other:
 
 Notes:
 
-- Jobs that hold a deployment's secret run in the `release` environment, whose secrets reach `v*` tags alone. Where
-  that environment names reviewers, these jobs wait for one of them.
+- Jobs that hold a deployment's secret run in the `release` environment, whose secrets reach `v*` and `site-v*` tags
+  alone. Where that environment names reviewers, these jobs wait for one of them.
 - `gateway publish` (held by the publish guard) and `github release` run outside `release`, with the run's own token.
   So a reviewer of `release` never holds the gateway back.
 
@@ -195,6 +197,37 @@ it serves only a cause outside that commit (a service, a setting).
   - Never re-run the whole run. It would publish the gateway's image again at the same version, with another digest.
 - Where the cause is in the tagged commit itself, it is fixed on `main` and released under the next patch's tag,
   `vX.Y.(Z+1)`. Until then prod keeps what this run deployed.
+
+## The landing page alone
+
+Between two releases, a tag `site-v*` deploys prod's landing page from a commit of `main`. Nothing else of prod changes:
+not the app, the gateway or the catalogue. No GitHub Release is made, and the latest one stays the latest. Pushing the
+tag starts [`site.yml`](../../.github/workflows/site.yml), and never `release.yml`, which `v*` tags alone start.
+
+1. The page is right on dev. Dev builds and deploys it from every push to `main` that touches it.
+2. The commit is the head of a push to `main`, and its runs there are green, dev's among them.
+3. Tag it, and push that tag alone. Name it after the newest release, with a number from the second on
+   (`site-vX.Y.Z-2`). Only the maintainers can push it, as with `v*`:
+
+   ```sh
+   git tag -a site-vX.Y.Z -m "ngfxe.com after X.Y.Z" COMMIT
+   git push origin site-vX.Y.Z
+   ```
+
+Its jobs wait on each other:
+
+1. *A green commit of main* (`checked`) stops the run where step 2 doesn't hold, and says why
+   (`deploy/release/main-green.mjs`).
+2. `site-build` and `site deploy` are the release's own two jobs, step for step. `cargo xtask deploy check` fails where
+   they differ.
+
+It waits for a release that still runs, and a release waits for it. Where it fails, prod keeps the page it had.
+
+To check it, open [ngfxe.com](https://ngfxe.com) in a browser that holds no cookie of the site, and follow its download
+links.
+
+To go back, revert the page's change on `main` and tag that commit as above. Any later release deploys the page of its
+own commit where the page changed since the release before it.
 
 ## Checking the release
 

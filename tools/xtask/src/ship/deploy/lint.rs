@@ -27,6 +27,9 @@
 //!   that job holds its Argo CD and Access tokens alone, writes nothing, builds nothing and uses only checkout.
 //! - The desktop programs are built one way ([`desktop_builds_apart`]): by the release, and ahead of its tag by
 //!   `desktop.yml`, on the same runner, by the same action, with an xtask made by the same job.
+//! - The landing page is built and deployed one way ([`site_jobs_apart`]): by the release, and between two releases by
+//!   `site.yml`, whose jobs take the same steps. `site.yml` and the release are started by tags that can't be mistaken
+//!   for each other, and never deploy at once.
 //! - Clean logs, which are public: no `vars.CLOUDFLARE_ACCOUNT_ID`; a presigned link masked; no remote log printed
 //!   ([`REMOTE_LOGS`]); artifacts kept seven days at most but [`LONG_ARTIFACTS`], none of installers or firmware.
 //! - A submodule's own workflows: `permissions: {}`, guarded jobs, no action but the App token's, no build tool, no
@@ -233,6 +236,9 @@ pub(crate) fn workflows(root: &Path, r: &mut Report) -> Result<usize> {
     for why in desktop_builds_apart(&read("release.yml"), &read("desktop.yml")) {
         r.fail(why);
     }
+    for why in site_jobs_apart(&read("release.yml"), &read("site.yml")) {
+        r.fail(why);
+    }
     // the workflows' own composite actions: each action they use pinned by its commit too
     let actions = root.join(".github/actions");
     if actions.is_dir() {
@@ -315,6 +321,47 @@ pub(crate) fn desktop_builds_apart(release: &str, ahead: &str) -> Vec<String> {
                 ".github/workflows/{file}: builds the desktop programs beside `{DESKTOP_ACTION}`"
             ));
         }
+    }
+    why
+}
+
+/// Where the landing page's deploy on its own (`alone`, site.yml's) differs from the release's (`release`,
+/// release.yml's), each in words: the jobs `site-build` and `site` from their `runs-on` on, the tags that start each
+/// workflow, and the group that keeps the two from running at once.
+pub(crate) fn site_jobs_apart(release: &str, alone: &str) -> Vec<String> {
+    let mut why = Vec::new();
+    for job in ["site-build", "site"] {
+        let steps = |text: &str| -> Vec<String> {
+            job_lines(text, job)
+                .into_iter()
+                .skip_while(|l| !l.starts_with("    runs-on:"))
+                .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+                .map(str::to_owned)
+                .collect()
+        };
+        if steps(release).is_empty() || steps(release) != steps(alone) {
+            why.push(format!(
+                "release.yml and site.yml differ in their job `{job}`: both deploy prod's landing page"
+            ));
+        }
+    }
+    let block = |text: &str, head: &str| -> Vec<String> {
+        text.lines()
+            .skip_while(|l| *l != head)
+            .skip(1)
+            .take_while(|l| l.starts_with("  "))
+            .map(|l| l.trim().to_owned())
+            .collect()
+    };
+    for (file, text, tag) in [("release.yml", release, "v*"), ("site.yml", alone, "site-v*")] {
+        let on = block(text, "on:");
+        if on != ["push:", "tags:", &format!("- {tag}")] {
+            why.push(format!(".github/workflows/{file}: started by `{tag}` tags alone"));
+        }
+    }
+    let group = block(release, "concurrency:");
+    if group.is_empty() || group != block(alone, "concurrency:") {
+        why.push("release.yml and site.yml are of one `concurrency` group: both deploy to prod".to_owned());
     }
     why
 }
@@ -1400,6 +1447,34 @@ mod tests {
         assert_eq!(apart(&format!("{ahead}{beside}")), 1);
         // no such workflow, or none of its jobs
         assert_eq!(apart(""), 4);
+    }
+
+    /// The tree's own two deploys of the landing page are alike, and each way apart is told.
+    #[test]
+    fn the_landing_page_is_deployed_one_way() {
+        let root = crate::util::tree::repo_root();
+        let read = |p: &str| std::fs::read_to_string(root.join(".github/workflows").join(p)).unwrap();
+        let (release, alone) = (read("release.yml"), read("site.yml"));
+        assert_eq!(site_jobs_apart(&release, &alone), Vec::<String>::new());
+        for (is, was) in [
+            // the build's, the deploy's
+            ("NGFXE_ENV: prod", "NGFXE_ENV: dev"),
+            (
+                "run: .github/scripts/tree-sha256.sh \"$RUNNER_TEMP/site\" \"$SITE_SHA256\"",
+                "run: true",
+            ),
+            ("environment: release", "environment: dev"),
+            // its tag, and the group
+            ("      - site-v*", "      - v*"),
+            ("  group: release", "  group: site"),
+        ] {
+            assert!(alone.contains(is), "{is}");
+            assert_eq!(site_jobs_apart(&release, &alone.replace(is, was)).len(), 1, "{was}");
+        }
+        // a release on the page's tag too; no such workflow, or none of its jobs
+        let both = release.replacen("      - v*\n", "      - v*\n      - site-v*\n", 1);
+        assert_eq!(site_jobs_apart(&both, &alone).len(), 1);
+        assert_eq!(site_jobs_apart(&release, "").len(), 4);
     }
 
     #[test]
