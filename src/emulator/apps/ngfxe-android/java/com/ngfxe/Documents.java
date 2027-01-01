@@ -32,8 +32,8 @@ import java.util.concurrent.Executors;
 
 /**
  * The core's file dialogs, by Android's own pickers. The core reads and writes by path, and what a person picks here is
- * no path: a picked document is copied into a folder of the app's first, and what the core writes for the person goes
- * there before it goes into the document they chose. The app asks for no right to the device's files.
+ * no path: a picked document is copied into the app's cache first, and what the core writes for the person goes into a
+ * folder of the app's before it goes into the document they chose. The app asks for no right to the device's files.
  */
 final class Documents implements Core.Files {
   /** The first request code of ours; a question's number is added to it. */
@@ -85,12 +85,13 @@ final class Documents implements Core.Files {
 
   Documents(Activity window) {
     this.window = window;
-    // not in the cache: Android clears that when the device is short of room, a file on its way with it
-    File all = new File(window.getNoBackupFilesDir(), "documents");
-    in = new File(all, "in");
-    out = new File(all, "out");
+    // Android clears the cache when the device is short of room: right for copies the core has read, not for a file on
+    // its way to the person
+    in = new File(window.getCacheDir(), "documents");
+    out = new File(window.getNoBackupFilesDir(), "documents");
     if (!cleared) {
-      Sounds.delete(all);
+      Sounds.delete(in);
+      Sounds.delete(out);
       COPIER.execute(
           () -> {
             String left = Places.left(window.getApplicationContext());

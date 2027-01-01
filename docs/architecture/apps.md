@@ -538,10 +538,10 @@ memory, or because the web view itself is updated), and the core is in the app's
   headphones hush the phone (`NativeCore::hush`): it goes on, unheard. `SoundRules` holds the rules, tested on a
   computer.
 - The core's file dialogs are Android's own pickers. What a person picks there has no path, so the shell's `Documents`
-  copies a picked document into a folder of the app's for the core, and shows how far it is, with a way to stop it,
-  where that takes a while. What the core writes for the person goes there first and then into the document or the
-  folder they chose (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). The folder is not in the app's cache:
-  Android clears that when the device is short of room. The app asks for no right to the device's files.
+  copies a picked document into the app's cache for the core, and shows how far it is, with a way to stop it, where
+  that takes a while. What the core writes for the person goes into a folder of the app's first and then into the
+  document or the folder they chose (`Dialogs::written`, `Dialogs::bring`; the shell's `Places`). That folder is not in
+  the cache: Android clears it when the device is short of room. The app asks for no right to the device's files.
 - On the way there, a file that is not whole is taken away when its copy fails or is stopped, and an empty document when
   nothing comes of it. A note is kept of each file on its way, and of a save of many (`CutShort`). If the app is ended
   in the middle, its next start takes the file away and says what to save again. A document that is replaced stays as

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The core's file dialogs as Android's own pickers. The core works with paths and Android with documents, so the
-//! shell stands between them: what a person picks is copied into a folder of the app's before the core hears of it, and
-//! what the core writes goes there first and then to where the person said.
+//! shell stands between them: what a person picks is copied into the app's cache before the core hears of it, and what
+//! the core writes goes into a folder of the app's first and then to where the person said.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
