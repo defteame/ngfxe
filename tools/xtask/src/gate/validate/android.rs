@@ -12,23 +12,17 @@ use std::path::Path;
 use anyhow::Result;
 
 use super::runner::{Outcome, command_step, report_step};
-use crate::ship::android::{build, setup, test};
+use crate::ship::android::{build, not_built_here, test};
 use crate::util::process::CARGO;
 
-/// Why nothing is compiled for Android on this machine, or none where it can be.
+/// Why a step is not due on this machine, or none where it is.
 fn not_here(root: &Path) -> Option<Outcome> {
-    not_due(setup::PINNED_HERE, || setup::missing(root))
+    not_due(not_built_here(root))
 }
 
-/// [`not_here`]'s rule: `pinned`, whether there are tools for this kind of machine; `missing`, what of them is not
-/// fetched yet.
-fn not_due(pinned: bool, missing: impl FnOnce() -> Result<Option<String>>) -> Option<Outcome> {
-    if !pinned {
-        return Some(Outcome::NotDue(String::from(
-            "the Android app is built on a Mac (arm64) or Linux (x86-64)",
-        )));
-    }
-    match missing() {
+/// [`not_here`]'s rule, from the reason nothing is compiled for Android.
+fn not_due(why: Result<Option<String>>) -> Option<Outcome> {
+    match why {
         Ok(why) => why.map(Outcome::NotDue),
         Err(e) => Some(Outcome::Fail(format!("{e:#}"))),
     }
@@ -59,15 +53,11 @@ mod tests {
 
     #[test]
     fn a_machine_without_the_tools_is_skipped_and_never_fails() {
-        let fetched = || Ok(None);
-        assert!(not_due(true, fetched).is_none());
-        assert!(matches!(not_due(false, fetched), Some(Outcome::NotDue(why)) if why.contains("a Mac")));
-        let none = || Ok(Some(String::from("no ndk")));
-        assert!(matches!(not_due(true, none), Some(Outcome::NotDue(why)) if why == "no ndk"));
+        assert!(not_due(Ok(None)).is_none());
+        let none = not_due(Ok(Some(String::from("no ndk"))));
+        assert!(matches!(none, Some(Outcome::NotDue(why)) if why == "no ndk"));
         // the pins themselves do not read: a fault of the tree's
-        assert!(matches!(
-            not_due(true, || anyhow::bail!("not a table")),
-            Some(Outcome::Fail(_))
-        ));
+        let fault = not_due(Err(anyhow::anyhow!("not a table")));
+        assert!(matches!(fault, Some(Outcome::Fail(_))));
     }
 }

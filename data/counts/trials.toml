@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # THE TRIALS the machine's code is counted in (`cargo xtask counts make`, tools/xtask/src/ship/counts/make.rs): what a
-# person does with each family of phones, so that the code it runs through is laid out as busy in the desktop app
-# (machine.counts beside this file). A part no trial reaches is compiled as if there were no counts.
+# person does with each family of phones, so that the code it runs through is laid out as busy in the apps
+# (machine.counts beside this file for Windows, android.counts for Android). A part no trial reaches is compiled as if
+# there were no counts.
 #
 # [[family]] -- phones whose counts are brought to one size, times `weight`, whatever the length of their trials.
 #   [[family.scenario]]  scenarios of tests/scenarios (`defs`) on `builds`, as `ngfxe scenario run` runs them, with its
@@ -13,9 +14,11 @@
 #                        `lid1` the lid); with `again` a second time, those speed switches on in its `modem` and its
 #                        `engine`: once as an app runs it on one thread, once as the desktop app does, each of its sound
 #                        processors on a processor core of its own
-#   [[family.scene]]     a phone in the desktop core's driver for `seconds` of its own time (`scene_speed`), with `keys`
+#   [[family.scene]]     a phone in the apps' driver for `seconds` of its own time (`scene_speed`), with `keys`
 #                        (as above, without the pen) and `calls` to it (`MS:NUMBER`): for the phones whose speed
 #                        switches the apps turn on, which `ngfxe run` leaves off
+#   [[family.device]]    the same on an Android device alone (`counts make --android`), in place of the scenarios, which
+#                        run in the repository
 
 [[family]]
 name = "upp"
@@ -90,6 +93,73 @@ names = [
   "radio",
   "sms-in",
 ]
+
+# the eleven phones on a device: started, a call taken
+[[family.device]]
+build = "nhl4jx-v0541"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "nhm7-v0620"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "npl5-v0317"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rh18-v0811"
+seconds = 35
+keys = ["21500:select:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rh19-v0631"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rh20-0634"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rh37-v0622"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rh64-v0702"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rm30-v0522"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rm37-0440"
+seconds = 35
+keys = ["21500:send:115"]
+calls = ["16000:+15550001"]
+
+[[family.device]]
+build = "rm4-v0811"
+seconds = 35
+keys = ["21500:select:115"]
+calls = ["16000:+15550001"]
 
 [[family]]
 name = "tiku"

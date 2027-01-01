@@ -55,17 +55,18 @@ Nothing is published to crates.io, so no crate's API is held stable for outside 
 <a id="toolchain"></a>A pinned toolchain. `rust-toolchain.toml` pins one exact stable Rust with its two WebAssembly
 targets, so every computer builds the same. The pin moves only in a change of its own, through the gate.
 
-<a id="counts"></a>The desktop app is laid out by counts. The compiler lays a program's busy parts together where it is
-told how often each part ran. `cargo xtask counts make` counts that in trials of every family of phones
-(`data/counts/trials.toml`) and writes the result beside them, as `machine.counts`, which the desktop programs are built
-with. A program does the same with and without the counts, only its speed differs. The file is made on Windows, the
-system the programs are released for, and names it. The compiler gives the same source another shape on each system, so
-a build for any other goes without the file and says so. The web modules are built without: a browser compiles and lays
-out their code itself, and measured they gain nothing. The file belongs to the pinned toolchain: a pin that moves needs
-new counts. A function changed since the trials is built as if there were no counts, and every build says how much still
-fits. The release's workflow builds with `--counts-required`: a program without the counts, or whose busy function has
-lost its own, fails there. The gate's long tier fails before that for a file that no longer fits, and no other build
-fails for the counts.
+<a id="counts"></a>The desktop app and the Android app are laid out by counts. The compiler lays a program's busy parts
+together where it is told how often each part ran. `cargo xtask counts make` counts that in trials of every family of
+phones (`data/counts/trials.toml`) and writes the result beside them. A program does the same with and without the
+counts, only its speed differs. The compiler gives the same source another shape on each system, so each has a file of
+its own: `machine.counts`, made on Windows, for the desktop programs, and `android.counts`, made on an Android device
+(`--android`), for the app's library. A build for any other system goes without and says so. The web modules are built
+without: a browser compiles and lays out their code itself, and measured they gain nothing. A file holds the functions'
+names, as the compiler writes them, and numbers, nothing of a phone and no path. It belongs to the pinned toolchain: a
+pin that moves needs new counts. A function changed since the trials is built as if there were no counts, and every
+build says how much still fits. The release's workflow builds with `--counts-required`: a program without the counts, or
+whose busy function has lost its own, fails there. The gate's long tier fails before that for a file that no longer fits
+(the desktop's on Windows, Android's where the Android app's tools are), and no other build fails for the counts.
 
 <a id="naming"></a>Measured names first. A name the firmware or Nokia's documents supply wins. An inferred name says
 so where it is defined, so a reader knows which names to trust. One meaning per word

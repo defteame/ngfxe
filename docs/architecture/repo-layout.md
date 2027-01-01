@@ -165,7 +165,7 @@ items by these paths:
 | [`README.md`](../../README.md) | the front page: what ngfxe is, how to build, run and validate it |
 | [`SECURITY.md`](../../SECURITY.md) | how to report a vulnerability, and how a rights holder asks for a file's removal |
 | [`clippy.toml`](../../clippy.toml) | clippy's workspace settings (copies for the host-touching crates: `cargo xtask clippy-conf`) |
-| [`data/`](../../data/) | the standard licence texts the third-party notices quote, and the counts the desktop app is laid out by (below) |
+| [`data/`](../../data/) | the standard licence texts the third-party notices quote, and the counts the apps are laid out by (below) |
 | [`deny.toml`](../../deny.toml) | `cargo deny`'s third-party rules: licences, bans of outside crates, advisories, sources |
 | [`deploy/`](../../deploy/) | the ways to run ngfxe (the gateway's chart, the local stack, the app's environments) and ngfxe's own hosting and its workflows' steps (below) |
 | [`docs/`](../../docs/) | the documentation (below) |
@@ -296,7 +296,7 @@ The code has a folder per section of xtask's usage, and a module of one command 
 <!-- @generated begin data: `cargo xtask gen crates` -->
 | Entry | What it is |
 |---|---|
-| [`counts/`](../../data/counts/) | how often each part of the machine's code ran in trials of every phone (`machine.counts`, `cargo xtask counts make`): the desktop app is laid out by it; and the trials (`trials.toml`) |
+| [`counts/`](../../data/counts/) | how often each part of the machine's code ran in trials of every phone (`cargo xtask counts make`): the desktop app is laid out by `machine.counts`, the Android app by `android.counts`; and the trials (`trials.toml`) |
 | [`licences/`](../../data/licences/) | the standard licence texts the third-party notices quote, as their authors wrote them: xtask's notices (the programs' Rust half) and every page's build (`@ngfxe/ui-kit`'s) |
 <!-- @generated end data -->
 
@@ -889,7 +889,7 @@ Test support: `ngfxe-testkit` for both tracks, `ngfxe-emu-testkit` for the emula
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-tests`](../../tests/) | `dev` · dev | 12.1k | Trials across crates or with firmware, and their shared library: the build table, a die or its loud skip, the rigs | app-driver, app-factory, app-model, app-proto, args, assembly, bts, bytes, c55x-kit, card, catalogue, cli, content, cpu-c55x, desc, digest, dsp, dsp-hle-mdi, emu-bus, emu-core, emu-factory, emu-instruments, emu-machine, emu-proto, emu-script, emu-session, emu-state, fw-core, fw-facade, fw-host, fw-mcu, fw-media, gsm, host, host-fetch, hostlink, images, images-publish, ip-lead3, ip-upp, ipnet, isa-c55x, mdi, media, node-upp, node-wd2 (opt.), part-audio, part-display, pc, pc-tcp, scenarios, site-policy, skin, sounds, syncml, testkit, trial-builds, vnet; (dev) app-files, app-shell, c55x-ref, cpu-arm, device-bench, emu-spec, emu-testkit, fmt-archive, fmt-dp, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-analyze, fw-cli, fw-codec, fw-crypt, fw-kb, fw-write, ip-tiku, ip-wd2, node-tiku, parity, part-input, part-mem, part-rf, part-trace, part-wireless, parts, phonet, pmic-uem, signing, subsys-lead3, um, xlat, xlat-c55x, xlat-native, xlat-testkit, xlat-wasm | `wd2` 2.6k |
-| [`xtask`](../../tools/xtask/) | `dev` · dev | 67.7k | The gate and the developer commands of the ngfxe workspace | app-model, bytes, catalog-facts, catalogue, desc, digest, emu-proto, fw-core, fw-kb, host, images, images-publish, registry, signing, site-policy, skin, sounds, testkit, update, ws, yaml, zip | `checks` 18.2k, `gen` 12.8k, `ship` 11.4k, `gate` 7.3k |
+| [`xtask`](../../tools/xtask/) | `dev` · dev | 90.3k | The gate and the developer commands of the ngfxe workspace | app-model, bytes, catalog-facts, catalogue, desc, digest, emu-proto, fw-core, fw-kb, host, images, images-publish, registry, signing, site-policy, skin, sounds, testkit, update, ws, yaml, zip | `checks` 18.2k, `gen` 12.8k, `ship` 11.4k, `gate` 7.3k |
 <!-- @generated end crates -->
 
 ## xtask's commands

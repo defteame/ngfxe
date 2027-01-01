@@ -2,20 +2,26 @@
 
 //! `counts`: the counts made anew (`make`), and what a build by hand needs to be laid out by them (`lay`).
 //!
-//! `make` builds the command line, the bench and the desktop core's driver with the compiler's counters in them
-//! (`-Cprofile-generate`) as the desktop's programs are built, and runs the trials of [`TRIALS`] on them: each family of
-//! phones apart, so that each has the weight the list gives it and none is laid aside as cold because another ran longer.
-//! `llvm-profdata` (`rustup component add llvm-tools`) reads what they counted. Stopped, it leaves its programs for the
-//! next run.
+//! `make` builds the command line, the bench and the apps' driver with the compiler's counters in them
+//! (`-Cprofile-generate`) as the programs of this system are built, and runs the trials of [`TRIALS`] on them: each
+//! family of phones apart, so that each has the weight the list gives it and none is laid aside as cold because another
+//! ran longer. `llvm-profdata` (`rustup component add llvm-tools`) reads what they counted. Stopped, it leaves its
+//! programs for the next run.
+//!
+//! `make --android DEVICE` makes those of the Android app: the programs are built for Android here and the trials run on
+//! the device ([`device`]), without the command line and its scenarios.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
+use super::device::{self, Device};
 use super::profdata::Records;
-use super::{COUNTING, Counts, FILE, Laid, NONE, PROBE, Rustc, names, numbered};
+use super::{ANDROID, COUNTING, Counts, Laid, NONE, PROBE, Rustc, System, names, numbered};
 use crate::util::process::{cargo, clean};
 use crate::util::report::Print as _;
 use crate::util::tools::exe;
@@ -24,17 +30,21 @@ use crate::util::workspace;
 /// What runs, from the repository's root.
 const TRIALS: &str = "data/counts/trials.toml";
 
-/// The profile of what is counted: a panic unwinds, as in the desktop's programs.
-const PROFILE: &str = "desktop";
-
-/// What runs the trials: the command line the scenarios, the bench the phones of two nodes, the desktop core's driver
-/// the phones whose speed switches the apps turn on. Each with its packages and features for Cargo and its folder.
+/// What runs the trials: the command line the scenarios, the bench the phones of two nodes, the apps' driver the phones
+/// whose speed switches the apps turn on. Each with its packages and features for Cargo and its folder. Each holds every
+/// family, as the apps do: a function over every kind of phone has another form with fewer.
 const PROGRAMS: [(&str, &[&str], &str); 3] = [
     ("ngfxe", &OF_BOTH, ""),
     ("ngfxe-bench", &OF_BOTH, ""),
     (
         "scene_speed",
-        &["-p", "ngfxe-app-driver", "--features", "native,tiku,wd2", "--example"],
+        &[
+            "-p",
+            "ngfxe-app-driver",
+            "--features",
+            "native,tiku,wd2,upp-omap1",
+            "--example",
+        ],
         "examples",
     ),
 ];
@@ -47,6 +57,9 @@ const OF_BOTH: [&str; 7] = [
     "ngfxe-cli/tiku,ngfxe-cli/wd2,ngfxe-cli/upp-omap1,ngfxe-bench/upp-omap1",
     "--bin",
 ];
+
+/// The trials at once on a device where `--jobs` names no number: a virtual one has four processor cores.
+const AT_ONCE: usize = 6;
 
 /// The machine's steps in a millisecond of the phone's time.
 const STEPS_A_MS: u64 = 26_000;
@@ -72,6 +85,9 @@ struct Family {
     phone: Vec<Phone>,
     #[serde(default)]
     scene: Vec<Scene>,
+    /// On an Android device, in place of the scenarios.
+    #[serde(default)]
+    device: Vec<Scene>,
 }
 
 /// Scenarios of `ngfxe scenario run` on builds.
@@ -104,7 +120,7 @@ struct Switches {
     engine: String,
 }
 
-/// A phone in the desktop core's driver (`ngfxe-app-driver`'s `scene_speed`), its speed switches as the apps set them:
+/// A phone in the apps' driver (`ngfxe-app-driver`'s `scene_speed`), its speed switches as the apps set them:
 /// its first seconds, with keys pressed and calls to it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -116,7 +132,7 @@ struct Scene {
     calls: Vec<String>,
 }
 
-/// `counts make [--jobs N] | check [--built] | lay [TARGET]`.
+/// `counts make [--jobs N] [--android DEVICE] | check [--built] | lay [TARGET]`.
 ///
 /// # Errors
 ///
@@ -125,14 +141,15 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     let mut words = rest.iter().map(String::as_str);
     match words.next() {
         Some("make") => {
-            let mut jobs = None;
+            let (mut jobs, mut on) = (None, None);
             while let Some(w) = words.next() {
                 match (w, words.next()) {
-                    ("--jobs", Some(n)) => jobs = Some(n.to_owned()),
-                    _ => bail!("counts make [--jobs N]"),
+                    ("--jobs", Some(n)) => jobs = Some(n.parse().context("counts make: --jobs N, a number")?),
+                    ("--android", Some(d)) => on = Some(d),
+                    _ => bail!("counts make [--jobs N] [--android DEVICE]"),
                 }
             }
-            make(root, jobs.as_deref())?;
+            make(root, jobs, on)?;
             Ok(true)
         }
         Some("check") => match words.next() {
@@ -141,7 +158,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             Some(_) => bail!("counts check [--built]"),
         },
         Some("lay") => lay(root, words.next()),
-        _ => bail!("counts make [--jobs N] | check [--built] | lay [TARGET]"),
+        _ => bail!("counts make [--jobs N] [--android DEVICE] | check [--built] | lay [TARGET]"),
     }
 }
 
@@ -158,12 +175,19 @@ fn lay(root: &Path, target: Option<&str>) -> Result<bool> {
     Ok(true)
 }
 
-fn make(root: &Path, jobs: Option<&str>) -> Result<()> {
+fn make(root: &Path, jobs: Option<usize>, on: Option<&str>) -> Result<()> {
     let text = std::fs::read_to_string(root.join(TRIALS)).with_context(|| format!("cannot read {TRIALS}"))?;
     let trials: Trials = toml::from_str(&text).with_context(|| format!("{TRIALS} does not parse"))?;
     let rustc = Rustc::here(root)?;
     let reader = rustc.profdata()?;
-    let work = workspace::target_dir(root)?.join("counts").join("make");
+    let system = match on {
+        Some(_) => &ANDROID,
+        None => System::of(&rustc.host).map_err(|why| anyhow::anyhow!("counts: {why}"))?,
+    };
+    let work = workspace::target_dir(root)?
+        .join("counts")
+        .join("make")
+        .join(system.target);
     let raws = work.join("raw");
     if raws.exists() {
         std::fs::remove_dir_all(&raws).with_context(|| format!("cannot empty {}", raws.display()))?;
@@ -172,40 +196,69 @@ fn make(root: &Path, jobs: Option<&str>) -> Result<()> {
     let dies = ngfxe_host::roots::cache()
         .map_err(|_| anyhow::anyhow!("no cache with the phones' images: set NGFXE_CACHE"))?
         .join("dies");
-    let programs = counting(root, &work)?;
-    println!("counts: the trials");
+    // looked for before the programs are built, which takes minutes
+    let place = on.map(Device::new).transpose()?;
+    let programs = counting(root, &work, system)?;
     // a phone by itself takes its time on one processor: each beside the scenarios, which share the others
     let (mut phones, mut scenarios) = (Vec::new(), Vec::new());
     for f in &trials.family {
         let dir = |what: &str, n: usize| raws.join(&f.name).join(format!("{what}-{n}"));
         for p in &f.phone {
             for with in std::iter::once(None).chain(p.again.as_ref().map(Some)) {
-                let mut c = phone(&programs[1], p, with, &dies)?;
-                c.stdout(Stdio::null());
-                phones.push((c, dir("phone", phones.len())));
+                phones.push((phone(&programs[1], p, with, &dies)?, dir("phone", phones.len())));
             }
         }
-        for s in &f.scene {
-            let mut c = scene(root, &programs[2], s, &dies)?;
-            c.stdout(Stdio::null());
-            phones.push((c, dir("scene", phones.len())));
+        let more = place.iter().flat_map(|_| &f.device);
+        for s in f.scene.iter().chain(more) {
+            phones.push((scene(root, &programs[2], s, &dies)?, dir("scene", phones.len())));
         }
-        for s in &f.scenario {
+        for s in f.scenario.iter().filter(|_| place.is_none()) {
             scenarios.push((scenario(root, &programs[0], s, jobs), dir("scenarios", scenarios.len())));
         }
     }
+    if let Some(d) = &place {
+        println!("counts: the programs and the phones' images to the device");
+        for p in programs.iter().filter(|p| p.is_file()) {
+            d.bring(p, "programs")?;
+        }
+        d.bring(&root.join("modules").join("ngfxe-assets").join("sounds"), "programs")?;
+        let images: BTreeSet<PathBuf> = phones.iter().filter_map(|(c, _)| device::images(c, &dies)).collect();
+        for image in images {
+            let build = image.parent().and_then(Path::file_name).and_then(|n| n.to_str());
+            d.bring(&image, &format!("dies/{}", build.context("an image has no build")?))?;
+        }
+    }
+    println!("counts: the trials");
+    let at_once = match &place {
+        Some(_) => jobs.unwrap_or(AT_ONCE).min(phones.len()),
+        None => phones.len(),
+    };
+    let phones = Mutex::new(phones.into_iter());
+    let next = || phones.lock().unwrap_or_else(PoisonError::into_inner).next();
+    let by_itself = || -> Result<()> {
+        while let Some((mut c, dir)) = next() {
+            let st = match &place {
+                Some(d) => d.run(&c, &dies, &raws, &dir)?,
+                None => run(c.stdout(Stdio::null()), &dir)?,
+            };
+            counted(st, &dir)?;
+        }
+        Ok(())
+    };
     std::thread::scope(|on| -> Result<()> {
-        let beside: Vec<_> = phones
+        let beside: Vec<_> = (0..at_once).map(|_| on.spawn(by_itself)).collect();
+        let done = scenarios
             .into_iter()
-            .map(|(c, dir)| on.spawn(move || run(c, &dir)))
-            .collect();
-        let done = scenarios.into_iter().try_for_each(|(c, dir)| run(c, &dir));
+            .try_for_each(|(mut c, dir)| counted(run(&mut c, &dir)?, &dir));
         for b in beside {
             b.join().map_err(|_| anyhow::anyhow!("a trial's thread ended"))??;
         }
         done
     })?;
-    let std = rustc.library(&rustc.host)?;
+    if let Some(d) = &place {
+        d.done()?;
+    }
+    let std = rustc.library(system.target)?;
     let put = |k: &str, old: &str| (std.get(k).map(String::as_str) == Some(old)).then(|| NONE.to_owned());
     let mut records = Records::new();
     for f in &trials.family {
@@ -227,58 +280,71 @@ fn make(root: &Path, jobs: Option<&str>) -> Result<()> {
     }
     records.values_mut().for_each(|forms| forms.sort_by_key(|(h, _)| *h));
     let counts = Counts {
-        target: rustc.host.clone(),
+        system,
         compiler: rustc.version.clone(),
         number: rustc.number(PROBE.0, PROBE.1)?,
         records,
     };
     let text = counts.text();
-    std::fs::write(root.join(FILE), &text).with_context(|| format!("cannot write {FILE}"))?;
-    println!("counts: {FILE}: {} functions, {} B", counts.records.len(), text.len());
+    // as it will be read: a name that is none of the compiler's ends here
+    Counts::parse(&text, system)?;
+    let file = system.file;
+    std::fs::write(root.join(file), &text).with_context(|| format!("cannot write {file}"))?;
+    println!("counts: {file}: {} functions, {} B", counts.records.len(), text.len());
     std::fs::remove_dir_all(&work).with_context(|| format!("cannot remove {}", work.display()))
 }
 
-/// The [`PROGRAMS`] with counters in them, of every family.
-fn counting(root: &Path, work: &Path) -> Result<[PathBuf; 3]> {
-    let built = work.join("target");
-    let apart = work.join("apart");
+/// The [`PROGRAMS`] for `system` with counters in them. No scenario runs on an Android device: the command line isn't
+/// built for one.
+fn counting(root: &Path, work: &Path, system: &System) -> Result<[PathBuf; 3]> {
+    let (built, apart) = (work.join("target"), work.join("apart"));
     std::fs::create_dir_all(&apart).with_context(|| format!("cannot create {}", apart.display()))?;
-    for (program, of, _) in PROGRAMS {
-        let mut c = with_counters(root, &built, of, program);
+    let android = system.target == ANDROID.target;
+    for (program, of, _) in PROGRAMS.into_iter().skip(usize::from(android)) {
+        let c = match android {
+            true => crate::ship::android::build::cargo_for(root)?,
+            false => cargo(),
+        };
+        let mut c = with_counters(c, system, root, &built, of, program);
         numbered(&mut c, &apart)?;
         if !c.status().context("cannot run cargo")?.success() {
             bail!("counts: `{program}` did not build with counters");
         }
     }
-    Ok(PROGRAMS.map(|(p, _, dir)| built.join(PROFILE).join(dir).join(exe(p))))
+    let to = built
+        .join(if android { system.target } else { "" })
+        .join(system.profile);
+    Ok(PROGRAMS.map(|(p, _, dir)| to.join(dir).join(exe(p))))
 }
 
-/// Cargo's build of one of the [`PROGRAMS`]. The compiler puts its counters into a crate before any of the program is
-/// optimised as one whole, which `desktop` asks for and which takes ten minutes and 7 GB a program: without it a function
-/// is counted in the same form.
-fn with_counters(root: &Path, built: &Path, of: &[&str], program: &str) -> Command {
-    let mut c = cargo();
+/// Cargo's build (`c`) of one of the [`PROGRAMS`] for `system`. The compiler puts its counters into a crate before any of
+/// the program is optimised as one whole, which the profile asks for and which takes ten minutes and 7 GB a program:
+/// without it a function is counted in the same form.
+fn with_counters(mut c: Command, system: &System, root: &Path, built: &Path, of: &[&str], program: &str) -> Command {
     c.current_dir(root)
-        .args(["build", "--locked", "--profile", PROFILE])
-        .args(of)
+        .args(["build", "--locked", "--profile", system.profile]);
+    if system.target == ANDROID.target {
+        c.args(["--target", system.target]);
+    }
+    c.args(of)
         .arg(program)
         .env("CARGO_TARGET_DIR", built)
         .env_remove("RUSTFLAGS")
         .env("CARGO_ENCODED_RUSTFLAGS", COUNTING);
     // the debug information, too: nothing here reads it, and it makes the link long
     for (what, put) in [("LTO", "off"), ("DEBUG", "false")] {
-        c.env(format!("CARGO_PROFILE_{}_{what}", PROFILE.to_uppercase()), put);
+        c.env(format!("CARGO_PROFILE_{}_{what}", system.profile.to_uppercase()), put);
     }
     c
 }
 
-fn scenario(root: &Path, ngfxe: &Path, s: &Scenario, jobs: Option<&str>) -> Command {
+fn scenario(root: &Path, ngfxe: &Path, s: &Scenario, jobs: Option<usize>) -> Command {
     let mut c = clean(ngfxe);
     c.current_dir(root)
         .args(["scenario", "run", "--defs"])
         .arg(root.join(&s.defs))
         .args(&s.options)
-        .args(jobs.map(|n| ["--jobs", n]).into_iter().flatten());
+        .args(jobs.iter().flat_map(|n| ["--jobs".to_owned(), n.to_string()]));
     for b in &s.builds {
         c.args(["--build", b]);
     }
@@ -363,12 +429,15 @@ fn pressed(keys: &[String]) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// Runs a trial, its counts into `dir`.
-fn run(mut c: Command, dir: &Path) -> Result<()> {
-    let st = c
-        .env("LLVM_PROFILE_FILE", dir.join("%m.profraw"))
+/// Runs a trial, its counts into `dir`. How it ended.
+fn run(c: &mut Command, dir: &Path) -> Result<ExitStatus> {
+    c.env("LLVM_PROFILE_FILE", dir.join("%m.profraw"))
         .status()
-        .with_context(|| format!("cannot run {}", c.get_program().display()))?;
+        .with_context(|| format!("cannot run {}", c.get_program().display()))
+}
+
+/// Whether the trial of `dir`, which ended with `st`, counted.
+fn counted(st: ExitStatus, dir: &Path) -> Result<()> {
     match st.code() {
         Some(0) => {}
         // a scenario that saw something else than its golden ran all the same: its counts are good
@@ -425,7 +494,10 @@ fn read(text: &str) -> Result<Vec<(String, u64, Vec<u64>)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{OF_BOTH, Phone, Scene, Switches, phone, pressed, read, scene, with_counters};
+    use super::{
+        OF_BOTH, PROGRAMS, Phone, Scene, Switches, TRIALS, Trials, phone, pressed, read, scene, with_counters,
+    };
+    use crate::ship::counts::{ANDROID, WINDOWS};
     use ngfxe_testkit::scratch::TempDir;
 
     #[test]
@@ -441,15 +513,50 @@ mod tests {
     }
 
     #[test]
-    fn a_program_with_counters_is_the_desktops_but_not_optimised_as_a_whole() {
+    fn a_program_with_counters_is_the_releases_but_not_optimised_as_a_whole() {
         let at = std::path::Path::new("built");
-        let c = with_counters(at, at, &OF_BOTH, "ngfxe");
-        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        assert!(args.windows(2).any(|w| w == ["--profile", "desktop"]), "{args:?}");
-        assert_eq!(args.last().map(String::as_str), Some("ngfxe"));
-        let put = |k: &str| c.get_envs().find(|(n, _)| *n == k).and_then(|(_, v)| v?.to_str());
-        assert_eq!(put("CARGO_PROFILE_DESKTOP_LTO"), Some("off"));
-        assert_eq!(put("CARGO_ENCODED_RUSTFLAGS"), Some("--cfg=ngfxe_counting"));
+        for (system, for_it, lto) in [
+            (&WINDOWS, None, "CARGO_PROFILE_DESKTOP_LTO"),
+            (&ANDROID, Some("aarch64-linux-android"), "CARGO_PROFILE_ANDROID_LTO"),
+        ] {
+            let c = with_counters(
+                crate::util::process::clean("a-cargo"),
+                system,
+                at,
+                at,
+                &OF_BOTH,
+                "ngfxe",
+            );
+            let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+            assert!(args.windows(2).any(|w| w == ["--profile", system.profile]), "{args:?}");
+            let target = args.iter().position(|a| a == "--target").map(|i| args[i + 1].as_str());
+            assert_eq!(target, for_it);
+            assert_eq!(args.last().map(String::as_str), Some("ngfxe"));
+            let put = |k: &str| c.get_envs().find(|(n, _)| *n == k).and_then(|(_, v)| v?.to_str());
+            assert_eq!(put(lto), Some("off"));
+            assert_eq!(put("CARGO_ENCODED_RUSTFLAGS"), Some("--cfg=ngfxe_counting"));
+        }
+        // each program with every family, as the apps have them
+        for (program, of, _) in PROGRAMS {
+            for family in crate::ship::desktop::FAMILIES.split(',') {
+                assert!(of.iter().any(|a| a.contains(family)), "{program}: {family}");
+            }
+        }
+    }
+
+    /// A device runs no scenario: each family has a trial of another kind for it, and no phone has two.
+    #[test]
+    fn each_family_is_counted_on_a_device_too() {
+        let text = std::fs::read_to_string(crate::util::tree::repo_root().join(TRIALS)).unwrap();
+        let trials: Trials = toml::from_str(&text).unwrap();
+        for f in &trials.family {
+            let builds: Vec<&str> = (f.phone.iter().map(|p| p.build.as_str()))
+                .chain(f.scene.iter().chain(&f.device).map(|s| s.build.as_str()))
+                .collect();
+            assert!(!builds.is_empty(), "{} runs on no device", f.name);
+            let once: std::collections::BTreeSet<&str> = builds.iter().copied().collect();
+            assert_eq!(once.len(), builds.len(), "{builds:?}");
+        }
     }
 
     #[test]

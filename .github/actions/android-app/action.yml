@@ -48,7 +48,7 @@ runs:
         echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
         chmod +x "$RUNNER_TEMP/xtask/xtask"
         "$RUNNER_TEMP/xtask/xtask" android setup --sdk "$ANDROID_HOME"
-    - name: the app at the release's version, checked (the app build and xtask, each held first to its job's SHA-256)
+    - name: the app at the release's version, checked and laid out by the counts (--counts-required -- one without them fails; the app build and xtask, each held first to its job's SHA-256)
       env:
         VERSION: ${{ inputs.version }}
         APP_SHA256: ${{ inputs.app-sha256 }}
@@ -57,7 +57,7 @@ runs:
       run: |
         .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
         echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
-        "$RUNNER_TEMP/xtask/xtask" android build --no-web --no-oldest --version "$VERSION" --build 90
+        "$RUNNER_TEMP/xtask/xtask" android build --no-web --no-oldest --version "$VERSION" --build 90 --counts-required
     - name: the unsigned file, and its folder's SHA-256
       id: file
       shell: bash

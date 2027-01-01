@@ -110,7 +110,7 @@ hooks` installs them"""
 "SECURITY.md" = "how to report a vulnerability, and how a rights holder asks for a file's removal"
 "README.md" = "the front page: what ngfxe is, how to build, run and validate it"
 "clippy.toml" = "clippy's workspace settings (copies for the host-touching crates: `cargo xtask clippy-conf`)"
-"data/" = "the standard licence texts the third-party notices quote, and the counts the desktop app is laid out by (below)"
+"data/" = "the standard licence texts the third-party notices quote, and the counts the apps are laid out by (below)"
 "deny.toml" = "`cargo deny`'s third-party rules: licences, bans of outside crates, advisories, sources"
 "deploy/" = "the ways to run ngfxe (the gateway's chart, the local stack, the app's environments) and ngfxe's own hosting and its workflows' steps (below)"
 "docs/" = "the documentation (below)"
@@ -229,7 +229,7 @@ records are the set's identity -- and its credits), the device content as archiv
 
 # data/: what the products ship that is not code
 [folders.data]
-"counts/" = "how often each part of the machine's code ran in trials of every phone (`machine.counts`, `cargo xtask counts make`): the desktop app is laid out by it; and the trials (`trials.toml`)"
+"counts/" = "how often each part of the machine's code ran in trials of every phone (`cargo xtask counts make`): the desktop app is laid out by `machine.counts`, the Android app by `android.counts`; and the trials (`trials.toml`)"
 "licences/" = "the standard licence texts the third-party notices quote, as their authors wrote them: xtask's notices (the programs' Rust half) and every page's build (`@ngfxe/ui-kit`'s)"
 
 # deploy/: the ways to run ngfxe and ngfxe's own hosting; the cluster the gateway runs in is set up in another

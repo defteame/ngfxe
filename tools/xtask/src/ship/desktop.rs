@@ -301,7 +301,7 @@ fn build_program(
         );
     }
     let laid = match profile {
-        "desktop" => Laid::or_without(root, program.package, counts)?,
+        "desktop" => Laid::or_without(root, program.package, None, counts)?,
         _ => None,
     };
     let mut c = crate::util::process::cargo();
@@ -356,7 +356,7 @@ fn build_cli(
     c.current_dir(root)
         .args(["build", "--locked", "-p", package, "--bin", bin, "--profile", "desktop"])
         .args(["--features", features]);
-    let laid = Laid::or_without(root, bin, counts)?;
+    let laid = Laid::or_without(root, bin, None, counts)?;
     crate::checks::host_paths::remap(&mut c, root, false, laid.as_ref().map(Laid::flags).unwrap_or_default());
     if let Some(l) = &laid {
         l.wrap(&mut c)?;

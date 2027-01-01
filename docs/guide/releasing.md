@@ -37,11 +37,20 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    `cargo xtask android setup` has fetched the tools: `cargo xtask android test`. It alone finds a call in the app's Java
    half that Android 10 does not have. GitHub's runner builds the app without that look.
 
-   The [counts](../decisions.md#counts) that lay out the desktop app must still fit its source. Its row `counts-fit`
-   fails on Windows where a busy function has lost its counts (one with 1 % of the counted work) or less than 95 % of the
-   work fits. The release's own build (`desktop --counts-required`) fails for the same. `cargo xtask counts check --built`
-   is the row alone. Then make them anew on Windows, with the phones' images in `NGFXE_CACHE` and
-   `rustup component add llvm-tools`: `cargo xtask counts make`, about half an hour on eight cores.
+   The [counts](../decisions.md#counts) that lay out the desktop app and the Android app must still fit their source. The
+   row `counts-fit` fails where a busy function has lost its counts (one with 1 % of the counted work) or less than 95 %
+   of the work fits. It looks at the desktop's on Windows, and at Android's on a Mac or Linux with the Android app's
+   tools. `cargo xtask counts check --built` is the row alone. The release's own builds (`--counts-required`) fail for
+   the same, and for a missing file: the Android app is never released without `data/counts/android.counts`, nor the
+   desktop app without `data/counts/machine.counts`. Then make them anew, on the commit the release will be made of:
+
+   - both need the phones' images in `NGFXE_CACHE` (all of Android's are in ngfxe's registry: `ngfxe images fetch`) and
+     `rustup component add llvm-tools`;
+   - the desktop's on Windows: `cargo xtask counts make`, about half an hour on eight cores;
+   - Android's on a Mac, with a virtual device of 64-bit ARM running and `adb` on the `PATH`:
+     `cargo xtask counts make --android emulator-5554`, about a quarter of an hour on an Apple M2.
+
+   The command replaces the file. Commit it, then run the row once more.
 
    Some of the gate can only run on Windows. What of that needs no phone's image also runs on GitHub's Windows machines,
    started by hand on any branch: the tests of the crates that talk to the system, and the rows `desktop-studio` and
