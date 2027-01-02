@@ -194,10 +194,10 @@ const SIGN_ROOM = 26;
  *  scrolls and changes nothing; a tap acts once; a finger held on a key's row holds it until it lifts; every control of
  *  Actions and Configuration is 44 × 44 px; sheets close as drawn (a tap on the scrim, or ✕ at full width); a dialog
  *  closes by a tap outside, and in a low window all of it is reached; a press on a button that the keyboard's coming or
- *  going moves counts for that button; a finger on the phone presses its key once, on a sheet over it none; two fingers
- *  have the phone follow them and lay it out once, as they lift, at a whole step, eased, the display's centre still, no
- *  key pressed; no control's words are selectable; a double tap never zooms; turned on its side, the open section still
- *  scrolls. */
+ *  going moves, or the browser's scrolling back to the field as the finger lifts, counts for that button; a finger on the
+ *  phone presses its key once, on a sheet over it none; two fingers have the phone follow them and lay it out once, as
+ *  they lift, at a whole step, eased, the display's centre still, no key pressed; no control's words are selectable; a
+ *  double tap never zooms; turned on its side, the open section still scrolls. */
 export async function touchApp({ page, url, devices: ids, shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
   const at = new URL(url);
@@ -854,6 +854,55 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         moved: factsMoved(s0, s1),
       });
       if (s1.dialogs > 0) await escape();
+      // a word still being typed (a device's keyboard composes it) in a field scrolled out of sight above the button: as
+      // the press takes the focus from the field the browser puts the word in and scrolls back to it, before the click,
+      // and what lies under the finger then is no longer the button. The press counts for the button all the same, once
+      const send = '[role=dialog] button[type="submit"][form]';
+      const pressedFar = async (name, typed) => {
+        await openMenu();
+        await tab("actions");
+        await fingerPress(p, await touchTarget(p, `${sheetMenu} [data-menu-group="network"] button`, name));
+        await until(() => p.eval(`!!document.querySelector('[role=dialog] [name="from"]') || null`), 5000, name);
+        await sleep(400);
+        await p.send("Emulation.setDeviceMetricsOverride", LOW);
+        await sleep(600);
+        for (const [i, [field, text]] of typed.entries()) {
+          await p.eval(
+            `(() => { const f = document.querySelector('[role=dialog] [name="${field}"]'); f.focus(); f.select(); })()`,
+          );
+          // the last is the word still being typed
+          const end = text.length;
+          if (i < typed.length - 1) await p.send("Input.insertText", { text });
+          else await p.send("Input.imeSetComposition", { text, selectionStart: end, selectionEnd: end });
+          await sleep(500);
+        }
+        const at = await touchTarget(p, send, "Send");
+        await sleep(300);
+        // where the field and the button stand as the finger comes down, and the button once the press has the focus
+        const facts = await p.eval(`(() => {
+          const b = document.querySelector('${send}');
+          const box = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
+          const far = (window.__far = { clicks: 0, field: box(document.activeElement), button: box(b), moved: null });
+          b.addEventListener('click', () => { far.clicks++; });
+          b.addEventListener('focus', () => { far.moved = box(b); }, { once: true });
+          return far;
+        })()`);
+        await fingerPress(p, at);
+        await sleep(700);
+        const { clicks, moved } = await p.eval("window.__far");
+        const open = await p.eval(`!!document.querySelector('[role=dialog] [name="from"]')`);
+        const away = facts.field[1] <= 0 && moved !== null && (at.y < moved[0] || at.y > moved[1]);
+        const all = { ...facts, clicks, moved, open, y: Math.round(at.y) };
+        row(`${name}: Send pressed, a word being typed out of sight`, away && clicks === 1 && !open, all);
+        if (open) await escape();
+        await p.send("Emulation.setDeviceMetricsOverride", dev.viewport);
+        await sleep(600);
+      };
+      await pressedFar("Incoming message", [["from", "Anna"]]);
+      await pressedFar("Incoming multimedia message", [
+        ["text", "hello"],
+        ["subject", "Anna"],
+      ]);
       await menuAway(p);
 
       // on its side: the menu's open section still a list to scroll

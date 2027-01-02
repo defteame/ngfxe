@@ -5,6 +5,10 @@
 // button never acts; of a finger's tap it sends the mouse's events there first, on which a tab or a menu acts. Here the
 // click goes to the button, and nothing else sees any of it.
 //
+// So it is too where the button moves between the finger's lifting on it and the click. A device's keyboard composes the
+// word being typed: as the press takes the focus from the field, the browser puts the word in and scrolls back to the
+// field, which may stand far from the button (a dialog's in a low window).
+//
 // Everything else stays as the browser has it: a pointer that slid off its control (the way to give a press up), a
 // list that scrolls under the pointer, a control gone or switched off meanwhile, a click by the keyboard.
 
@@ -28,6 +32,8 @@ interface Press {
   height: number;
   /** The window had just taken that size. */
   settling: boolean;
+  /** The pointer has lifted, and the control was still under it: whatever moves it from then on, the press was its own. */
+  lifted: boolean;
 }
 
 /** Whether a point of the page is on the control. */
@@ -36,12 +42,12 @@ function on(control: Element, x: number, y: number): boolean {
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
-/** Whether the mouse's event `e`, of the press `p`, came to another place only because the window's new size moved the
- *  control from under a pointer that kept still. */
+/** Whether the mouse's event `e`, of the press `p`, came to another place only because the control moved from under a
+ *  pointer that kept still: for the window's new size, or once the pointer had lifted. */
 function astray(p: Press, e: MouseEvent, win: Window): boolean {
   if (!(e.target instanceof Node) || p.control.contains(e.target)) return false;
   const size = windowSize(win);
-  if (!p.settling && size.width === p.width && size.height === p.height) return false;
+  if (!p.settling && !p.lifted && size.width === p.width && size.height === p.height) return false;
   const at = pointOf(e);
   if (Math.hypot(at.x - p.x, at.y - p.y) > SLOP_PX) return false;
   return p.control.isConnected && !p.control.matches(":disabled") && !on(p.control, p.x, p.y);
@@ -61,7 +67,10 @@ export function keepPresses(besides: string, win: Window = window): () => void {
     const control = e.target.closest<HTMLElement | SVGElement>(CONTROL);
     if (control === null || control.matches(besides)) return;
     const settling = win.performance.now() - sized < SETTLES_MS;
-    press = { control, finger: byFinger(e), ...pointOf(e), ...windowSize(win), settling };
+    press = { control, finger: byFinger(e), ...pointOf(e), ...windowSize(win), settling, lifted: false };
+  };
+  const up = (e: PointerEvent) => {
+    if (press !== null && e.isPrimary) press.lifted = on(press.control, press.x, press.y);
   };
   const cancel = () => {
     press = null;
@@ -87,6 +96,7 @@ export function keepPresses(besides: string, win: Window = window): () => void {
   };
   win.addEventListener("resize", resize);
   win.addEventListener("pointerdown", down, true);
+  win.addEventListener("pointerup", up, true);
   win.addEventListener("pointercancel", cancel, true);
   win.addEventListener("mousedown", mouse, true);
   win.addEventListener("mouseup", mouse, true);
@@ -94,6 +104,7 @@ export function keepPresses(besides: string, win: Window = window): () => void {
   return () => {
     win.removeEventListener("resize", resize);
     win.removeEventListener("pointerdown", down, true);
+    win.removeEventListener("pointerup", up, true);
     win.removeEventListener("pointercancel", cancel, true);
     win.removeEventListener("mousedown", mouse, true);
     win.removeEventListener("mouseup", mouse, true);

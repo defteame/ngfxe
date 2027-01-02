@@ -45,6 +45,8 @@ const at = (y: number, more: PointerEventInit = {}): PointerEventInit => ({
 });
 const down = (el: Element, y: number, more?: PointerEventInit) =>
   el.dispatchEvent(new PointerEvent("pointerdown", at(y, more)));
+const up = (el: Element, y: number, more?: PointerEventInit) =>
+  el.dispatchEvent(new PointerEvent("pointerup", at(y, more)));
 /** The browser's click, on what lies under the pointer as it lifts. */
 const click = (el: Element, y: number, more?: PointerEventInit) =>
   el.dispatchEvent(new PointerEvent("click", at(y, more)));
@@ -116,6 +118,20 @@ describe("a press as the keyboard comes or goes", () => {
     expect(heard).toEqual(["save"]);
   });
 
+  // Android 10 doesn't name the kind of every pointer
+  it.each(["touch", ""])(
+    "counts also where the page scrolls back to the field once a finger has lifted (%j)",
+    (kind) => {
+      const save = put("save", 66);
+      down(save, 88, { pointerType: kind });
+      up(save, 88, { pointerType: kind });
+      stand(save, 193);
+      click(document.body, 88, { pointerType: kind });
+      expect(acted).toEqual(["save"]);
+      expect(heard).toEqual(["save"]);
+    },
+  );
+
   it("counts for the mouse too, whose click then comes to what holds both", () => {
     height(580);
     const save = put("save", 402);
@@ -170,6 +186,15 @@ describe("everything else stays the browser's", () => {
     expect(heard).toEqual(["page"]);
   });
 
+  it("one that lifts beside the button too, whatever moves then", () => {
+    const save = put("save", 518);
+    down(save, 530);
+    up(document.body, 570);
+    stand(save, 402);
+    click(document.body, 570);
+    expect(acted).toEqual([]);
+  });
+
   it("the mouse let go beside a button that stands where it stood gives it up too", () => {
     const save = put("save", 518);
     down(save, 556, { pointerType: "mouse" });
@@ -182,6 +207,15 @@ describe("everything else stays the browser's", () => {
     down(row, 530, { pointerType: "mouse" });
     stand(row, 402);
     click(document.body, 530, { pointerType: "mouse" });
+    expect(acted).toEqual([]);
+  });
+
+  it("so does one that scrolls before the finger lifts", () => {
+    const row = put("row", 518);
+    down(row, 530);
+    stand(row, 402);
+    up(document.body, 530);
+    click(document.body, 530);
     expect(acted).toEqual([]);
   });
 
