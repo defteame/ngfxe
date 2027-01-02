@@ -83,6 +83,17 @@ slow-timeout = { period = "60s", terminate-after = 12 }
 filter = "package(ngfxe-node-omap1) & binary(dsp) & test(/second_fabric|blocks_ended_by_then|never_sleeps|goes_on_with_its_dsp/)"
 slow-timeout = { period = "60s", terminate-after = 9 }
 
+# a row of the DSP's DMA moved late beside one at its time, on every program and way of the MPU's: 52 s alone, up to
+# 147 s loaded, three cut at 120 s
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-omap1) & binary(rows) & test(/^a_row_moved_late_changes_nothing/)"
+slow-timeout = { period = "60s", terminate-after = 8 }
+
+# a frame of the voice bus beside the DSP that left its port: 114 s, one cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-omap1) & binary(dsp) & test(=a_frame_of_the_voice_bus_finds_the_port_again_as_the_dsp_had_left_it)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
 # the application engine's programs with accesses that move nothing and with the registers a block reaches, beside the
 # interpreted machine: 27 s, up to 102 s loaded, one cut at 120 s
 [[profile.default.overrides]]
@@ -104,6 +115,11 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 [[profile.default.overrides]]
 filter = "package(ngfxe-app-driver) & binary(stopped_writes) & test(=a_long_file_is_whole_on_a_fast_computer)"
 slow-timeout = { period = "60s", terminate-after = 20 }
+
+# the other phones stopped as they write, by binary: up to 117 s loaded, one cut at 120 s
+[[profile.default.overrides]]
+filter = "package(ngfxe-app-driver) & binary(stopped_writes)"
+slow-timeout = { period = "60s", terminate-after = 7 }
 
 # the 6230's first runs, always set back, beside its other DSP: 104 s alone, up to 282 s loaded
 [[profile.default.overrides]]
