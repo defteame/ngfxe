@@ -168,8 +168,8 @@ impl Unlisted {
     }
 
     /// The build no product lists that the build id `id` (`rh20-v0515`) names, or one registered by its name alone,
-    /// which is made the same way (the 3220's 04.94); `None` for the id of a build registered with its files
-    /// ([`crate::recipe::pinned`]), or an id of no modelled product's.
+    /// which is made the same way (the 3220's 04.94); `None` for the id of a build registered with its
+    /// files, or an id of no modelled product's.
     #[must_use]
     pub fn by_id(id: &str) -> Option<Unlisted> {
         let (slug, ids::BuildIdTail::Version { fragment, digest }) = ids::parse_build_id(id)? else {
