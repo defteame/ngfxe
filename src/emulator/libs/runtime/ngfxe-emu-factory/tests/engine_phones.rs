@@ -211,6 +211,48 @@ fn an_edition_without_its_core_names_the_package_with_it() {
     );
 }
 
+/// A language file made for another build of the version: its edition cannot be built, and the words name the file, why
+/// the one here does not count and the package with the right one; the others can.
+#[test]
+fn a_language_file_of_another_build_is_still_to_give() {
+    let id = "ra2-v4.51.0";
+    let (core, variant) = ("001C10020504.51(00)", "003V10020504.51(00)");
+    let [core_file, _] = engine::made_together(core, variant, &[("a/one.app", b"a program")]);
+    let [_, misfit] = engine::made_together(core, variant, &[("a/one.app", b"a longer program")]);
+    let of = ("RA2n4510", "RA2_4510.390");
+    let edition = |code: &str, number: &str| {
+        let mut files = ra2_edition(code, "An Operator", of, number, variant);
+        files[1].1.clone_from(&misfit);
+        files
+    };
+    let files = [
+        vec![
+            ra2_type(),
+            named("RA2_4510.390", modem()),
+            named("RA2n4510.c01", core_file),
+        ],
+        ra2_edition("0516733", "Euro English", of, "01", "001V10020504.51(00)"),
+        edition("0521088", "110"),
+        edition("0521328", "120"),
+    ];
+    let given = [installer("RA-2.exe", files.concat())];
+    let another = |n: u8| format!("another RA2n4510.l{n} (the one here was made for another build of this version)");
+    let lacks = format!("RA-2_dp_emea_v_42_0_SW_04_51_00.exe for {}", another(110));
+    assert_eq!(
+        offers(id, &given),
+        [
+            "ra2-v4.51.0 [0516733] standard, reference".to_owned(),
+            format!("ra2-v4.51.0-0521088 [0521088] operator, lacks {lacks}"),
+            format!("ra2-v4.51.0-0521328 [0521328] operator, lacks {}", another(120)),
+        ]
+    );
+    let why = personal::engine_recipe(id, Some("0521088"), &given).expect("its build");
+    assert_eq!(
+        why.unwrap_err(),
+        format!("The Nokia 9500 Communicator's 04.51(00) also needs {lacks}")
+    );
+}
+
 /// A region's own installer may bring a language file that none of its product codes names, and codes whose files are
 /// all in another package: it is a package of its version as well, and beside that other one its codes are whole.
 #[test]

@@ -18,6 +18,10 @@
 //! - A code's file can name the variant of another version than its core's: Swisscom's 04.51(01) in the 9500's packages
 //!   42.0, where it gives no number either, and 43.0, `EURO A Silver` in 43.9. Later packages' files of these codes name
 //!   the core's own (`RA2n4511.l120`), which 42.0 and 43.0 hold too.
+//! - A code's file can name its variant once more in the user disk's place (the five codes of 04.51(00) in
+//!   `RA-2_v_43_MCU_SW_5_22_1.exe`). The user disk of its number lies beside it.
+//! - A variant can be one made for another build of its version: 23 of 04.51(00) in the two packages 41.0. The packages
+//!   42.0 hold all but two of them made again for the core, which is the same in all.
 //! - A package of variants alone may have no product-type file: another package's is read for it, the one that names
 //!   files these packages hold, else each code's own names are taken whole.
 //!
@@ -27,12 +31,14 @@
 //! Flash files no product code's file here names are editions too, by what they state: a variant with the core of its
 //! version, and the user disk and the modem's image that go with them by their names.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use ngfxe_fmt_dp::ini::Ini;
 use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, is_code_file_name, product_type_file_name};
 use ngfxe_fmt_dp::resolve::{FlashSet, Folder, MissingReason, Target, TargetOutcome, VariantSelector, resolve};
-use ngfxe_fw_core::{Error, NodeId, OpCtx};
+use ngfxe_fmt_symbian::rofs::{self, RofsHeader};
+use ngfxe_fw_core::read::read_upto;
+use ngfxe_fw_core::{Error, NodeId, OpCtx, Source};
 
 use super::variants::{NO_CODE, PackageVariant, VariantRow};
 use super::{MAX_DEPTH, bytes, descends, last_segment};
@@ -45,6 +51,19 @@ pub struct EngineFile {
     pub name: String,
     /// The file; `None` where none of the packages holds it.
     pub at: Option<NodeId>,
+    /// Whether the packages hold files of its name, each made for another build of the version, so that it is not there.
+    pub of_another_build: bool,
+}
+
+impl EngineFile {
+    /// The file `held`; where there is none, the one called `name`, which is not there.
+    fn of(held: Option<&Held>, name: impl Into<String>) -> EngineFile {
+        EngineFile {
+            name: held.map_or_else(|| name.into(), |h| h.name.clone()),
+            at: held.map(|h| h.node),
+            of_another_build: false,
+        }
+    }
 }
 
 /// An edition of a phone's software: the product codes that lay the same files.
@@ -117,6 +136,12 @@ fn stem_of(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(stem, _)| stem)
 }
 
+/// The name of the user disk that goes with the variant `name` (`RA2n5227.u16` of `RA2n5227.l16`) \[C:fw: every user
+/// disk of the 9500's packages\].
+fn disk_of(name: &str) -> String {
+    format!("{}.u{}", stem_of(name), number_of(name).unwrap_or_default())
+}
+
 /// A file of a [`Pool`].
 struct Held {
     name: String,
@@ -160,14 +185,18 @@ impl Pool {
 
     /// The files named `name` (ASCII case-insensitive).
     pub fn named<'p>(&'p self, name: &'p str) -> impl Iterator<Item = NodeId> + 'p {
-        let of = self.all.iter().filter(move |h| h.name.eq_ignore_ascii_case(name));
-        of.map(|h| h.node)
+        self.called(name).map(|h| h.node)
+    }
+
+    /// The files named `name`, each with its place.
+    fn called<'p>(&'p self, name: &str) -> impl Iterator<Item = &'p Held> {
+        self.all.iter().filter(move |h| h.name.eq_ignore_ascii_case(name))
     }
 
     /// The file named `name` nearest to the folder `folder` of the package `package`.
     fn nearest(&self, name: &str, folder: &str, package: Option<usize>) -> Option<&Held> {
-        let named = self.all.iter().filter(|h| h.name.eq_ignore_ascii_case(name));
-        named.min_by_key(|h| (h.package != package || h.folder != folder, h.package != package))
+        self.called(name)
+            .min_by_key(|h| (h.package != package || h.folder != folder, h.package != package))
     }
 
     /// The editions of the product `designator` (`"RA-2"`) these files make, by their lowest product codes. A code that
@@ -181,6 +210,7 @@ impl Pool {
         if out.is_empty() {
             out = self.stated(s, designator);
         }
+        out = self.with_fitting_variants(s, out);
         one_of_each_code(&mut out);
         out
     }
@@ -227,12 +257,15 @@ impl Pool {
                     return None;
                 }
                 let held = self.nearest(last_segment(name), &h.folder, h.package);
-                Some(EngineFile {
-                    name: held.map_or_else(|| name.to_owned(), |h| h.name.clone()),
-                    at: held.map(|h| h.node),
-                })
+                Some(EngineFile::of(held, name))
             };
-            let engine: Vec<EngineFile> = set.adsp.iter().filter_map(file).collect();
+            let mut engine: Vec<EngineFile> = set.adsp.iter().filter_map(file).collect();
+            if let [_, variant, disk] = engine.as_mut_slice()
+                && disk.name.eq_ignore_ascii_case(&variant.name)
+            {
+                let name = disk_of(&variant.name);
+                *disk = EngineFile::of(self.nearest(&name, &h.folder, h.package), name);
+            }
             let modem = file(&set.mcu);
             let key = modem
                 .iter()
@@ -300,14 +333,47 @@ impl Pool {
             for f in files {
                 let ending = f.name.get(stem_of(&f.name).len()..).unwrap_or_default();
                 let name = format!("{}{ending}", stem_of(&core.name));
-                let own = self.own(&name);
-                *f = EngineFile {
-                    at: own.map(|h| h.node),
-                    name: own.map_or(name, |h| h.name.clone()),
-                };
+                *f = EngineFile::of(self.own(&name), name);
             }
         }
         out.append(&mut others);
+        out
+    }
+
+    /// The editions `all`, each with a variant that was made for its core ([`FileSystems::fit`]). Where the one it names
+    /// was not, it has another file of the core's name or of the variant's that fits, a variant with the user disk beside
+    /// it, and stands after those whose files are right; where there is none, its variant is not there.
+    fn with_fitting_variants(&self, s: &Session, all: Vec<Edition>) -> Vec<Edition> {
+        let mut systems = FileSystems::default();
+        let mut out = Vec::new();
+        let mut others = Vec::new();
+        for e in all {
+            let pair = e.engine.first().zip(e.engine.get(1));
+            match pair.and_then(|(core, variant)| core.at.zip(variant.at)) {
+                Some((core, variant)) if !systems.fit(s, core, variant) => others.push((e, core, variant)),
+                _ => out.push(e),
+            }
+        }
+        for (mut e, core_at, variant_at) in others {
+            let [core, variant, disks @ ..] = e.engine.as_mut_slice() else {
+                continue;
+            };
+            if let Some(h) = self.called(&core.name).find(|h| systems.fit(s, h.node, variant_at)) {
+                core.at = Some(h.node);
+            } else if let Some(h) = self.called(&variant.name).find(|h| systems.fit(s, core_at, h.node)) {
+                variant.at = Some(h.node);
+                for d in disks {
+                    d.at = self.nearest(&d.name, &h.folder, h.package).map(|u| u.node);
+                }
+            } else {
+                variant.at = None;
+                variant.of_another_build = true;
+            }
+            // of files no code names, the one it has now may be an edition already
+            if !out.contains(&e) {
+                out.push(e);
+            }
+        }
         out
     }
 
@@ -339,11 +405,8 @@ impl Pool {
         let cores = of(|is| matches!(is, Is::Core(_)));
         let disks = of(|is| matches!(is, Is::UserDisk));
         let modems = of(|is| matches!(is, Is::NoEngineFile));
-        let held = |h: &Held| EngineFile {
-            name: h.name.clone(),
-            at: Some(h.node),
-        };
-        let lacking = |name: String| EngineFile { name, at: None };
+        let held = |h: &Held| EngineFile::of(Some(h), "");
+        let lacking = |name: String| EngineFile::of(None, name);
         let mut out = Vec::new();
         for (v, is) in &files {
             let Is::Variant { version, disk } = is else { continue };
@@ -365,8 +428,7 @@ impl Pool {
                 let its = disks
                     .iter()
                     .find(|(h, _)| same_stem(&h.name) && number_of(&h.name) == number);
-                let name = || format!("{stem}.u{}", number.unwrap_or_default());
-                engine.push(its.map_or_else(|| lacking(name()), |(h, _)| held(h)));
+                engine.push(its.map_or_else(|| lacking(disk_of(&v.name)), |(h, _)| held(h)));
             }
             // the modem's image that carries the engine's number in its name, else the only one, of all or of its folder
             let number = digits_of(designator, stem);
@@ -610,6 +672,89 @@ fn images(file: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
         rest = next;
         Some((*head.get(6)?, data))
     })
+}
+
+/// The most entries of a file system that are read; the phones' have about 1,100.
+const ENTRIES_MAX: usize = 0x4000;
+
+/// A file of a file system in the engine's chip: its place, counted from the core's file system on, and its size.
+type Place = (u32, u32);
+
+/// The files a file system in the engine's chip lists.
+struct Listed {
+    /// Those it holds itself.
+    own: BTreeSet<Place>,
+    /// Those it takes from the one before it: a variant's from its core's.
+    others: Vec<Place>,
+}
+
+impl Listed {
+    /// Of the file system in the engine's flash file `file`, of which no more than its directories is read; `None` where
+    /// it has none that reads to its end.
+    fn of(file: &Source) -> Option<Listed> {
+        const HEADS: u64 = (RECORD.0 + rofs::HEADER_LEN) as u64;
+        let head = read_upto(file, 0, 5).ok()?;
+        let (&CONTAINER, n) = head.split_first()? else {
+            return None;
+        };
+        let mut at = u64::from(u32::from_be_bytes(n.try_into().ok()?)).checked_add(5)?;
+        loop {
+            let start = read_upto(file, at, HEADS).ok()?;
+            let (head, image) = start.split_at_checked(RECORD.0)?;
+            if head.first() != Some(&RECORD.1) {
+                return None;
+            }
+            let data = at.checked_add(RECORD.0 as u64)?;
+            if let Some(h) = RofsHeader::parse(image) {
+                let origin = rofs::origin(&h);
+                let end = h
+                    .file_entries_offset
+                    .checked_add(h.file_entries_size)?
+                    .checked_sub(origin)?;
+                let directories = read_upto(file, data, u64::from(end)).ok()?;
+                let listing = rofs::listing(&directories, &h, origin, ENTRIES_MAX);
+                if listing.stop.is_some() {
+                    return None;
+                }
+                let places = listing.files().filter(|f| f.address != u32::MAX);
+                let places = places.map(|f| (f.address.wrapping_add(origin), f.size));
+                let (own, others) = places.partition::<Vec<_>, _>(|(place, _)| *place >= origin);
+                let own = own.into_iter().collect();
+                return Some(Listed { own, others });
+            }
+            at = data.checked_add(u64::from(u32::from_be_bytes(head.get(8..12)?.try_into().ok()?)))?;
+        }
+    }
+}
+
+/// The file systems of the engine's flash files, each read once.
+#[derive(Default)]
+struct FileSystems(BTreeMap<NodeId, Option<Listed>>);
+
+impl FileSystems {
+    /// Of the flash file `n`.
+    fn read(&mut self, s: &Session, n: NodeId) {
+        let of = || Listed::of(s.node(n).ok()?.source.as_ref()?);
+        self.0.entry(n).or_insert_with(of);
+    }
+
+    /// Whether the variant `variant` was made for the core `core`: every file its file system takes from the core's lies
+    /// there, at its place and with its size. So it is with every variant but 23, which take 785 of their 863 files from
+    /// places they are not at: the phone finds none of its programs, and its display stays white \[C:fw: every variant of
+    /// the 9500's packages; C:run: those 23\]. Files that list none, as the 7710's variants, say nothing against each
+    /// other.
+    fn fit(&mut self, s: &Session, core: NodeId, variant: NodeId) -> bool {
+        self.read(s, variant);
+        if self.0.get(&variant).is_none_or(Option::is_none) {
+            return true;
+        }
+        self.read(s, core);
+        let of = |n: &NodeId| self.0.get(n).and_then(Option::as_ref);
+        let Some((core, variant)) = of(&core).zip(of(&variant)) else {
+            return true;
+        };
+        variant.others.iter().all(|f| core.own.contains(f))
+    }
 }
 
 /// The text an image's head states it is by; `None` for data that begins no image.

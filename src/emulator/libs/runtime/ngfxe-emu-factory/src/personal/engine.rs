@@ -157,17 +157,26 @@ impl EngineBuild {
     }
 
     /// What the edition `e` lacks, for a person: each package known to hold some of it, with those files' names, then
-    /// the files no package is known for (`RA-2_v_43.0_CCS_MCU_5.22_emea.exe for RA2_5221.4900 and RA2n5221.c01`).
+    /// the files no package is known for (`RA-2_v_43.0_CCS_MCU_5.22_emea.exe for RA2_5221.4900 and RA2n5221.c01`). One
+    /// whose name a file here has, made for another build of the version, says so.
     fn lacks(&self, e: &Edition) -> Option<String> {
-        let mut by: Vec<(Option<&str>, Vec<&str>)> = Vec::new();
-        for name in e.lacks() {
-            let package = self.holder(name);
+        let mut by: Vec<(Option<&str>, Vec<String>)> = Vec::new();
+        for f in e.files().filter(|f| f.at.is_none()) {
+            let package = self.holder(&f.name);
+            let name = if f.of_another_build {
+                format!(
+                    "another {} (the one here was made for another build of this version)",
+                    f.name
+                )
+            } else {
+                f.name.clone()
+            };
             match by.iter_mut().find(|(p, _)| *p == package) {
                 Some((_, names)) => names.push(name),
                 None => by.push((package, vec![name])),
             }
         }
-        let of_package = |(package, names): (Option<&str>, Vec<&str>)| {
+        let of_package = |(package, names): (Option<&str>, Vec<String>)| {
             let names = names.join(" and ");
             package.map_or_else(|| names.clone(), |p| format!("{p} for {names}"))
         };

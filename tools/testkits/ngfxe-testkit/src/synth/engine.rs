@@ -5,12 +5,17 @@
 //! head is a word and, at `0x24`, the text it is known by; the text's two forms, the partitions and the order of the
 //! records are those of every file of both phones' packages \[C:fw\]. Every byte after the head is synthetic.
 
+use super::images::{Images, ROFS, ROFX};
 use super::phoenix::{container, record28};
 
 /// The partition of a core's system, and of the system a phone with a user disk of its own states beside it.
 pub const SYSTEM: u8 = 0x02;
 /// The partition of a variant's language.
 pub const LANGUAGE: u8 = 0x03;
+/// The partition of a core's file system, and of the one a variant adds to it.
+pub const FILES: u8 = 0x05;
+/// See [`FILES`].
+pub const MORE_FILES: u8 = 0x06;
 /// The partition of a user disk.
 pub const USER_DISK: u8 = 0xF1;
 
@@ -40,6 +45,19 @@ pub fn core(text: &str) -> Vec<u8> {
 #[must_use]
 pub fn variant(text: &str) -> Vec<u8> {
     file(&[(LANGUAGE, image(text))])
+}
+
+/// A core and a variant made for it, known by the texts `core` and `variant`, each with a file system: the core's holds
+/// `files`, and the variant's lists them too, each at its place in the core's.
+#[must_use]
+pub fn made_together(core: &str, variant: &str, files: &[(&str, &[u8])]) -> [Vec<u8>; 2] {
+    let one: [(&str, &[u8]); 1] = [("ekern.exe", b"the kernel")];
+    let mut images = Images::of(&one, &one, files, &[("System/Apps/Paint/Paint.rsc", b"words")]);
+    let mut of = |id| images.get(id).clone();
+    [
+        file(&[(SYSTEM, image(core)), (FILES, of(ROFS))]),
+        file(&[(MORE_FILES, of(ROFX)), (LANGUAGE, image(variant))]),
+    ]
 }
 
 /// A user disk.

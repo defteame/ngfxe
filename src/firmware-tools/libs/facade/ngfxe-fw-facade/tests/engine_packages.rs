@@ -8,7 +8,7 @@
 
 use ngfxe_bytes::Memory;
 use ngfxe_fw_core::ctx::DefaultCtx;
-use ngfxe_fw_facade::package::{Edition, Pool, stated_version};
+use ngfxe_fw_facade::package::{Edition, Pool, bytes, stated_version};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_testkit::synth::{engine, zip};
 
@@ -238,6 +238,128 @@ fn a_core_takes_its_own_versions_variant_alone() {
     assert_eq!(
         all_words(&[named("two.zip", package(two))]),
         ["0521328 04.51(01) RA2_4510.390 RA2n4511.c01 !RA2n4511.l? !RA2n4511.u?"]
+    );
+}
+
+/// A code's file that names its variant in the user disk's place too: the user disk is the one of the variant's number,
+/// here or lacking.
+#[test]
+fn a_variant_named_for_the_user_disk_has_its_own() {
+    let variant = ["RA2n4510.c01", "RA2n4510.l104", "RA2n4510.l104"];
+    let mut files = vec![
+        named("RA_2.ini", WHOLE),
+        named("0520568.ini", code("RA2_4510.390", "Indonesia", variant)),
+        named("RA2_4510.390", [0xA2, 0, 0, 0, 4, 0, 0, 0, 0]),
+        named("RA2n4510.c01", engine::core("001C10020504.51(00)")),
+        named("RA2n4510.l104", engine::variant("003V10020504.51(00)")),
+    ];
+    let edition = "0520568 04.51(00) RA2_4510.390 RA2n4510.c01 RA2n4510.l104";
+    assert_eq!(
+        all_words(&[named("without.zip", package(files.clone()))]),
+        [format!("{edition} !RA2n4510.u104")]
+    );
+    files.push(named("RA2n4510.u104", engine::user_disk()));
+    assert_eq!(
+        all_words(&[named("with.zip", package(files))]),
+        [format!("{edition} RA2n4510.u104")]
+    );
+}
+
+/// A variant made for another build of its version, whose file system takes the core's files from places they are not
+/// at: the edition has the file of its name that was made for the core, with the user disk beside it, wherever that is;
+/// without one it lacks its variant and says that the one here is another build's.
+#[test]
+fn a_variant_of_another_build_is_none_of_the_cores() {
+    const TEXTS: [&str; 2] = ["001C10020504.51(00)", "003V10020504.51(00)"];
+    let [core, fits] = engine::made_together(
+        TEXTS[0],
+        TEXTS[1],
+        &[("a/one.app", b"a program"), ("a/two.app", b"another")],
+    );
+    let longer = vec![0x5A; 0x1800];
+    let [other_core, misfit] = engine::made_together(
+        TEXTS[0],
+        TEXTS[1],
+        &[("a/one.app", longer.as_slice()), ("a/two.app", b"another")],
+    );
+    assert_ne!(fits, misfit);
+    let code = |id: &str, n: u8| {
+        let files = ["RA2n4510.c01", &format!("RA2n4510.l{n}"), &format!("RA2n4510.u{n}")];
+        named(&format!("{id}.ini"), code("RA2_4510.390", "An Operator", files))
+    };
+    let of = |name: &str, codes: Vec<Named>, core: &[u8], variant: &[u8], disk: Vec<u8>| {
+        let files = vec![
+            named("RA_2.ini", WHOLE),
+            named("RA2_4510.390", [0xA2, 0, 0, 0, 4, 0, 0, 0, 0]),
+            named("RA2n4510.c01", core),
+            named("RA2n4510.l110", variant),
+            named("RA2n4510.u110", disk),
+        ];
+        named(name, package([codes, files].concat()))
+    };
+    let disk = engine::file(&[(engine::USER_DISK, vec![0xE5; 0x80])]);
+    let first = of(
+        "first.zip",
+        vec![code("0521088", 110), code("0521441", 110)],
+        &core,
+        &misfit,
+        engine::user_disk(),
+    );
+    let later = of("later.zip", vec![code("0521088", 110)], &core, &fits, disk.clone());
+
+    let alone = editions(std::slice::from_ref(&first));
+    assert_eq!(
+        alone.iter().map(words).collect::<Vec<_>>(),
+        ["0521088+0521441 04.51(00) RA2_4510.390 RA2n4510.c01 !RA2n4510.l110 RA2n4510.u110"]
+    );
+    let other: Vec<&str> = (alone[0].files())
+        .filter(|f| f.of_another_build)
+        .map(|f| f.name.as_str())
+        .collect();
+    assert_eq!(other, ["RA2n4510.l110"]);
+
+    // with the later package each code has its files, whichever is given first
+    let whole = "04.51(00) RA2_4510.390 RA2n4510.c01 RA2n4510.l110 RA2n4510.u110";
+    for given in [[first.clone(), later.clone()], [later.clone(), first.clone()]] {
+        let s = Session::new(Config::default(), HostServices::default()).expect("a session");
+        let d = DefaultCtx::default();
+        let open = |(name, bytes): &Named| {
+            let node = s.open_source(Memory::source(bytes.clone()), name, &d.ctx());
+            (name.clone(), node.expect("it opens"))
+        };
+        let given: Vec<_> = given.iter().map(open).collect();
+        let of = (Pool::of(&s, &given, &d.ctx()).expect("a pool")).editions(&s, "RA-2");
+        assert_eq!(
+            of.iter().map(words).collect::<Vec<_>>(),
+            [format!("0521088 {whole}"), format!("0521441 {whole}")]
+        );
+        for e in &of {
+            let bytes = |i: usize| bytes(&s, e.engine[i].at.expect("it is there")).expect("its bytes");
+            assert!(bytes(1) == fits && bytes(2) == disk, "{}", words(e));
+        }
+    }
+
+    // flash files alone: one edition of the two variants' name; and the core may be the one that is another build's
+    let loose = |variants: &[&Vec<u8>], cores: &[&Vec<u8>]| {
+        let mut files = vec![
+            named("RA2_4510.390", [0xA2, 0, 0, 0, 4, 0, 0, 0, 0]),
+            named("RA2n4510.u110", engine::user_disk()),
+        ];
+        for (name, all) in [("RA2n4510.c01", cores), ("RA2n4510.l110", variants)] {
+            let one = |(i, b): (usize, &&Vec<u8>)| named(&format!("{i}/{name}"), (*b).clone());
+            files.extend(all.iter().enumerate().map(one));
+        }
+        all_words(&files)
+    };
+    for (variants, cores) in [
+        (vec![&misfit, &fits], vec![&core]),
+        (vec![&misfit], vec![&core, &other_core]),
+    ] {
+        assert_eq!(loose(&variants, &cores), [format!(" {whole}")]);
+    }
+    assert_eq!(
+        loose(&[&misfit], &[&core]),
+        [format!(" {}", whole.replace(" RA2n4510.l110", " !RA2n4510.l110"))]
     );
 }
 
