@@ -93,14 +93,12 @@ export function nandOf(product: string): Nand | null {
 }
 
 /** The family of the build `build` (a build's id, or a die id it names: `<build>[-<variant>][-bare]`), null for one
- *  of today's. */
+ *  of today's. An id begins with its model's designator, in small letters and without its dash (`rm12-v4.01.0`), so a
+ *  version no build registers, which no table names, is its model's family's too. */
 export function familyOfBuild(build: string): string | null {
-  const named = (id: string) => build === id || build.startsWith(`${id}-`);
-  return (
-    FAMILIES.find((f) =>
-      f.table.models.some((m) => m.builds.some((b) => named(b.build) || b.dies.some((d) => named(d.id)))),
-    )?.name ?? null
-  );
+  const model = build.split("-", 1)[0];
+  const begins = (product: string) => product.toLowerCase().replaceAll(/[^a-z0-9]/g, "") === model;
+  return FAMILIES.find((f) => f.table.models.some((m) => begins(m.product)))?.name ?? null;
 }
 
 /** The family of the board `board` (the catalogue's id: a revision of one of its models), null for one of today's. */

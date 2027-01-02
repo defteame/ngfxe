@@ -129,6 +129,10 @@ class FakeWorker implements FactoryWorker {
       });
       return;
     }
+    if (m.type === "variants") {
+      this.answer({ id: m.id, variants: { build: m.build, entries: [] } });
+      return;
+    }
     this.answer({ id: m.id, progress: { stage: "reading your package", done: 0, of: 4 } });
     // as the module lays it: without a product file among the files given, the build's die laid without one
     const die = m.files.some((f) => f.name.endsWith(".pm")) ? m.build : `${m.build}-bare`;
@@ -541,6 +545,25 @@ describe("a family whose modules the page loads only for it", () => {
     expect(familyOfProduct("AB-12")).toBeNull();
   });
 
+  it("is told by the start of a build's id, of every family's builds and of versions no build registers", () => {
+    for (const f of FAMILIES) {
+      for (const m of f.table.models) {
+        const registered = m.builds.flatMap((b) => [b.build, ...b.dies.map((d) => d.id)]);
+        expect(registered.length).toBeGreaterThan(0);
+        for (const id of registered) expect(familyOfBuild(id), id).toBe(f.name);
+      }
+    }
+    // the ids the factory gives an unregistered version, one of its variants and another image of a version
+    expect(familyOfBuild("rm12-v4.01.0")).toBe("upp-omap1");
+    expect(familyOfBuild("ra2-v4.51.1-0521328")).toBe("upp-omap1");
+    expect(familyOfBuild("rh12-v0540")).toBe("tiku");
+    expect(familyOfBuild("nhl10-v5.53.0-p01234567")).toBe("wd2");
+    // today's own, a name that only begins alike, and none
+    expect(familyOfBuild("rh20-v0515")).toBeNull();
+    expect(familyOfBuild("rm120-v0100")).toBeNull();
+    expect(familyOfBuild("")).toBeNull();
+  });
+
   it("adds its models to a table that lacks them, once, in the factory's order", () => {
     const t = table(false);
     const added = withFamilies(t, [FAMILY?.name ?? ""]);
@@ -578,6 +601,22 @@ describe("a family whose modules the page loads only for it", () => {
     const family = by.get(FAMILY?.name ?? "") ?? [];
     expect(family).toHaveLength(1);
     expect(family[0]?.asked.map((m) => m.type)).toEqual(["identify", "build"]);
+    expect(by.get("")).toBeUndefined();
+  });
+
+  it("lists the variants of a version no build registers with its own factory, and builds it there", async () => {
+    const { core, by } = await offering([FAMILY?.name ?? ""]);
+    const unlisted = `${FAMILY_BUILD.slice(0, FAMILY_BUILD.indexOf("-"))}-v0100`;
+    const given = ["rh12_550.exe", "rh12.pm"];
+    await core.firmwareFiles(
+      given.map((n) => new File([new Uint8Array([7])], n)),
+      FAMILY_PRODUCT,
+    );
+    expect((await core.firmwareVariants(unlisted, given)).build).toBe(unlisted);
+    void core.buildImage(unlisted, given).catch(() => undefined);
+    await new Promise((ok) => setTimeout(ok, 10));
+    const asked = (by.get(FAMILY?.name ?? "") ?? []).flatMap((w) => w.asked);
+    expect(asked.map((m) => m.type)).toEqual(["identify", "identify", "variants", "build"]);
     expect(by.get("")).toBeUndefined();
   });
 
