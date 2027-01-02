@@ -114,6 +114,12 @@ export function chosenEntry(
   );
 }
 
+/** What the variant a card builds still needs, in the factory's words (`RA2n4511.l120 and RA2n4511.u120`): a file of it
+ *  that none of those given holds. Null: it is whole, or the factory names nothing. */
+export function stillNeeded(chosen: VariantOffer | undefined): string | null {
+  return chosen === undefined || chosen.complete ? null : (chosen.lacks ?? null);
+}
+
 /** A country and its readers' languages by tag: the emulator's search aid, not Nokia's data (a package names a country
  *  only in a row such as "Country Variant Finland"). */
 export interface Country {

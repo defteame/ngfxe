@@ -5,7 +5,7 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { imageName } from "../../model/library/imageName";
@@ -16,7 +16,11 @@ type User = ReturnType<typeof userEvent.setup>;
 
 /** The demo's model page, *New from firmware package*, the files `names` given: the card of V 01.10. */
 async function card(names: string[]) {
-  const h = await started({ tickMs: 20 });
+  return cardOf(await started({ tickMs: 20 }), names);
+}
+
+/** [`card`] on the page `h`. */
+async function cardOf(h: Awaited<ReturnType<typeof started>>, names: string[]) {
   renderIn(h, <App />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Demo Phone (AB-12)" }));
@@ -189,6 +193,31 @@ describe("a build's variant", () => {
     const b = list.querySelector<HTMLElement>('[data-variant-entry="pack-b"]');
     expect(b).toBeDisabled();
     expect(b).toHaveTextContent(/pack b · incomplete$/);
+  });
+
+  it("that lacks files no row names: says which, and has no Build until they are here", async () => {
+    const h = await started({ tickMs: 20 });
+    const variants = h.core.firmwareVariants?.bind(h.core);
+    if (!variants) throw new Error("the demo lists no variants");
+    // the package's one variant without two of its files, then whole
+    let whole = false;
+    vi.spyOn(h.core, "firmwareVariants").mockImplementation(async (build, paths) => {
+      const of = await variants(build, paths);
+      const lacking = { complete: false, lacks: "ab12n.l120 and ab12n.u120" };
+      return { ...of, entries: of.entries.slice(0, 1).map((e) => (whole ? e : { ...e, ...lacking })) };
+    });
+    const { user, build } = await cardOf(h, ["ab12_110.exe", "ab12.pm"]);
+    const line = await within(build).findByLabelText("The variant built");
+    expect(the(line, "[data-variant-needs]")).toHaveTextContent(/^Still needed: ab12n\.l120 and ab12n\.u120\.$/);
+    // its rows wait for nothing, and there is still no Build, nor a list of its one variant
+    expect(build.querySelector('[data-file-state="needed"]')).toBeNull();
+    expect(within(build).queryByRole("button", { name: /^Build/ })).toBeNull();
+    expect(within(build).queryByRole("button", { name: /^Change \(/ })).toBeNull();
+    whole = true;
+    h.store.setState({ variants: {} });
+    await user.click(await within(build).findByRole("button", { name: /^Build V 01\.10/ }));
+    expect(build.querySelector("[data-variant-needs]")).toBeNull();
+    expect(await within(build).findByText(/^Built/, {}, { timeout: 3000 })).toBeVisible();
   });
 
   it("shows nothing until the card has its package's files: a product file alone makes no card", async () => {

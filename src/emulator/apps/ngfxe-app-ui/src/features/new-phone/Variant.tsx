@@ -125,8 +125,19 @@ function List({
   );
 }
 
-/** The card's variant; nothing until the card has its files, nor for a package that lists none. */
-export function VariantChoice({ b, ready, can }: { b: BuildSupport; ready: boolean; can: boolean }) {
+/** The card's variant; nothing until the card has its files, nor for a package that lists none. `needs`: the files it
+ *  still needs that no row of the card names. */
+export function VariantChoice({
+  b,
+  ready,
+  can,
+  needs,
+}: {
+  b: BuildSupport;
+  ready: boolean;
+  can: boolean;
+  needs: string | null;
+}) {
   const store = useAppStore();
   const listed = useApp((s) => s.variants[b.build]);
   const slug = useApp((s) => s.chosenVariant[b.build]);
@@ -175,6 +186,11 @@ export function VariantChoice({ b, ready, can }: { b: BuildSupport; ready: boole
           </span>
           {current.kind === "operator" ? (
             <span className="text-body text-muted-foreground">{OPERATOR_WORDS}</span>
+          ) : null}
+          {needs !== null ? (
+            <span className="text-body wrap-anywhere" role="status" data-variant-needs="">
+              Still needed: {needs}.
+            </span>
           ) : null}
         </span>
         {can && entries.length > 1 ? (

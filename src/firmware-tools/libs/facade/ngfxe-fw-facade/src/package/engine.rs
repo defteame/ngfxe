@@ -15,6 +15,9 @@
 //! - An early code's file leaves the user disk out (`AdspCp2Id`), since a phone's update keeps its disk; the file that
 //!   restores the factory settings, `<code>_rfs.ini` beside it, names it. A new phone's disk is laid, so its name is
 //!   taken from there.
+//! - A code's file can name the variant of another version than its core's: Swisscom's 04.51(01) in the 9500's packages
+//!   42.0, where it gives no number either, and 43.0, `EURO A Silver` in 43.9. Later packages' files of these codes name
+//!   the core's own (`RA2n4511.l120`), which 42.0 and 43.0 hold too.
 //! - A package of variants alone may have no product-type file: another package's is read for it, the one that names
 //!   files these packages hold, else each code's own names are taken whole.
 //!
@@ -108,6 +111,12 @@ pub fn number_of(name: &str) -> Option<&str> {
     (number.len() < ending.len() && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(number)
 }
 
+/// The name of a flash file without its ending, which a core shares with its variants and their user disks
+/// (`RA2n5227` of `RA2n5227.l16`).
+fn stem_of(name: &str) -> &str {
+    name.rsplit_once('.').map_or(name, |(stem, _)| stem)
+}
+
 /// A file of a [`Pool`].
 struct Held {
     name: String,
@@ -168,6 +177,7 @@ impl Pool {
         let mut out = self.coded(s, designator);
         state_versions(s, &mut out);
         out.retain(|e| e.version.is_some());
+        out = self.with_own_variants(s, out);
         if out.is_empty() {
             out = self.stated(s, designator);
         }
@@ -261,6 +271,60 @@ impl Pool {
         Some(code)
     }
 
+    /// The editions `all`, each with its core's own variant. The core's start looks in a language image for the version
+    /// and the time of the core it was made for, and leaves out one made for another \[C:fw: the first code of
+    /// `RA2n4511.c01`'s system\]: the phone has no language then, and its display stays white \[C:run\]. So an edition
+    /// whose code's file names the variant of another version has the files of its core's name instead, here or
+    /// lacking, and stands after those whose files are right. A variant that is not here is told by its name alone:
+    /// Nokia's rows give a core and its variant one name, but for the three that are wrong \[C:fw: the code files of
+    /// both phones\].
+    fn with_own_variants(&self, s: &Session, all: Vec<Edition>) -> Vec<Edition> {
+        let is_right = |e: &Edition| {
+            let [core, variant, ..] = e.engine.as_slice() else {
+                return true;
+            };
+            if core.at.is_none() || stem_of(&core.name).eq_ignore_ascii_case(stem_of(&variant.name)) {
+                return true;
+            }
+            let Some(at) = variant.at else {
+                return false;
+            };
+            let stated = bytes(s, at).ok().and_then(|b| stated_version(&b));
+            stated.is_none() || stated == e.version
+        };
+        let (mut out, mut others): (Vec<_>, Vec<_>) = all.into_iter().partition(is_right);
+        for e in &mut others {
+            let Some((core, files)) = e.engine.split_first_mut() else {
+                continue;
+            };
+            for f in files {
+                let ending = f.name.get(stem_of(&f.name).len()..).unwrap_or_default();
+                let name = format!("{}{ending}", stem_of(&core.name));
+                let own = self.own(&name);
+                *f = EngineFile {
+                    at: own.map(|h| h.node),
+                    name: own.map_or(name, |h| h.name.clone()),
+                };
+            }
+        }
+        out.append(&mut others);
+        out
+    }
+
+    /// The file `name`, a core's own. For a name whose number the product code does not give (`RA2n4511.l?`) it is the one
+    /// there is with a number, where there is no other.
+    fn own(&self, name: &str) -> Option<&Held> {
+        let is_it = |h: &&Held| match name.split_once('?') {
+            None => h.name.eq_ignore_ascii_case(name),
+            Some((start, _)) => number_of(&h.name)
+                .and_then(|n| h.name.strip_suffix(n))
+                .is_some_and(|s| s.eq_ignore_ascii_case(start)),
+        };
+        let mut all = self.all.iter().filter(is_it);
+        let first = all.next()?;
+        all.all(|h| h.name.eq_ignore_ascii_case(&first.name)).then_some(first)
+    }
+
     /// The editions of flash files no product code's file names: each variant, with the core of its version, the
     /// user disk of its number and the modem's image that go with them by their names. The files are `designator`'s by
     /// the start of their names, as its packages spell it (`RA2n5227.c01`, `RM12mPR4.10.0.c1u`) \[C:fw\].
@@ -283,8 +347,8 @@ impl Pool {
         let mut out = Vec::new();
         for (v, is) in &files {
             let Is::Variant { version, disk } = is else { continue };
-            let stem = v.name.rsplit_once('.').map_or(v.name.as_str(), |(stem, _)| stem);
-            let same_stem = |n: &str| n.rsplit_once('.').is_some_and(|(x, _)| x.eq_ignore_ascii_case(stem));
+            let stem = stem_of(&v.name);
+            let same_stem = |n: &str| stem_of(n).eq_ignore_ascii_case(stem);
             // the core of its name, else the only one of its version
             let of_version: Vec<_> = cores
                 .iter()

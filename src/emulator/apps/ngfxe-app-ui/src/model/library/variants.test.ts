@@ -22,6 +22,7 @@ import {
   languagesOf,
   referenceOf,
   search,
+  stillNeeded,
   trialWords,
   variantLine,
   variantName,
@@ -106,6 +107,14 @@ describe("a package's variants as a person chooses them", () => {
     expect(chosenEntry([b, lacking], null)).toBe(lacking);
     expect(chosenEntry([b], null)).toBe(b);
     expect(chosenEntry([], null)).toBeUndefined();
+  });
+
+  it("say what they still need in the factory's words, a whole one nothing", () => {
+    const words = "ab120n.l120 and ab120n.u120";
+    expect(stillNeeded({ ...EURO_A, complete: false, lacks: words })).toBe(words);
+    expect(stillNeeded({ ...EURO_A, complete: false })).toBeNull();
+    expect(stillNeeded(EURO_A)).toBeNull();
+    expect(stillNeeded(undefined)).toBeNull();
   });
 
   it("name each entry by its group, else its languages spelled out, else its pack", () => {

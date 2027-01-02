@@ -9,12 +9,12 @@
 // - a card per version their installer builds (or a package's files given loose), only while that installer is held:
 //   taken back by its ×, or let go as the page is left, its card goes. On it: its files in their states (the
 //   installer added; the product file added, or needed or optional with *Add a product file…*; loose files still
-//   incomplete say what is missing), the variant, its stages with Cancel, and what it made (whether it is identical to
-//   the tested image, and a product file's permanent memory). Under them its actions, once it waits for no file:
-//   Start (`./NewPhoneActions.tsx`) where an image of this version and variant is here, then Build, *Rebuild…* where
-//   that image is here; neither a primary, as a flash image's Start in the list is none. Nothing greyed, no note of a
-//   next step: the rows say what is missing. The image is listed in *New from flash image* as *Built from firmware*,
-//   with its Start, whatever is given here.
+//   incomplete say what is missing), the variant (with the files it still needs, where no row names them), its stages
+//   with Cancel, and what it made (whether it is identical to the tested image, and a product file's permanent
+//   memory). Under them its actions, once it waits for no file: Start (`./NewPhoneActions.tsx`) where an image of this
+//   version and variant is here, then Build, *Rebuild…* where that image is here; neither a primary, as a flash
+//   image's Start in the list is none. Nothing greyed, no note of a next step: the rows say what is missing. The image
+//   is listed in *New from flash image* as *Built from firmware*, with its Start, whatever is given here.
 // - a build whose files the page no longer holds (begun before the page was left or loaded again): a row of its own with
 //   its stages, Cancel, and how it ended.
 //
@@ -76,7 +76,7 @@ import {
 } from "../../model/library/packageFiles";
 import { NewPhoneActions } from "./NewPhoneActions";
 import { VariantChoice } from "./Variant";
-import { buildMark, chosenEntry, variantName } from "../../model/library/variants";
+import { buildMark, chosenEntry, stillNeeded, variantName } from "../../model/library/variants";
 import {
   formName,
   formsNotTaken,
@@ -249,6 +249,9 @@ function BuildCard({
   const files = neededFiles(b, offered, chosen);
   const unused = leftOut(b, offered);
   const next = nextStep(files);
+  // where no row waits for a file: what the variant itself lacks, which a build would refuse
+  const needs = next === null ? stillNeeded(chosen) : null;
+  const buildable = next === null && needs === null;
   const running = progress?.kind === "running";
   const pick = usePickFiles();
   const act = store.getState;
@@ -376,8 +379,8 @@ function BuildCard({
           </p>
         ) : null}
       </div>
-      <VariantChoice b={b} ready={ready} can={can} />
-      {next === null && !running && host() === "android" ? (
+      <VariantChoice b={b} ready={ready} can={can} needs={needs} />
+      {buildable && !running && host() === "android" ? (
         <p className="text-note text-muted-foreground" data-build-words="">
           {ON_ANDROID}
         </p>
@@ -405,7 +408,7 @@ function BuildCard({
             >
               <XIcon /> Cancel
             </Button>
-          ) : next === null ? (
+          ) : buildable ? (
             // Build once the card waits for no file; until then nothing greyed and no note: its rows say what is missing
             <Button
               variant="outline"

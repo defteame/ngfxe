@@ -178,6 +178,69 @@ fn an_early_codes_user_disk_is_named_by_its_factory_settings() {
     );
 }
 
+/// A code's file that names the variant of another version than its core's: the core takes no languages of another's, so
+/// the edition has the files of the core's name, lacking until they are given. Another package's file of that code that
+/// names the right ones comes first. A file that gives no number means the only variant of the core's name.
+#[test]
+fn a_core_takes_its_own_versions_variant_alone() {
+    const CODE: &str = "0521328";
+    let swisscom = |variant: [&str; 2]| {
+        let [l, u] = variant;
+        named(
+            &format!("{CODE}.ini"),
+            code("RA2_4510.390", "Swisscom", ["RA2n4511.c01", l, u]),
+        )
+    };
+    let numbered = |n: u8, number: u8| {
+        [
+            named(
+                &format!("RA2n451{n}.l{number}"),
+                engine::variant(&format!("003V10020504.51(0{n})")),
+            ),
+            named(&format!("RA2n451{n}.u{number}"), engine::user_disk()),
+        ]
+    };
+    let edition = |n: u8| numbered(n, 120);
+    let type_file = || named("RA_2.ini", WHOLE);
+    let core = |variant| {
+        vec![
+            type_file(),
+            swisscom(variant),
+            named("RA2_4510.390", [0xA2, 0, 0, 0, 4, 0, 0, 0, 0]),
+            named("RA2n4511.c01", engine::core("001C15120404.51(01)")),
+        ]
+    };
+    // the named ones are another version's, whether they are here or not
+    let wrong = core(["RA2n4510.l120", "RA2n4510.u120"]);
+    let first = named("first.zip", package([wrong.clone(), edition(0).to_vec()].concat()));
+    let alone = named("alone.zip", package(wrong));
+    let whole = "0521328 04.51(01) RA2_4510.390 RA2n4511.c01 RA2n4511.l120 RA2n4511.u120";
+    for given in [&first, &alone] {
+        assert_eq!(
+            all_words(std::slice::from_ref(given)),
+            ["0521328 04.51(01) RA2_4510.390 RA2n4511.c01 !RA2n4511.l120 !RA2n4511.u120"]
+        );
+    }
+    let given = [vec![first.clone()], edition(1).to_vec()].concat();
+    assert_eq!(all_words(&given), [whole]);
+    let later = [
+        vec![type_file(), swisscom(["RA2n4511.l120", "RA2n4511.u120"])],
+        edition(1).to_vec(),
+    ]
+    .concat();
+    let later = named("later.zip", package(later));
+    for given in [[first.clone(), later.clone()], [later, first]] {
+        assert_eq!(all_words(&given), [whole]);
+    }
+    let no_number = [core(["RA2n4510.l?", "RA2n4510.u?"]), edition(1).to_vec()].concat();
+    let two = [no_number.clone(), numbered(1, 133).to_vec()].concat();
+    assert_eq!(all_words(&[named("only.zip", package(no_number))]), [whole]);
+    assert_eq!(
+        all_words(&[named("two.zip", package(two))]),
+        ["0521328 04.51(01) RA2_4510.390 RA2n4511.c01 !RA2n4511.l? !RA2n4511.u?"]
+    );
+}
+
 /// Flash files with no settings file are editions by what they state, loose as well as in a folder: no product code,
 /// the variant's number for a name. Without its user disk, and without a modem's image, one says what it lacks.
 #[test]
